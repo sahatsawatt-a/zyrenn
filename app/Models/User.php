@@ -34,6 +34,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $two_factor_recovery_codes
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
+ * @property array<string, bool>|null $apps their own space's switches, an app's key => on (App\Support\Apps)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -74,6 +75,7 @@ class User extends Authenticatable implements Owner, PasskeyUser
             'is_admin' => 'boolean',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
+            'apps' => 'array',
         ];
     }
 

@@ -3,6 +3,7 @@ import { Link } from '@inertiajs/vue3';
 import {
     SidebarGroup,
     SidebarGroupContent,
+    SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
@@ -12,6 +13,8 @@ import type { NavItem } from '@/types';
 
 type Props = {
     items: NavItem[];
+    // Its heading, when it has one
+    label?: string;
     class?: string;
 };
 
@@ -25,6 +28,7 @@ const outside = (item: NavItem) => toUrl(item.href).startsWith('http');
     <SidebarGroup
         :class="`group-data-[collapsible=icon]:p-0 ${$props.class || ''}`"
     >
+        <SidebarGroupLabel v-if="label">{{ label }}</SidebarGroupLabel>
         <SidebarGroupContent>
             <SidebarMenu>
                 <SidebarMenuItem v-for="item in items" :key="item.title">

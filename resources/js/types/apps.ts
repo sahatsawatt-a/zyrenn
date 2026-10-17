@@ -1,0 +1,53 @@
+// The apps a space shows, and how its sidebar groups them. App admins keep
+// the project types -- each a template of groups and the apps a new project
+// of that type starts with -- and the layout of a person's own space; a
+// project's owners and editors switch its apps on or off. The server works
+// out what a page shows (App\Support\Apps) and hands it over as the shared
+// `sidebar` prop; the page only draws it.
+
+/** Every app a space can have, by key. Dashboard is always shown, first. */
+export type AppKey =
+    | 'chat'
+    | 'inbox'
+    | 'notes'
+    | 'boards'
+    | 'tables'
+    | 'drive'
+    | 'maps'
+    | 'trips'
+    | 'workflows'
+    | 'agents'
+    | 'knowledge'
+    | 'product'
+    | 'tickets'
+    | 'prototypes'
+    | 'browser_checks';
+
+/** A heading in the sidebar and its apps in order; no title, no heading. */
+export type AppGroup = { title: string | null; apps: AppKey[] };
+
+/**
+ * A project type, as an app admin keeps it: its groups (every app placed in
+ * one, or left out of the sidebar altogether) and the apps a new project of
+ * it starts with switched on.
+ */
+export type ProjectType = {
+    key: string;
+    name: string;
+    description: string;
+    // A lucide icon's name
+    icon: string;
+    groups: AppGroup[];
+    on: AppKey[];
+};
+
+/**
+ * What the sidebar shows here (the shared `sidebar` prop): the space's groups
+ * with only its apps that are on, empty groups left out; whether this person
+ * may switch apps on ("+ More apps"); and the type, in a project.
+ */
+export type Sidebar = {
+    groups: AppGroup[];
+    more: boolean;
+    type: { key: string; name: string } | null;
+};

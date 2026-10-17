@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\Admin\ProjectTypeController;
+use App\Http\Controllers\ProjectAppsController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\ProjectMemberController;
 use Illuminate\Support\Facades\Route;
@@ -8,11 +10,25 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
 
+    // The kinds of project there are, to choose one; and app admins keeping
+    // them, with the layout of a person's own space
+    Route::get('project-types', [ProjectAppsController::class, 'types'])->name('project-types.index');
+    Route::prefix('admin')->name('admin.')->group(function () {
+        Route::get('project-types', [ProjectTypeController::class, 'index'])->name('project-types.index');
+        Route::post('project-types', [ProjectTypeController::class, 'store'])->name('project-types.store');
+        Route::put('project-types/order', [ProjectTypeController::class, 'order'])->name('project-types.order');
+        Route::patch('project-types/{type}', [ProjectTypeController::class, 'update'])->name('project-types.update');
+        Route::delete('project-types/{type}', [ProjectTypeController::class, 'destroy'])->name('project-types.destroy');
+        Route::put('personal-layout', [ProjectTypeController::class, 'personal'])->name('personal-layout.update');
+    });
+
     Route::prefix('p/{project}')->name('projects.')->group(function () {
         Route::get('/', [ProjectController::class, 'show'])->name('show');
         Route::get('settings', [ProjectController::class, 'edit'])->name('edit');
         Route::patch('/', [ProjectController::class, 'update'])->name('update');
         Route::delete('/', [ProjectController::class, 'destroy'])->name('destroy');
+        // Its type, and which apps it shows
+        Route::patch('apps', [ProjectAppsController::class, 'update'])->name('apps.update');
 
         Route::post('members', [ProjectMemberController::class, 'store'])->name('members.store');
         Route::scopeBindings()->group(function () {

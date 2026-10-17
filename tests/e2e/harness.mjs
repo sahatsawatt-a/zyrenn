@@ -358,37 +358,68 @@ async function signedIn(
     const kept = `${KEPT}/session-${email}.json`;
     // A full-screen run takes the window's own size, which no pixel ratio can be set beside
     const screen = FULL ? { viewport: null } : { viewport, deviceScaleFactor };
-    let context;
 
-    try {
-        context = await browser.newContext({ ...screen, storageState: kept });
-    } catch {
-        context = await browser.newContext(screen);
+    // A fresh context's first page, signed in. Once in a while the page is
+    // gone before it is up ("Target page, context or browser has been
+    // closed") with nothing on this side closing it: a new context is made
+    // and it is tried again, once. A browser that has gone altogether -- the
+    // machine short of memory (journalctl -u earlyoom) -- is said as such.
+    for (let tries = 1; ; tries++) {
+        let context;
+
+        try {
+            context = await browser.newContext({
+                ...screen,
+                storageState: kept,
+            });
+        } catch {
+            context = await browser.newContext(screen);
+        }
+
+        try {
+            return await firstPage(context);
+        } catch (error) {
+            const gone = /has been closed|Target closed/.test(error.message);
+
+            await context.close().catch(() => {});
+
+            if (!browser.isConnected()) {
+                throw new Error(
+                    `the browser went away while signing in (short of memory? see journalctl -u earlyoom): ${error.message.split('\n')[0]}`,
+                );
+            }
+
+            if (!gone || tries >= 2) {
+                throw error;
+            }
+        }
     }
 
-    if (SHOW_CURSOR) {
-        await context.addInitScript(CURSOR);
-    }
+    async function firstPage(context) {
+        if (SHOW_CURSOR) {
+            await context.addInitScript(CURSOR);
+        }
 
-    const page = await context.newPage();
-    watch(page);
+        const page = await context.newPage();
+        watch(page);
 
-    if (FULL) {
-        watched(page);
-    }
-    await open(page, `${base}${path}`);
-
-    if (new URL(page.url()).pathname === '/login') {
-        await page.getByLabel('Email address').fill(email);
-        await page.getByLabel('Password', { exact: true }).fill(password);
-        await page.getByRole('button', { name: /log in/i }).click();
-        // Back to where it was going, or the dashboard
-        await page.waitForURL((url) => url.pathname !== '/login');
-        await context.storageState({ path: kept });
+        if (FULL) {
+            watched(page);
+        }
         await open(page, `${base}${path}`);
-    }
 
-    return { context, page };
+        if (new URL(page.url()).pathname === '/login') {
+            await page.getByLabel('Email address').fill(email);
+            await page.getByLabel('Password', { exact: true }).fill(password);
+            await page.getByRole('button', { name: /log in/i }).click();
+            // Back to where it was going, or the dashboard
+            await page.waitForURL((url) => url.pathname !== '/login');
+            await context.storageState({ path: kept });
+            await open(page, `${base}${path}`);
+        }
+
+        return { context, page };
+    }
 }
 
 /**

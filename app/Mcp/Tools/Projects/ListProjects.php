@@ -31,6 +31,7 @@ class ListProjects extends UserTool
             ->map(fn (Project $project) => [
                 'ref_id' => $project->ref_id,
                 'name' => $project->name,
+                'type' => $project->type,
                 'role' => $project->getRelationValue('pivot') instanceof Membership ? $project->getRelationValue('pivot')->role : null,
                 'members_count' => $project->members_count,
                 'url' => route('projects.show', $project),

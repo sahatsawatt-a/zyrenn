@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Apps\ProjectType;
 use App\Models\Chat\ChatRoom;
 use App\Models\Concerns\HasRefId;
 use App\Models\Concerns\OwnsContent;
@@ -30,6 +31,8 @@ use Illuminate\Support\Facades\Storage;
  * @property int $id
  * @property string $ref_id
  * @property string $name
+ * @property string $type its project type's key: what apps it shows, grouped how (App\Support\Apps)
+ * @property array<string, bool>|null $apps its own switches, an app's key => on, over its type's
  * @property int|null $created_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -39,6 +42,11 @@ class Project extends Model implements Owner
 {
     /** @use HasFactory<ProjectFactory> */
     use HasFactory, HasRefId, OwnsContent;
+
+    protected function casts(): array
+    {
+        return ['apps' => 'array'];
+    }
 
     /** Runs the project: its members, its name, deleting it. */
     public const OWNER = 'owner';
@@ -155,10 +163,11 @@ class Project extends Model implements Owner
     /**
      * A new project, with whoever started it as its owner.
      */
-    public static function start(User $by, string $name): self
+    public static function start(User $by, string $name, string $type = ProjectType::GENERAL): self
     {
-        return DB::transaction(function () use ($by, $name) {
+        return DB::transaction(function () use ($by, $name, $type) {
             $project = new self(['name' => $name]);
+            $project->type = $type;
             $project->created_by = $by->id;
             $project->save();
 

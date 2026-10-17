@@ -9,7 +9,7 @@ import {
     User,
 } from '@lucide/vue';
 import { computed } from 'vue';
-import NameDialog from '@/components/common/NameDialog.vue';
+import NewProjectDialog from '@/components/app/NewProjectDialog.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -67,8 +67,8 @@ const {
     visitOptions,
 } = useFolderDialogs();
 
-const create = (name: string) =>
-    router.post(store.url(), { name }, visitOptions);
+const create = (name: string, type: string) =>
+    router.post(store.url(), { name, type }, visitOptions);
 </script>
 
 <template>
@@ -176,11 +176,5 @@ const create = (name: string) =>
         </SidebarMenuItem>
     </SidebarMenu>
 
-    <NameDialog
-        v-model:open="nameOpen"
-        title="New project"
-        submit-label="Create"
-        :busy="busy"
-        @submit="create"
-    />
+    <NewProjectDialog v-model:open="nameOpen" :busy="busy" @submit="create" />
 </template>

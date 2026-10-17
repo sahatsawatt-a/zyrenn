@@ -9,7 +9,9 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
+import AppsEditor from '@/components/app/AppsEditor.vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
+import IconByName from '@/components/icons/IconByName.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import Heading from '@/components/common/Heading.vue';
 import InputError from '@/components/common/InputError.vue';
@@ -38,6 +40,9 @@ import type { ProjectRole } from '@/lib/projects';
 import { destroy, edit, update } from '@/routes/projects';
 import { index as connectionsIndex } from '@/routes/projects/connections';
 import * as members from '@/routes/projects/members';
+import { update as updateApps } from '@/routes/projects/apps';
+import { APPS } from '@/lib/apps';
+import type { AppKey, ProjectType } from '@/types/apps';
 import Tip from '@/components/common/Tip.vue';
 
 type Member = {
@@ -55,8 +60,17 @@ const props = defineProps<{
         name: string;
         created_at: string;
         members: Member[];
-        can: { update: boolean; manage_members: boolean; delete: boolean };
+        can: {
+            update: boolean;
+            manage_members: boolean;
+            delete: boolean;
+            // Switch its apps and change its type: owners and editors
+            apps?: boolean;
+        };
     };
+    // The project types there are, and this one's: its type and the apps on
+    types: ProjectType[];
+    apps: { type: string; on: AppKey[] };
 }>();
 
 watchEffect(() => {
@@ -108,6 +122,61 @@ const removeMember = () => {
             firstError(errors);
         },
     });
+};
+
+// ------------------------------------------------------------------- Apps
+// Owners and editors switch the project's apps; viewers see which are on
+const changesApps = computed(() => props.settings.can.apps === true);
+
+const typeNow = computed(
+    () =>
+        props.types.find((type) => type.key === props.apps.type) ??
+        props.types[0] ??
+        null,
+);
+
+const sendApps = (
+    changes: Record<string, string | boolean | Record<string, boolean>>,
+) =>
+    router.patch(updateApps.url(props.settings.ref_id), changes, {
+        preserveScroll: true,
+        onError: firstError,
+    });
+
+const toggleApp = (key: AppKey, on: boolean) =>
+    sendApps({ apps: { [key]: on } });
+
+// A new type: asked first whether the apps it starts with come on too
+const askingType = ref<ProjectType | null>(null);
+
+// What the new type would switch on that is off now
+const comingOn = computed(() =>
+    (askingType.value?.on ?? []).filter(
+        (key) => !props.apps.on.includes(key) && APPS[key],
+    ),
+);
+
+const chooseType = (key: string) => {
+    const type = props.types.find((one) => one.key === key);
+
+    if (!type || type.key === props.apps.type) {
+        return;
+    }
+
+    if (!type.on.some((app) => !props.apps.on.includes(app))) {
+        sendApps({ type: type.key });
+
+        return;
+    }
+
+    askingType.value = type;
+};
+
+const changeType = (switchOn: boolean) => {
+    if (askingType.value) {
+        sendApps({ type: askingType.value.key, switch_on: switchOn });
+        askingType.value = null;
+    }
 };
 
 const deleteOpen = ref(false);
@@ -169,6 +238,65 @@ const remove = () =>
                     >
                 </div>
             </Form>
+        </section>
+
+        <section id="apps" class="flex scroll-mt-6 flex-col gap-4">
+            <Heading
+                variant="small"
+                title="Apps"
+                :description="
+                    changesApps
+                        ? 'What the project’s sidebar shows. Switched off, an app is only out of sight: what is in it stays.'
+                        : 'What the project’s sidebar shows. Its owners and editors choose them.'
+                "
+            />
+
+            <div
+                v-if="types.length"
+                class="flex flex-col gap-2 sm:flex-row sm:items-center sm:gap-3"
+            >
+                <Label for="project-type">Type</Label>
+                <Select
+                    :model-value="apps.type"
+                    :disabled="!changesApps"
+                    @update:model-value="chooseType(String($event))"
+                >
+                    <SelectTrigger
+                        id="project-type"
+                        class="w-full sm:w-64"
+                        data-test="project-type-select"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="type in types"
+                            :key="type.key"
+                            :value="type.key"
+                            :data-type="type.key"
+                        >
+                            <span class="flex items-center gap-2">
+                                <IconByName :name="type.icon" class="size-4" />
+                                {{ type.name }}
+                            </span>
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+                <p
+                    v-if="typeNow"
+                    class="text-muted-foreground min-w-0 text-xs sm:flex-1"
+                >
+                    {{ typeNow.description }}
+                </p>
+            </div>
+
+            <AppsEditor
+                v-if="typeNow"
+                :groups="typeNow.groups"
+                :on="apps.on"
+                :can-change="changesApps"
+                @toggle="toggleApp"
+            />
         </section>
 
         <section class="flex flex-col gap-4">
@@ -399,6 +527,41 @@ const remove = () =>
                     data-test="confirm-remove"
                     @click="removeMember"
                     >{{ removing?.is_me ? 'Leave' : 'Remove' }}</Button
+                >
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog
+        :open="askingType !== null"
+        @update:open="$event || (askingType = null)"
+    >
+        <DialogContent class="sm:max-w-md" data-test="type-change-dialog">
+            <DialogHeader>
+                <DialogTitle>Make it {{ askingType?.name }}?</DialogTitle>
+                <DialogDescription>
+                    Its sidebar is grouped the {{ askingType?.name }} way.
+                    Nothing on now is switched off.
+                </DialogDescription>
+            </DialogHeader>
+            <p class="text-sm">
+                A {{ askingType?.name }} project also starts with
+                <span class="font-medium">{{
+                    comingOn.map((key) => APPS[key].title).join(', ')
+                }}</span
+                >. Switch those on too?
+            </p>
+            <DialogFooter class="gap-2 sm:gap-2">
+                <Button
+                    variant="secondary"
+                    data-test="type-change-only"
+                    @click="changeType(false)"
+                    >Just change the type</Button
+                >
+                <Button
+                    data-test="type-change-switch-on"
+                    @click="changeType(true)"
+                    >Switch them on</Button
                 >
             </DialogFooter>
         </DialogContent>

@@ -1,14 +1,34 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
+import { computed } from 'vue';
+import type { AppKey } from '@/types/apps';
 import type { ProjectGlance } from './glance';
 import Health from './Health.vue';
 import TicketBar from './TicketBar.vue';
 
 // A project at a glance, on its own dashboard: its tickets (who has those in
 // progress, what those on hold wait on), what the product tree says is being
-// built, and whether its workflows and checks run well.
+// built, and whether its workflows and checks run well -- each only when
+// the project has the app it is about.
 
-defineProps<{ glance: ProjectGlance }>();
+const props = defineProps<{
+    glance: ProjectGlance;
+    // The project's apps that are on; left out, all
+    enabled?: AppKey[];
+}>();
+
+const has = (...keys: AppKey[]) =>
+    !props.enabled || keys.some((key) => props.enabled!.includes(key));
+
+const boxes = computed(() => ({
+    tickets: has('tickets'),
+    building: has('product'),
+    running: has('workflows', 'browser_checks'),
+}));
+
+const shownBoxes = computed(
+    () => Object.values(boxes.value).filter(Boolean).length,
+);
 
 const STATUS: Record<string, string> = {
     building: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
@@ -26,10 +46,17 @@ const initials = (name: string | null) =>
 </script>
 
 <template>
-    <section data-test="glance">
+    <section v-if="shownBoxes" data-test="glance">
         <h2 class="mb-2.5 text-[15px] font-semibold">At a glance</h2>
-        <div class="grid gap-3 md:grid-cols-3">
+        <div
+            class="grid gap-3"
+            :class="{
+                'md:grid-cols-2': shownBoxes === 2,
+                'md:grid-cols-3': shownBoxes === 3,
+            }"
+        >
             <div
+                v-if="boxes.tickets"
                 class="bg-card grid content-start gap-2.5 rounded-xl border p-3.5"
             >
                 <h3
@@ -77,6 +104,7 @@ const initials = (name: string | null) =>
             </div>
 
             <div
+                v-if="boxes.building"
                 class="bg-card grid content-start gap-2 rounded-xl border p-3.5"
             >
                 <h3
@@ -108,6 +136,7 @@ const initials = (name: string | null) =>
             </div>
 
             <div
+                v-if="boxes.running"
                 class="bg-card grid content-start gap-2 rounded-xl border p-3.5 text-[13px]"
             >
                 <h3

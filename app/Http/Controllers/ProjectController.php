@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Apps\ProjectType;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Apps;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,9 +26,11 @@ class ProjectController extends Controller
     {
         $validated = $request->validate([
             'name' => ['required', 'string', 'max:255'],
+            // What kind of project: the apps it starts with, grouped its way
+            'type' => ['nullable', 'string', Rule::in(ProjectType::keys())],
         ]);
 
-        $project = Project::start($request->user(), $validated['name']);
+        $project = Project::start($request->user(), $validated['name'], $validated['type'] ?? ProjectType::GENERAL);
 
         return to_route('projects.notes.index', $project);
     }
@@ -60,11 +65,15 @@ class ProjectController extends Controller
                     'is_me' => $member->is($request->user()),
                 ]),
                 'can' => [
+                    'apps' => $request->user()->can('contribute', $project),
                     'update' => $request->user()->can('update', $project),
                     'manage_members' => $request->user()->can('manageMembers', $project),
                     'delete' => $request->user()->can('delete', $project),
                 ],
             ],
+            // Its type and the apps on, beside the types to change it to
+            'types' => ProjectType::query()->types()->get()->map(fn (ProjectType $type) => $type->shown())->values(),
+            'apps' => ['type' => $project->type, 'on' => Apps::of($project)['on']],
         ]);
     }
 

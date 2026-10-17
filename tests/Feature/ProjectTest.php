@@ -225,7 +225,8 @@ class ProjectTest extends TestCase
                 ->where('settings.ref_id', $project->ref_id)
                 ->has('settings.members', 1)
                 ->where('settings.members.0.role', Project::EDITOR)
-                ->where('settings.can', ['update' => false, 'manage_members' => false, 'delete' => false])
+                // An editor switches its apps, and does no more
+                ->where('settings.can', ['apps' => true, 'update' => false, 'manage_members' => false, 'delete' => false])
             );
 
         $this->actingAs(User::factory()->create())

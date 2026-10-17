@@ -1,4 +1,9 @@
 import {
+    Code,
+    Cpu,
+    Headset,
+    LayoutGrid,
+    User,
     Baby,
     Banknote,
     BedDouble,
@@ -185,6 +190,17 @@ export const ICON_GROUPS: IconGroup[] = [
             choice('stethoscope', 'Doctor', Stethoscope),
             choice('wrench', 'Repair', Wrench),
             choice('banknote', 'Money', Banknote),
+        ],
+    },
+    // What a project is for: the types of project wear these
+    {
+        label: 'Work',
+        icons: [
+            choice('code', 'Software', Code),
+            choice('headset', 'Service', Headset),
+            choice('cpu', 'Hardware', Cpu),
+            choice('layout-grid', 'Everything', LayoutGrid),
+            choice('user', 'Person', User),
         ],
     },
     {

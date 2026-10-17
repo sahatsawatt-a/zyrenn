@@ -101,7 +101,9 @@ await runBoard(
         await switcher.click();
         await page.getByRole('menuitem', { name: NAME }).click();
         await page.waitForURL(new RegExp(`/p/${project}/notes$`));
-        await sidebarLink('Project settings').click();
+        // Project settings are in the switcher's menu
+        await switcher.click();
+        await page.getByRole('menuitem', { name: 'Project settings' }).click();
         await page.waitForURL(new RegExp(`/p/${project}/settings$`));
 
         check(

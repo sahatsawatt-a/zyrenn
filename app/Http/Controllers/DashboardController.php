@@ -10,6 +10,7 @@ use App\Models\Owner;
 use App\Models\Project;
 use App\Models\Table\Table;
 use App\Models\User;
+use App\Support\Apps;
 use App\Support\Dashboard\Glance;
 use App\Support\Dashboard\Previews;
 use App\Support\Dashboard\Waiting;
@@ -48,6 +49,8 @@ class DashboardController extends Controller
         $recent = $this->recent([$owner->notes(), $owner->boards(), $owner->tables()], $shared);
 
         return Inertia::render('dashboard/Index', [
+            // The apps on here, for the New menu and the glance
+            'enabled' => Apps::of($shared ? $owner : $user)['on'],
             // What waits on them, most pressing first, here or everywhere
             'waiting' => Waiting::for($user, $shared ? $owner : null),
             // Each of their projects at a glance; on a project's, that one in full

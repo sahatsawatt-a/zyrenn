@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\ConnectionSignInController;
+use App\Http\Controllers\Settings\AppsController;
 use App\Http\Controllers\Settings\McpController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -27,6 +28,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+
+    // The apps of one's own space
+    Route::get('settings/apps', [AppsController::class, 'edit'])->name('apps.edit');
+    Route::patch('settings/apps', [AppsController::class, 'update'])->name('apps.update');
 
     Route::get('settings/mcp', [McpController::class, 'edit'])->name('mcp.edit');
     Route::post('settings/mcp/tokens', [McpController::class, 'store'])->name('mcp.tokens.store');

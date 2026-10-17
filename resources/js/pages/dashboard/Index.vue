@@ -34,6 +34,7 @@ import RecentCard from '@/features/dashboard/components/RecentCard.vue';
 import WaitingList from '@/features/dashboard/components/WaitingList.vue';
 import type { WaitingItem } from '@/features/dashboard/components/WaitingList.vue';
 import type { Preview, RecentItem } from '@/features/dashboard/preview';
+import type { AppKey } from '@/types/apps';
 import { canChange, owned } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -82,6 +83,8 @@ const props = defineProps<{
     }[];
     // A project's
     members?: { name: string; role: string; is_me: boolean }[];
+    // The space's apps that are on: what New offers, what the glance shows
+    enabled?: AppKey[];
 }>();
 
 // What is in the space, made, changed or taken away elsewhere, and its chats
@@ -172,17 +175,35 @@ const kinds: Record<
 
 const make = (kind: Kind) => router.post(kinds[kind].store.url());
 
+// New offers only what the space has the app for
+const APP_OF: Record<Kind, AppKey> = {
+    note: 'notes',
+    board: 'boards',
+    table: 'tables',
+};
+
+const offered = computed(() =>
+    (Object.keys(kinds) as Kind[]).filter(
+        (kind) => !props.enabled || props.enabled.includes(APP_OF[kind]),
+    ),
+);
+
 // What is here, as one quiet line
-const quiet = computed(() => [
-    { n: props.counts.notes, word: 'note' },
-    { n: props.counts.boards, word: 'board' },
-    { n: props.counts.tables, word: 'table' },
-    {
-        n: props.counts.files,
-        word: 'file',
-        after: `${formatBytes(props.counts.bytes)} in the Drive`,
-    },
-]);
+const quiet = computed(() =>
+    [
+        { app: 'notes', n: props.counts.notes, word: 'note' },
+        { app: 'boards', n: props.counts.boards, word: 'board' },
+        { app: 'tables', n: props.counts.tables, word: 'table' },
+        {
+            app: 'drive',
+            n: props.counts.files,
+            word: 'file',
+            after: `${formatBytes(props.counts.bytes)} in the Drive`,
+        },
+    ].filter(
+        (one) => !props.enabled || props.enabled.includes(one.app as AppKey),
+    ),
+);
 
 const roleLabel = (role: string) =>
     role.charAt(0).toUpperCase() + role.slice(1);
@@ -214,7 +235,7 @@ const roleLabel = (role: string) =>
                     }}</AvatarFallback>
                 </Avatar>
             </div>
-            <DropdownMenu v-if="canChange()">
+            <DropdownMenu v-if="canChange() && offered.length">
                 <DropdownMenuTrigger as-child>
                     <Button data-test="new-menu"
                         ><Plus /> New <ChevronDown class="opacity-60"
@@ -222,12 +243,13 @@ const roleLabel = (role: string) =>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem
-                        v-for="(kind, key) in kinds"
+                        v-for="key in offered"
                         :key="key"
                         :data-test="`new-${key}`"
                         @select="make(key)"
                     >
-                        <component :is="kind.icon" /> {{ kind.label }}
+                        <component :is="kinds[key].icon" />
+                        {{ kinds[key].label }}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>
@@ -274,7 +296,7 @@ const roleLabel = (role: string) =>
 
         <!-- This project at a glance, and what happened in it -->
         <template v-if="projectGlance">
-            <ProjectGlance :glance="projectGlance" />
+            <ProjectGlance :glance="projectGlance" :enabled="enabled" />
 
             <div class="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
                 <ActivityFeed :lines="projectGlance.activity" />

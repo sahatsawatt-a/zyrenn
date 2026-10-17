@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Models\Chat\ChatRoom;
 use App\Models\Project;
+use App\Support\Apps;
 use App\Support\Copyright;
 use App\Support\Live\Collab;
 use Illuminate\Database\Eloquent\Model;
@@ -57,6 +58,8 @@ class HandleInertiaRequests extends Middleware
             // Whether notes and boards are edited live, through the collaboration server
             'collab' => Collab::enabled(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            // What the sidebar shows here: the space's apps that are on, grouped its way
+            'sidebar' => fn () => $request->user() ? Apps::sidebar($request->user(), $this->projectOf($request)) : null,
         ];
     }
 
@@ -70,13 +73,7 @@ class HandleInertiaRequests extends Middleware
     private function currentProject(Request $request): ?array
     {
         $user = $request->user();
-        $project = $request->route('project');
-
-        if (! $project instanceof Project) {
-            $project = collect($request->route()?->parameters() ?? [])
-                ->first(fn ($bound) => $bound instanceof Model && $bound->getAttribute('project_id') !== null)
-                ?->getRelationValue('project');
-        }
+        $project = $this->projectOf($request);
 
         if (! $project instanceof Project || ! $user) {
             return null;
@@ -88,5 +85,22 @@ class HandleInertiaRequests extends Middleware
             // Its chats with customers still to be answered, for the sidebar
             'inbox' => ChatRoom::query()->customers($project)->where('status', ChatRoom::OPEN)->count(),
         ];
+    }
+
+    /**
+     * The project the page is in: the one in the URL, or the one the note,
+     * board, table or file being shown belongs to.
+     */
+    private function projectOf(Request $request): ?Project
+    {
+        $project = $request->route('project');
+
+        if (! $project instanceof Project) {
+            $project = collect($request->route()?->parameters() ?? [])
+                ->first(fn ($bound) => $bound instanceof Model && $bound->getAttribute('project_id') !== null)
+                ?->getRelationValue('project');
+        }
+
+        return $project instanceof Project ? $project : null;
     }
 }
