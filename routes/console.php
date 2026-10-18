@@ -1,11 +1,13 @@
 <?php
 
+use App\Events\AppUpdated;
 use App\Jobs\ReadKnowledge;
 use App\Models\Drive\DriveFile;
 use App\Models\Knowledge\KnowledgeBase;
 use App\Models\User;
 use App\Support\Browser\SuiteRun;
 use App\Support\Drive\VideoMp4;
+use App\Support\Live\Collab;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Health;
 use App\Support\Workflow\Inbound\Schedules;
@@ -159,3 +161,25 @@ Artisan::command('drive:videos-to-mp4 {--limit=0 : At most this many} {--dry : O
 
     $this->info("{$done} made MP4".($failed ? ", {$failed} not" : '').'.');
 })->purpose('Make the Drive\'s WebM videos MP4, in place');
+
+// Every open page told that Zyrenn was built again (bin/deploy runs it after
+// the build): a page of an older build reloads itself at a quiet moment
+Artisan::command('app:updated', function () {
+    $build = Collab::build();
+
+    if ($build === null) {
+        $this->error('Nothing is built (no public/build/manifest.json): no page was told.');
+
+        return 1;
+    }
+
+    try {
+        broadcast(new AppUpdated($build));
+    } catch (Throwable $e) {
+        $this->error("Open pages were not told: {$e->getMessage()}");
+
+        return 1;
+    }
+
+    $this->info("Open pages told that build {$build} is out; older ones reload when quiet.");
+})->purpose('Tell every open page that Zyrenn was updated, so older ones reload');

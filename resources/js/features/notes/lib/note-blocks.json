@@ -19,6 +19,7 @@
         "pageBreak",
         "blockMath",
         "image",
-        "video"
+        "video",
+        "youtube"
     ]
 }

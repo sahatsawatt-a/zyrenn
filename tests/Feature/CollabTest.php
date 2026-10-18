@@ -3,14 +3,17 @@
 namespace Tests\Feature;
 
 use App\Events\Deleted;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Board\Board;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Live\Collab;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request as SentRequest;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -58,14 +61,15 @@ class CollabTest extends TestCase
         $project->members()->attach($editor, ['role' => Project::EDITOR]);
         $project->members()->attach($viewer, ['role' => Project::VIEWER]);
         $document = "notes.{$note->ref_id}";
+        $build = Collab::build();
 
         $this->actingAs($editor)
-            ->getJson(route('collab.auth', ['document' => $document]))
+            ->getJson(route('collab.auth', ['document' => $document, 'build' => $build]))
             ->assertOk()
-            ->assertExactJson(['user' => ['id' => $editor->id, 'name' => 'Ada'], 'read_only' => false]);
+            ->assertExactJson(['user' => ['id' => $editor->id, 'name' => 'Ada'], 'read_only' => false, 'build' => $build]);
 
         $this->actingAs($viewer)
-            ->getJson(route('collab.auth', ['document' => $document]))
+            ->getJson(route('collab.auth', ['document' => $document, 'build' => $build]))
             ->assertJsonPath('read_only', true);
 
         $this->actingAs(User::factory()->create())
@@ -79,6 +83,46 @@ class CollabTest extends TestCase
         $this->actingAs($editor)
             ->getJson(route('collab.auth', ['document' => 'tables.anything']))
             ->assertNotFound();
+    }
+
+    public function test_a_page_from_an_older_build_is_told_to_reload()
+    {
+        // Its editor would delete the blocks it doesn't know from the shared
+        // document, so it may not open one
+        $this->app->instance(HandleInertiaRequests::class, new class extends HandleInertiaRequests
+        {
+            public function version(Request $request): string
+            {
+                return 'build-2';
+            }
+        });
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create();
+        $document = "notes.{$note->ref_id}";
+
+        foreach (['build-1', null] as $older) {
+            $this->actingAs($user)
+                ->getJson(route('collab.auth', ['document' => $document, 'build' => $older]))
+                ->assertStatus(409)
+                ->assertJsonPath('build', 'build-2');
+        }
+
+        $this->actingAs($user)
+            ->getJson(route('collab.auth', ['document' => $document, 'build' => 'build-2']))
+            ->assertOk()
+            ->assertJsonPath('build', 'build-2');
+    }
+
+    public function test_the_app_tells_the_collaboration_server_its_build()
+    {
+        config(['services.collab.url' => 'http://collab:1234', 'services.collab.secret' => 'shh']);
+        Http::fake(['collab:1234/*' => Http::response(['live' => true])]);
+        $note = Note::factory()->create();
+
+        Collab::flush($note);
+
+        // So anyone in the document on an older build is put out first
+        Http::assertSent(fn (SentRequest $request) => $request['build'] === Collab::build());
     }
 
     public function test_nobody_signed_in_opens_anything()
@@ -159,6 +203,35 @@ class CollabTest extends TestCase
         $this->assertSame($content, $note->versions()->sole()->content);
     }
 
+    public function test_a_note_that_loses_every_block_of_a_kind_is_kept_as_it_was_first()
+    {
+        $words = fn (string $text) => ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]];
+        $video = ['type' => 'youtube', 'attrs' => ['id' => 'yt000001', 'video' => 'dQw4w9WgXcQ']];
+        $before = ['type' => 'doc', 'content' => [$words('Lesson'), $video]];
+        $note = Note::factory()->create(['title' => 'Lesson', 'content' => $before]);
+        $note->versions()->delete();
+        $store = fn (array $content) => $this->putJson(route('collab.update', "notes.{$note->ref_id}"), [
+            'state' => 'c3RhdGU=', 'content' => $content, 'title' => 'Lesson', 'is_wide' => false, 'updated_by' => null,
+        ], $this->internal())->assertNoContent();
+
+        // Words changed, the video still there: only the usual version of
+        // what it became, nothing kept from before
+        $store(['type' => 'doc', 'content' => [$words('Lesson one'), $video]]);
+        $this->assertSame('Lesson one', $note->versions()->sole()->content['content'][0]['content'][0]['text']);
+
+        $note->versions()->delete();
+
+        // Its only video gone -- as an editor that didn't know the block
+        // would leave it: the note as it was is a version to restore
+        $store(['type' => 'doc', 'content' => [$words('Lesson one')]]);
+        $this->assertSame([$video], array_values(array_filter(
+            $note->versions()->sole()->content['content'],
+            fn (array $block) => $block['type'] === 'youtube',
+        )));
+        // ...and what it became is still kept, as the server asked
+        $this->assertSame(['paragraph'], array_column($note->fresh()->content['content'], 'type'));
+    }
+
     public function test_restoring_a_version_reaches_whoever_has_the_note_open()
     {
         $user = User::factory()->create();
@@ -175,7 +248,8 @@ class CollabTest extends TestCase
             ->postJson(route('notes.versions.restore', [$note, $version]))
             ->assertOk();
 
-        $this->assertNull($note->fresh()->ydoc);
+        // Taken into the shared state as a change; what was kept stays
+        $this->assertSame('c3RhdGU=', $note->fresh()->ydoc);
         Http::assertSent(fn (SentRequest $request) => $request->url() === 'http://collab.test/replace'
             && $request['document'] === "notes.{$note->ref_id}"
             && $request['title'] === 'Old'
@@ -208,7 +282,10 @@ class CollabTest extends TestCase
         // e.g. update-note over MCP
         $note->update(['title' => 'Renamed']);
 
-        $this->assertNull($note->fresh()->ydoc);
+        // The server makes it a change to the shared state as it was kept --
+        // opened from it if nobody has it open -- so a copy held offline
+        // merges with it on coming back rather than undoing it
+        $this->assertSame('c3RhdGU=', $note->fresh()->ydoc);
         Http::assertSent(fn (SentRequest $request) => $request->url() === 'http://collab.test/replace'
             && $request->header('X-Collab-Secret') === [self::SECRET]
             && $request['document'] === "notes.{$note->ref_id}"
@@ -225,10 +302,34 @@ class CollabTest extends TestCase
         // e.g. update-board over MCP
         $board->update(['content' => ['items' => $items]]);
 
-        $this->assertNull($board->fresh()->ydoc);
+        $this->assertSame('c3RhdGU=', $board->fresh()->ydoc);
         Http::assertSent(fn (SentRequest $request) => $request['document'] === "boards.{$board->ref_id}"
             && $request['items'] === $items
             && ! isset($request['title']));
+    }
+
+    public function test_a_change_the_server_cannot_take_drops_the_shared_state()
+    {
+        config(['services.collab.url' => 'http://collab-down.test']);
+        Http::fake(['collab-down.test/*' => Http::response('', 500)]);
+        $board = Board::factory()->create(['title' => 'Map']);
+        $board->forceFill(['ydoc' => 'c3RhdGU='])->save();
+
+        $board->update(['title' => 'Renamed']);
+
+        // It no longer says what was saved: the next open starts afresh from
+        // the saved board, as a new epoch a page with an older copy reloads for
+        $this->assertNull($board->fresh()->ydoc);
+        $this->assertSame('Renamed', $board->fresh()->title);
+    }
+
+    public function test_a_new_note_or_board_asks_nothing_of_the_server()
+    {
+        Note::factory()->create();
+        Board::factory()->create();
+
+        // Nobody can hold a copy of what was only just made
+        Http::assertNothingSent();
     }
 
     public function test_moving_a_note_to_a_folder_changes_nothing_anyone_is_editing()

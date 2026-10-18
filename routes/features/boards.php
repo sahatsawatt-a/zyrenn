@@ -4,6 +4,7 @@ use App\Http\Controllers\Board\BoardController;
 use App\Http\Controllers\Board\BoardFolderController;
 use App\Http\Controllers\Board\BoardRenderController;
 use App\Http\Controllers\Board\BoardShapeController;
+use App\Http\Controllers\Board\BoardVersionController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -36,6 +37,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('board-folders', BoardFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['board-folders' => 'folder']);
+
+    // Its history: versions taken as it is edited, pinned, or kept before a
+    // save took a lot away -- each restored in a click (#66)
+    Route::scopeBindings()->group(function () {
+        Route::resource('boards.versions', BoardVersionController::class)
+            ->only(['index', 'store', 'update', 'destroy']);
+        Route::post('boards/{board}/versions/{version}/restore', [BoardVersionController::class, 'restore'])
+            ->name('boards.versions.restore');
+    });
 
     // Shapes of one's own, made on a board, for the shape library of any board
     Route::get('boards/{board}/shapes', [BoardShapeController::class, 'index'])->name('boards.shapes.index');

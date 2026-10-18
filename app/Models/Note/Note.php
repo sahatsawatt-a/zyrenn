@@ -62,6 +62,12 @@ class Note extends Model
     protected static function booted(): void
     {
         static::saving(function (Note $note) {
+            // Written here, not by an editor through the collaboration
+            // server: nothing the app being served would drop (#65)
+            if ($note->isDirty('content') && ! $note->isDirty('ydoc') && is_array($note->content)) {
+                NoteBlocks::refuseUnserved($note->content);
+            }
+
             // Every block can be named on its own (NoteBlocks). What the
             // collaboration server keeps has its ids already, given where the
             // blocks were written, so the live copy and this one agree
@@ -78,18 +84,15 @@ class Note extends Model
             if ($note->isDirty('content')) {
                 $note->plain_text = $note->content ? TiptapMarkdown::toMarkdown($note->content) : null;
             }
-
-            // Changed from elsewhere -- MCP, a rename from the list -- rather than
-            // by the collaboration server: its shared state no longer says the same
-            if ($note->exists && $note->isDirty(self::SHARED) && ! $note->isDirty('ydoc')) {
-                $note->ydoc = null;
-            }
         });
 
-        // ...so whoever has it open is sent the change
         static::saved(function (Note $note) {
-            if ($note->ydoc === null && $note->wasChanged(self::SHARED)) {
-                Collab::replace($note, Collab::changes($note));
+            // Changed from elsewhere -- MCP, a rename from the list -- rather
+            // than by the collaboration server: taken into its shared state
+            // there, so whoever has it open sees it, and a copy held offline
+            // merges with it rather than undoing it (Collab::replace)
+            if ($note->wasChanged(self::SHARED) && ! $note->wasChanged('ydoc')) {
+                Collab::replaceOrDrop($note);
             }
 
             // What it links to, for the pages linked to to know of

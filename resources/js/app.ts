@@ -5,6 +5,7 @@ import { initializeTheme } from './composables/useAppearance';
 import AppLayout from './layouts/AppLayout.vue';
 import AuthLayout from './layouts/AuthLayout.vue';
 import SettingsLayout from './layouts/settings/Layout.vue';
+import { watchForUpdates } from './lib/appUpdates';
 import { initializeFlashToast } from './lib/flashToast';
 import { configureEcho } from '@laravel/echo-vue';
 
@@ -25,6 +26,9 @@ if (typeof window !== 'undefined') {
         forceTLS: window.location.protocol === 'https:',
         enabledTransports: ['ws', 'wss'],
     });
+
+    // A newer build out: reloaded at a quiet moment (lib/appUpdates)
+    watchForUpdates();
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';

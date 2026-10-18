@@ -53,6 +53,7 @@
         <MediaPickerDialog
             v-model:open="showPicker"
             :kind="pickKind"
+            youtube
             @insert="onMediaPicked"
         />
 
@@ -62,7 +63,8 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useTemplateRef } from 'vue';
+import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import type { Ref } from 'vue';
 import type { Editor } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
 import { toast } from 'vue-sonner';
@@ -75,7 +77,8 @@ import UniqueID from '@tiptap/extension-unique-id';
 import noteBlocks from '@/features/notes/lib/note-blocks.json';
 import CollaborationCaret from '@tiptap/extension-collaboration-caret';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import type * as Y from 'yjs';
+import * as Y from 'yjs';
+import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { TableKit } from '@tiptap/extension-table';
@@ -97,12 +100,15 @@ import { BlockAnchors } from '@/features/notes/nodes/BlockAnchors';
 import { PdfHidden } from '@/features/notes/nodes/PdfHidden';
 import { ImageNode } from '@/features/notes/nodes/ImageNode';
 import { VideoNode } from '@/features/notes/nodes/VideoNode';
+import { YouTubeNode } from '@/features/notes/nodes/YouTubeNode';
+import { youTubeBlock } from '@/lib/youtube';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
 import { isImageFile, isVideoFile, uploadToDrive } from '@/lib/drive';
 import type { MediaKind } from '@/lib/drive';
 import { markEditorReady } from '@/lib/printReady';
+import { useSpellcheck } from '@/composables/useSpellcheck';
 import CustomMenu from './CustomMenu.vue';
 import TableMenu from './TableMenu.vue';
 import LinkMenu from './LinkMenu.vue';
@@ -155,6 +161,7 @@ const props = withDefaults(
             document: Y.Doc;
             provider: HocuspocusProvider;
             me: { name: string; color: string };
+            refused?: Ref<boolean>;
         } | null;
     }>(),
     {
@@ -192,9 +199,13 @@ const trackPosition = (target: Editor, pos: number) => {
 
 const insertMediaAt = (target: Editor, pos: number, media: PickedMedia) => {
     const at = Math.min(pos, target.state.doc.content.size);
+    // A YouTube link plays in YouTube's own player
     const node =
         media.kind === 'video'
-            ? { type: 'video', attrs: { src: media.src, title: media.name } }
+            ? (youTubeBlock(media.src) ?? {
+                  type: 'video',
+                  attrs: { src: media.src, title: media.name },
+              })
             : { type: 'image', attrs: { src: media.src, alt: media.name } };
     target.chain().insertContentAt(at, node).run();
     return target.state.selection.to;
@@ -253,6 +264,8 @@ const onMediaPicked = (picked: PickedMedia[]) => {
     target.commands.focus();
 };
 
+const spellcheck = useSpellcheck();
+
 // Initialize the reactive menu overlay and scroll-tracking mechanics
 const {
     showMenu,
@@ -280,7 +293,12 @@ const editor = useEditor({
             // A link typed without a scheme is https, and only a safe scheme
             // is a link at all; LinkIcons opens them, so a click while writing
             // only puts the caret in one
+            // Code is never spell-checked: an address, a class name, a path
+            // is not a misspelt word
+            code: { HTMLAttributes: { spellcheck: 'false' } },
             link: {
+                // Nor is a link, so often its address written short
+                HTMLAttributes: { spellcheck: 'false' },
                 openOnClick: false,
                 defaultProtocol: 'https',
                 protocols: SAFE_PROTOCOLS.filter(
@@ -372,9 +390,11 @@ const editor = useEditor({
               ]
             : []),
 
-        // Images and videos from the Drive or a link (see ImageNode, VideoNode)
+        // Images and videos from the Drive or a link (see ImageNode, VideoNode),
+        // and YouTube videos in YouTube's player
         ImageNode,
         VideoNode,
+        YouTubeNode,
 
         // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
         CurrentLinePlaceholder,
@@ -389,6 +409,9 @@ const editor = useEditor({
     editable: props.editable,
     autofocus: props.autofocus ? 'end' : false,
     editorProps: {
+        // The prose is checked unless the person turned it off (Settings →
+        // Appearance); code, links and diagram sources say no for themselves
+        attributes: { spellcheck: spellcheck.value ? 'true' : 'false' },
         handlePaste: (view, event) => {
             const files = Array.from(event.clipboardData?.files ?? []).filter(
                 isMediaFile,
@@ -434,27 +457,50 @@ const pastedLink = ref<{ pos: number; url: string } | null>(null);
 
 /**
  * A bare link pasted. Over chosen text, it links the text (the Link
- * extension's own linkOnPaste). On a line of its own, it goes in as a link and
- * LinkPasteMenu offers a card or a map instead. Anywhere else, it goes in
+ * extension's own linkOnPaste). On a line of its own, a YouTube link is its
+ * player; any other goes in as a link and LinkPasteMenu offers a card or a
+ * map instead. Anywhere else, it goes in
  * written short -- "example.com/a-long-pa…" -- linking the whole of it.
  */
 const pasteLink = (state: EditorState, text: string) => {
-    const url = pastedUrl(text);
     const { selection } = state;
 
-    if (!url || !isSafeUrl(url) || !selection.empty || !editor.value) {
+    if (!selection.empty || !editor.value) {
         return false;
     }
 
     const parent = selection.$from.parent;
     const alone = parent.type.name === 'paragraph' && parent.content.size === 0;
-    const label = shortLabel(url);
+    // Asked first: a YouTube address is one written without https:// too,
+    // which is no link to pastedUrl -- the Link extension would take it
+    const youtube = alone ? youTubeBlock(text) : null;
+
+    if (youtube) {
+        const line = selection.$from.before();
+
+        editor.value
+            .chain()
+            .insertContentAt(
+                { from: line, to: line + parent.nodeSize },
+                youtube,
+            )
+            .run();
+        pastedLink.value = null;
+
+        return true;
+    }
+
+    const url = pastedUrl(text);
+
+    if (!url || !isSafeUrl(url)) {
+        return false;
+    }
 
     editor.value
         .chain()
         .insertContent({
             type: 'text',
-            text: label,
+            text: shortLabel(url),
             marks: [{ type: 'link', attrs: { href: url } }],
         })
         // What is typed next is not part of the link
@@ -505,6 +551,108 @@ defineExpose({
         editor.value?.commands.focus('start');
     },
 });
+
+// ---- a block this page doesn't know ----
+//
+// Shared, a kind of block newer than this page's code (the app updated while
+// it was open, or written over MCP before the build caught up) can't be
+// shown -- and the binding deletes from the shared document what it can't
+// show, for everyone. So before it sees anything that arrives, the document
+// is looked through: if it holds a kind this editor has no node for, the
+// binding is let go first, and the page asks to be reloaded.
+
+/** The first kind of block in a shared document that `known` has no node for. */
+const unknownKind = (
+    parent: Y.XmlFragment | Y.XmlElement,
+    known: Record<string, unknown>,
+): string | null => {
+    for (const child of parent.toArray()) {
+        if (child instanceof Y.XmlElement) {
+            const kind = known[child.nodeName]
+                ? unknownKind(child, known)
+                : child.nodeName;
+
+            if (kind) {
+                return kind;
+            }
+        }
+    }
+
+    return null;
+};
+
+/** A document with the kinds `known` has no node for left out. */
+const withoutUnknown = (
+    node: JSONContent,
+    known: Record<string, unknown>,
+): JSONContent => ({
+    ...node,
+    ...(node.content
+        ? {
+              content: node.content
+                  .filter((child) => child.type && known[child.type])
+                  .map((child) => withoutUnknown(child, known)),
+          }
+        : {}),
+});
+
+const unknownBlock = ref<string | null>(null);
+
+const guardUnknown = (transaction: Y.Transaction) => {
+    const target = editor.value;
+
+    // What this page writes it knows; only what arrives is looked through
+    if (!target || !props.shared || transaction.local || unknownBlock.value) {
+        return;
+    }
+
+    const kind = unknownKind(
+        props.shared.document.getXmlFragment('default'),
+        target.schema.nodes,
+    );
+
+    if (!kind) {
+        return;
+    }
+
+    unknownBlock.value = kind;
+    // The binding, its undo and its cursors taken out altogether: only let
+    // go, it would be taken up again -- and the document drawn afresh, the
+    // unknown block deleted -- the next time any plugin is added
+    for (const plugin of ['y-sync', 'y-undo', 'yjs-cursor']) {
+        target.unregisterPlugin(plugin);
+    }
+    target.setEditable(false);
+    // What it does know, shown to read -- drawn from the shared document,
+    // which nothing here writes to any more
+    target.commands.setContent(
+        withoutUnknown(
+            yXmlFragmentToProsemirrorJSON(
+                props.shared.document.getXmlFragment('default'),
+            ),
+            target.schema.nodes,
+        ),
+        { emitUpdate: false },
+    );
+    toast('This note has something this page can’t show', {
+        description: 'Reload to see and edit all of it.',
+        duration: Infinity,
+        action: { label: 'Reload', onClick: () => window.location.reload() },
+    });
+};
+
+props.shared?.document.on('beforeObserverCalls', guardUnknown);
+onBeforeUnmount(() =>
+    props.shared?.document.off('beforeObserverCalls', guardUnknown),
+);
+
+// Shared, and the server won't let this page in (an older build, say): what
+// is typed here would go nowhere, so nothing can be. The props stay as they
+// are -- the menus that come and go with them move their own elements
+watch(
+    () => props.shared?.refused?.value,
+    (refused) => refused && editor.value?.setEditable(false),
+);
 
 onBeforeUnmount(() => {
     editor.value?.destroy();

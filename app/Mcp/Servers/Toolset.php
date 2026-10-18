@@ -7,8 +7,10 @@ use App\Mcp\Tools\Boards\DeleteBoard;
 use App\Mcp\Tools\Boards\GetBoard;
 use App\Mcp\Tools\Boards\ListBoardFolders;
 use App\Mcp\Tools\Boards\ListBoards;
+use App\Mcp\Tools\Boards\ListBoardVersions;
 use App\Mcp\Tools\Boards\ListMyShapes;
 use App\Mcp\Tools\Boards\PlaceMyShape;
+use App\Mcp\Tools\Boards\RestoreBoardVersion;
 use App\Mcp\Tools\Boards\SaveMyShape;
 use App\Mcp\Tools\Boards\UpdateBoard;
 use App\Mcp\Tools\BrowserChecks\CloseBrowserPage;
@@ -125,6 +127,8 @@ final class Toolset
         PlaceMyShape::class,
         SaveMyShape::class,
         DeleteBoard::class,
+        ListBoardVersions::class,
+        RestoreBoardVersion::class,
         ListTables::class,
         ListTableFolders::class,
         GetTable::class,

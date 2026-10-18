@@ -4,6 +4,7 @@ namespace App\Support\Note;
 
 use App\Support\Markdown\TiptapMarkdown;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * A note as blocks: each paragraph, heading, list, list item, table and so on
@@ -17,6 +18,9 @@ use Illuminate\Support\Str;
  */
 final class NoteBlocks
 {
+    /** Kinds that only hold words, left out of kinds(). */
+    private const WORDS = ['doc', 'paragraph', 'text', 'hardBreak', 'heading', 'bulletList', 'orderedList', 'listItem', 'blockquote'];
+
     /** Kinds of list, and the kind of item each holds. */
     private const LISTS = ['bulletList' => 'listItem', 'orderedList' => 'listItem', 'taskList' => 'taskItem'];
 
@@ -38,6 +42,82 @@ final class NoteBlocks
     }
 
     /**
+     * The kinds of block the built app now being served was built with
+     * (public/build/note-blocks.json, written by the build): null when it
+     * serves none -- the dev server -- or a build from before the list.
+     *
+     * @return list<string>|null
+     */
+    public static function served(): ?array
+    {
+        $path = public_path('build/note-blocks.json');
+
+        if (! config('app.serve_built') || ! is_file($path)) {
+            return null;
+        }
+
+        static $read = [];
+        $key = $path.'@'.filemtime($path);
+
+        return $read[$key] ??= array_values(array_map('strval', (array) (json_decode((string) file_get_contents($path), true)['types'] ?? [])));
+    }
+
+    /**
+     * The kinds of block in what is to be written -- a note, or edits to
+     * one -- that this app knows and the built app being served does not.
+     * Its editor would drop them the next time the note is opened there:
+     * that is how a lesson lost its videos (#65). None while no build is
+     * served.
+     *
+     * @param  array<array-key, mixed>  $nodes
+     * @return list<string>
+     */
+    public static function unserved(array $nodes): array
+    {
+        $served = self::served();
+
+        if ($served === null) {
+            return [];
+        }
+
+        $found = [];
+        $walk = function (array $node) use (&$walk, &$found): void {
+            if (is_string($node['type'] ?? null)) {
+                $found[$node['type']] = true;
+            }
+
+            foreach ($node as $value) {
+                if (is_array($value)) {
+                    $walk($value);
+                }
+            }
+        };
+        $walk($nodes);
+
+        return array_values(array_diff(array_intersect(array_keys($found), self::spec()['types']), $served));
+    }
+
+    /**
+     * Refuses to write what the app being served would drop, saying why.
+     *
+     * @param  array<array-key, mixed>  $nodes
+     *
+     * @throws ValidationException
+     */
+    public static function refuseUnserved(array $nodes): void
+    {
+        $kinds = self::unserved($nodes);
+
+        if ($kinds !== []) {
+            throw ValidationException::withMessages(['content' => sprintf(
+                'Not written: the note would hold %s, which the app being served was built without -- its editor would drop %s the next time the note is opened. Build the app (npx vp build), then write it again.',
+                implode(', ', array_map(fn (string $kind) => "\"{$kind}\"", $kinds)),
+                count($kinds) === 1 ? 'it' : 'them',
+            )]);
+        }
+    }
+
+    /**
      * The document with an id on every block that should carry one. A block
      * without one, or with one used before it (a paragraph split in two), gets
      * a new one; the rest keep theirs.
@@ -54,6 +134,44 @@ final class NoteBlocks
         $seen = [];
 
         return self::giveIds($doc, $seen);
+    }
+
+    /**
+     * How many of each kind of thing the note holds -- pictures, videos,
+     * tables, diagrams, maths -- leaving out the kinds that only hold words
+     * (paragraphs, headings, lists), which come and go as anyone types.
+     *
+     * @param  array<string, mixed>|null  $doc
+     * @return array<string, int>
+     */
+    public static function kinds(?array $doc): array
+    {
+        $kinds = [];
+
+        $count = function (array $node) use (&$count, &$kinds): void {
+            $type = (string) ($node['type'] ?? '');
+            $kind = $type === 'codeBlock' && ($node['attrs']['language'] ?? 'plaintext') !== 'plaintext'
+                ? 'codeBlock:'.$node['attrs']['language']
+                : $type;
+
+            if (! in_array($type, self::WORDS, true)) {
+                $kinds[$kind] = ($kinds[$kind] ?? 0) + 1;
+            }
+
+            foreach ($node['content'] ?? [] as $child) {
+                if (is_array($child)) {
+                    $count($child);
+                }
+            }
+        };
+
+        foreach ($doc['content'] ?? [] as $block) {
+            if (is_array($block)) {
+                $count($block);
+            }
+        }
+
+        return $kinds;
     }
 
     /**
@@ -311,7 +429,7 @@ final class NoteBlocks
             $type === 'heading' => 'heading '.($block['attrs']['level'] ?? 1),
             // A diagram, a board, trip or place shown in the note, or a link
             // shown as a card, is a code block underneath
-            $type === 'codeBlock' && in_array($block['attrs']['language'] ?? '', ['mermaid', 'circuit', 'plot', 'timing', 'board', 'trip', 'map', 'link'], true) => $block['attrs']['language'],
+            $type === 'codeBlock' && in_array($block['attrs']['language'] ?? '', ['mermaid', 'circuit', 'plot', 'timing', 'board', 'trip', 'map', 'link', 'quiz'], true) => $block['attrs']['language'],
             $type === 'pageBreak' => 'page break',
             default => $type,
         };
@@ -336,6 +454,10 @@ final class NoteBlocks
 
         if ($type === 'video') {
             return (string) ($node['attrs']['title'] ?? '');
+        }
+
+        if ($type === YouTube::NODE) {
+            return (string) ($node['attrs']['caption'] ?? '');
         }
 
         if (in_array($type, ['blockMath', 'inlineMath'], true)) {

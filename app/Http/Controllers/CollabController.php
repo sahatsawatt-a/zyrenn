@@ -5,10 +5,12 @@ namespace App\Http\Controllers;
 use App\Models\Board\Board;
 use App\Models\Note\Note;
 use App\Support\Live\Collab;
+use App\Support\Note\NoteBlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 
 /**
@@ -20,19 +22,31 @@ class CollabController extends Controller
 {
     /**
      * May the signed-in user open this document, and change it? Asked with the
-     * cookie their browser sent the collaboration server.
+     * cookie their browser sent the collaboration server, and the build their
+     * page runs: a page from an older build is told to reload (409), since its
+     * editor would delete the blocks it doesn't know.
      */
     public function auth(Request $request): JsonResponse
     {
-        $validated = $request->validate(['document' => ['required', 'string', 'max:64']]);
+        $validated = $request->validate([
+            'document' => ['required', 'string', 'max:64'],
+            'build' => ['nullable', 'string', 'max:64'],
+        ]);
         $thing = Collab::find($validated['document']);
 
         abort_if($thing === null, 404);
         Gate::authorize('view', $thing);
 
+        $build = Collab::build();
+
+        if ($build !== null && ($validated['build'] ?? null) !== $build) {
+            return response()->json(['message' => 'This page is older than the app: reload it.', 'build' => $build], 409);
+        }
+
         return response()->json([
             'user' => $request->user()->only(['id', 'name']),
             'read_only' => $request->user()->cannot('update', $thing),
+            'build' => $build,
         ]);
     }
 
@@ -74,6 +88,7 @@ class CollabController extends Controller
         $thing->title = (string) $validated['title'];
 
         if ($thing instanceof Note) {
+            $this->keepBeforeLosing($thing, $validated['content']);
             $thing->content = $validated['content'];
             $thing->is_wide = $validated['is_wide'];
         }
@@ -92,5 +107,28 @@ class CollabController extends Controller
         $thing->save();
 
         return response()->noContent();
+    }
+
+    /**
+     * A note about to lose every one of some kind of thing -- all its videos,
+     * all its tables -- is kept as a version first. Someone may mean it; an
+     * editor that didn't know that kind of block deletes it the same way, and
+     * this is where it can be had back from (#61).
+     *
+     * @param  array<string, mixed>|null  $content
+     */
+    private function keepBeforeLosing(Note $note, ?array $content): void
+    {
+        $gone = array_keys(array_diff_key(NoteBlocks::kinds($note->content), NoteBlocks::kinds($content)));
+
+        if ($gone === []) {
+            return;
+        }
+
+        $note->snapshot();
+        Log::warning('A shared note lost every block of a kind; the note as it was is kept as a version.', [
+            'note' => $note->ref_id,
+            'kinds' => $gone,
+        ]);
     }
 }

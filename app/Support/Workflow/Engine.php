@@ -20,6 +20,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Throwable;
 
@@ -251,6 +252,10 @@ final class Engine
             self::succeed($run, $nodeRun, $result, $context);
         } catch (StepFailed $e) {
             self::fail($run, $nodeRun, $node, $e->getMessage(), $e->retryable, $context, $e->retryAfter);
+        } catch (ValidationException $e) {
+            // Refused by the app, saying why -- a note block the app being
+            // served would drop (#65), say: its words are the step's
+            self::fail($run, $nodeRun, $node, $e->getMessage(), false, $context);
         } catch (Throwable $e) {
             report($e);
             self::fail($run, $nodeRun, $node, 'Something went wrong inside this step.', false, $context);

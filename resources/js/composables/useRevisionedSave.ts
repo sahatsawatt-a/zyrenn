@@ -1,5 +1,6 @@
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Ref } from 'vue';
+import { holdAppUpdate } from '@/lib/appUpdates';
 
 // A page's copy of something saving itself a moment after each change, one
 // save at a time, each save saying which revision it was made from. Someone
@@ -179,8 +180,11 @@ export function useRevisionedSave<
     };
 
     const leaving = () => flush(true);
+    // Zyrenn updated meanwhile: not reloaded until what is here is kept
+    const letGo = holdAppUpdate(() => status.value !== 'saved');
     onMounted(() => window.addEventListener('pagehide', leaving));
     onBeforeUnmount(() => {
+        letGo();
         window.removeEventListener('pagehide', leaving);
         void flush(true);
     });

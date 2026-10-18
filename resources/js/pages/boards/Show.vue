@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/dialog';
 import { copyToClipboard, formatRelativeTime, xsrfToken } from '@/lib/utils';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
+import BoardVersions from '@/features/boards/canvas/BoardVersions.vue';
 import { useSharedItems } from '@/features/boards/canvas/useBoardSync';
 import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
@@ -401,6 +402,26 @@ async function freshen(): Promise<void> {
     }
 }
 
+// A version pinned or restored sees the board as it is on screen
+async function freshenForHistory(): Promise<boolean> {
+    try {
+        await freshen();
+
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+// Shared, the restored board reaches every open page through the
+// collaboration server. Alone, the page holds its own copy of the items, so
+// it is opened again to show the restored one.
+function onRestored(): void {
+    if (!shared) {
+        window.location.reload();
+    }
+}
+
 /**
  * One frame as a picture. Numbered when it is one of a set, so they list in
  * the order they are presented and two frames of one name stay two files.
@@ -534,6 +555,7 @@ const statusLabel = computed(() => {
             >
             <PresenceAvatars :others="others" />
             <NoteBacklinks folded kind="board" :page="props.board.ref_id" />
+
             <div class="ml-auto">
                 <Button
                     variant="ghost"
@@ -614,6 +636,14 @@ const statusLabel = computed(() => {
             />
 
             <NoteBacklinks folded kind="board" :page="props.board.ref_id" />
+
+            <!-- Earlier versions, and those kept before a save took a lot away -->
+            <BoardVersions
+                :board-ref="props.board.ref_id"
+                compact
+                :before-change="freshenForHistory"
+                @restored="onRestored"
+            />
 
             <Button
                 variant="ghost"

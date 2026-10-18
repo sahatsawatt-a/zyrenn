@@ -2,12 +2,13 @@
 import { Head } from '@inertiajs/vue3';
 import { ChevronLeft, ChevronRight, X } from '@lucide/vue';
 import { useIntervalFn } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import BoardView from '@/features/boards/drawing/BoardView.vue';
 import {
     presenterChannel,
     usePresenterView,
 } from '@/features/boards/deck/usePresenterLink';
+import { holdAppUpdate } from '@/lib/appUpdates';
 
 // The presenter's own window while a board is shown as slides, on their
 // screen rather than the audience's: what they say over this slide, the
@@ -36,6 +37,9 @@ const elapsed = computed(() => {
 });
 
 const showing = computed(() => state.value?.presenting && state.value.current);
+
+// Zyrenn updated meanwhile: not reloaded in the middle of a show
+onBeforeUnmount(holdAppUpdate(() => !!showing.value));
 </script>
 
 <template>

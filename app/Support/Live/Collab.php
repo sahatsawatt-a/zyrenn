@@ -2,9 +2,11 @@
 
 namespace App\Support\Live;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Board\Board;
 use App\Models\Note\Note;
 use App\Models\User;
+use App\Support\Note\NoteBlocks;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -22,6 +24,17 @@ final class Collab
     public static function enabled(): bool
     {
         return filled(config('services.collab.url')) && filled(config('services.collab.secret'));
+    }
+
+    /**
+     * The build of the app's pages, as each page carries it (Inertia's asset
+     * version). An editor on another build may not know every kind of block,
+     * and would delete what it can't show, so the collaboration server lets
+     * in only this one. Null where nothing is built.
+     */
+    public static function build(): ?string
+    {
+        return app(HandleInertiaRequests::class)->version(request());
     }
 
     /**
@@ -84,16 +97,32 @@ final class Collab
     }
 
     /**
-     * Tells the server a document changed elsewhere, so everyone who has it
-     * open sees the change. Nothing is lost when this fails: the shared state
-     * was dropped with the change, so the next open starts from what is saved.
+     * Takes a change made elsewhere into the document's shared state: the
+     * server opens it from what was kept if nobody has it open, makes the
+     * change as any other, and hands it back before it answers. Everyone who
+     * has it open sees it, and a page that held a copy offline merges with it
+     * on coming back -- where starting afresh from the saved content would
+     * have had that copy's old items, and old values, merged back in (#64).
+     * Answers whether the server took it.
      *
      * @param  array<string, mixed>  $changed  values as values() gives them
      */
-    public static function replace(Note|Board $thing, array $changed): void
+    public static function replace(Note|Board $thing, array $changed): bool
     {
-        if ($changed !== []) {
-            self::ask('replace', $thing, $changed);
+        return $changed === [] || self::ask('replace', $thing, $changed) !== null;
+    }
+
+    /**
+     * replace() for what a save just changed; when the server can't take it,
+     * the shared state no longer says what was saved, so it is dropped and the
+     * next open starts afresh from the saved content -- as a new epoch, which
+     * a page holding an older copy is made to reload rather than merge.
+     */
+    public static function replaceOrDrop(Note|Board $thing): void
+    {
+        if (! self::replace($thing, self::changes($thing)) && $thing->ydoc !== null) {
+            $thing->ydoc = null;
+            $thing->saveQuietly();
         }
     }
 
@@ -122,6 +151,11 @@ final class Collab
      */
     public static function apply(Note|Board $thing, array $edits, ?User $by = null): ?array
     {
+        // Nothing the app being served would drop goes into the live copy (#65)
+        if ($thing instanceof Note) {
+            NoteBlocks::refuseUnserved($edits);
+        }
+
         $answer = self::ask('apply', $thing, ['edits' => $edits, 'by' => $by?->id]);
 
         return ($answer['live'] ?? false) ? ['missing' => array_values($answer['missing'] ?? [])] : null;
@@ -142,6 +176,8 @@ final class Collab
                 ->withHeaders(['X-Collab-Secret' => config('services.collab.secret')])
                 ->post(rtrim(config('services.collab.url'), '/').'/'.$path, [
                     'document' => self::documentName($thing),
+                    // Anyone in it on an older build is put out first
+                    'build' => self::build(),
                     ...$payload,
                 ])
                 ->throw()

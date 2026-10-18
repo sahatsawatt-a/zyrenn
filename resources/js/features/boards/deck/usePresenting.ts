@@ -1,6 +1,7 @@
 import { useEventListener } from '@vueuse/core';
 import type { ComputedRef, Ref } from 'vue';
-import { computed, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
+import { holdAppUpdate } from '@/lib/appUpdates';
 import { boundsOf, boundsOfAll } from '../model/geometry';
 import type { Item } from '../model/items';
 
@@ -50,6 +51,8 @@ export function usePresenting({
     below = () => 0,
 }: Show) {
     const presenting = ref(false);
+    // Zyrenn updated meanwhile: the show goes on, and the page reloads after
+    onScopeDispose(holdAppUpdate(() => presenting.value));
     const frameIndex = ref(0);
     // When this showing began, for the presenter's clock
     const startedAt = ref(0);

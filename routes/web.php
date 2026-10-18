@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuideController;
 use App\Http\Controllers\LegalController;
 use App\Http\Middleware\VerifyCollabSecret;
+use App\Support\Live\Collab;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'Welcome')->name('home');
@@ -14,6 +15,11 @@ Route::inertia('/', 'Welcome')->name('home');
 Route::get('privacy', [LegalController::class, 'privacy'])->name('privacy');
 Route::get('terms', [LegalController::class, 'terms'])->name('terms');
 Route::get('data-deletion/{receipt?}', [LegalController::class, 'deletion'])->name('data-deletion');
+
+// The build pages are served now, asked by a page back from sleep that may
+// have missed being told of a new one (AppUpdated)
+Route::get('version', fn () => response()->json(['build' => Collab::build()])->header('Cache-Control', 'no-store'))
+    ->name('version');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     // Your own at /dashboard, a project's at /p/{project}/dashboard

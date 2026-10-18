@@ -43,6 +43,7 @@ import type { Screen } from '@/features/prototypes/play/navigation';
 import { usePrototypeComments } from '@/features/prototypes/feedback';
 import PlayComments from '@/features/prototypes/play/PlayComments.vue';
 import { usePlayRecord } from '@/features/prototypes/play/usePlayRecord';
+import { holdAppUpdate } from '@/lib/appUpdates';
 import { takePageSteps } from '@/lib/pageSteps';
 
 // A prototype played: its screens one at a time, as the customer it is made
@@ -313,6 +314,10 @@ watch(
 );
 
 onBeforeUnmount(() => timers.forEach((timer) => clearTimeout(timer)));
+
+// A prototype being played is shown to someone: Zyrenn updated meanwhile
+// reloads it only after
+onBeforeUnmount(holdAppUpdate(() => true));
 
 // A step of the browser's history within Play is Play's to show: Inertia
 // would draw the page afresh for it, and what was typed would be gone

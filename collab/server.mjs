@@ -48,6 +48,79 @@ const internal = (documentName, init = {}) =>
         },
     });
 
+// The build of the app's pages, as Laravel last said it. An editor from an
+// older build doesn't know every kind of block, and the editor's binding
+// deletes from the shared document what it can't show -- so one may not open
+// a document, and one already in it is put out before anything newer comes.
+let build = null;
+
+/** An editor on another build than the app's own is not let in. */
+const outOfDate = () =>
+    Object.assign(new Error('This page is older than the app'), {
+        reason: 'out-of-date',
+    });
+
+/**
+ * Puts out of a document everyone on another build: their socket closes, and
+ * opening it again they are told to reload.
+ */
+const putOutStale = (instance, documentName) => {
+    if (!build) {
+        return;
+    }
+
+    for (const connection of instance.documents
+        .get(documentName)
+        ?.getConnections() ?? []) {
+        if (connection.context?.build !== build) {
+            connection.webSocket.close(4409, 'out-of-date');
+        }
+    }
+};
+
+// Each document filled afresh from what Laravel keeps -- a new one, or one
+// whose shared state was dropped -- is marked with an epoch of its own. A
+// page still holding an older copy (a tab left open, a phone waking up) would
+// merge it back in as its own edits: what was deleted since comes back, what
+// was changed goes back. So a page that holds a copy from another epoch is
+// told to reload instead.
+const EPOCH = 'reset';
+
+/** A new epoch: unlike any before it. */
+const newEpoch = () =>
+    `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+/**
+ * What a page says as its token (useShared): the build it runs, the epoch of
+ * the copy it holds, and whether it holds one at all. An older page sends
+ * only its build.
+ */
+const readToken = (token) => {
+    try {
+        const said = JSON.parse(token ?? '');
+
+        if (said && typeof said === 'object') {
+            return {
+                build: String(said.build ?? ''),
+                epoch: said.epoch ?? null,
+                held: !!said.held,
+            };
+        }
+    } catch {
+        // Only its build
+    }
+
+    return { build: token ?? '', epoch: null, held: false };
+};
+
+const resetSince = () =>
+    Object.assign(
+        new Error('This copy is from before the document was reset'),
+        {
+            reason: 'reset',
+        },
+    );
+
 const readBody = (request) =>
     new Promise((resolve, reject) => {
         let body = '';
@@ -87,32 +160,70 @@ const server = new Server({
     /**
      * Who is this, and may they open it? Laravel answers from the session the
      * browser's own cookie carries; a viewer can follow along but not write.
+     * The token is the build the page runs (useShared): an older one is
+     * refused, and anyone older already in the document is put out first.
      */
-    async onAuthenticate({ documentName, requestHeaders, connectionConfig }) {
+    async onAuthenticate({
+        documentName,
+        requestHeaders,
+        connectionConfig,
+        token,
+        instance,
+    }) {
         kindOf(documentName);
 
-        const response = await fetch(
-            `${APP}/collab/auth?document=${encodeURIComponent(documentName)}`,
-            {
-                headers: {
-                    Accept: 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                    Cookie: requestHeaders.get('cookie') ?? '',
-                },
+        const said = readToken(token);
+        const query = new URLSearchParams({
+            document: documentName,
+            build: said.build,
+        });
+        const response = await fetch(`${APP}/collab/auth?${query}`, {
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                Cookie: requestHeaders.get('cookie') ?? '',
             },
-        );
+        });
+
+        if (response.status === 409) {
+            build = (await response.json()).build ?? build;
+            putOutStale(instance, documentName);
+            throw outOfDate();
+        }
 
         if (!response.ok) {
             throw new Error(`Not allowed (${response.status})`);
         }
 
-        const { user, read_only: readOnly } = await response.json();
+        const answer = await response.json();
+        build = answer.build ?? null;
+        putOutStale(instance, documentName);
 
-        if (readOnly) {
+        // A copy held from another epoch isn't merged: the page reloads.
+        // Opened here first if need be (it is what the connection opens next)
+        if (said.held) {
+            const document = await instance.createDocument(
+                documentName,
+                new Request('http://collab'),
+                crypto.randomUUID(),
+                { isAuthenticated: true, readOnly: true },
+                {},
+            );
+
+            if ((document.getMap(EPOCH).get('epoch') ?? null) !== said.epoch) {
+                if (document.getConnectionsCount() === 0) {
+                    await instance.unloadDocument(document);
+                }
+
+                throw resetSince();
+            }
+        }
+
+        if (answer.read_only) {
             connectionConfig.readOnly = true;
         }
 
-        return { user };
+        return { user: answer.user, build: answer.build ?? null };
     },
 
     /**
@@ -133,8 +244,20 @@ const server = new Server({
 
         if (saved.state) {
             Y.applyUpdate(document, Buffer.from(saved.state, 'base64'));
+
+            // Kept from before epochs: given one now, so a page still holding
+            // a copy from then -- which says no epoch either -- reloads once
+            // rather than merging an old copy back in
+            if (!document.getMap(EPOCH).has('epoch')) {
+                document.transact(() =>
+                    document.getMap(EPOCH).set('epoch', newEpoch()),
+                );
+            }
         } else {
-            document.transact(() => kind.seed(document, saved));
+            document.transact(() => {
+                kind.seed(document, saved);
+                document.getMap(EPOCH).set('epoch', newEpoch());
+            });
         }
 
         return document;
@@ -185,14 +308,17 @@ const server = new Server({
     /**
      * What the app asks of an open document, with the shared secret:
      *
-     * - /replace: it changed elsewhere (MCP, a rename from the list); the new
+     * - /replace: it changed elsewhere (MCP, a rename from the list). Taken
+     *   into its shared state -- opened from what was kept, if nobody has it
+     *   open -- as a change like any other, so a copy held offline merges
+     *   with it rather than undoing it, and handed to the app. The new
      *   version goes to everyone who has it open.
      * - /flush: hand what it holds to the app now, so the app reads it as it is.
      * - /apply: make changes by block or item (NoteBlocks, BoardItems), which
      *   touch only what they name, then hand the result to the app.
      *
-     * Each answers whether the document is open here ("live"); one that isn't
-     * is the app's to change itself.
+     * Each answers whether the document is open here ("live"); for /flush and
+     * /apply, one that isn't is the app's to change itself.
      */
     async onRequest({ request, response, instance }) {
         // The same whether asked directly or through nginx's /collab
@@ -227,7 +353,14 @@ const server = new Server({
         const live = instance.documents.has(documentName);
         const answer = { live };
 
-        if (live && path !== '/flush') {
+        // What the app writes may be of a kind an older editor would delete
+        if (given.build) {
+            build = given.build;
+        }
+
+        putOutStale(instance, documentName);
+
+        if ((live && path !== '/flush') || path === '/replace') {
             // Changes made for someone are theirs: they become its last editor
             const connection = await instance.openDirectConnection(
                 documentName,
@@ -246,8 +379,9 @@ const server = new Server({
             await connection.disconnect();
         }
 
-        // The app reads what it asked for straight after
-        if (live && path !== '/replace') {
+        // The app reads what it asked for straight after; what it replaced
+        // is kept before it answers, so the state kept never lags behind it
+        if (live || path === '/replace') {
             await storeNow(documentName);
         }
 

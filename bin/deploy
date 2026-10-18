@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Puts what is in the tree in front of everyone, in one go, in this order:
+#   1. builds the app's pages (`npx vp build` -- never `npm run build`, which
+#      takes the dev server away from the dev addresses);
+#   2. restarts the collaboration server (restart, never recreate: a recreate
+#      drops the containers' memory limits), so collab/server.mjs and Laravel
+#      agree on the build again, and waits until it answers;
+#   3. tells every open page (php artisan app:updated): one on the older
+#      build says "Zyrenn was updated" and reloads itself at a quiet moment.
+# Stops at the first step that fails, and says what was done and what wasn't.
+#
+#   bin/deploy            all three
+#   bin/deploy --no-build only 2 and 3, for a change to collab/server.mjs alone
+set -uo pipefail
+
+cd "$(dirname "$0")/.."
+
+build=1
+[[ "${1:-}" == "--no-build" ]] && build=0
+
+done_steps=()
+say() { printf '\n\033[1m%s\033[0m\n' "$*"; }
+stop() {
+    printf '\n\033[31mStopped: %s\033[0m\n' "$1"
+    if ((${#done_steps[@]})); then
+        printf 'Done before that:\n'
+        printf '  - %s\n' "${done_steps[@]}"
+    else
+        printf 'Nothing was changed.\n'
+    fi
+    exit 1
+}
+manifest() { [[ -f public/build/manifest.json ]] && md5sum public/build/manifest.json | cut -c1-12 || echo none; }
+
+# 1. Build
+before=$(manifest)
+
+if ((build)); then
+    say "1/3 Building the app (npx vp build)…"
+    started=$(date +%s)
+    npx vp build >storage/logs/deploy-build.log 2>&1 \
+        || stop "the build failed -- the last lines of storage/logs/deploy-build.log:
+$(tail -n 20 storage/logs/deploy-build.log)"
+    after=$(manifest)
+
+    # The dev server keeps serving the dev addresses only while public/hot is there
+    [[ -e public/hot ]] || touch public/hot
+
+    if [[ "$after" == "$before" ]]; then
+        done_steps+=("built in $(($(date +%s) - started)) s: the same as before ($after)")
+    else
+        done_steps+=("built in $(($(date +%s) - started)) s: $before → $after")
+    fi
+    echo "  ${done_steps[-1]}"
+else
+    say "1/3 Build skipped (--no-build)"
+    after=$before
+fi
+
+# 2. Collaboration server
+say "2/3 Restarting the collaboration server…"
+docker compose restart collab >/dev/null 2>&1 || stop "docker compose restart collab failed"
+
+up=0
+for _ in $(seq 1 30); do
+    if docker compose exec -T collab node -e \
+        "fetch('http://127.0.0.1:'+(process.env.COLLAB_PORT||1234)+'/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" \
+        >/dev/null 2>&1; then
+        up=1
+        break
+    fi
+    sleep 1
+done
+
+((up)) || stop "the collaboration server did not answer within 30 s after its restart (docker compose logs collab)"
+done_steps+=("collaboration server restarted and answering")
+echo "  ${done_steps[-1]}"
+
+# 3. Open pages
+say "3/3 Telling open pages…"
+told=$(docker compose exec -T app php artisan app:updated 2>&1) || stop "open pages were not told: $told"
+done_steps+=("$told")
+echo "  $told"
+
+say "Deployed."
+printf '  - %s\n' "${done_steps[@]}"

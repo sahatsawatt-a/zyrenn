@@ -73,6 +73,25 @@ const relativeHotFile: Plugin = {
     },
 };
 
+// The built app carries the note block kinds it was built with, as a file
+// of its own beside its assets (public/build/note-blocks.json): an editor
+// drops a kind of block it doesn't know, so the server refuses to write one
+// the app being served lacks (App\\Support\\Note\\NoteBlocks::unserved).
+const noteBlocksInBuild: Plugin = {
+    name: 'note-blocks-in-build',
+    apply: 'build',
+    generateBundle() {
+        this.emitFile({
+            type: 'asset',
+            fileName: 'note-blocks.json',
+            source: readFileSync(
+                'resources/js/features/notes/lib/note-blocks.json',
+                'utf8',
+            ),
+        });
+    },
+};
+
 // @inertiajs/vite links SSR'd page CSS using the dev server's first *local*
 // URL (http://localhost:5173) and ignores server.origin, so browsers on other
 // devices (LAN access) request CSS from their own localhost. Report the
@@ -121,6 +140,7 @@ export default defineConfig({
             formVariants: true,
         }),
         devUrl ? advertiseDevOrigin : relativeHotFile,
+        noteBlocksInBuild,
     ]),
     server: {
         host: '0.0.0.0',

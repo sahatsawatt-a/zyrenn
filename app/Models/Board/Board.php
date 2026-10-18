@@ -9,6 +9,7 @@ use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Models\Prototype\PrototypeComment;
 use App\Models\Prototype\PrototypePlay;
+use App\Support\Board\BoardVersions;
 use App\Support\Live\Collab;
 use App\Support\Live\Live;
 use Database\Factories\Board\BoardFactory;
@@ -59,6 +60,9 @@ class Board extends Model
     /** What the people editing a board share live, besides where it is filed. */
     private const SHARED = ['content', 'title'];
 
+    /** Being put back as a version had it: kept already, so no safety net (#66). */
+    public bool $restoring = false;
+
     /** @use HasFactory<BoardFactory> */
     use BelongsToOwner, HasFactory, HasRefId, RecordsEditor, TellsLists;
 
@@ -82,17 +86,25 @@ class Board extends Model
                 $board->plain_text = $board->writtenText() ?: null;
             }
 
-            // Changed from elsewhere -- MCP, a rename from the list -- rather than
-            // by the collaboration server: its shared state no longer says the same
-            if ($board->exists && $board->isDirty(self::SHARED) && ! $board->isDirty('ydoc')) {
-                $board->ydoc = null;
+            // A save that takes a lot away keeps the board as it was first (#66)
+            BoardVersions::keepIfMuchGoes($board);
+        });
+
+        // History, however it was saved: on its page, together through the
+        // collaboration server, over MCP or by a workflow
+        static::saved(function (Board $board) {
+            if ($board->wasChanged('content')) {
+                $board->snapshotIfDue();
             }
         });
 
-        // ...so whoever has it open is sent the change
+        // Changed from elsewhere -- MCP, a rename from the list -- rather than
+        // by the collaboration server: taken into its shared state there, so
+        // whoever has it open sees it, and a copy held offline merges with it
+        // rather than undoing it (Collab::replace)
         static::saved(function (Board $board) {
-            if ($board->ydoc === null && $board->wasChanged(self::SHARED)) {
-                Collab::replace($board, Collab::changes($board));
+            if ($board->wasChanged(self::SHARED) && ! $board->wasChanged('ydoc')) {
+                Collab::replaceOrDrop($board);
             }
         });
 
@@ -189,6 +201,77 @@ class Board extends Model
     public function prototypePlays(): HasMany
     {
         return $this->hasMany(PrototypePlay::class);
+    }
+
+    /**
+     * Its versions, newest first.
+     *
+     * @return HasMany<BoardVersion, $this>
+     */
+    public function versions(): HasMany
+    {
+        return $this->hasMany(BoardVersion::class)->latest('id');
+    }
+
+    /**
+     * Keep a version of the board: as it is now, or as it was (`$content`
+     * and `$title`) -- with why, when a save took a lot away. Unpinned
+     * versions beyond the newest BoardVersion::KEEP_UNPINNED are pruned;
+     * pinned ones never are.
+     *
+     * @param  array<string, mixed>|null  $content
+     */
+    public function keep(?array $content, string $title, ?string $reason = null, bool $pinned = false, ?string $label = null): BoardVersion
+    {
+        $version = $this->versions()->make([
+            'title' => $title,
+            'content' => $content,
+            'reason' => $reason,
+            'pinned_at' => $pinned ? now() : null,
+            'label' => $pinned ? $label : null,
+        ]);
+        $version->save();
+
+        $stale = $this->versions()->whereNull('pinned_at')->skip(BoardVersion::KEEP_UNPINNED)->take(PHP_INT_MAX)->pluck('id');
+        BoardVersion::whereIn('id', $stale)->delete();
+
+        return $version;
+    }
+
+    /** A version of the board as it is now. */
+    public function snapshot(bool $pinned = false, ?string $label = null): BoardVersion
+    {
+        return $this->keep($this->content, $this->title, pinned: $pinned, label: $label);
+    }
+
+    /**
+     * A version unless one was taken a moment ago, so a board being edited
+     * keeps one per stretch of editing rather than one per drag.
+     */
+    public function snapshotIfDue(): void
+    {
+        $last = $this->versions()->first();
+
+        if (! $last || $last->created_at->lte(now()->subMinutes(BoardVersion::INTERVAL_MINUTES))) {
+            $this->snapshot();
+        }
+    }
+
+    /**
+     * The board put back as it was in a version. What it is now is kept
+     * first, so a restore can itself be undone; whoever has it open is
+     * given it (Collab::replace, as for any save not theirs).
+     */
+    public function restoreTo(BoardVersion $version): void
+    {
+        $this->snapshot();
+        $this->restoring = true;
+
+        try {
+            $this->fill(['title' => $version->title, 'content' => $version->content])->save();
+        } finally {
+            $this->restoring = false;
+        }
     }
 
     /**

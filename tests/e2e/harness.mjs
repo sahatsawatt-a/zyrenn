@@ -4,11 +4,11 @@
 // These drive the real app in a real browser, because a canvas can type-check
 // perfectly and still refuse to draw. Run them against `composer dev`:
 //
-//     node tests/e2e/board.mjs          # watch it happen
-//     HEADED=0 node tests/e2e/board.mjs # quietly
-//     FULL=1 SLOWMO=600 node tests/e2e/inbox.mjs # full screen, slow enough to watch, a cursor drawn,
-//                                                # and up for LINGER (5) seconds at the end
-//     FULL=1 SLOWMO=800 READ=2 node ...          # and each check written on the page, held 2s to read
+//     node tests/e2e/board.mjs          # quietly, no window (the default)
+//     HEADED=1 node tests/e2e/board.mjs # watch it happen -- only when someone means to look
+//     HEADED=1 FULL=1 SLOWMO=600 node tests/e2e/inbox.mjs # full screen, slow enough to watch, a
+//                                                # cursor drawn, and up for LINGER (5) seconds at the end
+//     HEADED=1 FULL=1 SLOWMO=800 READ=2 node ... # and each check written on the page, held 2s to read
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -239,12 +239,12 @@ const DEV_SERVER_NOISE = /\/@vite\/client|^\[vite\] /;
 // follow what the suite does. On by itself whenever the browser is shown
 // (CURSOR=0 leaves it out); never in a headless run. It takes no clicks.
 const SHOW_CURSOR =
-    process.env.HEADED !== '0' && (process.env.CURSOR ?? '1') !== '0';
+    process.env.HEADED === '1' && (process.env.CURSOR ?? '1') !== '0';
 
 // FULL=1 with the browser shown: Chrome opens maximized and the page fills
 // the whole window, for someone watching, rather than a set 1500x950. Off
 // by itself, since some suites go by where things are on a page that size.
-const FULL = process.env.HEADED !== '0' && process.env.FULL === '1';
+const FULL = process.env.HEADED === '1' && process.env.FULL === '1';
 
 // How long a full-screen run leaves the window up after its last step, in
 // seconds (LINGER), so whoever watches sees where it ended. Not a wait for
@@ -262,7 +262,13 @@ const showCheck = (page, label, passed) =>
     caption(page, label, passed ? 'ok' : 'failed');
 
 /** What Chrome is started with: maximized, for a full-screen run. */
-export const LAUNCH_ARGS = FULL ? ['--start-maximized'] : [];
+// Chrome asks before a page reaches this machine's own addresses (Local
+// Network Access) -- a page answered by page.route() counts as from outside --
+// and a prompt nobody answers holds those requests up
+export const LAUNCH_ARGS = [
+    '--disable-features=LocalNetworkAccessChecks',
+    ...(FULL ? ['--start-maximized'] : []),
+];
 
 // On a full-screen run, how long the drawn pointer takes to glide to where
 // the mouse goes, in ms -- long enough to follow it from one thing to the next
@@ -432,7 +438,7 @@ export async function openBoard(path = '/demo/konva', size = {}) {
 
     const browser = await chromium.launch({
         channel: 'chrome',
-        headless: process.env.HEADED === '0',
+        headless: process.env.HEADED !== '1',
         slowMo: Number(process.env.SLOWMO ?? 40),
         args: LAUNCH_ARGS,
     });

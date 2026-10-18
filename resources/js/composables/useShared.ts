@@ -1,7 +1,9 @@
 import { HocuspocusProvider } from '@hocuspocus/provider';
 import { router, usePage } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { toast } from 'vue-sonner';
 import * as Y from 'yjs';
+import { appWasUpdated, holdAppUpdate } from '@/lib/appUpdates';
 import { colourFor } from '@/lib/live';
 
 /**
@@ -27,19 +29,76 @@ export function useShared(name: string) {
     const synced = ref(false);
     const unsynced = ref(0);
     const refused = ref(false);
+    // Refused until it reloads: it runs an older build than the app's, or
+    // holds a copy from before the document was started afresh (collab/server.mjs)
+    const mustReload = ref<'out-of-date' | 'reset' | null>(null);
 
     const provider = new HocuspocusProvider({
         // The page's own origin, like the Reverb socket: nginx carries /collab through
         url: `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/collab`,
         name,
         document,
-        // Who you are is the session cookie the socket carries; this only makes the server ask
-        token: 'session',
+        // Who you are is the session cookie the socket carries. The token
+        // says the build this page runs -- an older one's editor would delete
+        // the blocks it doesn't know -- and, asked again at each reconnect,
+        // the epoch of the copy it holds: one from before the document was
+        // started afresh would merge old items back in (collab/server.mjs).
+        // Either way the server lets it in only after a reload.
+        token: () =>
+            JSON.stringify({
+                build: page.version ?? '',
+                epoch: document.getMap('reset').get('epoch') ?? null,
+                held: document.store.clients.size > 0,
+            }),
         onStatus: ({ status: next }) => (status.value = next),
         onSynced: ({ state }) => (synced.value = state),
-        onUnsyncedChanges: ({ number }) => (unsynced.value = number),
-        onAuthenticationFailed: () => (refused.value = true),
+        onUnsyncedChanges: ({ number }) => {
+            unsynced.value = number;
+
+            if (number === 0) {
+                unkept = false;
+            }
+        },
+        onAuthenticationFailed: ({ reason }) => {
+            refused.value = true;
+
+            // Started afresh while this page was away: what it holds can't be
+            // merged. With nothing of its own waiting to be kept, it just
+            // opens again as it is now
+            if (reason === 'reset' && !unkept) {
+                window.location.reload();
+
+                return;
+            }
+
+            if (
+                (reason === 'out-of-date' || reason === 'reset') &&
+                !mustReload.value
+            ) {
+                mustReload.value = reason;
+
+                // A newer build: the page reloads itself at a quiet moment
+                if (reason === 'out-of-date') {
+                    appWasUpdated();
+
+                    return;
+                }
+
+                toast('This changed while you were away', {
+                    description: 'Reload to keep editing.',
+                    duration: Infinity,
+                    action: {
+                        label: 'Reload',
+                        onClick: () => window.location.reload(),
+                    },
+                });
+            }
+        },
     });
+
+    // Zyrenn updated while changes made here wait to reach the server (offline):
+    // not reloaded until they have. Once refused, nothing here can be kept anyway
+    onBeforeUnmount(holdAppUpdate(() => unsynced.value > 0 && !refused.value));
 
     // How you look to the others: your cursor, and its label
     const me = {
@@ -49,6 +108,12 @@ export function useShared(name: string) {
 
     /** What the page says about saving, in place of "Saved 2 minutes ago". */
     const label = computed(() => {
+        if (mustReload.value) {
+            return mustReload.value === 'reset'
+                ? 'Changed while you were away — reload to edit'
+                : 'Zyrenn was updated — reload to edit';
+        }
+
         if (refused.value) {
             return 'Can’t open this for editing';
         }
@@ -74,10 +139,15 @@ export function useShared(name: string) {
 
     // Changed here and not yet known to be kept by the app
     let pending = false;
+    // Changed here since the server last had everything -- unlike the
+    // provider's own count, which counts its handshake too, so is never
+    // nothing while it is being turned away
+    let unkept = false;
 
     document.on('update', (_update: Uint8Array, origin: unknown) => {
         if (origin !== provider) {
             pending = true;
+            unkept = true;
         }
     });
 
@@ -131,5 +201,5 @@ export function useShared(name: string) {
         document.destroy();
     });
 
-    return { document, provider, me, synced, label, tone, flush };
+    return { document, provider, me, synced, refused, label, tone, flush };
 }
