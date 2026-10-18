@@ -14,7 +14,7 @@ export type LayerGroup = {
 };
 
 /** Whether the middle of an item falls inside a frame. */
-const sitsIn = (item: Item, frame: Item) => {
+export const sitsIn = (item: Item, frame: Item) => {
     const box = boundsOf(item);
     const slide = boundsOf(frame);
     const x = box.x + box.width / 2;

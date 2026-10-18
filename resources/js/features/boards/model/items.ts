@@ -229,6 +229,9 @@ export type Item = {
     // Picked, moved and sized together with every item that shares it: a
     // group made by hand, or a shape of one's own put on the board
     group?: string;
+    // The slide (a frame's id) it belongs to, wherever it sits: it moves
+    // with that frame, and off it is not shown while presenting (slides.ts)
+    slide?: string;
     // In a prototype: what tapping it does in Play -- another screen (a
     // frame's id), back, an overlay, show or hide, set, if... (model/links.ts)
     link?: Action | null;

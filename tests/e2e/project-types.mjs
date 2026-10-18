@@ -124,10 +124,10 @@ const failedDesk = await runBoard(
         await until(
             async () => (await page.locator('[data-saving]').count()) === 0,
         );
+        // (opened again at the same address: the type chosen is in it)
         await reopen(page);
-        await page.locator(`[data-type]`, { hasText: NAME }).click();
         await soon(
-            'after a reload it is as it was left',
+            'after a reload the same type is open, as it was left',
             async () =>
                 (await test('type-name').inputValue()) === NAME &&
                 (await test('type-description').inputValue()) ===

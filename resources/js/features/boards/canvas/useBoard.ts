@@ -17,6 +17,8 @@ import {
 import { fittedHeight, labelHeight } from '../drawing/labels';
 import { groupKeys, keepOnFrames } from '../model/layers';
 import { relinked, unlinkedFrom } from '../model/links';
+import { arranged, slideCopied } from '../model/slides';
+import type { Across } from '../model/slides';
 import type { Item, ItemKind } from '../model/items';
 
 /**
@@ -283,6 +285,14 @@ export function useBoard(initial: Item[] | null = null) {
                         (item.to?.item && ids.includes(item.to.item)))
                 ),
         );
+
+        // A note kept when its slide goes belongs to no slide
+        for (const item of items.value) {
+            if (item.slide && ids.includes(item.slide)) {
+                delete item.slide;
+            }
+        }
+
         selection.value = [];
 
         return cleared;
@@ -309,8 +319,10 @@ export function useBoard(initial: Item[] | null = null) {
         );
 
         for (const made of copies) {
-            // A link to a screen copied too goes to that screen's copy
+            // A link to a screen copied too goes to that screen's copy, and
+            // a note copied with its slide belongs to the slide's copy
             made.link = relinked(made, copyOf).link;
+            made.slide = slideCopied(made, copyOf).slide;
 
             for (const end of [made.from, made.to]) {
                 if (end?.item && copyOf.has(end.item)) {
@@ -406,6 +418,62 @@ export function useBoard(initial: Item[] | null = null) {
 
         items.value = next;
         settle();
+    };
+
+    /**
+     * The slides laid out in the order they are presented, each with all it
+     * carries (model/slides): one step to undo -- or, `quietly`, part of the
+     * change that called for it (kept arranged). Answers whether anything
+     * moved.
+     */
+    const arrange = (
+        across: Across,
+        { quietly = false }: { quietly?: boolean } = {},
+    ): boolean => {
+        const changes = arranged(items.value, across);
+
+        if (!changes.size) {
+            return false;
+        }
+
+        if (!quietly) {
+            commit();
+        }
+
+        items.value.forEach((item) => {
+            const change = changes.get(item.id);
+
+            if (change) {
+                Object.assign(item, change);
+            }
+        });
+        settle();
+
+        return true;
+    };
+
+    /** These items made notes of a slide (a frame's id), or of none. */
+    const belongTo = (ids: string[], frame: string | null) => {
+        const notes = items.value.filter(
+            (item) =>
+                ids.includes(item.id) &&
+                item.id !== frame &&
+                (item.slide ?? null) !== frame,
+        );
+
+        if (!notes.length) {
+            return;
+        }
+
+        commit();
+
+        for (const item of notes) {
+            if (frame) {
+                item.slide = frame;
+            } else {
+                delete item.slide;
+            }
+        }
     };
 
     /** Drop an item straight into a place in the list. */
@@ -651,6 +719,8 @@ export function useBoard(initial: Item[] | null = null) {
         duplicate,
         reorder,
         settle,
+        arrange,
+        belongTo,
         moveTo,
         toggle,
         setText,

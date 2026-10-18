@@ -7,6 +7,7 @@ use App\Models\Board\Board;
 use App\Support\Board\BoardItemProblem;
 use App\Support\Board\BoardItems;
 use App\Support\Board\BoardParts;
+use App\Support\Board\BoardSlides;
 use App\Support\Board\BoardTables;
 use App\Support\Board\CircuitLayout;
 use App\Support\Board\Deck;
@@ -30,6 +31,8 @@ To change what is on it, send only what changes, by item id (from get-board):
 - "delete_items": the ids to take off.
 - "delete_frames": frames (by id or title) to take off with everything on them.
 - "frame_order": every frame's id, in the order they should be presented.
+- "arrange_frames": the frames laid out in the order they are presented, evenly spaced, as one "row"
+  or 1-6 to a row, each with what is on it and the notes that belong to it. Only positions change.
 - "add_slides": slides laid out for you after the last frame, each from a layout (a title, two
   columns, a big number...) in the deck's look.
 An id can't be both deleted and added in one call. Whatever sits on a frame is kept drawn above it.
@@ -59,6 +62,7 @@ class UpdateBoard extends BoardTool
             'delete_items' => $schema->array()->max(self::MAX_ITEMS)->items($schema->string()->max(64))->description('Ids of items to take off.'),
             'delete_frames' => $schema->array()->max(self::MAX_ITEMS)->items($schema->string()->max(255))->description('Frames, by id or title, to take off along with everything on them and any connector joined to it.'),
             'frame_order' => $schema->array()->max(self::MAX_ITEMS)->items($schema->string()->max(64))->description('Every frame\'s id, once each, in the order they are presented. Whatever is on a frame stays drawn above it.'),
+            'arrange_frames' => $schema->string()->enum(['row', '1', '2', '3', '4', '5', '6'])->description('Lay the frames out in the order they are presented (after frame_order, when both are sent): "row" for one row, or how many to a row ("1" a column). Each takes along what is on it and its notes; nothing but positions changes. The deck\'s "arranged" keeps them so.'),
             'items' => $this->itemsLike($schema, 'The whole board, drawn back to front, each item as in add_items; replaces what is on it. Pass [] to clear it.'),
             'deck' => $this->deckArgument($schema),
             'add_slides' => $this->slidesArgument($schema, 'Slides to add after the last frame, in order, each laid out from a layout in the deck\'s look.'),
@@ -81,6 +85,7 @@ class UpdateBoard extends BoardTool
             'delete_frames.*' => ['string', 'max:255'],
             'frame_order' => ['sometimes', 'array', 'max:'.self::MAX_ITEMS],
             'frame_order.*' => ['string', 'max:64'],
+            'arrange_frames' => ['sometimes', 'string', 'in:row,1,2,3,4,5,6'],
             'add_circuit' => ['sometimes', 'string', 'max:'.self::MAX_CIRCUIT],
             'circuit_at' => ['sometimes', 'array'],
             'circuit_at.x' => ['required_with:circuit_at', 'numeric', 'between:-100000,100000'],
@@ -98,7 +103,7 @@ class UpdateBoard extends BoardTool
             return $this->notFound($validated['ref_id']);
         }
 
-        $byItem = array_intersect_key($validated, array_flip(['add_items', 'add_circuit', 'update_items', 'delete_items', 'delete_frames', 'frame_order', 'add_slides'])) !== [];
+        $byItem = array_intersect_key($validated, array_flip(['add_items', 'add_circuit', 'update_items', 'delete_items', 'delete_frames', 'frame_order', 'arrange_frames', 'add_slides'])) !== [];
         $also = [];
 
         // The deck as it will be: what was sent said over what it was
@@ -113,7 +118,7 @@ class UpdateBoard extends BoardTool
             : ($validated['deck'] === null ? null : Deck::merged(Deck::of($board->content), $validated['deck']));
 
         if ($byItem && array_key_exists('items', $validated)) {
-            return Response::error('Send the whole board as "items", or changes as add_items, update_items, delete_items, delete_frames and frame_order -- not both.');
+            return Response::error('Send the whole board as "items", or changes as add_items, update_items, delete_items, delete_frames, frame_order and arrange_frames -- not both.');
         }
 
         if ($byItem) {
@@ -132,7 +137,12 @@ class UpdateBoard extends BoardTool
                     return Response::error("There is no frame \"{$named}\" on this board. get-board lists its frames.");
                 }
 
-                array_push($delete, ...array_column(BoardParts::inFrame($current, (string) $frame['id']), 'id'));
+                array_push(
+                    $delete,
+                    ...array_column(BoardParts::inFrame($current, (string) $frame['id']), 'id'),
+                    // ...and the notes that belong to it, wherever they sit
+                    ...array_column(BoardSlides::notes($current, (string) $frame['id']), 'id'),
+                );
             }
 
             // ...and so does a connector joined to anything taken off
@@ -167,6 +177,19 @@ class UpdateBoard extends BoardTool
 
                 if (isset($validated['frame_order'])) {
                     $done['items'] = BoardItems::orderFrames($done['items'], array_values($validated['frame_order']));
+                }
+
+                // Laid out, in the order presented: what moved is set too
+                if (isset($validated['arrange_frames'])) {
+                    $across = $validated['arrange_frames'] === 'row' ? 'row' : (int) $validated['arrange_frames'];
+                    $laid = BoardSlides::arranged($done['items'], $across);
+                    $done['items'] = $laid['items'];
+                    $moved = array_flip($laid['moved']);
+                    $done['set'] = [
+                        ...array_values(array_filter($done['set'], fn (array $item) => ! isset($moved[$item['id']]))),
+                        ...array_values(array_filter($done['items'], fn (array $item) => isset($moved[$item['id']]))),
+                    ];
+                    $done['changed'] = array_values(array_unique([...$done['changed'], ...$laid['moved']]));
                 }
             } catch (BoardItemProblem $problem) {
                 return Response::error($problem->getMessage());

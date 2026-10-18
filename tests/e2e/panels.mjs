@@ -140,9 +140,9 @@ await runBoard('/demo/konva', async (b) => {
     await page.waitForTimeout(250);
     check(
         'a frame can be hidden in the PDF from its heading',
-        (await pdfToggle.getAttribute('title')) === 'Show in PDF' &&
+        (await pdfToggle.getAttribute('aria-label')) === 'Show in PDF' &&
             (await pdfToggle.evaluate((el) => el.className.includes('is-on'))),
-        await pdfToggle.getAttribute('title'),
+        await pdfToggle.getAttribute('aria-label'),
     );
     await firstFrame.click();
     await page.waitForTimeout(250);
@@ -157,8 +157,8 @@ await runBoard('/demo/konva', async (b) => {
     await page.waitForTimeout(250);
     check(
         'unticking it there puts the frame back in the PDF',
-        (await pdfToggle.getAttribute('title')) === 'Hide in PDF',
-        await pdfToggle.getAttribute('title'),
+        (await pdfToggle.getAttribute('aria-label')) === 'Hide in PDF',
+        await pdfToggle.getAttribute('aria-label'),
     );
     await loose().nth(0).click();
     await page.waitForTimeout(250);
@@ -288,7 +288,7 @@ await runBoard('/demo/konva', async (b) => {
         'and the line picker has it too',
         (await page
             .locator('[data-test="stroke-picker"]')
-            .locator('[data-test="palette-swatch"][title="#123456"]')
+            .locator('[data-test="palette-swatch"][aria-label="#123456"]')
             .count()) === 1,
     );
     await page.keyboard.press('Escape');
@@ -324,7 +324,7 @@ await runBoard('/demo/konva', async (b) => {
         'and Reset puts the board colours back',
         (await swatches()) === start &&
             (await page
-                .locator('[data-test="palette-swatch"][title="#ffffff"]')
+                .locator('[data-test="palette-swatch"][aria-label="#ffffff"]')
                 .count()) > 0,
         `${await swatches()} swatches`,
     );

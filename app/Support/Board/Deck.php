@@ -105,6 +105,7 @@ class Deck
             "{$key}.header" => ['nullable', 'string', 'max:200'],
             "{$key}.footer" => ['nullable', 'string', 'max:200'],
             "{$key}.numbers" => ['nullable', 'boolean'],
+            "{$key}.arranged" => ['nullable', 'in:row,1,2,3,4,5,6'],
         ];
     }
 
@@ -167,6 +168,13 @@ class Deck
 
         if (($deck['numbers'] ?? false) === true) {
             $kept['numbers'] = true;
+        }
+
+        // Its slides kept laid out: one row, or so many to a row (BoardSlides)
+        $arranged = is_numeric($deck['arranged'] ?? null) ? (int) $deck['arranged'] : ($deck['arranged'] ?? null);
+
+        if (BoardSlides::isAcross($arranged)) {
+            $kept['arranged'] = $arranged;
         }
 
         return $kept;

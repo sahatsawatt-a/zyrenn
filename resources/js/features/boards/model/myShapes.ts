@@ -5,6 +5,7 @@
 import type { Item } from './items';
 import { hydrate, isConnector, newId } from './items';
 import { relinked } from './links';
+import { slideCopied } from './slides';
 
 export type MyShape = {
     ref_id: string;
@@ -56,8 +57,9 @@ export const itemsOfShape = (shape: MyShape): Item[] => {
 
     return shape.items.map((item) =>
         hydrate({
-            // A link to a screen in the shape goes to that screen's copy
-            ...relinked(item, ids),
+            // A link to a screen in the shape goes to that screen's copy,
+            // and a note to its slide's
+            ...slideCopied(relinked(item, ids), ids),
             id: ids.get(item.id) ?? newId(),
             group,
             ...(isConnector(item)

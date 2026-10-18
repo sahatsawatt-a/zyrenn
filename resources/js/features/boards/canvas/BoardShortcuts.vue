@@ -37,6 +37,10 @@ const sections: { name: string; rows: [string, string][] }[] = [
             ['Double-click', 'Write on a shape'],
             ['Enter', 'Finish writing'],
             ['Shift + click', 'Add to the selection'],
+            [
+                'Alt + drag a frame',
+                'Move the frame alone, without what is on it',
+            ],
             ['Ctrl + D', 'Duplicate'],
             ['R', 'Turn a selected part of a circuit'],
             ['Delete', 'Remove'],

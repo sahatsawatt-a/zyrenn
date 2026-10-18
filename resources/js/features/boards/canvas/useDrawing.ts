@@ -16,6 +16,7 @@ import { boundsOf, overlaps } from '../model/geometry';
 import type { Guide } from '../model/guides';
 import { alignmentFor } from '../model/guides';
 import { groupKeys } from '../model/layers';
+import { carriedBy } from '../model/slides';
 import type { Endpoint, Item, ItemKind, Tool } from '../model/items';
 import {
     drawnBy,
@@ -99,6 +100,8 @@ export function useDrawing({
 
     let marqueeStart: { x: number; y: number } | null = null;
     let dragOrigin: Map<string, { x: number; y: number }> | null = null;
+    // What a dragged frame takes along without being picked itself
+    let carried = new Set<string>();
     // The frame (or "board") each thing being dragged started on
     let dragHomes: Map<string, string> | null = null;
     let floatingOrigin: Map<
@@ -573,21 +576,43 @@ export function useDrawing({
         }
 
         board.commit();
+
+        // A frame takes along what is on it and the notes that belong to it
+        // (model/slides) -- not what is locked there; with Alt held, it goes
+        // alone
+        const frames = board.selected.value
+            .filter((item) => item.kind === 'frame')
+            .map((item) => item.id);
+        carried = new Set(
+            frames.length && !event.evt.altKey
+                ? carriedBy(board.items.value, frames)
+                      .filter(
+                          (item) => !board.selection.value.includes(item.id),
+                      )
+                      .map((item) => item.id)
+                : [],
+        );
+        const moving = [
+            ...board.selected.value,
+            ...board.items.value.filter((item) => carried.has(item.id)),
+        ];
+
         dragOrigin = new Map(
-            board.selected.value.map((item) => [
-                item.id,
-                { x: item.x, y: item.y },
-            ]),
+            moving.map((item) => [item.id, { x: item.x, y: item.y }]),
         );
         dragHomes = groupKeys(board.items.value);
 
         // A connector pinned to a shape follows it on its own. One floating free is
-        // carried along with whatever else is being dragged.
+        // carried along with whatever else is being dragged -- and a loose end of
+        // one carried with a frame
         floatingOrigin = new Map(
-            board.selected.value
+            moving
                 .filter(
                     (item) =>
-                        isConnector(item) && !item.from?.item && !item.to?.item,
+                        isConnector(item) &&
+                        (carried.has(item.id)
+                            ? !item.from?.item || !item.to?.item
+                            : !item.from?.item && !item.to?.item),
                 )
                 .map((item) => [
                     item.id,
@@ -618,16 +643,22 @@ export function useDrawing({
                 return;
             }
 
-            connector.from = {
-                ...connector.from,
-                x: start.from.x + dx,
-                y: start.from.y + dy,
-            };
-            connector.to = {
-                ...connector.to,
-                x: start.to.x + dx,
-                y: start.to.y + dy,
-            };
+            // (an end pinned to a shape is wherever the shape is)
+            if (!connector.from.item) {
+                connector.from = {
+                    ...connector.from,
+                    x: start.from.x + dx,
+                    y: start.from.y + dy,
+                };
+            }
+
+            if (!connector.to.item) {
+                connector.to = {
+                    ...connector.to,
+                    x: start.to.x + dx,
+                    y: start.to.y + dy,
+                };
+            }
         });
 
         origins.forEach((start, otherId) => {
@@ -675,7 +706,7 @@ export function useDrawing({
             if (
                 isConnector(item) ||
                 item.kind === 'draw' ||
-                dragOrigin?.size !== 1
+                (dragOrigin?.size ?? 0) - carried.size !== 1
             ) {
                 return position;
             }
@@ -691,6 +722,8 @@ export function useDrawing({
                 .filter(
                     (other) =>
                         other.id !== item.id &&
+                        // (what a frame takes along moves with it)
+                        !carried.has(other.id) &&
                         !isConnector(other) &&
                         other.kind !== 'draw',
                 )
@@ -723,6 +756,7 @@ export function useDrawing({
         dragHomes = null;
         dragOrigin = null;
         floatingOrigin = null;
+        carried = new Set();
         guides.value = [];
     };
 

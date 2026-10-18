@@ -29,6 +29,7 @@ import LookSettings from './LookSettings.vue';
 import PartSettings from './PartSettings.vue';
 import PictureSettings from './PictureSettings.vue';
 import SketchSettings from './SketchSettings.vue';
+import SlideNoteSettings from './SlideNoteSettings.vue';
 import StructureSettings from './StructureSettings.vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -67,6 +68,7 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+    belong: [frame: string | null];
     paint: [string];
     'paint-stroke': [string];
     resize: [{ width?: number; height?: number; x?: number; y?: number }];
@@ -166,6 +168,17 @@ const picture = computed(() =>
 );
 
 // Frames, and only frames: each is a page of the PDF unless kept out of it
+// Things other than frames and lines, on a board with slides: notes for one
+const noteable = computed(
+    () =>
+        !props.prototype &&
+        props.frameCount > 0 &&
+        props.selection.length > 0 &&
+        props.selection.every(
+            (item) => item.kind !== 'frame' && item.kind !== 'arrow',
+        ),
+);
+
 const frames = computed(() =>
     props.selection.every((item) => item.kind === 'frame')
         ? props.selection
@@ -309,6 +322,14 @@ const summary = computed(() => {
                 v-if="label"
                 :label="label"
                 @update="emit('update', $event)"
+            />
+
+            <!-- The slide a note belongs to, wherever it sits -->
+            <SlideNoteSettings
+                v-if="noteable"
+                :selection="selection"
+                :items="items ?? []"
+                @belong="emit('belong', $event)"
             />
 
             <!-- Whether the frame is a page of the PDF -->

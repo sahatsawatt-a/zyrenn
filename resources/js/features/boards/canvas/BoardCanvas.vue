@@ -2,7 +2,7 @@
 import { PanelLeftOpen, PanelRightOpen } from '@lucide/vue';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { useDebounceFn, useElementSize, useEventListener } from '@vueuse/core';
-import type Konva from 'konva';
+import Konva from 'konva';
 import type { Ref } from 'vue';
 import type * as Y from 'yjs';
 import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
@@ -36,6 +36,15 @@ import {
 import { boundsOf, boundsOfAll, overlaps } from '../model/geometry';
 import { connectorRoutes } from '../model/routing';
 import { groupKeys } from '../model/layers';
+import { nameOf as itemName } from '../model/items';
+import {
+    carriedBy,
+    isAcross,
+    movedBy,
+    notesOf,
+    offSlide,
+} from '../model/slides';
+import type { Across } from '../model/slides';
 import type { Item, Tool } from '../model/items';
 import { isTable } from '../model/schema';
 import { isSketched, sketchLook } from '../model/sketch';
@@ -54,6 +63,8 @@ import FrameMenu from './FrameMenu.vue';
 import LayersPanel from './LayersPanel.vue';
 import SaveShapeDialog from './SaveShapeDialog.vue';
 import ShapeLibrary from './ShapeLibrary.vue';
+import SlideNotesDialog from './SlideNotesDialog.vue';
+import SlideTies from './SlideTies.vue';
 import TemplateDialog from './TemplateDialog.vue';
 import ZoomPill from './ZoomPill.vue';
 import { useBoard } from './useBoard';
@@ -74,9 +85,13 @@ import { useRightPan } from './useRightPan';
 import { useShortcuts } from './useShortcuts';
 import { useTransformer } from './useTransformer';
 import { useVideoControls } from './useVideoControls';
+import { useSpellcheck } from '@/composables/useSpellcheck';
 
 // The board editor: the canvas and everything laid over it. What each part
 // does lives in its own composable or component; this joins them up.
+
+// Labels are checked unless the person turned spelling off (Settings → Appearance)
+const spellcheck = useSpellcheck();
 
 const props = withDefaults(
     defineProps<{
@@ -476,8 +491,55 @@ const { frameMenu, onContextMenu, openAt } = useFrameMenu({
     camera,
     stage,
     presenting,
-    offered: () => !!props.pictureOfFrame,
+    offered: () => true,
 });
+
+// ------------------------------------------------------ Slides laid out
+// How the slides are kept laid out (the deck's "arranged"); null when not
+const keptArranged = computed<Across | null>(() =>
+    isAcross(props.deck?.arranged) ? props.deck.arranged : null,
+);
+
+const arrangeSlides = (across: Across) => {
+    if (board.arrange(across)) {
+        fitAll({ animate: true });
+    } else {
+        toast('The slides are laid out that way already');
+    }
+};
+
+const keepArranged = (across: Across | null) => {
+    const { arranged: _was, ...deck } = props.deck ?? {};
+
+    emit('deck', across ? { ...deck, arranged: across } : deck);
+
+    if (across) {
+        arrangeSlides(across);
+    }
+};
+
+// Kept arranged: laid out again a moment after the board changes -- a slide
+// added, taken away, grown -- as part of that change, never mid-drag
+const keepLaidOut = useDebounceFn(() => {
+    const across = keptArranged.value;
+
+    if (!across || presenting.value) {
+        return;
+    }
+
+    if (Konva.isDragging()) {
+        void keepLaidOut();
+
+        return;
+    }
+
+    board.arrange(across, { quietly: true });
+}, 500);
+
+watch(
+    () => board.revision.value,
+    () => keptArranged.value && void keepLaidOut(),
+);
 
 // The right button held and dragged moves the board, as Space does; let go
 // where it was pressed, it opens a frame's menu
@@ -554,8 +616,34 @@ const pickLayer = ({ id, add }: { id: string; add: boolean }) => {
     }
 };
 
-const removeSelection = () => {
-    const cleared = board.remove([...board.selection.value]);
+// Slides about to go that have notes beside them: whether those go too
+const askingNotes = ref<{ notes: number; slides: string[] } | null>(null);
+
+const removeSelection = (withNotes?: boolean) => {
+    const ids = [...board.selection.value];
+    const slides = board.selected.value.filter((item) => item.kind === 'frame');
+    const notes = slides.flatMap((slide) =>
+        notesOf(board.items.value, slide.id).filter(
+            (note) => !ids.includes(note.id),
+        ),
+    );
+
+    if (notes.length && withNotes === undefined) {
+        askingNotes.value = {
+            notes: notes.length,
+            slides: slides
+                .filter((slide) =>
+                    notes.some((note) => note.slide === slide.id),
+                )
+                .map(itemName),
+        };
+
+        return;
+    }
+
+    const cleared = board.remove(
+        withNotes ? [...ids, ...notes.map((note) => note.id)] : ids,
+    );
 
     // A screen or a thing taken away takes with it what Play did with it --
     // going there, showing it: say how many lost something
@@ -582,6 +670,19 @@ const resizeSelection = (change: {
     }
 
     board.commit();
+
+    // A frame moved takes along what is on it and its notes (model/slides)
+    if (
+        item.kind === 'frame' &&
+        (change.x !== undefined || change.y !== undefined)
+    ) {
+        const dx = (change.x ?? item.x) - item.x;
+        const dy = (change.y ?? item.y) - item.y;
+
+        for (const other of carriedBy(board.items.value, [item.id])) {
+            Object.assign(other, movedBy(other, dx, dy));
+        }
+    }
 
     if (change.x !== undefined) item.x = change.x;
     if (change.y !== undefined) item.y = change.y;
@@ -737,8 +838,16 @@ onMounted(() => {
 
 // What the item list looks like to the template, in paint order: what is in
 // view or near it, and the shape being drawn on top
+// Notes sitting beside their slide are the board's: not part of the show
+const offSlideNotes = computed(() => offSlide(board.items.value));
+
 const onScreen = useOnScreen({
-    items: () => board.items.value,
+    items: () =>
+        presenting.value
+            ? board.items.value.filter(
+                  (item) => !offSlideNotes.value.has(item.id),
+              )
+            : board.items.value,
     camera,
     width,
     height,
@@ -928,6 +1037,17 @@ defineExpose({ board, camera });
                         :scale="camera.scale.value"
                     />
 
+                    <!-- The notes a slide has, while picked, and the handle
+                         that makes one -->
+                    <SlideTies
+                        v-if="!presenting && !props.prototype"
+                        :items="board.items.value"
+                        :selected="board.selected.value"
+                        :by-id="board.byId.value"
+                        :scale="camera.scale.value"
+                        @belong="board.belongTo"
+                    />
+
                     <!-- In a prototype: what goes somewhere in Play -->
                     <LinkBadges
                         v-if="props.prototype && !presenting"
@@ -991,6 +1111,7 @@ defineExpose({ board, camera });
                 v-if="editingItem"
                 ref="editor"
                 v-model="editorText"
+                :spellcheck="spellcheck"
                 class="board-editor"
                 :style="[editorStyle, { color: theme.inkOn(editingItem) }]"
                 data-test="text-editor"
@@ -1000,10 +1121,15 @@ defineExpose({ board, camera });
 
             <!-- What a right-click on a frame offers, where it was clicked -->
             <FrameMenu
-                v-if="pictureOfFrame"
                 v-model="frameMenu"
-                :picture-of-frame="pictureOfFrame"
+                :picture-of-frame="pictureOfFrame ?? undefined"
+                :kept="keptArranged"
+                @arrange="arrangeSlides"
+                @keep="keepArranged"
             />
+
+            <!-- Slides about to go with notes of their own: those too? -->
+            <SlideNotesDialog v-model="askingNotes" @delete="removeSelection" />
 
             <!-- The tools, along the bottom middle so the sides keep the panels -->
             <div
@@ -1043,6 +1169,9 @@ defineExpose({ board, camera });
                 <LayersPanel
                     :items="board.items.value"
                     :selection="board.selection.value"
+                    :kept="keptArranged"
+                    @arrange="arrangeSlides"
+                    @keep="keepArranged"
                     @select="pickLayer"
                     @move="board.moveTo($event.id, $event.index)"
                     @toggle="board.toggle($event.id, $event.field)"
@@ -1105,6 +1234,7 @@ defineExpose({ board, camera });
                     @ungroup="board.ungroup"
                     @save-shape="shapeSaving.start"
                     @duplicate="board.duplicate"
+                    @belong="board.belongTo([...board.selection.value], $event)"
                     @remove="removeSelection"
                     @reorder="board.reorder"
                     @update="board.updateSelected"

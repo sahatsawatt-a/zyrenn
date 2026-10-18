@@ -34,6 +34,7 @@ trait MakesDecks
             'header' => $schema->string()->max(200)->description('Written small across the top of every slide. {n} is its number, {count} how many, {section} the part of the deck it is in (from the last frame with a "section"), {title} the board\'s title, {slide} the slide\'s own. "" for none.'),
             'footer' => $schema->string()->max(200)->description('Written small across the foot of every slide, as the header: a source, "{title} · {section}".'),
             'numbers' => $schema->boolean()->description('true: each slide\'s number in its bottom right corner.'),
+            'arranged' => $schema->string()->enum(['row', '1', '2', '3', '4', '5', '6'])->description('Keep the slides laid out in the order presented, as one "row" or so many to a row, as they are added, taken away or grown (by the app, while the board is open). arrange_frames lays them out now. "" or null stops it.'),
         ])->description('The deck the frames make: one look, and what is written on every slide (not on a frame with "bare": true, a title slide). Only what is sent changes; a field sent as "" or null is taken away, and "deck": null takes the deck away. Changing it changes no slide already drawn -- lay new ones out with slides.');
     }
 

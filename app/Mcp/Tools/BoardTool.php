@@ -242,6 +242,7 @@ abstract class BoardTool extends FiledTool
             "{$key}.*.notes" => ['nullable', 'string', 'max:10000'],
             "{$key}.*.section" => ['nullable', 'string', 'max:120'],
             "{$key}.*.bare" => ['nullable', 'boolean'],
+            "{$key}.*.slide" => ['nullable', 'string', 'max:64'],
             "{$key}.*.build" => ['nullable', 'array', 'max:'.Animations::most()],
             "{$key}.*.build.*" => ['array'],
             "{$key}.*.build.*.item" => ['required', 'string', 'max:64'],
@@ -452,6 +453,7 @@ abstract class BoardTool extends FiledTool
             'posterAt' => $schema->number()->description('For kind "video": the moment, in seconds, shown while it isn\'t playing.'),
             'notes' => $schema->string()->max(10000)->description('For kind "frame": speaker notes, shown to the presenter alone in present mode.'),
             'section' => $schema->string()->max(120)->description('For kind "frame": the part of the deck this slide begins -- what a footer\'s {section} says on it and the slides after it.'),
+            'slide' => $schema->string()->max(64)->description('Not for a frame: the id of the frame (slide) this item belongs to -- a note beside a slide, what to say over it. It moves with that frame and stays beside it when the frames are arranged; sitting off the frame, it is not shown while presenting nor in the PDF. null takes it off.'),
             'bare' => $schema->boolean()->description('For kind "frame": true leaves the deck\'s header, footer and slide number off this slide -- a title slide. It is still counted.'),
             'build' => $schema->array()->items($schema->object([
                 'item' => $schema->string()->max(64)->description('The id of an item on this slide.')->required(),

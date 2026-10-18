@@ -288,7 +288,7 @@ final class BoardParts
      * @param  array<string, mixed>  $item
      * @param  array<string, mixed>  $frame
      */
-    private static function sitsIn(array $item, array $frame): bool
+    public static function sitsIn(array $item, array $frame): bool
     {
         $box = self::bounds($item);
         $x = $box['x'] + $box['width'] / 2;
@@ -304,7 +304,7 @@ final class BoardParts
      * @param  array<string, mixed>  $item
      * @return array{x: float, y: float, width: float, height: float}
      */
-    private static function bounds(array $item): array
+    public static function bounds(array $item): array
     {
         $x = (float) ($item['x'] ?? 0);
         $y = (float) ($item['y'] ?? 0);

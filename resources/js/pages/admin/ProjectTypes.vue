@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import { LayoutGrid, Plus, Trash2, User } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import SidebarGroups from '@/components/app/SidebarGroups.vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
@@ -50,7 +50,26 @@ const props = defineProps<{
 
 const PERSONAL = '__personal__';
 
-const chosen = ref<string>(props.types[0]?.key ?? PERSONAL);
+// The one chosen is kept in the address, so a reload -- or a link to it --
+// opens the same one rather than the first
+const inAddress = () => {
+    const key = new URL(window.location.href).searchParams.get('type');
+
+    return key === 'personal'
+        ? PERSONAL
+        : props.types.some((one) => one.key === key)
+          ? key
+          : null;
+};
+
+const chosen = ref<string>(inAddress() ?? props.types[0]?.key ?? PERSONAL);
+
+watch(chosen, (key) => {
+    const url = new URL(window.location.href);
+
+    url.searchParams.set('type', key === PERSONAL ? 'personal' : key);
+    window.history.replaceState(window.history.state, '', url);
+});
 const type = computed(
     () => props.types.find((one) => one.key === chosen.value) ?? null,
 );

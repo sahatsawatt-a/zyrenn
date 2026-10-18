@@ -6,6 +6,7 @@ import {
     EyeOff,
     Frame,
     GripVertical,
+    LayoutGrid,
     Lock,
     LockOpen,
     PanelLeftClose,
@@ -16,13 +17,29 @@ import { computed, ref } from 'vue';
 import { nameOf } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { groupItems } from '@/features/boards/model/layers';
+import type { Across } from '@/features/boards/model/slides';
+import { slidesOf } from '@/features/boards/model/slides';
 import Tip from '@/components/common/Tip.vue';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import ArrangeSlidesItems from './ArrangeSlidesItems.vue';
 
 // The stack, top first -- the order you see, not the order it is painted in --
 // in a panel of its own over the left of the canvas.
-const props = defineProps<{ items: Item[]; selection: string[] }>();
+const props = defineProps<{
+    items: Item[];
+    selection: string[];
+    // How the slides are kept laid out; null when they are not
+    kept?: Across | null;
+}>();
 
 const emit = defineEmits<{
+    arrange: [across: Across];
+    keep: [across: Across | null];
     select: [{ id: string; add: boolean }];
     move: [{ id: string; index: number }];
     toggle: [{ id: string; field: 'hidden' | 'locked' | 'pdfHidden' }];
@@ -45,6 +62,9 @@ const toggleGroup = (key: string) => {
 };
 
 const groups = computed(() => groupItems(props.items));
+
+// Slides to lay out: two or more
+const arrangeable = computed(() => slidesOf(props.items).length > 1);
 
 // --- dragging a row to restack it
 const dragging = ref<string | null>(null);
@@ -83,6 +103,32 @@ const onDrop = (target: Item) => {
                 Layers
                 <span class="layers-total">{{ items.length }}</span>
             </button>
+            <Tip v-if="arrangeable" text="Arrange slides">
+                <span class="inline-flex">
+                    <DropdownMenu>
+                        <DropdownMenuTrigger as-child>
+                            <button
+                                type="button"
+                                class="layers-close"
+                                aria-label="Arrange slides"
+                                data-test="layers-arrange"
+                            >
+                                <LayoutGrid class="size-4" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="start" class="w-44">
+                            <DropdownMenuLabel
+                                >Arrange slides</DropdownMenuLabel
+                            >
+                            <ArrangeSlidesItems
+                                :kept="kept ?? null"
+                                @arrange="emit('arrange', $event)"
+                                @keep="emit('keep', $event)"
+                            />
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </span>
+            </Tip>
             <Tip text="Hide the layers">
                 <button
                     type="button"

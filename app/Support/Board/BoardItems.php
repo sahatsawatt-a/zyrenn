@@ -172,6 +172,8 @@ class BoardItems
         $index = 0;
         // Items given actions just now, by id: what those name must be there
         $acted = [];
+        // ...and given a slide just now: it must be a frame's
+        $slidesGiven = [];
 
         foreach ($specs as $spec) {
             $kind = is_string($spec['kind'] ?? null) ? $spec['kind'] : 'sticky';
@@ -307,6 +309,17 @@ class BoardItems
             foreach (['hidden', 'locked', 'rich', 'pdfHidden', 'on', 'bare'] as $flag) {
                 if (is_bool($spec[$flag] ?? null)) {
                     $item[$flag] = $spec[$flag];
+                }
+            }
+
+            // The slide it belongs to, by the frame's id -- a note beside it
+            // that moves with it (BoardSlides); null or "" takes it off
+            if (array_key_exists('slide', $spec)) {
+                if (is_string($spec['slide']) && $spec['slide'] !== '' && $kind !== 'frame') {
+                    $item['slide'] = $spec['slide'];
+                    $slidesGiven[$id] = $spec['slide'];
+                } else {
+                    unset($item['slide']);
                 }
             }
 
@@ -453,10 +466,22 @@ class BoardItems
 
         // A slide's animations only of items still on the board
         $ids = array_fill_keys(array_column($items, 'id'), true);
+        $frames = array_fill_keys(array_column(array_filter($items, fn (array $item) => $item['kind'] === 'frame'), 'id'), true);
+
+        foreach ($slidesGiven as $id => $frame) {
+            if (! isset($frames[$frame])) {
+                throw new BoardItemProblem("\"slide\" of \"{$id}\" names \"{$frame}\", which is not a frame on this board. get-board lists its frames.");
+            }
+        }
 
         // Nothing left painted under the frame it sits on, as the canvas keeps it
-        return BoardParts::keepOnFrames(array_map(function (array $item) use ($ids) {
+        return BoardParts::keepOnFrames(array_map(function (array $item) use ($ids, $frames) {
             unset($item['placed']);
+
+            // A note whose slide has gone belongs to no slide
+            if (is_string($item['slide'] ?? null) && ! isset($frames[$item['slide']])) {
+                unset($item['slide']);
+            }
 
             if (is_array($item['build'] ?? null)) {
                 $item['build'] = Animations::clean($item['build'], $ids);
@@ -976,6 +1001,10 @@ class BoardItems
                 }
             }
 
+            if (is_string($item['slide'] ?? null) && $item['slide'] !== '') {
+                $spec['slide'] = $item['slide'];
+            }
+
             foreach (self::STOPS as $stops) {
                 if (is_array($item[$stops] ?? null) && $item[$stops] !== []) {
                     $spec[$stops] = $item[$stops];
@@ -1135,6 +1164,13 @@ class BoardItems
             }
 
             unset($specs[$id]);
+        }
+
+        // A note whose slide is taken off belongs to no slide
+        foreach ($specs as $id => $spec) {
+            if (in_array($spec['slide'] ?? null, $delete, true)) {
+                unset($specs[$id]['slide']);
+            }
         }
 
         foreach ($update as $spec) {

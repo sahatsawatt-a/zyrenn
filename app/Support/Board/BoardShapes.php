@@ -96,6 +96,13 @@ final class BoardShapes
         return array_map(function (array $item) use ($ids, $scale, $group, $x, $y) {
             $item['group'] = $group;
 
+            // A note goes with its slide's copy; one whose slide stayed behind belongs to none
+            if (isset($ids[$item['slide'] ?? ''])) {
+                $item['slide'] = $ids[$item['slide']];
+            } else {
+                unset($item['slide']);
+            }
+
             if (($item['kind'] ?? '') === 'arrow') {
                 foreach (['from', 'to'] as $end) {
                     if (is_array($item[$end] ?? null)) {

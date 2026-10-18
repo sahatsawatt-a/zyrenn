@@ -6,6 +6,7 @@
 // asked for.
 import type { ComputedRef, InjectionKey } from 'vue';
 import { computed, inject, provide } from 'vue';
+import type { Across } from '@/features/boards/model/slides';
 import library from '@/features/boards/lib/deck.json';
 import { boundsOf } from '../model/geometry';
 import type { FontFamily, Item } from '../model/items';
@@ -34,6 +35,9 @@ export type Deck = Partial<Omit<DeckTheme, 'id' | 'label'>> & {
     header?: string;
     footer?: string;
     numbers?: boolean;
+    // Its slides kept laid out, as one row or so many to a row, whatever
+    // is added or taken away (model/slides, arranged)
+    arranged?: Across;
 };
 
 type Role = {

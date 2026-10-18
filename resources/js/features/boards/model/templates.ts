@@ -8,6 +8,7 @@ import type { Endpoint, Item, Side } from './items';
 import { hydrate, newId } from './items';
 import { relinked } from './links';
 import { makeRow, rowsHeight, rowsKind } from './rows';
+import { slideCopied } from './slides';
 
 /**
  * One end of a connector as a template writes it: on an item -- on one of
@@ -100,8 +101,9 @@ export const itemsOfTemplate = (template: BoardTemplate): Item[] => {
         const kind = rowsKind(spec);
 
         const made = hydrate({
-            // A link to one of the template's screens goes to its copy
-            ...relinked(rest, ids),
+            // A link to one of the template's screens goes to its copy, and
+            // a note to its slide's
+            ...slideCopied(relinked(rest, ids), ids),
             id: (spec.id && ids.get(spec.id)) || newId(),
             ...(spec.kind === 'arrow'
                 ? { from: endOf(from), to: endOf(to) }
