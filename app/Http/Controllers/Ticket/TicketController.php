@@ -7,10 +7,14 @@ use App\Models\Browser\BrowserSuite;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\Chat\ChatMarkdown;
+use App\Support\Tickets\Activity;
 use App\Support\Tickets\Replay;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -93,6 +97,28 @@ class TicketController extends Controller
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Ticket deleted.')]);
 
         return back();
+    }
+
+    /**
+     * What has happened to a ticket, the requests made of it and how much
+     * was said about it: read when the ticket is opened, not for the list.
+     */
+    public function activity(Project $project, Ticket $ticket): JsonResponse
+    {
+        Gate::authorize('view', $project);
+
+        return response()->json([
+            'activity' => Activity::of($ticket),
+            'requests' => Activity::requests($ticket)->map(fn ($one) => [
+                'code' => $one->code,
+                'said' => Str::limit(trim($one->original), 80),
+                'url' => route('projects.product.index', $project),
+            ])->values(),
+            'messages' => $ticket->room?->messages()->count() ?? 0,
+            // What it says, drawn as a note draws Markdown -- pictures from
+            // elsewhere left out, as a chat's answers leave them
+            'doc' => ChatMarkdown::toDoc($ticket->body ?? ''),
+        ]);
     }
 
     /**

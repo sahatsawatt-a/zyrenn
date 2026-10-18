@@ -14,6 +14,8 @@ Route::middleware(['auth', 'verified'])->prefix('p/{project}')->name('projects.'
         Route::delete('tickets/{ticket}', [TicketController::class, 'destroy'])->name('tickets.destroy');
         // Run the bug's browser check: does it still happen?
         Route::post('tickets/{ticket}/replay', [TicketController::class, 'replay'])->middleware('throttle:20,1')->name('tickets.replay');
+        // What has happened to it, read when it is opened
+        Route::get('tickets/{ticket}/activity', [TicketController::class, 'activity'])->name('tickets.activity');
         Route::post('tickets/{ticket}/chat', [TicketController::class, 'discuss'])->name('tickets.chat');
     });
 });

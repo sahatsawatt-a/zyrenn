@@ -136,24 +136,37 @@ await runBoard(
                 ),
         );
 
-        // Opened, changed, given to someone, and saved
+        // Opened, changed in place, given to someone -- each kept as it is made
         await rows()
             .filter({ hasText: 'no fill' })
             .locator('button')
             .first()
             .click();
-        await test('ticket-dialog').waitFor();
+        await test('ticket-view').waitFor();
         check(
             'the open ticket is in the address',
             /ticket=2/.test(page.url()),
             page.url(),
         );
-        await test('ticket-title').fill('Shapes with no fill, and any line');
+        await test('ticket-title').click();
+        await test('ticket-title-input').fill(
+            'Shapes with no fill, and any line',
+        );
+        await test('ticket-title-input').press('Enter');
+        await soon('(the title kept)', async () =>
+            /any line/.test(await test('ticket-title').innerText()),
+        );
         await test('ticket-assignee').click();
         await page.getByRole('option', { name: 'E2E Member' }).click();
+        await soon('(given to them)', async () =>
+            /E2E Member/.test(await test('ticket-assignee').innerText()),
+        );
         await pick(test('ticket-status'), 'done');
-        await test('ticket-save').click();
-        await dialogGone();
+        await soon('(done)', async () =>
+            /Done/.test(await test('ticket-status').innerText()),
+        );
+        await test('ticket-close').click();
+        await test('ticket-view').waitFor({ state: 'detached' });
         await soon(
             'done folds it away',
             async () => (await rows().count()) === 2,
@@ -210,19 +223,19 @@ await runBoard(
 
         // The view is remembered, and so is the ticket an address names
         await open(page, `${base}/p/${project}/tickets?ticket=1`);
-        await test('ticket-dialog').waitFor();
+        await test('ticket-view').waitFor();
         check(
             'an address with a ticket in it opens that ticket, on the board',
-            (await test('ticket-title').inputValue()) ===
-                'Resizing a shape shakes' &&
-                (await test('ticket-board').count()) === 1,
+            /Resizing a shape shakes/.test(
+                await test('ticket-title').innerText(),
+            ) && (await test('ticket-board').count()) === 1,
         );
         await pick(test('ticket-status'), 'dropped');
         await test('ticket-reason').waitFor();
         await page.screenshot({ path: `${SHOTS}/tickets-form.png` });
         await pick(test('ticket-status'), 'in_progress');
         await test('ticket-reason').waitFor({ state: 'detached' });
-        check('the form asks why only for on hold or won’t do', true);
+        check('the ticket asks why only for on hold or won’t do', true);
 
         // ------------------------------------------------------ Talking it over
         await test('ticket-discuss').click();
@@ -276,10 +289,11 @@ await runBoard(
         await test('tickets-as-list').click();
         const before = await rows().count();
         await rows().first().locator('button').first().click();
+        await test('ticket-more').click();
         await test('ticket-delete').click();
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
         await soon(
-            'a ticket is deleted from its form',
+            'a ticket is deleted from its menu',
             async () => (await rows().count()) === before - 1,
         );
     },

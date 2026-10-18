@@ -8,6 +8,7 @@ use App\Models\Drive\DriveFile;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\Product\Keeper;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -336,5 +337,33 @@ class TicketTest extends TestCase
 
         $this->assertSame(['gone' => true, 'suite' => null, 'check' => 'login'], $ticket->refresh()->summary()['check']);
         $this->assertSame(0, BrowserRun::query()->count());
+    }
+
+    public function test_an_open_ticket_reads_what_has_happened_to_it()
+    {
+        $ticket = Ticket::file($this->project, $this->owner, ['type' => Ticket::BUG, 'title' => 'Resize shakes', 'body' => 'It **shakes**.']);
+        Keeper::record($this->project, $this->owner, 'Resize shakes', 'ticket', $this->owner->name, ['ticket_id' => $ticket->id]);
+        $ticket->discussion($this->owner)->say($this->owner, 'Seen it on a phone too');
+        $ticket->update(['status' => Ticket::ON_HOLD, 'reason' => 'A phone to test with']);
+
+        $answer = $this->actingAs($this->member(Project::VIEWER))
+            ->getJson(route('projects.tickets.activity', [$this->project, $ticket]))
+            ->assertOk()
+            ->assertJsonPath('messages', 1)
+            ->assertJsonPath('requests.0.code', 'RQ-1')
+            ->json();
+
+        $said = array_column($answer['activity'], 'text');
+        $this->assertContains("{$this->owner->name} filed it", $said);
+        $this->assertContains('Kept as request RQ-1', $said);
+        $this->assertContains("{$this->owner->name} said: “Seen it on a phone too”", $said);
+        $this->assertContains('On hold: A phone to test with', $said);
+        // Its words drawn as a note draws Markdown
+        $this->assertSame('bold', $answer['doc']['content'][0]['content'][1]['marks'][0]['type']);
+
+        // Nobody outside the project reads it
+        $this->actingAs(User::factory()->create())
+            ->getJson(route('projects.tickets.activity', [$this->project, $ticket]))
+            ->assertForbidden();
     }
 }

@@ -117,13 +117,13 @@ await runBoard(
         // ------------------------------------------------- Read back, and run
         await reopen(page);
         await row.locator('button').first().click();
-        await test('ticket-dialog').waitFor();
+        await test('ticket-view').waitFor();
+        const said = test('ticket-step-list').locator('li');
         check(
             'opened, it shows the steps as they were said',
-            (await steps().count()) === 2 &&
-                (await steps().nth(1).inputValue()) === 'Click "Log in"' &&
-                (await test('ticket-repro-happens').inputValue()) ===
-                    'Nothing at all',
+            (await said.count()) === 2 &&
+                (await said.nth(1).innerText()).trim() === 'Click "Log in"' &&
+                /Nothing at all/.test(await test('ticket-steps').innerText()),
         );
         check(
             'and its check, not run yet',
@@ -173,7 +173,7 @@ await runBoard(
         // ------------------------------------------------------- On a phone
         await page.setViewportSize({ width: 390, height: 844 });
         await reopen(page);
-        await test('ticket-dialog').waitFor();
+        await test('ticket-view').waitFor();
         await test('ticket-replay').scrollIntoViewIfNeeded();
         const box = await test('ticket-replay').boundingBox();
         const start = await test('ticket-replay-start').boundingBox();

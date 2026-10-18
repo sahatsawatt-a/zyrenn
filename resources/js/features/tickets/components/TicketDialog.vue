@@ -41,6 +41,7 @@ import { formatRelativeTime } from '@/lib/utils';
 import { show as showChat } from '@/routes/chats';
 import TicketPick from './TicketPick.vue';
 import TicketRepro from './TicketRepro.vue';
+import { useSpellcheck } from '@/composables/useSpellcheck';
 
 // One form for a ticket, new or already filed: what it is about, how to make
 // a bug happen again, how far along it is, who has it, and pictures and
@@ -62,6 +63,9 @@ const props = defineProps<{
     errors: Record<string, string>;
     busy: boolean;
 }>();
+
+// What it says is checked unless the person turned spelling off
+const spellcheck = useSpellcheck();
 
 const emit = defineEmits<{
     save: [TicketDraft];
@@ -220,6 +224,7 @@ const show = (index: number) =>
                             maxlength="20000"
                             class="bg-background dark:bg-input/30 border-input w-full rounded-md border px-3 py-2.5 text-sm leading-relaxed"
                             :placeholder="kind.hint"
+                            :spellcheck="spellcheck"
                             data-test="ticket-body"
                         />
                         <InputError :message="errors.body" />
@@ -324,6 +329,7 @@ const show = (index: number) =>
                             maxlength="500"
                             class="bg-background dark:bg-input/30 border-input w-full rounded-md border px-3 py-2.5 text-sm leading-relaxed"
                             :placeholder="reason.hint"
+                            :spellcheck="spellcheck"
                             data-test="ticket-reason"
                         />
                         <InputError :message="errors.reason" />

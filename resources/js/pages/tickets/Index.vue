@@ -23,6 +23,7 @@ import TicketDialog from '@/features/tickets/components/TicketDialog.vue';
 import TicketList from '@/features/tickets/components/TicketList.vue';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import TicketReasonDialog from '@/features/tickets/components/TicketReasonDialog.vue';
+import TicketView from '@/features/tickets/components/TicketView.vue';
 import { REASONS, TYPES, UNITS } from '@/features/tickets/tickets';
 import type {
     Ticket,
@@ -358,7 +359,20 @@ const remove = () => {
             </p>
         </EmptyState>
 
+        <!-- A ticket filed is read and changed in place; a new one is a form -->
+        <TicketView
+            v-if="openTicket"
+            v-model:open="editing"
+            :ticket="openTicket"
+            :people="people"
+            :units="[...new Set([...unitsUsed, ...UNITS])]"
+            :suites="suites"
+            :can-change="changes"
+            @remove="deleting = true"
+            @discuss="discuss"
+        />
         <TicketDialog
+            v-else
             v-model:open="editing"
             :ticket="openTicket"
             :type="kind === 'all' ? 'bug' : kind"
