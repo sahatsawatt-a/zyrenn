@@ -17,7 +17,9 @@ Create a note. Content is Markdown: headings, lists, "- [ ]" to-dos, > quotes, G
 $…$ inline math and $$ … $$ math blocks (LaTeX), ":::callout 💡 … :::" callouts, ":::reveal Answer …
 :::" for something kept out of sight until it is clicked, and "<!-- pagebreak -->" on a line of its
 own to start a new page in the PDF. Images go in as ![alt](url) on their own line -- upload the picture
-with upload-file (or request-upload) first and use the "markdown" line it returns.
+with upload-file (or request-upload) first and use the "markdown" line it returns. A YouTube link on a
+line of its own (youtube.com/watch?v=…, youtu.be/…, /shorts/…; "&t=90s" to start there) is a player;
+![caption](youtube link) gives it a caption.
 
 Links: [[Title]] links to another page of the same owner by its title -- no address needed;
 [[Title|shown words]] shows other words, and [[board:Title]], [[table:Title]] or [[trip:Title]] link a
@@ -42,6 +44,9 @@ Fences a note draws, each a ``` block of lines:
 - ```map: "name: ", "address: ", "lat: ", "lng: " (and "zoom: " 1 to 20, or "saved: <a saved place's
   ref_id>" to show that place as it is now).
 - ```link: "url: " and "title: ", shown as a card with its page's title and picture.
+- ```quiz: "title: " and "pass: 3" (how many right to pass; all unless said), then each question:
+  "? " asks it, "+ " is a right option and "- " a wrong one, or "= " the answer to a written question,
+  and "> " says why, shown once it is answered. Each reader's best score is kept.
 TEXT)]
 class CreateNote extends NoteTool
 {

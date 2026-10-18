@@ -10,6 +10,7 @@ import {
     PanelTop,
     Pencil,
     Unlink,
+    Video,
 } from '@lucide/vue';
 import { computed, nextTick, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -23,10 +24,11 @@ import {
     previewOf,
     shortLabel,
 } from '@/features/notes/lib/links';
+import { parseYouTube, youTubeBlock } from '@/lib/youtube';
 
 // The caret in a link: where it goes, written short, to open in a new tab;
 // copy it; change where it goes and what it says; show it as a card (or, a
-// map link, as a map); or take the link off.
+// map link, as a map; a YouTube link, as its player); or take the link off.
 
 const props = defineProps<{ editor: Editor }>();
 
@@ -109,7 +111,7 @@ const save = () => {
  * becomes the block; in a sentence, the block goes under it and the sentence
  * keeps its words.
  */
-const showAs = async (kind: 'card' | 'map') => {
+const showAs = async (kind: 'card' | 'map' | 'youtube') => {
     const url = href.value;
     let block: Record<string, unknown> | null = null;
 
@@ -127,7 +129,14 @@ const showAs = async (kind: 'card' | 'map') => {
         line.textContent.trim() === words.trim();
 
     // Its words are its title, unless they are only the address written short
-    block ??= cardBlock(url, words === shortLabel(url) ? '' : words);
+    const named =
+        words !== shortLabel(url) && !parseYouTube(words.trim()) ? words : '';
+
+    if (kind === 'youtube') {
+        block = youTubeBlock(url, named);
+    }
+
+    block ??= cardBlock(url, named);
 
     props.editor
         .chain()
@@ -172,6 +181,7 @@ const copy = async () => {
                 ref="hrefInput"
                 v-model="hrefDraft"
                 placeholder="https://"
+                spellcheck="false"
                 aria-label="Link to"
                 data-test="link-edit-href"
             />
@@ -249,6 +259,16 @@ const copy = async () => {
                 @click="showAs('map')"
             >
                 <MapPin class="size-4" />
+            </button>
+            <button
+                v-if="parseYouTube(href)"
+                type="button"
+                title="Show as a video"
+                aria-label="Show as a video"
+                data-test="link-as-youtube"
+                @click="showAs('youtube')"
+            >
+                <Video class="size-4" />
             </button>
             <button
                 type="button"

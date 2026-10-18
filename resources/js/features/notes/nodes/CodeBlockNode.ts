@@ -36,6 +36,8 @@ import TripBlock from '@/features/notes/components/TripBlock.vue';
 import MapBlock from '@/features/notes/components/MapBlock.vue';
 // A link shown as a card: its page's picture, title and site
 import LinkCard from '@/features/notes/components/LinkCard.vue';
+// Questions to answer, marked as they are answered, the reader's best kept
+import QuizBlock from '@/features/notes/components/QuizBlock.vue';
 
 const lowlight = createLowlight();
 
@@ -63,6 +65,8 @@ lowlight.register('board', plaintext);
 lowlight.register('trip', plaintext);
 lowlight.register('map', plaintext);
 lowlight.register('link', plaintext);
+// A quiz is lines of questions and their options
+lowlight.register('quiz', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -81,6 +85,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'trip',
             'map',
             'link',
+            'quiz',
         ] as const;
         const kindOf = (
             node: ProseMirrorNode,
@@ -109,6 +114,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 trip: TripBlock,
                 map: MapBlock,
                 link: LinkCard,
+                quiz: QuizBlock,
                 code: CodeBlockView,
             } as const;
 

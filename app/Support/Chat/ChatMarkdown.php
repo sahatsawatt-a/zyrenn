@@ -3,6 +3,7 @@
 namespace App\Support\Chat;
 
 use App\Support\Markdown\TiptapMarkdown;
+use App\Support\Note\YouTube;
 
 /**
  * An agent's Markdown as the note editor's document, converted by the same
@@ -12,7 +13,8 @@ use App\Support\Markdown\TiptapMarkdown;
  * One difference: a model's picture or video from outside would load the
  * moment it is shown, and its address can carry what the model was told. So
  * only the ones in the Drive stay; the others are shown as text, address and
- * all, and open only if the user chooses to follow them.
+ * all, and open only if the user chooses to follow them. A YouTube player
+ * stays its link, for the same reason.
  */
 class ChatMarkdown
 {
@@ -40,6 +42,15 @@ class ChatMarkdown
                 return [
                     'type' => 'paragraph',
                     'content' => [['type' => 'text', 'text' => "[{$label} not shown: ".($node['attrs']['src'] ?? '').']']],
+                ];
+            }
+
+            if (($node['type'] ?? null) === YouTube::NODE) {
+                $url = YouTube::url((string) ($node['attrs']['video'] ?? ''), is_int($node['attrs']['start'] ?? null) ? $node['attrs']['start'] : null);
+
+                return [
+                    'type' => 'paragraph',
+                    'content' => [['type' => 'text', 'text' => ($node['attrs']['caption'] ?? null) ?: $url, 'marks' => [['type' => 'link', 'attrs' => ['href' => $url]]]]],
                 ];
             }
 

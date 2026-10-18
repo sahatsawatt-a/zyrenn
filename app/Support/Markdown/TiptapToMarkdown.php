@@ -2,6 +2,8 @@
 
 namespace App\Support\Markdown;
 
+use App\Support\Note\YouTube;
+
 /**
  * Writes the note editor's Tiptap JSON as Markdown, one small writer per node
  * type (the same shape as Tiptap's own `renderMarkdown`).
@@ -90,8 +92,40 @@ final class TiptapToMarkdown
             'video' => $this->portable
                 ? self::portableVideo((string) ($attrs['src'] ?? ''), $attrs['title'] ?? null)
                 : self::video((string) ($attrs['src'] ?? ''), $attrs['title'] ?? null),
+            YouTube::NODE => $this->youtube($attrs),
             default => $this->inlineToMarkdown($content),
         };
+    }
+
+    /**
+     * A YouTube player as its link on a line of its own; with a caption, as
+     * a picture of the link with the caption as its words (MarkdownToTiptap
+     * reads both back). Portable, as its thumbnail linked to the video, and
+     * under it the link in words.
+     *
+     * @param  array<string, mixed>  $attrs
+     */
+    private function youtube(array $attrs): string
+    {
+        $video = (string) ($attrs['video'] ?? '');
+
+        // One still asking for its link (/youtube) is nothing yet
+        if ($video === '') {
+            return '';
+        }
+
+        $start = is_numeric($attrs['start'] ?? null) ? (int) $attrs['start'] : null;
+        $url = YouTube::url($video, $start);
+        $caption = trim(str_replace("\n", ' ', (string) ($attrs['caption'] ?? '')));
+        $label = str_replace(['[', ']'], ['\\[', '\\]'], $caption);
+
+        if ($this->portable) {
+            $name = $label !== '' ? $label : 'Watch on YouTube';
+
+            return '[!['.$name.']('.YouTube::thumbnail($video).')]('.$url.")\n\n[▶ {$name}]({$url})";
+        }
+
+        return $caption !== '' ? '!['.$label.']('.$url.')' : $url;
     }
 
     /**

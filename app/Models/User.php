@@ -35,6 +35,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $remember_token
  * @property array<string, bool>|null $apps their own space's switches, an app's key => on (App\Support\Apps)
+ * @property bool $spellcheck whether the browser checks the spelling of what they write (code never)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -44,6 +45,15 @@ class User extends Authenticatable implements Owner, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, Notifiable, OwnsContent, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /**
+     * Mirror the column defaults so a new user, before it is read back, says the same.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'spellcheck' => true,
+    ];
 
     /**
      * Sanctum's token table has no foreign key, so remove a user's tokens with them.
@@ -76,6 +86,7 @@ class User extends Authenticatable implements Owner, PasskeyUser
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
             'apps' => 'array',
+            'spellcheck' => 'boolean',
         ];
     }
 

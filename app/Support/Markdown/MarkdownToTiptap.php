@@ -9,6 +9,7 @@ use App\Support\Markdown\Extension\MathBlock;
 use App\Support\Markdown\Extension\NoteSyntaxExtension;
 use App\Support\Markdown\Extension\PageLink;
 use App\Support\Markdown\Extension\Reveal;
+use App\Support\Note\YouTube;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Block\BlockQuote;
@@ -43,7 +44,9 @@ use League\CommonMark\Parser\MarkdownParser;
  * NoteSyntaxExtension) and each node of the tree maps to a Tiptap node.
  *
  * A single newline inside a paragraph is a hard break, and an image on a line
- * of its own is an image block. So is a <video> tag, as a video block.
+ * of its own is an image block. So is a <video> tag, as a video block, and a
+ * YouTube link -- bare, or as a picture whose words are its caption -- as a
+ * YouTube player (App\Support\Note\YouTube).
  */
 final class MarkdownToTiptap
 {
@@ -178,7 +181,14 @@ final class MarkdownToTiptap
         if (count($line) === 1 && $line[0] instanceof Image) {
             $alt = $this->plainText($line[0]);
 
-            return $this->node('image', ['src' => $line[0]->getUrl(), 'alt' => $alt !== '' ? $alt : null]);
+            return YouTube::block($line[0]->getUrl(), $alt)
+                ?? $this->node('image', ['src' => $line[0]->getUrl(), 'alt' => $alt !== '' ? $alt : null]);
+        }
+
+        $youtube = $this->youtubeLine($line);
+
+        if ($youtube) {
+            return $youtube;
         }
 
         $html = '';
@@ -192,6 +202,34 @@ final class MarkdownToTiptap
         }
 
         return $html !== '' ? $this->video($html) : null;
+    }
+
+    /**
+     * A YouTube player, from a line that is only the link: written bare, or
+     * as <…>, or linked with the link itself as its words.
+     *
+     * @param  array<int, Node>  $line
+     * @return array<string, mixed>|null
+     */
+    private function youtubeLine(array $line): ?array
+    {
+        if (count($line) === 1 && $line[0] instanceof Link) {
+            $url = $line[0]->getUrl();
+
+            return trim($this->plainText($line[0])) === $url ? YouTube::block($url) : null;
+        }
+
+        $text = '';
+
+        foreach ($line as $node) {
+            if (! $node instanceof Text) {
+                return null;
+            }
+
+            $text .= $node->getLiteral();
+        }
+
+        return YouTube::block($text);
     }
 
     /**

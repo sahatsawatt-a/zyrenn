@@ -28,7 +28,8 @@
             </button>
         </div>
 
-        <pre><code class="hljs"><node-view-content /></code></pre>
+        <!-- Code is never spell-checked -->
+        <pre><code class="hljs" spellcheck="false"><node-view-content /></code></pre>
     </node-view-wrapper>
 </template>
 

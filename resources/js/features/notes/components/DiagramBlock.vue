@@ -62,6 +62,7 @@
         <pre
             v-show="isEditing"
             class="diagram-source"
+            spellcheck="false"
         ><node-view-content as="code" /></pre>
 
         <!-- Live preview -->
@@ -130,7 +131,6 @@
 import type { PropType } from 'vue';
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { NodeViewWrapper, NodeViewContent, nodeViewProps } from '@tiptap/vue-3';
-import { Selection } from '@tiptap/pm/state';
 import { useDebounceFn, useMutationObserver } from '@vueuse/core';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -156,6 +156,7 @@ import type {
     DiagramKind,
     DiagramTemplate,
 } from '@/features/notes/lib/diagramKind';
+import { useSourceEditing } from '@/features/notes/lib/useSourceEditing';
 import { deliver } from '@/lib/exporting';
 import { holdPrint } from '@/lib/printReady';
 import { canChange } from '@/lib/projects';
@@ -172,7 +173,6 @@ const props = defineProps({
     redraw: { type: Number, default: 0 },
 });
 
-const isEditing = ref(false);
 const svg = ref('');
 const error = ref('');
 const rendering = ref(false);
@@ -237,54 +237,11 @@ onMounted(() => void render().finally(releasePrint));
 
 // -------------------------------------------------------------- Edit / preview
 // The source is visible whenever the cursor is inside this block
-const syncEditing = () => {
-    const pos = props.getPos();
-    if (typeof pos !== 'number') return;
-
-    const { from, to } = props.editor.state.selection;
-    isEditing.value = from > pos && to < pos + props.node.nodeSize;
-};
-
-props.editor.on('selectionUpdate', syncEditing);
-onBeforeUnmount(() => {
-    props.editor.off('selectionUpdate', syncEditing);
-});
-
-const startEditing = () => {
-    const pos = props.getPos();
-    if (typeof pos !== 'number') return;
-
-    props.editor
-        .chain()
-        .focus()
-        .setTextSelection(pos + 1 + props.node.content.size)
-        .run();
-};
-
-const finishEditing = () => {
-    const pos = props.getPos();
-    if (typeof pos !== 'number') return;
-
-    const after = pos + props.node.nodeSize;
-    const { doc } = props.editor.state;
-
-    if (after >= doc.content.size) {
-        // Last block in the document: give the cursor somewhere to go
-        props.editor
-            .chain()
-            .insertContentAt(after, { type: 'paragraph' })
-            .focus(after + 1)
-            .run();
-        return;
-    }
-
-    const target = Selection.findFrom(doc.resolve(after), 1, true);
-    props.editor
-        .chain()
-        .focus()
-        .setTextSelection(target?.from ?? after)
-        .run();
-};
+const {
+    editing: isEditing,
+    start: startEditing,
+    finish: finishEditing,
+} = useSourceEditing(props);
 
 // ---------------------------------------------------------------------- Image
 // A picture of the diagram to keep, offered from the full-size view:

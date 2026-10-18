@@ -23,6 +23,7 @@ import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
 import { linksNote } from '@/features/notes/lib/pageLinks';
+import { quizNote } from '@/features/notes/quiz/scores';
 import { canChange, owned } from '@/lib/projects';
 import { index as ownIndex, pdf, show, update } from '@/routes/notes';
 import { index as projectIndex } from '@/routes/projects/notes';
@@ -62,6 +63,8 @@ watch(
         valuesNote.value = refId;
         // ...and so are its links to other pages, [[ … ]]
         linksNote.value = refId;
+        // ...and the reader's best at its quizzes
+        quizNote.value = refId;
     },
     { immediate: true },
 );

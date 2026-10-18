@@ -172,6 +172,7 @@ const asLink = () => {
                     v-model="draft"
                     class="bg-background h-8 min-w-0 flex-1 rounded-md border px-2 text-sm"
                     placeholder="Paste or type a link"
+                    spellcheck="false"
                     aria-label="Link"
                     autofocus
                     data-test="link-card-url"

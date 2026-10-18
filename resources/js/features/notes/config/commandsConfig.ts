@@ -5,6 +5,7 @@ import {
     defaultCircuit,
 } from '@/features/boards/circuit/examples';
 import { defaultPlot, plotExamples } from '@/features/notes/plot/examples';
+import { QUIZ_EXAMPLE } from '@/features/notes/quiz/quiz';
 import {
     defaultTiming,
     timingExamples,
@@ -187,24 +188,29 @@ export const commandItems: SlashCommandItem[] = [
     },
     {
         title: 'Video',
-        description: 'Play a video from Drive, an upload, or a link.',
+        description: 'Play a video from Drive, an upload, a link or YouTube.',
         icon: '🎬',
-        keywords: [
-            'movie',
-            'clip',
-            'film',
-            'mp4',
-            'upload',
-            'drive',
-            'youtube',
-            'vid',
-        ],
+        keywords: ['movie', 'clip', 'film', 'mp4', 'upload', 'drive', 'vid'],
         command: ({ editor, range }) => {
             editor.chain().focus().deleteRange(range).run();
             editor.view.dom.dispatchEvent(
                 new CustomEvent(MEDIA_PICK_EVENT, { detail: 'video' }),
             );
         },
+    },
+    {
+        title: 'YouTube',
+        description: 'Play a YouTube video, from its link.',
+        icon: '▶️',
+        keywords: ['youtube', 'yt', 'video link'],
+        // An empty player that asks for the link (YouTubeView)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({ type: 'youtube' })
+                .run(),
     },
     {
         title: 'Inline Math',
@@ -509,6 +515,31 @@ export const commandItems: SlashCommandItem[] = [
                     type: 'codeBlock',
                     attrs: { language: 'plot' },
                     content: [{ type: 'text', text: defaultPlot.source }],
+                })
+                .run();
+        },
+    },
+    {
+        title: 'Quiz',
+        description: 'Questions to answer, marked as they are, with a score.',
+        icon: '✅',
+        keywords: [
+            'quiz',
+            'test',
+            'questions',
+            'check yourself',
+            'exam',
+            'lesson',
+        ],
+        command: ({ editor, range }) => {
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'quiz' },
+                    content: [{ type: 'text', text: QUIZ_EXAMPLE }],
                 })
                 .run();
         },

@@ -7,6 +7,8 @@ export type User = {
     two_factor_enabled?: boolean;
     // Runs the app itself: sees what is about the app, such as its test runs
     is_admin?: boolean;
+    // Whether the browser checks the spelling of what they write (code never)
+    spellcheck?: boolean;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

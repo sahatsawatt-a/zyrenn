@@ -33,6 +33,7 @@ import {
 } from '@/lib/drive';
 import type { DriveFile, MediaKind } from '@/lib/drive';
 import { cn } from '@/lib/utils';
+import { parseYouTube, youTubeThumbnail } from '@/lib/youtube';
 import Tip from '@/components/common/Tip.vue';
 
 // What was chosen, whichever way: by then it is just where it lives and its name
@@ -49,8 +50,15 @@ const props = withDefaults(
         // A board can take SVG markup or a Mermaid diagram as a drawing; a
         // note writes Mermaid inline already
         allowMarkup?: boolean;
+        // A note plays a YouTube link too, in YouTube's player
+        youtube?: boolean;
     }>(),
-    { kind: 'image', destination: 'the note', allowMarkup: false },
+    {
+        kind: 'image',
+        destination: 'the note',
+        allowMarkup: false,
+        youtube: false,
+    },
 );
 
 const emit = defineEmits<{
@@ -268,15 +276,20 @@ const linkIsValid = computed(() => {
 
 watch(linkUrl, () => (linkBroken.value = false));
 
+// A YouTube link, where one is taken: shown by its picture, not played here
+const linkYouTube = computed(() =>
+    props.youtube && video.value ? parseYouTube(linkUrl.value) : null,
+);
+
 const insertLink = () => {
     if (!linkIsValid.value) {
         return;
     }
 
     const url = linkUrl.value.trim();
-    const name = decodeURIComponent(
-        new URL(url).pathname.split('/').pop() ?? '',
-    );
+    const name = linkYouTube.value
+        ? ''
+        : decodeURIComponent(new URL(url).pathname.split('/').pop() ?? '');
 
     finish([{ kind: props.kind, src: url, name }]);
 };
@@ -509,7 +522,14 @@ watch(tab, (current) => {
                 <div
                     class="bg-muted flex h-52 items-center justify-center overflow-hidden rounded-lg"
                 >
-                    <template v-if="linkIsValid && !linkBroken">
+                    <img
+                        v-if="linkYouTube"
+                        :src="youTubeThumbnail(linkYouTube.video)"
+                        alt=""
+                        class="max-h-full max-w-full object-contain"
+                        data-test="picker-youtube"
+                    />
+                    <template v-else-if="linkIsValid && !linkBroken">
                         <VideoPlayer
                             v-if="video"
                             :src="linkUrl.trim()"
@@ -531,7 +551,7 @@ watch(tab, (current) => {
                         {{
                             linkBroken
                                 ? `That link doesn’t load as ${video ? 'a video' : 'an image'}.`
-                                : `Paste a link to ${video ? 'a video file' : 'an image'} to preview it.`
+                                : `Paste a link to ${video ? (youtube ? 'a video file or a YouTube video' : 'a video file') : 'an image'} to preview it.`
                         }}
                     </p>
                 </div>

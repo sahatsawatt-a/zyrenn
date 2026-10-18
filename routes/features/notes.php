@@ -8,6 +8,7 @@ use App\Http\Controllers\Note\NoteValueController;
 use App\Http\Controllers\Note\NoteVersionController;
 use App\Http\Controllers\Note\PageLinkController;
 use App\Http\Controllers\Note\PlotController;
+use App\Http\Controllers\Note\QuizScoreController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -31,6 +32,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('notes/{note}/linked-from', [PageLinkController::class, 'linkedFrom'])->name('notes.linked-from');
     // The same of a board, a table or a trip: the notes that link to it
     Route::get('pages/{kind}/{ref}/linked-from', [PageLinkController::class, 'linkedFromPage'])->name('pages.linked-from');
+    // Someone's own best at the note's quizzes, ```quiz
+    Route::get('notes/{note}/quiz-scores', [QuizScoreController::class, 'index'])->name('notes.quiz-scores.index');
+    Route::post('notes/{note}/quiz-scores', [QuizScoreController::class, 'store'])->name('notes.quiz-scores.store');
     // The columns of a table that a graph in the note draws
     Route::get('notes/{note}/plot-table', [PlotController::class, 'table'])->name('notes.plot-table');
     // Each one holds a browser on the server for a few seconds

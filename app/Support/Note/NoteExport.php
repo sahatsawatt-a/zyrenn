@@ -27,7 +27,8 @@ use ZipArchive;
  * linking one is; a link to anything else in the app goes to it there, in
  * full. What only the app reads is written as what any viewer does: a
  * callout as a quote, a reveal as <details>, a live value as what it comes
- * to now (TiptapToMarkdown's portable form).
+ * to now (TiptapToMarkdown's portable form), a quiz as its questions and
+ * then their answers (Quiz::portable).
  */
 class NoteExport
 {
@@ -258,13 +259,36 @@ class NoteExport
             }
         }
 
-        foreach ($node['content'] ?? [] as $at => $child) {
-            if (is_array($child)) {
-                $node['content'][$at] = $this->rewrite($child, $note, $prefix, $shots);
+        if (isset($node['content']) && is_array($node['content'])) {
+            $content = [];
+
+            foreach ($node['content'] as $child) {
+                // A quiz goes out as its questions, then their answers
+                $quiz = is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === 'quiz'
+                    ? Quiz::portable(self::textOf($child))
+                    : null;
+
+                if ($quiz !== null) {
+                    array_push($content, ...$quiz);
+                } elseif (is_array($child)) {
+                    $content[] = $this->rewrite($child, $note, $prefix, $shots);
+                }
             }
+
+            $node['content'] = $content;
         }
 
         return $node;
+    }
+
+    /**
+     * The words a code block holds.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    private static function textOf(array $node): string
+    {
+        return implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? []));
     }
 
     /**

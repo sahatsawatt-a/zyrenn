@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ConnectionController;
 use App\Http\Controllers\ConnectionSignInController;
+use App\Http\Controllers\Settings\AppearanceController;
 use App\Http\Controllers\Settings\AppsController;
 use App\Http\Controllers\Settings\McpController;
 use App\Http\Controllers\Settings\ProfileController;
@@ -28,6 +29,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('user-password.update');
 
     Route::inertia('settings/appearance', 'settings/Appearance')->name('appearance.edit');
+    Route::patch('settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
 
     // The apps of one's own space
     Route::get('settings/apps', [AppsController::class, 'edit'])->name('apps.edit');
