@@ -16,6 +16,7 @@ use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Markdown\TiptapMarkdown;
+use App\Support\Outside\RemoteDownload;
 use App\Support\Table\TableStorage;
 use App\Support\Workflow\Choices;
 use App\Support\Workflow\Engine;
@@ -362,6 +363,8 @@ class WorkflowWorldTest extends TestCase
         $this->assertSame(RunStatus::Succeeded, $run->status, (string) $run->error);
         $this->assertSame(['status' => 201, 'body' => ['id' => 7]], array_intersect_key($this->step($run, 'call')->output, ['status' => 1, 'body' => 1]));
         Http::assertSent(fn (Request $request) => $request->hasHeader('X-Api-Key', 'k-123')
+            // Saying who asks, as every outside request does
+            && $request->hasHeader('User-Agent', RemoteDownload::userAgent())
             && $request->hasHeader('X-Note', 'from Ada')
             && $request->hasHeader('Idempotency-Key')
             && $request->data() === ['who' => 'Ada']);

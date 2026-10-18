@@ -69,7 +69,7 @@ final class ChannelSend implements Step
         $response = $step->deliver(Services::CHANNEL, "{$host} {$chat}", $key, function () use ($url, $body, $channel, $key, $host, $port, $ip) {
             try {
                 return Http::withoutRedirecting()
-                    ->withUserAgent('Zyrenn')
+                    ->withUserAgent(RemoteDownload::userAgent())
                     ->withHeaders([ChannelApi::HEADER => ChannelApi::signature($body, $channel), 'Idempotency-Key' => $key])
                     ->connectTimeout(10)
                     ->timeout(30)

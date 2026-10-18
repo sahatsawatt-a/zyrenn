@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Support\Connections\Services;
+use App\Support\Outside\RemoteDownload;
 use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -607,7 +608,7 @@ final class GithubCall implements Step
         return Http::timeout(30)
             ->withToken((string) $github->secret('token'))
             ->withHeaders(['Accept' => 'application/vnd.github+json', 'X-GitHub-Api-Version' => '2022-11-28'])
-            ->withUserAgent('Zyrenn');
+            ->withUserAgent(RemoteDownload::userAgent());
     }
 
     /**

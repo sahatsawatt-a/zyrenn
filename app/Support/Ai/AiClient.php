@@ -5,6 +5,7 @@ namespace App\Support\Ai;
 use App\Models\Connection;
 use App\Support\Connections\Services;
 use App\Support\Outside\HostAddress;
+use App\Support\Outside\RemoteDownload;
 use Generator;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -257,7 +258,7 @@ class AiClient
         $http = Http::withoutRedirecting()
             ->connectTimeout(10)
             ->acceptJson()
-            ->withUserAgent('Zyrenn');
+            ->withUserAgent(RemoteDownload::userAgent());
 
         if ($connection->secret('api_key')) {
             $http = $http->withToken($connection->secret('api_key'));

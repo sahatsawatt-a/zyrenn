@@ -6,6 +6,7 @@ use App\Models\Connection;
 use App\Support\Agents\Toolbox;
 use App\Support\Ai\AiClient;
 use App\Support\Ai\AiFailed;
+use App\Support\Outside\RemoteDownload;
 use App\Support\Workflow\Steps\GithubCall;
 use App\Support\Workflow\Steps\StripeCall;
 use Illuminate\Http\Client\ConnectionException;
@@ -256,7 +257,7 @@ class ConnectionCheck
     {
         try {
             $response = Http::timeout(10)->acceptJson()->withToken($connection->secret('token') ?? '')
-                ->withHeaders(['X-GitHub-Api-Version' => '2022-11-28'])->withUserAgent('Zyrenn')
+                ->withHeaders(['X-GitHub-Api-Version' => '2022-11-28'])->withUserAgent(RemoteDownload::userAgent())
                 ->get(GithubCall::API.'/user');
         } catch (ConnectionException) {
             return ['ok' => false, 'message' => 'Could not reach GitHub.'];

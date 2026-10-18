@@ -58,7 +58,7 @@ final class HttpRequest implements Step
         }
 
         $http = Http::withoutRedirecting()
-            ->withUserAgent('Zyrenn')
+            ->withUserAgent(RemoteDownload::userAgent())
             ->withHeaders($headers)
             ->connectTimeout(10)
             ->timeout((int) ($step->setting('timeout') ?: 30))

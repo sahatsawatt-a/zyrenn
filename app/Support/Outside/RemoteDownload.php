@@ -7,6 +7,7 @@ use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Psr\Http\Message\StreamInterface;
 use Symfony\Component\Mime\MimeTypes;
 
@@ -26,6 +27,44 @@ class RemoteDownload
     private const MAX_REDIRECTS = 5;
 
     private const CHUNK_BYTES = 1024 * 1024;
+
+    /** The longest a "too many requests" is waited out before the one retry, in seconds. */
+    public const MOST_RETRY_WAIT = 5;
+
+    /**
+     * Who is asking, as every request the app makes to the outside says: its
+     * name, where it lives and who to write to. Sites such as Wikimedia turn
+     * away a request that does not say (with a 429), and ask for exactly this.
+     */
+    public static function userAgent(): string
+    {
+        $contact = config('app.contact') ?: config('mail.from.address');
+        $name = preg_replace('/[^A-Za-z0-9._-]+/', '', (string) config('app.name')) ?: 'Zyrenn';
+
+        return trim(sprintf(
+            '%s/1.0 (%s%s)',
+            $name,
+            config('app.url'),
+            $contact ? "; {$contact}" : '',
+        ));
+    }
+
+    /**
+     * How long a "too many requests" asks to be left alone, in seconds, kept
+     * within MOST_RETRY_WAIT: Retry-After as seconds or as a date, or a second.
+     */
+    private static function retryAfter(Response $response): int
+    {
+        $after = trim($response->header('Retry-After'));
+
+        $seconds = match (true) {
+            $after === '' => 1,
+            ctype_digit($after) => (int) $after,
+            default => max(0, (strtotime($after) ?: time()) - time()),
+        };
+
+        return min(self::MOST_RETRY_WAIT, max(0, $seconds));
+    }
 
     /**
      * What answers for a host's addresses in place of the machine's resolver --
@@ -120,21 +159,32 @@ class RemoteDownload
      */
     public static function start(string $url, int $timeout = 300, array $headers = []): array
     {
+        // A "too many requests" is waited out once, the whole fetch through
+        $retried = false;
+
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
             [$host, $port, $ip] = self::publicTarget($url);
 
+            $ask = fn () => Http::withoutRedirecting()
+                ->connectTimeout(min(10, $timeout))
+                ->timeout($timeout)
+                ->withUserAgent(self::userAgent())
+                ->withHeaders($hop === 0 ? $headers : [])
+                ->withOptions([
+                    'stream' => true,
+                    // An IPv6 literal is already the address to connect to
+                    'curl' => str_contains($ip, ':') ? [] : [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
+                ])
+                ->get($url);
+
             try {
-                $response = Http::withoutRedirecting()
-                    ->connectTimeout(min(10, $timeout))
-                    ->timeout($timeout)
-                    ->withUserAgent('Zyrenn')
-                    ->withHeaders($hop === 0 ? $headers : [])
-                    ->withOptions([
-                        'stream' => true,
-                        // An IPv6 literal is already the address to connect to
-                        'curl' => str_contains($ip, ':') ? [] : [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],
-                    ])
-                    ->get($url);
+                $response = $ask();
+
+                if ($response->status() === 429 && ! $retried) {
+                    $retried = true;
+                    Sleep::for(self::retryAfter($response))->seconds();
+                    $response = $ask();
+                }
             } catch (ConnectionException) {
                 throw new RemoteDownloadFailed("Could not reach {$host}.");
             }
@@ -149,6 +199,10 @@ class RemoteDownload
                 $url = (string) UriResolver::resolve(new Uri($url), new Uri($location));
 
                 continue;
+            }
+
+            if ($response->status() === 429) {
+                throw new RemoteDownloadFailed("{$host} answered 429: it is asking for fewer requests. Try again in a while.");
             }
 
             if (! $response->successful()) {
