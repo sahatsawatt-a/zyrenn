@@ -80,6 +80,32 @@ await runBoard(
                 (await byTest('breadboard-error').count()) === 0,
         );
 
+        // ------------------------ Built by hand, step by step, and checked
+        await byTest('breadboard-build').click();
+        await soon('its wiring guide starts with the breadboard', async () =>
+            (await byTest('guide-step').innerText()).startsWith(
+                'Start with a half breadboard',
+            ),
+        );
+        await byTest('guide-next').click();
+        await soon(
+            'and goes on part by part, naming the holes',
+            async () =>
+                /^Push .+ into the breadboard: .*[a-j]\d+/.test(
+                    await byTest('guide-step').innerText(),
+                ),
+            () => byTest('guide-step').innerText(),
+        );
+        await byTest('guide-check').click();
+        await soon(
+            'checked against the diagram it was built from, it agrees',
+            async () =>
+                /wired as the diagram says/.test(
+                    await byTest('guide-checked').innerText(),
+                ),
+        );
+        await byTest('breadboard-run').click();
+
         // -------------------------------------- Drawn on a board, built from it
         const title = `Blink ${RUN}`;
         const board = tinker(

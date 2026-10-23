@@ -26,7 +26,9 @@ import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
 import { compileSketch, runSketch } from './arduino';
 import type { ArduinoRun } from './arduino';
+import type { GuideStep } from './guide';
 import type { Bench, PinDrive, PinDrives } from './simulate';
+import WiringGuide from './WiringGuide.vue';
 
 // What a circuit built on a breadboard is doing, and the hands on it: each
 // Arduino's pins set by hand or by a sketch running on it, each knob turned,
@@ -48,7 +50,11 @@ const emit = defineEmits<{
     knob: [id: string, to: number];
     // A sketch kept on its Uno
     sketch: [id: string, text: string];
+    // The step of its wiring guide shown, to light up on the board
+    guide: [step: GuideStep | null];
 }>();
+
+const view = ref<'run' | 'build'>('run');
 
 const phone = useMediaQuery('(max-width: 767px)');
 const open = ref(!phone.value);
@@ -332,155 +338,180 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
         </button>
 
         <div v-if="open" class="space-y-3 px-3 pb-3 text-sm">
-            <p
-                v-if="!bench.ok"
-                class="rounded-md bg-red-50 p-2 text-red-700 dark:bg-red-950/50 dark:text-red-300"
-                data-test="breadboard-error"
-            >
-                {{ bench.error }}
-            </p>
-            <ul
-                v-if="bench.warnings.length"
-                class="space-y-1.5"
-                data-test="breadboard-warnings"
-            >
-                <li
-                    v-for="warning in bench.warnings"
-                    :key="warning"
-                    class="flex gap-1.5 rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300"
+            <!-- Run it, or build it for real, step by step -->
+            <SegmentTabs
+                v-model="view"
+                label="What the panel shows"
+                :options="[
+                    { value: 'run', label: 'Run', test: 'breadboard-run' },
+                    {
+                        value: 'build',
+                        label: 'Build',
+                        test: 'breadboard-build',
+                    },
+                ]"
+            />
+            <WiringGuide
+                v-if="view === 'build'"
+                :items="items"
+                @step="emit('guide', $event)"
+            />
+            <template v-else>
+                <p
+                    v-if="!bench.ok"
+                    class="rounded-md bg-red-50 p-2 text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                    data-test="breadboard-error"
                 >
-                    <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
-                    {{ warning }}
-                </li>
-            </ul>
-
-            <section
-                v-for="uno in unos"
-                :key="uno.id"
-                class="space-y-2"
-                :data-test="`breadboard-uno-${wordsOf(uno).name}`"
-            >
-                <div class="flex items-center gap-2">
-                    <span class="flex-1 text-xs font-medium">
-                        {{ wordsOf(uno).name }} · Arduino Uno
-                    </span>
-                    <SegmentTabs
-                        v-model="mode"
-                        label="Its pins, set by"
-                        :options="[
-                            {
-                                value: 'hand',
-                                label: 'By hand',
-                                test: 'breadboard-by-hand',
-                            },
-                            {
-                                value: 'sketch',
-                                label: 'Sketch',
-                                test: 'breadboard-by-sketch',
-                            },
-                        ]"
-                    />
-                </div>
-
-                <template v-if="mode === 'hand'">
-                    <p
-                        v-if="!pinsOf(uno).length"
-                        class="text-muted-foreground text-xs"
+                    {{ bench.error }}
+                </p>
+                <ul
+                    v-if="bench.warnings.length"
+                    class="space-y-1.5"
+                    data-test="breadboard-warnings"
+                >
+                    <li
+                        v-for="warning in bench.warnings"
+                        :key="warning"
+                        class="flex gap-1.5 rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300"
                     >
-                        Wire one of its pins to the breadboard to set it here.
-                    </p>
-                    <div
-                        v-for="pin in pinsOf(uno)"
-                        :key="pin.pin"
-                        class="flex items-center gap-2"
-                        :data-test="`breadboard-pin-${pin.pin}`"
-                    >
-                        <span class="w-9 font-mono text-xs">{{ pin.pin }}</span>
-                        <SegmentTabs
-                            :model-value="handOf(`${pin.part}.${pin.pin}`)"
-                            :label="`Pin ${pin.pin}`"
-                            :options="HANDS"
-                            @update:model-value="
-                                setHand(`${pin.part}.${pin.pin}`, $event)
-                            "
-                        />
-                        <span
-                            class="text-muted-foreground ml-auto text-xs tabular-nums"
-                        >
-                            {{ milliamps(pin.current) }}
+                        <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+                        {{ warning }}
+                    </li>
+                </ul>
+
+                <section
+                    v-for="uno in unos"
+                    :key="uno.id"
+                    class="space-y-2"
+                    :data-test="`breadboard-uno-${wordsOf(uno).name}`"
+                >
+                    <div class="flex items-center gap-2">
+                        <span class="flex-1 text-xs font-medium">
+                            {{ wordsOf(uno).name }} · Arduino Uno
                         </span>
+                        <SegmentTabs
+                            v-model="mode"
+                            label="Its pins, set by"
+                            :options="[
+                                {
+                                    value: 'hand',
+                                    label: 'By hand',
+                                    test: 'breadboard-by-hand',
+                                },
+                                {
+                                    value: 'sketch',
+                                    label: 'Sketch',
+                                    test: 'breadboard-by-sketch',
+                                },
+                            ]"
+                        />
                     </div>
-                </template>
 
-                <template v-else>
-                    <div class="flex flex-wrap gap-1.5">
-                        <Button
-                            size="sm"
-                            variant="outline"
-                            data-test="breadboard-sketch-edit"
-                            @click="openSketch(uno)"
+                    <template v-if="mode === 'hand'">
+                        <p
+                            v-if="!pinsOf(uno).length"
+                            class="text-muted-foreground text-xs"
                         >
-                            <Code class="size-4" /> Sketch
-                        </Button>
-                        <Button
+                            Wire one of its pins to the breadboard to set it
+                            here.
+                        </p>
+                        <div
+                            v-for="pin in pinsOf(uno)"
+                            :key="pin.pin"
+                            class="flex items-center gap-2"
+                            :data-test="`breadboard-pin-${pin.pin}`"
+                        >
+                            <span class="w-9 font-mono text-xs">{{
+                                pin.pin
+                            }}</span>
+                            <SegmentTabs
+                                :model-value="handOf(`${pin.part}.${pin.pin}`)"
+                                :label="`Pin ${pin.pin}`"
+                                :options="HANDS"
+                                @update:model-value="
+                                    setHand(`${pin.part}.${pin.pin}`, $event)
+                                "
+                            />
+                            <span
+                                class="text-muted-foreground ml-auto text-xs tabular-nums"
+                            >
+                                {{ milliamps(pin.current) }}
+                            </span>
+                        </div>
+                    </template>
+
+                    <template v-else>
+                        <div class="flex flex-wrap gap-1.5">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                data-test="breadboard-sketch-edit"
+                                @click="openSketch(uno)"
+                            >
+                                <Code class="size-4" /> Sketch
+                            </Button>
+                            <Button
+                                v-if="runningOn === uno.id"
+                                size="sm"
+                                variant="outline"
+                                data-test="breadboard-sketch-stop"
+                                @click="stop"
+                            >
+                                <Square class="size-4" /> Stop
+                            </Button>
+                            <Button
+                                v-else
+                                size="sm"
+                                data-test="breadboard-sketch-run"
+                                @click="upload(uno)"
+                            >
+                                <Play class="size-4" /> Run
+                            </Button>
+                        </div>
+                        <p
                             v-if="runningOn === uno.id"
-                            size="sm"
-                            variant="outline"
-                            data-test="breadboard-sketch-stop"
-                            @click="stop"
+                            class="text-xs text-emerald-700 dark:text-emerald-400"
                         >
-                            <Square class="size-4" /> Stop
-                        </Button>
-                        <Button
-                            v-else
-                            size="sm"
-                            data-test="breadboard-sketch-run"
-                            @click="upload(uno)"
-                        >
-                            <Play class="size-4" /> Run
-                        </Button>
-                    </div>
-                    <p
-                        v-if="runningOn === uno.id"
-                        class="text-xs text-emerald-700 dark:text-emerald-400"
-                    >
-                        Running its sketch: the breadboard follows its pins.
-                    </p>
-                    <pre
-                        v-if="runningOn === uno.id || serial"
-                        class="bg-muted max-h-32 overflow-auto rounded-md p-2 font-mono text-[11px] whitespace-pre-wrap"
-                        aria-label="Serial monitor"
-                        data-test="breadboard-serial"
-                        >{{
-                            serial || 'Serial monitor: nothing printed yet.'
-                        }}</pre>
-                </template>
-            </section>
+                            Running its sketch: the breadboard follows its pins.
+                        </p>
+                        <pre
+                            v-if="runningOn === uno.id || serial"
+                            class="bg-muted max-h-32 overflow-auto rounded-md p-2 font-mono text-[11px] whitespace-pre-wrap"
+                            aria-label="Serial monitor"
+                            data-test="breadboard-serial"
+                            >{{
+                                serial || 'Serial monitor: nothing printed yet.'
+                            }}</pre>
+                    </template>
+                </section>
 
-            <section v-if="pots.length" class="space-y-2">
-                <RangeField
-                    v-for="knob in pots"
-                    :key="knob.id"
-                    :model-value="
-                        Math.round(100 * (turned.get(knob.id) ?? 0.5))
-                    "
-                    :label="
-                        symbolOf(knob.symbol)?.sim === 'ldr'
-                            ? `Light on ${wordsOf(knob).name}`
-                            : `${wordsOf(knob).name} turned`
-                    "
-                    unit="%"
-                    :data-test="`breadboard-knob-${wordsOf(knob).name}`"
-                    @update:model-value="emit('knob', knob.id, $event / 100)"
-                />
-            </section>
+                <section v-if="pots.length" class="space-y-2">
+                    <RangeField
+                        v-for="knob in pots"
+                        :key="knob.id"
+                        :model-value="
+                            Math.round(100 * (turned.get(knob.id) ?? 0.5))
+                        "
+                        :label="
+                            symbolOf(knob.symbol)?.sim === 'ldr'
+                                ? `Light on ${wordsOf(knob).name}`
+                                : `${wordsOf(knob).name} turned`
+                        "
+                        unit="%"
+                        :data-test="`breadboard-knob-${wordsOf(knob).name}`"
+                        @update:model-value="
+                            emit('knob', knob.id, $event / 100)
+                        "
+                    />
+                </section>
 
-            <p v-if="buttons" class="text-muted-foreground text-xs">
-                Hold a push button down on the board to press it.
-            </p>
-            <p v-if="sensors" class="text-muted-foreground text-xs">
-                Click a motion sensor on the board to make it see something.
-            </p>
+                <p v-if="buttons" class="text-muted-foreground text-xs">
+                    Hold a push button down on the board to press it.
+                </p>
+                <p v-if="sensors" class="text-muted-foreground text-xs">
+                    Click a motion sensor on the board to make it see something.
+                </p>
+            </template>
         </div>
 
         <Dialog

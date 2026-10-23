@@ -22,6 +22,8 @@ import { useBench } from '@/features/circuits/useBench';
 import { ZOOM } from '@/features/circuits/zoom';
 import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
+import GuideMarks from '@/features/circuits/GuideMarks.vue';
+import type { GuideStep } from '@/features/circuits/guide';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
@@ -228,6 +230,8 @@ const pointers = props.shared
 // In a circuit, run: where the pointer is, for the reading of the part it
 // is over (features/circuits)
 const pointerOnBoard = ref<{ x: number; y: number } | null>(null);
+// ...and the wiring guide's step shown, lit up on the board
+const guideStep = ref<GuideStep | null>(null);
 
 const onCanvasPointer = (event: PointerEvent) => {
     const box = canvas.value?.getBoundingClientRect();
@@ -1139,6 +1143,11 @@ defineExpose({ board, camera });
                         :items="board.items.value"
                         :parts="bench.parts"
                     />
+                    <GuideMarks
+                        v-if="props.circuit && guideStep && !presenting"
+                        :items="board.items.value"
+                        :step="guideStep"
+                    />
                     <PartReadingTip
                         v-if="props.circuit && bench && !presenting"
                         :items="board.items.value"
@@ -1336,6 +1345,7 @@ defineExpose({ board, camera });
                 @drive="drivePin"
                 @drives="drivePins"
                 @knob="turnKnob"
+                @guide="guideStep = $event"
                 @sketch="keepSketch"
             />
 

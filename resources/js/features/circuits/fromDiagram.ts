@@ -9,7 +9,7 @@
 import { JUMPER_COLOURS } from '@/features/boards/model/connectors';
 import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
-import { readCircuit } from '@/features/boards/circuit/netlist';
+import { circuitText, readCircuit } from '@/features/boards/circuit/netlist';
 import { parseCircuit } from '@/features/boards/circuit/parse';
 import {
     pinsOf,
@@ -18,6 +18,7 @@ import {
     writtenValue,
 } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
+import { diagramText } from './toDiagram';
 
 export type DiagramPart = { name: string; symbol: SymbolDef; value: string };
 
@@ -817,16 +818,35 @@ export const textOnBreadboard = (
         return { error: parsed.error };
     }
 
-    return (
-        onBreadboard(parsed.circuit.parts, parsed.circuit.nets) ?? {
-            error: 'There is not room for it on a breadboard.',
-        }
-    );
+    const built = onBreadboard(parsed.circuit.parts, parsed.circuit.nets);
+
+    return built
+        ? keepingDiagram(built, source)
+        : { error: 'There is not room for it on a breadboard.' };
 };
+
+/**
+ * What it was built from, kept on its bench: the diagram a breadboard wired
+ * by hand is checked against (guide.ts), and what is read back from it.
+ */
+const keepingDiagram = (built: Built, text: string): Built => ({
+    ...built,
+    items: built.items.map((item) =>
+        item.id === 'bench' ? { ...item, notes: text.trim() } : item,
+    ),
+});
 
 /** The circuit drawn on a board, built on a breadboard. */
 export const drawingOnBreadboard = (items: Item[]): Built | null => {
     const reading = readCircuit(items);
+    const built = onBreadboard(reading.parts, reading.nets);
 
-    return onBreadboard(reading.parts, reading.nets);
+    return built
+        ? keepingDiagram(
+              built,
+              reading.parts.some((part) => part.symbol.real)
+                  ? diagramText(items)
+                  : circuitText(reading),
+          )
+        : null;
 };
