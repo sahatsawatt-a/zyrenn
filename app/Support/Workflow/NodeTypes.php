@@ -57,7 +57,7 @@ use App\Models\Chat\ChatRoom;
  * group; most of them are listed in ServiceKinds.
  *
  * @phpstan-type Setting array{name: string, label: string, type: string, required: bool, default?: mixed, help?: string, placeholder?: string, options?: array<string, string>, services?: list<string>, names?: string, when?: array<string, string|bool|list<string>>, html?: array<string, string>, linked?: bool, ways?: bool, anywhere?: bool, labels?: bool, drive?: string, does?: list<array<string, string>>, places?: array{by: string, picture: string, layouts: array<string, list<array{int, int, int, int}>>}}
- * @phpstan-type NodeType array{type: string, version: int, label: string, group: string, icon: string, description: string, trigger: bool, inputs: list<string>, outputs: list<string>, config: list<Setting>, repeatable?: bool, oldest?: int, empty?: array<string, null>, runs: class-string<Steps\Step>, kept?: array<int, class-string<Steps\Step>>}
+ * @phpstan-type NodeType array{type: string, version: int, label: string, group: string, icon: string, description: string, trigger: bool, inputs: list<string>, outputs: list<string>, config: list<Setting>, repeatable?: bool, oldest?: int, empty?: array<string, mixed>, runs: class-string<Steps\Step>, kept?: array<int, class-string<Steps\Step>>}
  */
 final class NodeTypes
 {

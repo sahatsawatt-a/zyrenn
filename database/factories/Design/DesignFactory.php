@@ -20,7 +20,7 @@ class DesignFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'title' => ucfirst($this->faker->words(2, true)),
+            'title' => ucfirst($this->faker->word()).' '.$this->faker->word(),
             'source' => "let w = 40\ncase: box w, 30, 20\n",
         ];
     }
