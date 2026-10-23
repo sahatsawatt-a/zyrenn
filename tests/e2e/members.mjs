@@ -82,17 +82,25 @@ await runBoard(
             (await page.getByText(MEMBER).count()) > 0,
         );
 
-        await addForm
-            .getByPlaceholder('Their email address')
-            .fill('nobody@example.com');
+        // Someone without an account is invited instead (#72): waiting in
+        // the list, with the link to send by hand while no workflow sends it
+        const newcomer = `nobody-${RUN}@example.com`;
+        await addForm.getByPlaceholder('Their email address').fill(newcomer);
         await addForm.getByRole('button', { name: 'Add' }).click();
-        await page
-            .getByText('Nobody has an account')
-            .waitFor({ timeout: 10000 })
-            .catch(() => {});
-        check(
-            'but only someone with an account',
-            (await page.getByText('Nobody has an account').count()) > 0,
+        await soon(
+            'and invites someone without an account, with a link to send',
+            async () =>
+                (await page
+                    .locator(
+                        `[data-test="invitation"][data-email="${newcomer}"]`,
+                    )
+                    .count()) === 1 &&
+                /\/invitations\//.test(
+                    (await page
+                        .locator('[data-test="invited-link"]')
+                        .innerText()
+                        .catch(() => '')) ?? '',
+                ),
         );
         await page.screenshot({ path: `${SHOTS}/members-1-added.png` });
 

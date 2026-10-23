@@ -10,6 +10,8 @@ import {
 import { computed, ref, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import AppsEditor from '@/components/app/AppsEditor.vue';
+import ProjectInvitations from '@/components/app/ProjectInvitations.vue';
+import type { Invitation } from '@/components/app/ProjectInvitations.vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import IconByName from '@/components/icons/IconByName.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
@@ -60,6 +62,10 @@ const props = defineProps<{
         name: string;
         created_at: string;
         members: Member[];
+        // Asked in before they had an account, and what sends it (#72)
+        invitations?: Invitation[];
+        invite_workflow?: { ref_id: string; title: string } | null;
+        workflows?: { ref_id: string; title: string }[];
         can: {
             update: boolean;
             manage_members: boolean;
@@ -349,9 +355,20 @@ const remove = () =>
                 </div>
                 <InputError :message="errors.email ?? errors.role" />
                 <p class="text-muted-foreground text-xs">
-                    They need an account here already.
+                    Someone with an account here is added at once; anyone else
+                    gets an invitation, a link that joins them once they make
+                    one.
                 </p>
             </Form>
+
+            <ProjectInvitations
+                v-if="settings.can.manage_members"
+                :project="settings.ref_id"
+                :invitations="settings.invitations ?? []"
+                :invite-workflow="settings.invite_workflow ?? null"
+                :workflows="settings.workflows ?? []"
+                :can-make="settings.can.apps === true"
+            />
 
             <ul class="divide-border bg-card divide-y rounded-xl border">
                 <li

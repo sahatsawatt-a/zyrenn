@@ -57,11 +57,13 @@ class ProjectMemberTest extends TestCase
         $this->assertSame(Project::EDITOR, $this->project->roleOf($newcomer));
     }
 
-    public function test_adding_needs_an_account_and_someone_not_already_in()
+    public function test_someone_without_an_account_is_invited_and_someone_already_in_is_refused()
     {
+        // Invited rather than refused (#72): ProjectInvitationTest says the rest
         $this->actingAs($this->owner)
             ->post(route('projects.members.store', $this->project), ['email' => 'nobody@example.com', 'role' => Project::VIEWER])
-            ->assertSessionHasErrors(['email' => 'Nobody has an account with that email address.']);
+            ->assertSessionHasNoErrors();
+        $this->assertSame(['nobody@example.com'], $this->project->invitations()->pluck('email')->all());
 
         $this->actingAs($this->owner)
             ->post(route('projects.members.store', $this->project), ['email' => $this->owner->email, 'role' => Project::VIEWER])

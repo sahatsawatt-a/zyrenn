@@ -23,11 +23,26 @@ defineOptions({
 defineProps<{
     status?: string;
     canResetPassword: boolean;
+    // From an invitation's link: the address it was for
+    email?: string | null;
+    invitation?: { project: string; email: string } | null;
 }>();
 </script>
 
 <template>
     <Head title="Log in" />
+
+    <!-- Opened from a project invitation's link: which project, and the
+         address it was sent to -->
+    <p
+        v-if="invitation"
+        class="bg-muted mb-4 rounded-lg px-3 py-2 text-center text-sm"
+        data-test="invitation-note"
+    >
+        Sign in with {{ invitation.email }} to join
+        <span class="font-medium">{{ invitation.project }}</span
+        >.
+    </p>
 
     <div
         v-if="status"
@@ -57,6 +72,7 @@ defineProps<{
                     :tabindex="1"
                     autocomplete="email"
                     placeholder="email@example.com"
+                    :default-value="email ?? undefined"
                 />
                 <InputError :message="errors.email" />
             </div>

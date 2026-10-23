@@ -3,6 +3,7 @@
 use App\Http\Controllers\Admin\ProjectTypeController;
 use App\Http\Controllers\ProjectAppsController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\ProjectInvitationController;
 use App\Http\Controllers\ProjectMemberController;
 use Illuminate\Support\Facades\Route;
 
@@ -34,6 +35,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::scopeBindings()->group(function () {
             Route::patch('members/{membership}', [ProjectMemberController::class, 'update'])->name('members.update');
             Route::delete('members/{membership}', [ProjectMemberController::class, 'destroy'])->name('members.destroy');
+            // Invitations for people without an account yet (#72)
+            Route::post('invitations/{invitation}/resend', [ProjectInvitationController::class, 'resend'])->name('invitations.resend');
+            Route::delete('invitations/{invitation}', [ProjectInvitationController::class, 'destroy'])->name('invitations.destroy');
         });
+        // The workflow that sends them, and one to start from
+        Route::put('invitations/workflow', [ProjectInvitationController::class, 'workflow'])->name('invitations.workflow');
+        Route::post('invitations/workflow', [ProjectInvitationController::class, 'sample'])->name('invitations.sample');
     });
 });
+
+// An invitation's link: opened before its person has an account, so not
+// behind sign-in; it takes them to sign up or in, and into the project
+Route::get('invitations/{token}', [ProjectInvitationController::class, 'show'])
+    ->middleware('throttle:30,1')
+    ->where('token', '[A-Za-z0-9]{40}')
+    ->name('invitations.show');

@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Support\Projects\Invitations;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -51,6 +52,7 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => Inertia::render('auth/Login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
+            ...self::invited($request),
         ]));
 
         Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
@@ -67,13 +69,32 @@ class FortifyServiceProvider extends ServiceProvider
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::registerView(fn () => Inertia::render('auth/Register', [
+        Fortify::registerView(fn (Request $request) => Inertia::render('auth/Register', [
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
+            ...self::invited($request),
         ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/TwoFactorChallenge'));
 
         Fortify::confirmPasswordView(fn () => Inertia::render('auth/ConfirmPassword'));
+    }
+
+    /**
+     * Arrived from a project invitation's link (#72): its address to fill
+     * in, and the project it joins them to once they sign up or in.
+     *
+     * @return array{email: string|null, invitation: array{project: string, email: string}|null}
+     */
+    private static function invited(Request $request): array
+    {
+        $secret = $request->session()->get('invitation');
+        $invitation = is_string($secret) ? Invitations::find($secret) : null;
+        $email = $request->query('email');
+
+        return [
+            'email' => is_string($email) ? $email : $invitation?->email,
+            'invitation' => $invitation === null ? null : ['project' => $invitation->project->name, 'email' => $invitation->email],
+        ];
     }
 
     /**

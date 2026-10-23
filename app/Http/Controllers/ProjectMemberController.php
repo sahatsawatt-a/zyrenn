@@ -4,10 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Models\Membership;
 use App\Models\Project;
-use App\Models\User;
+use App\Support\Projects\Invitations;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
@@ -19,28 +20,32 @@ use Inertia\Inertia;
 class ProjectMemberController extends Controller
 {
     /**
-     * Add someone with an account to the project, by their email address.
+     * Ask someone in by their email address: added at once when they have an
+     * account, invited when they haven't (#72) -- told either way by the
+     * project's invitation workflow, when one is chosen.
      */
     public function store(Request $request, Project $project): RedirectResponse
     {
         Gate::authorize('manageMembers', $project);
 
         $validated = $request->validate([
-            'email' => ['required', 'email', Rule::exists('users', 'email')],
+            'email' => ['required', 'email', 'max:255'],
             'role' => ['required', Rule::in(Project::ROLES)],
-        ], [
-            'email.exists' => __('Nobody has an account with that email address.'),
         ]);
 
-        $user = User::query()->where('email', $validated['email'])->firstOrFail();
+        $done = Invitations::invite($project, $validated['email'], $validated['role'], $request->user());
 
-        if ($project->roleOf($user) !== null) {
-            throw ValidationException::withMessages(['email' => __(':name is already in the project.', ['name' => $user->name])]);
-        }
-
-        $project->members()->attach($user, ['role' => $validated['role']]);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Added :name.', ['name' => $user->name])]);
+        // What became of it, and the link to send by hand when nothing sent it
+        Inertia::flash('invited', [
+            'email' => isset($done['added']) ? $done['added']->email : Str::lower(trim($validated['email'])),
+            'added' => isset($done['added']),
+            'link' => $done['link'],
+            'sent' => $done['sent']?->ref_id,
+            'unsent' => $done['unsent'],
+        ]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => isset($done['added'])
+            ? __('Added :name.', ['name' => $done['added']->name])
+            : __('Invited :email.', ['email' => $validated['email']])]);
 
         return back();
     }

@@ -12,6 +12,9 @@ import { store } from '@/routes/register';
 
 defineProps<{
     passwordRules: string;
+    // From an invitation's link: the address it was for
+    email?: string | null;
+    invitation?: { project: string; email: string } | null;
 }>();
 
 defineOptions({
@@ -24,6 +27,18 @@ defineOptions({
 
 <template>
     <Head title="Register" />
+
+    <!-- Opened from a project invitation's link: which project, and the
+         address it was sent to -->
+    <p
+        v-if="invitation"
+        class="bg-muted mb-4 rounded-lg px-3 py-2 text-center text-sm"
+        data-test="invitation-note"
+    >
+        Make your account with {{ invitation.email }} to join
+        <span class="font-medium">{{ invitation.project }}</span
+        >.
+    </p>
 
     <Form
         novalidate
@@ -58,6 +73,7 @@ defineOptions({
                     autocomplete="email"
                     name="email"
                     placeholder="email@example.com"
+                    :default-value="email ?? undefined"
                 />
                 <InputError :message="errors.email" />
             </div>
