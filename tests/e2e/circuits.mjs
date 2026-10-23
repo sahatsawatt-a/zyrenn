@@ -1,8 +1,8 @@
 // Circuits (#105), an app of their own: a new circuit starts with a
 // breadboard and an Uno, is drawn at /circuits/{ref} with no slides, its parts
 // first in the library; a resistor and an LED put in and wired to a pin run
-// on the bench, the pin set HIGH by hand driving the LED. A plain board has
-// no breadboard parts to offer.
+// on the bench, the pin set HIGH by hand driving the LED; a part picked shows
+// in 3D. A plain board has no breadboard parts to offer.
 import {
     boardKept,
     boardOn,
@@ -159,6 +159,38 @@ await runBoard(
                 (await byTest('slide-animations').count()) === 0 &&
                 (await byTest('prop-pdf-hidden').count()) === 0,
         );
+
+        // ------------------------------- A part picked: what it looks like
+        // Its body, between the wires at its ends
+        const middle = await page.evaluate(() => {
+            const stage = window.Konva.stages[0];
+            const box = stage
+                .findOne((node) => node.id() === 'r1')
+                .getClientRect();
+            const canvas = stage.container().getBoundingClientRect();
+
+            return {
+                x: canvas.x + box.x + box.width / 2,
+                y: canvas.y + box.y + box.height / 2,
+            };
+        });
+        await page.mouse.click(middle.x, middle.y);
+        await byTest('part-model').locator('canvas').waitFor();
+        check(
+            'a part picked shows in 3D, as its value says',
+            (await byTest('part-model').innerText()).includes(
+                'A 220 Ω resistor',
+            ),
+            await byTest('part-model').innerText(),
+        );
+        await byTest('part-model-larger').click();
+        await byTest('part-model-dialog').locator('canvas').waitFor();
+        check(
+            'and larger, in a dialog of its own',
+            (await byTest('part-model-dialog').innerText()).includes('R1'),
+        );
+        await page.keyboard.press('Escape');
+        await byTest('part-model-dialog').waitFor({ state: 'detached' });
 
         // ------------------------ A note's board picker offers circuits
         const offered = await page.evaluate(

@@ -84,6 +84,9 @@ const stepFor = (from: number, to: number): number => {
 export function evaluateDesign(
     text: DesignText,
     set: Record<string, number> = {},
+    // More copies than a design typed by hand may make: the app's own
+    // models of parts, a breadboard's holes (features/circuits/models.ts)
+    most = MOST_COPIES,
 ): Worked {
     const problems: Problem[] = [...text.problems];
     const broken = new Set(text.problems.map((problem) => problem.line));
@@ -209,10 +212,8 @@ export function evaluateDesign(
                 repeat.reduce((all, r) => all * r.count, 1) *
                 2 ** line.mirror.length;
 
-            if (copies > MOST_COPIES) {
-                wrong(
-                    `more than ${MOST_COPIES} copies in all, too many to draw`,
-                );
+            if (copies > most) {
+                wrong(`more than ${most} copies in all, too many to draw`);
                 continue;
             }
 

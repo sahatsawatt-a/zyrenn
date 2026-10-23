@@ -1,0 +1,102 @@
+// An Arduino Uno R3: the board itself, its sockets and chips where they are
+// From Arduino's own board file (arduino_Uno_Rev3-02-TH, CC BY-SA 3.0):
+// outline, holes and each part where it is; colours sampled from Arduino's product photo; heights from datasheets.
+// Centred on the board, its top at z = 1.6; the USB socket and the jack overhang the left edge, as they do.
+
+pcb: prism -34.29, -25.67; -34.214, -26.053; -33.997, -26.377; -33.673, -26.594; -33.29, -26.67; 30.75, -26.67; 31.133, -26.594; 31.457, -26.377; 31.674, -26.053; 31.75, -25.67; 31.75, -24.13; 34.29, -21.59; 34.29, 11.176; 31.75, 13.716; 31.75, 25.146; 30.226, 26.67; -33.29, 26.67; -33.673, 26.594; -33.997, 26.377; -34.214, 26.053; -34.29, 25.67 height 1.6 color #038683
+mounting_hole: hole cylinder 3.2, 4.8 at 31.75, 8.89, -1.6
+mounting_hole_2: hole cylinder 3.2, 4.8 at 31.75, -19.05, -1.6
+mounting_hole_3: hole cylinder 3.2, 4.8 at -19.05, 24.13, -1.6
+mounting_hole_4: hole cylinder 3.2, 4.8 at -20.32, -24.13, -1.6
+atmega328p_socket: box 37.6, 10.2, 3.2 at 12.065, -10.287, 1.6 color #2d2b2b
+atmega328p: box 35.2, 7.4, 3.6 at 12.065, -10.287, 4.8 color #3f4049
+atmega328p_leads: cylinder 0.8, 2.5 at 12.065, -14.097, -2.5 repeat 14 every 2.54 along x color #b4b4b4
+atmega328p_leads_2: cylinder 0.8, 2.5 at 12.065, -6.477, -2.5 repeat 14 every 2.54 along x color #b4b4b4
+icsp_base: box 5.08, 7.62, 2.5 at 30.607, 1.27, 1.6 color #29282a
+icsp_pin: box 0.64, 0.64, 6 at 29.337, 3.81, 4.1 color #8e8f88
+icsp_pin_2: box 0.64, 0.64, 6 at 31.877, 3.81, 4.1 color #848c91
+icsp_pin_3: box 0.64, 0.64, 6 at 29.337, 1.27, 4.1 color #9fa289
+icsp_pin_4: box 0.64, 0.64, 6 at 31.877, 1.27, 4.1 color #8a908e
+icsp_pin_5: box 0.64, 0.64, 6 at 29.337, -1.27, 4.1 color #9fa0a2
+icsp_pin_6: box 0.64, 0.64, 6 at 31.877, -1.27, 4.1 color #85858d
+icsp_leads: cylinder 0.8, 2.5 at 29.337, 1.27, -2.5 repeat 3 every 2.54 along y color #b4b4b4
+icsp_leads_2: cylinder 0.8, 2.5 at 31.877, 1.27, -2.5 repeat 3 every 2.54 along y color #b4b4b4
+header_d0_7: box 20.32, 2.54, 8.5 at 20.32, 24.13, 1.6 color #1a191a
+header_d0_7_sockets: hole box 1, 1, 7 at 20.32, 24.13, 3.6 repeat 8 every 2.54 along x color #111111
+header_d0_7_leads: cylinder 0.8, 2.5 at 20.32, 24.13, -2.5 repeat 8 every 2.54 along x color #b4b4b4
+header_d8_13: box 25.4, 2.54, 8.5 at -4.064, 24.13, 1.6 color #1a1b1c
+header_d8_13_sockets: hole box 1, 1, 7 at -4.064, 24.13, 3.6 repeat 10 every 2.54 along x color #111111
+header_d8_13_leads: cylinder 0.8, 2.5 at -4.064, 24.13, -2.5 repeat 10 every 2.54 along x color #b4b4b4
+header_analog: box 15.24, 2.54, 8.5 at 22.86, -24.13, 1.6 color #191819
+header_analog_sockets: hole box 1, 1, 7 at 22.86, -24.13, 3.6 repeat 6 every 2.54 along x color #111111
+header_analog_leads: cylinder 0.8, 2.5 at 22.86, -24.13, -2.5 repeat 6 every 2.54 along x color #b4b4b4
+c2: box 1.668, 0.95, 0.8 at -22.221, 3.17, 1.6 color #a79a89
+cap_47u_base: box 6.6, 6.6, 1 at -8.763, -17.526, 1.6 color #59585c
+cap_47u: cylinder 6.3, 4.4 at -8.763, -17.526, 2.6 color #eeece9
+cap_47u_2_base: box 6.6, 6.6, 1 at -15.875, -17.526, 1.6 color #5d5b5f
+cap_47u_2: cylinder 6.3, 4.4 at -15.875, -17.526, 2.6 color #eeedeb
+led_on: box 2.1, 1.35, 0.8 at 24.13, 9.906, 1.6 color #e7d19c
+led_rx: box 2.1, 1.35, 0.8 at -6.35, 7.62, 1.6 color #efdeb6
+led_tx: box 2.1, 1.35, 0.8 at -6.35, 9.906, 1.6 color #e7d2a6
+diode: box 4.521, 3.81, 2.2 at -12.7, -23.876, 1.6 color #484647
+dc_jack: box 13.487, 8.992, 11 at -29.35, -18.872, 1.6 color #504f54
+// The jack's 5.5 mm socket, open to the left, its 2.1 mm pin inside
+dc_jack_bore: hole cylinder 6.3, 9.5 at -36.1, -18.872, 8.1 turn 0, 90, 0 color #1a1919
+dc_jack_pin: cylinder 2, 8.5 at -35.6, -18.872, 8.1 turn 0, 90, 0 color #c8c8c8
+dc_jack_leads: cylinder 0.8, 2.5 at -25.603, -23.368, -2.5 repeat 3 every 0.76 along x color #b4b4b4
+dc_jack_leads_2: cylinder 0.8, 2.5 at -25.603, -19.126, -2.5 repeat 2 every 5.99 along x color #b4b4b4
+dc_jack_leads_3: cylinder 0.8, 2.5 at -25.603, -18.364, -2.5 repeat 2 every 5.99 along x color #b4b4b4
+dc_jack_leads_4: cylinder 0.8, 2.5 at -25.603, -17.602, -2.5 repeat 2 every 5.99 along x color #b4b4b4
+usb_b: box 15.75, 11.8, 10.9 at -32.755, 11.43, 1.6 color #c8c2c0
+// The USB-B mouth, its top corners cut, and the plastic tongue inside
+usb_b_mouth: hole prism 3.89, -4.225; 3.89, 4.225; -2.39, 4.225; -3.89, 2.725; -3.89, -2.725; -2.39, -4.225 height 9.1 at -40.65, 11.43, 7.05 turn 0, 90, 0 color #2b2b2b
+usb_b_tongue: box 8, 5.4, 3 at -36.6, 11.43, 5.55 color #f0f0ee
+usb_b_leads: cylinder 0.8, 2.5 at -30.48, 11.43, -2.5 repeat 2 every 12 along y color #b4b4b4
+usb_b_leads_2: cylinder 0.8, 2.5 at -27.77, 11.43, -2.5 repeat 2 every 2.5 along y color #b4b4b4
+usb_b_leads_3: cylinder 0.8, 2.5 at -25.77, 11.43, -2.5 repeat 2 every 2.5 along y color #b4b4b4
+regulator_5v: box 3.556, 6.553, 1.6 at -26.543, -9.271, 1.6 color #454246
+c4: box 1.668, 0.95, 0.8 at -6.346, 17.775, 1.6 color #a6997d
+fuse: box 3.3, 4.785, 1 at -30.225, -0.122, 1.6 color #6a5e53
+c7: box 1.668, 0.95, 0.8 at -6.354, 4.831, 1.6 color #bfa37f
+led_l: box 2.1, 1.35, 0.8 at -6.35, 15.494, 1.6 color #e1d5b8
+mosfet: box 1.88, 2.311, 1 at -26.162, -0.14, 1.6 color #46464c
+c1: box 0.95, 1.668, 0.8 at -15.87, -11.299, 1.6 color #c0ab91
+atmega16u2: box 5, 5, 0.9 at -14.351, 8.001, 1.6 color #62656d
+c5: box 1.668, 0.95, 0.8 at -6.354, 3.18, 1.6 color #b6a282
+icsp_usb_base: box 7.62, 5.08, 2.5 at -16.002, 19.558, 1.6 color #211f22
+icsp_usb_pin: box 0.64, 0.64, 6 at -13.462, 20.828, 4.1 color #b69994
+icsp_usb_pin_2: box 0.64, 0.64, 6 at -13.462, 18.288, 4.1 color #7e8490
+icsp_usb_pin_3: box 0.64, 0.64, 6 at -16.002, 20.828, 4.1 color #bba69c
+icsp_usb_pin_4: box 0.64, 0.64, 6 at -16.002, 18.288, 4.1 color #868a96
+icsp_usb_pin_5: box 0.64, 0.64, 6 at -18.542, 20.828, 4.1 color #ae9b8c
+icsp_usb_pin_6: box 0.64, 0.64, 6 at -18.542, 18.288, 4.1 color #848895
+icsp_usb_leads: cylinder 0.8, 2.5 at -16.002, 18.288, -2.5 repeat 3 every 2.54 along x color #b4b4b4
+icsp_usb_leads_2: cylinder 0.8, 2.5 at -16.002, 20.828, -2.5 repeat 3 every 2.54 along x color #b4b4b4
+z1: box 1.5, 0.7, 0.8 at -21.59, 12.7, 1.6 color #2e2f32
+z2: box 1.5, 0.7, 0.8 at -21.59, 6.985, 1.6 color #333032
+l1: box 2.5, 1.25, 0.9 at -26.62, 18.415, 1.6 color #abacb5
+r2: box 1.676, 0.864, 0.45 at 6.985, -3.937, 1.6 color #53574d
+rn2: box 1.5, 3.1, 0.5 at -6.35, 12.7, 1.6 color #2b2828
+rn1: box 1.5, 3.1, 0.5 at -6.35, -2.794, 1.6 color #48474a
+c6: box 1.668, 0.95, 0.8 at 9.148, -16.261, 1.6 color #56524f
+c8: box 1.668, 0.95, 0.8 at -21.586, 15.235, 1.6 color #8a7c72
+rn4: box 1.5, 3.1, 0.5 at 24.13, 7.112, 1.6 color #2d2f31
+rn3: box 1.5, 3.1, 0.5 at -21.463, 10.16, 1.6 color #3e3c3c
+c3: box 0.95, 1.668, 0.8 at -8.768, -11.307, 1.6 color #b49e8a
+r1: box 1.676, 0.864, 0.45 at -15.24, 2.921, 1.6 color #554f4a
+c9: box 1.668, 0.95, 0.8 at -18.284, 2.916, 1.6 color #b7b5b8
+c11: box 1.668, 0.95, 0.8 at -12.069, 2.926, 1.6 color #b6b2b2
+opamp: box 3.25, 3.25, 1.1 at -15.239, -6.351, 1.6 color #4d4f54
+reset_button_body: box 5.95, 4.4, 2.5 at -28.065, 22.733, 1.6 color #cfd5da
+reset_button: cylinder 2.6, 1 at -28.065, 22.733, 4.1 color #d6d5cf
+resonator: box 3.2, 1.6, 1 at 6.985, -1.778, 1.6 color #48403f
+regulator_3v3: box 1.62, 2.844, 1.1 at -12.319, -11.43, 1.6 color #4f4f56
+header_power: box 20.32, 2.54, 8.5 at 2.54, -24.13, 1.6 color #1a1919
+header_power_sockets: hole box 1, 1, 7 at 2.54, -24.13, 3.6 repeat 8 every 2.54 along x color #111111
+header_power_leads: cylinder 0.8, 2.5 at 2.54, -24.13, -2.5 repeat 8 every 2.54 along x color #b4b4b4
+d2: box 1.727, 3.708, 1.6 at 25.146, 1.27, 1.6 color #45454a
+d3: box 1.727, 3.708, 1.6 at -21.209, 19.558, 1.6 color #5a5a62
+crystal: box 11.05, 4.65, 3.5 round 2.2 at -15.367, -0.508, 1.6 color #d8d4d1
+crystal_leads: cylinder 0.8, 2.5 at -15.367, -0.508, -2.5 repeat 2 every 5.08 along x color #b4b4b4
+label_arduino: text "ARDUINO" size 1.9 depth 0.05 at 4.71, 6.93, 1.6 color #ffffff
+label_uno_r3: text "UNO R3" size 2 depth 0.05 at 4.51, 2.13, 1.6 color #ffffff

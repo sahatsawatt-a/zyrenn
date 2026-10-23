@@ -1,0 +1,11 @@
+// A toy DC motor, the common "130" size, near enough to scale: the kind in the Try it.
+// Standing on its back: the plastic end cap with its two brass tabs, the metal can, then the shaft.
+let d = 20.4
+let across = 15
+cap: cylinder d, 4 color #f1f0ea
+can: cylinder d, 25 at 0, 0, 4 color #b9bcc0
+flats: hole box 30, 8, 32 at 0, across / 2 + 4, -1 mirror y color #8f9297
+boss: cylinder 6.2, 2 at 0, 0, 29 color #b9bcc0
+shaft: cylinder 2, 8 at 0, 0, 31 color #dfe1e4
+tab: box 2.6, 0.5, 4.5 at 6.5, 0, -4.5 mirror x color #c9a23a
+tab_hole: hole cylinder 1.2, 1 turn 90, 0, 0 at 6.5, 0.6, -2.4 mirror x

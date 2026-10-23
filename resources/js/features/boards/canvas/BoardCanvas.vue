@@ -16,6 +16,7 @@ import { Layer, Stage, Transformer } from 'vue-konva';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import CircuitTextDialog from '../circuit/CircuitTextDialog.vue';
+import { symbolOf } from '../circuit/symbols';
 import { useBoardCircuit } from '../circuit/useBoardCircuit';
 import BreadboardPanel from '@/features/circuits/BreadboardPanel.vue';
 import { useBench } from '@/features/circuits/useBench';
@@ -23,6 +24,7 @@ import { ZOOM } from '@/features/circuits/zoom';
 import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
+import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
@@ -232,6 +234,13 @@ const pointers = props.shared
 const pointerOnBoard = ref<{ x: number; y: number } | null>(null);
 // ...and the wiring guide's step shown, lit up on the board
 const guideStep = ref<GuideStep | null>(null);
+// ...and the one breadboard part picked, to see in 3D
+const partPicked = computed(() => {
+    const [one, ...more] = board.selected.value;
+    const symbol = one && !more.length ? symbolOf(one.symbol) : undefined;
+
+    return props.circuit && symbol?.real ? one : null;
+});
 
 const onCanvasPointer = (event: PointerEvent) => {
     const box = canvas.value?.getBoundingClientRect();
@@ -1418,6 +1427,10 @@ defineExpose({ board, camera });
                             :cad="props.cad"
                             :title="props.title"
                         />
+                    </template>
+                    <!-- A breadboard part picked: what it looks like, in 3D -->
+                    <template v-else-if="partPicked" #top>
+                        <PartInspector v-if="partPicked" :item="partPicked" />
                     </template>
                 </InspectorPanel>
             </div>
