@@ -1862,6 +1862,7 @@ final class NodeTypes
             'pictures' => 'Pictures',
             'tickets' => 'Tickets',
             'notes' => 'Notes',
+            'designs' => 'Designs',
             'browser' => 'Browser checks',
             'ai' => 'AI',
             'web' => 'Web',
