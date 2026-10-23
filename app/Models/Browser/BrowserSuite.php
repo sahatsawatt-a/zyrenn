@@ -31,7 +31,7 @@ use Illuminate\Validation\Rule;
  * @property int|null $project_id
  * @property int|null $created_by
  * @property string $title
- * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, steps: list<array<string, string>>}> $checks
+ * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}> $checks
  * @property int $version
  * @property array{every?: string, at?: string, zone?: string, tickets?: bool, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}}|null $settings
  * @property list<array{name: string, value: string}>|null $secret_values
@@ -81,6 +81,8 @@ class BrowserSuite extends Model
             // Whom it starts signed in as (one of sign_ins), or signed out
             'checks.*.as' => ['nullable', 'string', 'regex:'.self::IDENTITY],
             'checks.*.fresh' => ['nullable', 'boolean'],
+            // A recording in the Drive the page hears as its microphone, by ref_id
+            'checks.*.microphone' => ['nullable', 'string', 'max:16'],
             ...BrowserCheck::stepRules('checks.*.steps', complete: false),
             'settings' => ['sometimes', 'array'],
             'settings.every' => ['required_with:settings', Rule::in(self::EVERY)],
@@ -164,6 +166,7 @@ class BrowserSuite extends Model
                 // Whom it starts signed in as, when not the suite's first; or signed out
                 ...(is_string($check['as'] ?? null) && $check['as'] !== '' ? ['as' => $check['as']] : []),
                 ...(($check['fresh'] ?? false) === true ? ['fresh' => true] : []),
+                ...(is_string($check['microphone'] ?? null) && $check['microphone'] !== '' ? ['microphone' => $check['microphone']] : []),
             ], $given['checks']));
         }
 
@@ -318,6 +321,28 @@ class BrowserSuite extends Model
             'type' => $file->mime,
             'data' => base64_encode((string) Storage::disk(DriveFile::DISK)->get($file->path)),
         ])])->all();
+    }
+
+    /**
+     * A recording of its owner's Drive, by ref_id, as a check's microphone
+     * takes it; null when none is named, or it is gone or too big -- the
+     * page then hears nothing, as it would without one.
+     *
+     * @return array{name: string, type: string, data: string}|null
+     */
+    public function microphoneFor(?string $ref): ?array
+    {
+        if ($ref === null || $ref === '') {
+            return null;
+        }
+
+        $file = $this->owner()->driveFiles()->where('ref_id', $ref)->where('size', '<=', BrowserCheck::MOST_FILE)->first();
+
+        return $file === null ? null : [
+            'name' => $file->name,
+            'type' => (string) $file->mime,
+            'data' => base64_encode((string) Storage::disk(DriveFile::DISK)->get($file->path)),
+        ];
     }
 
     /**

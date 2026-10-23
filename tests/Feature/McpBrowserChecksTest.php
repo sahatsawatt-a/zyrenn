@@ -18,12 +18,14 @@ use App\Mcp\Tools\BrowserChecks\SaveBrowserCheck;
 use App\Mcp\Tools\BrowserChecks\SaveBrowserSuite;
 use App\Models\Browser\BrowserRun;
 use App\Models\Browser\BrowserSuite;
+use App\Models\Drive\DriveFile;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
@@ -300,6 +302,40 @@ class McpBrowserChecksTest extends TestCase
             ->tool(EditBrowserCheck::class, ['suite' => 'Shop', 'check' => 'Signing in', 'waits' => [['step' => 1, 'wait' => null]]])
             ->assertOk();
         $this->assertArrayNotHasKey('wait', $suite->fresh()->checks[0]['steps'][0]);
+    }
+
+    public function test_a_check_hears_a_drive_recording_as_its_microphone()
+    {
+        Storage::fake(DriveFile::DISK);
+        Http::fake(['chrome:3000/check' => Http::response([
+            'steps' => [['ok' => true, 'took' => 300], ['ok' => true, 'took' => 40], ['ok' => true, 'took' => 50]],
+            'url' => 'https://shop.example.com/', 'title' => 'Shop', 'refused' => [], 'video' => null,
+        ])]);
+        $user = User::factory()->create();
+        Storage::disk(DriveFile::DISK)->put('drive/test/line.wav', 'sound');
+        $recording = DriveFile::factory()->for($user)->create(['name' => 'first line.wav', 'path' => 'drive/test/line.wav', 'kind' => 'audio', 'mime' => 'audio/wav', 'ext' => 'wav']);
+        $suite = (new BrowserSuite(['title' => 'Shop', 'checks' => [['id' => 'a', 'title' => 'Logging in', 'steps' => self::STEPS]]]))->ownedBy($user, $user);
+        $suite->save();
+
+        // Only one of its own Drive's
+        UserServer::actingAs($user)
+            ->tool(EditBrowserCheck::class, ['suite' => 'Shop', 'check' => 'Logging in', 'microphone' => 'nope'])
+            ->assertHasErrors();
+        UserServer::actingAs($user)
+            ->tool(EditBrowserCheck::class, ['suite' => 'Shop', 'check' => 'Logging in', 'microphone' => $recording->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('check.microphone', $recording->ref_id)->etc());
+
+        UserServer::actingAs($user)
+            ->tool(RunBrowserSuite::class, ['suite' => 'Shop', 'as' => 'test'])
+            ->assertOk();
+        Http::assertSent(fn (Request $request) => $request['microphone'] === ['name' => 'first line.wav', 'type' => 'audio/wav', 'data' => base64_encode('sound')]);
+
+        // "" takes it away: the page hears nothing again
+        UserServer::actingAs($user)
+            ->tool(EditBrowserCheck::class, ['suite' => 'Shop', 'check' => 'Logging in', 'microphone' => ''])
+            ->assertOk();
+        $this->assertArrayNotHasKey('microphone', $suite->fresh()->checks[0]);
     }
 
     public function test_a_check_is_built_on_the_page_a_step_at_a_time_keeping_what_works()

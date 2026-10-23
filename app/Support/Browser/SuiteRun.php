@@ -276,7 +276,9 @@ final class SuiteRun
         // check's part of the answer then kept as its own -- once everyone
         // in it could be signed in
         $film = ($settings['one_film'] ?? false) && $failed === [] && $checks !== []
-            ? self::film(array_map(fn (array $check, ?string $as) => [...$check, 'as' => $as], $checks, $whom), $settings, $values, $run->ref_id, $states, $limits)
+            // One browser for the whole film, so one microphone: the first check's that has one
+            ? self::film(array_map(fn (array $check, ?string $as) => [...$check, 'as' => $as], $checks, $whom), $settings, $values, $run->ref_id, $states, $limits,
+                $suite->microphoneFor(collect($checks)->pluck('microphone')->filter()->first()))
             : null;
         $filmKept = null;
 
@@ -305,7 +307,7 @@ final class SuiteRun
             try {
                 $answer = $film === null
                     ? BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
-                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true)
+                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null))
                     : self::chapter($film, $at);
                 // Where in the one film it begins, for its player to go to
                 $filmAt = $film !== null && isset($film['starts'][$at]) ? (int) $film['starts'][$at] : null;
@@ -519,9 +521,10 @@ final class SuiteRun
      * @param  array<string, string>  $values
      * @param  array<string, array<string, mixed>>  $states  the browser state each sign-in left
      * @param  array{step: int, check: int}  $limits
+     * @param  array{name: string, type: string, data: string}|null  $microphone  the first check's that has one
      * @return array<string, mixed>
      */
-    private static function film(array $checks, array $settings, array $values, string $token, array $states = [], array $limits = Limits::DEFAULT): array
+    private static function film(array $checks, array $settings, array $values, string $token, array $states = [], array $limits = Limits::DEFAULT, ?array $microphone = null): array
     {
         try {
             return BrowserCheck::film(
@@ -535,6 +538,7 @@ final class SuiteRun
                 $states,
                 $limits,
                 $settings['cut_waits'] ?? true,
+                $microphone,
             );
         } catch (Throwable $problem) {
             return ['problem' => $problem];

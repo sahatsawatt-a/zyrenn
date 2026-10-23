@@ -268,14 +268,15 @@ class BrowserCheck
      *                                                                         step went through -- never kept anywhere but the run in hand
      * @param  array{step: int, check: int}  $limits  how long each step and the whole check may wait, in seconds
      * @param  bool  $cutWaits  filmed: the waiting on the site cut out of the film
+     * @param  array{name: string, type: string, data: string}|null  $microphone  a recording the page hears as its microphone
      * @return array{steps: list<array<string, mixed>>, url: string, title: string, refused: list<string>, video: string|null, halted: bool, state: array<string, mixed>|null, log: list<array<string, mixed>>}
      */
-    public static function run(array $steps, array $pace = self::SPEEDS['quick'], bool $captions = false, bool $record = false, array $values = [], string $size = 'desktop', ?string $token = null, array $signIn = [], array $limits = Limits::DEFAULT, bool $cutWaits = true): array
+    public static function run(array $steps, array $pace = self::SPEEDS['quick'], bool $captions = false, bool $record = false, array $values = [], string $size = 'desktop', ?string $token = null, array $signIn = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null): array
     {
         $steps = array_map(fn (array $step) => self::filled(self::tidy($step), $values), $steps);
 
         $response = Chrome::post('/check', ['steps' => $steps, 'pace' => $pace, 'captions' => $captions, 'record' => $record, 'size' => $size, 'token' => $token,
-            'state' => $signIn['state'] ?? null, 'keepState' => $signIn['keep'] ?? false, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits],
+            'state' => $signIn['state'] ?? null, 'keepState' => $signIn['keep'] ?? false, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone],
             self::allowance($steps, $pace, $captions, $limits) + ($record ? self::CONVERTING : 0));
 
         /** @var array{steps: list<array<string, mixed>>, url: string, title: string, refused: list<string>, video?: string|null, halted?: bool, state?: array<string, mixed>|null} $answer */
@@ -307,9 +308,10 @@ class BrowserCheck
      * @param  array<string, array<string, mixed>>  $states  the browser state each sign-in left, by its name
      * @param  array{step: int, check: int}  $limits  how long each step and the whole film may wait, in seconds
      * @param  bool  $cutWaits  filmed: the waiting on the site cut out of the film
+     * @param  array{name: string, type: string, data: string}|null  $microphone  a recording the page hears as its microphone
      * @return array{steps: list<array<string, mixed>>, chapters: list<list<array<string, mixed>>>, url: string, title: string, refused: list<string>, video: string|null, halted: bool, log: list<array<string, mixed>>}
      */
-    public static function film(array $checks, array $pace, bool $captions, array $values = [], string $size = 'desktop', ?string $token = null, array $states = [], array $limits = Limits::DEFAULT, bool $cutWaits = true): array
+    public static function film(array $checks, array $pace, bool $captions, array $values = [], string $size = 'desktop', ?string $token = null, array $states = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null): array
     {
         $chapters = array_map(fn (array $check) => [
             'title' => $check['title'],
@@ -320,7 +322,7 @@ class BrowserCheck
         // Each check's name is shown for a few seconds before it
         $titles = $captions && count($chapters) > 1 ? count($chapters) * 3 : 0;
 
-        $response = Chrome::post('/check', ['chapters' => $chapters, 'pace' => $pace, 'captions' => $captions, 'record' => true, 'size' => $size, 'token' => $token, 'states' => (object) $states, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits],
+        $response = Chrome::post('/check', ['chapters' => $chapters, 'pace' => $pace, 'captions' => $captions, 'record' => true, 'size' => $size, 'token' => $token, 'states' => (object) $states, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone],
             self::allowance($all, $pace, $captions, $limits) + $titles + self::CONVERTING);
 
         /** @var array{steps: list<array<string, mixed>>, chapters: list<list<array<string, mixed>>>, starts?: list<int>, url: string, title: string, refused: list<string>, video?: string|null, halted?: bool} $answer */

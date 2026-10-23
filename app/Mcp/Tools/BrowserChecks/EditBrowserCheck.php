@@ -49,6 +49,7 @@ class EditBrowserCheck extends BrowserCheckTool
             'at' => $schema->integer()->min(1)->description('The number of the step the added ones go before; left out, they go at the end.'),
             'rename' => $schema->string()->max(200)->description('Its new name.'),
             'size' => $schema->string()->enum(BrowserCheck::SIZES)->description('The screen it is done on.'),
+            'microphone' => $schema->string()->max(16)->description('A recording in the Drive (its ref_id) the page hears as its microphone -- played once from when the page starts listening, then silence; any audio the Drive holds. "" takes it away.'),
         ];
     }
 
@@ -104,12 +105,23 @@ class EditBrowserCheck extends BrowserCheckTool
         $place = $place === false ? count($kept) : $place;
         array_splice($kept, $place, 0, array_map(fn ($step) => ['was' => null, 'step' => $step], $add));
 
+        $microphone = $request->get('microphone');
+
+        if (is_string($microphone) && $microphone !== '' && $suite->microphoneFor($microphone) === null) {
+            return Response::error("There is no recording \"{$microphone}\" of at most ".(BrowserCheck::MOST_FILE / 1024 / 1024).' MB in the Drive.');
+        }
+
         $changed = [
             ...$check,
             'title' => trim((string) ($request->get('rename') ?? $check['title'])) ?: $check['title'],
             'size' => $request->get('size') ?? $check['size'] ?? 'desktop',
             'steps' => array_column($kept, 'step'),
         ];
+
+        if (is_string($microphone)) {
+            unset($changed['microphone']);
+            $changed += $microphone === '' ? [] : ['microphone' => $microphone];
+        }
         $checks = array_map(fn (array $one) => $one['id'] === $check['id'] ? $changed : $one, $suite->checks);
 
         validator(['checks' => $checks], $suite::rules())->validate();

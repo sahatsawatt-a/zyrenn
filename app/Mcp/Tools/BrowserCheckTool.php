@@ -70,7 +70,7 @@ abstract class BrowserCheckTool extends ScopedTool
     /**
      * One of a suite's checks, by its name.
      *
-     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, steps: list<array<string, string>>}
+     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}
      */
     protected function checkCalled(BrowserSuite $suite, string $title): array
     {
@@ -86,7 +86,7 @@ abstract class BrowserCheckTool extends ScopedTool
     /**
      * A check as the tools give it back: each step in words beside what it is.
      *
-     * @param  array{id: string, title: string, size?: string, as?: string, fresh?: bool, steps: list<array<string, string>>}  $check
+     * @param  array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}  $check
      * @return array<string, mixed>
      */
     protected function checkDescribed(array $check): array
@@ -97,6 +97,8 @@ abstract class BrowserCheckTool extends ScopedTool
             // Whom it starts signed in as, when it says; or signed out
             ...(isset($check['as']) ? ['as' => $check['as']] : []),
             ...(($check['fresh'] ?? false) ? ['fresh' => true] : []),
+            // A recording in the Drive its page hears as its microphone
+            ...(isset($check['microphone']) ? ['microphone' => $check['microphone']] : []),
             'steps' => array_map(fn (array $step, int $at) => ['step' => $at + 1, ...$step, 'says' => BrowserCheck::say($step)], $check['steps'], array_keys($check['steps'])),
         ];
     }

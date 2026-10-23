@@ -18,7 +18,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { execFile } from 'node:child_process';
 import dns from 'node:dns';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
 import { randomUUID } from 'node:crypto';
@@ -27,6 +27,7 @@ import { join } from 'node:path';
 import { promisify } from 'node:util';
 import ffmpeg from 'ffmpeg-static';
 import { drawCursor } from './cursor.mjs';
+import { CHANNELS, listen, RATE } from './sound.mjs';
 import {
     caption,
     glideTo,
@@ -187,17 +188,36 @@ const run = promisify(execFile);
 /**
  * A film as MP4 (H.264), which plays everywhere it is taken -- a phone, a
  * Mac, a deck, a chat app -- where the WebM the browser records does not.
- * Should the converting fail, the WebM it was.
+ * Given `sound` -- what its page played (sound.mjs), and how many ms after
+ * the film began that recording did -- it goes in beside the picture, cut
+ * where the picture is. Should the converting fail, the WebM it was.
  */
-export async function asMp4(webm, timeout = 120_000, cuts = []) {
+export async function asMp4(webm, timeout = 120_000, cuts = [], sound = null) {
     const mp4 = webm.replace(/\.webm$/, '') + '.mp4';
     // Waits cut out (cutsOf, in ms): the frames between kept out, and the
     // rest timed again one after another, at the 25 a second it is made at
+    const between = (t) =>
+        cuts
+            .map(([from, to]) => `between(${t},${from / 1000},${to / 1000})`)
+            .join('+');
     const kept = cuts.length
-        ? `fps=25,select='not(${cuts
-              .map(([from, to]) => `between(t,${from / 1000},${to / 1000})`)
-              .join('+')})',setpts=N/(25*TB),`
+        ? `fps=25,select='not(${between('t')})',setpts=N/(25*TB),`
         : '';
+    // H.264 wants even sides
+    const picture = `${kept}scale=trunc(iw/2)*2:trunc(ih/2)*2`;
+    // The recording laid on the film's clock -- begun after it, a silence in
+    // front; before it, its start left off -- then cut as the picture is
+    const late = Math.round(sound?.after ?? 0);
+    const heard = sound
+        ? [
+              late >= 0
+                  ? `adelay=${late}|${late}`
+                  : `atrim=start=${-late / 1000},asetpts=PTS-STARTPTS`,
+              ...(cuts.length
+                  ? [`aselect='not(${between('t')})'`, 'asetpts=N/SR/TB']
+                  : []),
+          ].join(',')
+        : null;
 
     try {
         await run(
@@ -208,9 +228,30 @@ export async function asMp4(webm, timeout = 120_000, cuts = []) {
                 'error',
                 '-i',
                 webm,
-                // H.264 wants even sides
-                '-vf',
-                `${kept}scale=trunc(iw/2)*2:trunc(ih/2)*2`,
+                ...(sound
+                    ? [
+                          '-f',
+                          's16le',
+                          '-ar',
+                          String(RATE),
+                          '-ac',
+                          String(CHANNELS),
+                          '-i',
+                          sound.file,
+                          '-filter_complex',
+                          `[0:v]${picture}[v];[1:a]${heard}[a]`,
+                          '-map',
+                          '[v]',
+                          '-map',
+                          '[a]',
+                          '-c:a',
+                          'aac',
+                          '-b:a',
+                          '128k',
+                          // The recording runs on past the closing frame
+                          '-shortest',
+                      ]
+                    : ['-vf', picture, '-an']),
                 '-c:v',
                 'libx264',
                 '-preset',
@@ -224,7 +265,6 @@ export async function asMp4(webm, timeout = 120_000, cuts = []) {
                 'yuv420p',
                 '-movflags',
                 '+faststart',
-                '-an',
                 mp4,
             ],
             { timeout },
@@ -234,6 +274,7 @@ export async function asMp4(webm, timeout = 120_000, cuts = []) {
             bytes: await readFile(mp4),
             type: 'video/mp4',
             cut: cuts.length > 0,
+            sound: Boolean(sound),
         };
     } catch (e) {
         console.error('[film] kept as webm:', e && e.message ? e.message : e);
@@ -241,6 +282,59 @@ export async function asMp4(webm, timeout = 120_000, cuts = []) {
         return { bytes: await readFile(webm), type: 'video/webm' };
     }
 }
+// A check's own browser, launched as the shared one is (server.mjs)
+const OWN_ARGS = [
+    '--no-sandbox',
+    '--disable-dev-shm-usage',
+    '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+];
+
+// The most a microphone's recording may be: a few minutes of speech
+const MOST_MICROPHONE = 25 * 1024 * 1024;
+
+/** A recording given as a check's microphone ({name, type, data}), or null. */
+function microphoneOf(given) {
+    const data = typeof given?.data === 'string' ? given.data : '';
+
+    if (!data) {
+        return null;
+    }
+
+    if (data.length > (MOST_MICROPHONE * 4) / 3 + 4) {
+        throw Object.assign(
+            new Error('The microphone recording is bigger than 25 MB.'),
+            { status: 413 },
+        );
+    }
+
+    return { name: String(given.name ?? 'microphone'), data };
+}
+
+/**
+ * The recording as Chrome's pretend microphone takes it: a WAV file, one
+ * channel at 48 kHz, made from whatever it was (MP3, OGG, M4A, WebM...).
+ */
+async function asWav(given, dir) {
+    const from = join(dir, 'microphone-given');
+    const wav = join(dir, 'microphone.wav');
+    await writeFile(from, Buffer.from(given.data, 'base64'));
+
+    try {
+        await run(
+            ffmpeg,
+            ['-y', '-loglevel', 'error', '-i', from, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s16le', wav],
+            { timeout: 60_000 },
+        );
+    } catch {
+        throw Object.assign(
+            new Error(`"${given.name}" could not be read as a recording.`),
+            { status: 422 },
+        );
+    }
+
+    return wav;
+}
+
 const AT_ONCE = 2;
 
 let running = 0;
@@ -2078,7 +2172,13 @@ function keepJournal(page) {
 
 async function openPage(
     browser,
-    { size = 'desktop', glide = 0, films = null, state = null } = {},
+    {
+        size = 'desktop',
+        glide = 0,
+        films = null,
+        state = null,
+        microphone = false,
+    } = {},
 ) {
     const refused = new Set();
     const proxy = await publicProxy(refused);
@@ -2096,6 +2196,8 @@ async function openPage(
             ...(films ? { recordVideo: { dir: films, size: viewport } } : {}),
             // Signed in already: the cookies and storage a sign-in left
             ...(state ? { storageState: state } : {}),
+            // Its microphone a recording: the page may listen without asking
+            ...(microphone ? { permissions: ['microphone'] } : {}),
         });
     } catch (error) {
         await proxy.close();
@@ -2662,14 +2764,59 @@ async function checkWith(browser, body) {
     const captions = !look && Boolean(body?.captions);
     const record = !look && Boolean(body?.record);
     const films = record ? await mkdtemp(join(tmpdir(), 'check-')) : null;
+    // A recording the page is to hear as its microphone, when given one
+    const given = microphoneOf(body?.microphone);
+    const work =
+        films ?? (given ? await mkdtemp(join(tmpdir(), 'check-')) : null);
     let opened;
+    // Filmed: what its page plays, heard on a sound card of its own by a
+    // browser of its own -- the shared one is muted, as Playwright makes it.
+    // Given a microphone, a browser of its own too, its microphone that
+    // recording: the shared one has none
+    let sound = null;
+    let own = null;
 
     try {
-        opened = await openPage(browser, {
+        sound = films ? await listen(films, randomUUID()) : null;
+        const microphone = given ? await asWav(given, work) : null;
+
+        if (sound || microphone) {
+            own = await browser
+                .browserType()
+                .launch({
+                    args: [
+                        ...OWN_ARGS,
+                        ...(microphone
+                            ? [
+                                  '--use-fake-ui-for-media-stream',
+                                  '--use-fake-device-for-media-stream',
+                                  // Heard once, from when the page starts
+                                  // listening, then silence
+                                  `--use-file-for-fake-audio-capture=${microphone}%noloop`,
+                              ]
+                            : []),
+                    ],
+                    ...(sound
+                        ? { ignoreDefaultArgs: ['--mute-audio'], env: sound.env }
+                        : {}),
+                })
+                .catch((error) => {
+                    console.error('[check] own browser:', error?.message);
+
+                    return null;
+                });
+        }
+
+        if (microphone && !own) {
+            throw new Error('A browser with that microphone could not start.');
+        }
+
+        opened = await openPage(own ?? browser, {
             size: body?.size,
             glide: pace.glide,
             films,
             state: chapters[0].state,
+            microphone: Boolean(microphone),
         });
         // Whom the browser is signed in as just now, to switch as needed
         let current = chapters[0].state;
@@ -2842,7 +2989,21 @@ async function checkWith(browser, body) {
             const cuts = cutsOf(limits.getStore().film?.waits ?? []);
             await opened.context.close();
             const path = await opened.page.video()?.path();
-            const film = path ? await asMp4(path, 120_000, cuts) : null;
+            const heard = own ? await sound.stop() : null;
+            sound = null;
+            const film = path
+                ? await asMp4(
+                      path,
+                      120_000,
+                      cuts,
+                      heard
+                          ? {
+                                file: heard.file,
+                                after: heard.from - opened.filmedFrom,
+                            }
+                          : null,
+                  )
+                : null;
 
             // Cut: where each check and step is in the film, moved to match
             if (film?.cut) {
@@ -2884,9 +3045,11 @@ async function checkWith(browser, body) {
         running--;
         inHand.delete(token);
         await opened?.close();
+        await sound?.stop();
+        await own?.close().catch(() => {});
 
-        if (films) {
-            await rm(films, { recursive: true, force: true });
+        if (work) {
+            await rm(work, { recursive: true, force: true });
         }
     }
 }
