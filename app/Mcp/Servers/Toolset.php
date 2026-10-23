@@ -2,9 +2,12 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\Boards\CircuitAsDiagram;
 use App\Mcp\Tools\Boards\CreateBoard;
+use App\Mcp\Tools\Boards\CreateCircuit;
 use App\Mcp\Tools\Boards\DeleteBoard;
 use App\Mcp\Tools\Boards\GetBoard;
+use App\Mcp\Tools\Boards\GetCircuitBench;
 use App\Mcp\Tools\Boards\ListBoardFolders;
 use App\Mcp\Tools\Boards\ListBoards;
 use App\Mcp\Tools\Boards\ListBoardVersions;
@@ -139,6 +142,9 @@ final class Toolset
         DeleteBoard::class,
         ListBoardVersions::class,
         RestoreBoardVersion::class,
+        CreateCircuit::class,
+        GetCircuitBench::class,
+        CircuitAsDiagram::class,
         ListTables::class,
         ListTableFolders::class,
         GetTable::class,

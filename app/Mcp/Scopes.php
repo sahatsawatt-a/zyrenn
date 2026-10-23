@@ -62,7 +62,7 @@ final class Scopes
     /** Tools that change nothing, by how their names begin -- or by name. */
     private const READING = ['List', 'Get', 'Search'];
 
-    private const ALSO_READING = ['LookAtPage'];
+    private const ALSO_READING = ['LookAtPage', 'CircuitAsDiagram'];
 
     /**
      * The part a tool is about, and whether it changes anything; null for a
