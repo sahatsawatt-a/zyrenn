@@ -161,20 +161,9 @@ await runBoard(
         );
 
         // ------------------------------- A part picked: what it looks like
-        // Its body, between the wires at its ends
-        const middle = await page.evaluate(() => {
-            const stage = window.Konva.stages[0];
-            const box = stage
-                .findOne((node) => node.id() === 'r1')
-                .getClientRect();
-            const canvas = stage.container().getBoundingClientRect();
-
-            return {
-                x: canvas.x + box.x + box.width / 2,
-                y: canvas.y + box.y + box.height / 2,
-            };
-        });
-        await page.mouse.click(middle.x, middle.y);
+        // From its row in Layers, which the breadboard's panel lies over the
+        // foot of: picked as a click there picks it
+        await byTest('layer-r1').dispatchEvent('click');
         await byTest('part-model').locator('canvas').waitFor();
         check(
             'a part picked shows in 3D, as its value says',

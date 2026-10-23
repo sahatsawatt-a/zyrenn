@@ -587,4 +587,9 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
     background-color: var(--background);
     box-shadow: 0 8px 24px rgb(0 0 0 / 0.12);
 }
+
+/* On a phone the zoom sits at the same height, on the right: room for it */
+.breadboard-panel.is-compact {
+    width: calc(100% - 1.5rem - 4.25rem);
+}
 </style>

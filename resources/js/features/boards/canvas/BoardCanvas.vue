@@ -1346,6 +1346,7 @@ defineExpose({ board, camera });
             <!-- A circuit built on a breadboard, running: its pins, knobs and warnings -->
             <BreadboardPanel
                 v-if="props.circuit && benched && bench && !presenting"
+                :class="{ 'is-compact': compact }"
                 :items="board.items.value"
                 :bench="bench"
                 :drives="pinDrives"

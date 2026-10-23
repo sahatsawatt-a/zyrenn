@@ -40,9 +40,11 @@ const larger = ref(false);
                 <span class="font-medium">{{ wordsOf(item).name }}</span>
                 <span class="text-muted-foreground"> · {{ about }}</span>
             </p>
+            <!-- Not on a phone, where the sheet is the larger already -->
             <Button
                 variant="ghost"
                 size="icon-sm"
+                class="max-sm:hidden"
                 aria-label="See it larger"
                 data-test="part-model-larger"
                 @click="larger = true"
