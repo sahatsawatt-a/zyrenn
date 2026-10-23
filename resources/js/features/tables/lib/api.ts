@@ -2,9 +2,10 @@
 // server afterwards, so every call here answers with JSON rather than a page.
 import { socketHeaders } from '@/lib/live';
 import { xsrfToken } from '@/lib/utils';
-import { update as updateTableRoute } from '@/routes/tables';
+import { look as lookRoute, update as updateTableRoute } from '@/routes/tables';
 import * as columnRoutes from '@/routes/tables/columns';
 import * as rowRoutes from '@/routes/tables/rows';
+import type { TableLook } from '@/features/tables/views/views';
 import type {
     ColumnMeta,
     RowData,
@@ -30,7 +31,7 @@ export type ColumnChanges = Partial<
 
 async function send<T>(
     url: string,
-    method: 'POST' | 'PATCH' | 'DELETE',
+    method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
     body?: unknown,
 ): Promise<T> {
     const response = await fetch(url, {
@@ -112,3 +113,7 @@ export const updateTable = (
     },
 ) =>
     send<{ updated_at: string }>(updateTableRoute.url(table), 'PATCH', changes);
+
+/** How this person is looking at the table: kept for them alone. */
+export const saveLook = (table: string, look: TableLook) =>
+    send<TableLook>(lookRoute.url(table), 'PUT', look);

@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Map as MapIcon, Table2 } from '@lucide/vue';
+import {
+    CalendarDays,
+    ChartColumn,
+    Kanban,
+    LayoutGrid,
+    Map as MapIcon,
+    Table2,
+} from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import BulkSelectionBar from './BulkSelectionBar.vue';
 import ColumnDialog from './ColumnDialog.vue';
@@ -13,6 +20,11 @@ import {
     selectedRowIds,
 } from '@/features/tables/composables/useTableState';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
+import { saveLook } from '@/features/tables/lib/api';
+import TableViews from '@/features/tables/views/TableViews.vue';
+import ViewChoices from '@/features/tables/views/ViewChoices.vue';
+import { fillIn } from '@/features/tables/views/views';
+import type { TableLook, ViewOptions } from '@/features/tables/views/views';
 import type { ColumnMeta, ColumnOption, ColumnType } from '@/types';
 
 // The whole table: toolbar, grid, the bar for what is selected, and the dialog
@@ -25,38 +37,106 @@ const emit = defineEmits<{
     (e: 'reload'): void;
 }>();
 
-// The grid, or -- when the table has a place in it -- the rows on a map.
-// Which one is remembered for each table, in this browser
-const hasPlaces = computed(() =>
-    columns.value.some((column) => column.type === 'location'),
+const props = defineProps<{
+    // How this person last looked at it; none for the demo
+    look?: TableLook;
+}>();
+
+// The grid, or the rows as a gallery, a board, a calendar, a chart or on a
+// map (#82) -- the views a note shows a table through. Each is offered once
+// the table has a column for it; which one, and what it is drawn by, is
+// remembered for each person on the server
+const has = (kinds: string[]) =>
+    columns.value.some((column) => kinds.includes(column.type));
+const tabs = computed(() =>
+    [
+        { value: 'grid', label: 'Grid', icon: Table2, on: true },
+        { value: 'gallery', label: 'Gallery', icon: LayoutGrid, on: true },
+        {
+            value: 'board',
+            label: 'Board',
+            icon: Kanban,
+            on: has(['select', 'multi_select']),
+        },
+        {
+            value: 'calendar',
+            label: 'Calendar',
+            icon: CalendarDays,
+            on: has(['date']),
+        },
+        { value: 'chart', label: 'Chart', icon: ChartColumn, on: true },
+        { value: 'map', label: 'Map', icon: MapIcon, on: has(['location']) },
+    ].filter((tab) => tab.on),
 );
-const viewKey = () => `zyrenn:table-view:${activeTable.value}`;
-const view = ref<'grid' | 'map'>('grid');
+const chosen = ref<TableLook['view']>('grid');
+const options = ref<ViewOptions>({});
+// One taken away with its column goes back to the grid
+const view = computed(() =>
+    tabs.value.some((tab) => tab.value === chosen.value)
+        ? chosen.value
+        : 'grid',
+);
 
 watch(
-    activeTable,
-    () => {
-        try {
-            view.value =
-                localStorage.getItem(viewKey()) === 'map' ? 'map' : 'grid';
-        } catch {
-            view.value = 'grid';
-        }
+    () => props.look,
+    (look) => {
+        chosen.value = look?.view ?? 'grid';
+        options.value = look?.options ?? {};
     },
     { immediate: true },
 );
 
-watch(view, (now) => {
-    try {
-        localStorage.setItem(viewKey(), now);
-    } catch {
-        // a private window may refuse; the choice lasts until the page closes
+// Each a click, so sent as it is made
+const keep = () => {
+    if (activeTable.value) {
+        void saveLook(activeTable.value, {
+            view: chosen.value,
+            options: options.value,
+        }).catch(() => {
+            // Only how it is looked at: tried again with the next choice
+        });
     }
+};
+
+const pick = (next: TableLook['view']) => {
+    chosen.value = next;
+    keep();
+};
+
+const choose = (
+    next: Partial<Record<keyof ViewOptions, string | string[]>>,
+) => {
+    const out: Record<string, unknown> = { ...options.value };
+
+    for (const [key, value] of Object.entries(next)) {
+        if (value === '' || (Array.isArray(value) && !value.length)) {
+            delete out[key];
+        } else {
+            out[key] = value;
+        }
+    }
+
+    options.value = out as ViewOptions;
+    keep();
+};
+
+// The columns shown first, then the hidden ones a view may still be drawn by
+const viewColumns = computed(() => {
+    const own = columns.value.filter((column) => !column.isPrimary);
+
+    return [
+        ...own.filter((column) => !column.hidden),
+        ...own.filter((column) => column.hidden),
+    ];
 });
+const shownCount = computed(
+    () => viewColumns.value.filter((column) => !column.hidden).length,
+);
+const filled = computed(() => fillIn(viewColumns.value, options.value));
 
 /** From the map back to the grid, with the row picked there selected. */
 const showRow = (id: number) => {
-    view.value = 'grid';
+    pick('grid');
     selectedRowIds.value = [id];
 };
 
@@ -168,41 +248,29 @@ const duplicateSelected = () => {
                 @open-add-column="openAddColumn"
             />
             <div
-                v-if="hasPlaces"
                 class="flex rounded-md border p-0.5 text-xs"
                 role="tablist"
                 aria-label="View"
                 data-test="table-view"
             >
                 <button
+                    v-for="tab in tabs"
+                    :key="tab.value"
                     type="button"
                     role="tab"
-                    :aria-selected="view === 'grid'"
-                    class="flex items-center gap-1.5 rounded px-2.5 py-1"
+                    :aria-selected="view === tab.value"
+                    :aria-label="tab.label"
+                    class="flex items-center gap-1.5 rounded px-2 py-1"
                     :class="
-                        view === 'grid'
+                        view === tab.value
                             ? 'bg-primary text-primary-foreground'
                             : 'hover:bg-accent'
                     "
-                    data-test="view-grid"
-                    @click="view = 'grid'"
+                    :data-test="`tab-${tab.value}`"
+                    @click="pick(tab.value as TableLook['view'])"
                 >
-                    <Table2 class="size-3.5" /> Grid
-                </button>
-                <button
-                    type="button"
-                    role="tab"
-                    :aria-selected="view === 'map'"
-                    class="flex items-center gap-1.5 rounded px-2.5 py-1"
-                    :class="
-                        view === 'map'
-                            ? 'bg-primary text-primary-foreground'
-                            : 'hover:bg-accent'
-                    "
-                    data-test="view-map"
-                    @click="view = 'map'"
-                >
-                    <MapIcon class="size-3.5" /> Map
+                    <component :is="tab.icon" class="size-3.5" />
+                    <span class="hidden lg:inline">{{ tab.label }}</span>
                 </button>
             </div>
         </div>
@@ -210,11 +278,42 @@ const duplicateSelected = () => {
         <TableParameters @saved="emit('reload')" />
 
         <TableMapView
-            v-if="view === 'map' && hasPlaces"
+            v-if="view === 'map'"
             :columns="store.visibleColumns.value"
             :rows="store.filteredRows.value"
             @show-row="showRow"
         />
+        <div
+            v-else-if="view !== 'grid'"
+            class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border"
+            data-test="table-look"
+        >
+            <div
+                class="bg-muted flex flex-wrap items-center gap-1.5 border-b px-2 py-1.5"
+            >
+                <ViewChoices
+                    :view="view"
+                    :columns="
+                        viewColumns.map((column) => ({
+                            value: column.name,
+                            label: column.label,
+                            type: column.type,
+                        }))
+                    "
+                    :options="filled"
+                    @choose="choose"
+                />
+            </div>
+            <div class="min-h-0 flex-1 overflow-auto">
+                <TableViews
+                    :view="view"
+                    :columns="viewColumns"
+                    :rows="store.filteredRows.value"
+                    :options="filled"
+                    :shown="shownCount"
+                />
+            </div>
+        </div>
         <GridViewGrid
             v-else
             :columns="store.visibleColumns.value"

@@ -157,11 +157,16 @@ watch(
     (now) => void map.value?.getSource<GeoJSONSource>('rows')?.setData(now),
 );
 
-/** Brings every placed row into view. */
+/**
+ * Brings every placed row into view, clear of what lies over the map: its
+ * choices at the top, its legend at the bottom left and its buttons at the
+ * right. There is no panel beside it, here or in a note.
+ */
 const frameAll = () =>
     frame(
         placed.value.map((row) => row[placeColumn.value] as LocationValue),
         14,
+        { top: 72, bottom: 40, left: 40, right: 64 },
     );
 
 watch(placeColumn, frameAll);
@@ -210,15 +215,16 @@ const NOTHING = '-';
 
 <template>
     <div
-        class="relative min-h-0 flex-1 overflow-hidden rounded-lg border"
+        class="@container relative min-h-0 flex-1 overflow-hidden rounded-lg border"
         data-test="table-map"
     >
-        <!-- Sized by its parent: MapLibre makes its container position: relative -->
+        <!-- Sized by its parent: MapLibre makes its container position: relative.
+             On a narrow map the choices go under the background maps -->
         <div ref="host" class="h-full w-full" />
         <BasemapSwitcher v-model="basemap" />
 
         <div
-            class="bg-background/95 absolute top-3 left-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs shadow-md backdrop-blur"
+            class="bg-background/95 absolute top-14 left-3 z-10 flex flex-wrap items-center gap-2 rounded-lg border p-2 text-xs shadow-md backdrop-blur @xl:top-3"
         >
             <label v-if="places.length > 1" class="flex items-center gap-1.5">
                 Place
@@ -262,12 +268,14 @@ const NOTHING = '-';
             </span>
         </div>
 
-        <ul
+        <div
+            role="list"
             v-if="legend.length"
             class="bg-background/95 absolute bottom-8 left-3 z-10 space-y-1 rounded-lg border px-3 py-2 text-xs shadow-md backdrop-blur"
             data-test="map-legend"
         >
-            <li
+            <div
+                role="listitem"
                 v-for="item in legend"
                 :key="item.value"
                 class="flex items-center gap-2"
@@ -280,8 +288,8 @@ const NOTHING = '-';
                 <span class="text-muted-foreground ml-auto pl-3">{{
                     item.count
                 }}</span>
-            </li>
-        </ul>
+            </div>
+        </div>
 
         <div
             v-if="!placed.length"

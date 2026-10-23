@@ -11,6 +11,7 @@ use App\Models\Table\TableFolder;
 use App\Support\Formula\FormulaError;
 use App\Support\Live\Live;
 use App\Support\Table\TableFormulas;
+use App\Support\Table\TableLooks;
 use App\Support\Table\TableStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -73,7 +74,7 @@ class TableController extends Controller
     /**
      * Show the table: its columns, and every row.
      */
-    public function show(Table $table): Response
+    public function show(Request $request, Table $table): Response
     {
         Gate::authorize('view', $table);
 
@@ -87,7 +88,35 @@ class TableController extends Controller
                 ? $table->project->members()->orderBy('name')->pluck('name')
                 : [$table->user->name],
             'breadcrumbs' => self::crumbs($table->folder),
+            // How this person last looked at it: the grid, or one of the views
+            'look' => TableLooks::of($request->user(), $table),
         ]);
+    }
+
+    /**
+     * Remember how the person is looking at the table: theirs alone, so
+     * anyone who may see it may choose.
+     */
+    public function look(Request $request, Table $table): JsonResponse
+    {
+        Gate::authorize('view', $table);
+
+        $validated = $request->validate([
+            'view' => ['required', Rule::in(TableLooks::VIEWS)],
+            'options' => ['present', 'array:'.implode(',', [...TableLooks::USES, 'y', 'chart', 'sum'])],
+            ...array_combine(
+                array_map(fn (string $use) => 'options.'.$use, TableLooks::USES),
+                array_fill(0, count(TableLooks::USES), ['nullable', 'string', 'max:64']),
+            ),
+            'options.y' => ['nullable', 'array', 'max:8'],
+            'options.y.*' => ['string', 'max:64'],
+            'options.chart' => ['nullable', Rule::in(['bar', 'line', 'pie'])],
+            'options.sum' => ['nullable', Rule::in(['sum', 'avg', 'count'])],
+        ]);
+
+        TableLooks::keep($request->user(), $table, $validated['view'], array_filter($validated['options'], fn (mixed $value) => $value !== null && $value !== ''));
+
+        return response()->json(TableLooks::of($request->user(), $table));
     }
 
     /**

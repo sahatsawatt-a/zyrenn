@@ -6,6 +6,7 @@ import { useDebounceFn, useEventListener } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import TableWorkspace from '@/features/tables/components/TableWorkspace.vue';
+import type { TableLook } from '@/features/tables/views/views';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -59,6 +60,8 @@ const props = defineProps<{
     people: string[];
     // The folders the table sits in, top level first
     breadcrumbs: { ref_id: string; name: string }[];
+    // How this person last looked at it: the grid, or one of the views
+    look: TableLook;
 }>();
 
 const store = useTableStore();
@@ -307,7 +310,7 @@ onBeforeUnmount(() => {
             class="m-0 min-h-0 min-w-0 flex-1 border-0 p-0"
             :class="{ 'read-only': !editable }"
         >
-            <TableWorkspace @reload="reload" />
+            <TableWorkspace :look="look" @reload="reload" />
         </fieldset>
     </div>
 </template>

@@ -26,6 +26,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->whereNumber('row')->name('rows.duplicate');
         Route::delete('rows', [TableRowController::class, 'destroy'])->name('rows.destroy');
 
+        // How this person looks at it: the grid or a view, kept for them alone
+        Route::put('look', [TableController::class, 'look'])->name('look');
+
         // A column is named within its table, so it is found there and nowhere else
         Route::post('columns', [TableColumnController::class, 'store'])->name('columns.store');
         Route::patch('columns/{column:name}', [TableColumnController::class, 'update'])

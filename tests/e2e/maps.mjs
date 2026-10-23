@@ -954,7 +954,7 @@ try {
     );
 
     // The rows on a map, coloured by status
-    await byTest('view-map').click();
+    await byTest('tab-map').click();
     await page.waitForFunction(() => window.__tableMap?.map()?.loaded(), null, {
         timeout: 30000,
     });
@@ -1000,7 +1000,7 @@ try {
         .click();
     check(
         'and leads back to it in the grid',
-        (await byTest('view-grid').getAttribute('aria-selected')) === 'true' &&
+        (await byTest('tab-grid').getAttribute('aria-selected')) === 'true' &&
             (await page.evaluate(
                 () =>
                     document.querySelectorAll('[data-test="cell-location"]')
