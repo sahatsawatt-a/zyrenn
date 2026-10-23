@@ -96,6 +96,15 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'quiz',
             'model',
         ] as const;
+        // Those whose text is not on the page, only what it names
+        const OUT_OF_SIGHT = new Set<string>([
+            'board',
+            'trip',
+            'table',
+            'map',
+            'link',
+            'model',
+        ]);
         const kindOf = (
             node: ProseMirrorNode,
         ): (typeof EMBEDS)[number] | 'code' =>
@@ -129,9 +138,22 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 code: CodeBlockView,
             } as const;
 
-            return VueNodeViewRenderer(views[kindOf(props.node)], { update })(
-                props,
-            );
+            const view = VueNodeViewRenderer(views[kindOf(props.node)], {
+                update,
+            })(props);
+
+            // A block that draws what its text names -- a board, a model, a
+            // trip -- keeps the text out of the page. Tiptap gives it a
+            // content element all the same, left off the page; and when
+            // ProseMirror reads the note back from the page (an attribute
+            // changed by a dialog, an extension, the browser) it finds that
+            // element gone and takes the block's text for lost: the block was
+            // saved empty. With none, its text is kept as it is.
+            if (OUT_OF_SIGHT.has(kindOf(props.node))) {
+                Object.defineProperty(view, 'contentDOM', { get: () => null });
+            }
+
+            return view;
         };
     },
 });

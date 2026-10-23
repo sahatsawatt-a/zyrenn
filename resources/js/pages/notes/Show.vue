@@ -213,6 +213,14 @@ async function save(): Promise<void> {
 const debouncedSave = useDebounceFn(save, 800);
 
 function markDirty(field: Field): void {
+    // A page opened to be printed only reads the note. Its copy is the one
+    // it was handed, and one of its blocks tidying itself as it is drawn
+    // would otherwise save that copy over what has been written since: a
+    // lesson's slides and 3D model were emptied so, as its pictures were taken
+    if (printing) {
+        return;
+    }
+
     dirty.add(field);
     status.value = 'unsaved';
     void debouncedSave();

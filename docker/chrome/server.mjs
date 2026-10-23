@@ -195,11 +195,14 @@ async function waitForPaint(page) {
                     return {
                         total: imgs.length,
                         pending: imgs.filter((i) => !i.complete).length,
+                        // One the page hid for not loading (a link's icon) is
+                        // not a hole in the PDF
                         broken: imgs.filter(
                             (i) =>
                                 i.complete &&
                                 i.naturalWidth === 0 &&
-                                i.currentSrc !== '',
+                                i.currentSrc !== '' &&
+                                i.checkVisibility(),
                         ).length,
                     };
                 })
@@ -221,8 +224,9 @@ async function waitForPaint(page) {
                 total: document.images.length,
                 broken: [...document.images].filter(
                     (i) =>
-                        !i.complete ||
-                        (i.naturalWidth === 0 && i.currentSrc !== ''),
+                        i.checkVisibility() &&
+                        (!i.complete ||
+                            (i.naturalWidth === 0 && i.currentSrc !== '')),
                 ).length,
             }))
             .catch(() => ({ total: 0, broken: 0 }));
