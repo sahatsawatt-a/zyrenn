@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Sleep;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * How the app is served, for its admins: PHP-FPM's workers (docker/php/
+ * fpm.conf) -- how many there are, how many busy -- and a way to see that a
+ * slow request holds up nothing else: several slow ones asked for at once,
+ * and a quick one beside them.
+ */
+class ServerController extends Controller
+{
+    /** The longest a slow request may be asked to take, in seconds. */
+    public const MOST_SECONDS = 10;
+
+    public function page(): Response
+    {
+        Gate::authorize('admin');
+
+        return Inertia::render('admin/Server', ['pool' => self::pool()]);
+    }
+
+    /** The workers now, asked again while the page is open. */
+    public function workers(): JsonResponse
+    {
+        Gate::authorize('admin');
+
+        return response()->json(self::pool());
+    }
+
+    /** A request that takes its time, as an export or an AI answer does. */
+    public function slow(Request $request): JsonResponse
+    {
+        Gate::authorize('admin');
+
+        $seconds = (int) $request->validate(['seconds' => ['required', 'integer', 'min:1', 'max:'.self::MOST_SECONDS]])['seconds'];
+        $began = microtime(true);
+
+        Sleep::for($seconds)->seconds();
+
+        return response()->json(['worker' => getmypid(), 'took' => (int) round((microtime(true) - $began) * 1000)]);
+    }
+
+    /** A request with nothing to do: answered at once, by whichever worker is free. */
+    public function quick(): JsonResponse
+    {
+        Gate::authorize('admin');
+
+        return response()->json(['worker' => getmypid()]);
+    }
+
+    /**
+     * PHP-FPM's pool as it is now; under anything else (the command line,
+     * a test) only what serves the app.
+     *
+     * @return array{served_by: string, workers: int|null, busy: int|null, idle: int|null, busiest: int|null, waiting: int|null, since: int|null}
+     */
+    private static function pool(): array
+    {
+        $status = function_exists('fpm_get_status') ? fpm_get_status() : false;
+
+        if (! is_array($status)) {
+            return ['served_by' => PHP_SAPI, 'workers' => null, 'busy' => null, 'idle' => null, 'busiest' => null, 'waiting' => null, 'since' => null];
+        }
+
+        return [
+            'served_by' => 'PHP-FPM',
+            'workers' => (int) $status['total-processes'],
+            'busy' => (int) $status['active-processes'],
+            'idle' => (int) $status['idle-processes'],
+            // The most busy at once since it started
+            'busiest' => (int) $status['max-active-processes'],
+            // Requests waiting for a free worker just now
+            'waiting' => (int) $status['listen-queue'],
+            'since' => (int) $status['start-time'],
+        ];
+    }
+}

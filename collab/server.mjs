@@ -12,7 +12,7 @@ import * as Y from 'yjs';
 import { documentKinds } from './kinds.mjs';
 
 const PORT = Number(process.env.COLLAB_PORT ?? 1234);
-const APP = (process.env.COLLAB_APP_URL ?? 'http://app:8000').replace(
+const APP = (process.env.COLLAB_APP_URL ?? 'http://web:8080').replace(
     /\/$/,
     '',
 );

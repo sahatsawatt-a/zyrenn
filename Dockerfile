@@ -4,11 +4,17 @@
 # Both PHP and Node live in this one image: Vite plugins in the Laravel
 # ecosystem (Wayfinder, for one) shell out to `php artisan`, so the Vite
 # process needs PHP on its PATH.
-FROM php:8.4-cli-bookworm
+#
+# The FPM image: `app` serves pages with PHP-FPM, many requests at once
+# (docker/php/fpm.conf), and it carries the same `php` command line every
+# other service here runs -- the queue, Reverb, the scheduler, Vite.
+FROM php:8.4-fpm-bookworm
 
 ARG UID=1000
 ARG GID=1000
 
+# libfcgi-bin is cgi-fcgi, for the healthcheck to ask FPM for a page itself.
+# GD reads and draws pictures: a payment slip's QR code read, a PromptPay QR drawn
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         git \
@@ -16,7 +22,13 @@ RUN apt-get update \
         libzip-dev \
         libpq-dev \
         libicu-dev \
+        libfcgi-bin \
+        libpng-dev \
+        libjpeg62-turbo-dev \
+        libwebp-dev \
+    && docker-php-ext-configure gd --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
+        gd \
         bcmath \
         intl \
         opcache \
@@ -45,12 +57,8 @@ RUN groupadd --gid "$GID" app \
 
 USER app
 WORKDIR /var/www/html
-EXPOSE 8000 5173
+EXPOSE 9000 5173
 
-# PHP's built-in server is single-threaded; workers keep Inertia's XHR from
-# deadlocking behind the document request that triggered it. --no-reload is
-# required for the variable to be honoured (PHP code changes still apply, since
-# each request is interpreted fresh).
-ENV PHP_CLI_SERVER_WORKERS=4
-
-CMD ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]
+# PHP-FPM, as this user: its workers are sized and timed in
+# docker/php/fpm.conf, and nginx (docker/nginx) hands it every PHP request
+CMD ["php-fpm"]
