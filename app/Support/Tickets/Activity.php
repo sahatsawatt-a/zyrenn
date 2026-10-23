@@ -14,15 +14,19 @@ use Illuminate\Support\Str;
 /**
  * What has happened to a ticket, newest first, from what the app keeps
  * already: who filed it and where it was asked, the requests made of it,
- * its browser check's runs, the last things said in its chat, and where it
- * stands now -- no history of its own is kept.
+ * its browser check's runs, what has been said in its discussion (where the
+ * updates on it go: comment-on-ticket), and where it stands now -- no
+ * history of its own is kept.
  */
 final class Activity
 {
     /** How many of each kind a ticket shows: the latest. */
     private const RUNS = 5;
 
-    private const MESSAGES = 3;
+    private const MESSAGES = 10;
+
+    /** How much of a message a line shows. */
+    private const WORDS = 280;
 
     /**
      * @return list<array{kind: string, who: string|null, text: string, at: Carbon|null}>
@@ -73,14 +77,7 @@ final class Activity
                 ->get();
 
             foreach ($said as $message) {
-                $name = $message->author->name ?? 'Someone';
-
-                $lines[] = [
-                    'kind' => 'said',
-                    'who' => $message->author?->name,
-                    'text' => "{$name} said: “".Str::limit(trim((string) $message->content), 90).'”',
-                    'at' => $message->created_at,
-                ];
+                $lines[] = self::said($message);
             }
         }
 
@@ -106,6 +103,46 @@ final class Activity
         usort($lines, fn (array $a, array $b) => ($b['at']?->getTimestamp() ?? 0) <=> ($a['at']?->getTimestamp() ?? 0));
 
         return $lines;
+    }
+
+    /**
+     * The latest thing said in its discussion, for beside the button that
+     * opens it -- as a note draws it, when it was written as Markdown; null
+     * while nothing has been.
+     *
+     * @return array{kind: string, who: string|null, text: string, at: Carbon|null, doc: array<string, mixed>|null}|null
+     */
+    public static function latestSaid(Ticket $ticket): ?array
+    {
+        $message = $ticket->room?->messages()->with('author:id,name')->reorder()->latest('id')->first();
+
+        return $message ? [...self::said($message), 'doc' => $message->toChat()['doc']] : null;
+    }
+
+    /**
+     * A message of its discussion as a line: who, and what they said in plain
+     * words -- a comment's Markdown read as the words it shows.
+     *
+     * @return array{kind: string, who: string|null, text: string, at: Carbon|null}
+     */
+    private static function said(ChatMessage $message): array
+    {
+        $name = $message->role === ChatMessage::USER
+            ? ($message->author->name ?? 'Someone')
+            : (string) ($message->meta['name'] ?? 'An agent');
+        $words = (string) Str::of(strip_tags(Str::markdown((string) $message->content)))->squish();
+        $words = html_entity_decode($words, ENT_QUOTES | ENT_HTML5);
+
+        return [
+            'kind' => 'said',
+            'who' => $message->role === ChatMessage::USER ? $message->author?->name : $name,
+            'text' => match (true) {
+                $words !== '' => "{$name}: ".Str::limit($words, self::WORDS).(isset($message->meta['file']) ? ' (with a picture)' : ''),
+                isset($message->meta['file']) => "{$name} showed a picture",
+                default => "{$name} said something",
+            },
+            'at' => $message->created_at,
+        ];
     }
 
     /**

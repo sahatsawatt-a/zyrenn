@@ -64,7 +64,7 @@ final class Replay
     /**
      * The check itself, while its suite still has it.
      *
-     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, steps: list<array<string, string>>}|null
+     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}|null
      */
     public static function check(Ticket $ticket): ?array
     {

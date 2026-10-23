@@ -356,7 +356,9 @@ class TicketTest extends TestCase
         $said = array_column($answer['activity'], 'text');
         $this->assertContains("{$this->owner->name} filed it", $said);
         $this->assertContains('Kept as request RQ-1', $said);
-        $this->assertContains("{$this->owner->name} said: “Seen it on a phone too”", $said);
+        $this->assertContains("{$this->owner->name}: Seen it on a phone too", $said);
+        // The latest update, for beside Discuss
+        $this->assertSame("{$this->owner->name}: Seen it on a phone too", $answer['latest']['text']);
         $this->assertContains('On hold: A phone to test with', $said);
         // Its words drawn as a note draws Markdown
         $this->assertSame('bold', $answer['doc']['content'][0]['content'][1]['marks'][0]['type']);

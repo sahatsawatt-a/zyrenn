@@ -65,6 +65,8 @@ import type {
 } from '@/features/tickets/tickets';
 import type { MediaKind } from '@/lib/drive';
 import { formatRelativeTime } from '@/lib/utils';
+import type { JSONContent } from '@tiptap/vue-3';
+import UpdateCard from '@/features/chat/components/UpdateCard.vue';
 import { show as showChat } from '@/routes/chats';
 import { activity as activityRoute, update } from '@/routes/projects/tickets';
 import TicketCheckCard from './TicketCheckCard.vue';
@@ -158,7 +160,10 @@ const reason = ref('');
 const reasonMissing = ref('');
 
 const setStatus = (value: TicketStatus) => {
+    // Back to the status it has: nothing to keep, and no question left open
     if (value === props.ticket.status && !REASONS[value]) {
+        asking.value = null;
+
         return;
     }
 
@@ -384,6 +389,8 @@ type Line = {
 const lines = ref<Line[]>([]);
 const requests = ref<{ code: string; said: string; url: string }[]>([]);
 const messages = ref(0);
+// The latest thing said in its discussion, where updates on it go
+const latest = ref<(Line & { doc: JSONContent | null }) | null>(null);
 const doc = ref<Record<string, unknown> | null>(null);
 // The editor takes what it shows once: a new description is a new editor
 const docs = ref(0);
@@ -394,6 +401,7 @@ const readMore = async () => {
         activity: Line[];
         requests: { code: string; said: string; url: string }[];
         messages: number;
+        latest: (Line & { doc: JSONContent | null }) | null;
         doc: Record<string, unknown>;
     }>(activityRoute([page.props.project!.ref_id, props.ticket.ref_id])).catch(
         () => null,
@@ -403,6 +411,7 @@ const readMore = async () => {
         lines.value = more.activity;
         requests.value = more.requests;
         messages.value = more.messages;
+        latest.value = more.latest;
         doc.value = more.doc;
         docs.value++;
     }
@@ -1147,6 +1156,17 @@ const hasCheck = computed(
                             {{ messages === 1 ? 'message' : 'messages' }}</span
                         >
                     </Button>
+                    <!-- Where it has got to, said in its discussion -->
+                    <UpdateCard
+                        v-if="latest"
+                        :who="latest.who ?? 'Someone'"
+                        :at="latest.at"
+                        :doc="latest.doc"
+                        :text="latest.text.replace(`${latest.who}: `, '')"
+                        compact
+                        class="-mt-2"
+                        data-test="ticket-latest"
+                    />
                 </aside>
             </div>
 
@@ -1163,6 +1183,9 @@ const hasCheck = computed(
                     @click="emit('discuss')"
                 >
                     <MessagesSquare /> Discuss
+                    <span v-if="messages" class="text-muted-foreground"
+                        >· {{ messages }}</span
+                    >
                 </Button>
                 <Button
                     v-if="hasCheck && canChange"

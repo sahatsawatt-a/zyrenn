@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools;
 
+use App\Models\Chat\ChatMessage;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
@@ -230,10 +231,45 @@ abstract class TicketTool extends UserTool
             'check' => $this->replay($ticket),
             'pictures' => array_column(array_filter($ticket->pictures ?? [], fn (array $one) => ($one['kind'] ?? 'image') !== 'video'), 'src'),
             'videos' => array_column(array_filter($ticket->pictures ?? [], fn (array $one) => ($one['kind'] ?? 'image') === 'video'), 'src'),
+            // What has been said about it along the way, newest last
+            'discussion' => $this->discussionOf($ticket),
             'filed_by' => $ticket->creator?->name,
             'created_at' => $ticket->created_at?->toIso8601String(),
             'closed_at' => $ticket->closed_at?->toIso8601String(),
             'url' => route('projects.tickets.index', [$ticket->project, 'ticket' => $ticket->number]),
+        ];
+    }
+
+    /** How many of a discussion's latest messages a tool shows. */
+    private const LATEST = 5;
+
+    /**
+     * The ticket's discussion: how much has been said, the latest of it, and
+     * where to read it all. Null while nobody has started one.
+     *
+     * @return array{messages: int, latest: array<int, array{who: string, at: string|null, words: string, pictures: int}>, url: string}|null
+     */
+    protected function discussionOf(Ticket $ticket): ?array
+    {
+        $room = $ticket->room;
+
+        if (! $room) {
+            return null;
+        }
+
+        $latest = $room->messages()->with('author:id,name')->reorder()->latest('id')->limit(self::LATEST)->get()->reverse();
+
+        return [
+            'messages' => $room->messages()->count(),
+            'latest' => $latest->map(fn (ChatMessage $message) => [
+                'who' => $message->role === ChatMessage::USER
+                    ? ($message->author->name ?? 'Deleted user')
+                    : (string) ($message->meta['name'] ?? ($message->role === ChatMessage::ASSISTANT ? 'Agent' : 'Workflow')),
+                'at' => $message->created_at?->toIso8601String(),
+                'words' => mb_strimwidth($message->content, 0, 2000, '…'),
+                'pictures' => isset($message->meta['file']) ? 1 : 0,
+            ])->values()->all(),
+            'url' => route('chats.show', $room),
         ];
     }
 }

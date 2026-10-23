@@ -115,6 +115,8 @@ class TicketController extends Controller
                 'url' => route('projects.product.index', $project),
             ])->values(),
             'messages' => $ticket->room?->messages()->count() ?? 0,
+            // The latest update, for beside Discuss
+            'latest' => Activity::latestSaid($ticket),
             // What it says, drawn as a note draws Markdown -- pictures from
             // elsewhere left out, as a chat's answers leave them
             'doc' => ChatMarkdown::toDoc($ticket->body ?? ''),
