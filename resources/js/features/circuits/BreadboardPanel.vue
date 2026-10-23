@@ -214,11 +214,25 @@ const upload = async (uno: Item | null = editing.value) => {
 
             const drives: PinDrives = new Map();
             const pulses = new Map<string, number>();
+            // A pin's duty is measured over its last 60 ms: one just stopped
+            // reads partway down until that has passed, with no change on
+            // any pin to read it again then -- so it is read again
+            let settling = false;
 
             PIN_NAMES.forEach((pin, at) => {
                 // An output as it is on average: its timer's PWM, or how long
                 // it was high of late -- a pin switched in software too
                 const pwm = pins.pwm[at] ?? pins.duty?.[at] ?? null;
+
+                if (
+                    pins.output[at] &&
+                    pins.pwm[at] === null &&
+                    pwm !== null &&
+                    pwm > 0.01 &&
+                    pwm < 0.99
+                ) {
+                    settling = true;
+                }
 
                 drives.set(
                     `${name}.${pin}`,
@@ -245,6 +259,10 @@ const upload = async (uno: Item | null = editing.value) => {
             if (now !== last) {
                 last = now;
                 emit('drives', drives, pulses);
+            }
+
+            if (settling) {
+                follow();
             }
         };
 
