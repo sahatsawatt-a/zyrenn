@@ -72,6 +72,8 @@ export type SymbolDef = {
     // a picture of it from its value, filling its box, in place of `path`
     real?: boolean;
     art?: (value: string) => string;
+    // Its colour at a glance: what it is filled with in a list's small picture
+    tint?: string;
     // Pins joined inside it: a breadboard's strips, a board's grounds
     buses?: string[][];
     // What a new one says it is: 220 on a resistor, red on an LED

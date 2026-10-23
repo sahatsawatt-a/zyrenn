@@ -8,6 +8,7 @@ use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Support\Board\BoardItems;
 use App\Support\Board\BoardParts;
+use App\Support\Board\Symbols;
 use App\Support\Table\TableStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -256,6 +257,8 @@ final class Previews
         $at = fn (float $value, float $from, float $span) => round(($value - $from) / $span, 4);
         $boxes = [];
         $centres = [];
+        $place = fn (array $point) => [$at($point['x'], $left, $width), $at($point['y'], $top, $height)];
+        $pins = [];
 
         foreach ($shown as $item) {
             $box = [
@@ -263,12 +266,14 @@ final class Previews
                 'y' => $at((float) $item['y'], $top, $height),
                 'w' => round((float) $item['width'] / $width, 4),
                 'h' => round((float) $item['height'] / $height, 4),
-                'fill' => self::colour($item['fill'] ?? null),
+                // A breadboard part in the colour it is, not the symbol's none
+                'fill' => self::colour(Symbols::find((string) ($item['symbol'] ?? ''))['tint'] ?? $item['fill'] ?? null),
                 'stroke' => self::colour($item['stroke'] ?? null),
                 'kind' => (string) ($item['kind'] ?? 'rect'),
             ];
             $boxes[] = $box;
             $centres[$item['id']] = [$box['x'] + $box['w'] / 2, $box['y'] + $box['h'] / 2];
+            $pins[$item['id']] = array_map($place, Symbols::pins($item));
         }
 
         // A line for each connector whose ends are both drawn
@@ -279,8 +284,13 @@ final class Previews
                 continue;
             }
 
-            $from = $centres[(string) ($item['from']['item'] ?? '')] ?? null;
-            $to = $centres[(string) ($item['to']['item'] ?? '')] ?? null;
+            // From the pin an end names, as a wire on a breadboard is, or
+            // else the middle of what it joins
+            $end = fn (mixed $end) => is_array($end)
+                ? ($pins[(string) ($end['item'] ?? '')][(string) ($end['pin'] ?? '')] ?? $centres[(string) ($end['item'] ?? '')] ?? null)
+                : null;
+            $from = $end($item['from'] ?? null);
+            $to = $end($item['to'] ?? null);
 
             if ($from && $to) {
                 $lines[] = [round($from[0], 4), round($from[1], 4), round($to[0], 4), round($to[1], 4)];

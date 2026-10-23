@@ -2584,7 +2584,8 @@
                 "bp28",
                 "bp29"
             ]
-        ]
+        ],
+        "tint": "#f1ece1"
     },
     {
         "group": "Breadboard",
@@ -8001,7 +8002,8 @@
                 "bp62",
                 "bp63"
             ]
-        ]
+        ],
+        "tint": "#f1ece1"
     },
     {
         "group": "Breadboard",
@@ -8248,7 +8250,8 @@
             ["SDA", "A4"],
             ["SCL", "A5"]
         ],
-        "sim": "arduino"
+        "sim": "arduino",
+        "tint": "#00878f"
     },
     {
         "group": "Breadboard",
@@ -8282,7 +8285,8 @@
                 "aliases": ["2", "p"]
             }
         ],
-        "sim": "battery"
+        "sim": "battery",
+        "tint": "#27272a"
     },
     {
         "group": "Breadboard",
@@ -8316,7 +8320,8 @@
                 "aliases": ["2", "p"]
             }
         ],
-        "sim": "battery"
+        "sim": "battery",
+        "tint": "#27272a"
     },
     {
         "group": "Breadboard",
@@ -8350,7 +8355,8 @@
                 "aliases": ["2", "p"]
             }
         ],
-        "sim": "battery"
+        "sim": "battery",
+        "tint": "#27272a"
     },
     {
         "group": "Breadboard",
@@ -8381,7 +8387,8 @@
                 "side": "right"
             }
         ],
-        "sim": "resistor"
+        "sim": "resistor",
+        "tint": "#e8d3a8"
     },
     {
         "group": "Breadboard",
@@ -8413,7 +8420,8 @@
                 "aliases": ["2", "cathode", "-"]
             }
         ],
-        "sim": "led"
+        "sim": "led",
+        "tint": "#ef4444"
     },
     {
         "group": "Breadboard",
@@ -8444,7 +8452,8 @@
                 "side": "bottom"
             }
         ],
-        "sim": "motor"
+        "sim": "motor",
+        "tint": "#a1a1aa"
     },
     {
         "group": "Breadboard",
@@ -8489,7 +8498,8 @@
             ["1", "1b"],
             ["2", "2b"]
         ],
-        "sim": "button"
+        "sim": "button",
+        "tint": "#3f3f46"
     },
     {
         "group": "Breadboard",
@@ -8524,7 +8534,8 @@
                 "side": "bottom"
             }
         ],
-        "sim": "switch"
+        "sim": "switch",
+        "tint": "#d4d4d8"
     },
     {
         "group": "Breadboard",
@@ -8562,7 +8573,8 @@
                 "side": "bottom"
             }
         ],
-        "sim": "pot"
+        "sim": "pot",
+        "tint": "#2563eb"
     },
     {
         "group": "Breadboard",
@@ -8629,7 +8641,8 @@
                 "side": "bottom"
             }
         ],
-        "sim": "driver"
+        "sim": "driver",
+        "tint": "#dc2626"
     },
     {
         "group": "Breadboard",
@@ -8666,7 +8679,8 @@
                 "aliases": ["PWM", "S"]
             }
         ],
-        "sim": "servo"
+        "sim": "servo",
+        "tint": "#2563eb"
     },
     {
         "group": "Breadboard",
@@ -8704,7 +8718,8 @@
                 "aliases": ["-"]
             }
         ],
-        "sim": "pir"
+        "sim": "pir",
+        "tint": "#15803d"
     },
     {
         "group": "Breadboard",
@@ -8733,7 +8748,8 @@
                 "side": "right"
             }
         ],
-        "sim": "ldr"
+        "sim": "ldr",
+        "tint": "#e8d3a8"
     },
     {
         "group": "Breadboard",
@@ -8772,7 +8788,8 @@
                 "aliases": ["2", "collector"]
             }
         ],
-        "sim": "npn"
+        "sim": "npn",
+        "tint": "#27272a"
     },
     {
         "group": "Breadboard",
@@ -8811,7 +8828,8 @@
                 "aliases": ["3", "emitter"]
             }
         ],
-        "sim": "npn"
+        "sim": "npn",
+        "tint": "#27272a"
     },
     {
         "group": "Breadboard",
@@ -8843,6 +8861,7 @@
                 "aliases": ["2", "cathode", "-"]
             }
         ],
-        "sim": "diode"
+        "sim": "diode",
+        "tint": "#27272a"
     }
 ]

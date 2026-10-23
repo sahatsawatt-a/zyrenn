@@ -955,6 +955,30 @@ const diode = part({
         ),
 });
 
+// Each part's colour at a glance, for the small picture of a circuit in a
+// list (App\Support\Dashboard\Previews): the colour most of it is
+const TINTS: Record<string, string> = {
+    bb_half: '#f1ece1',
+    bb_full: '#f1ece1',
+    bb_uno: '#00878f',
+    bb_battery_2aa: '#27272a',
+    bb_battery_4aa: '#27272a',
+    bb_battery_9v: '#27272a',
+    bb_resistor: '#e8d3a8',
+    bb_led: '#ef4444',
+    bb_motor: '#a1a1aa',
+    bb_button: '#3f3f46',
+    bb_switch: '#d4d4d8',
+    bb_pot: '#2563eb',
+    bb_l298n: '#dc2626',
+    bb_servo: '#2563eb',
+    bb_pir: '#15803d',
+    bb_ldr: '#e8d3a8',
+    bb_npn: '#27272a',
+    bb_tip120: '#27272a',
+    bb_diode: '#27272a',
+};
+
 export const BREADBOARD_PARTS: SymbolDef[] = [
     breadboard('bb_half', 'Breadboard (half)', 30),
     breadboard('bb_full', 'Breadboard (full)', 63),
@@ -975,4 +999,4 @@ export const BREADBOARD_PARTS: SymbolDef[] = [
     npn,
     tip120,
     diode,
-];
+].map((each) => ({ ...each, tint: TINTS[each.id] }));

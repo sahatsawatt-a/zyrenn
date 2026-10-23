@@ -120,6 +120,21 @@ class DashboardPreviewsTest extends TestCase
         $this->assertSame([], Previews::drawing([['kind' => 'not-an-item']])['boxes']);
     }
 
+    public function test_a_circuit_is_drawn_in_its_parts_colours_with_wires_from_the_holes_they_are_in(): void
+    {
+        $drawing = Previews::drawing([
+            self::item('bb', 'symbol', 0, 0, 660, 400, ['symbol' => 'bb_half', 'fill' => 'transparent']),
+            ['id' => 'w1', 'kind' => 'arrow', 'from' => ['item' => 'bb', 'pin' => 'a1'], 'to' => ['item' => 'bb', 'pin' => 'j30']],
+        ]);
+
+        [$board] = $drawing['boxes'];
+        $this->assertSame('#f1ece1', $board['fill']);
+
+        // Across the board from a1 to j30, not a dot at its middle
+        $at = fn (float $x, float $y) => [round($board['x'] + $x / 660 * $board['w'], 4), round($board['y'] + $y / 400 * $board['h'], 4)];
+        $this->assertEqualsWithDelta([...$at(40, 100), ...$at(620, 300)], $drawing['lines'][0], 0.001);
+    }
+
     public function test_a_table_shows_its_first_columns_and_how_many_rows_it_has(): void
     {
         $table = Table::factory()->create();
