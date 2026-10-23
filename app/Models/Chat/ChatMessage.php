@@ -157,9 +157,10 @@ class ChatMessage extends Model
      * What the page shows of it: an agent's words come as the note editor's
      * document too, so they are drawn the way a note is.
      *
+     * @param  string|null  $roomKind  the kind of room it is in, when the caller has it at hand
      * @return array<string, mixed>
      */
-    public function toChat(): array
+    public function toChat(?string $roomKind = null): array
     {
         return [
             'id' => $this->id,
@@ -191,9 +192,37 @@ class ChatMessage extends Model
             'internal' => $this->isInternal(),
             // What an agent answered from, when one did: null for a message that is not an agent's answer
             'sources' => is_array($this->meta['sources'] ?? null) ? $this->meta['sources'] : null,
-            'doc' => $this->role === self::ASSISTANT ? ChatMarkdown::toDoc($this->content) : null,
+            // An agent's answer, or a comment written as Markdown (comment-on-ticket):
+            // drawn as a note is
+            'doc' => $this->role === self::ASSISTANT || ($this->meta['markdown'] ?? false) && $this->content !== ''
+                ? ChatMarkdown::toDoc($this->content)
+                : null,
+            // What a person typed as Markdown, in one of the app's own rooms
+            'rich' => $this->richDoc($roomKind),
             'error' => $this->meta['error'] ?? null,
             'created_at' => $this->created_at,
         ];
+    }
+
+    /**
+     * Words a person typed in one of the app's own rooms -- their own, a
+     * direct message, a group, a ticket's discussion -- written as Markdown:
+     * as the note editor's document, drawn light in the bubble. Never in a
+     * customer's chat, where what is sent goes out as plain words; never for
+     * plain words, which stay as they are.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function richDoc(?string $roomKind): ?array
+    {
+        if ($this->role !== self::USER || ($this->meta['markdown'] ?? false) || ! ChatMarkdown::looksLike((string) $this->content)) {
+            return null;
+        }
+
+        $kind = $roomKind ?? $this->room?->kind;
+
+        return in_array($kind, [ChatRoom::PERSONAL, ChatRoom::DIRECT, ChatRoom::GROUP], true)
+            ? ChatMarkdown::toDoc((string) $this->content)
+            : null;
     }
 }

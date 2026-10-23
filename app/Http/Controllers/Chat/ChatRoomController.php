@@ -458,7 +458,7 @@ class ChatRoomController extends Controller
                 'messages' => $room->messages()->count(),
                 'created_at' => $room->created_at,
             ],
-            'messages' => $shown->map(fn (ChatMessage $message) => $message->toChat()),
+            'messages' => $shown->map(fn (ChatMessage $message) => $message->toChat($room->kind)),
             'hasEarlier' => $latest->count() > self::PAGE,
             'people' => $own ? [] : $room->people()->map(fn (User $person) => $person->only(['id', 'name']))->values(),
             'connections' => $own && $agents ? $user->connections()->ai()->orderBy('name')->get()
@@ -487,7 +487,7 @@ class ChatRoomController extends Controller
             ->get();
 
         return response()->json([
-            'messages' => $page->take(self::PAGE)->reverse()->values()->map(fn (ChatMessage $message) => $message->toChat()),
+            'messages' => $page->take(self::PAGE)->reverse()->values()->map(fn (ChatMessage $message) => $message->toChat($room->kind)),
             'hasEarlier' => $page->count() > self::PAGE,
         ]);
     }

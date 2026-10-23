@@ -133,7 +133,7 @@ function onKey(event: KeyboardEvent) {
         <button
             v-if="!atLatest"
             type="button"
-            class="bg-background hover:bg-accent absolute -top-10 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs shadow-md"
+            class="bg-background hover:bg-accent absolute -top-12 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs shadow-md"
             data-chat-latest
             @click="emit('latest')"
         >
@@ -262,8 +262,10 @@ function onKey(event: KeyboardEvent) {
             class="text-muted-foreground mt-1.5 hidden px-2 text-[11px] sm:block"
         >
             Enter sends · Shift+Enter starts a new line<template
-                v-if="attachable"
+                v-if="room.kind !== 'customer'"
             >
+                · Markdown works</template
+            ><template v-if="attachable">
                 · a file can be pasted or dropped here</template
             >
         </p>

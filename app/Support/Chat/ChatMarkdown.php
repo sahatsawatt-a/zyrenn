@@ -19,6 +19,19 @@ use App\Support\Note\YouTube;
 class ChatMarkdown
 {
     /**
+     * Whether words someone typed are written as Markdown at all -- bold,
+     * italic, struck out, code, a link, a heading, a list, a quote, a rule --
+     * so a message of plain words stays plain, and costs nothing to show.
+     */
+    public static function looksLike(string $words): bool
+    {
+        return (bool) preg_match(
+            '/\*\*\S|__\S|~~\S|`|\[[^\]\n]+\]\([^)\s]+\)|(?<![\w*])\*[^*\s][^*\n]*\*(?![\w*])|(?<![\w_])_[^_\s][^_\n]*_(?![\w_])|^\s{0,3}(#{1,6}\s|[-*+]\s|\d{1,3}[.)]\s|>\s?|(-\s?){3,}$|(\*\s?){3,}$)/mu',
+            $words,
+        );
+    }
+
+    /**
      * @return array{type: string, content: array<int, array<string, mixed>>}
      */
     public static function toDoc(string $markdown): array

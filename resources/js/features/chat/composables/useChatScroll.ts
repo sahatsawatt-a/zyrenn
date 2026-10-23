@@ -23,10 +23,16 @@ export function useChatScroll({
     // Something came while scrolled back
     const fresh = ref(false);
 
+    // How tall what it holds was when last looked at: a scroll that comes of
+    // that changing -- a message drawing itself, a picture finding its size --
+    // is not someone scrolling either
+    let height = 0;
+
     const toBottom = () =>
         nextTick(() => {
             if (scroller.value) {
                 scroller.value.scrollTop = scroller.value.scrollHeight;
+                height = scroller.value.scrollHeight;
             }
 
             // Taken there on purpose: there, whatever a scroll says a moment later
@@ -46,6 +52,13 @@ export function useChatScroll({
             here.clientWidth === box.width &&
             here.clientHeight === box.height
         ) {
+            if (here.scrollHeight !== height) {
+                height = here.scrollHeight;
+                settle();
+
+                return;
+            }
+
             atLatest.value =
                 here.scrollHeight - here.scrollTop - here.clientHeight < 120;
 

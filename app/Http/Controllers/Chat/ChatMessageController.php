@@ -86,7 +86,7 @@ class ChatMessageController extends Controller
                 flush();
             };
 
-            $send('user', ['message' => $said->toChat(), 'title' => $room->titleFor($said->author), 'status' => $room->status]);
+            $send('user', ['message' => $said->toChat($room->kind), 'title' => $room->titleFor($said->author), 'status' => $room->status]);
 
             if (! $room->hasAgent()) {
                 $send('done', ['message' => null]);

@@ -7,12 +7,15 @@ import type { Message, Room } from '../types';
 import AnswerSources from './AnswerSources.vue';
 import MessageBody from './MessageBody.vue';
 import MessageFace from './MessageFace.vue';
+import MessageFile from './MessageFile.vue';
+import UpdateCard from './UpdateCard.vue';
 import Tip from '@/components/common/Tip.vue';
 
 // One message in the conversation, where it stands in its speaker's turn:
 // one's own on the right; someone else's -- a person here, someone outside
 // whose words a workflow carried in, or a workflow speaking for itself --
-// on the left by their face; an agent's answer across the whole width.
+// on the left by their face; an agent's answer across the whole width, and
+// so an update on a ticket (written as Markdown, comment-on-ticket), as a card.
 
 defineProps<
     Omit<Entry, 'day'> & {
@@ -36,7 +39,21 @@ const emit = defineEmits<{
 
 <template>
     <div
-        v-if="mine"
+        v-if="message.role === 'user' && message.doc"
+        class="flex flex-col gap-2"
+        :class="first ? 'mt-3' : 'mt-2'"
+        data-chat-update
+    >
+        <UpdateCard
+            :who="message.author?.name ?? 'Someone'"
+            :at="message.created_at"
+            :doc="message.doc"
+        />
+        <MessageFile v-if="message.file" :file="message.file" />
+    </div>
+
+    <div
+        v-else-if="mine"
         class="flex flex-col items-end"
         :class="first ? 'mt-3' : 'mt-0.5'"
         data-chat-user

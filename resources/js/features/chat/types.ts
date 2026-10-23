@@ -19,6 +19,9 @@ export type Message = {
     created_at: string | null;
     // An agent's words as the note editor's document, so they are drawn as a note is
     doc: JSONContent | null;
+    // What a person typed as Markdown, in one of the app's own rooms: drawn
+    // light in the bubble (DocView); null for plain words, and in a customer's chat
+    rich?: JSONContent | null;
     // Why an answer stopped short, when it did
     error: string | null;
     // Who said it, when a person did; id is null for someone since gone

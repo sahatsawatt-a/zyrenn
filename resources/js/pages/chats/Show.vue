@@ -255,8 +255,12 @@ function remove() {
         <div class="flex min-h-0 flex-1">
             <div
                 ref="scroller"
-                class="min-h-0 flex-1 overflow-y-auto px-4 pb-4"
-                :class="{ 'hidden lg:block': customerChat && noting }"
+                class="min-h-0 flex-1 overflow-y-auto px-4"
+                :class="[
+                    { 'hidden lg:block': customerChat && noting },
+                    // Room under the last message for the way down to the latest
+                    atLatest ? 'pb-4' : 'pb-16',
+                ]"
                 data-chat-messages
                 @scroll.passive="onScroll"
                 @load.capture="settle"
