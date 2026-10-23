@@ -614,6 +614,41 @@ const button = part({
         ),
 });
 
+/**
+ * A slide switch: three legs on the pitch, the middle one joined to the one
+ * on the left or, slid over, the one on the right. It stays where it is put:
+ * a click slides it (the item's `on`), and the board draws its knob there.
+ */
+const slideSwitch = part({
+    id: 'bb_switch',
+    label: 'Slide switch',
+    prefix: 'SW',
+    aliases: ['slide switch', 'spdt', 'toggle switch'],
+    hint: 'Slide switch',
+    width: 40,
+    height: 40,
+    labels: 'top',
+    pins: [
+        pin('1', 0, 40, 'bottom'),
+        pin('c', 20, 40, 'bottom'),
+        pin('2', 40, 40, 'bottom'),
+    ],
+    sim: 'switch',
+    art: () =>
+        svg(
+            40,
+            40,
+            [
+                ...[0, 20, 40].map(
+                    (x) =>
+                        `<rect x="${x - 1.5}" y="26" width="3" height="14" fill="#a1a1aa"/>`,
+                ),
+                `<rect x="0" y="4" width="40" height="24" rx="3" fill="#1e3a8a" stroke="#172554" stroke-width="1.5"/>`,
+                `<rect x="5" y="11" width="30" height="10" rx="2" fill="#0f172a"/>`,
+            ].join(''),
+        ),
+});
+
 /** A potentiometer: its knob, and its three legs, the wiper in the middle. */
 const potentiometer = part({
     id: 'bb_pot',
@@ -753,6 +788,7 @@ export const BREADBOARD_PARTS: SymbolDef[] = [
     led,
     motor,
     button,
+    slideSwitch,
     potentiometer,
     npn,
     tip120,

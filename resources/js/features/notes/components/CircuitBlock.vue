@@ -32,6 +32,7 @@
 </template>
 
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { nodeViewProps } from '@tiptap/vue-3';
 import { computed, ref } from 'vue';
 import {
@@ -85,13 +86,17 @@ const showing = computed(() => chosen.value ?? asked.value.shown);
 // Counted up for the drawing to be made again
 const turn = ref(0);
 
-// The circuit built on a breadboard, as a new circuit to wire and run
+// The circuit built on a breadboard, as a new circuit to wire and run --
+// called after the note it was in
+const page = usePage<{ note?: { title?: string } }>();
 const building = ref(false);
 const toBreadboard = () => {
+    const note = page.props.note?.title?.trim();
+
     building.value = true;
     buildCircuit(
         textOnBreadboard(props.node.textContent),
-        'Circuit from a note',
+        note ? `${note} on a breadboard` : 'Circuit from a note',
         () => (building.value = false),
     );
 };

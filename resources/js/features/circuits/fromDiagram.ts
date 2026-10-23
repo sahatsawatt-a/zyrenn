@@ -22,6 +22,9 @@ import type { SymbolDef } from '@/features/boards/circuit/symbols';
 export type DiagramPart = { name: string; symbol: SymbolDef; value: string };
 
 export type DiagramNet = {
+    // As written, "5V" or "VCC": a supply's name says which of an Uno's
+    // supplies it is
+    name?: string;
     kind: 'ground' | 'power' | 'wire';
     pins: { part: string; pin: string }[];
 };
@@ -30,6 +33,8 @@ export type Built = {
     items: Item[];
     // The parts with nothing to stand for them on a breadboard, by name
     left: string[];
+    // Supplies drawn as a symbol with nothing to give them, by name
+    unpowered?: string[];
 };
 
 type As = { symbol: string; pins: Record<string, string> };
@@ -65,8 +70,10 @@ const breadboardPart = (part: DiagramPart): As | null => {
         case 'potentiometer':
             return { symbol: 'bb_pot', pins: same('1', 'w', '2') };
         case 'button':
-        case 'switch':
             return { symbol: 'bb_button', pins: same('1', '2') };
+        // On when slid over: its middle leg and the right one
+        case 'switch':
+            return { symbol: 'bb_switch', pins: { '1': 'c', '2': '2' } };
         case 'motor':
             return { symbol: 'bb_motor', pins: same('1', '2') };
         case 'npn':
@@ -145,6 +152,7 @@ const lay = (
 ): Built | null => {
     const placed = new Map<string, Placed>();
     const left: string[] = [];
+    const unpowered: string[] = [];
     const netOf = new Map<string, number>();
 
     nets.forEach((net, at) =>
@@ -263,12 +271,9 @@ const lay = (
     for (const each of order) {
         const symbol = symbolOf(each.as.symbol)!;
         const wanted = Object.values(each.as.pins);
-        // Its legs: those of the diagram's pins, and those joined to them inside it
-        const pins = symbol.pins.filter(
-            (pin) =>
-                wanted.includes(pin.name) ||
-                symbol.buses?.some((bus) => bus.includes(pin.name)),
-        );
+        // All its legs, those the diagram doesn't use too: each stands in a
+        // hole of its own
+        const pins = symbol.pins;
         const anchor = symbol.pins.find((pin) => pin.name === wanted[0])!;
         /** The diagram's net a leg is on: its own pin's, or the one it is joined to inside. */
         const netOfLeg = (leg: string) => {
@@ -570,6 +575,28 @@ const lay = (
         const outside = ends.filter(({ each }) => offBoard.includes(each));
         const rail = railOf.get(at);
 
+        // A supply drawn as a symbol -- "5V", "VCC" -- with nothing on it to
+        // give it: an Uno's own 5V (or 3V3) does, when there is an Uno; else
+        // it is said, rather than leaving a rail with nothing on it
+        if (
+            kinds[at] === 'power' &&
+            !ends.some(
+                ({ each, pin }) =>
+                    (each.as.symbol.startsWith('bb_battery') && pin === '+') ||
+                    (each.as.symbol === 'bb_uno' &&
+                        ['5V', '3V3', 'VIN'].includes(pin)),
+            )
+        ) {
+            if (uno) {
+                outside.push({
+                    each: uno,
+                    pin: /3v3|3\.3/i.test(net.name ?? '') ? '3V3' : '5V',
+                });
+            } else {
+                unpowered.push(net.name ?? 'the + rail');
+            }
+        }
+
         if (inStrips.length + outside.length + (rail ? 1 : 0) < 2) {
             continue;
         }
@@ -669,6 +696,7 @@ const lay = (
     return {
         items: [benchAround(drawn), ...drawn, ...jumpers],
         left,
+        unpowered,
     };
 };
 

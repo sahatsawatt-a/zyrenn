@@ -370,6 +370,19 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         [on('1'), on('2')],
                     );
                     break;
+                // Its middle leg to the left one, or slid over, the right
+                case 'switch':
+                    add(`${name}_left`, 'switch', item.on ? 'open' : 'closed', [
+                        on('c'),
+                        on('1'),
+                    ]);
+                    add(
+                        `${name}_right`,
+                        'switch',
+                        item.on ? 'closed' : 'open',
+                        [on('c'), on('2')],
+                    );
+                    break;
                 case 'pot': {
                     const ohms = ohmsOf(value) ?? 10000;
                     const turned = Math.min(
@@ -729,6 +742,76 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                     voltage: got?.voltage ?? 0,
                     current: got?.current ?? 0,
                 });
+        }
+    }
+
+    // A part with one leg joined and another joined to nothing: on a
+    // breadboard, a leg one row off -- the commonest slip of all. Said on that
+    // leg; a part not wired in at all is still being placed, and isn't
+    const netWith = (part: string, pin: string) =>
+        reading.nets.find((net) =>
+            net.pins.some((each) => each.part === part && each.pin === pin),
+        );
+    const alone = (part: string, pin: string) =>
+        (netWith(part, pin)?.pins ?? []).every((each) => each.part === part);
+
+    for (const row of reading.parts) {
+        const symbol = row.symbol;
+
+        // An Uno, a switch's other side and a pot used as a rheostat have
+        // legs that are rightly left alone
+        if (
+            !symbol.real ||
+            !symbol.sim ||
+            ['arduino', 'switch', 'pot'].includes(symbol.sim)
+        ) {
+            continue;
+        }
+
+        // Its legs, those joined inside it (a button's two sides) as one
+        const legs = symbol.pins.flatMap((pin) => {
+            const bus = symbol.buses?.find((each) => each.includes(pin.name));
+
+            return !bus ? [[pin.name]] : bus[0] === pin.name ? [bus] : [];
+        });
+        const loose = legs.filter((leg) =>
+            leg.every((pin) => alone(row.name, pin)),
+        );
+
+        if (!loose.length || loose.length === legs.length) {
+            continue;
+        }
+
+        for (const [leg] of loose) {
+            troubled(row.item.id, {
+                level: 'caution',
+                pin: leg,
+                tag: 'Joined to nothing',
+            });
+            warnings.push(
+                `${row.name}'s leg ${leg} is joined to nothing, so nothing flows through ${row.name}. Put it in a row with what it should meet, or wire that row in.`,
+            );
+        }
+    }
+
+    // A battery with something wired to it and nothing flowing: the loop
+    // from its + round to its − isn't closed. Not where something is meant
+    // to stop it -- a button let go, a transistor off, an Uno's pin
+    const switched = reading.parts.some((row) =>
+        ['button', 'npn', 'arduino'].includes(row.symbol.sim ?? ''),
+    );
+
+    for (const row of switched ? [] : reading.parts) {
+        if (
+            row.symbol.sim === 'battery' &&
+            (parts.get(row.item.id)?.current ?? 0) < 1e-6 &&
+            !alone(row.name, '+') &&
+            !warnings.some((text) => text.includes('is joined to nothing'))
+        ) {
+            troubled(row.item.id, { level: 'caution', tag: 'Nothing flows' });
+            warnings.push(
+                `Nothing flows from ${row.name}: the loop from its + round to its − isn't closed. Follow it round, part to part -- a leg one row off breaks it.`,
+            );
         }
     }
 

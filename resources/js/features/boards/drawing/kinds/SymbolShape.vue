@@ -229,6 +229,21 @@ const drawWords =
             }"
         />
     </template>
+    <!-- A slide switch: its knob, left or slid over to the right -->
+    <Rect
+        v-if="symbolOf(item.symbol)?.sim === 'switch'"
+        :config="{
+            x: ((item.on ? 21 : 7) * item.width) / 40,
+            y: (8 * item.height) / 40,
+            width: (12 * item.width) / 40,
+            height: (16 * item.height) / 40,
+            cornerRadius: 2,
+            fill: '#e2e8f0',
+            stroke: '#475569',
+            strokeWidth: 1,
+            listening: false,
+        }"
+    />
     <!-- A transistor, run: a dot that says it is letting current through -->
     <Circle
         v-if="reading?.state === 'on' || reading?.state === 'part way'"

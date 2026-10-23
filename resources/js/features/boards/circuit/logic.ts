@@ -81,7 +81,12 @@ const GATES: Record<string, (inputs: Level[]) => Level> = {
 export const isOperable = (item: Pick<Item, 'symbol'>): boolean => {
     const logic = symbolOf(item.symbol)?.logic;
 
-    return logic === 'input' || logic === 'clock';
+    return (
+        logic === 'input' ||
+        logic === 'clock' ||
+        // and a slide switch on a breadboard, slid over
+        symbolOf(item.symbol)?.sim === 'switch'
+    );
 };
 
 /** A part that is on only while it is held down: a push-button. */

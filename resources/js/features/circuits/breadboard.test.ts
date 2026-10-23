@@ -381,4 +381,46 @@ describe('a breadboard, run', () => {
         expect(quarter.parts.get(motor.id)?.speed).toBeCloseTo(full / 4, 1);
         expect(most.parts.get(motor.id)?.speed).toBeCloseTo((full * 3) / 4, 1);
     });
+
+    it('says of a leg one row off that it is joined to nothing', async () => {
+        const { runBench } = await import('./simulate');
+        const board = part('bb_half', 0, 0, 'Breadboard (half)');
+        // From a5 to a9, as before; but the LED's anode in column 12, not 9
+        const resistor = part('bb_resistor', 120, 80, 'R1\n220');
+        const led = part('bb_led', 240, 60, 'D1\nred');
+        const battery = part('bb_battery_2aa', -300, 0, 'BT1\n3V');
+        const items = [
+            board,
+            resistor,
+            led,
+            battery,
+            wire(battery, '+', board, 'e5'),
+            wire(battery, '-', board, 'e13'),
+        ];
+        const bench = runBench(items, still([]));
+
+        expect(bench.parts.get(led.id)?.trouble).toEqual([
+            { level: 'caution', pin: 'a', tag: 'Joined to nothing' },
+        ]);
+        expect(bench.warnings.join(' ')).toContain(
+            "D1's leg a is joined to nothing",
+        );
+        expect(bench.parts.get(led.id)?.glow ?? 0).toBe(0);
+
+        // Put right -- the LED in the resistor's column, its cathode's
+        // column wired back -- and nothing is said
+        const right = runBench(
+            [
+                board,
+                resistor,
+                { ...led, x: 180 },
+                battery,
+                wire(battery, '+', board, 'e5'),
+                wire(battery, '-', board, 'e10'),
+            ],
+            still([]),
+        );
+
+        expect(right.warnings.join(' ')).not.toContain('joined to nothing');
+    });
 });

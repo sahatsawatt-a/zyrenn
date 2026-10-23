@@ -83,6 +83,7 @@ export type SymbolDef = {
         | 'motor'
         | 'battery'
         | 'button'
+        | 'switch'
         | 'pot'
         | 'npn'
         | 'diode'

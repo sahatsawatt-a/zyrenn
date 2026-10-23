@@ -226,3 +226,57 @@ describe('a breadboard read back as a diagram', () => {
         },
     );
 });
+
+describe('a slide switch', () => {
+    const SWITCHED = `V1: battery 9V
+S1: switch
+R1: 470
+D1: led red
+V1.+ -- S1 -- R1 -- D1 -- V1.-`;
+
+    it('lights the LED only slid over, as the diagram is built on a breadboard', () => {
+        const { items } = built(SWITCHED);
+        const slider = items.find((item) => item.symbol === 'bb_switch')!;
+        const glow = (on: boolean) =>
+            runBench(
+                items.map((item) =>
+                    item.id === slider.id ? { ...item, on } : item,
+                ),
+                { pins: new Map(), pressed: new Set(), knobs: new Map() },
+            ).parts.get('d1')?.glow ?? 0;
+
+        expect(glow(false)).toBe(0);
+        expect(glow(true)).toBeGreaterThan(0.5);
+    });
+
+    it("comes back as the diagram's switch", () => {
+        const back = diagramText(built(SWITCHED).items);
+
+        expect(back).toMatch(/S1: switch/);
+        expect(parseCircuit(back).ok).toBe(true);
+    });
+});
+
+describe('a supply drawn as a symbol', () => {
+    it("is an Uno's 5V when there is an Uno, and said when there is nothing to give it", () => {
+        const withUno = built(`U1: arduino uno
+R1: 220
+D1: led red
+5V -- R1 -- D1 -- gnd
+U1.GND -- gnd`);
+        const bench = runBench(withUno.items, {
+            pins: new Map(),
+            pressed: new Set(),
+            knobs: new Map(),
+        });
+
+        expect(withUno.unpowered).toEqual([]);
+        expect(bench.parts.get('d1')?.glow ?? 0).toBeGreaterThan(0.5);
+
+        const alone = built(`R1: 220
+D1: led red
+5V -- R1 -- D1 -- gnd`);
+
+        expect(alone.unpowered).toEqual(['5V']);
+    });
+});

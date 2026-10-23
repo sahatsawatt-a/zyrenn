@@ -26,6 +26,13 @@ const symbolFor = (part: SymbolDef): Back | null => {
             return { symbol: 'potentiometer', pin: same };
         case 'bb_motor':
             return { symbol: 'motor', pin: same };
+        // Its middle leg and the right one, which it joins slid over; the
+        // left one is the way off
+        case 'bb_switch':
+            return {
+                symbol: 'switch',
+                pin: (pin) => (pin === 'c' ? '1' : pin === '2' ? '2' : null),
+            };
         case 'bb_npn':
         case 'bb_tip120':
             return { symbol: 'npn', pin: same };

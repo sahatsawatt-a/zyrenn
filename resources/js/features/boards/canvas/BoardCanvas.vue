@@ -21,6 +21,7 @@ import BreadboardPanel from '@/features/circuits/BreadboardPanel.vue';
 import { useBench } from '@/features/circuits/useBench';
 import { ZOOM } from '@/features/circuits/zoom';
 import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
+import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
@@ -224,8 +225,19 @@ const pointers = props.shared
     ? useBoardPointers(props.shared.provider, props.shared.me)
     : null;
 
+// In a circuit, run: where the pointer is, for the reading of the part it
+// is over (features/circuits)
+const pointerOnBoard = ref<{ x: number; y: number } | null>(null);
+
 const onCanvasPointer = (event: PointerEvent) => {
     const box = canvas.value?.getBoundingClientRect();
+
+    if (props.circuit && box && event.pointerType === 'mouse') {
+        pointerOnBoard.value = camera.toBoard({
+            x: event.clientX - box.left,
+            y: event.clientY - box.top,
+        });
+    }
 
     if (pointers && box) {
         pointers.point(
@@ -1051,7 +1063,10 @@ defineExpose({ board, camera });
             @dragover.prevent
             @drop="onDropFiles"
             @pointermove="onCanvasPointer"
-            @pointerleave="pointers?.point(null)"
+            @pointerleave="
+                pointers?.point(null);
+                pointerOnBoard = null;
+            "
             :data-camera="`${camera.position.value.x},${camera.position.value.y},${camera.scale.value}`"
             class="relative min-h-[420px] flex-1 overflow-hidden"
             :style="{ backgroundColor: theme.paper }"
@@ -1123,6 +1138,12 @@ defineExpose({ board, camera });
                         v-if="bench && !presenting"
                         :items="board.items.value"
                         :parts="bench.parts"
+                    />
+                    <PartReadingTip
+                        v-if="props.circuit && bench && !presenting"
+                        :items="board.items.value"
+                        :parts="bench.parts"
+                        :at="pointerOnBoard"
                     />
                     <BoardOverlay
                         :connectable="connectable"

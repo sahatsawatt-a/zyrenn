@@ -38,6 +38,12 @@ export const buildCircuit = (
         );
     }
 
+    if (built.unpowered?.length) {
+        toast.warning(
+            `Nothing gives ${built.unpowered.join(' or ')}: put a battery's + on the + rail, or wire an Uno's 5V to it.`,
+        );
+    }
+
     router.post(
         owned(store, projectStore).url(),
         { title, items: built.items },
