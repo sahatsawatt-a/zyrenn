@@ -17,6 +17,9 @@ await runBoard(
     '/boards',
     async (b) => {
         const { page, check, soon, at, ready } = b;
+        // Once the board counts what has been drawn on it
+        const drawn = (count) =>
+            until(async () => (await b.itemCount()) >= count);
 
         // --- a board worth showing: two frames with something on each
         await page
@@ -34,13 +37,13 @@ await runBoard(
         await page.mouse.down();
         await page.mouse.move(at(0.45, 0.6).x, at(0.45, 0.6).y, { steps: 8 });
         await page.mouse.up();
-        await page.waitForTimeout(400);
+        await drawn(1);
         await page.locator('[data-test="tool-sticky"]').click();
         await page.mouse.move(at(0.18, 0.28).x, at(0.18, 0.28).y);
         await page.mouse.down();
         await page.mouse.move(at(0.3, 0.45).x, at(0.3, 0.45).y, { steps: 6 });
         await page.mouse.up();
-        await page.waitForTimeout(400);
+        await drawn(2);
 
         if (await page.locator('[data-test="text-editor"]').count()) {
             await page.keyboard.press('Control+a');
@@ -55,7 +58,7 @@ await runBoard(
         await page.mouse.down();
         await page.mouse.move(at(0.42, 0.42).x, at(0.42, 0.42).y, { steps: 6 });
         await page.mouse.up();
-        await page.waitForTimeout(400);
+        await drawn(3);
         await page.keyboard.press('Escape');
 
         await page.locator('[data-test="tool-arrow"]').click();
