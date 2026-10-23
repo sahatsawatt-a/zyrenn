@@ -1,7 +1,8 @@
 import { owned } from './projects';
 import { xsrfToken } from './utils';
 import { pick } from '@/routes/drive';
-import { original, store } from '@/routes/drive/files';
+import { link, original, store } from '@/routes/drive/files';
+import * as transcriptRoutes from '@/routes/drive/files/transcript';
 import { store as photoEditStore } from '@/routes/drive/photo-edits';
 import { pick as projectPick } from '@/routes/projects/drive';
 import { store as projectStore } from '@/routes/projects/drive/files';
@@ -12,7 +13,15 @@ import type { PhotoEdit } from './photo';
 export type DriveFile = {
     ref_id: string;
     name: string;
-    kind: 'image' | 'pdf' | 'audio' | 'video' | 'doc' | 'archive' | 'other';
+    kind:
+        | 'image'
+        | 'pdf'
+        | 'audio'
+        | 'video'
+        | 'doc'
+        | 'model'
+        | 'archive'
+        | 'other';
     mime: string | null;
     size: number;
     is_image: boolean;
@@ -23,6 +32,26 @@ export type DriveFile = {
     // from in the photo editor, and how many copies an original has
     edited_from?: { ref_id: string; name: string } | null;
     edits_count?: number;
+    // Only among a picture's look-alikes: how alike, 0 to 1, and whether it
+    // is almost the same picture (PictureLooks::SAME)
+    alike?: number;
+    same?: boolean;
+    // Only in the Drive's own listing: a recording's transcript, how far it has got
+    transcript?: { state: TranscriptState; progress: number } | null;
+};
+
+export type TranscriptState = 'waiting' | 'working' | 'done' | 'failed';
+
+// What a recording says (Transcript::card): while it works, how far it has
+// got and the words so far, each line "[HH:MM:SS] the words"
+export type Transcript = {
+    state: TranscriptState;
+    progress: number;
+    language: string | null;
+    duration_ms: number | null;
+    text: string | null;
+    error: string | null;
+    finished_at: string | null;
 };
 
 // Kept in sync with DriveFile::IMAGE_MIMES
@@ -50,6 +79,9 @@ export const isVideoFile = (file: File) => VIDEO_MIMES.includes(file.type);
 
 /** What can be shown in a note or on a board: a picture, or a video that plays there. */
 export type MediaKind = 'image' | 'video';
+
+/** What the media picker can pick: those, or a 3D model to turn (a note only). */
+export type PickKind = MediaKind | 'model';
 
 const jsonHeaders = () => ({
     Accept: 'application/json',
@@ -107,11 +139,25 @@ export function uploadToDrive(
 }
 
 /**
- * The Drive images (or videos) of wherever the page is, newest first,
+ * A link that opens a Drive file without signing in, for half an hour --
+ * for an app on this computer to fetch it, as a slicer does a design.
+ */
+export async function driveFileLink(refId: string): Promise<string> {
+    const response = await fetch(link.url(refId), { headers: jsonHeaders() });
+
+    if (!response.ok) {
+        throw new Error('Couldn’t make a link to it.');
+    }
+
+    return (await response.json()).url;
+}
+
+/**
+ * The Drive images (or videos, or 3D models) of wherever the page is, newest first,
  * optionally filtered by name.
  */
 export async function listDriveMedia(
-    kind: MediaKind | 'any',
+    kind: PickKind | 'any',
     query = '',
 ): Promise<DriveFile[]> {
     const response = await fetch(
@@ -201,4 +247,50 @@ export async function savePhotoEdit(
     }
 
     return (await response.json()).file;
+}
+
+/** A recording's transcript as far as it has got, or null when none was asked for. */
+export async function transcriptOf(ref: string): Promise<Transcript | null> {
+    const response = await fetch(transcriptRoutes.show.url(ref), {
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok) {
+        throw new Error('Couldn’t load the transcript.');
+    }
+
+    return (await response.json()).transcript;
+}
+
+/** Transcribe a recording, or again; one already under way is given back as it is. */
+export async function transcribe(ref: string): Promise<Transcript> {
+    const response = await fetch(transcriptRoutes.store.url(ref), {
+        method: 'POST',
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok && response.status !== 409) {
+        throw new Error(
+            (await response.json().catch(() => null))?.message ??
+                'Couldn’t start transcribing.',
+        );
+    }
+
+    return (await response.json()).transcript;
+}
+
+/** Keep a finished transcript as a note beside the recording; its address. */
+export async function transcriptToNote(
+    ref: string,
+): Promise<{ url: string; title: string }> {
+    const response = await fetch(transcriptRoutes.note.url(ref), {
+        method: 'POST',
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok) {
+        throw new Error('Couldn’t save it as a note.');
+    }
+
+    return response.json();
 }

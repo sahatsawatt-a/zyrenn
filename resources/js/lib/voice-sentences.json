@@ -1,0 +1,2630 @@
+{
+ "about": "What a voice of one's own is recorded from (#87): 180 Thai sentences from Common Voice's sentence collector (CC0), 150 English Harvard sentences (Common Voice, public domain), 75 everyday English sentences and 120 sentences of Thai with English words, written for Zyrenn. The first 300 interleaved so any stretch holds all three; 301 on, more English and mixed, added once the first 300 were recorded. Numbers written out.",
+ "sentences": [
+  {
+   "n": 1,
+   "lang": "th",
+   "text": "มีมาตรการดี แต่ต้องแจ้งล่วงหน้าครับ"
+  },
+  {
+   "n": 2,
+   "lang": "th",
+   "text": "อีกสิ่งหนึ่งที่เห็นคือช่วงเวลาที่ผ่านมา สิบ ปี"
+  },
+  {
+   "n": 3,
+   "lang": "en",
+   "text": "Burn peat after the logs give out."
+  },
+  {
+   "n": 4,
+   "lang": "th",
+   "text": "เขาไม่ได้ล้วงเงินทองในหม้อเก็บไว้"
+  },
+  {
+   "n": 5,
+   "lang": "mixed",
+   "text": "เปิดหน้า Drive แล้วกดปุ่ม Upload เพื่อเพิ่มไฟล์ใหม่"
+  },
+  {
+   "n": 6,
+   "lang": "th",
+   "text": "ปรากฎการณ์ธรรมชาติ"
+  },
+  {
+   "n": 7,
+   "lang": "en",
+   "text": "Wood is best for making toys and blocks."
+  },
+  {
+   "n": 8,
+   "lang": "th",
+   "text": "เขาหมดซึ่งแรงที่จะแก้แค้น"
+  },
+  {
+   "n": 9,
+   "lang": "th",
+   "text": "ต้องใช้เทคโนโลยีและนำข้อมูลขึ้นออนไลน์"
+  },
+  {
+   "n": 10,
+   "lang": "mixed",
+   "text": "ใน Lab ให้เลือกแท็บ Speech แล้วกด Transcribe"
+  },
+  {
+   "n": 11,
+   "lang": "en",
+   "text": "A child's wit saved the day for us."
+  },
+  {
+   "n": 12,
+   "lang": "th",
+   "text": "ไฟเซอร์หรืออะไรก็ฉีดทั้งนั้น"
+  },
+  {
+   "n": 13,
+   "lang": "th",
+   "text": "ที่รัก คุณรู้จักท่านสุภาพบุรุษสองคนนี้ไหม"
+  },
+  {
+   "n": 14,
+   "lang": "th",
+   "text": "เขาเคยเป็นเหมือนฉัน"
+  },
+  {
+   "n": 15,
+   "lang": "en",
+   "text": "Press the pants and sew a button on the vest."
+  },
+  {
+   "n": 16,
+   "lang": "th",
+   "text": "ฉันกำลังดูแลลูกค้า"
+  },
+  {
+   "n": 17,
+   "lang": "mixed",
+   "text": "ระบบจะส่ง notification ไปที่ LINE ทุกเช้าเวลาแปดโมงครึ่ง"
+  },
+  {
+   "n": 18,
+   "lang": "th",
+   "text": "ว่าออกจากที่พักตั้งแต่หกโมงครึ่ง"
+  },
+  {
+   "n": 19,
+   "lang": "en",
+   "text": "The cement had dried when he moved it."
+  },
+  {
+   "n": 20,
+   "lang": "th",
+   "text": "ลูกสาวบ้านนั้นชื่อพรรษชล"
+  },
+  {
+   "n": 21,
+   "lang": "th",
+   "text": "นี่ก็ไม่มีความหมาย"
+  },
+  {
+   "n": 22,
+   "lang": "mixed",
+   "text": "กด Publish แล้วเปิดสวิตช์ On เพื่อให้ workflow ทำงาน"
+  },
+  {
+   "n": 23,
+   "lang": "en",
+   "text": "The pods of peas ferment in bare fields."
+  },
+  {
+   "n": 24,
+   "lang": "th",
+   "text": "เดี๋ยวนี้มีปลากุเลาเค็มจากหลายแหล่ง"
+  },
+  {
+   "n": 25,
+   "lang": "th",
+   "text": "ฉันเข้าใจหนังสือได้มากขึ้นเมื่อฉันอ่านออกเสียง"
+  },
+  {
+   "n": 26,
+   "lang": "th",
+   "text": "การปิกนิกถูกรบกวนโดยวงดนตรีมาร์ช"
+  },
+  {
+   "n": 27,
+   "lang": "en",
+   "text": "Slide the tray across the glass top."
+  },
+  {
+   "n": 28,
+   "lang": "th",
+   "text": "สัตว์น้ำเป็นอาหารสำคัญของมนุษย์"
+  },
+  {
+   "n": 29,
+   "lang": "mixed",
+   "text": "ถ้า token หมดอายุ ให้ไปที่ Settings แล้วเชื่อมต่อใหม่"
+  },
+  {
+   "n": 30,
+   "lang": "th",
+   "text": "ฉันไม่ได้อาบน้ำวันนี้"
+  },
+  {
+   "n": 31,
+   "lang": "en",
+   "text": "Drop the two when you add the figures."
+  },
+  {
+   "n": 32,
+   "lang": "th",
+   "text": "นี่มันโหดสัสรัสเซีย"
+  },
+  {
+   "n": 33,
+   "lang": "th",
+   "text": "รีวิวแมว แมวมีไอจีว่ะ"
+  },
+  {
+   "n": 34,
+   "lang": "mixed",
+   "text": "บน board ให้ลากกล่องข้อความมาวางข้าง frame แรก"
+  },
+  {
+   "n": 35,
+   "lang": "en",
+   "text": "The glow deepened in the eyes of the sweet girl."
+  },
+  {
+   "n": 36,
+   "lang": "th",
+   "text": "เขาไม่ได้กินอาหารเป็นเวลาหลายปี"
+  },
+  {
+   "n": 37,
+   "lang": "th",
+   "text": "คุณอยากไปหาและเจอกลุ่มเขาปาดินกัน"
+  },
+  {
+   "n": 38,
+   "lang": "th",
+   "text": "ทวิตกลับรับเป็นกลอน"
+  },
+  {
+   "n": 39,
+   "lang": "en",
+   "text": "Find the twin who stole the pearl necklace."
+  },
+  {
+   "n": 40,
+   "lang": "th",
+   "text": "โดยแนะนำให้คู่บ่าวสาวจัดเป็นเซต"
+  },
+  {
+   "n": 41,
+   "lang": "mixed",
+   "text": "note นี้มี table ที่แสดงเป็น chart และ calendar ได้"
+  },
+  {
+   "n": 42,
+   "lang": "th",
+   "text": "ถ้าคุณว่าอย่างนั้น กัสซี่กล่าวด้วยความสงสัย"
+  },
+  {
+   "n": 43,
+   "lang": "en",
+   "text": "Send the stuff in a thick paper bag."
+  },
+  {
+   "n": 44,
+   "lang": "th",
+   "text": "สำนักงานพัฒนารัฐบาลดิจิทัล"
+  },
+  {
+   "n": 45,
+   "lang": "th",
+   "text": "ส่งเสริมการค้าชายแดน"
+  },
+  {
+   "n": 46,
+   "lang": "mixed",
+   "text": "เราใช้ Whisper กับ Pathumma เพื่อถอดเสียงภาษาไทย"
+  },
+  {
+   "n": 47,
+   "lang": "en",
+   "text": "Fish evade the net and swim off."
+  },
+  {
+   "n": 48,
+   "lang": "th",
+   "text": "เสียงของเขาฟังดูหยาบคายเล็กน้อย"
+  },
+  {
+   "n": 49,
+   "lang": "th",
+   "text": "ที่สมาชิกเป็นคนงานคอปกขาว"
+  },
+  {
+   "n": 50,
+   "lang": "th",
+   "text": "ช้าลงหน่อยให้คนข้ามทางม้าลายก่อน"
+  },
+  {
+   "n": 51,
+   "lang": "en",
+   "text": "Crack the walnut with your sharp side teeth."
+  },
+  {
+   "n": 52,
+   "lang": "th",
+   "text": "หัวใจที่ไร้รัก - กันย์ กานดา"
+  },
+  {
+   "n": 53,
+   "lang": "mixed",
+   "text": "เลือก template ชื่อ Roadmap แล้วกด Create"
+  },
+  {
+   "n": 54,
+   "lang": "th",
+   "text": "แหม ฉันเกรงว่า ฉันไม่ได้เป็นแบบที่คุณกล่าวหา"
+  },
+  {
+   "n": 55,
+   "lang": "en",
+   "text": "A ridge on a smooth surface is a bump or flaw."
+  },
+  {
+   "n": 56,
+   "lang": "th",
+   "text": "ลองยื่นมือไปลูบหัว"
+  },
+  {
+   "n": 57,
+   "lang": "th",
+   "text": "มันไม่ใช่วันเกิดของหนึ่งในลูกทั้งสามคน"
+  },
+  {
+   "n": 58,
+   "lang": "mixed",
+   "text": "คลิก Find similar เพื่อหารูปที่คล้ายกันใน Drive"
+  },
+  {
+   "n": 59,
+   "lang": "en",
+   "text": "The cold drizzle will halt the bond drive."
+  },
+  {
+   "n": 60,
+   "lang": "th",
+   "text": "พวกเขาอยู่ที่ไหน ตอนที่เริ่มได้ยินเสียงนั่น"
+  },
+  {
+   "n": 61,
+   "lang": "th",
+   "text": "และเงียบสงบไม่จอแจ"
+  },
+  {
+   "n": 62,
+   "lang": "th",
+   "text": "ซึ่งทั้งหมดก็จะมีคุณสมบัติแตกต่างกันไป"
+  },
+  {
+   "n": 63,
+   "lang": "en",
+   "text": "The kitten chased the dog down the street."
+  },
+  {
+   "n": 64,
+   "lang": "th",
+   "text": "เรารับจัดงานเลี้ยงตั้งแต่ขนาดเล็กจนถึงขนาดใหญ่"
+  },
+  {
+   "n": 65,
+   "lang": "mixed",
+   "text": "ทีมขายจะ review รายงานประจำสัปดาห์ทุกวันศุกร์"
+  },
+  {
+   "n": 66,
+   "lang": "th",
+   "text": "ส่วนชาวเกาะที่เคยอาศัยอยู่บนเกาะบิ๊ก"
+  },
+  {
+   "n": 67,
+   "lang": "en",
+   "text": "The weight of the package was seen on the high scale."
+  },
+  {
+   "n": 68,
+   "lang": "th",
+   "text": "อำเภอตากใบ - จังหวัดนราธิวาส"
+  },
+  {
+   "n": 69,
+   "lang": "th",
+   "text": "ฉันเป็นเพื่อนที่ดีมากของคุณนะ"
+  },
+  {
+   "n": 70,
+   "lang": "mixed",
+   "text": "ให้ export note เป็นไฟล์ Markdown แล้วส่งให้ลูกค้า"
+  },
+  {
+   "n": 71,
+   "lang": "en",
+   "text": "A sullen smile gets few friends."
+  },
+  {
+   "n": 72,
+   "lang": "th",
+   "text": "เรื่องนึงที่เกือบทุกกลุ่มพูดคือทำ"
+  },
+  {
+   "n": 73,
+   "lang": "th",
+   "text": "คนงานในสวนของเรามีประกันสังคมครบทุกคนรึเปล่า"
+  },
+  {
+   "n": 74,
+   "lang": "th",
+   "text": "จีนออกใบอนุญาตทดสอบรถยนต์ไร้คนขับ"
+  },
+  {
+   "n": 75,
+   "lang": "en",
+   "text": "The knife was hung inside its bright sheath."
+  },
+  {
+   "n": 76,
+   "lang": "th",
+   "text": "ปลาช่อนแป๊ะซะโบราณ"
+  },
+  {
+   "n": 77,
+   "lang": "mixed",
+   "text": "ตอนนี้ server ใช้ GPU ไปแล้วสี่กิกะไบต์"
+  },
+  {
+   "n": 78,
+   "lang": "th",
+   "text": "เพื่อให้ความรู้แก่ผู้ป่วย"
+  },
+  {
+   "n": 79,
+   "lang": "en",
+   "text": "Sit on the perch and tell the others what to do."
+  },
+  {
+   "n": 80,
+   "lang": "th",
+   "text": "แต่ดาบเล่มนี้ดูช่างวาววับและแหลมคมเหลือเกิน"
+  },
+  {
+   "n": 81,
+   "lang": "th",
+   "text": "เป็นแรงขับเคลื่อนทางเศรษฐกิจใหม่"
+  },
+  {
+   "n": 82,
+   "lang": "mixed",
+   "text": "ช่วยตรวจ ticket ที่มีสถานะ In progress ให้หน่อย"
+  },
+  {
+   "n": 83,
+   "lang": "en",
+   "text": "Dip the pail once and let it settle."
+  },
+  {
+   "n": 84,
+   "lang": "th",
+   "text": "บางครั้งยังทิ้งรอยหลุมสิวขนาดใหญ่เอาไว้ด้วย"
+  },
+  {
+   "n": 85,
+   "lang": "th",
+   "text": "สิ่งสำคัญในการพิจารณาความผิดทางอาชญากรรมคือเจตนา"
+  },
+  {
+   "n": 86,
+   "lang": "th",
+   "text": "การปั๊มหัวใจเป็นเทนนิคในการช่วยชีวิต"
+  },
+  {
+   "n": 87,
+   "lang": "en",
+   "text": "Code is used when secrets are sent."
+  },
+  {
+   "n": 88,
+   "lang": "th",
+   "text": "แผนที่วางไว้อย่างดีล้มเหลวอย่างไม่มีโชคช่วย"
+  },
+  {
+   "n": 89,
+   "lang": "mixed",
+   "text": "ก่อน deploy ต้องรัน test ให้ผ่านทั้งหมดก่อน"
+  },
+  {
+   "n": 90,
+   "lang": "th",
+   "text": "กระดาษซับมีประโยชน์มากในการนำมาห่อแซนด์วิช"
+  },
+  {
+   "n": 91,
+   "lang": "en",
+   "text": "Fake stones shine but cost little."
+  },
+  {
+   "n": 92,
+   "lang": "th",
+   "text": "ลดภาระการเดินทาง ไปสถานพยาบาลของประชาชน"
+  },
+  {
+   "n": 93,
+   "lang": "th",
+   "text": "แต่มักช้ากว่าที่คิดไว้"
+  },
+  {
+   "n": 94,
+   "lang": "mixed",
+   "text": "ในหน้า Checks สามารถดู film ของการทดสอบแต่ละครั้งได้"
+  },
+  {
+   "n": 95,
+   "lang": "en",
+   "text": "The pup jerked the leash as he saw a feline shape."
+  },
+  {
+   "n": 96,
+   "lang": "th",
+   "text": "ลมไม่พัด ใบไม้ไม่กระดิก"
+  },
+  {
+   "n": 97,
+   "lang": "th",
+   "text": "ภายในปัญหาคือจะไปทางไหนดีล่ะ"
+  },
+  {
+   "n": 98,
+   "lang": "th",
+   "text": "ฉันกังวลว่าเขาอาจจะหิว เพื่อนผู้น่าสงสาร"
+  },
+  {
+   "n": 99,
+   "lang": "en",
+   "text": "The loss of the cruiser was a blow to the fleet."
+  },
+  {
+   "n": 100,
+   "lang": "th",
+   "text": "สถานีรถไฟชุมทางเขาชุมทอง"
+  },
+  {
+   "n": 101,
+   "lang": "mixed",
+   "text": "เปลี่ยนภาษาเป็น English only ได้จากเมนู Voice"
+  },
+  {
+   "n": 102,
+   "lang": "th",
+   "text": "และเขาก็จะกลับมาขูดอีกครั้งอาทิตย์หน้า"
+  },
+  {
+   "n": 103,
+   "lang": "en",
+   "text": "Ripe pears are fit for a queen's table."
+  },
+  {
+   "n": 104,
+   "lang": "th",
+   "text": "เอฟเอ็น แฟคตอรี่ เอ๊าท์เลท"
+  },
+  {
+   "n": 105,
+   "lang": "th",
+   "text": "หรือถ้าดึงออกมาก็จะคงอยู่ได้เพียงชั่วคราว"
+  },
+  {
+   "n": 106,
+   "lang": "mixed",
+   "text": "ข้อความจาก customer จะเข้ามาที่ Inbox ของโปรเจกต์"
+  },
+  {
+   "n": 107,
+   "lang": "en",
+   "text": "Cut the cord that binds the box tightly."
+  },
+  {
+   "n": 108,
+   "lang": "th",
+   "text": "ลมหมุนรอบตัวอีกครั้ง"
+  },
+  {
+   "n": 109,
+   "lang": "th",
+   "text": "คือการออกเดินทางเพื่อไถ่บาปของเจ้าหน้าที่สรรพากร"
+  },
+  {
+   "n": 110,
+   "lang": "th",
+   "text": "ดูเหมือนว่าฉันมีนัดกับผี"
+  },
+  {
+   "n": 111,
+   "lang": "en",
+   "text": "The pencil was cut to be sharp at both ends."
+  },
+  {
+   "n": 112,
+   "lang": "th",
+   "text": "ผมเปิดเบียร์เป็นกระป๋องที่แปด"
+  },
+  {
+   "n": 113,
+   "lang": "mixed",
+   "text": "ตั้งเวลา schedule ให้รันทุกวันจันทร์ตอนเก้าโมงเช้า"
+  },
+  {
+   "n": 114,
+   "lang": "th",
+   "text": "ถ้าใช่นี่ก็เจ๋งเลยนะ"
+  },
+  {
+   "n": 115,
+   "lang": "en",
+   "text": "The grass and bushes were wet with dew."
+  },
+  {
+   "n": 116,
+   "lang": "th",
+   "text": "เมื่อคืนนี้พายุพัดบ้านพัง"
+  },
+  {
+   "n": 117,
+   "lang": "th",
+   "text": "มาเที่ยวนี้ได้มีโอกาสพักในพื้นที่ตัวเมืองชั้นใน"
+  },
+  {
+   "n": 118,
+   "lang": "mixed",
+   "text": "ไฟล์ PDF นี้มีตารางที่รวมเซลล์ไว้หลายแถว"
+  },
+  {
+   "n": 119,
+   "lang": "en",
+   "text": "The boy was there when the sun rose."
+  },
+  {
+   "n": 120,
+   "lang": "th",
+   "text": "เอาใจคนรักหนังย้อนยุค"
+  },
+  {
+   "n": 121,
+   "lang": "th",
+   "text": "สุโขทัยเป็นจุดเริ่มต้นของประวัติศาสตร์ไทย"
+  },
+  {
+   "n": 122,
+   "lang": "th",
+   "text": "อย่าสัมผัสอุปกรณ์ก่อนที่ฉันจะบอกให้คุณทำ"
+  },
+  {
+   "n": 123,
+   "lang": "en",
+   "text": "A rod is used to catch pink salmon."
+  },
+  {
+   "n": 124,
+   "lang": "th",
+   "text": "แปลงกายเป็นกระรอกเผือกคอยติดตามนางไอ่"
+  },
+  {
+   "n": 125,
+   "lang": "mixed",
+   "text": "วันนี้ผมจะเปิด Drive แล้วกด Transcribe ให้ดูครับ"
+  },
+  {
+   "n": 126,
+   "lang": "th",
+   "text": "มีมที่ประสบความสำเร็จ คือมีมที่ถูกคัดลอก ทำซ้ำ"
+  },
+  {
+   "n": 127,
+   "lang": "en",
+   "text": "The cloud moved in a stately way and was gone."
+  },
+  {
+   "n": 128,
+   "lang": "th",
+   "text": "การดูงานต่างประเทศ"
+  },
+  {
+   "n": 129,
+   "lang": "th",
+   "text": "เมื่อฉันได้ในสิ่งที่ดีกว่า ฉันกลับไปมองที่ปีศาจ"
+  },
+  {
+   "n": 130,
+   "lang": "mixed",
+   "text": "ส่งลิงก์ meeting ให้ทุกคนในกลุ่ม Slack ก่อนบ่ายสองโมง"
+  },
+  {
+   "n": 131,
+   "lang": "en",
+   "text": "The store was jammed before the sale could start."
+  },
+  {
+   "n": 132,
+   "lang": "th",
+   "text": "ช้างป่า มีสรรพนามเป็นตัว"
+  },
+  {
+   "n": 133,
+   "lang": "th",
+   "text": "อุปกรณ์นี้รู้จักในชื่อ"
+  },
+  {
+   "n": 134,
+   "lang": "th",
+   "text": "สร้างความสงบสุข ในพื้นที่ชายแดนภาคใต้"
+  },
+  {
+   "n": 135,
+   "lang": "en",
+   "text": "Those words were the cue for the actor to leave."
+  },
+  {
+   "n": 136,
+   "lang": "th",
+   "text": "ถือเป็นการบริหารปอดให้แข็งแรงอีกทางหนึ่ง"
+  },
+  {
+   "n": 137,
+   "lang": "mixed",
+   "text": "ไฟล์ Excel ที่แนบมามีข้อมูลยอดขายของเดือนกันยายน"
+  },
+  {
+   "n": 138,
+   "lang": "th",
+   "text": "วิธีการปั้นตุ๊กตาหิมะ"
+  },
+  {
+   "n": 139,
+   "lang": "en",
+   "text": "No cement will hold hard wood."
+  },
+  {
+   "n": 140,
+   "lang": "th",
+   "text": "ความรักทำให้ทุกอย่างเท่าเทียม"
+  },
+  {
+   "n": 141,
+   "lang": "th",
+   "text": "ผสมแป้งห้าสิบกรัมกับนม"
+  },
+  {
+   "n": 142,
+   "lang": "mixed",
+   "text": "กด Share แล้วเลือกว่าจะให้ใครดูหรือแก้ไขได้"
+  },
+  {
+   "n": 143,
+   "lang": "en",
+   "text": "Many hands help get the job done."
+  },
+  {
+   "n": 144,
+   "lang": "th",
+   "text": "และจูงใจให้เกิดการค้าผ่านช่องทางออนไลน์"
+  },
+  {
+   "n": 145,
+   "lang": "th",
+   "text": "แสงตะวันในสายหมอก - ปิยะพร ศักดิ์เกษม"
+  },
+  {
+   "n": 146,
+   "lang": "th",
+   "text": "นายฉันกำลังพูดความจริงคนขับรถพูด"
+  },
+  {
+   "n": 147,
+   "lang": "en",
+   "text": "This plank was made for walking on."
+  },
+  {
+   "n": 148,
+   "lang": "th",
+   "text": "โดยพัฒนาระบบระบายน้ำ"
+  },
+  {
+   "n": 149,
+   "lang": "mixed",
+   "text": "ระบบ backup จะทำงานทุกคืนตอนตีสาม"
+  },
+  {
+   "n": 150,
+   "lang": "th",
+   "text": "ฉันโอเคถ้าคุณโอเคเกี่ยวกับเรื่องนี้"
+  },
+  {
+   "n": 151,
+   "lang": "en",
+   "text": "Live wires should be kept covered."
+  },
+  {
+   "n": 152,
+   "lang": "th",
+   "text": "ไมค์โค่นต้นไม้ที่บดบังวิว"
+  },
+  {
+   "n": 153,
+   "lang": "th",
+   "text": "ผลิตภัณฑ์คอนกรีตชลบุรี"
+  },
+  {
+   "n": 154,
+   "lang": "mixed",
+   "text": "ถ้า dashboard โหลดช้า ให้ลอง refresh อีกครั้ง"
+  },
+  {
+   "n": 155,
+   "lang": "en",
+   "text": "Steam hissed from the broken valve."
+  },
+  {
+   "n": 156,
+   "lang": "th",
+   "text": "และความเห็นผิดจากทำนองคลองธรรม"
+  },
+  {
+   "n": 157,
+   "lang": "th",
+   "text": "ในวันกำเนิดพระเยซู"
+  },
+  {
+   "n": 158,
+   "lang": "th",
+   "text": "ฝั่งจุฬาแจกตั๋วกรุงเทพ-ลอนดอน"
+  },
+  {
+   "n": 159,
+   "lang": "en",
+   "text": "Thick glasses helped him read the print."
+  },
+  {
+   "n": 160,
+   "lang": "th",
+   "text": "เหมาะมากสำหรับคนมีทุนทางเศรษฐกิจมั่นคงอยู่แล้ว"
+  },
+  {
+   "n": 161,
+   "lang": "mixed",
+   "text": "ใส่ password ใหม่ที่มีอย่างน้อยสิบสองตัวอักษร"
+  },
+  {
+   "n": 162,
+   "lang": "th",
+   "text": "หรือได้เวลาเปลี่ยนแปลงชีวิตให้สอดคล้องกับความฝัน"
+  },
+  {
+   "n": 163,
+   "lang": "en",
+   "text": "Split the log with a quick, sharp blow."
+  },
+  {
+   "n": 164,
+   "lang": "th",
+   "text": "เขาโกรธเป็นฟืนเป็นไฟ"
+  },
+  {
+   "n": 165,
+   "lang": "th",
+   "text": "เมื่อถึงเวลาต้องเลือกซื้อแหวนทอง"
+  },
+  {
+   "n": 166,
+   "lang": "mixed",
+   "text": "เราย้าย database ไปเครื่องใหม่เมื่อวันอาทิตย์"
+  },
+  {
+   "n": 167,
+   "lang": "en",
+   "text": "It's easy to tell the depth of a well."
+  },
+  {
+   "n": 168,
+   "lang": "th",
+   "text": "ทำไมฉันไม่สามารถข้ามอินโทรที่น่ารังเกียจนี้ได้"
+  },
+  {
+   "n": 169,
+   "lang": "th",
+   "text": "โดยยึดกรอบของรัฐธรรมนูญแห่งราชอาณาจักรไทย"
+  },
+  {
+   "n": 170,
+   "lang": "th",
+   "text": "จำไว้เสมอว่า ตัวส่วนเป็นบวก"
+  },
+  {
+   "n": 171,
+   "lang": "en",
+   "text": "Fairy tales should be fun to write."
+  },
+  {
+   "n": 172,
+   "lang": "th",
+   "text": "ยากที่จะลบหมึกสีน้ำเงินหรือสีแดง"
+  },
+  {
+   "n": 173,
+   "lang": "mixed",
+   "text": "เปิด Settings แล้วเปลี่ยน theme เป็นโหมดมืด"
+  },
+  {
+   "n": 174,
+   "lang": "th",
+   "text": "ฉากเริ่มต้นด้วยการโคลสอัพใบหน้าของพอลล่า"
+  },
+  {
+   "n": 175,
+   "lang": "en",
+   "text": "Better hash is made of rare beef."
+  },
+  {
+   "n": 176,
+   "lang": "th",
+   "text": "สู่การเพิ่มมูลค่าในเชิงพาณิชย์"
+  },
+  {
+   "n": 177,
+   "lang": "th",
+   "text": "มันคือเครื่องยนต์ลูกเบี้ยวแบบเดี่ยว"
+  },
+  {
+   "n": 178,
+   "lang": "mixed",
+   "text": "ลูกค้าขอ demo ของฟีเจอร์ใหม่ภายในสัปดาห์หน้า"
+  },
+  {
+   "n": 179,
+   "lang": "en",
+   "text": "The horse balked and threw the tall rider."
+  },
+  {
+   "n": 180,
+   "lang": "th",
+   "text": "ฉันอยากรู้ข้อมูลเกี่ยวกับคุณ"
+  },
+  {
+   "n": 181,
+   "lang": "th",
+   "text": "อัลไซเมอร์คือโรคของผู้สูงอายุ"
+  },
+  {
+   "n": 182,
+   "lang": "th",
+   "text": "ฉันเป็นห่วงแม่ที่แก่แล้วของฉัน"
+  },
+  {
+   "n": 183,
+   "lang": "en",
+   "text": "Just hoist it up and take it away."
+  },
+  {
+   "n": 184,
+   "lang": "th",
+   "text": "อย่างที่คุณเห็น ทั้งหมดดีแล้วในตอนนี้"
+  },
+  {
+   "n": 185,
+   "lang": "mixed",
+   "text": "ทุก commit ต้องผ่าน review จากเพื่อนในทีมก่อน merge"
+  },
+  {
+   "n": 186,
+   "lang": "th",
+   "text": "เด็กหญิงสุนันท์นั่งในห้องเรียน"
+  },
+  {
+   "n": 187,
+   "lang": "en",
+   "text": "Either mud or dust are found at all times."
+  },
+  {
+   "n": 188,
+   "lang": "th",
+   "text": "ผู้ใหญ่ปรารภขึ้นว่า"
+  },
+  {
+   "n": 189,
+   "lang": "th",
+   "text": "ฉันไม่เคยคิดถึงมันมาก่อนเลย เธอกล่าว"
+  },
+  {
+   "n": 190,
+   "lang": "mixed",
+   "text": "ช่วยอัปโหลดรูปสินค้าลงใน folder ชื่อ Catalog หน่อย"
+  },
+  {
+   "n": 191,
+   "lang": "en",
+   "text": "You cannot brew tea in a cold pot."
+  },
+  {
+   "n": 192,
+   "lang": "th",
+   "text": "การเป็นผู้นำทำให้รู้สึกเหนื่อย"
+  },
+  {
+   "n": 193,
+   "lang": "th",
+   "text": "อิตาเลียนไทย ดีเวล๊อปเมนต์"
+  },
+  {
+   "n": 194,
+   "lang": "th",
+   "text": "ลูกชายของผู้บังคับบัญชาค่ายกักกันในเยอรมนี"
+  },
+  {
+   "n": 195,
+   "lang": "en",
+   "text": "The black trunk fell from the landing."
+  },
+  {
+   "n": 196,
+   "lang": "th",
+   "text": "เขาสวมแหวนที่นิ้วชี้ของเขา"
+  },
+  {
+   "n": 197,
+   "lang": "mixed",
+   "text": "ตอนนี้ API ตอบช้าเพราะมีคนใช้งานพร้อมกันเยอะ"
+  },
+  {
+   "n": 198,
+   "lang": "th",
+   "text": "สร้างระบบจัดสรรน้ำที่เป็นธรรม"
+  },
+  {
+   "n": 199,
+   "lang": "en",
+   "text": "The wrist was badly strained and hung limp."
+  },
+  {
+   "n": 200,
+   "lang": "th",
+   "text": "พอลคงประสบความสำเร็จถ้าเขาศึกษาให้หนักขึ้น"
+  },
+  {
+   "n": 201,
+   "lang": "th",
+   "text": "ฉันต้องการทำมันให้เนี๊ยบตามหุ่นยนต์"
+  },
+  {
+   "n": 202,
+   "lang": "mixed",
+   "text": "พิมพ์ slash แล้วเลือก Table เพื่อแทรกตารางลงใน note"
+  },
+  {
+   "n": 203,
+   "lang": "en",
+   "text": "The chap slipped into the crowd and was lost."
+  },
+  {
+   "n": 204,
+   "lang": "th",
+   "text": "เธอคิด แล้วก็ใคร่ครวญกับความคิดนั้น"
+  },
+  {
+   "n": 205,
+   "lang": "th",
+   "text": "ถ้าคำลงท้ายด้วย สระอำ จะพิมพ์ไงอะ"
+  },
+  {
+   "n": 206,
+   "lang": "th",
+   "text": "เรียนรู้ที่จะเดินก่อนที่คุณจะวิ่ง"
+  },
+  {
+   "n": 207,
+   "lang": "en",
+   "text": "The office paint was a dull, sad tan."
+  },
+  {
+   "n": 208,
+   "lang": "th",
+   "text": "มีเรื่องคำเขมร คำไทย คำส่วย"
+  },
+  {
+   "n": 209,
+   "lang": "mixed",
+   "text": "ระบบจะ remind ให้อีกครั้งก่อนถึงกำหนดหนึ่งวัน"
+  },
+  {
+   "n": 210,
+   "lang": "th",
+   "text": "การเขียนภาษาคนเป็นภาษาคนช่างลำบาก"
+  },
+  {
+   "n": 211,
+   "lang": "en",
+   "text": "The ram scared the school children off."
+  },
+  {
+   "n": 212,
+   "lang": "th",
+   "text": "ขอให้เทวดาทั้งหลายทั้งปวงมีความสุข"
+  },
+  {
+   "n": 213,
+   "lang": "th",
+   "text": "น้ำจากก๊อกน้ำรั่วไปหลายถังกว่าจะถูกซ่อม"
+  },
+  {
+   "n": 214,
+   "lang": "mixed",
+   "text": "เปิดไฟล์ PowerPoint แล้วแก้สไลด์ที่สามให้หน่อย"
+  },
+  {
+   "n": 215,
+   "lang": "en",
+   "text": "We like to see clear weather."
+  },
+  {
+   "n": 216,
+   "lang": "th",
+   "text": "อย่าลืมตั้งล็อกหน้าจอเพื่อความปลอดภัย"
+  },
+  {
+   "n": 217,
+   "lang": "th",
+   "text": "ตำรวจพิจารณามาเฟียที่รับผิดชอบการสังหารหมู่"
+  },
+  {
+   "n": 218,
+   "lang": "th",
+   "text": "ฉันจ้องที่ชายคนนั้น"
+  },
+  {
+   "n": 219,
+   "lang": "en",
+   "text": "The lawyer tried to lose his case."
+  },
+  {
+   "n": 220,
+   "lang": "th",
+   "text": "ผมไม่ได้วางแผนเที่ยวอะไรมากในปารีส"
+  },
+  {
+   "n": 221,
+   "lang": "mixed",
+   "text": "ผลการ test ทั้งหมดผ่าน ยกเว้นหน้า Login บนมือถือ"
+  },
+  {
+   "n": 222,
+   "lang": "th",
+   "text": "กรมส่งเสริมการส่งออก"
+  },
+  {
+   "n": 223,
+   "lang": "en",
+   "text": "The old pan was covered with hard fudge."
+  },
+  {
+   "n": 224,
+   "lang": "th",
+   "text": "มีการเตือนภัยเกี่ยวกับพายุ"
+  },
+  {
+   "n": 225,
+   "lang": "th",
+   "text": "ทีอาร์ซี คอนสตรัคชั่น"
+  },
+  {
+   "n": 226,
+   "lang": "mixed",
+   "text": "เราใช้ GPU รุ่น RTX สองพันหกสิบในการทดลองนี้"
+  },
+  {
+   "n": 227,
+   "lang": "en",
+   "text": "The price is fair for a good antique clock."
+  },
+  {
+   "n": 228,
+   "lang": "th",
+   "text": "ความคล่องตัวของเขาทำให้ริคาโด้ประหลาดใจ"
+  },
+  {
+   "n": 229,
+   "lang": "th",
+   "text": "เท้าขวาของฉันรู้สึกเหมือนสาวจีน"
+  },
+  {
+   "n": 230,
+   "lang": "th",
+   "text": "โดยการใช้ผ้าขาวสำหรับนุ่งและผ้าห่ม"
+  },
+  {
+   "n": 231,
+   "lang": "en",
+   "text": "Nine men were hired to dig the ruins."
+  },
+  {
+   "n": 232,
+   "lang": "th",
+   "text": "การอ่านไม่เหมือนกับความเข้าใจ"
+  },
+  {
+   "n": 233,
+   "lang": "mixed",
+   "text": "บอกเสียงช้าลงได้ด้วยการลด speed เหลือศูนย์จุดแปด"
+  },
+  {
+   "n": 234,
+   "lang": "th",
+   "text": "ครีบแหลมตัดผ่านน้ำมันใสสะอาด"
+  },
+  {
+   "n": 235,
+   "lang": "en",
+   "text": "The key you designed will fit the lock."
+  },
+  {
+   "n": 236,
+   "lang": "th",
+   "text": "เช่น วันลดโทษสะสมเท่ากับโทษที่เหลือ"
+  },
+  {
+   "n": 237,
+   "lang": "th",
+   "text": "สวนอุตสาหกรรมโรจนะ"
+  },
+  {
+   "n": 238,
+   "lang": "mixed",
+   "text": "ถ้าอยากได้เสียงภาษาอังกฤษล้วน ให้เลือก English only"
+  },
+  {
+   "n": 239,
+   "lang": "en",
+   "text": "Wake and rise, and step into the green outdoors."
+  },
+  {
+   "n": 240,
+   "lang": "th",
+   "text": "คุณทาวกิ้งฮอน ตอบว่าใช่ พร้อมค่อย ๆ ลุกขึ้นมายืน"
+  },
+  {
+   "n": 241,
+   "lang": "th",
+   "text": "แต่ต้องดูที่การกระทำของเขาด้วย"
+  },
+  {
+   "n": 242,
+   "lang": "th",
+   "text": "คือจะให้ยืนยันว่าเป็นเจ้าของบัตรจริง"
+  },
+  {
+   "n": 243,
+   "lang": "en",
+   "text": "Paper will dry out when wet."
+  },
+  {
+   "n": 244,
+   "lang": "th",
+   "text": "พวกเราเป็นแค่ข้ารับใช้"
+  },
+  {
+   "n": 245,
+   "lang": "mixed",
+   "text": "ข้อมูลใน Google Sheets จะ sync ทุกสิบห้านาที"
+  },
+  {
+   "n": 246,
+   "lang": "th",
+   "text": "และทุกวันนี้เขาเป็นคนดีมาก"
+  },
+  {
+   "n": 247,
+   "lang": "en",
+   "text": "That move means the game is over."
+  },
+  {
+   "n": 248,
+   "lang": "th",
+   "text": "เมฆเคลื่อนไปอย่างสง่างามและหายไป"
+  },
+  {
+   "n": 249,
+   "lang": "th",
+   "text": "อ๊ะ แบบนี้สงสัยจะแตกเป็นสองมุ้ง"
+  },
+  {
+   "n": 250,
+   "lang": "mixed",
+   "text": "ทีม support จะตอบกลับทาง email ภายในยี่สิบสี่ชั่วโมง"
+  },
+  {
+   "n": 251,
+   "lang": "en",
+   "text": "A cold dip restores health and zest."
+  },
+  {
+   "n": 252,
+   "lang": "th",
+   "text": "เตือนระวังไม่ปลอดภัยแล้ว"
+  },
+  {
+   "n": 253,
+   "lang": "th",
+   "text": "และไม่เป็นไปตามคำพูดของฉัน"
+  },
+  {
+   "n": 254,
+   "lang": "th",
+   "text": "ความโกลาหลปั่นป่วนของข่าวสาร"
+  },
+  {
+   "n": 255,
+   "lang": "en",
+   "text": "The just claim got the right verdict."
+  },
+  {
+   "n": 256,
+   "lang": "th",
+   "text": "ในการเพิ่มมูลค่าธุรกิจ"
+  },
+  {
+   "n": 257,
+   "lang": "mixed",
+   "text": "ใน Workflow ให้ต่อ step Send message หลัง Read rows"
+  },
+  {
+   "n": 258,
+   "lang": "th",
+   "text": "ลูกช่วยหยิบผ้าปูโต๊ะที่ซักแล้วหน่อย"
+  },
+  {
+   "n": 259,
+   "lang": "en",
+   "text": "He ran half way to the hardware store."
+  },
+  {
+   "n": 260,
+   "lang": "th",
+   "text": "พีทีที โกลบอล เคมิคอล"
+  },
+  {
+   "n": 261,
+   "lang": "th",
+   "text": "มันเป็นไปได้ด้วยดี ทุกอย่างคิดไว้แล้ว"
+  },
+  {
+   "n": 262,
+   "lang": "mixed",
+   "text": "ฉันฟัง podcast ภาษาไทยระหว่างนั่ง BTS ไปทำงาน"
+  },
+  {
+   "n": 263,
+   "lang": "en",
+   "text": "Tin cans are absent from store shelves."
+  },
+  {
+   "n": 264,
+   "lang": "th",
+   "text": "คุณไม่เคยอธิบายโทรเลขลับเกี่ยวกับไส้กรอกและแฮม"
+  },
+  {
+   "n": 265,
+   "lang": "th",
+   "text": "แม่กำลังตรวจบัญชีรายจ่ายของบ้าน"
+  },
+  {
+   "n": 266,
+   "lang": "th",
+   "text": "ไม่ใช่บอกว่า เพราะไร้การศึกษา"
+  },
+  {
+   "n": 267,
+   "lang": "en",
+   "text": "Hedge apples may stain your hands green."
+  },
+  {
+   "n": 268,
+   "lang": "th",
+   "text": "สำนักพิมพ์อีคิวพลัส"
+  },
+  {
+   "n": 269,
+   "lang": "mixed",
+   "text": "กด Record แล้วอ่านประโยคบนจอให้ชัดเจน"
+  },
+  {
+   "n": 270,
+   "lang": "th",
+   "text": "พบหลุมอุกกาบาตใหญ่สุดในระบบสุริยะ"
+  },
+  {
+   "n": 271,
+   "lang": "en",
+   "text": "The sofa cushion is red and of light weight."
+  },
+  {
+   "n": 272,
+   "lang": "th",
+   "text": "สองร้อยสิบห้า ดอลลาร์"
+  },
+  {
+   "n": 273,
+   "lang": "th",
+   "text": "เพราะเป็นอะไรที่แปลกใหม่สำหรับเขานั่นเอง"
+  },
+  {
+   "n": 274,
+   "lang": "en",
+   "text": "They took the axe and the saw to the forest."
+  },
+  {
+   "n": 275,
+   "lang": "th",
+   "text": "ไม่มีอะไรให้เราเห็นที่นี่อีกแล้วเขาพูด"
+  },
+  {
+   "n": 276,
+   "lang": "th",
+   "text": "มันไม่ใช่มุกตลกที่ง่ายที่จะเล่น"
+  },
+  {
+   "n": 277,
+   "lang": "th",
+   "text": "เขาแค่สั่นหัวของเขา"
+  },
+  {
+   "n": 278,
+   "lang": "en",
+   "text": "The shelves were bare of both jam or crackers."
+  },
+  {
+   "n": 279,
+   "lang": "th",
+   "text": "คาร์บอนมอนอกซ์ไซด์เป็นแก๊สที่อันตรายมาก"
+  },
+  {
+   "n": 280,
+   "lang": "th",
+   "text": "หม้อน้ำตัวนั้นกำลังปล่อยความร้อนได้ไม่มากพอ"
+  },
+  {
+   "n": 281,
+   "lang": "en",
+   "text": "Place a rosebush near the porch steps."
+  },
+  {
+   "n": 282,
+   "lang": "th",
+   "text": "ลูกแพร์บรรจุกระป๋องขาดความหอมโดยธรรมชาติ"
+  },
+  {
+   "n": 283,
+   "lang": "th",
+   "text": "รถโดยสารจะต้องรอกระเป๋าเดินทาง"
+  },
+  {
+   "n": 284,
+   "lang": "en",
+   "text": "We frown when events take a bad turn."
+  },
+  {
+   "n": 285,
+   "lang": "th",
+   "text": "รถต้องระวังคน ทางข้ามต้องสะดวกกับคน"
+  },
+  {
+   "n": 286,
+   "lang": "th",
+   "text": "สำนักงานคณะกรรมการจัดระบบการจราจรทางบก"
+  },
+  {
+   "n": 287,
+   "lang": "th",
+   "text": "ตรงบริเวณที่ต้องการปกปิด"
+  },
+  {
+   "n": 288,
+   "lang": "en",
+   "text": "It matters not if he reads these words or those."
+  },
+  {
+   "n": 289,
+   "lang": "th",
+   "text": "ชานมไข่มุกไม่มียี่ห้อไหนที่รสชาติเหมือนกันเลย"
+  },
+  {
+   "n": 290,
+   "lang": "th",
+   "text": "ความผิดฐานทำให้เสียทรัพย์"
+  },
+  {
+   "n": 291,
+   "lang": "en",
+   "text": "The mule trod the treadmill day and night."
+  },
+  {
+   "n": 292,
+   "lang": "th",
+   "text": "ฉันขอยืมรถจักรยานของเธอได้ไหม"
+  },
+  {
+   "n": 293,
+   "lang": "th",
+   "text": "ในวิดีโอ ผู้ชายคนหนึ่งหยุดให้แมวข้ามถนนไปก่อน"
+  },
+  {
+   "n": 294,
+   "lang": "en",
+   "text": "A fresh start will work such wonders."
+  },
+  {
+   "n": 295,
+   "lang": "th",
+   "text": "อ่านสามก๊กสามจบคบไม่ได้"
+  },
+  {
+   "n": 296,
+   "lang": "th",
+   "text": "มีสิ่งประหลาดเกิดขึ้น"
+  },
+  {
+   "n": 297,
+   "lang": "th",
+   "text": "เก็บเกวียนก่อนที่จะเก็บม้า"
+  },
+  {
+   "n": 298,
+   "lang": "th",
+   "text": "ก็ยังไม่ได้ว่าว่าผิด แค่ขอดูข้อมูล"
+  },
+  {
+   "n": 299,
+   "lang": "th",
+   "text": "เล่าว่าลูกไม่ค่อยได้เรียน"
+  },
+  {
+   "n": 300,
+   "lang": "th",
+   "text": "สมุดโน้ตเล่มหนา จดบันทึกไว้เยอะมาก"
+  },
+  {
+   "n": 301,
+   "lang": "en",
+   "text": "The birch canoe slid on the smooth planks."
+  },
+  {
+   "n": 302,
+   "lang": "mixed",
+   "text": "พรุ่งนี้มี meeting ตอนสิบโมง อย่าลืมเตรียม slide ด้วยนะ"
+  },
+  {
+   "n": 303,
+   "lang": "en",
+   "text": "Could you send me the slides before lunch?"
+  },
+  {
+   "n": 304,
+   "lang": "en",
+   "text": "The source of the huge river is the clear spring."
+  },
+  {
+   "n": 305,
+   "lang": "mixed",
+   "text": "ช่วยส่ง file ล่าสุดมาทาง email ให้หน่อยได้ไหม"
+  },
+  {
+   "n": 306,
+   "lang": "en",
+   "text": "I'll be there in about ten minutes, the traffic is terrible."
+  },
+  {
+   "n": 307,
+   "lang": "en",
+   "text": "The small pup gnawed a hole in the sock."
+  },
+  {
+   "n": 308,
+   "lang": "mixed",
+   "text": "วันนี้ทำงานแบบ work from home เพราะฝนตกหนักมาก"
+  },
+  {
+   "n": 309,
+   "lang": "en",
+   "text": "Let's grab a coffee after the meeting."
+  },
+  {
+   "n": 310,
+   "lang": "en",
+   "text": "Hoist the load to your left shoulder."
+  },
+  {
+   "n": 311,
+   "lang": "mixed",
+   "text": "ร้านกาแฟนี้มี internet ฟรี แต่ต้องขอ password ที่เคาน์เตอร์"
+  },
+  {
+   "n": 312,
+   "lang": "en",
+   "text": "The battery is almost empty, so I need to charge my phone."
+  },
+  {
+   "n": 313,
+   "lang": "en",
+   "text": "A king ruled the state in the early days."
+  },
+  {
+   "n": 314,
+   "lang": "mixed",
+   "text": "ฉันสั่งของ online แล้วได้ของภายในสองวัน"
+  },
+  {
+   "n": 315,
+   "lang": "en",
+   "text": "Please check your email and confirm the booking by Friday."
+  },
+  {
+   "n": 316,
+   "lang": "en",
+   "text": "Mesh wire keeps chicks inside."
+  },
+  {
+   "n": 317,
+   "lang": "mixed",
+   "text": "แอปนี้ต้อง update ก่อนถึงจะใช้ feature ใหม่ได้"
+  },
+  {
+   "n": 318,
+   "lang": "en",
+   "text": "We moved the launch to next Tuesday morning."
+  },
+  {
+   "n": 319,
+   "lang": "en",
+   "text": "A cup of sugar makes sweet fudge."
+  },
+  {
+   "n": 320,
+   "lang": "mixed",
+   "text": "เดี๋ยวผมจะ share screen ให้ทุกคนดู dashboard นะครับ"
+  },
+  {
+   "n": 321,
+   "lang": "en",
+   "text": "Can you turn the music down a little?"
+  },
+  {
+   "n": 322,
+   "lang": "en",
+   "text": "The dune rose from the edge of the water."
+  },
+  {
+   "n": 323,
+   "lang": "mixed",
+   "text": "ถ้า internet หลุดบ่อย ลอง restart router ดูก่อน"
+  },
+  {
+   "n": 324,
+   "lang": "en",
+   "text": "My flight leaves at half past six tomorrow."
+  },
+  {
+   "n": 325,
+   "lang": "en",
+   "text": "The pearl was worn in a thin silver ring."
+  },
+  {
+   "n": 326,
+   "lang": "mixed",
+   "text": "ลูกค้าขอให้ส่ง quotation ภายในวันศุกร์นี้"
+  },
+  {
+   "n": 327,
+   "lang": "en",
+   "text": "The printer on the third floor is out of paper again."
+  },
+  {
+   "n": 328,
+   "lang": "en",
+   "text": "Men strive but seldom get rich."
+  },
+  {
+   "n": 329,
+   "lang": "mixed",
+   "text": "ตอนเย็นไปเล่น badminton กับเพื่อนที่สนามใกล้บ้าน"
+  },
+  {
+   "n": 330,
+   "lang": "en",
+   "text": "Thanks for your help, I really appreciate it."
+  },
+  {
+   "n": 331,
+   "lang": "en",
+   "text": "The term ended in late June that year."
+  },
+  {
+   "n": 332,
+   "lang": "mixed",
+   "text": "เขาเพิ่งได้งานเป็น software engineer ที่บริษัทใหม่"
+  },
+  {
+   "n": 333,
+   "lang": "en",
+   "text": "She's working from home today because her son is sick."
+  },
+  {
+   "n": 334,
+   "lang": "en",
+   "text": "Thieves who rob friends deserve jail."
+  },
+  {
+   "n": 335,
+   "lang": "mixed",
+   "text": "ช่วย check ใน calendar ให้หน่อยว่าว่างวันไหน"
+  },
+  {
+   "n": 336,
+   "lang": "en",
+   "text": "Remember to save your work before you close the window."
+  },
+  {
+   "n": 337,
+   "lang": "en",
+   "text": "He ordered peach pie with ice cream."
+  },
+  {
+   "n": 338,
+   "lang": "mixed",
+   "text": "ร้านนี้รับจ่ายด้วย QR code และบัตร credit"
+  },
+  {
+   "n": 339,
+   "lang": "en",
+   "text": "How much does it cost to ship this package to Japan?"
+  },
+  {
+   "n": 340,
+   "lang": "en",
+   "text": "Paste can cleanse the most dirty brass."
+  },
+  {
+   "n": 341,
+   "lang": "mixed",
+   "text": "หนังเรื่องนี้มี subtitle ภาษาไทยไหมครับ"
+  },
+  {
+   "n": 342,
+   "lang": "en",
+   "text": "The new update fixed the bug on the search page."
+  },
+  {
+   "n": 343,
+   "lang": "en",
+   "text": "Two plus seven is less than ten."
+  },
+  {
+   "n": 344,
+   "lang": "mixed",
+   "text": "อย่าลืม backup รูปในมือถือก่อนเปลี่ยนเครื่องใหม่"
+  },
+  {
+   "n": 345,
+   "lang": "en",
+   "text": "I usually go running in the park before breakfast."
+  },
+  {
+   "n": 346,
+   "lang": "en",
+   "text": "Pure bred poodles have curls."
+  },
+  {
+   "n": 347,
+   "lang": "mixed",
+   "text": "ทีม marketing จะปล่อย campaign ใหม่ต้นเดือนหน้า"
+  },
+  {
+   "n": 348,
+   "lang": "en",
+   "text": "Sorry, I didn't catch that, could you say it again?"
+  },
+  {
+   "n": 349,
+   "lang": "en",
+   "text": "The coffee stand is too high for the couch."
+  },
+  {
+   "n": 350,
+   "lang": "mixed",
+   "text": "ฉันชอบดื่ม latte เย็นหวานน้อยตอนบ่าย"
+  },
+  {
+   "n": 351,
+   "lang": "en",
+   "text": "Our team has grown from four people to twenty."
+  },
+  {
+   "n": 352,
+   "lang": "en",
+   "text": "An abrupt start does not win the prize."
+  },
+  {
+   "n": 353,
+   "lang": "mixed",
+   "text": "ระบบแจ้งว่า login ไม่สำเร็จ ให้ลองใหม่อีกครั้ง"
+  },
+  {
+   "n": 354,
+   "lang": "en",
+   "text": "The restaurant was full, so we ordered food online."
+  },
+  {
+   "n": 355,
+   "lang": "en",
+   "text": "The doctor cured him with these pills."
+  },
+  {
+   "n": 356,
+   "lang": "mixed",
+   "text": "เราต้อง review code ให้เสร็จก่อนจะ deploy ขึ้น server"
+  },
+  {
+   "n": 357,
+   "lang": "en",
+   "text": "Please join the call five minutes early to test your microphone."
+  },
+  {
+   "n": 358,
+   "lang": "en",
+   "text": "Add the column and put the sum here."
+  },
+  {
+   "n": 359,
+   "lang": "mixed",
+   "text": "ไปเที่ยวญี่ปุ่นครั้งนี้จองที่พักผ่าน app ทั้งหมด"
+  },
+  {
+   "n": 360,
+   "lang": "en",
+   "text": "It looks like it's going to rain this afternoon."
+  },
+  {
+   "n": 361,
+   "lang": "en",
+   "text": "Sell your gift to a buyer at a good gain."
+  },
+  {
+   "n": 362,
+   "lang": "mixed",
+   "text": "ถ้ามีคำถามเพิ่มเติม ทักมาทาง chat ได้เลยนะคะ"
+  },
+  {
+   "n": 363,
+   "lang": "en",
+   "text": "I've already paid the invoice, here is the receipt."
+  },
+  {
+   "n": 364,
+   "lang": "en",
+   "text": "A blue crane is a tall wading bird."
+  },
+  {
+   "n": 365,
+   "lang": "mixed",
+   "text": "sensor ตัวนี้วัดอุณหภูมิแล้วส่งค่าขึ้น cloud ทุกนาที"
+  },
+  {
+   "n": 366,
+   "lang": "en",
+   "text": "Turn right at the end of the street and you'll see the station."
+  },
+  {
+   "n": 367,
+   "lang": "en",
+   "text": "Do that with a wooden stick."
+  },
+  {
+   "n": 368,
+   "lang": "mixed",
+   "text": "ขอ feedback จากผู้ใช้ก่อนแก้ design หน้าแรก"
+  },
+  {
+   "n": 369,
+   "lang": "en",
+   "text": "The download should finish in a couple of minutes."
+  },
+  {
+   "n": 370,
+   "lang": "en",
+   "text": "The lamp shone with a steady green flame."
+  },
+  {
+   "n": 371,
+   "lang": "mixed",
+   "text": "เครื่อง printer ที่ชั้นสามกระดาษติดอีกแล้ว"
+  },
+  {
+   "n": 372,
+   "lang": "en",
+   "text": "Do you prefer tea or coffee in the morning?"
+  },
+  {
+   "n": 373,
+   "lang": "en",
+   "text": "They floated on the raft to sun their white backs."
+  },
+  {
+   "n": 374,
+   "lang": "mixed",
+   "text": "วันเสาร์นี้มี workshop สอนชงกาแฟที่ร้านหน้าซอย"
+  },
+  {
+   "n": 375,
+   "lang": "en",
+   "text": "We need three more chairs for the workshop."
+  },
+  {
+   "n": 376,
+   "lang": "en",
+   "text": "This will lead the world to more sound and fury."
+  },
+  {
+   "n": 377,
+   "lang": "mixed",
+   "text": "ผมลืม charger ไว้ที่ออฟฟิศ ขอยืมหน่อยได้ไหม"
+  },
+  {
+   "n": 378,
+   "lang": "en",
+   "text": "Let me share my screen so everyone can see the chart."
+  },
+  {
+   "n": 379,
+   "lang": "en",
+   "text": "Yell and clap as the curtain slides back."
+  },
+  {
+   "n": 380,
+   "lang": "mixed",
+   "text": "ตอนนี้ยอดขายใน online shop เพิ่มขึ้นสิบสองเปอร์เซ็นต์"
+  },
+  {
+   "n": 381,
+   "lang": "en",
+   "text": "My password expired, so I had to make a new one."
+  },
+  {
+   "n": 382,
+   "lang": "en",
+   "text": "Canned pears lack full flavor."
+  },
+  {
+   "n": 383,
+   "lang": "mixed",
+   "text": "เปิด camera ให้เห็นหน้าชัด ๆ แล้วกดปุ่ม Start"
+  },
+  {
+   "n": 384,
+   "lang": "en",
+   "text": "The kids are excited about the school trip next week."
+  },
+  {
+   "n": 385,
+   "lang": "en",
+   "text": "A dash of pepper spoils beef stew."
+  },
+  {
+   "n": 386,
+   "lang": "mixed",
+   "text": "ช่วยตั้ง reminder เตือนนัดหมอฟันวันอังคารหน้า"
+  },
+  {
+   "n": 387,
+   "lang": "en",
+   "text": "Could you review my code before I merge it?"
+  },
+  {
+   "n": 388,
+   "lang": "en",
+   "text": "A joy to every child is the swan boat."
+  },
+  {
+   "n": 389,
+   "lang": "mixed",
+   "text": "น้องเขาเริ่มเรียน coding ตั้งแต่อายุสิบขวบ"
+  },
+  {
+   "n": 390,
+   "lang": "en",
+   "text": "I left my umbrella on the train yesterday."
+  },
+  {
+   "n": 391,
+   "lang": "en",
+   "text": "Watch the log float in the wide river."
+  },
+  {
+   "n": 392,
+   "lang": "mixed",
+   "text": "ร้านนี้ปิด kitchen ตอนสามทุ่ม ต้องสั่งก่อนนะ"
+  },
+  {
+   "n": 393,
+   "lang": "en",
+   "text": "The weather in Chiang Mai is cooler in December."
+  },
+  {
+   "n": 394,
+   "lang": "en",
+   "text": "Pink clouds floated with the breeze."
+  },
+  {
+   "n": 395,
+   "lang": "mixed",
+   "text": "เวลา upload รูปขนาดใหญ่ แอปจะ crash ทุกครั้ง"
+  },
+  {
+   "n": 396,
+   "lang": "en",
+   "text": "Please keep the receipt in case you want to return it."
+  },
+  {
+   "n": 397,
+   "lang": "en",
+   "text": "The peace league met to discuss their plans."
+  },
+  {
+   "n": 398,
+   "lang": "mixed",
+   "text": "ขอเปลี่ยนเป็น aisle seat ได้ไหมครับ"
+  },
+  {
+   "n": 399,
+   "lang": "en",
+   "text": "He fixed the leaking tap in less than an hour."
+  },
+  {
+   "n": 400,
+   "lang": "en",
+   "text": "Fill the ink jar with sticky glue."
+  },
+  {
+   "n": 401,
+   "lang": "mixed",
+   "text": "อาทิตย์หน้ามี deadline สองงานพร้อมกัน"
+  },
+  {
+   "n": 402,
+   "lang": "en",
+   "text": "Our office closes early on the last Friday of the month."
+  },
+  {
+   "n": 403,
+   "lang": "en",
+   "text": "Bathe and relax in the cool green grass."
+  },
+  {
+   "n": 404,
+   "lang": "mixed",
+   "text": "เราใช้ Google Meet ประชุมกับทีมที่สิงคโปร์ทุกวันจันทร์"
+  },
+  {
+   "n": 405,
+   "lang": "en",
+   "text": "I'm learning to cook green curry at home."
+  },
+  {
+   "n": 406,
+   "lang": "en",
+   "text": "Most of the news is easy for us to hear."
+  },
+  {
+   "n": 407,
+   "lang": "mixed",
+   "text": "แม่ส่ง sticker น่ารัก ๆ มาใน LINE ทุกเช้า"
+  },
+  {
+   "n": 408,
+   "lang": "en",
+   "text": "Can you set a reminder for my dentist appointment?"
+  },
+  {
+   "n": 409,
+   "lang": "en",
+   "text": "Next Tuesday we must vote."
+  },
+  {
+   "n": 410,
+   "lang": "mixed",
+   "text": "ช่วย check stock สินค้าก่อนยืนยัน order ให้ลูกค้า"
+  },
+  {
+   "n": 411,
+   "lang": "en",
+   "text": "The meeting notes are in the shared folder."
+  },
+  {
+   "n": 412,
+   "lang": "en",
+   "text": "It takes a good trap to capture a bear."
+  },
+  {
+   "n": 413,
+   "lang": "mixed",
+   "text": "ฉันฟัง playlist เพลงเบา ๆ ตอนทำงาน"
+  },
+  {
+   "n": 414,
+   "lang": "en",
+   "text": "We should back up the database every night."
+  },
+  {
+   "n": 415,
+   "lang": "en",
+   "text": "Mark the spot with a sign painted red."
+  },
+  {
+   "n": 416,
+   "lang": "mixed",
+   "text": "คอร์สนี้มี quiz ท้ายบททุกบท ต้องผ่านถึงจะได้ certificate"
+  },
+  {
+   "n": 417,
+   "lang": "en",
+   "text": "My neighbour's dog barks whenever the doorbell rings."
+  },
+  {
+   "n": 418,
+   "lang": "en",
+   "text": "He wrote down a long list of items."
+  },
+  {
+   "n": 419,
+   "lang": "mixed",
+   "text": "โรงแรมมี shuttle bus ไปสนามบินทุกครึ่งชั่วโมง"
+  },
+  {
+   "n": 420,
+   "lang": "en",
+   "text": "The bus was late, so I walked the rest of the way."
+  },
+  {
+   "n": 421,
+   "lang": "en",
+   "text": "Heave the line over the port side."
+  },
+  {
+   "n": 422,
+   "lang": "mixed",
+   "text": "กด Save ก่อนปิดหน้าต่าง ไม่งั้นข้อมูลจะหาย"
+  },
+  {
+   "n": 423,
+   "lang": "en",
+   "text": "Let's split the bill between the four of us."
+  },
+  {
+   "n": 424,
+   "lang": "en",
+   "text": "A cone costs five cents on Mondays."
+  },
+  {
+   "n": 425,
+   "lang": "mixed",
+   "text": "พี่เขาเป็น project manager ดูแลทีมสิบห้าคน"
+  },
+  {
+   "n": 426,
+   "lang": "en",
+   "text": "Your order has been shipped and will arrive on Monday."
+  },
+  {
+   "n": 427,
+   "lang": "en",
+   "text": "Grace makes up for lack of beauty."
+  },
+  {
+   "n": 428,
+   "lang": "mixed",
+   "text": "ลองเปิด dark mode ดู สบายตากว่าเยอะเลย"
+  },
+  {
+   "n": 429,
+   "lang": "en",
+   "text": "I can't find my keys anywhere."
+  },
+  {
+   "n": 430,
+   "lang": "en",
+   "text": "The point of the steel pen was bent and twisted."
+  },
+  {
+   "n": 431,
+   "lang": "mixed",
+   "text": "ขอ link สำหรับเข้า meeting อีกครั้งได้ไหมคะ"
+  },
+  {
+   "n": 432,
+   "lang": "en",
+   "text": "Please speak a little slower, the connection is weak."
+  },
+  {
+   "n": 433,
+   "lang": "en",
+   "text": "The straw nest housed five robins."
+  },
+  {
+   "n": 434,
+   "lang": "mixed",
+   "text": "ร้านอาหารนี้มี menu ภาษาอังกฤษด้วย"
+  },
+  {
+   "n": 435,
+   "lang": "en",
+   "text": "The museum is free for students on Sundays."
+  },
+  {
+   "n": 436,
+   "lang": "en",
+   "text": "The smell of burned rags itches my nose."
+  },
+  {
+   "n": 437,
+   "lang": "mixed",
+   "text": "เราจะ launch แอป version ใหม่ปลายเดือนนี้"
+  },
+  {
+   "n": 438,
+   "lang": "en",
+   "text": "We're testing the new feature with a small group of users."
+  },
+  {
+   "n": 439,
+   "lang": "en",
+   "text": "The man wore a feather in his felt hat."
+  },
+  {
+   "n": 440,
+   "lang": "mixed",
+   "text": "ถ้า battery ต่ำกว่ายี่สิบเปอร์เซ็นต์ ให้เสียบสายชาร์จ"
+  },
+  {
+   "n": 441,
+   "lang": "en",
+   "text": "Would you like to sit by the window or on the aisle?"
+  },
+  {
+   "n": 442,
+   "lang": "en",
+   "text": "The clothes dried on a thin wooden rack."
+  },
+  {
+   "n": 443,
+   "lang": "mixed",
+   "text": "หัวหน้าขอ report สรุปผลงานทุกไตรมาส"
+  },
+  {
+   "n": 444,
+   "lang": "en",
+   "text": "I watched a great documentary about the ocean last night."
+  },
+  {
+   "n": 445,
+   "lang": "en",
+   "text": "The hinge on the door creaked with old age."
+  },
+  {
+   "n": 446,
+   "lang": "mixed",
+   "text": "วันนี้ traffic ติดมาก มาสายประมาณสิบห้านาที"
+  },
+  {
+   "n": 447,
+   "lang": "en",
+   "text": "Don't forget to water the plants while I'm away."
+  },
+  {
+   "n": 448,
+   "lang": "en",
+   "text": "We need an end of all such matter."
+  },
+  {
+   "n": 449,
+   "lang": "mixed",
+   "text": "ลูกค้าจ่ายเงินผ่าน PromptPay เรียบร้อยแล้ว"
+  },
+  {
+   "n": 450,
+   "lang": "en",
+   "text": "The hotel offers free breakfast and fast internet."
+  },
+  {
+   "n": 451,
+   "lang": "en",
+   "text": "The odor of spring makes young hearts jump."
+  },
+  {
+   "n": 452,
+   "lang": "mixed",
+   "text": "ช่วย booking ห้องประชุมใหญ่ตอนบ่ายสองให้หน่อย"
+  },
+  {
+   "n": 453,
+   "lang": "en",
+   "text": "Could you lend me your charger for a moment?"
+  },
+  {
+   "n": 454,
+   "lang": "en",
+   "text": "A sip of tea revives his tired friend."
+  },
+  {
+   "n": 455,
+   "lang": "mixed",
+   "text": "เขา post รูปอาหารลง Instagram ทุกมื้อ"
+  },
+  {
+   "n": 456,
+   "lang": "en",
+   "text": "This report shows our sales grew by twelve percent."
+  },
+  {
+   "n": 457,
+   "lang": "en",
+   "text": "The dusty bench stood by the stone wall."
+  },
+  {
+   "n": 458,
+   "lang": "mixed",
+   "text": "ผมใช้ keyboard ไร้สาย โต๊ะจะได้ดูโล่ง"
+  },
+  {
+   "n": 459,
+   "lang": "en",
+   "text": "I'm sorry for the delay, I'll reply properly this evening."
+  },
+  {
+   "n": 460,
+   "lang": "en",
+   "text": "The door was barred, locked, and bolted as well."
+  },
+  {
+   "n": 461,
+   "lang": "mixed",
+   "text": "ทีม support กำลังแก้ bug ที่ทำให้ส่งข้อความไม่ได้"
+  },
+  {
+   "n": 462,
+   "lang": "en",
+   "text": "Take the lift to the seventh floor and turn left."
+  },
+  {
+   "n": 463,
+   "lang": "en",
+   "text": "Neat plans fail without luck."
+  },
+  {
+   "n": 464,
+   "lang": "mixed",
+   "text": "ช่วงนี้ฉันออกไปวิ่งโดยใช้ app ในมือถือจับเวลา"
+  },
+  {
+   "n": 465,
+   "lang": "en",
+   "text": "She plays the guitar in a small band on weekends."
+  },
+  {
+   "n": 466,
+   "lang": "en",
+   "text": "A strong bid may scare your partner stiff."
+  },
+  {
+   "n": 467,
+   "lang": "mixed",
+   "text": "ร้านนี้มี promotion ซื้อหนึ่งแถมหนึ่งทุกวันพุธ"
+  },
+  {
+   "n": 468,
+   "lang": "en",
+   "text": "The app crashes when I try to upload a large photo."
+  },
+  {
+   "n": 469,
+   "lang": "en",
+   "text": "Those last words were a strong statement."
+  },
+  {
+   "n": 470,
+   "lang": "mixed",
+   "text": "หน้าจอ monitor ใหม่คมชัดกว่าเดิมมาก"
+  },
+  {
+   "n": 471,
+   "lang": "en",
+   "text": "We should leave early to avoid the holiday traffic."
+  },
+  {
+   "n": 472,
+   "lang": "en",
+   "text": "The small red neon lamp went out."
+  },
+  {
+   "n": 473,
+   "lang": "mixed",
+   "text": "ส่ง location มาทาง LINE เดี๋ยวขับรถไปรับ"
+  },
+  {
+   "n": 474,
+   "lang": "en",
+   "text": "Can I pay by card, or is it cash only?"
+  },
+  {
+   "n": 475,
+   "lang": "en",
+   "text": "Paint the sockets in the wall dull green."
+  },
+  {
+   "n": 476,
+   "lang": "mixed",
+   "text": "ก่อนสอบ เขาฟัง lecture ที่อัดไว้ซ้ำทุกครั้ง"
+  },
+  {
+   "n": 477,
+   "lang": "en",
+   "text": "My brother just started his first job in Bangkok."
+  },
+  {
+   "n": 478,
+   "lang": "en",
+   "text": "A vent near the edge brought in fresh air."
+  },
+  {
+   "n": 479,
+   "lang": "mixed",
+   "text": "ถ้าเจอ error แบบนี้ ให้ copy ข้อความมาให้ดู"
+  },
+  {
+   "n": 480,
+   "lang": "en",
+   "text": "Please read the instructions carefully before you begin."
+  },
+  {
+   "n": 481,
+   "lang": "en",
+   "text": "Next Sunday is the twelfth of the month."
+  },
+  {
+   "n": 482,
+   "lang": "mixed",
+   "text": "ฉันจอง ticket คอนเสิร์ตไว้ตั้งแต่เดือนที่แล้ว"
+  },
+  {
+   "n": 483,
+   "lang": "en",
+   "text": "The light in the kitchen keeps flickering."
+  },
+  {
+   "n": 484,
+   "lang": "en",
+   "text": "Stop whistling and watch the boys march."
+  },
+  {
+   "n": 485,
+   "lang": "mixed",
+   "text": "ขอ invoice ฉบับเต็มพร้อมเลขผู้เสียภาษีด้วยนะครับ"
+  },
+  {
+   "n": 486,
+   "lang": "en",
+   "text": "Let's meet at the front gate at nine sharp."
+  },
+  {
+   "n": 487,
+   "lang": "en",
+   "text": "He lent his coat to the tall gaunt stranger."
+  },
+  {
+   "n": 488,
+   "lang": "mixed",
+   "text": "พรุ่งนี้มี training พนักงานใหม่ทั้งวัน"
+  },
+  {
+   "n": 489,
+   "lang": "en",
+   "text": "I'd like to change to an earlier flight."
+  },
+  {
+   "n": 490,
+   "lang": "en",
+   "text": "Lush ferns grow on the lofty rocks."
+  },
+  {
+   "n": 491,
+   "lang": "mixed",
+   "text": "เพื่อนชวนไปเล่น board game ที่ cafe ใกล้มหาวิทยาลัย"
+  },
+  {
+   "n": 492,
+   "lang": "en",
+   "text": "Our customers love the new dark mode."
+  },
+  {
+   "n": 493,
+   "lang": "en",
+   "text": "The goose was brought straight from the old market."
+  },
+  {
+   "n": 494,
+   "lang": "mixed",
+   "text": "แอปจะส่ง notification เมื่อพัสดุมาถึงหน้าบ้าน"
+  },
+  {
+   "n": 495,
+   "lang": "en",
+   "text": "Make sure the camera can see your whole face."
+  },
+  {
+   "n": 496,
+   "lang": "en",
+   "text": "Tear a thin sheet from the yellow pad."
+  },
+  {
+   "n": 497,
+   "lang": "mixed",
+   "text": "ห้องนี้ projector เสีย ต้องย้ายไปห้องข้าง ๆ"
+  },
+  {
+   "n": 498,
+   "lang": "en",
+   "text": "The soup is too hot, let it cool for a minute."
+  },
+  {
+   "n": 499,
+   "lang": "en",
+   "text": "Poached eggs and tea must suffice."
+  },
+  {
+   "n": 500,
+   "lang": "mixed",
+   "text": "ผมตั้ง alarm ไว้ตีห้าครึ่งทุกวัน"
+  },
+  {
+   "n": 501,
+   "lang": "en",
+   "text": "I've been waiting for the delivery since this morning."
+  },
+  {
+   "n": 502,
+   "lang": "en",
+   "text": "The rarest spice comes from the far East."
+  },
+  {
+   "n": 503,
+   "lang": "mixed",
+   "text": "เขียน comment ไว้ใน code ให้คนอื่นอ่านเข้าใจง่าย"
+  },
+  {
+   "n": 504,
+   "lang": "en",
+   "text": "Who is responsible for the budget this year?"
+  },
+  {
+   "n": 505,
+   "lang": "en",
+   "text": "Hang tinsel from both branches."
+  },
+  {
+   "n": 506,
+   "lang": "mixed",
+   "text": "เด็ก ๆ ชอบดู cartoon ก่อนนอน"
+  },
+  {
+   "n": 507,
+   "lang": "en",
+   "text": "The workshop starts with a short introduction and a quiz."
+  },
+  {
+   "n": 508,
+   "lang": "en",
+   "text": "The mail comes in three batches per day."
+  },
+  {
+   "n": 509,
+   "lang": "mixed",
+   "text": "ร้านนี้มีบริการ delivery ฟรีในระยะสามกิโลเมตร"
+  },
+  {
+   "n": 510,
+   "lang": "en",
+   "text": "Close the door quietly, the baby is sleeping."
+  },
+  {
+   "n": 511,
+   "lang": "en",
+   "text": "Dig deep in the earth for pirate's gold."
+  },
+  {
+   "n": 512,
+   "lang": "mixed",
+   "text": "ถ้าไม่แน่ใจ ลองถาม AI ดูก่อนก็ได้"
+  },
+  {
+   "n": 513,
+   "lang": "en",
+   "text": "We're out of milk, can you buy some on your way home?"
+  },
+  {
+   "n": 514,
+   "lang": "en",
+   "text": "Seven seals were stamped on great sheets."
+  },
+  {
+   "n": 515,
+   "lang": "mixed",
+   "text": "ช่วยบอกทุกคนว่า meeting วันนี้เลื่อนไปบ่ายสาม"
+  },
+  {
+   "n": 516,
+   "lang": "en",
+   "text": "The sensor sends a reading to the server every second."
+  },
+  {
+   "n": 517,
+   "lang": "en",
+   "text": "The streets are narrow and full of sharp turns."
+  },
+  {
+   "n": 518,
+   "lang": "mixed",
+   "text": "ช่วย scan เอกสารพวกนี้แล้วเก็บไว้ใน Drive"
+  },
+  {
+   "n": 519,
+   "lang": "en",
+   "text": "Good morning everyone, let's get started."
+  },
+  {
+   "n": 520,
+   "lang": "en",
+   "text": "The corner store was robbed last night."
+  },
+  {
+   "n": 521,
+   "lang": "mixed",
+   "text": "คืนนี้มีถ่ายทอดสดฟุตบอลนัด final"
+  },
+  {
+   "n": 522,
+   "lang": "en",
+   "text": "I think we should try a different approach."
+  },
+  {
+   "n": 523,
+   "lang": "en",
+   "text": "When you hear the bell, come quickly."
+  },
+  {
+   "n": 524,
+   "lang": "mixed",
+   "text": "ขอบคุณที่ช่วย test ระบบให้นะครับ"
+  },
+  {
+   "n": 525,
+   "lang": "en",
+   "text": "That was the best mango sticky rice I've ever had."
+  }
+ ]
+}

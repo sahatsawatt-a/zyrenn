@@ -1,0 +1,55 @@
+# Optional overlay for a machine with an NVIDIA GPU: the picture model
+# (docker/dino, DINOv2), which "Find similar" in the Drive asks how pictures
+# look. NOT loaded by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.dino.yml
+#   DINO_URL=http://dino:3000      # without it the app offers no "Find similar"
+#
+# Then `docker compose up -d dino` (the first build is ~7 GB and some minutes)
+# and `php artisan drive:picture-vectors` for the pictures already in Drives.
+# It needs the NVIDIA Container Toolkit. A machine without a GPU can still run
+# it, slower: build with DINO_TORCH=cpu and take out the `deploy` block below.
+#
+# No `ports`: only the app and the worker ask it, on the compose network. The
+# model is in the image, so it reaches nothing.
+services:
+    dino:
+        build:
+            context: ./docker/dino
+            args:
+                TORCH: ${DINO_TORCH:-cu121}
+        image: zyrenn-dino:local
+        pull_policy: never
+        restart: unless-stopped
+        # The server itself from the checkout, so a change to it needs only a
+        # restart; the model and its libraries are in the image
+        volumes:
+            - ./docker/dino/server.py:/srv/server.py:ro
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # PyTorch with CUDA sits near 1.5 GB on its own; the model is on the GPU
+        mem_limit: 2560m
+        pids_limit: 128
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'python',
+                    '-c',
+                    "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/healthz', timeout=4).status == 200 else 1)",
+                ]
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 60s

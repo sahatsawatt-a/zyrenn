@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -82,6 +83,26 @@ class DriveFileController extends Controller
     public function signed(Request $request, DriveFile $file): BinaryFileResponse
     {
         return $this->send($request, $file);
+    }
+
+    /** How long a link to a file works, in minutes. */
+    private const LINK_MINUTES = 30;
+
+    /**
+     * A link to the file that works without signing in, for half an hour,
+     * ending in its name -- for an app on the user's own computer to fetch
+     * it: a slicer opening a design to print.
+     */
+    public function link(DriveFile $file): JsonResponse
+    {
+        Gate::authorize('view', $file);
+
+        $link = URL::temporarySignedRoute('drive.files.signed', now()->addMinutes(self::LINK_MINUTES), [
+            'file' => $file,
+            'name' => DriveFile::nameOnly($file->name) ?: 'file',
+        ], absolute: false);
+
+        return response()->json(['url' => url($link), 'minutes' => self::LINK_MINUTES]);
     }
 
     private function send(Request $request, DriveFile $file): BinaryFileResponse

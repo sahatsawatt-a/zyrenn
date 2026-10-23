@@ -1,6 +1,14 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { Download, FolderPlus, HardDrive, SearchX, Upload } from '@lucide/vue';
+import {
+    Download,
+    FolderPlus,
+    HardDrive,
+    ScanSearch,
+    SearchX,
+    Upload,
+    X,
+} from '@lucide/vue';
 import { useFileDialog } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -45,13 +53,19 @@ const props = defineProps<{
     files: FileRow[];
     filters: { q: string; sort: string; type: string | null };
     allFolders: { ref_id: string; path: string }[];
+    // The picture whose look-alikes are listed, or why they couldn't be found
+    similar: { file: DriveFile; problem: string | null } | null;
+    // This machine has the picture model, so pictures offer "Find similar"
+    findSimilar: boolean;
+    // This machine has speech-to-text, so recordings offer "Transcribe"
+    transcribe: boolean;
 }>();
 
 // Files a workflow saved, MCP uploaded or someone else added, renamed or
 // took away show here as it happens
 useSpaceChanges(
     ['drive'],
-    ['folder', 'breadcrumbs', 'folders', 'files', 'allFolders'],
+    ['folder', 'breadcrumbs', 'folders', 'files', 'allFolders', 'similar'],
 );
 
 const isEmpty = computed(() => !props.folders.length && !props.files.length);
@@ -115,6 +129,7 @@ const typeOptions = [
     { value: 'doc', label: 'Documents' },
     { value: 'audio', label: 'Audio' },
     { value: 'video', label: 'Video' },
+    { value: 'model', label: '3D models' },
     { value: 'archive', label: 'Archives' },
     { value: 'other', label: 'Other' },
 ];
@@ -185,25 +200,40 @@ fileDialog.onChange((list) => upload(Array.from(list ?? [])));
 
 const { droppingFiles, dropZoneProps } = useFileDrop(upload);
 
+// -------------------------------------------------------------- Look-alikes
+// The pictures in this Drive that look like one, from every folder, most
+// alike first; typing a search or opening a folder leaves them
+const showLookAlikes = (file: DriveFile) =>
+    router.get(index.url({ query: { similar: file.ref_id } }));
+
+const leaveSimilar = () =>
+    router.get(
+        index.url({
+            query: props.folder ? { folder: props.folder.ref_id } : {},
+        }),
+    );
+
 // ----------------------------------------------------------------- Opening
 const viewer = useMediaViewer();
 
 // What the viewer can show, in the order the folder lists them: a swipe goes
-// from a picture to the next video and on
+// from a picture to the next video, or 3D model, and on
 const media = computed(() =>
-    props.files.filter((file) => file.is_image || file.is_video),
+    props.files.filter(
+        (file) => file.is_image || file.is_video || file.kind === 'model',
+    ),
 );
 
+const viewed = (item: DriveFile): ViewerItem =>
+    item.is_video
+        ? { type: 'video', src: item.url, title: item.name }
+        : item.kind === 'model'
+          ? { type: 'model', src: item.url, title: item.name }
+          : { type: 'image', src: item.url, alt: item.name };
+
 const openFile = (file: DriveFile) => {
-    if (file.is_image || file.is_video) {
-        viewer.open(
-            media.value.map((item): ViewerItem =>
-                item.is_video
-                    ? { type: 'video', src: item.url, title: item.name }
-                    : { type: 'image', src: item.url, alt: item.name },
-            ),
-            media.value.indexOf(file),
-        );
+    if (media.value.includes(file)) {
+        viewer.open(media.value.map(viewed), media.value.indexOf(file));
 
         return;
     }
@@ -294,6 +324,43 @@ const openFile = (file: DriveFile) => {
             :active="isOver(parent?.ref_id ?? null)"
         />
 
+        <!-- Whose look-alikes these are -->
+        <div
+            v-if="similar"
+            class="bg-muted/50 flex items-center gap-3 rounded-xl border p-2"
+            data-test="similar-banner"
+        >
+            <img
+                :src="similar.file.url"
+                :alt="similar.file.name"
+                class="size-12 shrink-0 rounded-lg object-cover"
+            />
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-medium">
+                    Pictures like “{{ similar.file.name }}”
+                </p>
+                <p class="text-muted-foreground text-xs">
+                    {{
+                        similar.problem ??
+                        (files.length
+                            ? `${files.length} in this Drive, most alike first`
+                            : 'Nothing else in this Drive looks like it')
+                    }}
+                </p>
+            </div>
+            <Tip text="Back to the Drive">
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Back to the Drive"
+                    data-test="leave-similar"
+                    @click="leaveSimilar"
+                >
+                    <X />
+                </Button>
+            </Tip>
+        </div>
+
         <!-- Folders -->
         <Section v-if="folders.length" title="Folders" :count="folders.length">
             <div
@@ -330,9 +397,12 @@ const openFile = (file: DriveFile) => {
                     v-bind="dragProps(fileItem(file))"
                     :file="file"
                     :query="props.filters.q"
-                    :searching="isSearching"
+                    :searching="isSearching || similar !== null"
                     :dragging="isDragging(file)"
+                    :find-similar="findSimilar"
+                    :transcribe="transcribe"
                     @open="openFile(file)"
+                    @similar="showLookAlikes(file)"
                     @rename="rename(fileItem(file))"
                     @move="move(fileItem(file))"
                     @remove="remove(fileItem(file))"
@@ -341,7 +411,15 @@ const openFile = (file: DriveFile) => {
         </Section>
 
         <EmptyState
-            v-if="isEmpty && isFiltered"
+            v-if="isEmpty && similar"
+            :icon="ScanSearch"
+            :title="
+                similar.problem ? 'Couldn’t compare pictures' : 'No look-alikes'
+            "
+        />
+
+        <EmptyState
+            v-else-if="isEmpty && isFiltered"
             :icon="SearchX"
             title="Nothing matches"
         >

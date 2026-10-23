@@ -6,6 +6,7 @@ use App\Http\Controllers\Drive\DriveFolderController;
 use App\Http\Controllers\Drive\DriveUploadLinkController;
 use App\Http\Controllers\Drive\DriveZipController;
 use App\Http\Controllers\Drive\PhotoEditController;
+use App\Http\Controllers\Drive\TranscriptController;
 use Illuminate\Support\Facades\Route;
 
 // A user's private file store, and each project's. Every file is streamed back
@@ -29,13 +30,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('drive')->name('drive.')->group(function () {
         Route::resource('files', DriveFileController::class)->only(['show', 'update', 'destroy']);
         Route::get('files/{file}/original', [PhotoEditController::class, 'original'])->name('files.original');
+        // A recording's words (#76)
+        Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');
+        Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])
+            ->middleware('throttle:20,1')
+            ->name('files.transcript.store');
+        Route::post('files/{file}/transcript/note', [TranscriptController::class, 'note'])->name('files.transcript.note');
+        // A link that opens it without signing in, for a little while: a slicer fetching a design (#96)
+        Route::get('files/{file}/link', [DriveFileController::class, 'link'])
+            ->middleware('throttle:30,1')
+            ->name('files.link');
         Route::resource('folders', DriveFolderController::class)->only(['update', 'destroy']);
     });
 });
 
 // One file, for the renderer drawing a board (App\Support\Board\BoardRender): no
-// session, only a signed link that runs out in minutes
-Route::get('drive/files/{file}/signed', [DriveFileController::class, 'signed'])
+// session, only a signed link that runs out in minutes. It may end in the file's
+// name, which a slicer reads its format from.
+Route::get('drive/files/{file}/signed/{name?}', [DriveFileController::class, 'signed'])
     ->middleware('signed:relative')
     ->name('drive.files.signed');
 

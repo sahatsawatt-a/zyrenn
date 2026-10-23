@@ -2,6 +2,7 @@
 import {
     Download,
     ExternalLink,
+    Box,
     File as FileIcon,
     FileArchive,
     FileAudio,
@@ -9,15 +10,20 @@ import {
     FileVideo,
     Folder,
     Play,
+    ScanSearch,
+    ScrollText,
     SlidersHorizontal,
 } from '@lucide/vue';
 import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from '@/components/folders/ItemActions.vue';
 import PhotoEditor from '@/components/photo/PhotoEditor.vue';
+import TranscriptDialog from '@/features/drive/components/TranscriptDialog.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { DriveFile } from '@/lib/drive';
+import { transcribe } from '@/lib/drive';
 import { canChange } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
 import { show } from '@/routes/drive/files';
@@ -30,9 +36,19 @@ const props = defineProps<{
     query: string;
     searching: boolean;
     dragging: boolean;
+    // This machine has the picture model, so a picture can find its look-alikes
+    findSimilar?: boolean;
+    // This machine has speech-to-text, so a recording can be transcribed
+    transcribe?: boolean;
 }>();
 
-defineEmits<{ open: []; rename: []; move: []; remove: [] }>();
+defineEmits<{
+    open: [];
+    rename: [];
+    move: [];
+    remove: [];
+    similar: [];
+}>();
 
 // Pictures are viewed and videos played, in place; anything else is opened
 const action = computed(() =>
@@ -49,6 +65,38 @@ const editing = ref(false);
 // After the menu has closed, so the dialog takes the focus it hands back
 const startEditing = () => setTimeout(() => (editing.value = true));
 
+// A recording's words: asked for from its menu, read in a dialog that
+// follows it while it works
+const recording = computed(
+    () =>
+        props.transcribe &&
+        (props.file.kind === 'audio' || props.file.kind === 'video'),
+);
+const transcriptState = computed(() => props.file.transcript?.state ?? null);
+const reading = ref(false);
+const readTranscript = () => setTimeout(() => (reading.value = true));
+
+const startTranscribing = async () => {
+    try {
+        await transcribe(props.file.ref_id);
+        readTranscript();
+    } catch (error) {
+        toast.error((error as Error).message);
+    }
+};
+
+// Once the dialog is closed, the card says how it stands now
+const closedTranscript = (isOpen: boolean) =>
+    !isOpen && router.reload({ only: ['files'] });
+
+// An SVG is a drawing the model can't read
+const similarOffered = computed(
+    () =>
+        props.findSimilar &&
+        props.file.is_image &&
+        props.file.mime !== 'image/svg+xml',
+);
+
 const icon = computed(
     () =>
         ({
@@ -57,6 +105,7 @@ const icon = computed(
             audio: FileAudio,
             video: FileVideo,
             archive: FileArchive,
+            model: Box,
         })[props.file.kind as string] ?? FileIcon,
 );
 </script>
@@ -122,6 +171,37 @@ const icon = computed(
                     {{ formatBytes(file.size) }} ·
                     {{ formatRelativeTime(file.created_at) }}
                 </p>
+                <button
+                    v-if="recording && transcriptState"
+                    type="button"
+                    class="text-muted-foreground hover:text-foreground block truncate text-left text-xs"
+                    data-test="transcript-state"
+                    @click="readTranscript"
+                >
+                    <ScrollText class="mr-1 inline size-3 align-[-2px]" />{{
+                        transcriptState === 'done'
+                            ? 'Transcribed'
+                            : transcriptState === 'failed'
+                              ? 'Couldn’t transcribe'
+                              : transcriptState === 'working'
+                                ? `Transcribing ${file.transcript?.progress ?? 0}%`
+                                : 'Waiting to transcribe'
+                    }}
+                </button>
+                <p
+                    v-if="file.alike !== undefined"
+                    class="text-xs"
+                    :class="
+                        file.same
+                            ? 'text-primary font-medium'
+                            : 'text-muted-foreground'
+                    "
+                    data-test="same-picture"
+                >
+                    {{ Math.round(file.alike * 100) }}% alike{{
+                        file.same ? ' · almost the same' : ''
+                    }}
+                </p>
                 <p
                     v-if="file.edited_from"
                     class="text-muted-foreground truncate text-xs"
@@ -160,11 +240,40 @@ const icon = computed(
                 >
                     <SlidersHorizontal /> Edit photo
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                    v-if="recording && transcriptState"
+                    data-test="read-transcript"
+                    @select="readTranscript"
+                >
+                    <ScrollText /> Transcript
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    v-else-if="recording && canChange()"
+                    data-test="transcribe"
+                    @select="startTranscribing"
+                >
+                    <ScrollText /> Transcribe
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                    v-if="similarOffered"
+                    data-test="find-similar"
+                    @select="$emit('similar')"
+                >
+                    <ScanSearch /> Find similar
+                </DropdownMenuItem>
                 <DropdownMenuItem as-child>
                     <a :href="downloadUrl"><Download /> Download</a>
                 </DropdownMenuItem>
             </ItemActions>
         </div>
+
+        <TranscriptDialog
+            v-if="reading"
+            v-model:open="reading"
+            :file="file"
+            :editable="canChange()"
+            @update:open="closedTranscript"
+        />
 
         <PhotoEditor
             v-if="editing"

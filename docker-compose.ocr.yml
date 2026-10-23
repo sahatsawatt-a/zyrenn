@@ -1,0 +1,33 @@
+# Optional overlay: the text reader (docker/ocr, Tesseract and poppler), which reads the words in pictures
+# and PDFs. CPU only, no GPU needed. NOT loaded by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.ocr.yml
+#   OCR_URL=http://ocr:3000     # without it the app reads no text off pictures or PDFs
+#
+# Then `docker compose up -d --no-deps ocr`.
+#
+# No `ports`: only the app and the workers ask it, on the compose network. It reaches nothing.
+services:
+    ocr:
+        build: ./docker/ocr
+        image: zyrenn-ocr:local
+        pull_policy: never
+        restart: unless-stopped
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/ocr/server.py:/srv/server.py:ro
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # A 300 DPI page and Tesseract's models: a few hundred MB at most
+        mem_limit: 1g
+        pids_limit: 64
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 20s

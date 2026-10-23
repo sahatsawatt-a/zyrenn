@@ -2,6 +2,7 @@
 
 namespace App\Models\Drive;
 
+use App\Jobs\MakePictureVector;
 use App\Jobs\MakeVideoMp4;
 use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
@@ -9,6 +10,7 @@ use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Models\Owner;
 use App\Models\User;
+use App\Support\Drive\PictureLooks;
 use App\Support\Drive\VideoMp4;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -16,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -61,6 +64,13 @@ class DriveFile extends Model
      */
     public const VIDEO_MIMES = ['video/mp4', 'video/x-m4v', 'video/quicktime', 'video/webm', 'video/ogg'];
 
+    /**
+     * 3D models the app can show and turn (resources/js/lib/models.ts), told
+     * by their extension: their mime types are many, and often just text or
+     * a zip.
+     */
+    public const MODEL_EXTENSIONS = ['stl', 'glb', 'gltf', 'obj', '3mf', 'ply'];
+
     /** The largest upload, in kilobytes (docker/php/uploads.ini allows the same). */
     public const MAX_KB = 512000;
 
@@ -70,6 +80,18 @@ class DriveFile extends Model
         static::created(function (DriveFile $file) {
             if (VideoMp4::wanted($file)) {
                 MakeVideoMp4::dispatch($file->id)->afterCommit();
+            }
+
+            // A picture is looked at for "Find similar" once it is in
+            if (PictureLooks::wanted($file)) {
+                MakePictureVector::dispatch($file->id)->afterCommit();
+            }
+        });
+
+        // ...and again when its bytes are other ones
+        static::updated(function (DriveFile $file) {
+            if ($file->wasChanged('path') && PictureLooks::wanted($file)) {
+                MakePictureVector::dispatch($file->id)->afterCommit();
             }
         });
 
@@ -116,6 +138,26 @@ class DriveFile extends Model
     public function edits(): HasMany
     {
         return $this->hasMany(self::class, 'source_id');
+    }
+
+    /**
+     * How the picture looks to the picture model, for "Find similar".
+     *
+     * @return HasOne<PictureVector, $this>
+     */
+    public function pictureVector(): HasOne
+    {
+        return $this->hasOne(PictureVector::class, 'drive_file_id');
+    }
+
+    /**
+     * What the recording says, once it has been asked for (Transcribing).
+     *
+     * @return HasOne<Transcript, $this>
+     */
+    public function transcript(): HasOne
+    {
+        return $this->hasOne(Transcript::class, 'drive_file_id');
     }
 
     /**
@@ -173,6 +215,8 @@ class DriveFile extends Model
 
         return match (true) {
             $mime === 'application/pdf' || $ext === 'pdf' => 'pdf',
+            // Before text/: an ASCII STL or an OBJ reads as text/plain
+            in_array($ext, self::MODEL_EXTENSIONS, true) => 'model',
             str_starts_with($mime, 'image/') => 'image',
             str_starts_with($mime, 'audio/') => 'audio',
             str_starts_with($mime, 'video/') => 'video',
@@ -237,6 +281,8 @@ class DriveFile extends Model
             // from, and how many copies an original has -- in the same Drive
             ...($this->relationLoaded('source') ? ['edited_from' => $this->sameOwner($this->source) ? $this->source->only(['ref_id', 'name']) : null] : []),
             ...(isset($this->edits_count) ? ['edits_count' => (int) $this->edits_count] : []),
+            // A recording's transcript, how far it has got, when the Drive is listed
+            ...($this->relationLoaded('transcript') ? ['transcript' => $this->transcript?->only(['state', 'progress'])] : []),
         ];
     }
 }

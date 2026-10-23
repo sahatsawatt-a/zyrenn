@@ -1,0 +1,63 @@
+# Optional overlay for a machine with an NVIDIA GPU: text-to-speech (docker/tts, #83) -- Thai, English and both
+# in one sentence, in a voice copied from a few seconds of someone, or English in Kokoro's own voices. NOT loaded
+# by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.tts.yml
+#   TTS_URL=http://tts:3000   # without it the app offers no speech
+#
+# Then `docker compose up -d --no-deps tts`. The first build fetches PyTorch (about 3 GB); the first start fetches
+# F5-TTS Thai (1.3 GB) into the `tts-models` volume, and each engine its weights on first use. The voices it
+# copies are kept in the `tts-voices` volume.
+#
+# No `ports`: only the app asks it, on the compose network.
+services:
+    tts:
+        build:
+            context: ./docker
+            dockerfile: tts/Dockerfile
+        image: zyrenn-tts:local
+        pull_policy: never
+        restart: unless-stopped
+        environment:
+            TTS_ENGINES: f5_thai,kokoro,mms_thai
+            # A model let go of after this long unused, so the GPU is free for Whisper and DINO
+            TTS_IDLE_SECONDS: '120'
+            # Long runs (learning a voice, measuring) logged where `python docker/runlog.py status storage/logs/runlogs`
+            # reads them mid-run; RUN_LOG=0 turns it off, RUN_FAIL_FAST / RUN_SMOKE stop early (docker/runlog.py)
+            RUN_LOG: ${RUN_LOG:-1}
+            RUN_LOG_DIR: /runlogs
+            RUN_FAIL_FAST: ${RUN_FAIL_FAST:-0}
+            RUN_SMOKE: ${RUN_SMOKE:-0}
+            # A voice's learning keeps a point to listen to every this many updates (about 4 s each on the 2060)
+            TRAIN_SAVE_EVERY: ${TRAIN_SAVE_EVERY:-300}
+        volumes:
+            - tts-models:/models
+            - tts-voices:/voices
+            - ./storage/logs/runlogs:/runlogs
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # Learning a voice (#87) holds the model, its averaged copy and a half-size copy to listen to in RAM while
+        # it saves: 4 GB was out-of-memory killed at the first save
+        mem_limit: 6g
+        pids_limit: 256
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 30s
+            timeout: 5s
+            retries: 4
+            start_period: 10m
+
+volumes:
+    tts-models:
+    tts-voices:

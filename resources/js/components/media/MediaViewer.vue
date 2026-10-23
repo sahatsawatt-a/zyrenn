@@ -11,7 +11,14 @@ import {
     X,
 } from '@lucide/vue';
 import { useElementSize, useEventListener, useScrollLock } from '@vueuse/core';
-import { computed, nextTick, reactive, ref, watch } from 'vue';
+import {
+    computed,
+    defineAsyncComponent,
+    nextTick,
+    reactive,
+    ref,
+    watch,
+} from 'vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -25,6 +32,11 @@ import {
 import { useMediaViewer } from '@/composables/useMediaViewer';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import Tip from '@/components/common/Tip.vue';
+
+// Brings Three.js with it, so only once a model is opened
+const ModelViewer = defineAsyncComponent(
+    () => import('@/components/model/ModelViewer.vue'),
+);
 
 const { items, index, isOpen, current, close, step } = useMediaViewer();
 
@@ -176,9 +188,11 @@ const saveAs = async (to: 'download' | 'drive') => {
     }
 };
 
-// A video is played rather than looked over: no zoom, no panning, and the
-// keys and clicks on it are its own player's
-const playing = computed(() => current.value?.type === 'video');
+// A video is played rather than looked over, and a 3D model turned by its
+// own controls: no zoom, no panning, and the clicks on it are its own
+const playing = computed(
+    () => current.value?.type === 'video' || current.value?.type === 'model',
+);
 
 // Zoom keeping the point under (clientX, clientY) fixed; the stage centre by default
 const zoomTo = (scale: number, clientX?: number, clientY?: number) => {
@@ -500,6 +514,18 @@ useEventListener(
                         class="block max-h-[calc(100vh-7rem)] w-fit max-w-[92vw] shadow-2xl"
                         data-test="viewer-video"
                     />
+                    <div
+                        v-else-if="current.type === 'model'"
+                        class="h-[calc(100dvh-7rem)] w-[92vw] max-w-5xl overflow-hidden rounded-lg shadow-2xl"
+                        data-test="viewer-model"
+                    >
+                        <ModelViewer
+                            :key="current.src"
+                            :src="current.src"
+                            :name="current.title"
+                            show-size
+                        />
+                    </div>
                     <img
                         v-else-if="current.type === 'image'"
                         :key="current.src"
@@ -557,6 +583,13 @@ useEventListener(
 
             <p v-if="!playing" class="pb-3 text-center text-xs text-white/40">
                 Scroll to zoom · drag to move · double-click for actual size
+            </p>
+            <p
+                v-else-if="current.type === 'model'"
+                class="pb-3 text-center text-xs text-white/40"
+            >
+                Drag to turn · scroll or pinch to zoom · right-drag to move ·
+                double-click to start over
             </p>
         </div>
     </Teleport>

@@ -1,5 +1,6 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="K extends PickKind = MediaKind">
 import {
+    Box,
     Code,
     Workflow,
     FileVideo,
@@ -31,20 +32,25 @@ import {
     listDriveMedia,
     uploadToDrive,
 } from '@/lib/drive';
-import type { DriveFile, MediaKind } from '@/lib/drive';
+import type { DriveFile, MediaKind, PickKind } from '@/lib/drive';
+import { MODEL_EXTENSIONS, isModelFile } from '@/lib/models';
 import { cn } from '@/lib/utils';
 import { parseYouTube, youTubeThumbnail } from '@/lib/youtube';
 import Tip from '@/components/common/Tip.vue';
 
 // What was chosen, whichever way: by then it is just where it lives and its name
-export type PickedMedia = { kind: MediaKind; src: string; name: string };
+export type PickedMedia<K extends PickKind = MediaKind> = {
+    kind: K;
+    src: string;
+    name: string;
+};
 
 const open = defineModel<boolean>('open', { required: true });
 
 const props = withDefaults(
     defineProps<{
-        // Pictures, or videos that play where they are put
-        kind?: MediaKind;
+        // Pictures, videos that play where they are put, or 3D models
+        kind: K;
         // Where the picked image is going, said plainly in the dialog
         destination?: string;
         // A board can take SVG markup or a Mermaid diagram as a drawing; a
@@ -54,7 +60,6 @@ const props = withDefaults(
         youtube?: boolean;
     }>(),
     {
-        kind: 'image',
         destination: 'the note',
         allowMarkup: false,
         youtube: false,
@@ -62,7 +67,7 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-    (e: 'insert', picked: PickedMedia[]): void;
+    (e: 'insert', picked: PickedMedia<K>[]): void;
     (e: 'markup', svg: string): void;
     (e: 'mermaid', source: string): void;
 }>();
@@ -70,26 +75,36 @@ const emit = defineEmits<{
 type Tab = 'upload' | 'drive' | 'link' | 'markup' | 'mermaid';
 
 const video = computed(() => props.kind === 'video');
+const model = computed(() => props.kind === 'model');
 
 // Everything the dialog says that depends on what it is picking
 const words = computed(() =>
-    video.value
+    model.value
         ? {
-              title: 'Add video',
-              plural: 'videos',
-              types: 'MP4, WebM, MOV or Ogg',
-              accept: VIDEO_MIMES,
-              accepts: isVideoFile,
-              example: 'https://example.com/clip.mp4',
+              title: 'Add 3D model',
+              plural: '3D models',
+              types: 'STL, GLB, glTF, OBJ, 3MF or PLY',
+              accept: MODEL_EXTENSIONS.map((extension) => `.${extension}`),
+              accepts: isModelFile,
+              example: '',
           }
-        : {
-              title: 'Add image',
-              plural: 'images',
-              types: 'JPG, PNG, GIF, WebP, AVIF or SVG',
-              accept: IMAGE_MIMES,
-              accepts: isImageFile,
-              example: 'https://example.com/picture.png',
-          },
+        : video.value
+          ? {
+                title: 'Add video',
+                plural: 'videos',
+                types: 'MP4, WebM, MOV or Ogg',
+                accept: VIDEO_MIMES,
+                accepts: isVideoFile,
+                example: 'https://example.com/clip.mp4',
+            }
+          : {
+                title: 'Add image',
+                plural: 'images',
+                types: 'JPG, PNG, GIF, WebP, AVIF or SVG',
+                accept: IMAGE_MIMES,
+                accepts: isImageFile,
+                example: 'https://example.com/picture.png',
+            },
 );
 
 const tabs = computed(() =>
@@ -97,10 +112,13 @@ const tabs = computed(() =>
         {
             id: 'upload' as const,
             label: 'Upload',
-            icon: video.value ? FileVideo : ImageUp,
+            icon: model.value ? Box : video.value ? FileVideo : ImageUp,
         },
         { id: 'drive' as const, label: 'From Drive', icon: HardDrive },
-        { id: 'link' as const, label: 'Link', icon: Link2 },
+        // A model elsewhere can't be fetched from here: it goes into the Drive first
+        ...(model.value
+            ? []
+            : [{ id: 'link' as const, label: 'Link', icon: Link2 }]),
         ...(props.allowMarkup && !video.value
             ? [
                   { id: 'markup' as const, label: 'SVG', icon: Code },
@@ -154,7 +172,7 @@ const insertMarkup = () => {
     open.value = false;
 };
 
-const finish = (picked: PickedMedia[]) => {
+const finish = (picked: PickedMedia<K>[]) => {
     if (picked.length) {
         emit('insert', picked);
     }
@@ -162,7 +180,7 @@ const finish = (picked: PickedMedia[]) => {
     open.value = false;
 };
 
-const pickedFrom = (file: DriveFile): PickedMedia => ({
+const pickedFrom = (file: DriveFile): PickedMedia<K> => ({
     kind: props.kind,
     src: file.url,
     name: file.name,
@@ -187,7 +205,7 @@ const upload = async (files: File[]) => {
     }
 
     uploading.value = accepted.length;
-    const picked: PickedMedia[] = [];
+    const picked: PickedMedia<K>[] = [];
 
     // Sequential, so they land in the order they were chosen
     for (const file of accepted) {
@@ -456,8 +474,19 @@ watch(tab, (current) => {
                                 @click="toggle(file)"
                                 @dblclick="finish([pickedFrom(file)])"
                             >
+                                <!-- A model has no picture of itself: its name, under its mark -->
+                                <span
+                                    v-if="model"
+                                    class="text-muted-foreground flex size-full flex-col items-center justify-center gap-1.5 p-2"
+                                >
+                                    <Box class="size-7" />
+                                    <span
+                                        class="line-clamp-2 text-center text-[11px] break-all"
+                                        >{{ file.name }}</span
+                                    >
+                                </span>
                                 <!-- A video's first moments stand in for a thumbnail -->
-                                <template v-if="video">
+                                <template v-else-if="video">
                                     <video
                                         :src="`${file.url}#t=0.5`"
                                         preload="metadata"

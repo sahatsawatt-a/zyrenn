@@ -4,6 +4,8 @@ export type ViewerItem =
     | { type: 'image'; src: string; alt?: string }
     // Played, not zoomed; `start` picks up where a smaller player left off
     | { type: 'video'; src: string; title?: string; start?: number }
+    // Turned and zoomed by its own controls; its name says its format
+    | { type: 'model'; src: string; title: string }
     // Already-rendered markup, e.g. a Mermaid diagram, with a way to keep it
     // as a picture when whoever opened it can make one
     | { type: 'svg'; svg: string; title?: string; save?: SaveImage };

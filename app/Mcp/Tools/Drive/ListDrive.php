@@ -21,7 +21,7 @@ class ListDrive extends DriveTool
         return [
             'search' => $schema->string()->description('Only files whose name contains this (case-insensitive). Searches every folder.'),
             'folder' => $this->folderArgument($schema, 'Only files directly in this folder.'),
-            'kind' => $schema->string()->enum(['image', 'pdf', 'doc', 'audio', 'video', 'archive', 'other'])->description('Only files of this kind.'),
+            'kind' => $schema->string()->enum(['image', 'pdf', 'doc', 'audio', 'video', 'model', 'archive', 'other'])->description('Only files of this kind ("model": 3D models, STL, GLB/glTF, OBJ, 3MF or PLY).'),
             'limit' => $schema->integer()->min(1)->max(100)->default(25)->description('Maximum number of files to return.'),
         ];
     }

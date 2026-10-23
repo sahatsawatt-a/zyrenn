@@ -181,6 +181,48 @@ class DriveTest extends TestCase
         $this->assertSame('ftypmp42', $part->streamedContent());
     }
 
+    public function test_3d_models_are_their_own_kind_and_are_picked_on_their_own()
+    {
+        $user = User::factory()->create();
+        // An ASCII STL sniffs as text, a 3MF as a zip: the name says what they are
+        $stl = $this->upload($user, UploadedFile::fake()->createWithContent('Case.STL', "solid case\nendsolid case\n"));
+        $printed = $this->upload($user, UploadedFile::fake()->createWithContent('lid.3mf', "PK\x03\x04".str_repeat("\x00", 64)));
+        $this->upload($user, self::png());
+
+        $this->assertSame('model', $stl->kind);
+        $this->assertSame('model', $printed->kind);
+        // Fetched by the viewer, not shown by the browser itself
+        $this->assertStringStartsWith('attachment', $this->get(route('drive.files.show', $stl))->headers->get('Content-Disposition'));
+
+        $this->getJson(route('drive.pick', ['kind' => 'model']))
+            ->assertOk()
+            ->assertJsonCount(2, 'files')
+            ->assertJsonPath('files.0.kind', 'model');
+        $this->getJson(route('drive.pick'))->assertJsonCount(1, 'files');
+
+        $this->get(route('drive.index', ['type' => 'model']))
+            ->assertInertia(fn (Assert $page) => $page->has('files', 2));
+    }
+
+    public function test_a_link_to_a_file_opens_it_without_signing_in_for_a_while()
+    {
+        $user = User::factory()->create();
+        $case = $this->upload($user, UploadedFile::fake()->createWithContent('Sensor case.3mf', "PK\x03\x04".str_repeat("\x00", 64)));
+
+        $url = $this->actingAs($user)->getJson(route('drive.files.link', $case))->assertOk()->json('url');
+
+        // Ending in its name, which a slicer reads its format from
+        $this->assertStringContainsString('/signed/Sensor%20case.3mf?', $url);
+        auth()->logout();
+        $this->get($url)->assertOk();
+        $this->get(str_replace('signature=', 'signature=0', $url))->assertForbidden();
+
+        $this->travel(31)->minutes();
+        $this->get($url)->assertForbidden();
+
+        $this->actingAs(User::factory()->create())->getJson(route('drive.files.link', $case))->assertForbidden();
+    }
+
     public function test_a_file_name_that_is_not_plain_ascii_still_downloads()
     {
         $user = User::factory()->create();

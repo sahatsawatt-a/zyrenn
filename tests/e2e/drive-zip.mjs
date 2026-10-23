@@ -47,11 +47,14 @@ await runBoard(
 
             return path;
         };
+        // The film is made MP4 in the Drive by a job of its own (MakeVideoMp4):
+        // walk.webm or walk.mp4, whichever it is by the time it is zipped
         const listed = (path) =>
             execFileSync('unzip', ['-Z1', path])
                 .toString()
                 .trim()
                 .split('\n')
+                .map((name) => name.replace(/walk\.mp4$/, 'walk.webm'))
                 .sort();
 
         // ------------------------------------------- from the folder's menu

@@ -1,0 +1,57 @@
+# Optional overlay for a machine with an NVIDIA GPU: speech-to-text (docker/whisper, whisper.cpp from Prism),
+# which transcribes the Drive's recordings. NOT loaded by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.whisper.yml
+#   WHISPER_URL=http://whisper:3000   # without it the app offers no "Transcribe"
+#
+# Then `docker compose up -d --no-deps whisper`. The first build compiles whisper.cpp twice (CUDA and CPU) and
+# takes a while; the first start downloads the model (~900 MB) into the `whisper-models` volume, once. It needs
+# the NVIDIA Container Toolkit. A machine without a GPU can still run it, slower: take out the `deploy` block
+# and server.py uses the CPU binary.
+#
+# No `ports`: only the app and the checks worker ask it, on the compose network.
+services:
+    whisper:
+        build: ./docker/whisper
+        image: zyrenn-whisper:local
+        pull_policy: never
+        restart: unless-stopped
+        environment:
+            # large-v3-turbo, as Prism settled on: it recovers from whisper's long-form repetition loop
+            # (whisper.cpp #3744) that hangs the full large-v3 on a hard recording, and handles Thai
+            STT_MODEL: ggml-large-v3-turbo-q8_0
+            # Thai to a Thai model, in 10 s pieces (server.py): a machine with NECTEC's Pathumma converted into
+            # the volume (done here for #81) sets STT_THAI_MODEL=ggml-pathumma-large-q5_0 in .env -- a third
+            # fewer Thai errors. Unset, turbo takes Thai too.
+            STT_THAI_MODEL: ${STT_THAI_MODEL:-}
+            STT_THREADS: '4'
+        volumes:
+            - whisper-models:/models
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/whisper/server.py:/opt/whisper/server.py:ro
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # On the GPU it needs little; the CPU fallback holds the model in memory instead (~1.5 GB)
+        mem_limit: 3g
+        pids_limit: 128
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            # The first start downloads the model
+            start_period: 10m
+
+volumes:
+    whisper-models:
