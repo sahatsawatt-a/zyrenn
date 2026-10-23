@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Workflow\CodeAdminController;
+use App\Http\Controllers\Workflow\HtmlPreviewController;
 use App\Http\Controllers\Workflow\WorkflowController;
 use App\Http\Controllers\Workflow\WorkflowFolderController;
 use App\Http\Controllers\Workflow\WorkflowRunController;
@@ -16,6 +17,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('workflows', WorkflowController::class)->only(['show', 'update', 'destroy']);
     Route::post('workflows/{workflow}/publish', [WorkflowController::class, 'publish'])->name('workflows.publish');
     Route::patch('workflows/{workflow}/enabled', [WorkflowController::class, 'enable'])->name('workflows.enable');
+
+    // A step's HTML as its test data fills it, beside its settings
+    Route::post('workflows/{workflow}/html-preview', HtmlPreviewController::class)
+        ->middleware('throttle:120,1')->name('workflows.html-preview');
 
     // Running it, and how its runs went
     Route::get('workflows/{workflow}/runs', [WorkflowRunController::class, 'index'])->name('workflows.runs.index');

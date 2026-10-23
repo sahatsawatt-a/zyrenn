@@ -5,6 +5,7 @@ namespace App\Support\Workflow\Steps;
 use App\Support\Connections\Services;
 use App\Support\Outside\RemoteDownloadFailed;
 use App\Support\Outside\SmtpTransports;
+use App\Support\Workflow\HtmlText;
 use App\Support\Workflow\References;
 use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
@@ -40,7 +41,8 @@ final class MailSend implements Step
         }
 
         $subject = trim($step->text('subject'));
-        $body = $step->text('body');
+        $html = $step->setting('format') === 'html';
+        $body = $html ? $step->html('body') : $step->text('body');
 
         if ($subject === '' && trim($body) === '') {
             throw new StepFailed('Give it a subject or something to say.');
@@ -55,7 +57,7 @@ final class MailSend implements Step
         $email = (new Email)->from($from)->to(...$to)->cc(...$cc)->bcc(...$bcc)->replyTo(...$replyTo)->subject($subject);
 
         match ($step->setting('format')) {
-            'html' => $email->html($body)->text(trim(html_entity_decode(strip_tags($body), ENT_QUOTES | ENT_HTML5, 'UTF-8'))),
+            'html' => $email->html($body)->text(HtmlText::of($body)),
             'markdown' => $email->html(Str::markdown($body, ['html_input' => 'escape', 'allow_unsafe_links' => false]))->text($body),
             default => $email->text($body),
         };

@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflow\Steps;
 
+use App\Support\ThaiPay\BahtText;
 use NumberFormatter;
 
 /**
@@ -26,6 +27,8 @@ final class NumberStep implements Step
 
         $text = match ($style) {
             'plain' => number_format($number, $decimals, '.', ''),
+            // Thai baht in words, for receipts and invoices: สามร้อยห้าสิบบาทถ้วน
+            'baht' => BahtText::of((float) $number),
             'currency' => self::currency($number, $decimals, $language, strtoupper(trim($step->text('currency')) ?: 'USD')),
             default => self::formatted($number, $decimals, $language, match ($style) {
                 'percent' => NumberFormatter::PERCENT,

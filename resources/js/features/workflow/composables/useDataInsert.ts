@@ -1,6 +1,11 @@
 import { ref } from 'vue';
 
-type Field = HTMLInputElement | HTMLTextAreaElement;
+// A box, or a code editor (CodeEditor.vue), which takes a part as a
+// take-data event and puts it where its own cursor is
+type Field = HTMLInputElement | HTMLTextAreaElement | HTMLElement;
+
+const isBox = (field: Field): field is HTMLInputElement | HTMLTextAreaElement =>
+    field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement;
 
 /**
  * A part of the test data, clicked rather than dragged: it goes into the
@@ -21,9 +26,11 @@ export function useDataInsert() {
         );
 
     function focused(event: FocusEvent) {
-        const target = event.target as HTMLElement | null;
+        const target = (event.target as HTMLElement | null)?.closest?.(
+            '[data-takes-data]',
+        );
 
-        if (target?.matches?.('[data-takes-data]')) {
+        if (target) {
             last = target as Field;
         }
     }
@@ -45,6 +52,14 @@ export function useDataInsert() {
 
         const text =
             field.dataset.takesData === 'formula' ? path : `{{ ${path} }}`;
+
+        if (!isBox(field)) {
+            field.dispatchEvent(new CustomEvent('take-data', { detail: text }));
+            last = field;
+
+            return true;
+        }
+
         const start = field.selectionStart ?? field.value.length;
         const end = field.selectionEnd ?? start;
 

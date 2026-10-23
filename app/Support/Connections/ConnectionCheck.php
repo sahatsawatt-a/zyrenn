@@ -7,8 +7,14 @@ use App\Support\Agents\Toolbox;
 use App\Support\Ai\AiClient;
 use App\Support\Ai\AiFailed;
 use App\Support\Outside\RemoteDownload;
+use App\Support\Workflow\Steps\BblCall;
+use App\Support\Workflow\Steps\GbPrimePayCall;
 use App\Support\Workflow\Steps\GithubCall;
+use App\Support\Workflow\Steps\OpnCall;
+use App\Support\Workflow\Steps\ScbCall;
+use App\Support\Workflow\Steps\StepFailed;
 use App\Support\Workflow\Steps\StripeCall;
+use App\Support\Workflow\Steps\TwoC2PCall;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -50,6 +56,11 @@ class ConnectionCheck
             Services::TAVILY => $this->tavily($connection),
             Services::GITHUB => $this->github($connection),
             Services::STRIPE => $this->stripe($connection),
+            Services::SCB => $this->bankToken(fn () => ScbCall::token($connection), $connection),
+            Services::BBL => $this->bankToken(fn () => BblCall::token($connection), $connection),
+            Services::OPN => $this->gateway(fn () => OpnCall::ask($connection, 'GET', '/account'), OpnCall::testing($connection)),
+            Services::TWOC2P => $this->gateway(fn () => TwoC2PCall::payment($connection, 'ZYCHECK'.now()->format('ymdHis')), TwoC2PCall::testing($connection)),
+            Services::GBPRIMEPAY => $this->gateway(fn () => GbPrimePayCall::status($connection, 'ZYCHECK'.now()->format('ymdHi')), GbPrimePayCall::testing($connection)),
             Services::PROMPTX => $this->promptx($connection),
             Services::MCP => $this->mcp($connection),
             default => ['ok' => true, 'message' => 'Nothing to try ahead: it is checked when it is used.'],
@@ -221,6 +232,45 @@ class ConnectionCheck
         return ['ok' => false, 'message' => in_array($response->status(), [401, 403], true) || $response->json('error.code') === 190
             ? 'WhatsApp refused the access token: the one from API Setup lasts a day.'
             : 'WhatsApp said: '.Meta::said($response)];
+    }
+
+    /**
+     * Whether a payment gateway answers the connection's keys -- asked
+     * after its account, or a payment that is not there -- and whether it
+     * is a test one.
+     *
+     * @param  callable(): mixed  $ask
+     * @return array{ok: bool, message: string}
+     */
+    private function gateway(callable $ask, bool $testing): array
+    {
+        try {
+            $ask();
+        } catch (StepFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        return ['ok' => true, 'message' => $testing ? 'Works: in test mode, so nothing is really paid.' : 'Works: live, so payments are real.'];
+    }
+
+    /**
+     * Whether a bank gives the app a token (SCB, Bangkok Bank): its key
+     * and secret are right, and it is set to the right place.
+     *
+     * @param  callable(): string  $token
+     * @return array{ok: bool, message: string}
+     */
+    private function bankToken(callable $token, Connection $connection): array
+    {
+        try {
+            $token();
+        } catch (StepFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        return ['ok' => true, 'message' => $connection->setting('env') === 'production'
+            ? 'Works: for real, so payments are real.'
+            : 'Works: the bank\'s sandbox, so nothing is really paid.'];
     }
 
     /**

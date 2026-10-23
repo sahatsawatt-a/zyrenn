@@ -400,6 +400,14 @@ XML;
         $this->assertSame($output['message_id'], $email->getHeaders()->get('Message-ID')?->getBodyAsString() === "<{$output['message_id']}>" ? $output['message_id'] : null);
         $this->assertStringNotContainsString('app-pass', (string) json_encode($run->steps()->get()->toArray()));
 
+        // Written in HTML: what a formula gives is escaped, and its text version reads as words
+        $html = $this->runChain($user, [
+            $this->node('mail', 'mail.send', ['connection' => $smtp->ref_id, 'to' => 'ada@example.com', 'subject' => 'Hi', 'body' => '<p>Hi {{ trigger.name }}</p><div style="display:none">Preheader</div><a href="{{ trigger.link }}">Join</a>', 'format' => 'html', 'unsure' => 'ask']),
+        ], ['name' => '<i>Ada</i>', 'link' => 'https://x.test/j?a=1&b=2']);
+        $this->assertAllWentThrough($html);
+        $this->assertSame('<p>Hi &lt;i&gt;Ada&lt;/i&gt;</p><div style="display:none">Preheader</div><a href="https://x.test/j?a=1&amp;b=2">Join</a>', $sent->emails[1]->getHtmlBody());
+        $this->assertSame("Hi <i>Ada</i>\n\nJoin (https://x.test/j?a=1&b=2)", $sent->emails[1]->getTextBody());
+
         $bad = $this->runChain($user, [$this->node('mail', 'mail.send', ['connection' => $smtp->ref_id, 'to' => 'not an address', 'subject' => 'Hi', 'body' => 'Hi', 'format' => 'text', 'unsure' => 'ask'])]);
         $this->assertSame('"not an address" in "To" is not an email address.', $this->step($bad, 'mail')->error['message']);
 
@@ -408,6 +416,46 @@ XML;
         $inside = $this->runChain($user, [$this->node('mail', 'mail.send', ['connection' => $smtp->ref_id, 'to' => 'ada@example.com', 'subject' => 'Hi', 'body' => 'Hi', 'format' => 'text', 'unsure' => 'ask'])]);
         $this->assertStringContainsString('not on the public internet', $this->step($inside, 'mail')->error['message']);
         $this->assertTrue(Validator::make(['settings' => ['host' => 'smtp.example.com', 'port' => '3306', 'from' => 'a@example.com']], Services::rules(Services::SMTP))->fails());
-        $this->assertCount(1, $sent->emails);
+        $this->assertCount(2, $sent->emails);
+    }
+
+    public function test_an_html_step_escapes_what_it_is_given_but_raw_html_and_writes_a_text_version()
+    {
+        $user = User::factory()->create();
+
+        $run = $this->runChain($user, [
+            $this->node('head', 'data.html', ['html' => '<h1>Hi</h1>']),
+            $this->node('page', 'data.html', ['html' => '<div>{{ raw(node("head").html) }}<p>{{ trigger.name }}</p><a href="{{ trigger.link }}">Open</a><div style="display:none">Preheader</div></div>']),
+            $this->node('own', 'data.html', ['html' => '<p>Hi</p>', 'text' => 'Hello, {{ trigger.name }}']),
+        ], ['name' => '<b>Bo & co</b>', 'link' => 'https://x.test/?a=1&b=2']);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame([
+            'html' => '<div><h1>Hi</h1><p>&lt;b&gt;Bo &amp; co&lt;/b&gt;</p><a href="https://x.test/?a=1&amp;b=2">Open</a><div style="display:none">Preheader</div></div>',
+            'text' => "Hi\n\n<b>Bo & co</b>\n\nOpen (https://x.test/?a=1&b=2)",
+        ], $this->step($run, 'page')->output);
+        // A text version of its own is kept as written, not escaped
+        $this->assertSame('Hello, <b>Bo & co</b>', $this->step($run, 'own')->output['text']);
+    }
+
+    public function test_the_html_preview_is_filled_from_test_data_and_says_what_it_cannot_work_out()
+    {
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->create();
+        $preview = fn (array $body, ?User $as = null) => $this->actingAs($as ?? $user)->postJson(route('workflows.html-preview', $workflow), $body);
+
+        $preview([
+            'html' => '<p>{{ trigger.name }}</p><p>{{ node("fetch").total }}</p>{{ node("gone").x }}',
+            'trigger' => ['name' => '<Ada>'],
+            'steps' => ['fetch' => ['total' => 12]],
+        ])->assertOk()->assertJson([
+            'html' => '<p>&lt;Ada&gt;</p><p>12</p>{{ node(&quot;gone&quot;).x }}',
+            'text' => "<Ada>\n\n12\n\n{{ node(\"gone\").x }}",
+            'problems' => [['formula' => 'node("gone").x']],
+        ]);
+
+        // One never closed works out nothing
+        $preview(['html' => '<p>{{ trigger.name</p>'])->assertOk()->assertJson(['html' => null]);
+        $preview(['html' => '<p>Hi</p>'], User::factory()->create())->assertForbidden();
     }
 }

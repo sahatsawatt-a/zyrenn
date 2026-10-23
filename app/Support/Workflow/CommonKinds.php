@@ -66,9 +66,9 @@ final class CommonKinds
                 ['name' => 'pattern', 'label' => 'Pattern', 'type' => 'text', 'required' => false, 'placeholder' => 'l j F Y', 'when' => ['format' => 'custom']],
                 $language,
             ]),
-            self::kind('data.number', Steps\NumberStep::class, 'Format a number', 'calculator', 'data', 'Writes a number for people -- with thousands marked, as money, as a percentage, or in words -- as a language writes it; text with a number in it ("฿1,234.50") is read first. Gives out value (as written) and number.', [
+            self::kind('data.number', Steps\NumberStep::class, 'Format a number', 'calculator', 'data', 'Writes a number for people -- with thousands marked, as money, as a percentage, in words, or as baht in Thai words for a receipt -- as a language writes it; text with a number in it ("฿1,234.50") is read first. Gives out value (as written) and number.', [
                 ['name' => 'value', 'label' => 'Number', 'type' => 'template', 'required' => true, 'placeholder' => '{{ input.total }}'],
-                ['name' => 'style', 'label' => 'Write it', 'type' => 'choice', 'required' => true, 'default' => 'thousands', 'options' => ['thousands' => 'With thousands marked: 1,234.50', 'plain' => 'Plain: 1234.50', 'currency' => 'As money: ฿1,234.50', 'percent' => 'As a percentage: 0.25 is 25%', 'words' => 'In words: one thousand two hundred']],
+                ['name' => 'style', 'label' => 'Write it', 'type' => 'choice', 'required' => true, 'default' => 'thousands', 'options' => ['thousands' => 'With thousands marked: 1,234.50', 'plain' => 'Plain: 1234.50', 'currency' => 'As money: ฿1,234.50', 'percent' => 'As a percentage: 0.25 is 25%', 'words' => 'In words: one thousand two hundred', 'baht' => 'Baht in Thai words: สามร้อยห้าสิบบาทถ้วน']],
                 ['name' => 'decimals', 'label' => 'Decimal places', 'type' => 'number', 'required' => false, 'default' => 2],
                 ['name' => 'currency', 'label' => 'Currency', 'type' => 'template', 'required' => false, 'placeholder' => 'THB', 'help' => 'Three letters: THB, USD, EUR.', 'when' => ['style' => 'currency']],
                 $language,
@@ -81,6 +81,10 @@ final class CommonKinds
                 ['name' => 'pattern', 'label' => 'Find is', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Words, as they are', 'yes' => 'A pattern (a regular expression)'], 'when' => ['do' => 'replace']],
                 ['name' => 'by', 'label' => 'Between them', 'type' => 'text', 'required' => false, 'placeholder' => ',', 'help' => '\n for a new line. Left empty, a comma (and a space when joining).', 'when' => ['do' => ['split', 'join']]],
                 ['name' => 'length', 'label' => 'At most, in letters', 'type' => 'number', 'required' => false, 'default' => 100, 'when' => ['do' => 'cut']],
+            ]),
+            self::kind('data.html', Steps\HtmlStep::class, 'HTML', 'file-code', 'data', 'Makes a page of HTML -- an email, a page to answer with -- from a template, previewed as it is written. What its {{ formulas }} give is escaped; {{ raw(node("x").html) }} puts HTML in as it is. Gives out html, and text: the same in plain words.', [
+                ['name' => 'html', 'label' => 'HTML', 'type' => 'html', 'required' => true, 'placeholder' => '<p>Hi {{ trigger.name }},</p>'],
+                ['name' => 'text', 'label' => 'Text version', 'type' => 'template', 'required' => false, 'help' => 'For mail apps that show no HTML. Left empty, it is made from the HTML: its words, each link followed by its address.'],
             ]),
             self::kind('data.hash', Steps\HashStep::class, 'Hash and encode', 'fingerprint', 'data', 'Makes a hash of text, an HMAC signature with a secret -- what a service checks a request by -- encodes or decodes base64, base64url, hex or URL, or makes a new UUID. Gives out value.', [
                 ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'hash', 'options' => ['hash' => 'A hash', 'hmac' => 'An HMAC signature', 'encode' => 'Encode', 'decode' => 'Decode', 'uuid' => 'A new UUID']],
@@ -120,7 +124,7 @@ final class CommonKinds
                 ['name' => 'bcc', 'label' => 'Bcc', 'type' => 'template', 'required' => false],
                 ['name' => 'reply_to', 'label' => 'Replies go to', 'type' => 'template', 'required' => false],
                 ['name' => 'subject', 'label' => 'Subject', 'type' => 'template', 'required' => true, 'placeholder' => 'Your order {{ trigger.order }}'],
-                ['name' => 'body', 'label' => 'Message', 'type' => 'template', 'required' => true],
+                ['name' => 'body', 'label' => 'Message', 'type' => 'template', 'required' => true, 'html' => ['format' => 'html'], 'help' => 'Written in HTML, what its {{ formulas }} give is escaped; {{ raw(...) }} puts HTML in as it is -- an HTML step\'s, say.'],
                 ['name' => 'format', 'label' => 'Written in', 'type' => 'choice', 'required' => true, 'default' => 'text', 'options' => ['text' => 'Plain text', 'markdown' => 'Markdown, sent as HTML', 'html' => 'HTML']],
             ], sends: true, unsure: $unsure),
         ];

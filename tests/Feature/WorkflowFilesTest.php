@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Chat\ChatRoom;
 use App\Models\Connection;
 use App\Models\Drive\DriveFile;
+use App\Models\Drive\DriveFolder;
 use App\Models\Project;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
@@ -683,5 +684,70 @@ class WorkflowFilesTest extends TestCase
         // Only what a model can look at
         $run = $this->runChain($user, [$this->node('ask', 'ai.chat', ['connection' => $ai->ref_id, 'prompt' => 'And this?', 'pictures' => $this->step($notes, 'save')->output['ref_id']])]);
         $this->assertStringContainsString('not a picture a model can look at', $this->step($run, 'ask')->error['message']);
+    }
+
+    public function test_a_model_that_thinks_first_can_be_asked_to_answer_straight_away()
+    {
+        Http::fake(['openrouter.ai/*' => Http::response("data: {\"choices\":[{\"delta\":{\"content\":\"Done\"}}]}\n\ndata: [DONE]\n\n")]);
+        $user = User::factory()->create();
+        $ai = Connection::factory()->openrouter()->for($user)->create(['settings' => ['base_url' => 'https://openrouter.ai/api/v1', 'default_model' => 'some/model']]);
+
+        $this->runChain($user, [$this->node('ask', 'ai.chat', ['connection' => $ai->ref_id, 'prompt' => 'Quick', 'thinking' => 'off'])]);
+        Http::assertSent(fn (Request $request) => $request['messages'][0]['content'] === 'Quick' && ($request['reasoning'] ?? null) === ['enabled' => false]);
+
+        // As the model does, unless told
+        $this->runChain($user, [$this->node('ask', 'ai.chat', ['connection' => $ai->ref_id, 'prompt' => 'Slow'])]);
+        Http::assertSent(fn (Request $request) => $request['messages'][0]['content'] === 'Slow' && ! isset($request['reasoning']));
+    }
+
+    // --- Pictures: how the Drive's pictures look (#75) ---
+
+    public function test_a_workflow_finds_a_pictures_look_alikes_in_a_folder_and_compares_two()
+    {
+        $this->fakeDino(['photo' => [1.0, 0.0, 0.0], 'red mug' => [1.0, 0.2, 0.0], 'blue mug' => [1.0, 1.0, 0.0], 'chair' => [0.0, 0.0, 1.0], 'elsewhere' => [1.0, 0.0, 0.0]]);
+        $user = User::factory()->create();
+        $products = DriveFolder::factory()->for($user)->create(['name' => 'Products']);
+        $put = function (string $looks, ?DriveFolder $folder = null) use ($user): DriveFile {
+            Storage::disk(DriveFile::DISK)->put("drive/test/{$looks}.png", $looks);
+
+            return DriveFile::factory()->for($user)->create(['name' => "{$looks}.png", 'path' => "drive/test/{$looks}.png", 'folder_id' => $folder?->id]);
+        };
+        $photo = $put('photo');
+        $red = $put('red mug', $products);
+        $put('blue mug', $products);
+        $put('chair', $products);
+        $put('elsewhere');
+        $this->work();
+
+        $run = $this->runChain($user, [
+            $this->node('like', 'picture.similar', ['file' => $photo->ref_id, 'folder' => 'Products', 'limit' => 5]),
+            $this->node('one', 'picture.similar', ['file' => $photo->ref_id, 'limit' => 1]),
+            $this->node('nowhere', 'picture.similar', ['file' => $photo->ref_id, 'folder' => 'No such folder', 'limit' => 5]),
+            $this->node('same', 'picture.compare', ['first' => $photo->ref_id, 'second' => '{{ node("like").best.ref_id }}']),
+        ]);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status, (string) $run->error);
+        $like = $this->step($run, 'like')->output;
+        // Only the folder's, and not the chair
+        $this->assertSame(['red mug.png', 'blue mug.png'], array_column($like['files'], 'name'));
+        $this->assertSame([$red->ref_id, 2, true], [$like['best']['ref_id'], $like['count'], $like['files'][0]['same']]);
+        $this->assertSame(['elsewhere.png'], array_column($this->step($run, 'one')->output['files'], 'name'));
+        $this->assertSame(['files' => [], 'best' => null, 'count' => 0], $this->step($run, 'nowhere')->output);
+        $same = $this->step($run, 'same')->output;
+        $this->assertEqualsWithDelta(0.98, $same['alike'], 0.01);
+        $this->assertSame([true, 'red mug.png'], [$same['same'], $same['second']['name']]);
+    }
+
+    public function test_a_picture_step_fails_plainly_without_the_model_or_with_what_it_cannot_read()
+    {
+        $user = User::factory()->create();
+        $cat = $this->picture($user);
+
+        $run = $this->runChain($user, [$this->node('like', 'picture.similar', ['file' => $cat->ref_id, 'limit' => 5])]);
+        $this->assertStringContainsString('picture model is not set up', $this->step($run, 'like')->error['message']);
+
+        $this->fakeDino([]);
+        $run = $this->runChain($user, [$this->node('same', 'picture.compare', ['first' => $cat->ref_id, 'second' => $cat->ref_id])]);
+        $this->assertStringContainsString('not a picture the model can read', $this->step($run, 'same')->error['message']);
     }
 }

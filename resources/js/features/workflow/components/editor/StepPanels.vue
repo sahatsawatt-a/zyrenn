@@ -145,6 +145,7 @@ function insertData(path: string) {
             :data-shown="dataShown || compact"
             :dragging="dragging"
             :compact="compact"
+            :samples="samples"
             @show-data="showData(true)"
             @update="emit('update', $event)"
             @duplicate="emit('duplicate')"

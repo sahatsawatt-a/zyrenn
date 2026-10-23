@@ -1,5 +1,6 @@
 import {
     Activity,
+    ArrowRightLeft,
     AtSign,
     BadgeCheck,
     Ban,
@@ -41,6 +42,7 @@ import {
     Image,
     Images,
     Info,
+    Landmark,
     Link,
     List,
     ListChecks,
@@ -73,17 +75,22 @@ import {
     Pin,
     PinOff,
     Play,
+    QrCode,
     Receipt,
+    ReceiptText,
     Repeat,
     Reply,
     Rss,
+    ScanSearch,
     ScrollText,
     Search,
+    SearchCheck,
     Send,
     Sheet,
     Shield,
     Signpost,
     Slash,
+    Smartphone,
     Smile,
     Sparkles,
     Split,
@@ -108,6 +115,7 @@ import {
     UserPlus,
     UserSearch,
     Users,
+    Wallet,
     Webhook,
     Workflow,
 } from '@lucide/vue';
@@ -152,6 +160,7 @@ const ICONS: Record<string, Component> = {
     'file-up': FileUp,
     reply: Reply,
     images: Images,
+    'scan-search': ScanSearch,
     sticker: Sticker,
     'map-pin': MapPin,
     contact: Contact,
@@ -227,6 +236,15 @@ const ICONS: Record<string, Component> = {
     'git-branch': GitBranch,
     'git-commit-horizontal': GitCommitHorizontal,
     'file-code': FileCode,
+    'qr-code': QrCode,
+    landmark: Landmark,
+    wallet: Wallet,
+    'arrow-right-left': ArrowRightLeft,
+    'receipt-text': ReceiptText,
+    'search-check': SearchCheck,
+    // Payment gateways (zyrenn-62's)
+    'circle-check': CircleCheck,
+    smartphone: Smartphone,
     'file-pen': FilePen,
     activity: Activity,
     package: Package,
@@ -255,6 +273,10 @@ const TONES: Record<string, { strip: string; tile: string }> = {
     drive: {
         strip: 'bg-orange-500',
         tile: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+    },
+    pictures: {
+        strip: 'bg-yellow-500',
+        tile: 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400',
     },
     tickets: {
         strip: 'bg-red-500',
@@ -287,6 +309,68 @@ const TONES: Record<string, { strip: string; tile: string }> = {
     stripe: {
         strip: 'bg-[#635bff]',
         tile: 'bg-[#635bff]/10 text-[#635bff] dark:text-[#a29dff]',
+    },
+    // Thai payments: PromptPay's blue; slip checks green; each bank its own
+    payments: {
+        strip: 'bg-sky-600',
+        tile: 'bg-sky-600/10 text-sky-700 dark:text-sky-400',
+    },
+    promptpay: {
+        strip: 'bg-[#0f3d82]',
+        tile: 'bg-[#0f3d82]/10 text-[#0f3d82] dark:bg-[#5b8fe0]/15 dark:text-[#8db3f0]',
+    },
+    easyslip: {
+        strip: 'bg-emerald-500',
+        tile: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+    },
+    slipok: {
+        strip: 'bg-teal-500',
+        tile: 'bg-teal-500/10 text-teal-600 dark:text-teal-400',
+    },
+    rdcw: {
+        strip: 'bg-lime-600',
+        tile: 'bg-lime-600/10 text-lime-700 dark:text-lime-400',
+    },
+    thunder: {
+        strip: 'bg-yellow-500',
+        tile: 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400',
+    },
+    truemoney: {
+        strip: 'bg-orange-500',
+        tile: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
+    },
+    kbank: {
+        strip: 'bg-[#138f2d]',
+        tile: 'bg-[#138f2d]/10 text-[#138f2d] dark:text-[#5fd07a]',
+    },
+    scb: {
+        strip: 'bg-[#4e2a84]',
+        tile: 'bg-[#4e2a84]/10 text-[#4e2a84] dark:bg-[#a98bd6]/15 dark:text-[#c4acec]',
+    },
+    bbl: {
+        strip: 'bg-[#1e4598]',
+        tile: 'bg-[#1e4598]/10 text-[#1e4598] dark:bg-[#7a9be0]/15 dark:text-[#9cb5ec]',
+    },
+    bot: {
+        strip: 'bg-[#1b3a6b]',
+        tile: 'bg-[#1b3a6b]/10 text-[#1b3a6b] dark:bg-[#7d9fd4]/15 dark:text-[#a3bde6]',
+    },
+    krungsri: {
+        strip: 'bg-[#d4a106]',
+        tile: 'bg-[#d4a106]/10 text-[#a67c00] dark:text-[#f2c94c]',
+    },
+    // Payment gateways (zyrenn-62's)
+    opn: {
+        strip: 'bg-[#1a56f0]',
+        tile: 'bg-[#1a56f0]/10 text-[#1a56f0] dark:bg-[#7da0f7]/15 dark:text-[#a3bcf9]',
+    },
+    twoc2p: {
+        strip: 'bg-[#00968f]',
+        tile: 'bg-[#00968f]/10 text-[#00796f] dark:text-[#4fd1c5]',
+    },
+    gbprimepay: {
+        strip: 'bg-[#e8681e]',
+        tile: 'bg-[#e8681e]/10 text-[#c2541a] dark:text-[#f5a06b]',
     },
     github: {
         strip: 'bg-neutral-800 dark:bg-neutral-300',
@@ -350,6 +434,27 @@ export const iconOf = (type?: NodeType): Component =>
 
 export const toneOf = (type?: NodeType) =>
     (type && TONES[type.group]) || TONES.data;
+
+// What a step does in a few words, for a tip: its description says
+// everything it gives out, for whoever sets it up -- or an AI writing it --
+// and that whole is too long to read while pointing
+const SUMMARY_ENDS = [': ', ' -- ', '; ', ', and gives out', ', gives out'];
+
+export function summaryOf(type?: NodeType): string {
+    const whole = (type?.description ?? '').trim();
+    let summary = whole.match(/^.*?[.!?](?=\s|$)/s)?.[0] ?? whole;
+
+    for (const end of SUMMARY_ENDS) {
+        const at = summary.indexOf(end);
+
+        // A cut that would leave a word or two keeps the rest
+        if (at >= 12) {
+            summary = summary.slice(0, at).replace(/[,.]$/, '') + '.';
+        }
+    }
+
+    return summary;
+}
 
 // What a way out is called on the canvas; a single one needs no name
 export const handleLabel = (handle: string) =>

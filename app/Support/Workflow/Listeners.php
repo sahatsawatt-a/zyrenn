@@ -33,6 +33,12 @@ final class Listeners
         'trigger.channel' => 'channel',
         'trigger.github' => 'github',
         'trigger.stripe' => 'stripe',
+        'trigger.kbank' => 'kbank',
+        'trigger.scb' => 'scb',
+        'trigger.bbl' => 'bbl',
+        'trigger.opn' => 'opn',
+        'trigger.twoc2p' => 'twoc2p',
+        'trigger.gbprimepay' => 'gbprimepay',
     ];
 
     public static function rebuild(Workflow $workflow): void
@@ -64,7 +70,7 @@ final class Listeners
                     'key' => match ($kind) {
                         'chat_room' => (string) ($node['config']['room'] ?? ''),
                         'webhook' => (string) ($node['config']['token'] ?? ''),
-                        'telegram', 'line', 'whatsapp', 'instagram', 'instagram_message', 'threads', 'channel', 'github', 'stripe' => (string) ($node['config']['connection'] ?? ''),
+                        'telegram', 'line', 'whatsapp', 'instagram', 'instagram_message', 'threads', 'channel', 'github', 'stripe', 'scb', 'bbl', 'kbank', 'opn', 'twoc2p', 'gbprimepay' => (string) ($node['config']['connection'] ?? ''),
                         default => '',
                     },
                     'settings' => $node['config'],

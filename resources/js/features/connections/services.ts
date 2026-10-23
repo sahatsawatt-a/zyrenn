@@ -1,24 +1,27 @@
 import {
-    CreditCard,
     AtSign,
     Briefcase,
     Camera,
     Cpu,
+    CreditCard,
     Flag,
     GitBranch,
     Hash,
     KeyRound,
+    Landmark,
     Mail,
     MessageCircle,
     MessageSquare,
     Phone,
     Plug,
     Radar,
+    ReceiptText,
     Search,
     Send,
     Server,
     ShieldCheck,
     Sparkles,
+    Wallet,
     Webhook,
     Workflow,
 } from '@lucide/vue';
@@ -38,7 +41,13 @@ export type Field = {
     spent?: boolean;
 };
 
-export type ServiceGroup = 'ai' | 'messaging' | 'social' | 'search' | 'http';
+export type ServiceGroup =
+    | 'ai'
+    | 'messaging'
+    | 'social'
+    | 'search'
+    | 'payments'
+    | 'http';
 
 export type Service = {
     label: string;
@@ -120,6 +129,12 @@ export const GROUPS: {
         description: 'Keys for searching the web, and reading its pages.',
     },
     {
+        key: 'payments',
+        title: 'Payments',
+        description:
+            'Thai banks and slip checks: payments made, slips checked.',
+    },
+    {
         key: 'http',
         title: 'HTTP & webhooks',
         description:
@@ -183,6 +198,19 @@ export function lookOf(service: string, group?: ServiceGroup): Look {
             return { icon: CreditCard, tone: TONES.violet };
         case 'promptx':
             return { icon: Workflow, tone: TONES.violet };
+        case 'easyslip':
+        case 'slipok':
+        case 'rdcw':
+        case 'thunder':
+            return { icon: ReceiptText, tone: TONES.green };
+        case 'truemoney':
+            return { icon: Wallet, tone: TONES.amber };
+        case 'kbank':
+        case 'scb':
+        case 'bbl':
+        case 'krungsri':
+        case 'bot':
+            return { icon: Landmark, tone: TONES.blue };
         case 'http_header':
             return { icon: KeyRound, tone: TONES.amber };
         case 'webhook_secret':
@@ -301,6 +329,41 @@ const GUIDES: Record<string, Guide> = {
         },
     },
     promptx: { summary: 'Makes and runs PromptX flows' },
+    easyslip: {
+        summary: 'Checks slips from any Thai bank',
+        docs: { label: 'EasySlip', url: 'https://developer.easyslip.com' },
+    },
+    slipok: {
+        summary: 'Checks slips, and that they paid you',
+        docs: { label: 'SlipOK', url: 'https://slipok.com' },
+    },
+    rdcw: {
+        summary: 'Checks slips by their QR code',
+        docs: { label: 'RDCW', url: 'https://slip.rdcw.co.th/docs' },
+    },
+    thunder: {
+        summary: 'Checks slips by their QR code',
+        docs: { label: 'Thunder', url: 'https://thunder.in.th' },
+    },
+    truemoney: { summary: 'Looks up TrueMoney Wallet transfers' },
+    kbank: {
+        summary: 'Slips and Thai QR payments, at KBank',
+        docs: {
+            label: 'K API portal',
+            url: 'https://apiportal.kasikornbank.com',
+        },
+    },
+    bot: {
+        summary: 'Exchange rates and bank holidays',
+        docs: { label: 'BoT API portal', url: 'https://apiportal.bot.or.th' },
+    },
+    krungsri: {
+        summary: 'Accounts and transfers, at Krungsri',
+        docs: {
+            label: 'Krungsri Developers',
+            url: 'https://developers.krungsri.com',
+        },
+    },
     http_header: { summary: 'A key or token for one API' },
     webhook_secret: { summary: 'Proves a webhook is genuine' },
 };

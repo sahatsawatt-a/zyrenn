@@ -603,7 +603,7 @@ final class GithubCall implements Step
         }
     }
 
-    private static function http(Connection $github): PendingRequest
+    public static function http(Connection $github): PendingRequest
     {
         return Http::timeout(30)
             ->withToken((string) $github->secret('token'))

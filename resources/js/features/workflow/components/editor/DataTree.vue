@@ -259,8 +259,11 @@ const rules = (row: Row) => (props.bare ? row.depth : row.depth - 1);
 // data-takes-data -- and a formula takes it bare, without the {{ }} the
 // browser put in for a template
 function landing(event: DragEvent) {
-    const target = event.target as HTMLInputElement | HTMLTextAreaElement;
-    const takes = target.getAttribute?.('data-takes-data');
+    // On a code editor, what is dropped lands on a line inside it
+    const target = ((event.target as HTMLElement | null)?.closest?.(
+        '[data-takes-data]',
+    ) ?? event.target) as HTMLInputElement | HTMLTextAreaElement;
+    const takes = target?.getAttribute?.('data-takes-data');
     const path = event.dataTransfer?.getData('application/x-workflow-path');
 
     if (!takes || target.disabled) {

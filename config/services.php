@@ -83,6 +83,43 @@ return [
         'url' => env('PYTHON_URL', 'http://python:3000'),
     ],
 
+    'dino' => [
+        // The picture model (docker/dino, from docker-compose.dino.yml), which says how
+        // pictures look for "Find similar" in the Drive; empty turns that off
+        'url' => env('DINO_URL'),
+    ],
+
+    'whisper' => [
+        // Speech-to-text (docker/whisper, from docker-compose.whisper.yml), which transcribes the
+        // Drive's recordings; empty turns that off
+        'url' => env('WHISPER_URL'),
+        // What it listens for: a language code (th, en) or auto, to tell by itself
+        'language' => env('WHISPER_LANGUAGE', 'auto'),
+    ],
+
+    'ocr' => [
+        // The text reader (docker/ocr, from docker-compose.ocr.yml): Tesseract and poppler,
+        // which read the words in pictures and PDFs; empty turns that off
+        'url' => env('OCR_URL'),
+    ],
+
+    'tts' => [
+        // Text-to-speech (docker/tts, from docker-compose.tts.yml): Thai, English and both, in copied voices
+        // or Kokoro's own; empty turns speech off
+        'url' => env('TTS_URL'),
+        // Where a recorded sentence is checked (#87): "checks", with transcribing and the browser checks, so the GPU
+        // takes one speech job at a time -- but behind a check run under way; "default", the general worker, at once
+        'check_queue' => env('VOICE_CHECK_QUEUE', 'checks'),
+    ],
+
+    'layout' => [
+        // The document reader (docker/layout, from docker-compose.layout.yml): each way of reading a page's
+        // layout on its own, for the Lab's Documents tab; empty turns live reading off
+        'url' => env('LAYOUT_URL'),
+        // The test run's example pages and every method's results, kept by `php artisan lab:documents`
+        'examples' => env('LAYOUT_EXAMPLES', storage_path('app/lab/documents')),
+    ],
+
     'chrome' => [
         // The PDF printer (docker/chrome), private on the compose network
         'url' => env('CHROME_URL', 'http://chrome:3000'),

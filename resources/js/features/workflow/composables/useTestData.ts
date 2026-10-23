@@ -19,6 +19,37 @@ export type Sample = {
     id?: string;
 };
 
+/**
+ * What a {{ formula }} can name from the test data, for an editor to offer:
+ * trigger.name, node("fetch").total, input.order.id -- two parts deep, the
+ * names as a run gave them.
+ */
+export function formulaNames(samples: Sample[]): string[] {
+    const names: string[] = [];
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+        typeof value === 'object' && value !== null && !Array.isArray(value);
+
+    for (const sample of samples) {
+        if (!sample.reached || !isRecord(sample.value)) {
+            continue;
+        }
+
+        for (const [key, value] of Object.entries(sample.value)) {
+            names.push(`${sample.name}.${key}`);
+
+            if (isRecord(value)) {
+                names.push(
+                    ...Object.keys(value).map(
+                        (inner) => `${sample.name}.${key}.${inner}`,
+                    ),
+                );
+            }
+        }
+    }
+
+    return names.slice(0, 300);
+}
+
 const FINAL = ['succeeded', 'failed', 'cancelled'];
 
 export function useTestData(

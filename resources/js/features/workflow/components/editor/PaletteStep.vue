@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Zap } from '@lucide/vue';
-import { iconOf, toneOf } from '@/features/workflow/steps';
+import { iconOf, summaryOf, toneOf } from '@/features/workflow/steps';
 import type { NodeType } from '@/features/workflow/types';
 import Tip from '@/components/common/Tip.vue';
 
@@ -24,7 +24,7 @@ function drag(event: DragEvent, type: NodeType) {
 </script>
 
 <template>
-    <Tip :text="type.description">
+    <Tip :text="summaryOf(type)">
         <button
             type="button"
             draggable="true"
@@ -47,7 +47,7 @@ function drag(event: DragEvent, type: NodeType) {
                 <span
                     v-if="compact"
                     class="text-muted-foreground line-clamp-1 text-xs"
-                    >{{ type.description }}</span
+                    >{{ summaryOf(type) }}</span
                 >
             </span>
             <Zap

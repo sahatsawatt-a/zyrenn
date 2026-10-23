@@ -4,6 +4,8 @@
 export type SettingType =
     | 'text'
     | 'template'
+    // A template of HTML: its values escaped, and a preview beside it
+    | 'html'
     | 'formula'
     | 'json'
     | 'code'
@@ -45,10 +47,12 @@ export type Setting = {
     // Shown only while another setting is so: one value, any of a list, or
     // ("true") set to anything but none
     when?: Record<string, string | boolean | string[]>;
+    // A template that is HTML while another setting is so, previewed as such
+    html?: Record<string, string | boolean | string[]>;
     // Named values whose names are any words: what a button says
     labels?: boolean;
     // Names a file in the Drive: its pictures, or its videos, are offered
-    drive?: 'image' | 'video';
+    drive?: 'image' | 'video' | 'any';
     // A room: "any chat linked to …" too; a connection: "the chat's own" too
     linked?: boolean;
     // A Switch's ways: each named value a formula, each name a way out

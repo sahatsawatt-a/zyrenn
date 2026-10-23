@@ -26,6 +26,8 @@ final class Templates
         $instagram = $chosen['instagram'] ?? '';
         $channel = $chosen['channel'] ?? '';
         $ai = $chosen['ai'] ?? '';
+        $easyslip = $chosen['easyslip'] ?? '';
+        $kbank = $chosen['kbank'] ?? '';
 
         return [
             'telegram-room' => [
@@ -120,6 +122,62 @@ final class Templates
                     // Its short name moves to each new menu, so a tab or a step that says "main" means the latest
                     ['name', 'line.richmenu_alias', ['connection' => $line, 'alias' => 'main', 'menu' => '{{ node("make").id }}']],
                     ['show', 'line.richmenu_default', ['connection' => $line, 'menu' => '{{ node("make").id }}']],
+                ]),
+            ],
+            // --- Thai payments (zyrenn-7d's) ---
+            'line-slip-check' => [
+                'title' => 'Slips sent on LINE, checked and thanked',
+                'description' => 'A picture a customer sends your LINE channel is kept in the Drive, checked as a transfer slip with EasySlip, and held up against what you take: paid to your own account or PromptPay, within a day, never used before. Paid, they are thanked with the amount, and it is added to a table; not, they are told why, kindly. Set your account numbers in "Check a payment", and choose the table, after.',
+                'needs' => ['line' => 'Channel', 'easyslip' => 'EasySlip'],
+                'definition' => self::laid([
+                    [0, 0, 'heard', 'trigger.line', ['connection' => $line]],
+                    [1, 0, 'picture', 'logic.if', ['condition' => 'len(trigger.files) > 0']],
+                    [2, 0, 'save', 'line.file', ['connection' => $line, 'folder' => 'Payments/Slips']],
+                    [3, 0, 'check', 'easyslip.verify', ['connection' => $easyslip, 'slip' => '{{ node("save").ref_id }}'], 'continue'],
+                    [4, 0, 'pay', 'payments.check', ['slip' => '{{ node("check") }}', 'to' => '', 'within' => 1440, 'once' => 'yes']],
+                    [5, 0, 'paid', 'logic.if', ['condition' => 'node("pay").ok']],
+                    [6, 0, 'thanks', 'line.reply', ['connection' => $line, 'kind' => 'text', 'text' => 'ได้รับยอด {{ node("pay").amount }} บาทแล้ว ขอบคุณค่ะ 🙏']],
+                    [7, 0, 'keep', 'table.add', ['values' => [
+                        ['name' => 'Paid at', 'value' => '{{ node("pay").paid_at }}'],
+                        ['name' => 'Amount', 'value' => '{{ node("pay").amount }}'],
+                        ['name' => 'Reference', 'value' => '{{ node("pay").reference }}'],
+                        ['name' => 'From', 'value' => '{{ node("check").sender.name }}'],
+                    ]]],
+                    [6, 1, 'sorry', 'line.reply', ['connection' => $line, 'kind' => 'text', 'text' => 'ขออภัยค่ะ ตรวจสอบสลิปไม่ผ่าน: {{ coalesce(node("pay").reason, "อ่านสลิปไม่ได้") }} หากโอนแล้วกรุณาติดต่อร้านค่ะ']],
+                ], [
+                    ['heard', 'out', 'picture'], ['picture', 'true', 'save'], ['save', 'out', 'check'], ['check', 'out', 'pay'],
+                    ['pay', 'out', 'paid'], ['paid', 'true', 'thanks'], ['thanks', 'out', 'keep'], ['paid', 'false', 'sorry'],
+                ]),
+            ],
+            'line-promptpay-qr' => [
+                'title' => 'A PromptPay QR when a customer asks to pay on LINE',
+                'description' => 'A customer who writes "ชำระ 350" -- or "pay 350" -- to your LINE channel is answered with a PromptPay QR for that amount, to your own PromptPay: no bank account or key needed. Put your phone number or ID in "Make a PromptPay QR" after.',
+                'needs' => ['line' => 'Channel'],
+                'definition' => self::laid([
+                    [0, 0, 'heard', 'trigger.line', ['connection' => $line]],
+                    // The amount in what they wrote; a message with none goes on without one
+                    [1, 0, 'amount', 'data.number', ['value' => '{{ trigger.text }}', 'style' => 'plain', 'decimals' => 2], 'continue'],
+                    [2, 0, 'asks', 'logic.if', ['condition' => '(contains(lower(trigger.text), "ชำระ") or contains(lower(trigger.text), "pay")) and coalesce(node("amount").number, 0) > 0']],
+                    [3, 0, 'qr', 'promptpay.qr', ['kind' => 'person', 'to' => '', 'amount' => '{{ node("amount").number }}', 'folder' => 'Payments/QR']],
+                    [4, 0, 'send', 'line.reply', ['connection' => $line, 'kind' => 'text', 'text' => 'สแกนเพื่อชำระ {{ node("qr").amount }} บาท แล้วส่งสลิปกลับมาได้เลยค่ะ', 'file' => '{{ node("qr").file.ref_id }}']],
+                ], [['heard', 'out', 'amount'], ['amount', 'out', 'asks'], ['asks', 'true', 'qr'], ['qr', 'out', 'send']]),
+            ],
+            'kbank-paid-telegram' => [
+                'title' => 'Tell the owner on Telegram when KBank is paid',
+                'description' => 'Each payment KBank says came in to a QR it made is told to the owner in a Telegram chat: how much, from whom, and its reference. Choose the chat after.',
+                'needs' => ['kbank' => 'KBank', 'telegram' => 'Bot'],
+                'definition' => self::chain([
+                    ['paid', 'trigger.kbank', ['connection' => $kbank, 'on' => 'paid']],
+                    ['tell', 'telegram.send', ['connection' => $telegram, 'chat' => '', 'text' => '💰 {{ trigger.text }}']],
+                ]),
+            ],
+            'promptpay-refund' => [
+                'title' => 'A PromptPay QR to pay a customer back',
+                'description' => 'Run by hand with the customer\'s PromptPay and the amount: a QR to pay them back is made and kept in the Drive, under Payments/Refunds, for the owner to scan with the shop\'s banking app. Give it the phone, amount and order as its test data.',
+                'needs' => [],
+                'definition' => self::chain([
+                    ['start', 'trigger.manual', ['payload' => '{"phone": "0812345678", "amount": "350", "order": "A7"}']],
+                    ['qr', 'promptpay.qr', ['kind' => 'person', 'to' => '{{ trigger.phone }}', 'amount' => '{{ trigger.amount }}', 'name' => 'refund-{{ trigger.order }}', 'folder' => 'Payments/Refunds']],
                 ]),
             ],
             'daily-telegram' => [

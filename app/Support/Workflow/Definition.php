@@ -424,6 +424,7 @@ final class Definition
                     break;
 
                 case 'template':
+                case 'html':
                 case 'room':
                 case 'folder':
                     $trees = Template::parse((string) $value);

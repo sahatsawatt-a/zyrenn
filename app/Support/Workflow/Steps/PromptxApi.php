@@ -71,6 +71,25 @@ final class PromptxApi
     }
 
     /**
+     * The account's usual project and a flows token for it, without a step:
+     * what the pure PromptX steps (Api\Services\Promptx) call with.
+     *
+     * @return array{token: string, project: string}
+     *
+     * @throws StepFailed
+     */
+    public static function usual(Connection $account): array
+    {
+        $token = PromptxSignIn::accountToken($account)
+            ?? throw new StepFailed("PromptX no longer takes the sign-in of \"{$account->name}\": type its password on the connection to sign in again.");
+        $user = self::result(self::reach(fn () => Http::timeout(25)->acceptJson()->withToken($token)
+            ->get(PromptxSignIn::ACCOUNT.'/workflow-api/v1/get-user')));
+        $usual = ['token' => (string) $user->json('wfAuth.accessToken'), 'project' => (string) $user->json('wfAuth.projectId')];
+
+        return $usual['token'] !== '' ? $usual : throw new StepFailed('PromptX gave no way into its flows for this account.');
+    }
+
+    /**
      * A request with a flows token.
      */
     public static function as(string $token): PendingRequest

@@ -18,6 +18,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import DriveFileDialog from '@/features/chat/components/DriveFileDialog.vue';
 import ModelPicker from '@/features/chat/components/ModelPicker.vue';
+import CodeEditor from '@/components/common/CodeEditor.vue';
+import {
+    formulaNames,
+    type Sample,
+} from '@/features/workflow/composables/useTestData';
+import HtmlPreview from '@/features/workflow/components/editor/HtmlPreview.vue';
 import NamedValues from '@/features/workflow/components/editor/NamedValues.vue';
 import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import { iconOf, textBox, toneOf } from '@/features/workflow/steps';
@@ -55,6 +61,8 @@ const props = defineProps<{
     dragging: boolean;
     // One of two tabs over the canvas, on a narrow screen
     compact?: boolean;
+    // What the test data gives each name, for a preview of its HTML
+    samples?: Sample[];
 }>();
 
 const emit = defineEmits<{
@@ -285,8 +293,20 @@ const columns = computed(() =>
 );
 
 // Shown only while the setting it depends on is so
-const shown = (setting: Setting) =>
-    Object.entries(setting.when ?? {}).every(([other, wanted]) => {
+const shown = (setting: Setting) => holds(setting.when);
+
+// A template of HTML -- or one while another setting says so, as an
+// email's message written in HTML -- is previewed beside it
+const isHtml = (setting: Setting) =>
+    setting.type === 'html' || (!!setting.html && holds(setting.html));
+const workflowRef = computed(
+    () =>
+        (page.props as { workflow?: { ref_id?: string } }).workflow?.ref_id ??
+        null,
+);
+
+function holds(when: Setting['when']) {
+    return Object.entries(when ?? {}).every(([other, wanted]) => {
         const now = props.step.config[other];
 
         if (Array.isArray(wanted)) {
@@ -301,6 +321,7 @@ const shown = (setting: Setting) =>
                   !(Array.isArray(now) && now.length === 0)
             : now === wanted;
     });
+}
 
 // A room: one of the owner's chats, or worked out while it runs
 const FORMULA = '__formula__';
@@ -945,7 +966,19 @@ async function copyHook(token: unknown) {
                     <Label :for="`setting-${setting.name}`">{{
                         setting.label
                     }}</Label>
+                    <!-- HTML: written in a code editor, previewed under it -->
+                    <CodeEditor
+                        v-if="isHtml(setting)"
+                        :id="`setting-${setting.name}`"
+                        :model-value="String(value(setting) ?? '')"
+                        language="html"
+                        :label="setting.label"
+                        :readonly="!editable"
+                        :names="formulaNames(samples ?? [])"
+                        @update:model-value="set(setting, $event)"
+                    />
                     <textarea
+                        v-else
                         :id="`setting-${setting.name}`"
                         :value="String(value(setting) ?? '')"
                         :rows="setting.type === 'json' ? 7 : 3"
@@ -970,6 +1003,15 @@ async function copyHook(token: unknown) {
                     >
                         {{ jsonProblem(value(setting)) }}
                     </p>
+                    <HtmlPreview
+                        v-if="isHtml(setting) && workflowRef"
+                        :workflow="workflowRef"
+                        :html="String(value(setting) ?? '')"
+                        :samples="samples ?? []"
+                        :editable="editable"
+                        :label="setting.label"
+                        @update="set(setting, $event)"
+                    />
                     <Button
                         v-if="setting.drive && editable"
                         variant="outline"

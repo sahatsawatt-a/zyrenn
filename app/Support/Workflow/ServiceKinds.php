@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflow;
 
+use App\Support\ThaiPay\Slip;
 use App\Support\Workflow\Steps\PromptxRun;
 
 /**
@@ -30,7 +31,7 @@ final class ServiceKinds
      */
     public static function all(): array
     {
-        return [...self::serpapi(), ...self::tavily(), ...self::github(), ...self::stripe(), ...self::promptx(), ...self::promptxProject(), ...self::telegram(), ...self::line(), ...self::whatsapp(), ...self::channel(), ...self::linkedin(), ...self::facebook(), ...self::instagram(), ...self::threads()];
+        return [...self::serpapi(), ...self::tavily(), ...self::github(), ...self::stripe(), ...self::promptx(), ...self::promptxProject(), ...self::telegram(), ...self::line(), ...self::whatsapp(), ...self::channel(), ...self::linkedin(), ...self::facebook(), ...self::instagram(), ...self::threads(), ...self::thaiPay(), ...self::scb(), ...self::bbl(), ...self::gateways(), ...self::pure()];
     }
 
     // --- SerpApi ---
@@ -404,6 +405,307 @@ final class ServiceKinds
                 ['name' => 'method', 'label' => 'Method', 'type' => 'choice', 'required' => true, 'default' => 'GET', 'options' => ['GET' => 'GET', 'POST' => 'POST', 'DELETE' => 'DELETE']],
                 ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/coupons'],
                 ['name' => 'params', 'label' => 'Parameters', 'type' => 'fields', 'required' => false, 'default' => [], 'labels' => true, 'help' => 'Named as the docs name them; brackets for what is inside: metadata[order] 1234.'],
+            ]),
+        ];
+    }
+
+    // --- SCB and Bangkok Bank (zyrenn-62's) ---
+
+    /**
+     * SCB's partner API: slips checked, Thai QRs made and their payments
+     * found, and payment links that open SCB EASY. Run by ScbCall.
+     *
+     * @return list<NodeType>
+     */
+    private static function scb(): array
+    {
+        $as = ['name' => 'connection', 'label' => 'SCB', 'type' => 'connection', 'required' => true, 'services' => ['scb']];
+        $amount = ['name' => 'amount', 'label' => 'Amount', 'type' => 'template', 'required' => true, 'placeholder' => '150.00', 'help' => 'In baht, as people write it: 150 or 150.50.'];
+        $ref = fn (int $n, bool $needed, string $help) => ['name' => "ref{$n}", 'label' => "Reference {$n}", 'type' => 'template', 'required' => $needed, 'placeholder' => $n === 1 ? '{{ trigger.order }}' : '', 'help' => $help];
+        $refs = [
+            $ref(1, true, 'What the payment is found by: capital letters and digits, at most 20 -- an order number.'),
+            $ref(2, false, 'Only when the app on SCB\'s portal takes two references.'),
+            $ref(3, false, 'Begins with the app\'s reference 3 prefix (the connection adds it when missing): it tells SCB where to send the payment\'s confirmation.'),
+        ];
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings) => self::kind($type, Steps\ScbCall::class, $label, $icon, $description.' Not yet tried against SCB: it is written as its API reference documents it.', [$as, ...array_values($settings)]);
+
+        return [
+            $kind('scb.slip_verify', 'SCB: check a slip', 'receipt-text', 'Checks a transfer slip with SCB, by the reference in its small QR code: whether SCB has the transfer, and what it says of it. Gives out valid (whether the transfer was found), amount, paid_at, reference, sender and receiver -- each with name, bank, bank_name and account -- message and raw: all it answered. Every slip check gives out the same names.', [Slip::SETTING]),
+            $kind('scb.qr_create', 'SCB: make a QR to pay', 'qr-code', 'Makes a Thai QR code, through SCB, that pays into the shop\'s biller ID from any bank\'s app -- or by card (QR CS), or either. Keeps it in the Drive as a picture to send in a chat. Gives out file (its Drive file), qr (its text), url (SCB\'s own picture of it, for a Thai QR), amount, ref1, ref2 and ref3. When it is paid, SCB sends a confirmation: "A payment comes in to SCB" starts on it.', [
+                ['name' => 'kind', 'label' => 'Paid by', 'type' => 'choice', 'required' => true, 'default' => 'PP', 'options' => ['PP' => 'Any bank\'s app (Thai QR)', 'CS' => 'A card (QR CS)', 'PPCS' => 'Either']],
+                $amount,
+                // Shown by what it is paid by, so checked by the step, not when it is published
+                ...array_map(fn (array $one) => [...$one, 'required' => false, 'when' => ['kind' => ['PP', 'PPCS']]], $refs),
+                ['name' => 'times', 'label' => 'Can be paid', 'type' => 'template', 'required' => false, 'placeholder' => '1', 'help' => 'How many times, up to 9999. Empty, as often as people like.', 'when' => ['kind' => 'PP']],
+                ['name' => 'until', 'label' => 'Until', 'type' => 'template', 'required' => false, 'placeholder' => 'tomorrow 18:00', 'help' => 'When it stops being payable. Needed with "Can be paid".', 'when' => ['kind' => 'PP']],
+                ['name' => 'invoice', 'label' => 'Invoice', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.order }}', 'help' => 'Unique for each card QR: capital letters and digits.', 'when' => ['kind' => ['CS', 'PPCS']]],
+                ['name' => 'merchant', 'label' => 'Merchant ID', 'type' => 'template', 'required' => false, 'help' => 'Empty, the connection\'s.', 'when' => ['kind' => ['CS', 'PPCS']]],
+                ['name' => 'terminal', 'label' => 'Terminal ID', 'type' => 'template', 'required' => false, 'help' => 'Empty, the connection\'s.', 'when' => ['kind' => ['CS', 'PPCS']]],
+                ['name' => 'minutes', 'label' => 'Lasts, minutes', 'type' => 'template', 'required' => false, 'placeholder' => '15', 'when' => ['kind' => ['CS', 'PPCS']]],
+                ['name' => 'note', 'label' => 'Note', 'type' => 'template', 'required' => false, 'when' => ['kind' => ['CS', 'PPCS']]],
+                ['name' => 'folder', 'label' => 'Keep the picture in', 'type' => 'folder', 'required' => false, 'placeholder' => 'Payments/QR'],
+            ]),
+            $kind('scb.qr_payment', 'SCB: find a QR payment', 'search-check', 'Finds the payments made to one of the shop\'s Thai QR codes on a day, by its first reference: for when SCB\'s confirmation did not come. Gives out paid, payment (the first: id, amount, paid_at, ref1, ref2, ref3, payer, payer_account, from_bank, refunded) and payments, with count.', [
+                ['name' => 'date', 'label' => 'Paid on', 'type' => 'template', 'required' => false, 'placeholder' => 'today', 'help' => 'A day: 2026-10-21, or yesterday. Empty, today.'],
+                $refs[0],
+                $refs[1],
+                [...$amount, 'required' => false, 'help' => 'Only payments of this much.'],
+            ]),
+            $kind('scb.app_link', 'SCB: make an app payment link', 'smartphone', 'Makes a link that opens SCB EASY on the payer\'s phone with the bill filled in, to pay from their account. Gives out url (to open, or send in a chat), id (to look it up by), amount, ref1, ref2 and ref3. When it is paid, SCB sends a confirmation: "A payment comes in to SCB" starts on it. Made once, however often the step is tried.', [
+                $amount,
+                ...$refs,
+                ['name' => 'minutes', 'label' => 'Lasts, minutes', 'type' => 'number', 'required' => false, 'help' => 'From 1 to 30. Empty, it does not run out.'],
+                ['name' => 'shop', 'label' => 'Shop name', 'type' => 'template', 'required' => false, 'help' => 'Shown in SCB EASY.'],
+                ['name' => 'back', 'label' => 'Then go to', 'type' => 'template', 'required' => false, 'placeholder' => 'https://example.com/thanks', 'help' => 'A page the payer comes back to after paying.'],
+            ]),
+            $kind('scb.app_payment', 'SCB: read an app payment', 'file-text', 'Reads what became of a link "SCB: make an app payment link" made. Gives out paid, status, amount (what was paid), method (account, card or card in instalments), ref1, ref2, ref3 and raw.', [
+                ['name' => 'id', 'label' => 'Link', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("link").id }}', 'help' => 'Its id, as the step that made it gave out.'],
+            ]),
+            $kind('scb.request', 'SCB: any call', 'globe', 'Any call of SCB\'s partner API, as developer.scb writes it, with the connection\'s token. Gives out answer: what SCB answered, and code (1000 when it went through).', [
+                ['name' => 'method', 'label' => 'Method', 'type' => 'choice', 'required' => true, 'default' => 'GET', 'options' => ['GET' => 'GET', 'POST' => 'POST', 'PUT' => 'PUT']],
+                ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/v1/payment/billpayment/inquiry', 'help' => 'After /partners (or /partners/sandbox).'],
+                ['name' => 'params', 'label' => 'Parameters', 'type' => 'fields', 'required' => false, 'default' => [], 'labels' => true, 'help' => 'Named as the reference names them: in the address for GET, as JSON otherwise.'],
+            ]),
+        ];
+    }
+
+    /**
+     * Bangkok Bank's QR Payment API: QRs made and whether they were paid,
+     * and slips checked. Run by BblCall.
+     *
+     * @return list<NodeType>
+     */
+    private static function bbl(): array
+    {
+        $as = ['name' => 'connection', 'label' => 'Bangkok Bank', 'type' => 'connection', 'required' => true, 'services' => ['bbl']];
+        $amount = ['name' => 'amount', 'label' => 'Amount', 'type' => 'template', 'required' => true, 'placeholder' => '150.00', 'help' => 'In baht, as people write it: 150 or 150.50.'];
+        $ref = fn (int $n, bool $needed) => ['name' => "ref{$n}", 'label' => "Reference {$n}", 'type' => 'template', 'required' => $needed, 'placeholder' => $n === 1 ? '{{ trigger.order }}' : '', 'help' => $n === 1 ? 'What the payment is found by: capital letters and digits, at most 20 -- an order number.' : 'Capital letters and digits, at most 20.'];
+        $refs = [$ref(1, true), $ref(2, false), $ref(3, false)];
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings) => self::kind($type, Steps\BblCall::class, $label, $icon, $description.' Not yet tried against the bank: it is written as its API documents it.', [$as, ...array_values($settings)]);
+
+        return [
+            $kind('bbl.qr_create', 'Bangkok Bank: make a QR to pay', 'qr-code', 'Makes a Thai QR code, through Bangkok Bank, that pays into the shop\'s biller ID from any bank\'s app. Keeps it in the Drive as a picture to send in a chat. Gives out file (its Drive file), qr (its text), qr_code_id (to ask after it by), reference (the bank\'s, to show), amount, ref1, ref2 and ref3. When it is paid, the bank says so: "A payment comes in to Bangkok Bank" starts on it.', [
+                $amount,
+                ...$refs,
+                ['name' => 'shop', 'label' => 'Shop name', 'type' => 'template', 'required' => false, 'help' => 'In English. Empty, the connection\'s.'],
+                ['name' => 'folder', 'label' => 'Keep the picture in', 'type' => 'folder', 'required' => false, 'placeholder' => 'Payments/QR'],
+            ]),
+            $kind('bbl.qr_payment', 'Bangkok Bank: is a QR paid', 'search-check', 'Asks whether a QR "Bangkok Bank: make a QR to pay" made has been paid: for when the bank\'s word did not come. Gives out paid, status (approved, voided, voidable, unknown -- ask again -- or failed), paid_at, transaction_id, approval_code, from_bank, payer and bank_ref.', [
+                ['name' => 'qr_code_id', 'label' => 'QR', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("qr").qr_code_id }}'],
+                $amount,
+                ...$refs,
+            ]),
+            $kind('bbl.qr_lookup', 'Bangkok Bank: find a payment to my QR', 'search', 'Finds a payment to a Thai QR the shop drew itself (a printed one, or "Make a PromptPay QR" to its biller ID), by the day, the amount and its references. Gives out paid, amount, paid_at, from_bank, payer, bank_ref, approval_code, channel, ref1, ref2 and ref3.', [
+                ['name' => 'date', 'label' => 'Paid on', 'type' => 'template', 'required' => false, 'placeholder' => 'today', 'help' => 'A day: 2026-10-21, or yesterday. Empty, today.'],
+                $amount,
+                ...$refs,
+            ]),
+            $kind('bbl.slip_verify', 'Bangkok Bank: check a slip', 'receipt-text', 'Checks a slip of a payment to the shop\'s Bangkok Bank QR, by the reference in its small QR code, against the amount and first reference the payment should have. Gives out valid (whether the payment was found), amount, paid_at, reference, sender and receiver -- each with name, bank, bank_name and account -- message and raw: all it answered. Every slip check gives out the same names.', [
+                Slip::SETTING,
+                [...$amount, 'help' => 'What it should have paid: the bank checks it.'],
+                ...$refs,
+            ]),
+            $kind('bbl.request', 'Bangkok Bank: any call', 'globe', 'Any call of the bank\'s API, as its documents write it: signed, with the connection\'s token. Gives out answer: what the bank answered, and code (000 when it went through).', [
+                ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/biller/v1/refund/verification'],
+                ['name' => 'body', 'label' => 'JSON', 'type' => 'template', 'required' => false, 'placeholder' => '{"billerId": "…"}'],
+                ['name' => 'sends', 'label' => 'It', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Makes or changes something: not sent again on its own', 'no' => 'Only asks']],
+            ]),
+        ];
+    }
+
+    // --- Payment gateways: Opn, 2C2P, GB Prime Pay (zyrenn-62's) ---
+
+    /**
+     * Payment gateways that take cards, PromptPay and wallets for a shop,
+     * with test keys on sign-up: payments asked for, read, listed and
+     * refunded, and charges on a schedule. Run by OpnCall, TwoC2PCall and
+     * GbPrimePayCall; each says in "test" whether it is a test payment.
+     *
+     * @return list<NodeType>
+     */
+    private static function gateways(): array
+    {
+        $amount = ['name' => 'amount', 'label' => 'Amount', 'type' => 'template', 'required' => true, 'placeholder' => '150.00', 'help' => 'In baht, as people write it: 150 or 150.50.'];
+        $back = ['name' => 'back', 'label' => 'Then go to', 'type' => 'template', 'required' => false, 'placeholder' => 'https://example.com/thanks', 'help' => 'The page the payer comes back to after paying. Needed when they are sent away to pay.'];
+        $folder = ['name' => 'folder', 'label' => 'Keep the QR picture in', 'type' => 'folder', 'required' => false, 'placeholder' => 'Payments/QR'];
+        $metadata = ['name' => 'metadata', 'label' => 'Kept with it', 'type' => 'fields', 'required' => false, 'default' => [], 'help' => 'Your own values kept with the payment, like order 1234: they come back with it.'];
+        $count = ['name' => 'count', 'label' => 'At most', 'type' => 'number', 'required' => false, 'default' => 20, 'help' => 'At most 100.'];
+        $unseen = ' Not yet tried against the gateway: it is written as its API documents it.';
+
+        // --- Opn Payments ---
+        $opn = ['name' => 'connection', 'label' => 'Opn', 'type' => 'connection', 'required' => true, 'services' => ['opn']];
+        $charge = ['name' => 'charge', 'label' => 'Payment', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.id }}', 'help' => 'Its id: chrg_…'];
+        $customer = ['name' => 'customer', 'label' => 'Customer', 'type' => 'template', 'required' => true, 'placeholder' => 'cust_…'];
+        $reference = ['name' => 'reference', 'label' => 'Your reference', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.order }}', 'help' => 'An order number, say: kept with the payment and given back as ref1 when it is paid.'];
+        $chargeOut = 'Gives out id, status (pending, successful, failed, expired or reversed), paid, amount, refunded, method, url, reference, customer, failure, paid_at and test (true for a test key: nothing is really paid).';
+        $o = fn (string $type, string $label, string $icon, string $description, array $settings) => self::kind($type, Steps\OpnCall::class, $label, $icon, $description, [$opn, ...array_values($settings)]);
+
+        // --- 2C2P ---
+        $c2p = ['name' => 'connection', 'label' => '2C2P', 'type' => 'connection', 'required' => true, 'services' => ['twoc2p']];
+        $invoice = ['name' => 'invoice', 'label' => 'Invoice', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.order }}', 'help' => 'Letters and digits, at most 20, new for each payment: the payment is found by it. Empty, one is made.'];
+        $c = fn (string $type, string $label, string $icon, string $description, array $settings) => self::kind($type, Steps\TwoC2PCall::class, $label, $icon, $description.$unseen, [$c2p, ...array_values($settings)]);
+
+        // --- GB Prime Pay ---
+        $gb = ['name' => 'connection', 'label' => 'GB Prime Pay', 'type' => 'connection', 'required' => true, 'services' => ['gbprimepay']];
+        $gbReference = ['name' => 'reference', 'label' => 'Reference', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.order }}', 'help' => 'Letters and digits, at most 15, new for each payment: the payment is found by it.'];
+        $g = fn (string $type, string $label, string $icon, string $description, array $settings) => self::kind($type, Steps\GbPrimePayCall::class, $label, $icon, $description.$unseen, [$gb, ...array_values($settings)]);
+
+        return [
+            $o('opn.charge_create', 'Opn: take a payment', 'credit-card', 'Asks for a payment through Opn: a PromptPay QR kept in the Drive as a picture to send, or the address the payer goes to, to pay by TrueMoney, Rabbit LINE Pay, ShopeePay or a bank\'s app -- or a saved card charged at once. '.$chargeOut.' A QR also gives out file, its picture.', [
+                ['name' => 'method', 'label' => 'Paid by', 'type' => 'choice', 'required' => true, 'default' => 'promptpay', 'options' => Steps\OpnCall::METHODS],
+                $amount,
+                $reference,
+                ['name' => 'description', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                ['name' => 'phone', 'label' => 'Their phone', 'type' => 'template', 'required' => false, 'placeholder' => '0812345678', 'when' => ['method' => 'truemoney']],
+                [...$customer, 'required' => false, 'help' => 'Its id; its saved card is charged.', 'when' => ['method' => 'customer']],
+                ['name' => 'minutes', 'label' => 'Lasts, minutes', 'type' => 'number', 'required' => false, 'help' => 'Up to 24 hours. Empty, a day.', 'when' => ['method' => 'promptpay']],
+                $back,
+                $folder,
+                $metadata,
+            ]),
+            $o('opn.link_create', 'Opn: make a payment link', 'link', 'Makes a link to Opn\'s own payment page, to pay by card and whatever else the account takes -- to send in a chat or an email. Gives out url, id, amount and test.', [
+                ['name' => 'title', 'label' => 'What it is for', 'type' => 'template', 'required' => true, 'placeholder' => 'Khao soi for two'],
+                ['name' => 'description', 'label' => 'More about it', 'type' => 'template', 'required' => false],
+                $amount,
+                ['name' => 'multiple', 'label' => 'Paid', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Once', 'yes' => 'By anyone, any number of times']],
+            ]),
+            $o('opn.charge', 'Opn: read a payment', 'file-text', 'Reads a payment as Opn has it. '.$chargeOut, [$charge]),
+            $o('opn.charges', 'Opn: list payments', 'list', 'Lists payments, the newest first. Gives out payments -- each as "Opn: read a payment" gives it -- count and total.', [
+                ['name' => 'since', 'label' => 'Since', 'type' => 'template', 'required' => false, 'placeholder' => '7 days ago'],
+                ['name' => 'status', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'Any', 'successful' => 'Paid', 'pending' => 'Not paid yet', 'failed' => 'Failed', 'expired' => 'Run out']],
+                $count,
+            ]),
+            $o('opn.refund_create', 'Opn: refund a payment', 'undo-2', 'Gives money back: all of what is left of a payment, or the amount said. A card, TrueMoney, Rabbit LINE Pay or ShopeePay payment can be; PromptPay and bank app payments are given back by the shop itself. Gives out id, amount, voided (given back before it was paid out) and test.', [
+                $charge,
+                [...$amount, 'required' => false, 'help' => 'Empty, all that is left.'],
+                ['name' => 'reason', 'label' => 'Why', 'type' => 'template', 'required' => false],
+                $metadata,
+            ]),
+            $o('opn.mark', 'Opn: mark a test payment', 'circle-check', 'Marks a test payment paid or failed, as the payer would -- to try a workflow through, its trigger and all, without paying. Only with a test key. Gives out the payment, as "Opn: read a payment" does.', [
+                $charge,
+                ['name' => 'as', 'label' => 'As', 'type' => 'choice', 'required' => true, 'default' => 'paid', 'options' => ['paid' => 'Paid', 'failed' => 'Failed']],
+            ]),
+            $o('opn.customer_create', 'Opn: add a customer', 'user-plus', 'Adds a customer to Opn, with their card when a card token is given (from Opn\'s card form on a page of yours). Gives out id, email, cards, has_card and test.', [
+                ['name' => 'email', 'label' => 'Email', 'type' => 'template', 'required' => false],
+                ['name' => 'description', 'label' => 'Note', 'type' => 'template', 'required' => false],
+                ['name' => 'card', 'label' => 'Card token', 'type' => 'template', 'required' => false, 'placeholder' => 'tokn_…', 'help' => 'A card, saved with the customer to charge again.'],
+                $metadata,
+            ]),
+            $o('opn.customer', 'Opn: read a customer', 'user', 'Reads a customer: email, note, cards (each with brand, last_digits and expires), has_card and test.', [$customer]),
+            $o('opn.schedule_create', 'Opn: charge a customer on a schedule', 'calendar-clock', 'Charges a customer\'s saved card every so many days, weeks or months, from a day until a day -- a subscription, or rent. Each charge is a payment, and starts "Something happens on Opn". Gives out id, status, active, in_words ("Every 1 month(s) on the 1st"), amount, next (the next days it charges) and test.', [
+                $customer,
+                $amount,
+                ['name' => 'description', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                ['name' => 'every', 'label' => 'Every', 'type' => 'number', 'required' => true, 'default' => 1],
+                ['name' => 'period', 'label' => 'Of', 'type' => 'choice', 'required' => true, 'default' => 'month', 'options' => ['day' => 'Days', 'week' => 'Weeks', 'month' => 'Months']],
+                ['name' => 'on', 'label' => 'On', 'type' => 'template', 'required' => false, 'placeholder' => '1, 15  or  monday  or  last_friday', 'help' => 'For weeks, the days: monday, friday. For months, the days of the month (1, 15) or a weekday of it (2nd_monday, last_friday). Empty, the start day\'s.'],
+                ['name' => 'start', 'label' => 'From', 'type' => 'template', 'required' => false, 'placeholder' => 'today'],
+                ['name' => 'end', 'label' => 'Until', 'type' => 'template', 'required' => true, 'placeholder' => '2027-12-31'],
+            ]),
+            $o('opn.schedules', 'Opn: list schedules', 'repeat', 'Lists the charges on a schedule: everyone\'s, or one customer\'s. Gives out schedules -- each as "Opn: charge a customer on a schedule" gives it -- and count.', [
+                [...$customer, 'required' => false, 'help' => 'Empty, everyone\'s.'],
+                $count,
+            ]),
+            $o('opn.schedule_cancel', 'Opn: stop a schedule', 'circle-x', 'Stops a customer\'s charges on a schedule. Gives out the schedule, ended.', [
+                ['name' => 'schedule', 'label' => 'Schedule', 'type' => 'template', 'required' => true, 'placeholder' => 'schd_…'],
+            ]),
+            $o('opn.request', 'Opn: any call', 'globe', 'Any call of Opn\'s API, as docs.omise.co writes it, with the connection\'s key. Gives out answer: what Opn answered.', [
+                ['name' => 'method', 'label' => 'Method', 'type' => 'choice', 'required' => true, 'default' => 'GET', 'options' => ['GET' => 'GET', 'POST' => 'POST', 'PATCH' => 'PATCH', 'DELETE' => 'DELETE']],
+                ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/events'],
+                ['name' => 'params', 'label' => 'Parameters', 'type' => 'fields', 'required' => false, 'default' => [], 'labels' => true, 'help' => 'Named as the docs name them; brackets for what is inside: metadata[order] 1234.'],
+            ]),
+
+            $c('twoc2p.page_create', '2C2P: make a payment page', 'credit-card', 'Makes a 2C2P payment page for one payment, to pay by card, PromptPay, wallets and banks -- every way the merchant takes, or those named. Gives out url (to send the payer to), invoice, amount and test. When it is paid, "Something happens on 2C2P" starts.', [
+                $amount,
+                $invoice,
+                ['name' => 'description', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                ['name' => 'channels', 'label' => 'Only by', 'type' => 'text', 'required' => false, 'placeholder' => 'CC, QR, EWALLET', 'help' => '2C2P\'s names for ways to pay, split by commas: CC (card), IPP (instalments), QR, EWALLET, IMBANK (bank apps). Empty, every way.'],
+                ['name' => 'minutes', 'label' => 'Lasts, minutes', 'type' => 'number', 'required' => false, 'help' => 'Empty, 20 minutes.'],
+                $back,
+                [...$metadata, 'help' => 'Up to five values kept with the payment: they come back with it.'],
+            ]),
+            $c('twoc2p.pay_create', '2C2P: take a payment', 'qr-code', 'Asks for a payment one way, straight away: a PromptPay QR kept in the Drive as a picture to send, or the address or app link the payer goes to, to pay by TrueMoney, Rabbit LINE Pay, ShopeePay or a bank\'s app. Gives out invoice, amount, channel, qr (its text), file (its picture), url and test.', [
+                ['name' => 'channel', 'label' => 'Paid by', 'type' => 'choice', 'required' => true, 'default' => 'PPQR', 'options' => Steps\TwoC2PCall::CHANNELS],
+                $amount,
+                $invoice,
+                ['name' => 'description', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                ['name' => 'name', 'label' => 'Their name', 'type' => 'template', 'required' => false],
+                ['name' => 'email', 'label' => 'Their email', 'type' => 'template', 'required' => false],
+                ['name' => 'phone', 'label' => 'Their phone', 'type' => 'template', 'required' => false, 'placeholder' => '0812345678', 'when' => ['channel' => 'TRUEMONEY']],
+                $back,
+                $folder,
+                [...$metadata, 'help' => 'Up to five values kept with the payment: they come back with it.'],
+            ]),
+            $c('twoc2p.payment', '2C2P: read a payment', 'file-text', 'Reads a payment as 2C2P has it, by its invoice. Gives out paid, status (paid, pending, cancelled, in progress, not found, failed), amount, channel, paid_at, account (the card, masked), card_token, recurring, user_defined and test.', [
+                [...$invoice, 'required' => true, 'help' => 'Its invoice number.'],
+            ]),
+            $c('twoc2p.refund_create', '2C2P: refund a payment', 'undo-2', 'Gives money back on a settled payment: all of it, or the amount said. Needs the connection\'s keys for it. Gives out status (refunded, pending or rejected), amount, refund_reference and test.', [
+                [...$invoice, 'required' => true, 'help' => 'Its invoice number.'],
+                [...$amount, 'required' => false, 'help' => 'Empty, all of it.'],
+            ]),
+            $c('twoc2p.recurring_create', '2C2P: charge a card on a schedule', 'calendar-clock', 'Makes a payment page whose card is charged now, then again every so many days -- a subscription. Each charge starts "Something happens on 2C2P", with its recurring ID. Gives out url (to send the payer to), invoice, amount and test.', [
+                [...$amount, 'help' => 'Paid now, on the page.'],
+                ['name' => 'recurring_amount', 'label' => 'Then each time', 'type' => 'template', 'required' => false, 'help' => 'Empty, the same.'],
+                ['name' => 'every', 'label' => 'Every, days', 'type' => 'number', 'required' => true, 'default' => 30],
+                ['name' => 'times', 'label' => 'How many times', 'type' => 'number', 'required' => false, 'help' => 'Empty, until it is stopped.'],
+                ['name' => 'first', 'label' => 'Next on', 'type' => 'template', 'required' => false, 'placeholder' => '2026-11-21', 'help' => 'The day of the next charge. Empty, a period from now.'],
+                ['name' => 'prefix', 'label' => 'Invoice prefix', 'type' => 'template', 'required' => false, 'help' => 'Each charge\'s invoice begins with it: letters and digits, at most 15.'],
+                $invoice,
+                ['name' => 'description', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                $back,
+            ]),
+            $c('twoc2p.recurring_stop', '2C2P: stop charging a card', 'circle-x', 'Stops a card\'s charges on a schedule, by the recurring ID its payments give. Needs the connection\'s keys for it. Gives out stopped.', [
+                ['name' => 'recurring', 'label' => 'Recurring ID', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.recurring }}'],
+            ]),
+
+            $g('gbprimepay.qr_create', 'GB Prime Pay: make a PromptPay QR', 'qr-code', 'Makes a PromptPay QR for one payment, kept in the Drive as a picture to send. When it is paid, "Something happens on GB Prime Pay" starts. Gives out reference, gbp_reference, amount, qr (its text), file (its picture) and test.', [
+                $amount,
+                $gbReference,
+                ['name' => 'detail', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                ['name' => 'name', 'label' => 'Their name', 'type' => 'template', 'required' => false],
+                ['name' => 'phone', 'label' => 'Their phone', 'type' => 'template', 'required' => false],
+                $folder,
+                [...$metadata, 'help' => 'Up to five values kept with the payment: they come back with it.'],
+            ]),
+            $g('gbprimepay.wallet_create', 'GB Prime Pay: pay by wallet', 'wallet', 'Asks for a payment by Rabbit LINE Pay or ShopeePay: the address the payer goes to, to pay. When it is paid, "Something happens on GB Prime Pay" starts. Gives out url, reference, amount and test.', [
+                ['name' => 'wallet', 'label' => 'Paid by', 'type' => 'choice', 'required' => true, 'default' => 'linepay', 'options' => ['linepay' => 'Rabbit LINE Pay', 'shopeepay' => 'ShopeePay']],
+                $amount,
+                $gbReference,
+                ['name' => 'detail', 'label' => 'What it is for', 'type' => 'template', 'required' => false],
+                [...$back, 'required' => true],
+                ['name' => 'name', 'label' => 'Their name', 'type' => 'template', 'required' => false],
+                ['name' => 'phone', 'label' => 'Their phone', 'type' => 'template', 'required' => false],
+                [...$metadata, 'help' => 'Up to five values kept with the payment: they come back with it.'],
+            ]),
+            $g('gbprimepay.status', 'GB Prime Pay: is it paid', 'search-check', 'Asks GB Prime Pay what became of a payment of the last day, by its reference. Gives out found, paid, status (waiting, authorized, paid, voided, declined), amount, reference, gbp_reference, name, email and test.', [
+                [...$gbReference, 'help' => 'The reference it was made with.'],
+            ]),
+            $g('gbprimepay.payments', 'GB Prime Pay: list payments', 'list', 'Lists payments between two days, the newest first. Gives out payments -- each with reference, gbp_reference, amount, status, method, fee and paid_at -- count and test.', [
+                ['name' => 'from', 'label' => 'From', 'type' => 'template', 'required' => false, 'placeholder' => '7 days ago'],
+                ['name' => 'to', 'label' => 'To', 'type' => 'template', 'required' => false, 'placeholder' => 'today'],
+                [...$gbReference, 'required' => false, 'help' => 'Only this one.'],
+                $count,
+            ]),
+            $g('gbprimepay.refund_create', 'GB Prime Pay: refund a payment', 'undo-2', 'Gives money back: all of a payment, or the amount said. Gives out reference, refund_reference, amount and test.', [
+                [...$gbReference, 'help' => 'The reference it was made with.'],
+                ['name' => 'gbp_reference', 'label' => 'GB Prime Pay\'s reference', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.id }}', 'help' => 'Needed for a payment older than a day.'],
+                [...$amount, 'required' => false, 'help' => 'Empty, all of it.'],
+            ]),
+            $g('gbprimepay.recurring_create', 'GB Prime Pay: charge a card on a schedule', 'calendar-clock', 'Charges a saved card every month, quarter or year -- a subscription. The card is a token GB Prime Pay gave with "remember the card", from its card form on a page of yours. Each charge starts "Something happens on GB Prime Pay". Gives out recurring (its number, to stop it by), reference and test.', [
+                $amount,
+                $gbReference,
+                ['name' => 'card', 'label' => 'Card token', 'type' => 'template', 'required' => true],
+                ['name' => 'every', 'label' => 'Every', 'type' => 'choice', 'required' => true, 'default' => 'M', 'options' => ['M' => 'Month', 'Q' => 'Quarter', 'Y' => 'Year']],
+                ['name' => 'day', 'label' => 'On the day', 'type' => 'number', 'required' => false, 'default' => 1, 'help' => 'Of the month, 1 to 28.'],
+                ['name' => 'times', 'label' => 'How many times', 'type' => 'number', 'required' => false, 'help' => 'Empty, until it is stopped.'],
+                ['name' => 'catch_up', 'label' => 'A failed charge', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Is let go', 'yes' => 'Is added to the next']],
+            ]),
+            $g('gbprimepay.recurring_cancel', 'GB Prime Pay: stop charging a card', 'circle-x', 'Stops a card\'s charges on a schedule. Gives out recurring and stopped.', [
+                ['name' => 'recurring', 'label' => 'Recurring number', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("subscribe").recurring }}'],
+            ]),
+            $g('gbprimepay.request', 'GB Prime Pay: any call', 'globe', 'Any call of GB Prime Pay\'s API that takes JSON with the secret key, as its docs write it. Gives out answer.', [
+                ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/v1/check_status_txn'],
+                ['name' => 'params', 'label' => 'Parameters', 'type' => 'fields', 'required' => false, 'default' => [], 'labels' => true],
             ]),
         ];
     }
@@ -1199,6 +1501,204 @@ final class ServiceKinds
                 ['name' => 'count', 'label' => 'How many', 'type' => 'number', 'required' => false, 'default' => 25, 'help' => 'At most 100.'],
             ]),
             self::kind('threads.me', Steps\ThreadsCall::class, 'Threads: who I am', 'badge-check', 'Asks Threads about the profile the connection is signed in as. Gives out id, username, name, picture and about.', [$profile]),
+        ];
+    }
+
+    /**
+     * The pure steps of every service in Api\Apis: one step, one call --
+     * each endpoint's fields as its own settings, "More" for anything else
+     * it takes, and its answer given out as it came. Shown in an "API" part
+     * of the service's group, after its friendlier steps.
+     *
+     * @return list<NodeType>
+     */
+    private static function pure(): array
+    {
+        $kinds = [];
+
+        foreach (Api\Apis::all() as $service) {
+            foreach ($service->endpoints() as $endpoint) {
+                $sends = $endpoint['method'] !== 'GET';
+                /** @var list<Setting> $settings */
+                $settings = [
+                    ['name' => 'connection', 'label' => $service->label(), 'type' => 'connection', 'required' => true, 'services' => $service->services()],
+                    ...array_map(fn (array $field) => array_filter([
+                        'name' => Api\Apis::setting($field['name']),
+                        'label' => $field['label'] ?? $field['name'],
+                        // JSON may be a list (LINE's messages), which a json setting would refuse: decoded when it runs
+                        'type' => isset($field['options']) ? 'choice' : 'template',
+                        // Required ones are checked when it runs: a field may come from a formula
+                        'required' => isset($field['options']) && ($field['required'] ?? false),
+                        'options' => $field['options'] ?? null,
+                        'default' => $field['default'] ?? null,
+                        'placeholder' => $field['placeholder'] ?? null,
+                        'help' => trim(($field['required'] ?? false ? 'Needed. ' : '').($field['help'] ?? '').' ('.$field['in'].': '.$field['name'].')'),
+                    ], fn ($part) => $part !== null), $endpoint['fields'] ?? []),
+                    ['name' => 'more', 'label' => 'More', 'type' => 'json', 'required' => false, 'help' => 'Anything else the call takes, as its API names it, merged into what is sent.'],
+                ];
+
+                $kinds[] = self::kind(
+                    Api\Apis::type($service, $endpoint['op']),
+                    Steps\ApiCall::class,
+                    $endpoint['label'],
+                    'braces',
+                    trim(($endpoint['description'] ?? '').' One call to '.$service->label().": {$endpoint['method']} {$endpoint['path']}. Gives out status and body: what it answered, as it answered.".(isset($endpoint['docs']) ? " Its documentation: {$endpoint['docs']}." : '')),
+                    $settings,
+                    sends: $sends,
+                );
+            }
+        }
+
+        return $kinds;
+    }
+
+    /**
+     * Thai payments (zyrenn-7d's): a PromptPay QR made and a slip read with
+     * nothing asked of anyone; slips checked by the services that do it for
+     * any bank; KBank's and Krungsri's own APIs. Every slip check gives out
+     * the same names (ThaiPay\Slip::shape), whichever does it. SCB's and
+     * Bangkok Bank's are zyrenn-62's, beside them.
+     *
+     * @return list<NodeType>
+     */
+    private static function thaiPay(): array
+    {
+        $slip = Slip::SETTING;
+        $checked = ' Gives out valid (whether the transfer was found), amount, paid_at, reference, sender and receiver -- each with name, bank, bank_name and account -- duplicate (when it says it saw the slip before), message and raw: all it answered. Every slip check gives out the same names.';
+        $folder = ['name' => 'folder', 'label' => 'Folder', 'type' => 'folder', 'required' => false, 'placeholder' => 'Payments/QR'];
+        $on = fn (string $service, string $label) => ['name' => 'connection', 'label' => $label, 'type' => 'connection', 'required' => true, 'services' => [$service]];
+        $kbank = $on('kbank', 'KBank');
+        $krungsri = $on('krungsri', 'Krungsri');
+        $amount = ['name' => 'amount', 'label' => 'Amount', 'type' => 'template', 'required' => true, 'placeholder' => '150.00', 'help' => 'In baht, as people write it: 150 or 150.50.'];
+        $txn = ['name' => 'txn', 'label' => 'Its transaction ID', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("qr").txn }}', 'help' => 'What "KBank: make a QR payment" gave out as txn.'];
+        $unseen = ' Not yet tried against the bank: it is written as its API documents it.';
+
+        return [
+            // --- Built in: no account, no key ---
+            self::kind('promptpay.qr', Steps\PromptPayStep::class, 'Make a PromptPay QR', 'qr-code', 'Makes a PromptPay QR code any Thai bank\'s app pays by -- to a phone number, a national or tax ID, an e-wallet, or a company\'s biller ID -- for an amount, or for the payer to type one. No bank account or key is needed. Keeps it in the Drive as a picture to send in a chat. Gives out file (its Drive file), url, payload (the QR\'s text), amount and to.', [
+                ['name' => 'kind', 'label' => 'Pay to', 'type' => 'choice', 'required' => true, 'default' => 'person', 'options' => ['person' => 'A phone number, ID or e-wallet', 'biller' => 'A biller ID, with references']],
+                ['name' => 'to', 'label' => 'PromptPay', 'type' => 'template', 'required' => true, 'placeholder' => '0812345678', 'help' => 'A phone number, a national or tax ID (13 digits), an e-wallet ID (15) -- or a biller ID (15).'],
+                ['name' => 'ref1', 'label' => 'Reference 1', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.order }}', 'help' => 'Needed for a biller: letters A to Z and digits, at most 20.', 'when' => ['kind' => 'biller']],
+                ['name' => 'ref2', 'label' => 'Reference 2', 'type' => 'template', 'required' => false, 'when' => ['kind' => 'biller']],
+                [...$amount, 'required' => false, 'help' => 'In baht. Left empty, the payer types it -- and the QR can be printed and paid by again.'],
+                ['name' => 'name', 'label' => 'File name', 'type' => 'template', 'required' => false, 'placeholder' => 'promptpay-{{ trigger.order }}.png'],
+                $folder,
+            ]),
+            self::kind('promptpay.read_slip', Steps\PromptPayStep::class, 'Read a slip', 'scan-search', 'Reads the small QR code on a Thai bank\'s transfer slip -- from its picture -- for what a bank looks the transfer up by. Checks nothing with anyone: a slip check does that. Gives out kind (bank or truemoney), sending_bank (its three-digit code), sending_bank_name, reference and payload: the QR\'s text, what every slip check can be given.', [
+                $slip,
+            ]),
+            self::kind('payments.check', Steps\PaymentCheck::class, 'Check a payment', 'badge-check', 'Whether a slip a slip check looked up pays what was asked: found by its bank, for the amount, into the shop\'s own account or PromptPay, not too long ago -- and never taken before by this account or project, whichever workflow or service saw it first. Gives out ok (yes or no), reasons and reason (why not, in words to tell the customer), and found, amount_ok, to_ok, fresh and new: each part on its own, empty where the step was not asked to look. A test run takes no slip, so trying a draft uses none up.', [
+                ['name' => 'slip', 'label' => 'Checked slip', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("check") }}', 'help' => 'What a slip check gave out -- any of them -- whole.'],
+                [...$amount, 'label' => 'For', 'required' => false, 'help' => 'In baht, to the satang. Left empty, any amount.'],
+                ['name' => 'to', 'label' => 'Paid to', 'type' => 'template', 'required' => false, 'placeholder' => '123-4-56789-0, 0812345678', 'help' => 'The shop\'s own account numbers and PromptPay, split by commas. A slip hides most digits; those it shows must match. Left empty, anyone.'],
+                ['name' => 'to_name', 'label' => 'Or paid to the name', 'type' => 'template', 'required' => false, 'placeholder' => 'ร้านข้าวมันไก่', 'help' => 'Part of the account\'s name, when the slip shows no number to go by.'],
+                ['name' => 'within', 'label' => 'Paid within, in minutes', 'type' => 'number', 'required' => false, 'default' => 1440, 'help' => 'How long ago it may have been paid. 0 for any time.'],
+                ['name' => 'once', 'label' => 'Take each slip once', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Yes: the same slip again is not ok', 'no' => 'No']],
+            ]),
+            self::kind('payments.slip_signs', Steps\SlipSigns::class, 'Look for signs of a fake slip', 'scan-search', 'Looks at a slip\'s picture for what does not fit: its QR code naming another transfer than the one the bank found, or none to read; an editing app\'s mark in the file; a picture far smaller than a bank\'s app saves; the amount written on it not the bank\'s (read when this machine has the text reader). And what is only odd: paid between midnight and five, by someone paying for the first time. It decides nothing. Gives out level (none, low, medium or high), signs, odd, count, reference and amounts_written.', [
+                [...$slip, 'help' => 'The slip\'s picture: a Drive file, or the picture a chat message brought.'],
+                ['name' => 'checked', 'label' => 'What the bank found', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("check") }}', 'help' => 'What a slip check gave out, whole: the picture is held up against it.'],
+                ['name' => 'first_time', 'label' => 'Paying for the first time', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("customer").new }}', 'help' => 'Yes when the payer is new.'],
+                ['name' => 'read_text', 'label' => 'Read what is written on it', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Yes, when this machine can', 'no' => 'No']],
+            ]),
+            self::kind('payments.reconcile', Steps\PaymentRecords::class, 'Match a statement to orders', 'list-checks', 'Sets a bank statement beside orders, line by line: each order matched to a line of money in of the same amount, within days of it -- the line whose words name the order first. The statement is a CSV or Excel file from the bank, or rows a step gave out; its columns are known by what Thai banks call them. Gives out matched (each order with its line, and by: reference or amount), orders_only (not paid yet, as far as the statement shows), statement_only (money that came in for no order), counts and columns.', [
+                ['name' => 'statement', 'label' => 'Statement', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.file }}', 'drive' => 'any', 'help' => 'A CSV or Excel file from the bank, or rows a step gave out.'],
+                ['name' => 'orders', 'label' => 'Orders', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("orders").rows }}', 'help' => 'Rows -- from a table, say -- or a CSV or Excel file.'],
+                ['name' => 'order_amount', 'label' => 'Orders\' amount', 'type' => 'text', 'required' => false, 'placeholder' => 'amount'],
+                ['name' => 'order_ref', 'label' => 'Orders\' reference', 'type' => 'text', 'required' => false, 'placeholder' => 'id', 'help' => 'What the statement\'s words may name the order by.'],
+                ['name' => 'order_date', 'label' => 'Orders\' date', 'type' => 'text', 'required' => false, 'placeholder' => 'ordered_at'],
+                ['name' => 'days', 'label' => 'Within days', 'type' => 'number', 'required' => false, 'default' => 3],
+                ['name' => 'statement_amount', 'label' => 'Statement\'s money in', 'type' => 'text', 'required' => false, 'help' => 'Its column, when it is not one a bank usually names: ฝาก, Deposit, Credit.'],
+                ['name' => 'statement_date', 'label' => 'Statement\'s date', 'type' => 'text', 'required' => false],
+                ['name' => 'statement_detail', 'label' => 'Statement\'s words', 'type' => 'text', 'required' => false],
+            ]),
+            self::kind('payments.cod_report', Steps\PaymentRecords::class, 'Read a COD report', 'package', 'Reads a courier\'s cash-on-delivery payout -- Flash, Kerry, J&T, Thailand Post or any other, as CSV or Excel -- into the same names whichever courier: parcels, each with tracking, order, amount, fee, net and paid_on; and count, total, fees and net for them all. Its columns are known by what couriers call them; any other is named in the step.', [
+                ['name' => 'report', 'label' => 'Report', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.file }}', 'drive' => 'any', 'help' => 'The courier\'s payout file, CSV or Excel, or rows a step gave out.'],
+                ['name' => 'tracking', 'label' => 'Its tracking column', 'type' => 'text', 'required' => false, 'help' => 'When it is not one couriers usually name: Tracking No, เลขพัสดุ.'],
+                ['name' => 'amount', 'label' => 'Its COD column', 'type' => 'text', 'required' => false],
+                ['name' => 'order', 'label' => 'Its order column', 'type' => 'text', 'required' => false],
+                ['name' => 'fee', 'label' => 'Its fee column', 'type' => 'text', 'required' => false],
+            ]),
+            self::kind('promptpay.read_qr', Steps\PromptPayStep::class, 'Read a PromptPay QR', 'qr-code', 'Reads a PromptPay QR code -- its text, or a picture of it -- for whom it pays and how much. Gives out to, kind (phone, id, ewallet or biller), amount (when it has one), ref1, ref2 and valid: whether its check digits add up.', [
+                ['name' => 'qr', 'label' => 'QR', 'type' => 'template', 'required' => true, 'placeholder' => '{{ trigger.file }}', 'drive' => 'image', 'help' => 'Its picture -- a Drive file, or one a chat message brought -- or its text.'],
+            ]),
+
+            // --- Slip checks, for any bank ---
+            self::kind('easyslip.verify', Steps\SlipCheck::class, 'EasySlip: check a slip', 'receipt', 'Checks a Thai bank transfer slip with EasySlip, from any bank.'.$checked, [$on('easyslip', 'EasySlip'), $slip]),
+            self::kind('easyslip.truemoney', Steps\SlipCheck::class, 'EasySlip: check a TrueMoney slip', 'wallet', 'Checks a TrueMoney Wallet transfer slip with EasySlip, from its picture.'.$checked.$unseen, [$on('easyslip', 'EasySlip'), [...$slip, 'help' => 'The slip\'s picture: a Drive file, or the picture a chat message brought.']]),
+            self::kind('easyslip.allowance', Steps\SlipCheck::class, 'EasySlip: allowance', 'gauge', 'How many checks the EasySlip plan has left this month. Gives out used, left, limit and expires_at.'.$unseen, [$on('easyslip', 'EasySlip')]),
+            self::kind('slipok.verify', Steps\SlipCheck::class, 'SlipOK: check a slip', 'receipt', 'Checks a Thai bank transfer slip with SlipOK, from any bank -- and, given an amount, that it was for that much.'.$checked, [
+                $on('slipok', 'SlipOK'),
+                $slip,
+                [...$amount, 'label' => 'For', 'required' => false, 'help' => 'In baht: SlipOK says it is not valid when the slip is for another amount. Left empty, any.'],
+                ['name' => 'log', 'label' => 'Remember it', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Yes: the same slip again is said to be a duplicate', 'no' => 'No']],
+            ]),
+            self::kind('slipok.allowance', Steps\SlipCheck::class, 'SlipOK: allowance', 'gauge', 'How many checks the SlipOK plan has left. Gives out left and what SlipOK said.'.$unseen, [$on('slipok', 'SlipOK')]),
+            self::kind('rdcw.verify', Steps\SlipCheck::class, 'RDCW: check a slip', 'receipt', 'Checks a Thai bank transfer slip with RDCW Slip Verify, from any bank.'.$checked, [$on('rdcw', 'RDCW'), $slip]),
+            self::kind('thunder.verify', Steps\SlipCheck::class, 'Thunder: check a slip', 'receipt', 'Checks a Thai bank transfer slip with Thunder, from any bank.'.$checked, [$on('thunder', 'Thunder'), $slip]),
+            self::kind('truemoney.verify', Steps\SlipCheck::class, 'TrueMoney: check a slip', 'wallet', 'Looks a TrueMoney Wallet transfer up by the QR code on its slip, with TrueMoney itself.'.$checked, [$on('truemoney', 'TrueMoney'), $slip]),
+
+            // --- KBank ---
+            self::kind('kbank.verify_slip', Steps\KbankCall::class, 'KBank: check a slip', 'receipt', 'Checks a transfer slip with Kasikornbank\'s Slip Verification API: one paid into the shop\'s KBank account, from any bank\'s app.'.$checked, [$kbank, $slip]),
+            self::kind('kbank.qr_create', Steps\KbankCall::class, 'KBank: make a QR payment', 'qr-code', 'Makes a Thai QR code for one payment, of an amount, into the shop\'s KBank account -- what any bank\'s app pays by -- and keeps it in the Drive as a picture to send. KBank says when it is paid ("A KBank QR payment is paid"). Gives out txn (the payment\'s own ID, for checking or cancelling it), file, url, payload and amount.'.$unseen, [
+                $kbank,
+                $amount,
+                ['name' => 'ref1', 'label' => 'Reference 1', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.order }}'],
+                ['name' => 'ref2', 'label' => 'Reference 2', 'type' => 'template', 'required' => false],
+                ['name' => 'ref3', 'label' => 'Reference 3', 'type' => 'template', 'required' => false],
+                ['name' => 'ref4', 'label' => 'Reference 4', 'type' => 'template', 'required' => false],
+                ['name' => 'metadata', 'label' => 'Note', 'type' => 'template', 'required' => false, 'help' => 'Kept with the payment, and given back when it is paid.'],
+                ['name' => 'name', 'label' => 'File name', 'type' => 'template', 'required' => false, 'placeholder' => 'kbank-{{ trigger.order }}.png'],
+                $folder,
+            ], sends: true),
+            self::kind('kbank.qr_check', Steps\KbankCall::class, 'KBank: check a QR payment', 'search', 'Asks KBank how a QR payment made by "KBank: make a QR payment" stands. Gives out status (as KBank names it: PAID, REQUESTED, CANCELLED, EXPIRED…), paid (yes or no), amount, paid_at and raw.'.$unseen, [$kbank, $txn]),
+            self::kind('kbank.qr_cancel', Steps\KbankCall::class, 'KBank: cancel a QR payment', 'circle-x', 'Cancels a QR payment not yet paid, so its QR pays nothing. Gives out status and raw.'.$unseen, [$kbank, $txn], sends: true),
+            self::kind('kbank.qr_void', Steps\KbankCall::class, 'KBank: void a QR payment', 'undo-2', 'Voids a QR payment paid today, giving the money back. Gives out status and raw.'.$unseen, [$kbank, $txn], sends: true),
+
+            // --- The Bank of Thailand ---
+            self::kind('bot.exchange_rate', Steps\BotCall::class, 'Bank of Thailand: exchange rate', 'arrow-right-left', 'The baht\'s daily average exchange rate for a currency, as the Bank of Thailand publishes it -- a working day after. Gives out latest (date, currency, buying_sight, buying_transfer, selling and mid, in baht to the unit), rates (each day asked), count and updated.', [
+                $on('bot', 'Bank of Thailand'),
+                ['name' => 'currency', 'label' => 'Currency', 'type' => 'template', 'required' => false, 'placeholder' => 'USD', 'help' => 'Three letters. Empty, USD.'],
+                ['name' => 'from', 'label' => 'From', 'type' => 'template', 'required' => false, 'placeholder' => '2026-10-01', 'help' => 'Empty, a week back.'],
+                ['name' => 'to', 'label' => 'To', 'type' => 'template', 'required' => false, 'help' => 'Empty, today.'],
+            ]),
+            self::kind('bot.holidays', Steps\BotCall::class, 'Bank of Thailand: bank holidays', 'calendar-clock', 'The days Thai banks are shut in a year, as the Bank of Thailand sets them out. Gives out holidays (each with date, name, name_th and weekday), count, next (the next one from today) and year.', [
+                $on('bot', 'Bank of Thailand'),
+                ['name' => 'year', 'label' => 'Year', 'type' => 'template', 'required' => false, 'placeholder' => '2026', 'help' => 'Empty, this year. A Buddhist year (2569) is read as such.'],
+            ]),
+            self::kind('bot.banking_day', Steps\BotCall::class, 'Is it a banking day?', 'calendar-clock', 'Whether Thai banks are open on a day -- not a weekend or a bank holiday -- and the next day they are: when a transfer made that day arrives. Gives out date, open (yes or no), weekend, holiday (its name, when it is one) and next_open.', [
+                $on('bot', 'Bank of Thailand'),
+                ['name' => 'date', 'label' => 'Day', 'type' => 'template', 'required' => false, 'help' => 'Empty, today.'],
+            ]),
+
+            // --- Krungsri ---
+            self::kind('krungsri.request', Steps\KrungsriCall::class, 'Krungsri: any call', 'landmark', 'Makes any other call of Krungsri\'s APIs, as its portal (developers.krungsri.com) writes it -- account information, direct debit, deposit account checks and the rest -- signed in as the connection. Gives out status and body: what Krungsri answered.'.$unseen, [
+                $krungsri,
+                ['name' => 'method', 'label' => 'Method', 'type' => 'choice', 'required' => true, 'default' => 'POST', 'options' => ['GET' => 'GET', 'POST' => 'POST', 'PUT' => 'PUT', 'DELETE' => 'DELETE']],
+                ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/rest/api/v1/…', 'help' => 'After the connection\'s API address.'],
+                ['name' => 'body', 'label' => 'Body', 'type' => 'json', 'required' => false, 'help' => 'A JSON object, sent as it is.'],
+            ], sends: true),
+            self::kind('krungsri.transfer', Steps\KrungsriCall::class, 'Krungsri: start a transfer', 'arrow-right-left', 'Starts a transfer from the business\'s Krungsri account: to an account at any Thai bank, or to PromptPay. It is not made until "Krungsri: confirm a transfer". Gives out id (what the confirmation and status go by), fee, receiver (the name the bank has for them) and raw.'.$unseen, [
+                $krungsri,
+                ['name' => 'from', 'label' => 'From account', 'type' => 'template', 'required' => false, 'help' => 'Left empty, the connection\'s.'],
+                ['name' => 'to_kind', 'label' => 'To', 'type' => 'choice', 'required' => true, 'default' => 'account', 'options' => ['account' => 'An account', 'promptpay' => 'PromptPay']],
+                ['name' => 'to_bank', 'label' => 'Their bank', 'type' => 'template', 'required' => false, 'placeholder' => '014 or SCB', 'help' => 'Its three-digit code or short name.', 'when' => ['to_kind' => 'account']],
+                ['name' => 'to', 'label' => 'Their account or PromptPay', 'type' => 'template', 'required' => true],
+                $amount,
+                ['name' => 'note', 'label' => 'Note', 'type' => 'template', 'required' => false],
+            ], sends: true),
+            self::kind('krungsri.transfer_confirm', Steps\KrungsriCall::class, 'Krungsri: confirm a transfer', 'badge-check', 'Makes a transfer "Krungsri: start a transfer" started: the money goes. Gives out status, id and raw.'.$unseen, [
+                $krungsri,
+                ['name' => 'id', 'label' => 'The transfer', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("transfer").id }}'],
+            ], sends: true),
+            self::kind('krungsri.transfer_status', Steps\KrungsriCall::class, 'Krungsri: a transfer\'s status', 'search', 'How a transfer stands. Gives out status and raw.'.$unseen, [
+                $krungsri,
+                ['name' => 'id', 'label' => 'The transfer', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("transfer").id }}'],
+            ]),
+            self::kind('krungsri.transfer_advice', Steps\KrungsriCall::class, 'Krungsri: a transfer\'s advice', 'file-text', 'Has Krungsri make the payment advice of a transfer made, to send the one paid. Gives out what Krungsri gives, as raw, with url when it gives one.'.$unseen, [
+                $krungsri,
+                ['name' => 'id', 'label' => 'The transfer', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("transfer").id }}'],
+            ]),
         ];
     }
 

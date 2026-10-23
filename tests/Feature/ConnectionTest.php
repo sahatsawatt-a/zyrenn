@@ -70,6 +70,19 @@ class ConnectionTest extends TestCase
         $this->assertSame($user->id, $connection->created_by);
     }
 
+    public function test_a_mail_servers_password_is_kept_as_it_is_and_never_sent_to_promptx()
+    {
+        Http::fake();
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->post(route('connections.store'), ['name' => 'Gmail', 'service' => 'smtp', 'settings' => ['host' => 'smtp.gmail.com', 'port' => '587', 'security' => 'tls', 'username' => 'me@gmail.com', 'from' => 'me@gmail.com'], 'secrets' => ['password' => 'abcd efgh ijkl mnop']])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('abcd efgh ijkl mnop', $user->connections()->sole()->secret('password'));
+        Http::assertNothingSent();
+    }
+
     public function test_a_hosted_service_needs_a_key_and_the_key_is_kept_encrypted()
     {
         $user = User::factory()->create();

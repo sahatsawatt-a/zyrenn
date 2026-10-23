@@ -43,6 +43,12 @@ final class PromptxSignIn
      */
     public static function spend(Connection $connection): void
     {
+        // Only a PromptX account trades its password for tokens: another
+        // kind's password (an SMTP server's, say) is kept as it is
+        if ($connection->service !== Services::PROMPTX) {
+            return;
+        }
+
         $password = $connection->secret('password');
 
         if ($password === null) {

@@ -20,6 +20,17 @@ Route::prefix('hooks')->name('hooks.')->middleware('throttle:hooks')->group(func
     Route::post('github/{connection}', [HookController::class, 'github'])->name('github');
     // What happens on a Stripe account, signed with the endpoint's signing secret
     Route::post('stripe/{connection}', [HookController::class, 'stripe'])->name('stripe');
+    // A KBank QR payment paid: KBank signs nothing, so its address carries a key of the connection's own
+    Route::post('kbank/{connection}/{key}', [HookController::class, 'kbank'])->where('key', '[a-f0-9]{32}')->name('kbank');
+    // A payment to an SCB QR or app link: SCB signs nothing, so its address carries a token
+    Route::post('scb/{connection}/{token}', [HookController::class, 'scb'])->where('token', '[a-f0-9]{32}')->name('scb');
+    // A payment to a Bangkok Bank QR: the bank signs in with the connection's notification username and password
+    Route::post('bbl/{connection}', [HookController::class, 'bbl'])->name('bbl');
+    // Payment gateways: Opn signs with the webhook secret; 2C2P with the secret key, at an address with a token;
+    // GB Prime Pay signs nothing, so its address has a token and each payment is asked after
+    Route::post('opn/{connection}', [HookController::class, 'opn'])->name('opn');
+    Route::post('twoc2p/{connection}/{token}', [HookController::class, 'twoc2p'])->where('token', '[a-f0-9]{32}')->name('twoc2p');
+    Route::post('gbprimepay/{connection}/{token}', [HookController::class, 'gbprimepay'])->where('token', '[a-f0-9]{32}')->name('gbprimepay');
     // Meta asks first, to be shown the address is the app's, then sends
     Route::match(['GET', 'POST'], 'whatsapp/{connection}', [HookController::class, 'whatsapp'])->name('whatsapp');
     // A connection's ref, and never "signed-in": that is the way back from signing in, below

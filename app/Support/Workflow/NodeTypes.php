@@ -56,7 +56,7 @@ use App\Models\Chat\ChatRoom;
  * LinkedIn, Facebook, Instagram, Threads -- is a kind of its own, in that service's
  * group; most of them are listed in ServiceKinds.
  *
- * @phpstan-type Setting array{name: string, label: string, type: string, required: bool, default?: mixed, help?: string, placeholder?: string, options?: array<string, string>, services?: list<string>, names?: string, when?: array<string, string|bool|list<string>>, linked?: bool, ways?: bool, anywhere?: bool, labels?: bool, drive?: string, does?: list<array<string, string>>, places?: array{by: string, picture: string, layouts: array<string, list<array{int, int, int, int}>>}}
+ * @phpstan-type Setting array{name: string, label: string, type: string, required: bool, default?: mixed, help?: string, placeholder?: string, options?: array<string, string>, services?: list<string>, names?: string, when?: array<string, string|bool|list<string>>, html?: array<string, string>, linked?: bool, ways?: bool, anywhere?: bool, labels?: bool, drive?: string, does?: list<array<string, string>>, places?: array{by: string, picture: string, layouts: array<string, list<array{int, int, int, int}>>}}
  * @phpstan-type NodeType array{type: string, version: int, label: string, group: string, icon: string, description: string, trigger: bool, inputs: list<string>, outputs: list<string>, config: list<Setting>, repeatable?: bool, oldest?: int, empty?: array<string, null>, runs: class-string<Steps\Step>, kept?: array<int, class-string<Steps\Step>>}
  */
 final class NodeTypes
@@ -152,6 +152,19 @@ final class NodeTypes
                 'group' => 'flow',
                 'icon' => 'corner-down-right',
                 'description' => 'Starts a run when another workflow\'s "For each" runs this one for an item. Later steps read trigger.item, trigger.index and trigger.of.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [],
+            ],
+            [
+                'type' => 'trigger.invited',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'When someone is invited',
+                'group' => 'flow',
+                'icon' => 'user-plus',
+                'description' => 'Starts a run when someone is asked into this project -- chosen in Project settings, Members, as the workflow that sends invitations. Later steps read trigger.kind ("invitation": they have no account yet, and trigger.link joins them once they make one, until trigger.expires_at; "added": they had one and are in already, trigger.link opens the project), trigger.email, trigger.name, trigger.role, trigger.project, trigger.project_ref and trigger.invited_by. Written for an email: trigger.expires_on ("25 October 2026"), trigger.role_label ("Editor"), trigger.inviter_email and trigger.project_url.',
                 'trigger' => true,
                 'inputs' => [],
                 'outputs' => [self::OUT],
@@ -779,6 +792,111 @@ final class NodeTypes
                 ],
             ],
 
+            // --- Thai banks' word that a payment came in (zyrenn-62's) ---
+            [
+                'type' => 'trigger.scb',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'A payment comes in to SCB',
+                'group' => 'scb',
+                'icon' => 'landmark',
+                'description' => 'Starts a run when SCB says a payment came in: to a QR "SCB: make a QR to pay" made, or a link "SCB: make an app payment link" made, whose third reference begins with the app\'s prefix. Later steps read trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1, trigger.ref2 and trigger.ref3 (what the QR or link was made with), trigger.payer, trigger.payer_account, trigger.from_bank and trigger.from_bank_name, trigger.to, trigger.method, trigger.id (the bank\'s), trigger.text (a line saying what came in) and trigger.raw (all the bank sent). A payment the bank sends again starts nothing more. Not yet tried against SCB: written as its documents describe the confirmation.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'SCB', 'type' => 'connection', 'required' => true, 'services' => ['scb'], 'help' => 'Its address, shown on the connection, is set as the app\'s Payment Confirmation Endpoint on developer.scb.'],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+            [
+                'type' => 'trigger.bbl',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'A payment comes in to Bangkok Bank',
+                'group' => 'bbl',
+                'icon' => 'landmark',
+                'description' => 'Starts a run when Bangkok Bank says one of the shop\'s QR codes was paid. Later steps read trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1, trigger.ref2 and trigger.ref3 (what the QR or link was made with), trigger.payer, trigger.payer_account, trigger.from_bank and trigger.from_bank_name, trigger.to, trigger.method, trigger.id (the bank\'s), trigger.text (a line saying what came in) and trigger.raw (all the bank sent). A payment the bank sends again starts nothing more. trigger.retry is true when the bank is sending it again. Not yet tried against the bank: written as its documents describe the notification.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'Bangkok Bank', 'type' => 'connection', 'required' => true, 'services' => ['bbl'], 'help' => 'One with a notification username and password; its address, shown on the connection, is given to the bank with them.'],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+
+            [
+                'type' => 'trigger.kbank',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'A KBank QR payment is paid',
+                'group' => 'kbank',
+                'icon' => 'badge-check',
+                'description' => 'Starts a run when KBank tells of a QR payment -- one "KBank: make a QR payment" made -- being paid. Later steps read the same names as SCB\'s and Bangkok Bank\'s: trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1, trigger.ref2 and trigger.ref3 (ref4 too), trigger.payer, trigger.from_bank, trigger.to, trigger.id (the bank\'s), trigger.text (a line saying what came in) and trigger.raw -- with trigger.txn (what the making gave out as txn), trigger.status (as KBank names it: PAID…), trigger.paid (yes or no) and trigger.metadata. Told of again, it starts nothing more. Not yet tried against KBank: written as its API documents the notification.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'KBank', 'type' => 'connection', 'required' => true, 'services' => ['kbank'], 'help' => 'Its webhook address, shown on the connection, is the one given to KBank for payment notifications.'],
+                    ['name' => 'on', 'label' => 'When', 'type' => 'choice', 'required' => true, 'default' => 'paid', 'options' => ['paid' => 'It is paid', 'any' => 'Anything KBank tells of it']],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+
+            // --- Payment gateways' word of a payment (zyrenn-62's) ---
+            [
+                'type' => 'trigger.opn',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'Something happens on Opn',
+                'group' => 'opn',
+                'icon' => 'credit-card',
+                'description' => 'Starts a run when Opn says something happened to a payment: paid, failed, or given back -- each charge on a schedule too. An event is checked: signed with the webhook secret, or fetched back from Opn. Later steps read trigger.paid, trigger.status, trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1 (the reference it was made with), trigger.ref2, trigger.ref3, trigger.payer, trigger.method, trigger.id (the gateway\'s own), trigger.test (true while it is a test payment), trigger.text (a line saying what happened) and trigger.raw (all it sent). One the gateway sends again starts nothing more.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'Opn', 'type' => 'connection', 'required' => true, 'services' => ['opn'], 'help' => 'Its address, shown on the connection, is added under Webhooks in Opn\'s dashboard.'],
+                    ['name' => 'on', 'label' => 'When', 'type' => 'choice', 'required' => true, 'default' => 'paid', 'options' => ['paid' => 'A payment is paid', 'failed' => 'A payment fails', 'refund' => 'A payment is given back', 'any' => 'Anything it says']],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+            [
+                'type' => 'trigger.twoc2p',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'Something happens on 2C2P',
+                'group' => 'twoc2p',
+                'icon' => 'credit-card',
+                'description' => 'Starts a run when 2C2P says how a payment went -- one asked for by a 2C2P step, each charge on a schedule too. What 2C2P sends is signed with the secret key, and checked. Not yet tried against 2C2P. Later steps read trigger.paid, trigger.status, trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1 (the reference it was made with), trigger.ref2, trigger.ref3, trigger.payer, trigger.method, trigger.id (the gateway\'s own), trigger.test (true while it is a test payment), trigger.text (a line saying what happened) and trigger.raw (all it sent). One the gateway sends again starts nothing more.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => '2C2P', 'type' => 'connection', 'required' => true, 'services' => ['twoc2p'], 'help' => 'Each payment a 2C2P step asks for tells this connection\'s address; nothing needs setting up.'],
+                    ['name' => 'on', 'label' => 'When', 'type' => 'choice', 'required' => true, 'default' => 'paid', 'options' => ['paid' => 'A payment is paid', 'failed' => 'A payment fails', 'any' => 'Anything it says']],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+            [
+                'type' => 'trigger.gbprimepay',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'Something happens on GB Prime Pay',
+                'group' => 'gbprimepay',
+                'icon' => 'credit-card',
+                'description' => 'Starts a run when GB Prime Pay says a payment was made -- one asked for by a GB Prime Pay step, each charge on a schedule too. GB Prime Pay signs nothing, so each payment is asked after before the run starts. Not yet tried against GB Prime Pay. Later steps read trigger.paid, trigger.status, trigger.amount, trigger.currency, trigger.paid_at, trigger.ref1 (the reference it was made with), trigger.ref2, trigger.ref3, trigger.payer, trigger.method, trigger.id (the gateway\'s own), trigger.test (true while it is a test payment), trigger.text (a line saying what happened) and trigger.raw (all it sent). One the gateway sends again starts nothing more.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'GB Prime Pay', 'type' => 'connection', 'required' => true, 'services' => ['gbprimepay'], 'help' => 'Each payment a GB Prime Pay step asks for tells this connection\'s address; nothing needs setting up.'],
+                    ['name' => 'on', 'label' => 'When', 'type' => 'choice', 'required' => true, 'default' => 'paid', 'options' => ['paid' => 'A payment is paid', 'any' => 'Anything it says']],
+                    ['name' => 'only', 'label' => 'Only references beginning', 'type' => 'text', 'required' => false, 'placeholder' => 'INV, SHOP2', 'help' => 'Payments with any reference beginning with one of these, split by commas. Empty, every payment.'],
+                ],
+            ],
+
             [
                 'type' => 'trigger.github',
                 'runs' => Steps\GivenTrigger::class,
@@ -1039,7 +1157,7 @@ final class NodeTypes
                         'type' => 'choice',
                         'required' => true,
                         'default' => 'any',
-                        'options' => ['any' => 'Any', 'image' => 'Pictures', 'video' => 'Videos', 'audio' => 'Sound', 'pdf' => 'PDFs', 'doc' => 'Documents', 'archive' => 'Archives', 'other' => 'Anything else'],
+                        'options' => ['any' => 'Any', 'image' => 'Pictures', 'video' => 'Videos', 'audio' => 'Sound', 'pdf' => 'PDFs', 'doc' => 'Documents', 'model' => '3D models', 'archive' => 'Archives', 'other' => 'Anything else'],
                     ],
                     ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 20],
                 ],
@@ -1097,6 +1215,43 @@ final class NodeTypes
                 'config' => [
                     ['name' => 'file', 'label' => 'File', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(trigger.files, 1) }}', 'help' => 'A file\'s ref_id.'],
                     ['name' => 'hours', 'label' => 'Good for, in hours', 'type' => 'number', 'required' => true, 'default' => 24, 'help' => 'At most a week. The app has to be reachable from outside.'],
+                ],
+            ],
+
+            // --- Pictures: how the Drive's pictures look, by the picture model (docker/dino) ---
+            [
+                'type' => 'picture.similar',
+                'runs' => Steps\PictureSimilar::class,
+                'version' => 1,
+                'empty' => ['files' => null, 'best' => null, 'count' => null],
+                'label' => 'Find similar pictures',
+                'group' => 'pictures',
+                'icon' => 'scan-search',
+                'description' => 'Finds the pictures in the Drive -- or in one folder of it, a folder of products, say -- that look like one picture, most alike first. Gives out files (each one\'s ref_id, name, url, alike from 0 to 1, and same: true when it is almost the same picture -- a copy resized, recompressed or cropped a little), best (the first of them, or null) and count. Only pictures that look alike at all are given out.',
+                'trigger' => false,
+                'inputs' => [self::IN],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'file', 'label' => 'Picture', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("save").ref_id }}', 'drive' => 'image', 'help' => 'A picture in the Drive, by its ref_id, as "Save to Drive" and the "get the file" steps give it.'],
+                    ['name' => 'folder', 'label' => 'Among the pictures in', 'type' => 'folder', 'required' => false, 'anywhere' => true],
+                    ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 5, 'help' => 'Pictures, from 1 to 50.'],
+                ],
+            ],
+            [
+                'type' => 'picture.compare',
+                'runs' => Steps\PictureCompare::class,
+                'version' => 1,
+                'empty' => ['alike' => null, 'same' => null, 'first' => null, 'second' => null],
+                'label' => 'Compare two pictures',
+                'group' => 'pictures',
+                'icon' => 'images',
+                'description' => 'Says how alike two of the Drive\'s pictures look. Gives out alike (0 to 1: two photos of cats come to about 0.55, a cat and a dog under 0.2, a cat and a pizza near 0), same (true from 0.97: almost the same picture -- a copy resized, recompressed or cropped a little, or two near-identical shots), and the two files as first and second.',
+                'trigger' => false,
+                'inputs' => [self::IN],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'first', 'label' => 'Picture', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("save").ref_id }}', 'drive' => 'image', 'help' => 'A picture in the Drive, by its ref_id.'],
+                    ['name' => 'second', 'label' => 'And this one', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("find").files, 1).ref_id }}', 'drive' => 'image'],
                 ],
             ],
 
@@ -1205,6 +1360,34 @@ final class NodeTypes
                 ],
             ],
 
+            // --- Designs: 3D and Laser CAD ---
+            [
+                'type' => 'design.create',
+                'runs' => Steps\DesignCreate::class,
+                'version' => 1,
+                'empty' => Steps\DesignCreate::EMPTY,
+                'label' => 'Create a design',
+                'group' => 'designs',
+                'icon' => 'box',
+                'description' => 'Creates a 3D or Laser CAD design from parametric text source, or from OpenSCAD read into one. Validates syntax before saving. Gives out the design: ref_id, title, url, valid, problems, error_summary, its source as saved, and notes on OpenSCAD read only near enough.',
+                'trigger' => false,
+                'inputs' => [self::IN],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'title', 'label' => 'Title', 'type' => 'template', 'required' => true, 'placeholder' => 'Enclosure {{ now() }}'],
+                    ['name' => 'source', 'label' => 'Design source (CAD language)', 'type' => 'template', 'required' => true, 'placeholder' => "{{ node('ask_ai').text }}"],
+                    ['name' => 'folder', 'label' => 'Folder', 'type' => 'template', 'required' => false, 'placeholder' => 'Cases', 'help' => 'Folder path; left empty, at the top.'],
+                    [
+                        'name' => 'written',
+                        'label' => 'Written in',
+                        'type' => 'choice',
+                        'required' => false,
+                        'default' => 'either',
+                        'options' => ['either' => 'Either: tell by looking', 'design' => 'Zyrenn\'s design language', 'openscad' => 'OpenSCAD, read into a design'],
+                    ],
+                ],
+            ],
+
             // --- AI ---
             [
                 'type' => 'ai.chat',
@@ -1230,6 +1413,15 @@ final class NodeTypes
                         'required' => true,
                         'default' => 'text',
                         'options' => ['text' => 'Text', 'json' => 'JSON, read into json'],
+                    ],
+                    [
+                        'name' => 'thinking',
+                        'label' => 'Thinking',
+                        'type' => 'choice',
+                        'required' => false,
+                        'default' => 'model',
+                        'options' => ['model' => 'As the model does', 'off' => 'Off: answer straight away'],
+                        'help' => 'Off is quicker with a model that thinks before it answers, which can take longer than a step may run. OpenRouter models only.',
                     ],
                 ],
             ],
@@ -1667,6 +1859,7 @@ final class NodeTypes
             'chat' => 'Chat',
             'table' => 'Tables',
             'drive' => 'Drive',
+            'pictures' => 'Pictures',
             'tickets' => 'Tickets',
             'notes' => 'Notes',
             'browser' => 'Browser checks',
@@ -1676,6 +1869,23 @@ final class NodeTypes
             'tavily' => 'Tavily',
             'github' => 'GitHub',
             'stripe' => 'Stripe',
+            // Thai payments: what needs no account, PromptPay, slip checks, the banks
+            'payments' => 'Payments',
+            'promptpay' => 'PromptPay',
+            'easyslip' => 'EasySlip',
+            'slipok' => 'SlipOK',
+            'rdcw' => 'RDCW',
+            'thunder' => 'Thunder',
+            'truemoney' => 'TrueMoney',
+            'kbank' => 'KBank',
+            'scb' => 'SCB',
+            'bbl' => 'Bangkok Bank',
+            'krungsri' => 'Krungsri',
+            'bot' => 'Bank of Thailand',
+            // Payment gateways (zyrenn-62's)
+            'opn' => 'Opn Payments',
+            'twoc2p' => '2C2P',
+            'gbprimepay' => 'GB Prime Pay',
             'promptx' => 'PromptX',
             'telegram' => 'Telegram',
             'line' => 'LINE',
@@ -1709,6 +1919,7 @@ final class NodeTypes
             'chat' => 'zyrenn',
             'table' => 'zyrenn',
             'drive' => 'zyrenn',
+            'pictures' => 'zyrenn',
             'notes' => 'zyrenn',
             'tickets' => 'zyrenn',
             'browser' => 'zyrenn',
@@ -1724,7 +1935,7 @@ final class NodeTypes
      */
     public static function sections(): array
     {
-        return [
+        return self::withApi([
             'serpapi' => [
                 'Searches' => ['serpapi.google', 'serpapi.news', 'serpapi.images', 'serpapi.maps', 'serpapi.youtube', 'serpapi.search'],
                 'Places and allowance' => ['serpapi.locations', 'serpapi.account'],
@@ -1734,12 +1945,45 @@ final class NodeTypes
                 'A whole site' => ['tavily.crawl', 'tavily.map'],
                 'Allowance' => ['tavily.usage'],
             ],
+            'kbank' => [
+                'Slips' => ['kbank.verify_slip'],
+                'QR payments' => ['trigger.kbank', 'kbank.qr_create', 'kbank.qr_check', 'kbank.qr_cancel', 'kbank.qr_void'],
+            ],
+            'krungsri' => [
+                'Transfers' => ['krungsri.transfer', 'krungsri.transfer_confirm', 'krungsri.transfer_status', 'krungsri.transfer_advice'],
+                'Any call' => ['krungsri.request'],
+            ],
             'stripe' => [
                 'Payments' => ['trigger.stripe', 'stripe.payment_link_create', 'stripe.checkout_create', 'stripe.checkout', 'stripe.payment', 'stripe.payments', 'stripe.refund_create'],
                 'Customers' => ['stripe.customer_create', 'stripe.customer_find', 'stripe.customer', 'stripe.customer_update'],
                 'Invoices' => ['stripe.invoice_create', 'stripe.invoices'],
                 'Products and subscriptions' => ['stripe.product_create', 'stripe.prices', 'stripe.subscriptions', 'stripe.subscription_cancel'],
                 'The account' => ['stripe.balance', 'stripe.request'],
+            ],
+            // zyrenn-62's
+            'scb' => [
+                'Payments' => ['trigger.scb', 'scb.qr_create', 'scb.qr_payment', 'scb.app_link', 'scb.app_payment'],
+                'Slips' => ['scb.slip_verify'],
+                'Anything else' => ['scb.request'],
+            ],
+            'bbl' => [
+                'Payments' => ['trigger.bbl', 'bbl.qr_create', 'bbl.qr_payment', 'bbl.qr_lookup'],
+                'Slips' => ['bbl.slip_verify'],
+                'Anything else' => ['bbl.request'],
+            ],
+            'opn' => [
+                'Payments' => ['trigger.opn', 'opn.charge_create', 'opn.link_create', 'opn.charge', 'opn.charges', 'opn.refund_create', 'opn.mark'],
+                'Customers and schedules' => ['opn.customer_create', 'opn.customer', 'opn.schedule_create', 'opn.schedules', 'opn.schedule_cancel'],
+                'Anything else' => ['opn.request'],
+            ],
+            'twoc2p' => [
+                'Payments' => ['trigger.twoc2p', 'twoc2p.page_create', 'twoc2p.pay_create', 'twoc2p.payment', 'twoc2p.refund_create'],
+                'On a schedule' => ['twoc2p.recurring_create', 'twoc2p.recurring_stop'],
+            ],
+            'gbprimepay' => [
+                'Payments' => ['trigger.gbprimepay', 'gbprimepay.qr_create', 'gbprimepay.wallet_create', 'gbprimepay.status', 'gbprimepay.payments', 'gbprimepay.refund_create'],
+                'On a schedule' => ['gbprimepay.recurring_create', 'gbprimepay.recurring_cancel'],
+                'Anything else' => ['gbprimepay.request'],
             ],
             'github' => [
                 'Issues' => ['trigger.github', 'github.issue_create', 'github.issue_update', 'github.issue', 'github.issues', 'github.comment', 'github.comments', 'github.labels_add'],
@@ -1790,6 +2034,33 @@ final class NodeTypes
                 'Comments and likes' => ['linkedin.comment', 'linkedin.comment_delete', 'linkedin.like', 'linkedin.unlike'],
                 'The member' => ['linkedin.me'],
             ],
-        ];
+        ]);
+    }
+
+    /**
+     * Each service's pure steps (Api\Apis), one call each, in an "API" part
+     * after its friendlier ones.
+     *
+     * @param  array<string, array<string, list<string>>>  $sections
+     * @return array<string, array<string, list<string>>>
+     */
+    private static function withApi(array $sections): array
+    {
+        foreach (Api\Apis::all() as $service) {
+            $name = $service->name();
+            $pure = array_map(fn (array $endpoint) => Api\Apis::type($service, $endpoint['op']), $service->endpoints());
+
+            // A group set out in parts only now: its friendlier steps first, as one part
+            if (! isset($sections[$name])) {
+                $sections[$name] = ['Steps' => array_values(array_diff(
+                    array_keys(array_filter(self::all(), fn (array $type) => $type['group'] === $name)),
+                    $pure,
+                ))];
+            }
+
+            $sections[$name]['API'] = $pure;
+        }
+
+        return $sections;
     }
 }

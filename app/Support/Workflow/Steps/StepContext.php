@@ -64,6 +64,21 @@ final class StepContext
     }
 
     /**
+     * A setting of HTML worked out: what its formulas give is escaped, but
+     * for {{ raw(...) }}.
+     *
+     * @throws StepFailed when one of its formulas can't be worked out
+     */
+    public function html(string $name): string
+    {
+        try {
+            return $this->workedOut[$name] = Template::html((string) $this->setting($name), $this->scope);
+        } catch (FormulaError $e) {
+            throw new StepFailed($e->getMessage());
+        }
+    }
+
+    /**
      * A formula setting worked out.
      *
      * @throws StepFailed when it can't be worked out

@@ -6,6 +6,7 @@ use App\Support\Formula\Evaluator;
 use App\Support\Formula\Formula;
 use App\Support\Formula\FormulaError;
 use App\Support\Formula\Scope;
+use Closure;
 use DateTimeInterface;
 
 /**
@@ -86,6 +87,49 @@ final class Template
         }
 
         return $text;
+    }
+
+    /**
+     * A template of HTML worked out: each answer goes in as words, its <, >,
+     * & and quotes escaped, so a name with a < in it can't break the page or
+     * put anything into it -- unless it is asked for as HTML, {{ raw(...) }}.
+     * Given $failed, a formula that can't be worked out is put in as it
+     * says, and the rest still worked out (a preview); else it throws.
+     *
+     * @param  (Closure(string $formula, string $problem): string)|null  $failed
+     *
+     * @throws FormulaError when a formula can't be read or worked out, and no $failed is given
+     */
+    public static function html(string $template, Scope $scope, ?Closure $failed = null): string
+    {
+        $html = '';
+
+        foreach (self::pieces($template) as $piece) {
+            if (is_string($piece)) {
+                $html .= $piece;
+
+                continue;
+            }
+
+            $formula = $piece['formula'];
+            $raw = preg_match('/^raw\s*\((.*)\)$/is', $formula, $inner) === 1;
+
+            try {
+                $text = self::text(self::value(self::evaluate($raw ? trim($inner[1]) : $formula, $scope)));
+            } catch (FormulaError $problem) {
+                if ($failed === null) {
+                    throw $problem;
+                }
+
+                $html .= $failed($formula, $problem->getMessage());
+
+                continue;
+            }
+
+            $html .= $raw ? $text : htmlspecialchars($text, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8');
+        }
+
+        return $html;
     }
 
     /**

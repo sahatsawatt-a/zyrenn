@@ -16,6 +16,13 @@ use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
 use App\Support\Workflow\Steps\ChannelApi;
+use App\Support\Workflow\Steps\GbPrimePayCall;
+use App\Support\Workflow\Steps\KbankCall;
+use App\Support\Workflow\Steps\OpnCall;
+use App\Support\Workflow\Steps\ScbCall;
+use App\Support\Workflow\Steps\StepFailed;
+use App\Support\Workflow\Steps\TwoC2PCall;
+use App\Support\Workflow\Steps\TwoC2PCrypto;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -507,6 +514,252 @@ class HookController extends Controller
             'named' => $named !== [] && collect($named)->contains(fn (string $one) => $one === $type || (str_ends_with($one, '.*') && str_starts_with($type, substr($one, 0, -1)))),
             default => in_array($type, Envelope::STRIPE_KINDS[$on] ?? [], true),
         };
+    }
+
+    /**
+     * SCB's word that a payment came in -- to a QR or an app payment link
+     * -- at the connection's address with its token in it. SCB is answered
+     * as it asks, or it sends again three times and then emails the shop.
+     */
+    public function scb(Request $request, string $connection, string $token): JsonResponse
+    {
+        $scb = Connection::where('ref_id', $connection)->where('service', Services::SCB)->first();
+
+        if ($scb === null || ! hash_equals(ScbCall::hookToken($scb), $token)) {
+            return response()->json(['resCode' => '99', 'resDesc' => 'not this address'], 403);
+        }
+
+        $paid = $request->json()->all();
+        $id = $paid['transactionId'] ?? null;
+
+        if (is_string($id) && $id !== '') {
+            $envelope = Envelope::scb($paid);
+
+            Ingest::fire("scb:{$scb->ref_id}", $id, $envelope, Listeners::for('scb', $scb->ref_id), fn (WorkflowListener $listener) => self::paymentWants($listener->settings, $envelope));
+        }
+
+        return response()->json(['resCode' => '00', 'resDesc' => 'success', 'transactionId' => $id]);
+    }
+
+    /**
+     * KBank's word on a QR payment (zyrenn-7d's), at the address with the
+     * connection's key in it -- KBank signs nothing. Told of the same
+     * payment again, it starts nothing more.
+     */
+    public function kbank(Request $request, string $connection, string $key): JsonResponse
+    {
+        $kbank = Connection::where('ref_id', $connection)->where('service', Services::KBANK)->first();
+
+        if ($kbank === null || ! hash_equals(KbankCall::hookToken($kbank), $key)) {
+            return response()->json(['statusCode' => '99', 'errorDesc' => 'not this address'], 403);
+        }
+
+        $told = $request->json()->all();
+        $txn = $told['partnerTxnUid'] ?? null;
+
+        if (is_string($txn) && $txn !== '') {
+            $envelope = Envelope::kbank($told);
+
+            Ingest::fire("kbank:{$kbank->ref_id}", $txn.':'.($envelope['status'] ?? ''), $envelope, Listeners::for('kbank', $kbank->ref_id),
+                fn (WorkflowListener $listener) => (($listener->settings['on'] ?? 'paid') === 'any' || $envelope['paid']) && self::paymentWants($listener->settings, $envelope));
+        }
+
+        return response()->json(['statusCode' => '00', 'partnerTxnUid' => $txn]);
+    }
+
+    /**
+     * Bangkok Bank's word that a QR was paid, signed in with the
+     * connection's notification username and password. It sends again,
+     * up to three times, when not answered.
+     */
+    public function bbl(Request $request, string $connection): JsonResponse
+    {
+        $bbl = Connection::where('ref_id', $connection)->where('service', Services::BBL)->first();
+        $user = (string) $bbl?->secret('notify_username');
+        $password = (string) $bbl?->secret('notify_password');
+
+        if ($bbl === null || $user === '' || $password === ''
+            || ! hash_equals($user, (string) $request->getUser()) || ! hash_equals($password, (string) $request->getPassword())) {
+            return response()->json(['responseCode' => '401', 'responseMesg' => 'not signed in'], 401);
+        }
+
+        $paid = $request->json()->all();
+
+        if (is_array($paid['data'] ?? null)) {
+            $envelope = Envelope::bbl($paid['data']);
+
+            Ingest::fire("bbl:{$bbl->ref_id}", (string) $envelope['id'], $envelope, Listeners::for('bbl', $bbl->ref_id), fn (WorkflowListener $listener) => self::paymentWants($listener->settings, $envelope));
+        }
+
+        return response()->json(['responseCode' => '000', 'responseMesg' => 'success']);
+    }
+
+    /**
+     * Something Opn says happened -- a payment paid, failed or given back --
+     * signed with the connection's webhook secret; without one, the event
+     * is fetched back from Opn and that is what is believed.
+     */
+    public function opn(Request $request, string $connection): JsonResponse
+    {
+        $opn = Connection::where('ref_id', $connection)->where('service', Services::OPN)->first();
+        $told = $request->json()->all();
+        $id = $told['id'] ?? null;
+
+        if ($opn === null || ! is_string($id) || ! str_starts_with($id, 'evnt_')) {
+            return response()->json(['ok' => false], 404);
+        }
+
+        $secret = (string) $opn->secret('webhook_secret');
+
+        if ($secret !== '') {
+            $at = (string) $request->header('Omise-Signature-Timestamp');
+            $mac = hash_hmac('sha256', $at.'.'.$request->getContent(), (string) base64_decode($secret, true));
+
+            if ($at === '' || ! collect(explode(',', (string) $request->header('Omise-Signature')))->contains(fn (string $one) => hash_equals($mac, trim($one)))) {
+                return response()->json(['ok' => false], 403);
+            }
+
+            $event = $told;
+        } else {
+            try {
+                $event = OpnCall::ask($opn, 'GET', '/events/'.rawurlencode($id));
+            } catch (StepFailed) {
+                // Not Opn's, or Opn can't say now: it sends again
+                return response()->json(['ok' => false], 403);
+            }
+        }
+
+        $key = (string) ($event['key'] ?? '');
+        $data = is_array($event['data'] ?? null) ? $event['data'] : [];
+
+        if (! str_starts_with($key, 'charge.') && $key !== 'refund.create') {
+            return response()->json(['ok' => true]);
+        }
+
+        $charge = $key === 'refund.create' ? null : OpnCall::charge($data);
+        $envelope = Envelope::gateway('opn', 'Opn', $charge === null ? [
+            'id' => $data['id'] ?? $id, 'type' => 'refund', 'amount' => OpnCall::baht($data['amount'] ?? null), 'paid' => false, 'status' => 'refunded',
+            'ref1' => null, 'payment' => $data['charge'] ?? null, 'test' => ! ($data['livemode'] ?? false),
+        ] : [
+            'id' => $charge['id'], 'amount' => $charge['amount'], 'paid' => $charge['paid'], 'status' => $charge['status'], 'paid_at' => $charge['paid_at'],
+            'ref1' => $charge['reference'], 'method' => $charge['method'], 'schedule' => $charge['schedule'], 'customer' => $charge['customer'],
+            'failure' => $charge['failure'], 'test' => $charge['test'],
+        ], $data);
+
+        Ingest::fire("opn:{$opn->ref_id}", $id, $envelope, Listeners::for('opn', $opn->ref_id), fn (WorkflowListener $listener) => self::gatewayWants($listener->settings, $envelope));
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * 2C2P's word of how a payment went, at the connection's address with
+     * its token, signed with the secret key.
+     */
+    public function twoc2p(Request $request, string $connection, string $token): JsonResponse
+    {
+        $c2p = Connection::where('ref_id', $connection)->where('service', Services::TWOC2P)->first();
+
+        if ($c2p === null || ! hash_equals(TwoC2PCall::hookToken($c2p), $token)) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        $claims = TwoC2PCrypto::claims((string) $request->json('payload'), (string) $c2p->secret('secret_key'));
+
+        if ($claims === null) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        $payment = TwoC2PCall::shape($claims, $c2p);
+        $envelope = Envelope::gateway('twoc2p', '2C2P', [
+            'id' => $payment['invoice'], 'amount' => $payment['amount'], 'paid' => $payment['paid'], 'status' => $payment['status'],
+            'currency' => $payment['currency'] === '764' || $payment['currency'] === null ? 'THB' : $payment['currency'], 'paid_at' => $payment['paid_at'],
+            'ref1' => $payment['user_defined'][0] ?? $payment['invoice'], 'ref2' => $payment['user_defined'][1] ?? null, 'ref3' => $payment['user_defined'][2] ?? null,
+            'payer_account' => $payment['account'], 'method' => $payment['channel'], 'recurring' => $payment['recurring'], 'test' => $payment['test'],
+        ], $claims);
+
+        // The same invoice told again in another state is news; in the same, it is not
+        Ingest::fire("twoc2p:{$c2p->ref_id}", "{$payment['invoice']}:".($claims['respCode'] ?? ''), $envelope, Listeners::for('twoc2p', $c2p->ref_id), fn (WorkflowListener $listener) => self::gatewayWants($listener->settings, $envelope));
+
+        return response()->json(['ok' => true]);
+    }
+
+    /**
+     * GB Prime Pay's word that a payment was made, at the connection's
+     * address with its token. It signs nothing, so the payment is asked
+     * after, and only what GB Prime Pay then says is believed.
+     */
+    public function gbprimepay(Request $request, string $connection, string $token): Response|JsonResponse
+    {
+        $gb = Connection::where('ref_id', $connection)->where('service', Services::GBPRIMEPAY)->first();
+
+        if ($gb === null || ! hash_equals(GbPrimePayCall::hookToken($gb), $token)) {
+            return response()->json(['ok' => false], 403);
+        }
+
+        // Some ways of paying are told as JSON, others as a form
+        $told = $request->isJson() ? $request->json()->all() : $request->all();
+        $reference = (string) ($told['referenceNo'] ?? '');
+
+        if ($reference === '') {
+            return response('ok');
+        }
+
+        try {
+            $payment = GbPrimePayCall::status($gb, $reference);
+        } catch (StepFailed) {
+            // Asked again when GB Prime Pay sends again
+            return response('not now', 503);
+        }
+
+        if (! $payment['found'] || (is_numeric($told['amount'] ?? null) && abs((float) $told['amount'] - (float) $payment['amount']) > 0.005)) {
+            return response('ok');
+        }
+
+        $envelope = Envelope::gateway('gbprimepay', 'GB Prime Pay', [
+            'id' => $payment['gbp_reference'] ?? ($told['gbpReferenceNo'] ?? $reference), 'amount' => $payment['amount'], 'paid' => $payment['paid'], 'status' => $payment['status'],
+            'ref1' => $reference, 'ref2' => $told['merchantDefined1'] ?? null, 'ref3' => $told['merchantDefined2'] ?? null,
+            'payer' => $payment['name'] ?? ($told['customerName'] ?? null), 'payer_account' => $told['cardNo'] ?? null,
+            'method' => GbPrimePayCall::method($told['paymentType'] ?? null), 'retry' => ($told['retryFlag'] ?? null) === 'Y', 'test' => $payment['test'],
+        ], $told);
+
+        Ingest::fire("gbprimepay:{$gb->ref_id}", "{$envelope['id']}:{$payment['status']}", $envelope, Listeners::for('gbprimepay', $gb->ref_id), fn (WorkflowListener $listener) => self::gatewayWants($listener->settings, $envelope));
+
+        return response('ok');
+    }
+
+    /**
+     * Whether a gateway's trigger takes this: of the kind it waits for --
+     * paid, failed, given back, anything -- with a reference as it says.
+     *
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $envelope
+     */
+    private static function gatewayWants(array $settings, array $envelope): bool
+    {
+        $on = (string) ($settings['on'] ?? 'paid');
+        $kind = match (true) {
+            $envelope['type'] === 'refund' => 'refund',
+            (bool) $envelope['paid'] => 'paid',
+            in_array($envelope['status'] ?? null, ['failed', 'declined', 'expired', 'cancelled', 'voided'], true) => 'failed',
+            default => 'other',
+        };
+
+        return ($on === 'any' || $on === $kind) && self::paymentWants($settings, $envelope);
+    }
+
+    /**
+     * Whether a bank's payment trigger takes this payment: any, or one with
+     * a reference beginning as it says.
+     *
+     * @param  array<string, mixed>  $settings
+     * @param  array<string, mixed>  $envelope
+     */
+    private static function paymentWants(array $settings, array $envelope): bool
+    {
+        $begins = array_values(array_filter(array_map(fn (string $one) => strtoupper(trim($one)), preg_split('/[\s,]+/', (string) ($settings['only'] ?? '')) ?: [])));
+
+        return $begins === [] || collect([$envelope['ref1'], $envelope['ref2'], $envelope['ref3']])
+            ->contains(fn ($ref) => is_string($ref) && collect($begins)->contains(fn (string $one) => str_starts_with(strtoupper($ref), $one)));
     }
 
     /**

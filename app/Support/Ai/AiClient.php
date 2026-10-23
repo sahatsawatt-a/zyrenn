@@ -86,12 +86,16 @@ class AiClient
     /**
      * Ask for an answer to a conversation and hand it over as it arrives.
      *
+     * With `$think` false, a model that thinks before it answers is asked to
+     * answer straight away -- quicker, for one that thinks for minutes. Only
+     * OpenRouter takes it; other hosts answer as their model does.
+     *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages  content in parts when pictures go with it
      * @return Generator<int, string>
      *
      * @throws AiFailed
      */
-    public function stream(Connection $connection, string $model, array $messages): Generator
+    public function stream(Connection $connection, string $model, array $messages, bool $think = true): Generator
     {
         $response = $this->send($connection, fn (PendingRequest $http) => $http
             // A model that has to be loaded can sit quiet for a while before the first word
@@ -101,6 +105,7 @@ class AiClient
                 'model' => $model,
                 'messages' => $messages,
                 'stream' => true,
+                ...(! $think && $connection->service === Services::OPENROUTER ? ['reasoning' => ['enabled' => false]] : []),
             ]));
 
         $body = $response->toPsrResponse()->getBody();

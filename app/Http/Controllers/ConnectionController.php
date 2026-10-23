@@ -17,6 +17,10 @@ use App\Support\Connections\Services;
 use App\Support\Connections\SignIns;
 use App\Support\Connections\ThreadsSignIn;
 use App\Support\Workflow\Inbound\Hooks;
+use App\Support\Workflow\Steps\GbPrimePayCall;
+use App\Support\Workflow\Steps\KbankCall;
+use App\Support\Workflow\Steps\ScbCall;
+use App\Support\Workflow\Steps\TwoC2PCall;
 use App\Support\Workflow\Steps\WhatsAppApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -329,6 +333,36 @@ class ConnectionController extends Controller
                 'url' => Hooks::url("stripe/{$connection->ref_id}"),
                 'set' => 'by_hand',
                 'hint' => 'For a workflow to start on what happens in Stripe: in the Dashboard, under Developers → Webhooks → Add endpoint, paste it as the Endpoint URL and pick the events to send (checkout.session.completed, payment_intent.succeeded…), then copy the endpoint\'s Signing secret (whsec_…) into this connection.',
+            ],
+            $connection->service === Services::SCB => [
+                'url' => Hooks::url('scb/'.$connection->ref_id.'/'.ScbCall::hookToken($connection)),
+                'set' => 'by_hand',
+                'hint' => 'For a workflow to start on a payment: on developer.scb, in the app\'s merchant profile, paste it as the Payment Confirmation Endpoint. SCB sends there the payments to QRs and app payment links whose third reference begins with the app\'s prefix. Keep the address to yourself: SCB does not sign what it sends, so the address is the secret.',
+            ],
+            $connection->service === Services::BBL => [
+                'url' => Hooks::url("bbl/{$connection->ref_id}"),
+                'set' => 'by_hand',
+                'hint' => 'For a workflow to start on a payment: give the bank this address as the notification URL, with the connection\'s notification username and password, which it signs in with.',
+            ],
+            $connection->service === Services::KBANK => [
+                'url' => Hooks::url("kbank/{$connection->ref_id}/".KbankCall::hookToken($connection)),
+                'set' => 'by_hand',
+                'hint' => 'For a workflow to start when a QR payment is paid: give KBank this address as the app\'s payment notification (callback) URL, on the K API portal or through KBank. It carries a key of this connection\'s own, so keep it to KBank.',
+            ],
+            $connection->service === Services::OPN => [
+                'url' => Hooks::url("opn/{$connection->ref_id}"),
+                'set' => 'by_hand',
+                'hint' => 'For a workflow to start on a payment: in Opn\'s dashboard, under Webhooks, paste it as the endpoint, and give the connection its webhook secret. Test and live each have their own.',
+            ],
+            $connection->service === Services::TWOC2P => [
+                'url' => TwoC2PCall::hookUrl($connection),
+                'set' => 'by_app',
+                'hint' => 'Each payment a 2C2P step asks for tells 2C2P this address: nothing needs setting up.',
+            ],
+            $connection->service === Services::GBPRIMEPAY => [
+                'url' => GbPrimePayCall::hookUrl($connection),
+                'set' => 'by_app',
+                'hint' => 'Each payment a GB Prime Pay step asks for tells GB Prime Pay this address: nothing needs setting up.',
             ],
             $connection->service === Services::GITHUB => [
                 'url' => Hooks::url("github/{$connection->ref_id}"),

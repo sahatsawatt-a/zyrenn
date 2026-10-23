@@ -49,7 +49,7 @@ final class AskAi implements Step
         $live = new TextStream($step);
 
         try {
-            foreach ($this->ai->stream($connection, $model, $messages) as $piece) {
+            foreach ($this->ai->stream($connection, $model, $messages, think: $step->setting('thinking') !== 'off') as $piece) {
                 $text .= $piece;
                 $live->add($piece);
 
