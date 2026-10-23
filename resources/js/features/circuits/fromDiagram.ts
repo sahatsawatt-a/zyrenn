@@ -12,7 +12,9 @@ import type { Item } from '@/features/boards/model/items';
 import { circuitText, readCircuit } from '@/features/boards/circuit/netlist';
 import { parseCircuit } from '@/features/boards/circuit/parse';
 import {
+    LABEL_LINE,
     pinsOf,
+    symbolLabels,
     symbolOf,
     withWords,
     writtenValue,
@@ -148,6 +150,40 @@ const JUMPER_ROWS = ['e', 'd', 'c', 'b', 'a', 'f', 'g', 'h', 'i', 'j'];
 const RAILS = { power: ['tp', 'bp'], ground: ['tn', 'bn'] } as const;
 // The rail along the bottom beside each along the top
 const BELOW: Record<string, string> = { tp: 'bp', tn: 'bn' };
+
+type Box = { x: number; y: number; width: number; height: number };
+
+/** Where a part and the words written beside it lie: a box for each. */
+const boxesOf = (item: Item): Box[] => [
+    { x: item.x, y: item.y, width: item.width, height: item.height },
+    ...symbolLabels(item).map((label) => {
+        // Near enough for Arial at the labels' size
+        const width = label.text.length * 7.5;
+
+        return {
+            x:
+                label.align === 'center'
+                    ? label.x - width / 2
+                    : label.align === 'right'
+                      ? label.x - width
+                      : label.x,
+            y:
+                label.baseline === 'bottom'
+                    ? label.y - LABEL_LINE
+                    : label.baseline === 'top'
+                      ? label.y
+                      : label.y - LABEL_LINE / 2,
+            width,
+            height: LABEL_LINE,
+        };
+    }),
+];
+
+const overlap = (a: Box, b: Box) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
 
 const stripOf = (hole: string) => {
     const [, row, column] = /^([a-j])(\d+)$/.exec(hole) ?? [];
@@ -292,8 +328,15 @@ const lay = (
         order.push(...waiting.splice(Math.max(0, joined), 1));
     }
 
+    // Each part put on so far, and its words: not to be laid over
+    const laidOn: Box[] = [];
+
     for (const each of order) {
         const symbol = symbolOf(each.as.symbol)!;
+        const words = withWords(
+            each.part.name,
+            writtenValue(symbol, each.part.value || (symbol.value ?? '')),
+        );
         const wanted = Object.values(each.as.pins);
         // All its legs, those the diagram doesn't use too: each stands in a
         // hole of its own
@@ -411,6 +454,17 @@ const lay = (
                     }
                 }
 
+                // ...its words clear of the others' and of them...
+                const here = boxesOf({
+                    ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
+                    text: words,
+                });
+                score -=
+                    4 *
+                    here.filter((box) =>
+                        laidOn.some((other) => overlap(box, other)),
+                    ).length;
+
                 // ...above the trench unless it stands across it...
                 if (symbol.id !== 'bb_button') {
                     score -= [...into.values()].filter((hole) =>
@@ -453,11 +507,9 @@ const lay = (
         each.item = {
             ...makeItem('symbol', best.x, best.y, { symbol: each.as.symbol }),
             id: each.part.name.toLowerCase(),
-            text: withWords(
-                each.part.name,
-                writtenValue(symbol, each.part.value || (symbol.value ?? '')),
-            ),
+            text: words,
         };
+        laidOn.push(...boxesOf(each.item));
     }
 
     // ------------------------------------ The Uno, batteries and motors
