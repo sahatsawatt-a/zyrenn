@@ -1,0 +1,278 @@
+// Laser CAD (#97): a new drawing is a board on a sheet; a plate and a circle
+// drawn on it are cut into one outline, measured in millimetres; it goes out
+// as SVG and DXF at the sheet's size; a box with finger joints is laid out on
+// the sheet; and the plate is made a 3D design as thick as the sheet. Then on
+// a phone.
+import {
+    SHOTS,
+    boardKept,
+    boardOn,
+    removeAt,
+    runBoard,
+    tinker,
+    until,
+} from './harness.mjs';
+
+const RUN = Date.now().toString().slice(-6);
+const TITLE = `Plate ${RUN}`;
+
+/** What the Drive has kept under a name, as text. */
+const driveText = (name) =>
+    JSON.parse(
+        tinker(
+            `$f = App\\Models\\Drive\\DriveFile::where('name', '${name}')->latest('id')->first(); echo json_encode($f ? Illuminate\\Support\\Facades\\Storage::disk('local')->get($f->path) : null);`,
+        ),
+    );
+
+const failedDesk = await runBoard(
+    '/cad',
+    async (ctx) => {
+        const { page, check, soon, afterwards } = ctx;
+        const byTest = (id) => page.locator(`[data-test="${id}"]`);
+
+        // ------------------------------------------------- A new drawing
+        await byTest('cad-new').click();
+        await page.getByLabel('Title').fill(TITLE);
+        await byTest('cad-new-make').click();
+        await page.waitForURL(/\/cad\/[A-Za-z0-9]+$/);
+        const ref = page.url().split('/').pop();
+        afterwards(() => removeAt(page, `/boards/${ref}`));
+
+        const board = boardOn(page);
+        await board.ready();
+        const kept = () => boardKept(page, ref);
+        const sheet = (await kept()).sheet;
+        check(
+            'a new drawing is a board on its sheet: 300 × 200 mm, locked',
+            sheet?.width === 3000 &&
+                sheet?.height === 2000 &&
+                sheet?.locked === true,
+            JSON.stringify(sheet && [sheet.width, sheet.height, sheet.locked]),
+        );
+        check(
+            'with no slides or presenting: it is for drawing',
+            (await page.getByRole('button', { name: /Present/ }).count()) === 0,
+        );
+
+        // ------------------------------------- A plate with a hole in it
+        const drag = async (tool, [x1, y1], [x2, y2]) => {
+            await board.pick(tool);
+            const from = await board.screenOf(x1, y1);
+            const to = await board.screenOf(x2, y2);
+            await page.mouse.move(from.x, from.y);
+            await page.mouse.down();
+            await page.mouse.move(to.x, to.y, { steps: 8 });
+            await page.mouse.up();
+        };
+
+        await drag('rect', [200, 200], [1200, 900]);
+        await page.keyboard.press('Escape');
+        await drag('ellipse', [600, 450], [800, 650]);
+        await page.screenshot({ path: `${SHOTS}/cad-circle.png` });
+        await soon(
+            'the circle drawn, measured in millimetres',
+            async () =>
+                (await byTest('cad-width')
+                    .first()
+                    .inputValue()
+                    .catch(() => '')) === '20',
+            () =>
+                byTest('cad-width')
+                    .first()
+                    .inputValue()
+                    .catch(() => 'none'),
+        );
+        // The plate too: Shift and its row in the layers
+        await page
+            .locator('[data-test="layers"] .layers-row', { hasText: 'Rect' })
+            .click({ modifiers: ['Shift'] });
+        await byTest('cad-cut').click();
+        const cut = await until(async () => {
+            const items = Object.values(await kept()).filter(
+                (item) => item.id !== 'sheet',
+            );
+
+            return items.length === 1 && items[0].kind === 'path'
+                ? items[0]
+                : null;
+        });
+        check(
+            'cut out, plate and circle are one outline: a 100 × 70 mm path, a cut',
+            Math.round(cut.width) === 1000 &&
+                Math.round(cut.height) === 700 &&
+                cut.laser === 'cut',
+            JSON.stringify([cut.width, cut.height, cut.laser]),
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-plate.png` });
+
+        // ----------------------------------------- Out for the laser
+        for (const format of ['svg', 'dxf']) {
+            await byTest('cad-export').click();
+            await byTest(`cad-${format}-drive`).click();
+            await page
+                .getByText(`${TITLE}.${format} is in the Drive.`)
+                .waitFor();
+            afterwards(() =>
+                tinker(
+                    `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.${format}')->get()->each->delete();`,
+                ),
+            );
+        }
+        const svg = driveText(`${TITLE}.svg`) ?? '';
+        check(
+            'as SVG: the sheet’s size in mm, the cut a red hairline, the hole in it',
+            svg.includes(
+                'width="300mm" height="200mm" viewBox="0 0 300 200"',
+            ) &&
+                svg.includes('stroke="#ff0000" stroke-width="0.01"') &&
+                (svg.match(/ Z/g) ?? []).length === 2,
+            svg.slice(0, 400),
+        );
+        const dxf = driveText(`${TITLE}.dxf`) ?? '';
+        check(
+            'as DXF: two closed outlines on the CUT layer',
+            (dxf.match(/\nPOLYLINE\n8\nCUT\n/g) ?? []).length === 2 &&
+                dxf.trim().endsWith('EOF'),
+        );
+
+        // ------------------------------------------------------- A box
+        await page.keyboard.press('Escape');
+        await byTest('cad-box').click();
+        for (const [field, value] of [
+            ['width', '60'],
+            ['depth', '40'],
+            ['height', '30'],
+        ]) {
+            await byTest(`box-${field}`).fill(value);
+        }
+        // Laid out only, this one: not opened in 3D
+        await byTest('box-built').click();
+        await byTest('box-make').click();
+        const panels = await until(async () => {
+            const items = Object.values(await kept()).filter(
+                (item) => item.kind === 'path' && item.text,
+            );
+
+            return items.length === 6 ? items : null;
+        });
+        check(
+            'the box maker lays six finger-jointed panels on the sheet, all cuts',
+            panels.every((item) => item.laser === 'cut') &&
+                panels
+                    .map((item) => item.text)
+                    .sort()
+                    .join() === 'back,bottom,front,left,lid,right',
+            panels.map((item) => item.text).join(),
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-box.png` });
+
+        // ---------------------------------------------------- In 3D
+        await page.keyboard.press('Escape');
+        // The plate alone, by its row in the layers
+        await page
+            .locator('[data-test="layers"] .layers-row', { hasText: 'Path' })
+            .first()
+            .click();
+        await byTest('cad-to-3d').click();
+        await page.waitForURL(/\/designs\/[A-Za-z0-9]+$/);
+        const design = page.url().split('/').pop();
+        afterwards(() => removeAt(page, `/designs/${design}`));
+        await soon(
+            'made 3D, the plate is a design as thick as the sheet, its hole through it',
+            async () =>
+                (
+                    await byTest('design-stats')
+                        .innerText()
+                        .catch(() => '')
+                ).startsWith('100 × 70 × 3 mm'),
+            () =>
+                byTest('design-stats')
+                    .innerText()
+                    .catch(() => 'none'),
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-3d.png` });
+
+        // ------------------------------------------- Stitched, for leather
+        await page.goBack();
+        await board.ready();
+        await page
+            .locator('[data-test="layers"] .layers-row', { hasText: 'Path' })
+            .first()
+            .click();
+        await byTest('cad-stitch').click();
+        await byTest('cad-stitch-add').click();
+        const stitched = await until(async () => {
+            const paths = Object.values(await kept()).filter(
+                (item) => item.kind === 'path' && !item.text,
+            );
+
+            return paths.length === 2 ? paths : null;
+        });
+        const holes = Math.max(
+            ...stitched.map((item) => (item.d.match(/M/g) ?? []).length),
+        );
+        check(
+            // 316 mm round the plate's inset edge, 82 round its hole's: 79 and 20
+            'stitch holes: a ring inside the plate’s edge and round its hole, about 4 mm apart',
+            holes >= 95 && holes <= 103,
+            `${holes} holes`,
+        );
+
+        // ------------------------------------ A box round a board, built
+        await page.keyboard.press('Escape');
+        await byTest('cad-box').click();
+        await byTest('box-round').click();
+        await page.getByRole('option', { name: 'Arduino Uno R3' }).click();
+        await soon('round an Uno, the box is sized to it', async () =>
+            (await byTest('box-round-size').innerText()).startsWith(
+                '76.6 × 61.3 × 28.6 mm',
+            ),
+        );
+        await byTest('box-make').click();
+        await page.waitForURL(/\/designs\/[A-Za-z0-9]+$/);
+        const built = page.url().split('/').pop();
+        afterwards(() => removeAt(page, `/designs/${built}`));
+        await soon(
+            'and built in 3D: the panels put together round the board',
+            async () =>
+                (
+                    await byTest('design-stats')
+                        .innerText()
+                        .catch(() => '')
+                )
+                    // With its lid lifted 20 mm off, to see in
+                    .startsWith('76.6 × 61.3 × 48.6 mm'),
+            () =>
+                byTest('design-stats')
+                    .innerText()
+                    .catch(() => 'none'),
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-built.png` });
+    },
+    { canvas: false },
+);
+
+// --------------------------------------------------------------- A phone
+const failedPhone = await runBoard(
+    '/cad',
+    async (ctx) => {
+        const { page, check, soon, afterwards } = ctx;
+        await page.locator('[data-test="cad-new"]').click();
+        await page.locator('[data-test="cad-new-make"]').click();
+        await page.waitForURL(/\/cad\/[A-Za-z0-9]+$/);
+        const ref = page.url().split('/').pop();
+        afterwards(() => removeAt(page, `/boards/${ref}`));
+
+        await soon('on a phone the drawing opens, its bar to hand', () =>
+            page.locator('[data-test="cad-export"]').isVisible(),
+        );
+        const wide = await page.evaluate(
+            () => document.documentElement.scrollWidth,
+        );
+        check('nothing runs off the side', wide <= 390, `${wide}`);
+        await page.screenshot({ path: `${SHOTS}/cad-phone.png` });
+    },
+    { width: 390, height: 844, canvas: false },
+);
+
+process.exitCode = failedDesk || failedPhone ? 1 : 0;

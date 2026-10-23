@@ -70,17 +70,26 @@ abstract class BoardTool extends FiledTool
             ...($thing->kind === Board::PROTOTYPE
                 ? ['kind' => Board::PROTOTYPE, 'device' => $thing->prototype['device'] ?? null]
                 : []),
+            // A CAD board says so, and its sheet: ten board units to the millimetre
+            ...($thing->kind === Board::CAD
+                ? ['kind' => Board::CAD, 'sheet' => $thing->cad, 'units_per_mm' => 10]
+                : []),
         ];
     }
 
     /**
-     * A prototype is opened among its project's prototypes, not as a board.
+     * A prototype is opened among its project's prototypes, and a CAD board
+     * among the drawings, not as a board.
      *
      * @param  Board  $thing
      */
     protected function urlOf(Model $thing): string
     {
-        return $thing->kind === Board::PROTOTYPE ? route('prototypes.show', $thing) : parent::urlOf($thing);
+        return match ($thing->kind) {
+            Board::PROTOTYPE => route('prototypes.show', $thing),
+            Board::CAD => route('cad.show', $thing),
+            default => parent::urlOf($thing),
+        };
     }
 
     /**

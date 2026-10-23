@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Models\Design;
+
+use App\Events\DesignChanged;
+use App\Models\Concerns\BelongsToOwner;
+use App\Models\Concerns\HasRefId;
+use App\Models\Concerns\KeepsRevisions;
+use App\Models\Concerns\RecordsEditor;
+use App\Models\Concerns\TellsLists;
+use App\Support\Design\DesignText;
+use Database\Factories\Design\DesignFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+
+/**
+ * A 3D design: sizes, then one named part to a line, each added to what is
+ * above it or cut from it as a hole (DesignText reads it; the page builds
+ * the shapes). Filed in folders like a trip, and exported for printing.
+ *
+ * @property int $id
+ * @property string $ref_id
+ * @property int|null $folder_id
+ * @property string $title
+ * @property string $source
+ * @property string|null $preview
+ * @property int $revision
+ * @property Carbon|null $created_at
+ * @property Carbon|null $updated_at
+ */
+#[Fillable(['title', 'source'])]
+class Design extends Model
+{
+    /** What its lists show of it: other saves, made while it is edited, aren't told. */
+    public const LISTED_BY = ['title', 'folder_id', 'preview'];
+
+    /** What a new design starts as: a box to change. */
+    public const STARTER = "// Sizes first: a range gives a slider\nlet width = 60 from 20 to 200\nlet depth = 40 from 20 to 200\nlet height = 25 from 5 to 100\n\n// Then one part to a line; a hole cuts the parts above it\nbody: box width, depth, height round 3\n";
+
+    /** @use HasFactory<DesignFactory> */
+    use BelongsToOwner, HasFactory, HasRefId, KeepsRevisions, RecordsEditor, TellsLists;
+
+    /**
+     * Mirror the column defaults so new instances match what the database stores.
+     *
+     * @var array<string, mixed>
+     */
+    protected $attributes = [
+        'title' => '',
+        'source' => '',
+        'revision' => 0,
+    ];
+
+    protected function revisedBy(): array
+    {
+        return ['title', 'source', 'folder_id'];
+    }
+
+    protected function changed(string $what): DesignChanged
+    {
+        return new DesignChanged($this, $what);
+    }
+
+    /**
+     * How many parts it has, for the list.
+     */
+    public function partCount(): int
+    {
+        return count(DesignText::read($this->source)['parts']);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'revision' => 'integer',
+        ];
+    }
+
+    /**
+     * Get the folder the design is filed in, if any.
+     *
+     * @return BelongsTo<DesignFolder, $this>
+     */
+    public function folder(): BelongsTo
+    {
+        return $this->belongsTo(DesignFolder::class, 'folder_id');
+    }
+}

@@ -61,6 +61,8 @@ const props = defineProps<{
     sketched?: boolean;
     // A prototype's settings, when the board is one, and everything on it:
     // its screens are its frames, and what is selected does things in Play
+    // A CAD board (#97): its own panel takes the place of the pixel sizes
+    hideGeometry?: boolean;
     prototype?: PrototypeSettings | null;
     items?: Item[];
     // A prototype's project's tables, to repeat a card for and save rows to
@@ -232,6 +234,8 @@ const summary = computed(() => {
         </div>
 
         <div v-if="selection.length" class="inspector-body">
+            <!-- What a kind of board adds above the rest: a CAD board's laser -->
+            <slot name="top" />
             <ItemActions
                 :turnable="symbols.length > 0"
                 :groupable="selection.length > 1"
@@ -392,7 +396,7 @@ const summary = computed(() => {
 
             <!-- Where it is and how big, to the pixel: there when wanted -->
             <GeometryFold
-                v-if="one"
+                v-if="one && !hideGeometry"
                 :item="one"
                 @resize="emit('resize', $event)"
             />

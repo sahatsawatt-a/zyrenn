@@ -1,0 +1,640 @@
+{
+    "about": "A design's text and how it reads: its sizes, its parts, and the lines with problems. Read by resources/js/features/designs/lang/parse.test.ts and tests/Unit/DesignTextTest.php, which must agree.",
+    "cases": [
+        {
+            "title": "a case with a slider, a hole, a cutout and posts",
+            "source": "// A case for a sensor board\nunits: mm\nlet wall = 2 from 1 to 4\nlet w = 60 from 30 to 150 step 5\nlet d = 40\ncase: box w, d, 25 round 3\ninside: hole box w - 2 * wall, d - 2 * wall, 25 at 0, 0, wall\npost: cylinder 5, 6 hole 2.5 at 0, 0, wall repeat 2 every w - 16 along x repeat 2 every d - 16 along y\nusb: hole box 12, 10, 6 at 0, -d / 2, 5 // the cable goes in here",
+            "sizes": [
+                {
+                    "name": "wall",
+                    "value": "2",
+                    "from": "1",
+                    "to": "4",
+                    "step": null
+                },
+                {
+                    "name": "w",
+                    "value": "60",
+                    "from": "30",
+                    "to": "150",
+                    "step": "5"
+                },
+                {
+                    "name": "d",
+                    "value": "40",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "case",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "w",
+                        "d",
+                        "25"
+                    ],
+                    "options": {
+                        "round": "3"
+                    },
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "inside",
+                    "hole": true,
+                    "shape": "box",
+                    "args": [
+                        "w - 2 * wall",
+                        "d - 2 * wall",
+                        "25"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "wall"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "post",
+                    "hole": false,
+                    "shape": "cylinder",
+                    "args": [
+                        "5",
+                        "6"
+                    ],
+                    "options": {
+                        "hole": "2.5"
+                    },
+                    "at": [
+                        "0",
+                        "0",
+                        "wall"
+                    ],
+                    "turn": null,
+                    "repeat": [
+                        {
+                            "count": "2",
+                            "every": "w - 16",
+                            "along": "x"
+                        },
+                        {
+                            "count": "2",
+                            "every": "d - 16",
+                            "along": "y"
+                        }
+                    ],
+                    "mirror": []
+                },
+                {
+                    "name": "usb",
+                    "hole": true,
+                    "shape": "box",
+                    "args": [
+                        "12",
+                        "10",
+                        "6"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "-d / 2",
+                        "5"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                }
+            ],
+            "problems": []
+        },
+        {
+            "title": "turned, mirrored, a cone, a sphere, a prism and words",
+            "source": "let h = 10\narm: box 30, 4, h turn 0, 0, 45 mirror x\nfoot: cone 12, 6, 4 sides 6\nknob: sphere 8 at 0, 0, h\nwedge: prism 0, 0; 20, 0; 0, min(h, 15) height 3\nlabel: hole text \"ZYRENN at 3\" size 6 depth 0.6 at 0, 0, h - 0.6",
+            "sizes": [
+                {
+                    "name": "h",
+                    "value": "10",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "arm",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "30",
+                        "4",
+                        "h"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": [
+                        "0",
+                        "0",
+                        "45"
+                    ],
+                    "repeat": [],
+                    "mirror": [
+                        "x"
+                    ]
+                },
+                {
+                    "name": "foot",
+                    "hole": false,
+                    "shape": "cone",
+                    "args": [
+                        "12",
+                        "6",
+                        "4"
+                    ],
+                    "options": {
+                        "sides": "6"
+                    },
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "knob",
+                    "hole": false,
+                    "shape": "sphere",
+                    "args": [
+                        "8"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "h"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "wedge",
+                    "hole": false,
+                    "shape": "prism",
+                    "args": [],
+                    "points": [
+                        [
+                            "0",
+                            "0"
+                        ],
+                        [
+                            "20",
+                            "0"
+                        ],
+                        [
+                            "0",
+                            "min(h, 15)"
+                        ]
+                    ],
+                    "options": {
+                        "height": "3"
+                    },
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "label",
+                    "hole": true,
+                    "shape": "text",
+                    "args": [],
+                    "text": "ZYRENN at 3",
+                    "options": {
+                        "size": "6",
+                        "depth": "0.6"
+                    },
+                    "at": [
+                        "0",
+                        "0",
+                        "h - 0.6"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                }
+            ],
+            "problems": []
+        },
+        {
+            "title": "what can't be read is said by its line",
+            "source": "let at = 3\nlet w = 10 from 5\nbox: box 1, 2\nlid: lump 3\nlid: box 10, 10, q\nshelf box 1, 1, 1\nfoot: cylinder 5, 4 at 1, 2\npin: cylinder 3, 10 repeat 3 every 4\ncolor: blue",
+            "sizes": [
+                {
+                    "name": "w",
+                    "value": "10",
+                    "from": "5",
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "box",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "1",
+                        "2"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "lid",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "10",
+                        "10",
+                        "q"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "foot",
+                    "hole": false,
+                    "shape": "cylinder",
+                    "args": [
+                        "5",
+                        "4"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "pin",
+                    "hole": false,
+                    "shape": "cylinder",
+                    "args": [
+                        "3",
+                        "10"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                }
+            ],
+            "problems": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9
+            ]
+        },
+        {
+            "title": "sizes may be called what a shape's options are",
+            "source": "let depth = 40\nlet height = 20\nlet size = 6\nbody: box 60, depth, height round 2\nlabel: text \"A\" size size depth 1 at 0, 0, height",
+            "sizes": [
+                {
+                    "name": "depth",
+                    "value": "40",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                },
+                {
+                    "name": "height",
+                    "value": "20",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                },
+                {
+                    "name": "size",
+                    "value": "6",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "body",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "60",
+                        "depth",
+                        "height"
+                    ],
+                    "options": {
+                        "round": "2"
+                    },
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "label",
+                    "hole": false,
+                    "shape": "text",
+                    "args": [],
+                    "text": "A",
+                    "options": {
+                        "size": "size",
+                        "depth": "1"
+                    },
+                    "at": [
+                        "0",
+                        "0",
+                        "height"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                }
+            ],
+            "problems": []
+        },
+        {
+            "title": "a house is measured in metres",
+            "source": "units: m\nlet storey = 2.8\nhouse: box 10, 8, storey * 2\ndoor: hole box 1, 0.6, 2.1 at 0, -4, 0",
+            "sizes": [
+                {
+                    "name": "storey",
+                    "value": "2.8",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "house",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "10",
+                        "8",
+                        "storey * 2"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                },
+                {
+                    "name": "door",
+                    "hole": true,
+                    "shape": "box",
+                    "args": [
+                        "1",
+                        "0.6",
+                        "2.1"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "-4",
+                        "0"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": []
+                }
+            ],
+            "problems": []
+        },
+        {
+            "title": "a part may have its own colour",
+            "source": "case: box 60, 40, 3 color #D8B384\npcb: box 50, 30, 1.6 at 0, 0, 3 color #1f7a3a\nbad: box 1, 1, 1 color green",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "case",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "60",
+                        "40",
+                        "3"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": "#d8b384"
+                },
+                {
+                    "name": "pcb",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "50",
+                        "30",
+                        "1.6"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "3"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": "#1f7a3a"
+                },
+                {
+                    "name": "bad",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "1",
+                        "1",
+                        "1"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null
+                }
+            ],
+            "problems": [
+                3
+            ]
+        },
+        {
+            "title": "another design is used whole by its ref, and a part may be a ghost",
+            "source": "case: box 80, 60, 20\ninside: hole box 76, 56, 18 at 0, 0, 2\nboard: component 7n08wwyz3o at 0, 0, 4 turn 0, 0, 90 ghost\nnut: hole component abcdefghij at 10, 0, 0\nlid: box 80, 60, 2 ghost at 0, 0, 22\nbad: component Uno\nworse: component 7n08wwyz3o ghost 2",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "case",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "80",
+                        "60",
+                        "20"
+                    ],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": false
+                },
+                {
+                    "name": "inside",
+                    "hole": true,
+                    "shape": "box",
+                    "args": [
+                        "76",
+                        "56",
+                        "18"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "2"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": false
+                },
+                {
+                    "name": "board",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "4"
+                    ],
+                    "turn": [
+                        "0",
+                        "0",
+                        "90"
+                    ],
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": "7n08wwyz3o",
+                    "ghost": true
+                },
+                {
+                    "name": "nut",
+                    "hole": true,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": [
+                        "10",
+                        "0",
+                        "0"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": "abcdefghij",
+                    "ghost": false
+                },
+                {
+                    "name": "lid",
+                    "hole": false,
+                    "shape": "box",
+                    "args": [
+                        "80",
+                        "60",
+                        "2"
+                    ],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "0",
+                        "22"
+                    ],
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": true
+                },
+                {
+                    "name": "bad",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": false
+                },
+                {
+                    "name": "worse",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": "7n08wwyz3o",
+                    "ghost": true
+                }
+            ],
+            "problems": [
+                6,
+                7
+            ]
+        }
+    ]
+}

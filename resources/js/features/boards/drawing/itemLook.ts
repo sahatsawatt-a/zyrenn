@@ -4,6 +4,7 @@ import type { Item } from '../model/items';
 import { labelledOutside } from '../model/shapes';
 import { withAlpha } from './paint';
 import { useBoardTheme } from './useBoardTheme';
+import { useCad } from '@/features/cad/context';
 
 // What every part of an item's drawing (BoardItem and drawing/kinds/) shares:
 // the colours it is drawn in, and how its edge, shadow and glow look.
@@ -89,13 +90,22 @@ export function useItemLook(props: { item: Item; selected: boolean }) {
      * A shape's edge: its own line at its own weight -- none at all, at 0 --
      * or the selection's colour over it, heavy enough to see.
      */
+    // On a CAD board a line is a hairline, as thin at any zoom: what the
+    // laser follows, not a drawn edge
+    const cad = useCad();
+
     const edge = computed(() => ({
         stroke: props.selected
             ? SELECTED
             : withAlpha(shown(props.item.stroke), props.item.strokeOpacity),
-        strokeWidth: props.selected
-            ? Math.max(2, props.item.lineWidth)
-            : props.item.lineWidth,
+        strokeWidth: cad.value
+            ? props.selected
+                ? 2.5
+                : 1.25
+            : props.selected
+              ? Math.max(2, props.item.lineWidth)
+              : props.item.lineWidth,
+        ...(cad.value ? { strokeScaleEnabled: false } : {}),
         ...effects.value,
     }));
 

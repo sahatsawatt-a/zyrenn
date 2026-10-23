@@ -1,4 +1,5 @@
 import type Konva from 'konva';
+import { UNITS_PER_MM, useCad } from '@/features/cad/context';
 import { fittedHeight } from '../drawing/labels';
 import type { ComputedRef, Ref } from 'vue';
 import { nextTick, ref, watch } from 'vue';
@@ -91,6 +92,8 @@ export function useDrawing({
 
     const draft = ref<Draft>(null);
     const guides = ref<Guide[]>([]);
+    // A CAD board (#97): moves keep to the millimetre, sizes to half of one
+    const cad = useCad();
     const marquee = ref<{
         x: number;
         y: number;
@@ -732,6 +735,16 @@ export function useDrawing({
             const alignment = alignmentFor(box, others, 8 / scale);
             guides.value = alignment.guides;
 
+            // On a CAD board, a side not lined up with something keeps to the
+            // millimetre
+            if (cad.value) {
+                const toGrid = (at: number) =>
+                    Math.round(at / UNITS_PER_MM) * UNITS_PER_MM - at;
+
+                if (alignment.dx === 0) alignment.dx = toGrid(box.x);
+                if (alignment.dy === 0) alignment.dy = toGrid(box.y);
+            }
+
             return {
                 x: position.x + alignment.dx * scale,
                 y: position.y + alignment.dy * scale,
@@ -783,6 +796,17 @@ export function useDrawing({
             if (isStroke(item)) {
                 item.points = item.points.map((value, index) =>
                     index % 2 === 0 ? value * scaleX : value * scaleY,
+                );
+            } else if (cad.value) {
+                // A CAD board's shapes size to half a millimetre
+                const half = UNITS_PER_MM / 2;
+                item.width = Math.max(
+                    12,
+                    Math.round((item.width * scaleX) / half) * half,
+                );
+                item.height = Math.max(
+                    12,
+                    Math.round((item.height * scaleY) / half) * half,
                 );
             } else {
                 item.width = Math.max(12, item.width * scaleX);

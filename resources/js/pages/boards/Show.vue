@@ -38,6 +38,10 @@ import {
 import { presenterChannel } from '@/features/boards/deck/usePresenterLink';
 import PdfPreview from '@/components/media/PdfPreview.vue';
 import PrototypeBar from '@/features/prototypes/PrototypeBar.vue';
+import CadBar from '@/features/cad/CadBar.vue';
+import type { CadSettings } from '@/features/cad/context';
+import { index as cadOwnIndex, show as cadShow } from '@/routes/cad';
+import { index as cadProjectIndex } from '@/routes/projects/cad';
 import ScreenFeedback from '@/features/prototypes/ScreenFeedback.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
@@ -61,6 +65,8 @@ const props = defineProps<{
     breadcrumbs: { ref_id: string; name: string }[];
     // A prototype's own settings: a board drawn as clickable screens
     prototype: PrototypeSettings | null;
+    // A CAD board's sheet and kerf (#97): parts drawn to cut
+    cad: CadSettings | null;
     // A prototype's project's tables, for its screens to list and save to
     tables: {
         ref_id: string;
@@ -71,12 +77,15 @@ const props = defineProps<{
 
 // A prototype is drawn here as a board, but is called what it is, and its
 // way back is to its project's prototypes
-const noun = props.prototype ? 'prototype' : 'board';
+const noun = props.prototype ? 'prototype' : props.cad ? 'drawing' : 'board';
 const untitled = `Untitled ${noun}`;
+const cadIndex = owned(cadOwnIndex, cadProjectIndex);
 const listOf = () =>
     props.prototype && currentProject()
         ? prototypesIndex(currentProject()!.ref_id)
-        : index();
+        : props.cad
+          ? cadIndex()
+          : index();
 
 // The canvas, for the prototype's bar to go to and add screens
 const canvas = ref<InstanceType<typeof BoardCanvas> | null>(null);
@@ -155,7 +164,9 @@ watchEffect(() => {
         breadcrumbs: [
             props.prototype
                 ? { title: 'Prototypes', href: listOf() }
-                : { title: 'Boards', href: index() },
+                : props.cad
+                  ? { title: 'Laser CAD', href: listOf() }
+                  : { title: 'Boards', href: index() },
             ...props.breadcrumbs.map((crumb) => ({
                 title: crumb.name,
                 href: index({ query: { folder: crumb.ref_id } }),
@@ -164,7 +175,9 @@ watchEffect(() => {
                 title: title.value || 'Untitled',
                 href: props.prototype
                     ? prototypeShow(props.board.ref_id)
-                    : show(props.board.ref_id),
+                    : props.cad
+                      ? cadShow(props.board.ref_id)
+                      : show(props.board.ref_id),
             },
         ],
     });
@@ -599,6 +612,7 @@ const statusLabel = computed(() => {
         :my-shapes="myShapes"
         :prototype="props.prototype"
         :tables="props.tables"
+        :cad="props.cad"
         @change="onBoardChange"
         @deck="onDeckChange"
     >
@@ -626,6 +640,15 @@ const statusLabel = computed(() => {
 
         <template #actions>
             <PresenceAvatars :others="others" class="mr-1" />
+
+            <CadBar
+                v-if="props.cad"
+                :ref-id="props.board.ref_id"
+                :cad="props.cad"
+                :board="canvas?.board ?? null"
+                :title="title || untitled"
+                :can-change="editable"
+            />
 
             <PrototypeBar
                 v-if="props.prototype"

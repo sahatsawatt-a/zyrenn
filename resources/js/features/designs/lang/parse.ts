@@ -1,0 +1,567 @@
+// A design as it is written: sizes, then one named part to a line, each
+// added to what is above it or (hole) cut from it.
+//
+//     // A case for a sensor board
+//     let wall = 2 from 1 to 4
+//     let w = 60 from 30 to 150
+//     case: box w, 40, 25 round 3
+//     inside: hole box w - 2 * wall, 40 - 2 * wall, 25 at 0, 0, wall
+//     usb: hole box 12, 10, 6 at 0, -20, 5
+//     post: cylinder 5, 6 hole 2.5 at 0, 0, wall repeat 2 every w - 16 along x
+//     board: component 7n08wwyz3o at 0, 0, 6 ghost
+//
+// A component is another design, used whole by its ref_id: built once as it
+// is saved and placed like any part. "ghost" leaves a part out of the solid
+// (and the file it is printed from) and draws it see-through, to see that a
+// case fits round what goes in it.
+//
+// Read by hand, like a plot's formulas: nothing written is ever run as code.
+// App\Support\Design\DesignText reads the same lines for MCP, and both are
+// tested on tests/fixtures/designs.json.
+import { compile } from '@/features/notes/plot/expression';
+
+export type Axis = 'x' | 'y' | 'z';
+
+export const SHAPES = [
+    'box',
+    'cylinder',
+    'cone',
+    'sphere',
+    'prism',
+    'text',
+    'component',
+] as const;
+export type ShapeName = (typeof SHAPES)[number];
+/** The shapes a part is drawn as, not another design used whole. */
+export type BasicShape = Exclude<ShapeName, 'component'>;
+
+/** How a design is named in another: its ref_id. */
+export const DESIGN_REF = /^[a-z0-9]{10}$/;
+
+/** What each shape takes, in order, before its options. */
+export const SHAPE_ARGS: Record<ShapeName, string[]> = {
+    box: ['width', 'depth', 'height'],
+    cylinder: ['diameter', 'height'],
+    cone: ['bottom diameter', 'top diameter', 'height'],
+    sphere: ['diameter'],
+    prism: [],
+    text: [],
+    component: [],
+};
+
+/** The options each shape may be given, by word. */
+export const SHAPE_OPTIONS: Record<ShapeName, string[]> = {
+    box: ['round'],
+    cylinder: ['hole', 'sides'],
+    cone: ['sides'],
+    sphere: [],
+    prism: ['height'],
+    text: ['size', 'depth'],
+    component: [],
+};
+
+/**
+ * Words a size can't be called, since a line reads by them. A shape's
+ * options (round, sides, size, depth, height) can name sizes: right after
+ * the option's own word, one is its value ("size size").
+ */
+export const KEYWORDS = [
+    'let',
+    'from',
+    'to',
+    'step',
+    'hole',
+    'at',
+    'turn',
+    'repeat',
+    'every',
+    'along',
+    'mirror',
+    'ghost',
+    ...SHAPES,
+];
+
+/** Every word a line may be cut at, a shape's options too: for colouring. */
+export const WORDS = [...KEYWORDS, 'round', 'sides', 'size', 'depth', 'height'];
+
+/** Lines that set something for the whole design rather than add a part. */
+export const SETTINGS = ['units', 'color'] as const;
+
+/** What a design may be measured in, each as millimetres: a part, a room, a house. */
+export const UNITS = { mm: 1, cm: 10, m: 1000 } as const;
+export type Unit = keyof typeof UNITS;
+
+export type SizeLine = {
+    line: number;
+    name: string;
+    value: string;
+    from: string | null;
+    to: string | null;
+    step: string | null;
+};
+
+export type PartLine = {
+    line: number;
+    name: string;
+    hole: boolean;
+    shape: ShapeName;
+    /** Its sizes in order, each a formula as written. */
+    args: string[];
+    options: Record<string, string>;
+    /** A text's words. */
+    text: string | null;
+    /** A prism's corners, each [x, y] as written. */
+    points: [string, string][];
+    at: [string, string, string] | null;
+    turn: [string, string, string] | null;
+    repeat: { count: string; every: string; along: Axis }[];
+    mirror: Axis[];
+    /** Its own colour, "#rrggbb"; null for the design's. */
+    color: string | null;
+    /** A component's design, by ref_id. */
+    ref: string | null;
+    /** Drawn see-through, and left out of the solid. */
+    ghost: boolean;
+};
+
+export type Problem = { line: number; message: string };
+
+export type DesignText = {
+    sizes: SizeLine[];
+    parts: PartLine[];
+    settings: { units: Unit; color: string | null };
+    problems: Problem[];
+};
+
+/** What a part may be called, and a size. */
+export const NAME = /^[A-Za-z_][A-Za-z0-9_-]*$/;
+export const SIZE_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+const AXES = ['x', 'y', 'z'];
+
+/** The line without its comment: "//" to the end, outside quotes. */
+export const uncommented = (line: string): string => {
+    let quoted = false;
+
+    for (let i = 0; i < line.length; i++) {
+        if (line[i] === '"') {
+            quoted = !quoted;
+        } else if (!quoted && line.startsWith('//', i)) {
+            return line.slice(0, i);
+        }
+    }
+
+    return line;
+};
+
+/**
+ * The line cut where one of `words` stands on its own, outside brackets and
+ * quotes: [[null, "before"], ["at", "..."], ...].
+ */
+const clauses = (
+    text: string,
+    words: string[],
+    /** Words that take no value, so the word after them is a word. */
+    flags: string[] = [],
+): [string | null, string][] => {
+    const found: [string | null, string][] = [];
+    let depth = 0;
+    let quoted = false;
+    let word: string | null = null;
+    let start = 0;
+
+    for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+
+        if (c === '"') {
+            quoted = !quoted;
+        } else if (!quoted && c === '(') {
+            depth++;
+        } else if (!quoted && c === ')') {
+            depth--;
+        } else if (
+            !quoted &&
+            depth === 0 &&
+            /[A-Za-z]/.test(c) &&
+            (i === 0 || /[\s,;]/.test(text[i - 1]))
+        ) {
+            const next = /^[A-Za-z]+/.exec(text.slice(i))?.[0] ?? '';
+            const after = text[i + next.length];
+
+            // Straight after another word, it is that word's value
+            const valued =
+                word === null ||
+                flags.includes(word) ||
+                text.slice(start, i).trim() !== '';
+
+            if (
+                valued &&
+                words.includes(next) &&
+                (after === undefined || /\s/.test(after))
+            ) {
+                found.push([word, text.slice(start, i).trim()]);
+                word = next;
+                start = i + next.length;
+                i += next.length - 1;
+            }
+        }
+    }
+
+    found.push([word, text.slice(start).trim()]);
+
+    return found;
+};
+
+/** A list split at commas outside brackets: "min(a, b), 2" is two. */
+const list = (text: string, by = ','): string[] => {
+    const items: string[] = [];
+    let depth = 0;
+    let start = 0;
+
+    for (let i = 0; i < text.length; i++) {
+        if (text[i] === '(') {
+            depth++;
+        } else if (text[i] === ')') {
+            depth--;
+        } else if (text[i] === by && depth === 0) {
+            items.push(text.slice(start, i).trim());
+            start = i + 1;
+        }
+    }
+
+    items.push(text.slice(start).trim());
+
+    return items.length === 1 && items[0] === '' ? [] : items;
+};
+
+/** What is wrong with a formula as written, or null: for the builder's fields too. */
+export const formulaProblem = (
+    text: string,
+    known: Set<string>,
+): string | null => {
+    if (text === '') {
+        return 'a number is missing';
+    }
+
+    try {
+        const unknown = compile(text).names.find((name) => !known.has(name));
+
+        return unknown === undefined
+            ? null
+            : `"${unknown}" is not a size of this design (sizes are made with let)`;
+    } catch (error) {
+        return (error as Error).message;
+    }
+};
+
+/** Read a design's text. What can't be read is said, by line, in problems. */
+export function parseDesign(source: string): DesignText {
+    const design: DesignText = {
+        sizes: [],
+        parts: [],
+        settings: { units: 'mm', color: null },
+        problems: [],
+    };
+    const known = new Set<string>();
+    const names = new Set<string>();
+
+    source.split('\n').forEach((raw, index) => {
+        const line = index + 1;
+        const text = uncommented(raw).trim();
+        const problem = (message: string) =>
+            design.problems.push({ line, message });
+        const check = (formula: string, what: string) => {
+            const wrong = formulaProblem(formula, known);
+
+            if (wrong) {
+                problem(`${what}: ${wrong}`);
+            }
+        };
+
+        if (text === '') {
+            return;
+        }
+
+        // let NAME = VALUE [from A to B] [step S]
+        if (/^let\s/.test(text)) {
+            const match = /^let\s+([^=\s]+)\s*=\s*(.*)$/.exec(text);
+
+            if (!match) {
+                problem('a size is written "let name = value"');
+
+                return;
+            }
+
+            const [, name, rest] = match;
+
+            if (!SIZE_NAME.test(name) || KEYWORDS.includes(name)) {
+                problem(`"${name}" can't name a size`);
+
+                return;
+            }
+
+            const parts = Object.fromEntries(
+                clauses(rest, ['from', 'to', 'step']).map(([word, value]) => [
+                    word ?? 'value',
+                    value,
+                ]),
+            );
+            const size: SizeLine = {
+                line,
+                name,
+                value: parts.value ?? '',
+                from: parts.from ?? null,
+                to: parts.to ?? null,
+                step: parts.step ?? null,
+            };
+
+            check(size.value, name);
+
+            for (const bound of ['from', 'to', 'step'] as const) {
+                if (size[bound] !== null) {
+                    check(size[bound], `${name}'s ${bound}`);
+                }
+            }
+
+            if ((size.from === null) !== (size.to === null)) {
+                problem(`${name} needs both "from" and "to" for a slider`);
+            }
+
+            if (known.has(name)) {
+                problem(`${name} is made twice`);
+            }
+
+            known.add(name);
+            design.sizes.push(size);
+
+            return;
+        }
+
+        const named = /^([^:\s]+)\s*:\s*(.*)$/.exec(text);
+
+        if (!named) {
+            problem(
+                'a part is written "name: shape sizes", e.g. "case: box 60, 40, 25"',
+            );
+
+            return;
+        }
+
+        const [, name, body] = named;
+
+        // units: mm, color: #2563eb
+        if ((SETTINGS as readonly string[]).includes(name)) {
+            if (name === 'units') {
+                if (Object.hasOwn(UNITS, body)) {
+                    design.settings.units = body as Unit;
+                } else {
+                    problem('units are mm, cm or m: "units: m"');
+                }
+            }
+
+            if (name === 'color') {
+                if (/^#[0-9a-f]{6}$/i.test(body)) {
+                    design.settings.color = body.toLowerCase();
+                } else {
+                    problem('a colour is written as #rrggbb');
+                }
+            }
+
+            return;
+        }
+
+        if (!NAME.test(name)) {
+            problem(`"${name}" can't name a part: letters, digits, - and _`);
+
+            return;
+        }
+
+        if (names.has(name)) {
+            problem(`there is already a part called ${name}`);
+        }
+
+        names.add(name);
+
+        const hole = /^hole\s/.test(body);
+        const shaped = hole ? body.slice(5).trim() : body;
+        const shape = /^[a-z]+/.exec(shaped)?.[0] ?? '';
+
+        if (!(SHAPES as readonly string[]).includes(shape)) {
+            problem(
+                `${name}: "${shape || shaped}" is not a shape; one of ${SHAPES.join(', ')}`,
+            );
+
+            return;
+        }
+
+        const part: PartLine = {
+            line,
+            name,
+            hole,
+            shape: shape as ShapeName,
+            args: [],
+            options: {},
+            text: null,
+            points: [],
+            at: null,
+            turn: null,
+            repeat: [],
+            mirror: [],
+            color: null,
+            ref: null,
+            ghost: false,
+        };
+        const kind = part.shape;
+        const words = [
+            ...SHAPE_OPTIONS[kind],
+            'at',
+            'turn',
+            'repeat',
+            'every',
+            'along',
+            'mirror',
+            'color',
+            'ghost',
+        ];
+        const pieces = clauses(shaped.slice(shape.length), words, ['ghost']);
+        const triple = (value: string, what: string) => {
+            const three = list(value);
+
+            if (three.length !== 3) {
+                problem(`${name}: "${what}" takes three numbers, x, y, z`);
+
+                return null;
+            }
+
+            three.forEach((formula, i) =>
+                check(formula, `${name}'s ${what} ${AXES[i]}`),
+            );
+
+            return three as [string, string, string];
+        };
+
+        // The shape's own sizes come first, before any word
+        const [, first] = pieces[0];
+
+        if (kind === 'text') {
+            const words = /^"([^"]*)"$/.exec(first);
+
+            if (!words || words[1].trim() === '') {
+                problem(
+                    `${name}: text takes its words in quotes, text "LABEL"`,
+                );
+            } else {
+                part.text = words[1];
+            }
+        } else if (kind === 'component') {
+            if (DESIGN_REF.test(first)) {
+                part.ref = first;
+            } else {
+                problem(
+                    `${name}: a component is another design by its ref, "component 7n08wwyz3o"`,
+                );
+            }
+        } else if (kind === 'prism') {
+            part.points = list(first, ';').map((point) => {
+                const xy = list(point);
+
+                if (xy.length !== 2) {
+                    problem(
+                        `${name}: each corner of a prism is "x, y", corners apart by ;`,
+                    );
+                }
+
+                xy.forEach((formula) => check(formula, `${name}'s corner`));
+
+                return [xy[0] ?? '', xy[1] ?? ''];
+            });
+
+            if (part.points.length < 3) {
+                problem(`${name}: a prism needs three corners at least`);
+            }
+        } else {
+            part.args = list(first);
+            const wanted = SHAPE_ARGS[kind];
+
+            if (part.args.length !== wanted.length) {
+                problem(`${name}: ${kind} takes ${wanted.join(', ')}`);
+            }
+
+            part.args.forEach((formula, i) =>
+                check(formula, `${name}'s ${wanted[i] ?? 'size'}`),
+            );
+        }
+
+        for (let i = 1; i < pieces.length; i++) {
+            const [word, value] = pieces[i] as [string, string];
+
+            if (SHAPE_OPTIONS[kind].includes(word)) {
+                check(value, `${name}'s ${word}`);
+                part.options[word] = value;
+            } else if (word === 'at') {
+                part.at = triple(value, 'at');
+            } else if (word === 'turn') {
+                part.turn = triple(value, 'turn');
+            } else if (word === 'repeat') {
+                const every = pieces[i + 1];
+                const along = pieces[i + 2];
+
+                if (every?.[0] !== 'every' || along?.[0] !== 'along') {
+                    problem(`${name}: repeat is "repeat 4 every 10 along x"`);
+                    continue;
+                }
+
+                check(value, `${name}'s repeat`);
+                check(every[1], `${name}'s every`);
+
+                if (!AXES.includes(along[1])) {
+                    problem(`${name}: along x, y or z`);
+                }
+
+                part.repeat.push({
+                    count: value,
+                    every: every[1],
+                    along: along[1] as Axis,
+                });
+                i += 2;
+            } else if (word === 'mirror') {
+                const axes = list(value).flatMap((axis) => axis.split(/\s+/));
+
+                if (
+                    axes.length === 0 ||
+                    axes.some((axis) => !AXES.includes(axis))
+                ) {
+                    problem(`${name}: mirror x, y or z`);
+                    continue;
+                }
+
+                part.mirror.push(...(axes as Axis[]));
+            } else if (word === 'color') {
+                if (/^#[0-9a-f]{6}$/i.test(value)) {
+                    part.color = value.toLowerCase();
+                } else {
+                    problem(`${name}: a colour is written as #rrggbb`);
+                }
+            } else if (word === 'ghost') {
+                if (value !== '') {
+                    problem(`${name}: "ghost" takes nothing after it`);
+                }
+
+                part.ghost = true;
+            } else {
+                problem(`${name}: "${word}" has nothing to go with`);
+            }
+        }
+
+        if (kind === 'prism' && part.options.height === undefined) {
+            problem(`${name}: a prism needs its height, "height 3"`);
+        }
+
+        if (part.repeat.length > 3) {
+            problem(`${name}: three repeats at most, one along each side`);
+        }
+
+        design.parts.push(part);
+    });
+
+    return design;
+}

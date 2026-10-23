@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Mcp\Tools\Designs;
+
+use App\Http\Controllers\Design\DesignController;
+use App\Mcp\Tools\DesignTool;
+use App\Models\Design\Design;
+use App\Support\Design\OpenScad;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
+use Laravel\Mcp\ResponseFactory;
+use Laravel\Mcp\Server\Attributes\Description;
+
+#[Description(<<<'TEXT'
+Create a 3D design -- a case, a mount, a bracket, or a room or a house -- written as text, Z up, in
+millimetres unless a line "units: cm" or "units: m" says otherwise (it goes out in mm). Sizes come
+first, then one named part to a line. Each part is added to the parts above it, or, written "hole",
+cut from them; so cut the inside of a case before adding posts inside it.
+
+  let NAME = VALUE [from MIN to MAX] [step S]   a size; with a range it gets a slider
+  NAME: [hole] SHAPE ... [at X, Y, Z] [turn X, Y, Z] [repeat N every D along x|y|z] [mirror x|y|z]
+        [color #rrggbb] [ghost]
+
+Shapes: box W, D, H [round R] (upright edges rounded) · cylinder DIAMETER, H [hole d] [sides N] ·
+cone D1, D2, H · sphere D · prism x, y; x, y; x, y height H · text "WORDS" size S depth T (Latin
+letters). "at" is where the middle of the part's base goes; "turn" is degrees about x, y, z; "repeat"
+makes N copies centred on the part, D apart (up to three, one per side); "mirror x" adds a copy
+mirrored across x = 0. Numbers can be formulas of sizes: w - 2 * wall, min(a, b), sqrt(2), pi.
+"// ..." is a comment; "color: #2563eb" colours the whole design, "color #2563eb" after a part that part.
+"component REF" is another design used whole, by its ref_id (list-designs), as it is saved, in its
+own colours: placed and turned like any part, not sized. "ghost" leaves a part out of what is printed
+and draws it see-through -- a board inside its case, to see that it fits:
+board: component 7n08wwyz3o at 0, 0, wall ghost
+
+A case with a lid lip, a USB hole and four posts:
+let wall = 2 from 1 to 4
+let w = 60 from 30 to 150
+let d = 40 from 30 to 150
+let h = 25
+case: box w, d, h round 3
+inside: hole box w - 2 * wall, d - 2 * wall, h at 0, 0, wall
+post: cylinder 6, 5 hole 2.5 at 0, 0, wall repeat 2 every w - 14 along x repeat 2 every d - 14 along y
+usb: hole box 12, wall * 3, 7 at 0, -d / 2, wall + 4
+
+Text with problems is refused, each problem by line.
+
+Or give "openscad" in place of "source": OpenSCAD -- cube, cylinder, sphere, linear_extrude of square,
+circle, polygon and text, translate, rotate, mirror, scale, color, union, difference, modules, functions,
+for, if -- read into a design, its variables sizes ("// [10:100]" after one gives its slider). What it
+can't make is refused by its OpenSCAD line; what it reads only near enough comes back as "notes".
+TEXT)]
+class CreateDesign extends DesignTool
+{
+    protected function arguments(JsonSchema $schema): array
+    {
+        return [
+            'title' => $schema->string()->max(255)->description('The design\'s title.')->required(),
+            'source' => $schema->string()->max(DesignController::MAX_SOURCE)->description('The design\'s text, as above. Or give "openscad" instead.'),
+            'openscad' => $schema->string()->max(DesignController::MAX_SOURCE)->description('OpenSCAD to read into the design, in place of "source".'),
+            'folder' => $this->folderArgument($schema, 'Folder to create the design in; folders that don\'t exist yet are created.'),
+        ];
+    }
+
+    public function handle(Request $request): Response|ResponseFactory
+    {
+        $user = $this->targetUser($request);
+        $owner = $this->targetOwner($request, changes: true);
+
+        $validated = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'source' => ['required_without:openscad', 'nullable', 'string', 'max:'.DesignController::MAX_SOURCE],
+            'openscad' => ['required_without:source', 'nullable', 'string', 'max:'.DesignController::MAX_SOURCE],
+            'folder' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $notes = [];
+
+        if (filled($validated['openscad'] ?? null)) {
+            $read = OpenScad::translate($validated['openscad']);
+
+            if ($read['problems'] !== []) {
+                return Response::error("Nothing was kept. The OpenSCAD has what a design can't make:\n".implode("\n", array_map(
+                    fn (array $problem) => "line {$problem['line']}: {$problem['message']}",
+                    $read['problems'],
+                )));
+            }
+
+            $validated['source'] = $read['source'];
+            $notes = $read['notes'];
+        }
+
+        if ($wrong = $this->problems((string) $validated['source'])) {
+            return $wrong;
+        }
+
+        $design = (new Design(['title' => $validated['title'], 'source' => (string) $validated['source']]))->ownedBy($owner, $user);
+        $design->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
+        $design->save();
+
+        return Response::structured([...$this->answer($design->refresh(), $this->outline($design)), ...($notes === [] ? [] : ['notes' => $notes])]);
+    }
+}

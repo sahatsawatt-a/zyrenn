@@ -22,6 +22,7 @@ import VideoShape from './kinds/VideoShape.vue';
 import { fittedHeight } from './labels';
 import { paint, strokePaint } from './paint';
 import { figureOf } from './sketch';
+import { useCad } from '@/features/cad/context';
 
 // How one thing on the board is drawn. The canvas decides where it sits and
 // what may be done to it; this decides what it looks like. A kind with much
@@ -52,6 +53,8 @@ const props = defineProps<{
     labelAt?: { x: number; y: number } | null;
 }>();
 
+// On a CAD board (#97) boxes have square corners
+const cad = useCad();
 const { shown, edge } = useItemLook(props);
 
 // A sticky is drawn as tall as its words, should it be kept shorter -- one
@@ -125,7 +128,8 @@ const sketched = computed(() =>
             height: item.height,
             ...paint(item, item.width, item.height),
             ...edge,
-            cornerRadius: item.radius ?? 8,
+            // A CAD board's boxes are square-cornered unless given a radius
+            cornerRadius: item.radius ?? (cad ? 0 : 8),
         }"
     />
 

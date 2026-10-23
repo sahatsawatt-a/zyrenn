@@ -260,6 +260,9 @@ export type Item = {
     shadow?: boolean;
     // How round its corners are, in board units; left out, its kind's own
     radius?: number;
+    // On a CAD board: what the laser does along it -- cut, score or engrave
+    // (features/cad); left out, its colours say
+    laser?: 'cut' | 'score' | 'engrave';
     // How see-through it is, 0 (not at all) to 1 (gone); left out, solid
     opacity?: number;
     // A second colour its fill fades to, and which way: degrees as CSS

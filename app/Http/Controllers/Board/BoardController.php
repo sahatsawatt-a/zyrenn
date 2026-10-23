@@ -73,6 +73,10 @@ class BoardController extends Controller
             return to_route('prototypes.show', $board);
         }
 
+        if ($board->isCad()) {
+            return to_route('cad.show', $board);
+        }
+
         return self::page($board);
     }
 
@@ -94,6 +98,8 @@ class BoardController extends Controller
             'prototype' => $board->isPrototype() ? ($board->prototype ?? ['device' => 'phone', 'start' => null]) : null,
             // Its project's tables, for its screens to list, open and save to
             'tables' => $board->isPrototype() ? self::tablesFor($board) : [],
+            // A CAD board's sheet and kerf (#97); none on a board
+            'cad' => $board->isCad() ? ($board->cad ?? Board::CAD_DEFAULTS) : null,
         ]);
     }
 
@@ -189,6 +195,13 @@ class BoardController extends Controller
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Prototype deleted.')]);
 
             return to_route('projects.prototypes.index', $board->project);
+        }
+
+        // A drawing goes back to its drawings
+        if ($board->isCad()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Drawing deleted.')]);
+
+            return redirect(self::ownerRoute($owner, 'cad.index'));
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Board deleted.')]);

@@ -86,6 +86,9 @@ import { useShortcuts } from './useShortcuts';
 import { useTransformer } from './useTransformer';
 import { useVideoControls } from './useVideoControls';
 import { useSpellcheck } from '@/composables/useSpellcheck';
+import CadInspector from '@/features/cad/CadInspector.vue';
+import type { CadSettings } from '@/features/cad/context';
+import { LASER, UNITS_PER_MM, provideCad } from '@/features/cad/context';
 
 // The board editor: the canvas and everything laid over it. What each part
 // does lives in its own composable or component; this joins them up.
@@ -127,6 +130,8 @@ const props = withDefaults(
         prototype?: PrototypeSettings | null;
         // ...and its project's tables, its database in Play
         tables?: ProjectTable[];
+        // A CAD board's sheet (#97): drawn to the millimetre, to be cut
+        cad?: CadSettings | null;
     }>(),
     {
         items: null,
@@ -140,8 +145,12 @@ const props = withDefaults(
         myShapes: null,
         prototype: null,
         tables: () => [],
+        cad: null,
     },
 );
+
+// A CAD board: everything drawn on it hears so (features/cad/context)
+provideCad(computed(() => props.cad));
 
 const emit = defineEmits<{ change: [Item[]]; deck: [Deck | null] }>();
 
@@ -221,8 +230,9 @@ const tool = ref<Tool>('select');
 
 // What the next shape is drawn with; recolouring a selection updates it too, so
 // the toolbar always shows the colour you last worked in.
-const fillColour = ref('#ffffff');
-const strokeColour = ref('#0f172a');
+// On a CAD board, a new shape is a cut: a red line round nothing
+const fillColour = ref(props.cad ? LASER.cut.fill : '#ffffff');
+const strokeColour = ref(props.cad ? LASER.cut.stroke : '#0f172a');
 
 const paintFill = (colour: string) => {
     fillColour.value = colour;
@@ -329,6 +339,33 @@ const stageConfig = computed(() => ({
 // A dot grid that tracks the camera costs nothing as a CSS background, and
 // avoids drawing thousands of Konva circles that are never interacted with.
 const gridStyle = computed(() => {
+    // A CAD board: a line every 10 mm, and a dot every millimetre close up
+    if (props.cad) {
+        const ten = 10 * UNITS_PER_MM * camera.scale.value;
+        const one = ten / 10;
+        const line = 'color-mix(in oklab, var(--border) 70%, transparent)';
+        const at = `${camera.position.value.x}px ${camera.position.value.y}px`;
+
+        return {
+            backgroundImage: [
+                `linear-gradient(to right, ${line} 1px, transparent 1px)`,
+                `linear-gradient(to bottom, ${line} 1px, transparent 1px)`,
+                ...(one >= 6
+                    ? [
+                          'radial-gradient(circle, var(--border) 1px, transparent 1px)',
+                      ]
+                    : []),
+            ].join(', '),
+            backgroundSize: [
+                `${ten}px ${ten}px`,
+                `${ten}px ${ten}px`,
+                ...(one >= 6 ? [`${one}px ${one}px`] : []),
+            ].join(', '),
+            backgroundPosition: [at, at, ...(one >= 6 ? [at] : [])].join(', '),
+            opacity: presenting.value ? 0 : 1,
+        };
+    }
+
     const step = 40 * camera.scale.value;
 
     return {
@@ -927,7 +964,7 @@ defineExpose({ board, camera });
             :has-circuit="hasCircuit"
             :has-schema="hasSchema"
             :frame-count="board.frames.value.length"
-            :prototype="!!props.prototype"
+            :prototype="!!props.prototype || !!props.cad"
             @templates="choosingTemplate = true"
             @add-slide="addSlide"
             @present="startPresenting"
@@ -1040,7 +1077,7 @@ defineExpose({ board, camera });
                     <!-- The notes a slide has, while picked, and the handle
                          that makes one -->
                     <SlideTies
-                        v-if="!presenting && !props.prototype"
+                        v-if="!presenting && !props.prototype && !props.cad"
                         :items="board.items.value"
                         :selected="board.selected.value"
                         :by-id="board.byId.value"
@@ -1199,6 +1236,7 @@ defineExpose({ board, camera });
                 :class="compact ? 'board-sheet' : 'top-3 right-3 bottom-16'"
             >
                 <InspectorPanel
+                    :hide-geometry="!!props.cad"
                     :selection="board.selected.value"
                     :fill="board.selected.value[0]?.fill ?? fillColour"
                     :stroke="board.selected.value[0]?.stroke ?? strokeColour"
@@ -1252,7 +1290,15 @@ defineExpose({ board, camera });
                     @sketch="sketchBoard"
                     @turn="turnSelection"
                     @close="panelOpen = false"
-                />
+                >
+                    <template v-if="props.cad" #top>
+                        <CadInspector
+                            :board="board"
+                            :cad="props.cad"
+                            :title="props.title"
+                        />
+                    </template>
+                </InspectorPanel>
             </div>
 
             <Tip text="Show the panel">

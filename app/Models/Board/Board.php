@@ -28,8 +28,9 @@ use Illuminate\Support\Carbon;
  * @property string $ref_id
  * @property int|null $folder_id
  * @property string $title
- * @property string $kind a board, or a prototype: screens at a device's size
+ * @property string $kind a board, a prototype (screens at a device's size), or a CAD board (parts drawn to cut)
  * @property array{device: string, start: string|null, data?: string}|null $prototype a prototype's own settings: its device, the screen Play opens on, and where Play's saves go
+ * @property array{width: float|int, height: float|int, thickness: float|int, material: string, kerf: float|int}|null $cad a CAD board's sheet: its size and thickness in mm, what it is, and the beam's kerf
  * @property array<string, mixed>|null $content
  * @property string|null $plain_text
  * @property string|null $ydoc the collaboration server's shared state, base64
@@ -44,6 +45,12 @@ class Board extends Model
 
     /** Clickable screens to show someone before anything is built: frames at a device's size. */
     public const PROTOTYPE = 'prototype';
+
+    /** Parts drawn to the millimetre for a laser to cut (#97): a sheet, and what is cut from it. */
+    public const CAD = 'cad';
+
+    /** A CAD board's sheet, as a new one starts. */
+    public const CAD_DEFAULTS = ['width' => 300, 'height' => 200, 'thickness' => 3, 'material' => 'plywood', 'kerf' => 0.15];
 
     /** What a prototype may be made for. */
     public const DEVICES = ['phone', 'tablet', 'desktop'];
@@ -175,12 +182,18 @@ class Board extends Model
         return [
             'content' => 'array',
             'prototype' => 'array',
+            'cad' => 'array',
         ];
     }
 
     public function isPrototype(): bool
     {
         return $this->kind === self::PROTOTYPE;
+    }
+
+    public function isCad(): bool
+    {
+        return $this->kind === self::CAD;
     }
 
     /**
