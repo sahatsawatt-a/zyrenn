@@ -6,6 +6,7 @@ import { Group, Layer, Stage } from 'vue-konva';
 import {
     attachmentsOf,
     connectorHops,
+    hopsOnTop,
     connectorPoints,
 } from '@/features/boards/model/connectors';
 import { blending, cacheBlur } from '@/features/boards/drawing/blur';
@@ -195,6 +196,8 @@ const path = (item: Item) =>
     connectorPoints(item, byId.value, attached.value);
 // Where lines cross, which hops over which
 const hops = computed(() => connectorHops(shown.value, path));
+// ...drawn so the line that hops is over the one it hops
+const painted = computed(() => hopsOnTop(shown.value, hops.value));
 </script>
 
 <template>
@@ -219,7 +222,7 @@ const hops = computed(() => connectorHops(shown.value, path));
         >
             <Layer ref="layer">
                 <Group
-                    v-for="item in shown"
+                    v-for="item in painted"
                     :key="item.id"
                     :config="{
                         id: item.id,

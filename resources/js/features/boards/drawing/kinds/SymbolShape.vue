@@ -1,6 +1,18 @@
 <script setup lang="ts">
 import type Konva from 'konva';
-import { Path, Rect, Shape } from 'vue-konva';
+import { useRafFn } from '@vueuse/core';
+import { computed, ref, watch } from 'vue';
+import {
+    Circle,
+    Image as KonvaImage,
+    Line,
+    Path,
+    Rect,
+    Shape,
+} from 'vue-konva';
+import { artImage, artTick } from '@/features/circuits/artImages';
+import { ledColour } from '@/features/circuits/parts';
+import type { PartReading } from '@/features/circuits/simulate';
 import {
     LABEL_LINE,
     LABEL_SIZE,
@@ -8,6 +20,7 @@ import {
     pinTexts,
     symbolLabels,
     symbolOf,
+    wordsOf,
 } from '../../circuit/symbols';
 import { WARNED } from '../../circuit/values';
 import type { Item } from '../../model/items';
@@ -26,9 +39,42 @@ const props = defineProps<{
     lit?: string[];
     // What flows through it and is across it, once worked out
     worked?: string;
+    // On a breadboard, run: how it glows, turns, conducts
+    reading?: PartReading;
 }>();
 
 const { shown } = useItemLook(props);
+
+// A motor turning: the fan on its shaft goes round, once a second at full
+// speed, only while it does. No faster: a blade moving near a third of a
+// turn between frames looks to stutter, or to go backwards
+const shaft = ref(0);
+const turning = useRafFn(
+    ({ delta }) => {
+        shaft.value =
+            (shaft.value + (props.reading?.speed ?? 0) * delta * 0.18) % 360;
+    },
+    { immediate: false },
+);
+watch(
+    () => Math.abs(props.reading?.speed ?? 0) > 0.02,
+    (moving) => (moving ? turning.resume() : turning.pause()),
+    { immediate: true },
+);
+
+const ledGlow = computed(() =>
+    symbolOf(props.item.symbol)?.sim === 'led' ? (props.reading?.glow ?? 0) : 0,
+);
+
+// A part drawn as it looks: its picture, made from its value
+const art = computed(() => {
+    void artTick.value;
+    const symbol = symbolOf(props.item.symbol);
+
+    return symbol?.real
+        ? artImage(symbol, wordsOf(props.item).value)
+        : undefined;
+});
 
 /** How much a symbol is drawn larger than the library has it. */
 const symbolScale = (item: Item) => {
@@ -99,6 +145,101 @@ const drawWords =
             width: item.width,
             height: item.height,
             fill: 'rgba(0,0,0,0)',
+        }"
+    />
+    <!-- Mounted from the start, so what is drawn over it stays over it:
+         vue-konva puts a node mounted later on top, and the picture decodes late -->
+    <KonvaImage
+        v-if="symbolOf(item.symbol)?.real"
+        :config="{
+            image: art,
+            visible: !!art,
+            width: item.width,
+            height: item.height,
+            listening: false,
+        }"
+    />
+    <Rect
+        v-if="art && selected"
+        :config="{
+            width: item.width,
+            height: item.height,
+            stroke: SELECTED,
+            strokeWidth: 2,
+            dash: [6, 4],
+            listening: false,
+        }"
+    />
+    <!-- An LED, run: lit in its colour, a halo round it, brighter the more
+         flows -- seen at a glance even zoomed out -->
+    <template v-if="ledGlow > 0.01">
+        <Circle
+            :config="{
+                x: (item.width * 30) / 60,
+                y: (item.height * 24) / 60,
+                radius: (item.width * 58) / 60,
+                fillRadialGradientStartPoint: { x: 0, y: 0 },
+                fillRadialGradientEndPoint: { x: 0, y: 0 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: (item.width * 58) / 60,
+                fillRadialGradientColorStops: [
+                    0,
+                    ledColour(wordsOf(item).value),
+                    0.45,
+                    ledColour(wordsOf(item).value),
+                    1,
+                    'rgba(255,255,255,0)',
+                ],
+                opacity: 0.45 + ledGlow * 0.5,
+                listening: false,
+            }"
+        />
+        <Circle
+            :config="{
+                x: (item.width * 30) / 60,
+                y: (item.height * 24) / 60,
+                radius: (item.width * 14) / 60,
+                fill: '#ffffff',
+                opacity: 0.45 + ledGlow * 0.5,
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- A motor, run: a fan of three blades on its shaft, going round as
+         fast as it turns, so speeding up and slowing down are seen -->
+    <template
+        v-if="
+            symbolOf(item.symbol)?.sim === 'motor' &&
+            Math.abs(reading?.speed ?? 0) > 0.02
+        "
+    >
+        <Line
+            v-for="blade in [0, 120, 240]"
+            :key="blade"
+            :config="{
+                x: (item.width * 60) / 120,
+                y: (item.height * 44) / 120,
+                points: [0, 0, (item.width * 30) / 120, 0],
+                rotation: shaft + blade,
+                stroke: '#dc2626',
+                strokeWidth: (item.width * 7) / 120,
+                lineCap: 'round',
+                opacity: 0.85,
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- A transistor, run: a dot that says it is letting current through -->
+    <Circle
+        v-if="reading?.state === 'on' || reading?.state === 'part way'"
+        :config="{
+            x: item.width - 4,
+            y: 4,
+            radius: 5,
+            fill: reading.state === 'on' ? '#22c55e' : '#f59e0b',
+            stroke: '#ffffff',
+            strokeWidth: 1.5,
+            listening: false,
         }"
     />
     <!-- A logic input that is set, a lamp that is fed: filled in -->

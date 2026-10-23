@@ -12,7 +12,7 @@ import {
     symbolOf,
 } from '@/features/boards/circuit/symbols';
 import { spotOnWire } from '@/features/boards/circuit/wiring';
-import { isWire } from '../model/connectors';
+import { isJumper, isWire, jumperLook } from '../model/connectors';
 import { boundsOf, overlaps } from '../model/geometry';
 import type { Guide } from '../model/guides';
 import { alignmentFor } from '../model/guides';
@@ -516,6 +516,18 @@ export function useDrawing({
                 item.endHead = 'none';
             }
 
+            // One on a breadboard, an Uno or a part drawn as it looks is a
+            // jumper wire, and looks like one
+            if (isJumper(item, board.byId.value)) {
+                Object.assign(
+                    item,
+                    jumperLook(
+                        board.items.value.filter((each) => each.id !== item.id),
+                        board.byId.value,
+                    ),
+                );
+            }
+
             tool.value = 'select';
             drewJustNow = true;
 
@@ -544,7 +556,7 @@ export function useDrawing({
         const symbol = isSymbol(item) ? symbolOf(item.symbol) : undefined;
         // (a module already says which board or sensor it is)
         const written = symbol
-            ? (!!symbol.prefix && !symbol.module) ||
+            ? (!!symbol.prefix && !symbol.module && !symbol.real) ||
               symbol.role === 'power' ||
               symbol.role === 'terminal' ||
               symbol.role === 'label'

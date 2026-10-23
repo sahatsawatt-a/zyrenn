@@ -1,0 +1,760 @@
+// Parts drawn as they look, for building a circuit on a breadboard: the
+// breadboard itself, an Arduino Uno, battery packs, and the parts that go in
+// its holes. Each is a symbol like any other on a board -- its pins joined by
+// wires, read into a circuit, worked out -- with a picture of the real thing
+// in place of the line drawing, its pins on a 0.1-inch pitch (20 board
+// units) so a leg put on a hole is in it.
+//
+// A breadboard joins its holes in strips of five and along its rails; a part
+// joins pins inside it too (an Uno's grounds, a button's legs). Both are
+// `buses`. Where a part's leg sits on a hole is worked out from where they
+// are (circuit/netlist.ts).
+import type { PinDef, SymbolDef } from '@/features/boards/circuit/symbols';
+import { bandsOf, ohmsOf } from './bands';
+
+/** 0.1 inch, the pitch of a breadboard's holes and a part's legs. */
+export const PITCH = 20;
+
+/** Board units in a millimetre, at that pitch. */
+const MM = PITCH / 2.54;
+
+const svg = (width: number, height: number, body: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" font-family="Arial, sans-serif">${body}</svg>`;
+
+/**
+ * A pin, and which way a wire leaves it: a jumper is routed like any line on
+ * the board -- round what is in its way, apart from the lines beside it --
+ * and starts out from the pin this way.
+ */
+const pin = (
+    name: string,
+    x: number,
+    y: number,
+    side: PinDef['side'],
+    aliases?: string[],
+): PinDef => ({
+    name,
+    x,
+    y,
+    side,
+    ...(aliases ? { aliases } : {}),
+});
+
+type Part = Omit<SymbolDef, 'group' | 'inset' | 'path' | 'real'> &
+    Partial<Pick<SymbolDef, 'inset' | 'path'>>;
+
+const part = (spec: Part): SymbolDef => ({
+    group: 'Breadboard',
+    inset: 0,
+    path: '',
+    real: true,
+    ...spec,
+});
+
+// ---------------------------------------------------------------- Breadboard
+
+/**
+ * A breadboard of so many columns: two rails along each edge, and between
+ * them rows a to e and f to j, each column's five holes joined, with the
+ * trench down the middle where a chip sits astride.
+ */
+const breadboard = (id: string, label: string, columns: number): SymbolDef => {
+    const width = (columns + 3) * PITCH;
+    const height = 400;
+    const x = (column: number) => PITCH * column + PITCH;
+    const TOP = ['a', 'b', 'c', 'd', 'e'];
+    const BOTTOM = ['f', 'g', 'h', 'i', 'j'];
+    const rowY = (row: string) =>
+        TOP.includes(row)
+            ? 100 + TOP.indexOf(row) * PITCH
+            : 220 + BOTTOM.indexOf(row) * PITCH;
+    const RAILS = [
+        { name: 'tp', y: 20 },
+        { name: 'tn', y: 40 },
+        { name: 'bn', y: 360 },
+        { name: 'bp', y: 380 },
+    ];
+    // Rail holes come in fives, a gap after each
+    const onRail = (column: number) => column % 6 !== 0;
+    const pins: PinDef[] = [];
+    const buses: string[][] = [];
+
+    for (let column = 1; column <= columns; column++) {
+        for (const rows of [TOP, BOTTOM]) {
+            buses.push(rows.map((row) => `${row}${column}`));
+
+            for (const row of rows) {
+                pins.push(
+                    pin(
+                        `${row}${column}`,
+                        x(column),
+                        rowY(row),
+                        // A hole is left towards wherever its wire goes
+                        null,
+                    ),
+                );
+            }
+        }
+    }
+
+    for (const rail of RAILS) {
+        const names: string[] = [];
+
+        for (let column = 1; column <= columns; column++) {
+            if (onRail(column)) {
+                names.push(`${rail.name}${column}`);
+                pins.push(
+                    pin(`${rail.name}${column}`, x(column), rail.y, null),
+                );
+            }
+        }
+
+        buses.push(names);
+    }
+
+    const hole = (hx: number, hy: number) =>
+        `<rect x="${hx - 3.5}" y="${hy - 3.5}" width="7" height="7" rx="1" fill="#3f3f46"/>`;
+    const numbers = Array.from({ length: columns }, (_, at) => at + 1)
+        .filter((column) => column === 1 || column % 5 === 0)
+        .map(
+            (column) =>
+                `<text x="${x(column)}" y="84" font-size="9" fill="#9ca3af" text-anchor="middle">${column}</text><text x="${x(column)}" y="324" font-size="9" fill="#9ca3af" text-anchor="middle">${column}</text>`,
+        )
+        .join('');
+    const letters = [...TOP, ...BOTTOM]
+        .map(
+            (row) =>
+                `<text x="20" y="${rowY(row) + 3}" font-size="9" fill="#9ca3af" text-anchor="middle">${row}</text><text x="${width - 20}" y="${rowY(row) + 3}" font-size="9" fill="#9ca3af" text-anchor="middle">${row}</text>`,
+        )
+        .join('');
+    const stripe = (sy: number, colour: string) =>
+        `<line x1="${x(1) - 8}" y1="${sy}" x2="${x(columns) + 8}" y2="${sy}" stroke="${colour}" stroke-width="2"/>`;
+    const sign = (sy: number, text: string, colour: string) =>
+        `<text x="20" y="${sy + 4}" font-size="12" font-weight="700" fill="${colour}" text-anchor="middle">${text}</text><text x="${width - 20}" y="${sy + 4}" font-size="12" font-weight="700" fill="${colour}" text-anchor="middle">${text}</text>`;
+
+    const art = svg(
+        width,
+        height,
+        [
+            `<rect x="1" y="1" width="${width - 2}" height="${height - 2}" rx="8" fill="#f4f3ee" stroke="#d6d3c4" stroke-width="2"/>`,
+            `<rect x="${x(1) - 10}" y="192" width="${x(columns) - x(1) + 20}" height="16" rx="3" fill="#e5e3d8"/>`,
+            stripe(8, '#dc2626'),
+            stripe(52, '#2563eb'),
+            stripe(348, '#2563eb'),
+            stripe(392, '#dc2626'),
+            sign(20, '+', '#dc2626'),
+            sign(40, '−', '#2563eb'),
+            sign(360, '−', '#2563eb'),
+            sign(380, '+', '#dc2626'),
+            numbers,
+            letters,
+            ...pins.map((each) => hole(each.x, each.y)),
+        ].join(''),
+    );
+
+    return part({
+        id,
+        label,
+        prefix: '',
+        role: 'breadboard',
+        aliases: id === 'bb_half' ? ['breadboard'] : [],
+        hint: label,
+        width,
+        height,
+        labels: 'none',
+        pins,
+        buses,
+        art: () => art,
+    });
+};
+
+// --------------------------------------------------------------- Arduino Uno
+
+// The Uno drawn from Arduino's own board file, its USB socket at the left;
+// in board units, 60 in from the left so the socket that overhangs the board
+// fits in the box. Its headers then sit on the 0.1-inch pitch, all but the
+// one from D8 to SCL, which is off it on the real board too
+const UNO_LEFT = 60;
+const ux = (mm: number) => UNO_LEFT + (mm + 34.29) * MM;
+const uy = (mm: number) => (26.67 - mm) * MM;
+const header = (names: string[], centre: number, y: number) =>
+    names.map((name, at) => ({
+        name,
+        x:
+            Math.round(
+                ux(centre + (at - (names.length - 1) / 2) * 2.54) * 1000,
+            ) / 1000,
+        y: Math.round(uy(y) * 1000) / 1000,
+    }));
+
+const UNO_HEADERS = [
+    // Along the top, left to right
+    ...header(
+        ['SCL', 'SDA', 'AREF', 'GND3', 'D13', 'D12', 'D11', 'D10', 'D9', 'D8'],
+        -4.064,
+        24.13,
+    ),
+    ...header(['D7', 'D6', 'D5', 'D4', 'D3', 'D2', 'D1', 'D0'], 20.32, 24.13),
+    // Along the bottom
+    ...header(
+        ['NC', 'IOREF', 'RESET', '3V3', '5V', 'GND1', 'GND2', 'VIN'],
+        2.54,
+        -24.13,
+    ),
+    ...header(['A0', 'A1', 'A2', 'A3', 'A4', 'A5'], 22.86, -24.13),
+];
+
+const UNO_OUTLINE: [number, number][] = [
+    [-34.29, -25.67],
+    [-34.214, -26.053],
+    [-33.997, -26.377],
+    [-33.673, -26.594],
+    [-33.29, -26.67],
+    [30.75, -26.67],
+    [31.133, -26.594],
+    [31.457, -26.377],
+    [31.674, -26.053],
+    [31.75, -25.67],
+    [31.75, -24.13],
+    [34.29, -21.59],
+    [34.29, 11.176],
+    [31.75, 13.716],
+    [31.75, 25.146],
+    [30.226, 26.67],
+    [-33.29, 26.67],
+    [-33.673, 26.594],
+    [-33.997, 26.377],
+    [-34.214, 26.053],
+    [-34.29, 25.67],
+];
+
+const unoAliases = (name: string): string[] => {
+    const digital = /^D(\d+)$/.exec(name);
+
+    if (digital) {
+        const number = Number(digital[1]);
+
+        return [
+            String(number),
+            ...(number === 0 ? ['rx'] : number === 1 ? ['tx'] : []),
+        ];
+    }
+
+    if (name.startsWith('GND')) {
+        return name === 'GND1' ? ['gnd'] : [];
+    }
+
+    return { '3V3': ['3.3v'], '5V': ['5v', 'vcc'], VIN: ['vin'] }[name] ?? [];
+};
+
+const unoArt = (() => {
+    const box = (
+        cx: number,
+        cy: number,
+        w: number,
+        h: number,
+        fill: string,
+        extra = '',
+    ) =>
+        `<rect x="${ux(cx - w / 2)}" y="${uy(cy + h / 2)}" width="${w * MM}" height="${h * MM}" fill="${fill}" ${extra}/>`;
+    const outline =
+        UNO_OUTLINE.map(
+            ([x, y], at) =>
+                `${at ? 'L' : 'M'}${ux(x).toFixed(1)},${uy(y).toFixed(1)}`,
+        ).join(' ') + ' Z';
+    const holes = [
+        [31.75, 8.89],
+        [31.75, -19.05],
+        [-19.05, 24.13],
+        [-20.32, -24.13],
+    ]
+        .map(
+            ([x, y]) =>
+                `<circle cx="${ux(x)}" cy="${uy(y)}" r="${1.6 * MM}" fill="#f8fafc" stroke="#cbd5e1" stroke-width="2"/>`,
+        )
+        .join('');
+    const headers = [
+        [-4.064, 24.13, 10],
+        [20.32, 24.13, 8],
+        [2.54, -24.13, 8],
+        [22.86, -24.13, 6],
+    ]
+        .map(([cx, cy, n]) => box(cx, cy, n * 2.54, 2.54, '#1a1a1a', 'rx="2"'))
+        .join('');
+    const sockets = UNO_HEADERS.map(
+        (each) =>
+            `<rect x="${each.x - 4}" y="${each.y - 4}" width="8" height="8" fill="#000"/>`,
+    ).join('');
+    // Each pin's name printed by its socket, inside the board
+    const names = UNO_HEADERS.filter((each) => each.name !== 'NC')
+        .map((each) => {
+            const top = each.y < 100;
+            const text = each.name
+                .replace(/^GND\d$/, 'GND')
+                .replace(/^D(\d+)$/, '$1');
+
+            return `<text x="${each.x}" y="${top ? each.y + 18 : each.y - 12}" font-size="8" fill="#ffffff" text-anchor="middle" transform="rotate(-90 ${each.x} ${top ? each.y + 18 : each.y - 12})" dominant-baseline="middle">${text}</text>`;
+        })
+        .join('');
+    const led = (x: number, y: number, label: string, colour: string) =>
+        box(x, y, 2.1, 1.35, colour) +
+        `<text x="${ux(x) + 14}" y="${uy(y) + 3}" font-size="8" fill="#ffffff">${label}</text>`;
+
+    return svg(
+        600,
+        420,
+        [
+            `<path d="${outline}" fill="#038683" stroke="#02575a" stroke-width="2"/>`,
+            holes,
+            box(
+                -32.755,
+                11.43,
+                15.75,
+                11.8,
+                '#c9c9c9',
+                'rx="2" stroke="#9ca3af"',
+            ),
+            box(-29.35, -18.872, 13.487, 8.992, '#1f1f1f', 'rx="2"'),
+            box(12.065, -10.287, 37.6, 10.2, '#2d2b2b', 'rx="2"'),
+            box(12.065, -10.287, 35.2, 7.4, '#3f4049', 'rx="1"'),
+            box(-14.351, 8.001, 5, 5, '#62656d'),
+            box(-15.367, -0.508, 11.05, 4.65, '#d8d4d1', 'rx="8"'),
+            box(-28.065, 22.733, 5.95, 4.4, '#cfd5da', 'rx="2"'),
+            `<circle cx="${ux(-28.065)}" cy="${uy(22.733)}" r="${1.3 * MM}" fill="#b91c1c"/>`,
+            led(-6.35, 15.494, 'L', '#e1d5b8'),
+            led(-6.35, 9.906, 'TX', '#e7d2a6'),
+            led(-6.35, 7.62, 'RX', '#efdeb6'),
+            led(24.13, 9.906, 'ON', '#e7d19c'),
+            `<text x="${ux(4.7)}" y="${uy(6.9)}" font-size="15" font-weight="700" fill="#ffffff" letter-spacing="1">ARDUINO</text>`,
+            `<text x="${ux(4.5)}" y="${uy(1.6)}" font-size="16" font-weight="700" fill="#ffffff">UNO</text>`,
+            headers,
+            sockets,
+            names,
+        ].join(''),
+    );
+})();
+
+const uno = part({
+    id: 'bb_uno',
+    label: 'Arduino Uno',
+    prefix: 'U',
+    aliases: ['arduino uno', 'uno board'],
+    hint: 'Arduino Uno',
+    module: true,
+    width: 600,
+    height: 420,
+    labels: 'none',
+    // The first pin on the pitch is what the part is snapped by
+    pins: [
+        ...UNO_HEADERS.filter((each) => each.name === 'D7'),
+        ...UNO_HEADERS.filter((each) => each.name !== 'D7'),
+    ].map((each) =>
+        pin(
+            each.name,
+            each.x,
+            each.y,
+            each.y < 210 ? 'top' : 'bottom',
+            unoAliases(each.name),
+        ),
+    ),
+    buses: [
+        ['GND1', 'GND2', 'GND3'],
+        ['SDA', 'A4'],
+        ['SCL', 'A5'],
+    ],
+    sim: 'arduino',
+    art: () => unoArt,
+});
+
+// ------------------------------------------------------------------ Batteries
+
+/**
+ * A battery holder: its cells, and a red and a black lead ending in pins on
+ * its left -- towards the breadboard, which a battery is put to the right of.
+ */
+const batteryPack = (
+    id: string,
+    label: string,
+    cells: number,
+    volts: string,
+): SymbolDef => {
+    const width = 160;
+    const height = cells * 40 + 40;
+    const cell = (at: number) => {
+        const y = 20 + at * 40;
+
+        return `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="40" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="140" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="78" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text>`;
+    };
+    const art = svg(
+        width,
+        height,
+        [
+            `<rect x="24" y="4" width="132" height="${height - 8}" rx="6" fill="#27272a" stroke="#18181b" stroke-width="2"/>`,
+            ...Array.from({ length: cells }, (_, at) => cell(at)),
+            // The leads, out of its left side to the two pins
+            `<path d="M24,${height - 52} C10,${height - 52} 14,40 0,40" stroke="#dc2626" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+            `<path d="M24,${height - 36} C8,${height - 36} 14,60 0,60" stroke="#111111" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+            `<text x="94" y="${height - 12}" font-size="12" font-weight="700" fill="#fafafa" text-anchor="middle">${volts}</text>`,
+        ].join(''),
+    );
+
+    return part({
+        id,
+        label,
+        prefix: 'BT',
+        aliases: [],
+        hint: `${label}, ${volts}`,
+        source: true,
+        unit: 'V',
+        value: volts,
+        width,
+        height,
+        labels: 'none',
+        pins: [
+            pin('-', 0, 60, 'left', ['1', 'n']),
+            pin('+', 0, 40, 'left', ['2', 'p']),
+        ],
+        sim: 'battery',
+        art: () => art,
+    });
+};
+
+const nineVolt = (() => {
+    const art = svg(
+        120,
+        200,
+        [
+            `<rect x="20" y="20" width="96" height="170" rx="6" fill="#1f2937" stroke="#111827" stroke-width="2"/>`,
+            `<rect x="20" y="20" width="96" height="40" rx="6" fill="#facc15"/>`,
+            `<rect x="38" y="6" width="18" height="16" rx="3" fill="#a1a1aa"/><rect x="76" y="8" width="22" height="14" rx="2" fill="#a1a1aa"/>`,
+            `<text x="68" y="120" font-size="26" font-weight="700" fill="#facc15" text-anchor="middle">9V</text>`,
+            // The clip's leads, off its snaps to the two pins on its left
+            `<path d="M47,6 C47,0 20,2 12,20 C6,32 8,40 0,40" stroke="#dc2626" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+            `<path d="M87,8 C87,0 36,2 22,30 C14,46 10,60 0,60" stroke="#111111" stroke-width="5" fill="none" stroke-linecap="round"/>`,
+        ].join(''),
+    );
+
+    return part({
+        id: 'bb_battery_9v',
+        label: '9 V battery',
+        prefix: 'BT',
+        aliases: ['9v battery'],
+        hint: '9 V battery',
+        source: true,
+        unit: 'V',
+        value: '9V',
+        width: 120,
+        height: 200,
+        labels: 'none',
+        pins: [
+            pin('-', 0, 60, 'left', ['1', 'n']),
+            pin('+', 0, 40, 'left', ['2', 'p']),
+        ],
+        sim: 'battery',
+        art: () => art,
+    });
+})();
+
+// ------------------------------------------------------------- Small parts
+
+/** A resistor 0.4 inch long, its bands read from its value. */
+const resistor = part({
+    id: 'bb_resistor',
+    label: 'Resistor',
+    prefix: 'R',
+    aliases: [],
+    hint: 'Resistor',
+    unit: 'Ω',
+    value: '220',
+    width: 80,
+    height: 40,
+    labels: 'top',
+    pins: [pin('1', 0, 20, 'left'), pin('2', 80, 20, 'right')],
+    sim: 'resistor',
+    art: (value) => {
+        const [a, b, c, d] = bandsOf(ohmsOf(value));
+
+        return svg(
+            80,
+            40,
+            [
+                `<line x1="0" y1="20" x2="80" y2="20" stroke="#9ca3af" stroke-width="3" stroke-linecap="round"/>`,
+                `<rect x="18" y="12" width="44" height="16" rx="7" fill="#e8d3a8" stroke="#c4a67a"/>`,
+                `<rect x="25" y="12" width="4" height="16" fill="${a}"/>`,
+                `<rect x="32" y="12" width="4" height="16" fill="${b}"/>`,
+                `<rect x="39" y="12" width="4" height="16" fill="${c}"/>`,
+                `<rect x="52" y="12" width="4" height="16" fill="${d}"/>`,
+            ].join(''),
+        );
+    },
+});
+
+const LED_COLOURS: Record<string, string> = {
+    red: '#ef4444',
+    green: '#22c55e',
+    yellow: '#facc15',
+    blue: '#3b82f6',
+    white: '#f1f5f9',
+    orange: '#f97316',
+};
+
+/** The colour an LED is, from its value ("red", "green"...). */
+export const ledColour = (value: string): string => {
+    const word = Object.keys(LED_COLOURS).find((name) =>
+        value.toLowerCase().includes(name),
+    );
+
+    return LED_COLOURS[word ?? 'red'];
+};
+
+/** An LED seen from above: its dome, a flat on the side of its shorter leg, the cathode. */
+const led = part({
+    id: 'bb_led',
+    label: 'LED',
+    prefix: 'D',
+    aliases: [],
+    hint: 'LED',
+    value: 'red',
+    width: 60,
+    height: 60,
+    labels: 'top',
+    // The longer leg, the anode, on the left
+    pins: [
+        pin('a', 20, 60, 'bottom', ['1', 'anode', '+']),
+        pin('k', 40, 60, 'bottom', ['2', 'cathode', '-']),
+    ],
+    sim: 'led',
+    art: (value) => {
+        const colour = ledColour(value);
+
+        return svg(
+            60,
+            60,
+            [
+                `<line x1="20" y1="40" x2="20" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
+                `<line x1="40" y1="44" x2="40" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
+                `<path d="M8,34 A22,22 0 1 1 52,34 L52,42 L8,42 Z" fill="${colour}" fill-opacity="0.85" stroke="#00000033" stroke-width="1.5"/>`,
+                // The flat by the cathode
+                `<rect x="48" y="14" width="6" height="28" fill="#f4f3ee" fill-opacity="0.6"/>`,
+                `<ellipse cx="22" cy="20" rx="7" ry="5" fill="#ffffff" fill-opacity="0.45"/>`,
+            ].join(''),
+        );
+    },
+});
+
+/** A toy DC motor with its two wires to pins at its foot. */
+const motor = part({
+    id: 'bb_motor',
+    label: 'DC motor',
+    prefix: 'M',
+    aliases: ['toy motor'],
+    hint: 'DC motor',
+    // What it is to the circuit turning: about so many ohms
+    unit: 'Ω',
+    value: '15',
+    width: 120,
+    height: 120,
+    labels: 'top',
+    pins: [pin('1', 40, 120, 'bottom'), pin('2', 80, 120, 'bottom')],
+    sim: 'motor',
+    art: () =>
+        svg(
+            120,
+            120,
+            [
+                `<rect x="14" y="8" width="92" height="72" rx="30" fill="#b9bcc0" stroke="#8f9297" stroke-width="2"/>`,
+                `<rect x="14" y="8" width="92" height="12" rx="4" fill="#9ca3af"/>`,
+                `<rect x="14" y="68" width="92" height="12" rx="4" fill="#9ca3af"/>`,
+                `<circle cx="60" cy="44" r="14" fill="#e5e7eb" stroke="#8f9297"/>`,
+                `<circle cx="60" cy="44" r="4" fill="#52525b"/>`,
+                `<path d="M40,80 C40,100 40,104 40,120" stroke="#dc2626" stroke-width="4" fill="none"/>`,
+                `<path d="M80,80 C80,100 80,104 80,120" stroke="#111111" stroke-width="4" fill="none"/>`,
+            ].join(''),
+        ),
+});
+
+/** A push button whose four legs span the trench: each side's two joined. */
+const button = part({
+    id: 'bb_button',
+    label: 'Push button',
+    prefix: 'SW',
+    aliases: ['tactile button'],
+    hint: 'Push button',
+    width: 60,
+    height: 40,
+    labels: 'top',
+    pins: [
+        pin('1', 0, 0, 'top'),
+        pin('1b', 60, 0, 'top'),
+        pin('2', 0, 40, 'bottom'),
+        pin('2b', 60, 40, 'bottom'),
+    ],
+    buses: [
+        ['1', '1b'],
+        ['2', '2b'],
+    ],
+    sim: 'button',
+    art: () =>
+        svg(
+            60,
+            40,
+            [
+                `<rect x="4" y="2" width="52" height="36" rx="3" fill="#27272a"/>`,
+                `<circle cx="30" cy="20" r="12" fill="#52525b" stroke="#18181b" stroke-width="2"/>`,
+                ...[
+                    [0, 0],
+                    [60, 0],
+                    [0, 40],
+                    [60, 40],
+                ].map(
+                    ([x, y]) =>
+                        `<circle cx="${x}" cy="${y}" r="3" fill="#a1a1aa"/>`,
+                ),
+            ].join(''),
+        ),
+});
+
+/** A potentiometer: its knob, and its three legs, the wiper in the middle. */
+const potentiometer = part({
+    id: 'bb_pot',
+    label: 'Potentiometer',
+    prefix: 'RV',
+    aliases: ['pot', 'knob'],
+    hint: 'Potentiometer',
+    unit: 'Ω',
+    value: '10k',
+    width: 80,
+    height: 80,
+    labels: 'top',
+    pins: [
+        pin('1', 20, 80, 'bottom'),
+        pin('w', 40, 80, 'bottom', ['wiper', '3']),
+        pin('2', 60, 80, 'bottom'),
+    ],
+    sim: 'pot',
+    art: () =>
+        svg(
+            80,
+            80,
+            [
+                `<rect x="6" y="6" width="68" height="56" rx="6" fill="#2563eb"/>`,
+                `<circle cx="40" cy="34" r="20" fill="#e5e7eb" stroke="#9ca3af" stroke-width="2"/>`,
+                `<rect x="38" y="16" width="4" height="16" fill="#52525b"/>`,
+                ...[20, 40, 60].map(
+                    (x) =>
+                        `<line x1="${x}" y1="62" x2="${x}" y2="80" stroke="#9ca3af" stroke-width="3"/>`,
+                ),
+            ].join(''),
+        ),
+});
+
+/** A small NPN transistor in its black TO-92 case: emitter, base, collector, flat face up. */
+const npn = part({
+    id: 'bb_npn',
+    label: 'NPN transistor (2N2222)',
+    prefix: 'Q',
+    aliases: ['2n2222'],
+    hint: 'NPN transistor',
+    value: '2N2222',
+    width: 40,
+    height: 60,
+    labels: 'top',
+    pins: [
+        pin('e', 0, 60, 'bottom', ['3', 'emitter']),
+        pin('b', 20, 60, 'bottom', ['1', 'base']),
+        pin('c', 40, 60, 'bottom', ['2', 'collector']),
+    ],
+    sim: 'npn',
+    art: () =>
+        svg(
+            40,
+            60,
+            [
+                `<path d="M2,36 L2,14 A18,18 0 0 1 38,14 L38,36 Z" fill="#18181b"/>`,
+                `<text x="20" y="28" font-size="7" fill="#d4d4d8" text-anchor="middle">2222</text>`,
+                ...[0, 20, 40].map(
+                    (x) =>
+                        `<line x1="${x}" y1="36" x2="${x}" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
+                ),
+            ].join(''),
+        ),
+});
+
+/** A TIP120 in its TO-220 case with its metal tab: base, collector, emitter. */
+const tip120 = part({
+    id: 'bb_tip120',
+    label: 'TIP120 transistor',
+    prefix: 'Q',
+    aliases: ['tip120', 'darlington'],
+    hint: 'TIP120 transistor',
+    value: 'TIP120',
+    width: 40,
+    height: 100,
+    labels: 'top',
+    pins: [
+        pin('b', 0, 100, 'bottom', ['1', 'base']),
+        pin('c', 20, 100, 'bottom', ['2', 'collector']),
+        pin('e', 40, 100, 'bottom', ['3', 'emitter']),
+    ],
+    sim: 'npn',
+    art: () =>
+        svg(
+            40,
+            100,
+            [
+                `<rect x="0" y="0" width="40" height="30" rx="2" fill="#c0c4c8" stroke="#9ca3af"/>`,
+                `<circle cx="20" cy="13" r="5" fill="#f4f3ee"/>`,
+                `<rect x="0" y="28" width="40" height="42" fill="#18181b"/>`,
+                `<text x="20" y="54" font-size="8" fill="#d4d4d8" text-anchor="middle">TIP120</text>`,
+                ...[0, 20, 40].map(
+                    (x) =>
+                        `<line x1="${x === 0 ? 4 : x === 40 ? 36 : 20}" y1="70" x2="${x}" y2="100" stroke="#9ca3af" stroke-width="3"/>`,
+                ),
+            ].join(''),
+        ),
+});
+
+/** A 1N4001: black body, its silver band at the cathode. */
+const diode = part({
+    id: 'bb_diode',
+    label: 'Diode (1N4001)',
+    prefix: 'D',
+    aliases: ['1n4001'],
+    hint: 'Diode',
+    value: '1N4001',
+    width: 80,
+    height: 40,
+    labels: 'top',
+    pins: [
+        pin('a', 0, 20, 'left', ['1', 'anode', '+']),
+        pin('k', 80, 20, 'right', ['2', 'cathode', '-']),
+    ],
+    sim: 'diode',
+    art: () =>
+        svg(
+            80,
+            40,
+            [
+                `<line x1="0" y1="20" x2="80" y2="20" stroke="#9ca3af" stroke-width="3" stroke-linecap="round"/>`,
+                `<rect x="22" y="13" width="36" height="14" rx="3" fill="#18181b"/>`,
+                `<rect x="50" y="13" width="5" height="14" fill="#d4d4d8"/>`,
+            ].join(''),
+        ),
+});
+
+export const BREADBOARD_PARTS: SymbolDef[] = [
+    breadboard('bb_half', 'Breadboard (half)', 30),
+    breadboard('bb_full', 'Breadboard (full)', 63),
+    uno,
+    batteryPack('bb_battery_2aa', '2 × AA battery pack', 2, '3V'),
+    batteryPack('bb_battery_4aa', '4 × AA battery pack', 4, '6V'),
+    nineVolt,
+    resistor,
+    led,
+    motor,
+    button,
+    potentiometer,
+    npn,
+    tip120,
+    diode,
+];

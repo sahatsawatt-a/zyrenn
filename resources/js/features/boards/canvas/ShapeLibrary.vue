@@ -66,6 +66,9 @@ const props = defineProps<{
     myShapes?: MyShape[] | null;
     // A prototype's board: the UI kit comes first, and open
     kitFirst?: boolean;
+    // A circuit (features/circuits): its breadboard parts come first, and
+    // open; a plain board has none
+    circuit?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -96,7 +99,12 @@ type Entry = {
 };
 
 // A set of shapes for one kind of diagram, kept to a single row until wanted
-type Fold = 'UI kit' | 'Software' | 'Architecture' | 'Electrical';
+type Fold =
+    | 'UI kit'
+    | 'Software'
+    | 'Architecture'
+    | 'Electrical'
+    | 'Breadboard';
 
 type Group = { name: string; fold?: Fold; entries: Entry[] };
 
@@ -157,7 +165,8 @@ const fromMore = (act: () => void) => {
 // The electrical symbols, a group for each kind of part
 const electrical = SYMBOL_GROUPS.map((group): Group => ({
     name: group.name,
-    fold: 'Electrical',
+    // Parts drawn as they look, for building on a breadboard, fold apart
+    fold: group.name === 'Breadboard' ? 'Breadboard' : 'Electrical',
     entries: group.symbols.map((symbol): Entry => ({
         tool: `symbol:${symbol.id}`,
         symbol,
@@ -236,15 +245,25 @@ const placeShape = (shape: MyShape) => {
     search.value = '';
 };
 
-// On a prototype's board the UI kit is what is wanted most: first
-const ordered = computed(() =>
-    props.kitFirst
+// What is wanted most comes first: on a prototype's board the UI kit, in a
+// circuit the parts to wire up -- which only a circuit has
+const ordered = computed(() => {
+    const kept = props.circuit
+        ? groups
+        : groups.filter((group) => group.fold !== 'Breadboard');
+    const first: Fold | null = props.circuit
+        ? 'Breadboard'
+        : props.kitFirst
+          ? 'UI kit'
+          : null;
+
+    return first
         ? [
-              ...groups.filter((group) => group.fold === 'UI kit'),
-              ...groups.filter((group) => group.fold !== 'UI kit'),
+              ...kept.filter((group) => group.fold === first),
+              ...kept.filter((group) => group.fold !== first),
           ]
-        : groups,
-);
+        : kept;
+});
 
 const shown = computed(() => {
     const term = search.value.trim().toLowerCase();
@@ -303,12 +322,17 @@ const folds: Record<Fold, { open: Ref<boolean>; title: string }> = {
         open: useLocalStorage('board.electrical', false),
         title: 'Symbols for circuits: parts with pins, joined by wires',
     },
+    Breadboard: {
+        open: useLocalStorage('board.fold.breadboard', false),
+        title: 'A breadboard, an Arduino, batteries and parts as they look, to wire up and run',
+    },
 };
 
 const unfolded = (fold: Fold) =>
     folds[fold].open.value ||
     search.value.trim() !== '' ||
-    (fold === 'UI kit' && !!props.kitFirst);
+    (fold === 'UI kit' && !!props.kitFirst) ||
+    (fold === 'Breadboard' && !!props.circuit);
 
 const circuitFromText = () => {
     emit('circuit-text');

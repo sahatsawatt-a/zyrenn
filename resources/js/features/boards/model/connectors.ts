@@ -3,6 +3,7 @@
 import {
     GRID,
     isSymbol,
+    symbolOf,
     nearestPin,
     pinOf,
 } from '@/features/boards/circuit/symbols';
@@ -562,7 +563,63 @@ export const isWire = (item: Item, byId: Map<string, Item>): boolean =>
         return !!host && isSymbol(host);
     });
 
+/** A jumper: a wire with an end on a part drawn as it looks -- a breadboard, an Uno. */
+export const isJumper = (item: Item, byId: Map<string, Item>): boolean =>
+    [item.from, item.to].some((end) => {
+        const host = end?.item ? byId.get(end.item) : undefined;
+
+        return !!host && isSymbol(host) && !!symbolOf(host.symbol)?.real;
+    });
+
+/** The colours jumper wires come in, taken in turn as they are drawn. */
+export const JUMPER_COLOURS = [
+    '#dc2626',
+    '#111111',
+    '#f97316',
+    '#facc15',
+    '#16a34a',
+    '#2563eb',
+    '#7c3aed',
+    '#94a3b8',
+];
+
+/**
+ * How a new jumper is drawn: thick, a plug at each end, the next colour, and
+ * routed as every elbow on the board is (model/routing.ts) -- round the parts
+ * in its way, in a lane of its own beside the others -- so wires stay tidy.
+ */
+export const jumperLook = (
+    items: Item[],
+    byId: Map<string, Item>,
+): Pick<
+    Item,
+    'routing' | 'lineWidth' | 'stroke' | 'startHead' | 'endHead' | 'headSize'
+> => ({
+    routing: 'elbow',
+    lineWidth: 5,
+    stroke: JUMPER_COLOURS[
+        items.filter((each) => isConnector(each) && isJumper(each, byId))
+            .length % JUMPER_COLOURS.length
+    ],
+    startHead: 'circle',
+    endHead: 'circle',
+    headSize: 7,
+});
+
 export const STUB = 24;
+
+/**
+ * How far a jumper leaves its hole before it turns: half a pitch, so it turns
+ * midway between two holes rather than over the next one -- which may have
+ * another wire in it.
+ */
+export const JUMPER_STUB = 10;
+
+/** Whether a line's ends are on a part drawn as it looks: a jumper's. */
+export const onRealPart = (ends: Pick<Ends, 'fromHost' | 'toHost'>) =>
+    [ends.fromHost, ends.toHost].some(
+        (host) => !!host && !!symbolOf(host.symbol)?.real,
+    );
 
 const stubbed = (
     point: { x: number; y: number },
@@ -873,6 +930,7 @@ export const endsOf = (
  */
 export const pathBetween = (item: Item, ends: Ends): number[] => {
     const { start, end, fromSide, toSide, wire } = ends;
+    const jumper = onRealPart(ends);
 
     if (item.routing === 'straight' || (!fromSide && !toSide)) {
         return [start.x, start.y, end.x, end.y];
@@ -904,7 +962,7 @@ export const pathBetween = (item: Item, ends: Ends): number[] => {
         fromSide,
         end,
         toSide,
-        wire ? GRID : STUB,
+        jumper ? JUMPER_STUB : wire ? GRID : STUB,
         wire ? 0 : STUB,
     ).flatMap((point) => [point.x, point.y]);
 };
@@ -1201,9 +1259,36 @@ export type Guide = {
     to: number;
 };
 
-/** How big the bump is where a connector hops over another, by its weight. */
+/**
+ * How big the bump is where a connector hops over another, by its weight --
+ * but a line on a pin keeps the small one whatever its weight: pins sit a
+ * tenth of an inch apart, and a jumper's runs are too short for a big bump.
+ */
 export const hopRadius = (item: Item): number =>
-    Math.max(8, item.lineWidth * 4);
+    item.from?.pin || item.to?.pin ? 6 : Math.max(8, item.lineWidth * 4);
+
+/**
+ * The order to draw a board's items in, so a line is drawn over each line it
+ * hops: lines that hop go after those that don't, in the places lines have
+ * among the other items -- which keep theirs.
+ */
+export const hopsOnTop = <T extends Item>(
+    items: T[],
+    hops: Map<string, Hops>,
+): T[] => {
+    if (!hops.size) {
+        return items;
+    }
+
+    const lines = items.filter((item) => isConnector(item));
+    const order = [
+        ...lines.filter((line) => !hops.get(line.id)?.size),
+        ...lines.filter((line) => hops.get(line.id)?.size),
+    ];
+    let next = 0;
+
+    return items.map((item) => (isConnector(item) ? order[next++] : item));
+};
 
 /**
  * Where each connector hops over another, by its id: worked out from the

@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import { layOut } from '@/features/boards/circuit/layout';
+import { readCircuit } from '@/features/boards/circuit/netlist';
+import { parseCircuit } from '@/features/boards/circuit/parse';
+import type { Item } from '@/features/boards/model/items';
+import { drawingOnBreadboard, textOnBreadboard } from './fromDiagram';
+import { runBench } from './simulate';
+import { diagramText } from './toDiagram';
+
+/** Built from text; the test fails here when it could not be. */
+const built = (source: string) => {
+    const answer = textOnBreadboard(source);
+
+    if (answer.error !== undefined) {
+        throw new Error(answer.error);
+    }
+
+    return answer;
+};
+
+/**
+ * Whether the breadboard joins the same pins as the diagram: every net's
+ * pins on one net of the breadboard's, and no two nets on the same one. An
+ * Uno's GND is its GND1 there.
+ */
+const sameCircuit = (source: string, items: Item[]) => {
+    const parsed = parseCircuit(source);
+
+    if (!parsed.ok) {
+        throw new Error(parsed.error);
+    }
+
+    const reading = readCircuit(items);
+    const netOf = new Map<string, number>();
+
+    reading.nets.forEach((net, at) =>
+        net.pins.forEach((pin) => netOf.set(`${pin.part}.${pin.pin}`, at)),
+    );
+
+    const found = parsed.circuit.nets.map((net) => [
+        ...new Set(
+            net.pins.map((pin) =>
+                netOf.get(
+                    `${pin.part}.${pin.pin === 'GND' ? 'GND1' : pin.pin}`,
+                ),
+            ),
+        ),
+    ]);
+
+    return {
+        // Each net is one net on the breadboard...
+        whole: found.every((ids) => ids.length === 1 && ids[0] !== undefined),
+        // ...and none of them is another's
+        apart: new Set(found.map((ids) => ids[0])).size === found.length,
+        found,
+    };
+};
+
+const BLINK = `U1: arduino uno
+R1: 220
+D1: led red
+U1.D9 -- R1 -- D1 -- U1.GND`;
+
+describe('a diagram built on a breadboard', () => {
+    it('lights an LED from a battery, as drawn', () => {
+        const source = `V1: battery 9V
+R1: 330
+D1: led red
+V1.+ -- R1 -- D1 -- V1.-`;
+        const { items, left } = built(source);
+
+        expect(left).toEqual([]);
+        expect(sameCircuit(source, items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+        // A 9 V battery, and the LED lit through the resistor
+        expect(items.map((item) => item.symbol)).toContain('bb_battery_9v');
+
+        const bench = runBench(items, {
+            pins: new Map(),
+            pressed: new Set(),
+            knobs: new Map(),
+        });
+
+        expect(bench.ok).toBe(true);
+        expect(bench.parts.get('d1')?.glow ?? 0).toBeGreaterThan(0.5);
+        expect(bench.warnings).toEqual([]);
+    });
+
+    it('shares a strip between legs that are joined, as a person would', () => {
+        const { items } = built(BLINK);
+        const wires = items.filter((item) => item.kind === 'arrow');
+
+        expect(sameCircuit(BLINK, items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+        // R1 to D1 needs no wire: the LED's anode is in the resistor's strip.
+        // D9 to R1, and D1 to ground along the rail
+        expect(wires.length).toBeLessThanOrEqual(3);
+    });
+
+    it('wires an Uno pin, its ground rail and a button', () => {
+        const source = `U1: arduino uno
+S1: button
+R1: 220
+D1: led
+U1.D2 -- S1 -- gnd
+U1.D9 -- R1 -- D1 -- gnd
+U1.GND -- gnd`;
+        const { items } = built(source);
+
+        expect(sameCircuit(source, items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+
+        // The ground runs along the top's - rail
+        const rails = items
+            .filter((item) => item.kind === 'arrow')
+            .flatMap((item) => [item.from?.pin, item.to?.pin])
+            .filter((pin) => /^tn\d+$/.test(pin ?? ''));
+
+        expect(rails.length).toBeGreaterThanOrEqual(2);
+    });
+
+    it('takes a full breadboard for more than a half one holds', () => {
+        const lines = ['U1: arduino uno'];
+
+        for (let i = 1; i <= 8; i++) {
+            lines.push(
+                `R${i}: 220`,
+                `D${i}: led`,
+                `U1.D${i + 1} -- R${i} -- D${i} -- gnd`,
+            );
+        }
+
+        lines.push('U1.GND -- gnd');
+
+        const source = lines.join('\n');
+        const { items } = built(source);
+
+        expect(sameCircuit(source, items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+    });
+
+    it('says which parts have nothing to stand for them', () => {
+        const { left } = built(`V1: battery 9V
+R1: 1k
+C1: 100n
+V1.+ -- R1 -- C1 -- V1.-`);
+
+        expect(left).toEqual(['C1']);
+    });
+
+    it('builds a circuit drawn on a board, as it is drawn there', () => {
+        const parsed = parseCircuit(BLINK);
+
+        if (!parsed.ok) {
+            throw new Error(parsed.error);
+        }
+
+        // The schematic a board draws of it: symbols and wires
+        const drawing = drawingOnBreadboard(layOut(parsed.circuit));
+
+        expect(drawing?.left).toEqual([]);
+        expect(sameCircuit(BLINK, drawing!.items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+    });
+
+    it('lays a breadboard circuit out again, joined as it was', () => {
+        const once = built(BLINK).items;
+        const again = drawingOnBreadboard(once);
+
+        expect(again?.left).toEqual([]);
+        expect(sameCircuit(BLINK, again!.items)).toMatchObject({
+            whole: true,
+            apart: true,
+        });
+    });
+});
+
+describe('a breadboard read back as a diagram', () => {
+    /** A circuit's nets as sorted lists of "part.pin", names aside. */
+    const joins = (source: string) => {
+        const parsed = parseCircuit(source);
+
+        if (!parsed.ok) {
+            throw new Error(parsed.error);
+        }
+
+        return parsed.circuit.nets
+            .map((net) =>
+                net.pins
+                    .map((pin) => `${pin.part}.${pin.pin}`)
+                    .sort()
+                    .join(' '),
+            )
+            .filter((net) => net.includes(' '))
+            .sort();
+    };
+
+    it.each([
+        [
+            'an LED from a battery',
+            'V1: battery 9V\nR1: 330\nD1: led red\nV1 -- R1 -- D1 -- V1',
+        ],
+        ['a blink on an Uno', BLINK],
+        [
+            'a motor switched by a TIP120, with a button',
+            'U1: arduino uno\nS1: button\nR1: 1k\nQ1: npn TIP120\nM1: motor\nD1: diode 1N4001\nB1: battery 6V\nU1.D2 -- S1 -- gnd\nU1.D9 -- R1 -- Q1.b\nQ1.c -- M1.2\nM1.1 -- B1.+\nD1.a -- Q1.c\nD1.k -- B1.+\nQ1.e -- gnd\nB1.- -- gnd\nU1.GND -- gnd',
+        ],
+    ])(
+        'joins the same pins as the diagram it was built from: %s',
+        (_, source) => {
+            const back = diagramText(built(source).items);
+
+            expect(joins(back)).toEqual(joins(source));
+            // ...each part as its symbol again, not as it looks
+            expect(back).not.toMatch(/bb_/);
+        },
+    );
+});

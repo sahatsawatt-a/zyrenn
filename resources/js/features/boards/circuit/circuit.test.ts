@@ -59,7 +59,9 @@ describe('the symbol library', () => {
     it('keeps every pin on the grid, on the edge of its symbol', () => {
         for (const symbol of SYMBOLS) {
             for (const pin of symbol.pins) {
-                if (symbol.role === 'junction') {
+                // A junction is a dot; a part drawn as it looks has its holes
+                // and sockets inside it, and is tested for that below
+                if (symbol.role === 'junction' || symbol.real) {
                     continue;
                 }
 
@@ -79,6 +81,32 @@ describe('the symbol library', () => {
                     Math.abs((pin.y - symbol.pins[0].y) % GRID),
                     `${symbol.id}.${pin.name}`,
                 ).toBe(0);
+            }
+        }
+    });
+
+    it("keeps a breadboard part's pins on the 0.1-inch pitch, inside it", () => {
+        for (const symbol of SYMBOLS.filter((each) => each.real)) {
+            for (const pin of symbol.pins) {
+                const inside =
+                    pin.x >= 0 &&
+                    pin.x <= symbol.width &&
+                    pin.y >= 0 &&
+                    pin.y <= symbol.height;
+
+                expect(inside, `${symbol.id}.${pin.name}`).toBe(true);
+
+                // All but the Uno's header from D8 to SCL, off the pitch on
+                // the real board too
+                if (
+                    symbol.id === 'bb_uno' &&
+                    /^(D8|D9|D1[0-3]|GND3|AREF|SDA|SCL)$/.test(pin.name)
+                ) {
+                    continue;
+                }
+
+                expect(pin.x % GRID, `${symbol.id}.${pin.name}`).toBe(0);
+                expect(pin.y % GRID, `${symbol.id}.${pin.name}`).toBe(0);
             }
         }
     });

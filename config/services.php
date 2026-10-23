@@ -103,6 +103,12 @@ return [
         'url' => env('OCR_URL'),
     ],
 
+    'arduino' => [
+        // The Arduino compiler (docker/arduino, from docker-compose.arduino.yml): arduino-cli with the AVR
+        // core, which makes a sketch into the program the board simulator runs; empty turns that off
+        'url' => env('ARDUINO_URL'),
+    ],
+
     'tts' => [
         // Text-to-speech (docker/tts, from docker-compose.tts.yml): Thai, English and both, in copied voices
         // or Kokoro's own; empty turns speech off

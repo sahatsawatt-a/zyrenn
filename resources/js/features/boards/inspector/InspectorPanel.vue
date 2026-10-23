@@ -67,6 +67,9 @@ const props = defineProps<{
     items?: Item[];
     // A prototype's project's tables, to repeat a card for and save rows to
     tables?: ProjectTable[];
+    // A board with no slides, its frames only holding things together -- a
+    // circuit's bench: nothing about pages, notes or animations
+    noSlides?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -174,6 +177,7 @@ const picture = computed(() =>
 const noteable = computed(
     () =>
         !props.prototype &&
+        !props.noSlides &&
         props.frameCount > 0 &&
         props.selection.length > 0 &&
         props.selection.every(
@@ -337,7 +341,7 @@ const summary = computed(() => {
             />
 
             <!-- Whether the frame is a page of the PDF -->
-            <div v-if="frames.length" class="inspector-align">
+            <div v-if="frames.length && !noSlides" class="inspector-align">
                 <label class="inspector-switch">
                     Hide in PDF
                     <Switch
@@ -352,12 +356,12 @@ const summary = computed(() => {
 
             <!-- A slide's background picture, its section and its notes -->
             <SlideSettings
-                v-if="frames.length === 1"
+                v-if="frames.length === 1 && !noSlides"
                 :frame="frames[0]"
                 @update="emit('update', $event)"
             />
             <SlideAnimations
-                v-if="frames.length === 1 && nameOf"
+                v-if="frames.length === 1 && nameOf && !noSlides"
                 :frame="frames[0]"
                 :name-of="nameOf"
                 @update="emit('update', $event)"

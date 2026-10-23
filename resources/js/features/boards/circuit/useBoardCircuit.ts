@@ -13,6 +13,8 @@ import {
 } from './logic';
 import { isSymbol, snapped, symbolOf, turned } from './symbols';
 import { boardValues } from './values';
+import { hasBench, runBench } from '@/features/circuits/simulate';
+import type { PinDrive, PinDrives } from '@/features/circuits/simulate';
 
 type Circuit = {
     board: ReturnType<typeof useBoard>;
@@ -179,7 +181,52 @@ export function useBoardCircuit({
         }
     };
 
+    // ---------------------------------------------------------- Breadboard
+    // Parts on a breadboard run as they are wired, all the time, as a logic
+    // circuit does: an LED lights the moment its loop is closed. What drives
+    // an Arduino's pins -- set by hand, or a sketch running -- its knobs, and
+    // the buttons held down are this page's, not kept with the board
+    const benched = computed(() => hasBench(board.items.value));
+    const pinDrives = ref<PinDrives>(new Map());
+    const knobs = ref(new Map<string, number>());
+    const bench = computed(() =>
+        benched.value
+            ? runBench(board.items.value, {
+                  pins: pinDrives.value,
+                  pressed: new Set(
+                      [...held.value.keys()].filter(
+                          (id) =>
+                              symbolOf(board.byId.value.get(id)?.symbol)
+                                  ?.sim === 'button',
+                      ),
+                  ),
+                  knobs: knobs.value,
+              })
+            : null,
+    );
+
+    /** An Arduino pin driven to so many volts, or (null) left as an input. */
+    const drivePin = (key: string, drive: PinDrive) => {
+        pinDrives.value = new Map(pinDrives.value).set(key, drive);
+    };
+
+    /** Every pin as a sketch drives them, all at once. */
+    const drivePins = (drives: PinDrives) => {
+        pinDrives.value = drives;
+    };
+
+    const turnKnob = (id: string, to: number) => {
+        knobs.value = new Map(knobs.value).set(id, to);
+    };
+
     return {
+        benched,
+        bench,
+        pinDrives,
+        knobs,
+        drivePin,
+        drivePins,
+        turnKnob,
         hasCircuit,
         canWorkOut,
         showValues,

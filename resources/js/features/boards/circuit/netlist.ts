@@ -137,6 +137,36 @@ export const wiring = (items: Item[]) => {
         }
     }
 
+    // A part drawn as it looks joins pins inside it -- a breadboard's strips,
+    // a board's grounds -- and its legs join whatever they are put on: the
+    // hole a leg sits on, the pin a lead is pushed onto
+    const touching = new Map<string, string>();
+
+    for (const item of symbols) {
+        const symbol = symbolOf(item.symbol)!;
+
+        if (!symbol.real) {
+            continue;
+        }
+
+        for (const bus of symbol.buses ?? []) {
+            for (const other of bus.slice(1)) {
+                join(node(item, bus[0]), node(item, other));
+            }
+        }
+
+        for (const pin of pinsOf(item)) {
+            const spot = `${Math.round(pin.x)},${Math.round(pin.y)}`;
+            const here = touching.get(spot);
+
+            if (here === undefined) {
+                touching.set(spot, node(item, pin.name));
+            } else if (!here.startsWith(`pin:${item.id}:`)) {
+                join(here, node(item, pin.name));
+            }
+        }
+    }
+
     const centre = (end: Endpoint | null) => {
         const host = end?.item ? byId.get(end.item) : undefined;
 
@@ -228,7 +258,8 @@ export const readCircuit = (items: Item[]): Reading => {
             symbol.role === 'junction' ||
             symbol.role === 'ground' ||
             symbol.role === 'power' ||
-            symbol.role === 'label'
+            symbol.role === 'label' ||
+            symbol.role === 'breadboard'
         ) {
             continue;
         }

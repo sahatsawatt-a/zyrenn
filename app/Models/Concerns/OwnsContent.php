@@ -95,6 +95,16 @@ trait OwnsContent
     }
 
     /**
+     * Its circuits: breadboards wired and run, kept as boards.
+     *
+     * @return HasMany<Board, $this>
+     */
+    public function circuits(): HasMany
+    {
+        return $this->hasMany(Board::class)->where('kind', Board::CIRCUIT);
+    }
+
+    /**
      * @return HasMany<BoardFolder, $this>
      */
     public function boardFolders(): HasMany

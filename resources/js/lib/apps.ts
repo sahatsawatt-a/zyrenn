@@ -3,6 +3,7 @@ import {
     BookOpenText,
     Bot,
     Box,
+    CircuitBoard,
     FlaskConical,
     HardDrive,
     Inbox,
@@ -25,6 +26,7 @@ import { index as boardsIndex } from '@/routes/boards';
 import { index as checksIndex } from '@/routes/checks';
 import { index as cadIndex } from '@/routes/cad';
 import { index as chatsIndex } from '@/routes/chats';
+import { index as circuitsIndex } from '@/routes/circuits';
 import { index as designsIndex } from '@/routes/designs';
 import { index as driveIndex } from '@/routes/drive';
 import { index as knowledgeIndex } from '@/routes/knowledge';
@@ -36,6 +38,7 @@ import { index as projectAgentsIndex } from '@/routes/projects/agents';
 import { index as projectBoardsIndex } from '@/routes/projects/boards';
 import { index as projectCadIndex } from '@/routes/projects/cad';
 import { index as projectChecksIndex } from '@/routes/projects/checks';
+import { index as projectCircuitsIndex } from '@/routes/projects/circuits';
 import { index as projectDesignsIndex } from '@/routes/projects/designs';
 import { index as projectDriveIndex } from '@/routes/projects/drive';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
@@ -142,6 +145,12 @@ export const APPS: Record<AppKey, App> = {
         icon: PencilRuler,
         about: 'Parts drawn to the millimetre, cut, scored or engraved by a laser.',
         href: owned(cadIndex, projectCadIndex),
+    },
+    circuits: {
+        title: 'Circuits',
+        icon: CircuitBoard,
+        about: 'Breadboards wired and run: parts, jumpers, an Arduino and its sketch.',
+        href: owned(circuitsIndex, projectCircuitsIndex),
     },
     workflows: {
         title: 'Workflows',

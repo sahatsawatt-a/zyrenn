@@ -20,7 +20,9 @@ class BoardSymbolsTest extends TestCase
             $this->assertNotEmpty($symbol['pins'], $symbol['id']);
 
             foreach ($symbol['pins'] as $pin) {
-                if (($symbol['role'] ?? '') === 'junction') {
+                // A part drawn as it looks has its legs where the real one's
+                // are, on the 0.1" pitch inside it (features/circuits/parts.ts)
+                if (($symbol['role'] ?? '') === 'junction' || ($symbol['real'] ?? false)) {
                     continue;
                 }
 

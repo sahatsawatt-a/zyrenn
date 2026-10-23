@@ -30,9 +30,18 @@ class Symbols
                 flags: JSON_THROW_ON_ERROR,
             );
 
+            // And the parts drawn as they look, for wiring on a breadboard
+            // (features/circuits/parts.ts, which keeps parts.json in step with it)
+            $breadboard = json_decode(
+                (string) file_get_contents(resource_path('js/features/circuits/parts.json')),
+                true,
+                flags: JSON_THROW_ON_ERROR,
+            );
+
             $symbols = array_column([
                 ...$library['symbols'],
                 ...array_map(fn (array $module) => self::module($module['id'], $module['left'], $module['right']), $library['modules']),
+                ...$breadboard,
             ], null, 'id');
         }
 
@@ -136,13 +145,39 @@ class Symbols
      */
     public static function catalogue(): string
     {
-        $parts = array_filter(self::all(), fn (array $symbol) => ! ($symbol['module'] ?? false));
-        $modules = array_filter(self::all(), fn (array $symbol) => $symbol['module'] ?? false);
+        $drawn = array_filter(self::all(), fn (array $symbol) => ! ($symbol['real'] ?? false));
+        $parts = array_filter($drawn, fn (array $symbol) => ! ($symbol['module'] ?? false));
+        $modules = array_filter($drawn, fn (array $symbol) => $symbol['module'] ?? false);
+        $real = array_filter(self::all(), fn (array $symbol) => $symbol['real'] ?? false);
 
         return implode(', ', array_map(
             fn (array $symbol) => $symbol['id'].' ('.implode(' ', array_column($symbol['pins'], 'name')).')',
             $parts,
-        )).'; boards and sensors: '.implode(', ', array_keys($modules));
+        )).'; boards and sensors: '.implode(', ', array_keys($modules))
+            .'; drawn as they look, for a breadboard (a leg on a hole is in it): '.implode(', ', array_map(
+                fn (array $symbol) => $symbol['id'].' ('.(($symbol['role'] ?? '') === 'breadboard'
+                    ? self::breadboardPins($symbol)
+                    : implode(' ', array_column($symbol['pins'], 'name'))).')',
+                $real,
+            ));
+    }
+
+    /**
+     * A breadboard's holes, said in a line rather than one by one.
+     *
+     * @param  array<string, mixed>  $symbol
+     */
+    private static function breadboardPins(array $symbol): string
+    {
+        $columns = 0;
+
+        foreach ($symbol['pins'] as $pin) {
+            if (preg_match('/^a(\d+)$/', $pin['name'], $m)) {
+                $columns = max($columns, (int) $m[1]);
+            }
+        }
+
+        return "holes a1 to j{$columns}, each column's a-e and f-j joined; rails tp tn bn bp and a column, each rail joined";
     }
 
     /**

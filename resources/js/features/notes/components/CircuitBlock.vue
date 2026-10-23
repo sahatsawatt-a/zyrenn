@@ -1,7 +1,18 @@
 <template>
     <DiagramBlock v-bind="props" :kind="circuitKind" :redraw="turn">
-        <template v-if="offered" #actions>
+        <template #actions>
             <button
+                type="button"
+                class="diagram-btn"
+                :disabled="building || !props.node.textContent.trim()"
+                title="A new circuit with these parts on a breadboard, wired as written, to run"
+                data-test="circuit-to-breadboard"
+                @click="toBreadboard"
+            >
+                Breadboard
+            </button>
+            <button
+                v-if="offered"
                 type="button"
                 class="diagram-btn"
                 :class="{ 'is-on': showing }"
@@ -30,6 +41,8 @@ import {
 import { parseCircuit } from '@/features/boards/circuit/parse';
 import { renderCircuit } from '@/features/boards/circuit/render';
 import type { DiagramKind } from '@/features/notes/lib/diagramKind';
+import { buildCircuit } from '@/features/circuits/buildCircuit';
+import { textOnBreadboard } from '@/features/circuits/fromDiagram';
 import { svgToPng } from '@/lib/svgImage';
 import DiagramBlock from './DiagramBlock.vue';
 
@@ -71,6 +84,17 @@ const chosen = ref<boolean | null>(null);
 const showing = computed(() => chosen.value ?? asked.value.shown);
 // Counted up for the drawing to be made again
 const turn = ref(0);
+
+// The circuit built on a breadboard, as a new circuit to wire and run
+const building = ref(false);
+const toBreadboard = () => {
+    building.value = true;
+    buildCircuit(
+        textOnBreadboard(props.node.textContent),
+        'Circuit from a note',
+        () => (building.value = false),
+    );
+};
 
 const toggle = () => {
     chosen.value = !showing.value;

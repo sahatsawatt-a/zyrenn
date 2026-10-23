@@ -3,6 +3,7 @@
 // is read by the canvas, by the drawing a note makes from text, and by the
 // server (App\Support\Board\Symbols), so a part is the same part everywhere.
 import type { Item, Side } from '@/features/boards/model/items';
+import { BREADBOARD_PARTS } from '@/features/circuits/parts';
 import library from './symbols.json';
 
 /** Where a symbol's name and value are written, as it is drawn unturned. */
@@ -36,7 +37,9 @@ export type SymbolDef = {
         // The ends of a logic circuit: set by hand, ticking, or lit by it
         | 'input'
         | 'clock'
-        | 'output';
+        | 'output'
+        // Holes joined in strips: the wiring of a circuit, not a part of it
+        | 'breadboard';
     // What it does when the board is run (circuit/logic.ts): a gate works
     // its output out from its inputs, an input is whatever it was set to
     logic?: string;
@@ -65,6 +68,25 @@ export type SymbolDef = {
     // The parts drawn solid: an arrowhead, a junction's dot
     fill?: string;
     pins: PinDef[];
+    // A part drawn as it looks (features/circuits/parts.ts), for wiring by hand:
+    // a picture of it from its value, filling its box, in place of `path`
+    real?: boolean;
+    art?: (value: string) => string;
+    // Pins joined inside it: a breadboard's strips, a board's grounds
+    buses?: string[][];
+    // What a new one says it is: 220 on a resistor, red on an LED
+    value?: string;
+    // How it is worked out when the board is run (features/circuits/simulate.ts)
+    sim?:
+        | 'resistor'
+        | 'led'
+        | 'motor'
+        | 'battery'
+        | 'button'
+        | 'pot'
+        | 'npn'
+        | 'diode'
+        | 'arduino';
 };
 
 /** Pins sit on this grid, so wires between parts lined up on it run straight. */
@@ -179,6 +201,7 @@ const DRAWN = library.symbols as unknown as SymbolDef[];
 export const SYMBOLS: SymbolDef[] = [
     ...DRAWN,
     ...(library.modules as ModuleSpec[]).map(moduleDef),
+    ...BREADBOARD_PARTS,
 ];
 
 const byId = new Map(SYMBOLS.map((symbol) => [symbol.id, symbol]));
@@ -741,7 +764,7 @@ export const firstWords = (
         // A module says which board or sensor it is, as its value
         return withWords(
             nextDesignator(items, symbol.prefix),
-            symbol.module ? symbol.hint : '',
+            symbol.module ? symbol.hint : (symbol.value ?? ''),
         );
     }
 

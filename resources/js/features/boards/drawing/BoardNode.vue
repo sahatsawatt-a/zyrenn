@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PartReading } from '@/features/circuits/simulate';
 import type Konva from 'konva';
 import { computed, inject, nextTick, ref, watch } from 'vue';
 import { Group } from 'vue-konva';
@@ -31,6 +32,8 @@ const props = defineProps<{
     lit?: string[];
     // What was worked out for it, when that is asked to be shown
     worked?: string;
+    // A part on a breadboard, run: how it glows, turns, conducts
+    reading?: PartReading;
     pathOf: (item: Item) => number[];
     // Where a connector's label goes, clear of the items about it
     labelOf?: (item: Item) => { x: number; y: number } | null;
@@ -97,6 +100,7 @@ watch(
             :level="level"
             :lit="lit"
             :worked="worked"
+            :reading="reading"
             :path="path"
             :hops="hops"
             :label-at="labelOf?.(item)"

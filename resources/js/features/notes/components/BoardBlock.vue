@@ -125,7 +125,10 @@ const onFrameChosen = (frame: string) => write({ frame });
 const boardOptions = computed(() =>
     boards.value.map((option) => ({
         value: option.ref_id,
-        label: option.title || 'Untitled board',
+        label:
+            option.kind === 'circuit'
+                ? `${option.title || 'Untitled circuit'} (circuit)`
+                : option.title || 'Untitled board',
     })),
 );
 

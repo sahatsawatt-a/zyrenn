@@ -8,6 +8,8 @@ import { pick as projectPick } from '@/routes/projects/boards';
 export type BoardSummary = {
     ref_id: string;
     title: string;
+    // A plain board, or a circuit (a board of breadboard parts)
+    kind?: string;
     updated_at: string | null;
 };
 

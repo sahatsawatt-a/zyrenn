@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Board;
 
 use App\Http\Controllers\Concerns\BrowsesFolders;
+use App\Http\Controllers\Concerns\TakesBoardItems;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
 use App\Models\Board\BoardFolder;
@@ -19,6 +20,7 @@ use Inertia\Response;
 class BoardController extends Controller
 {
     use BrowsesFolders;
+    use TakesBoardItems;
 
     /** How long a board's page waits for the live copy before opening from what was kept. */
     private const FLUSH_SECONDS = 2;
@@ -50,12 +52,25 @@ class BoardController extends Controller
     {
         $owner = $this->owner($request, 'contribute');
 
-        $request->validate([
+        $valid = $request->validate([
             'folder' => ['nullable', 'string', self::ownFolder($owner)],
+            // Made with something on it already: a breadboard drawn as its
+            // diagram (features/circuits/toDiagram.ts), say
+            'title' => ['sometimes', 'nullable', 'string', 'max:255'],
+            ...self::itemRules(),
         ]);
 
         $board = (new Board)->ownedBy($owner, $request->user());
         $board->folder_id = self::folderId($request->input('folder'));
+
+        if (filled($valid['title'] ?? null)) {
+            $board->title = trim((string) $valid['title']);
+        }
+
+        if (isset($valid['items'])) {
+            $board->content = ['items' => self::givenItems($request)];
+        }
+
         $board->save();
 
         return to_route('boards.show', $board);
@@ -77,11 +92,15 @@ class BoardController extends Controller
             return to_route('cad.show', $board);
         }
 
+        if ($board->isCircuit()) {
+            return to_route('circuits.show', $board);
+        }
+
         return self::page($board);
     }
 
     /**
-     * The page a board -- or a prototype -- is drawn on.
+     * The page a board -- or a prototype, a CAD board or a circuit -- is drawn on.
      */
     public static function page(Board $board): Response
     {
@@ -100,6 +119,8 @@ class BoardController extends Controller
             'tables' => $board->isPrototype() ? self::tablesFor($board) : [],
             // A CAD board's sheet and kerf (#97); none on a board
             'cad' => $board->isCad() ? ($board->cad ?? Board::CAD_DEFAULTS) : null,
+            // A breadboard wired and run (#105), drawn as a circuit
+            'circuit' => $board->isCircuit(),
         ]);
     }
 
@@ -204,30 +225,39 @@ class BoardController extends Controller
             return redirect(self::ownerRoute($owner, 'cad.index'));
         }
 
+        // A circuit goes back to its circuits
+        if ($board->isCircuit()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Circuit deleted.')]);
+
+            return redirect(self::ownerRoute($owner, 'circuits.index'));
+        }
+
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Board deleted.')]);
 
         return redirect(self::ownerRoute($owner, 'boards.index', $folder ? ['folder' => $folder->ref_id] : []));
     }
 
     /**
-     * The user's or the project's boards, for the picker in a note. Newest
-     * first, by name.
+     * The user's or the project's boards and circuits, for the picker in a
+     * note: a circuit is shown there as a board is. Newest first, by name.
      */
     public function pick(Request $request): JsonResponse
     {
         $request->validate(['q' => ['nullable', 'string', 'max:255']]);
 
-        $boards = $this->owner($request)->boards()
+        $boards = $this->owner($request)->boardsAndPrototypes()
+            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT])
             ->when($request->filled('q'), fn ($query) => $query
                 ->whereLike('title', '%'.$request->string('q').'%'))
             ->latest('updated_at')
             ->limit(100)
-            ->get(['ref_id', 'title', 'updated_at']);
+            ->get(['ref_id', 'title', 'kind', 'updated_at']);
 
         return response()->json([
             'boards' => $boards->map(fn (Board $board) => [
                 'ref_id' => $board->ref_id,
                 'title' => $board->title,
+                'kind' => $board->kind,
                 'updated_at' => $board->updated_at?->toIso8601String(),
             ]),
         ]);

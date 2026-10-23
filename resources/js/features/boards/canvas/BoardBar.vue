@@ -77,6 +77,7 @@ const emit = defineEmits<{
 
             <BoardCircuit
                 v-if="hasCircuit"
+                :title="title"
                 :items="items"
                 :values="canWorkOut"
             />

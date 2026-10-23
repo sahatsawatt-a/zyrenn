@@ -262,8 +262,12 @@ const modelOf = (part: Piece, notes: string[]): Model => {
 
             return closed ? { is: 'source', volts: 0 } : { is: 'open' };
         }
+        // 0.7 V unless it says: a darlington's base drops two of them
         case 'diode':
-            return { is: 'diode', drop: 0.7 };
+            return {
+                is: 'diode',
+                drop: Number(/(\d+(?:\.\d+)?)\s*v\b/i.exec(value)?.[1] ?? 0.7),
+            };
         case 'led':
             return { is: 'diode', drop: ledDrop(value) };
         case 'zener':

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
+import { artUrl } from '@/features/circuits/artImages';
 
 // A symbol small, as its own button: the library's drawing of it, so what is
 // picked is what lands on the board.
@@ -15,7 +16,15 @@ const box = computed(() => {
 </script>
 
 <template>
-    <svg :viewBox="box" aria-hidden="true">
+    <!-- A part drawn as it looks shows its picture -->
+    <img
+        v-if="symbol.art"
+        :src="artUrl(symbol, symbol.value ?? '')"
+        alt=""
+        aria-hidden="true"
+        class="object-contain"
+    />
+    <svg v-else :viewBox="box" aria-hidden="true">
         <path
             v-if="symbol.path"
             :d="symbol.path"

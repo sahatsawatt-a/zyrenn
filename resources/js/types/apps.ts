@@ -17,6 +17,7 @@ export type AppKey =
     | 'trips'
     | 'designs'
     | 'cad'
+    | 'circuits'
     | 'workflows'
     | 'agents'
     | 'knowledge'

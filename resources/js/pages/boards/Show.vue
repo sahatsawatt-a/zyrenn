@@ -42,6 +42,11 @@ import CadBar from '@/features/cad/CadBar.vue';
 import type { CadSettings } from '@/features/cad/context';
 import { index as cadOwnIndex, show as cadShow } from '@/routes/cad';
 import { index as cadProjectIndex } from '@/routes/projects/cad';
+import {
+    index as circuitsOwnIndex,
+    show as circuitShow,
+} from '@/routes/circuits';
+import { index as circuitsProjectIndex } from '@/routes/projects/circuits';
 import ScreenFeedback from '@/features/prototypes/ScreenFeedback.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
@@ -67,6 +72,8 @@ const props = defineProps<{
     prototype: PrototypeSettings | null;
     // A CAD board's sheet and kerf (#97): parts drawn to cut
     cad: CadSettings | null;
+    // A circuit (features/circuits): a breadboard and parts to wire up and run
+    circuit?: boolean;
     // A prototype's project's tables, for its screens to list and save to
     tables: {
         ref_id: string;
@@ -77,15 +84,24 @@ const props = defineProps<{
 
 // A prototype is drawn here as a board, but is called what it is, and its
 // way back is to its project's prototypes
-const noun = props.prototype ? 'prototype' : props.cad ? 'drawing' : 'board';
+const noun = props.prototype
+    ? 'prototype'
+    : props.cad
+      ? 'drawing'
+      : props.circuit
+        ? 'circuit'
+        : 'board';
 const untitled = `Untitled ${noun}`;
 const cadIndex = owned(cadOwnIndex, cadProjectIndex);
+const circuitsIndex = owned(circuitsOwnIndex, circuitsProjectIndex);
 const listOf = () =>
     props.prototype && currentProject()
         ? prototypesIndex(currentProject()!.ref_id)
         : props.cad
           ? cadIndex()
-          : index();
+          : props.circuit
+            ? circuitsIndex()
+            : index();
 
 // The canvas, for the prototype's bar to go to and add screens
 const canvas = ref<InstanceType<typeof BoardCanvas> | null>(null);
@@ -166,7 +182,9 @@ watchEffect(() => {
                 ? { title: 'Prototypes', href: listOf() }
                 : props.cad
                   ? { title: 'Laser CAD', href: listOf() }
-                  : { title: 'Boards', href: index() },
+                  : props.circuit
+                    ? { title: 'Circuits', href: listOf() }
+                    : { title: 'Boards', href: index() },
             ...props.breadcrumbs.map((crumb) => ({
                 title: crumb.name,
                 href: index({ query: { folder: crumb.ref_id } }),
@@ -177,7 +195,9 @@ watchEffect(() => {
                     ? prototypeShow(props.board.ref_id)
                     : props.cad
                       ? cadShow(props.board.ref_id)
-                      : show(props.board.ref_id),
+                      : props.circuit
+                        ? circuitShow(props.board.ref_id)
+                        : show(props.board.ref_id),
             },
         ],
     });
@@ -613,6 +633,7 @@ const statusLabel = computed(() => {
         :prototype="props.prototype"
         :tables="props.tables"
         :cad="props.cad"
+        :circuit="props.circuit"
         @change="onBoardChange"
         @deck="onDeckChange"
     >

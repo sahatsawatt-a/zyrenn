@@ -20,6 +20,10 @@ import { truthTable } from '@/features/boards/circuit/logic';
 import { boardValues } from '@/features/boards/circuit/values';
 import type { Item } from '@/features/boards/model/items';
 import { copyToClipboard } from '@/lib/utils';
+import { buildCircuit, drawDiagram } from '@/features/circuits/buildCircuit';
+import { diagramText } from '@/features/circuits/toDiagram';
+import { symbolOf } from '@/features/boards/circuit/symbols';
+import { drawingOnBreadboard } from '@/features/circuits/fromDiagram';
 
 // What the drawing says as a circuit: the parts to buy, which pins are joined
 // to which, and anything that looks unfinished. Read from the symbols and
@@ -28,13 +32,46 @@ const props = defineProps<{
     items: Item[];
     // Whether there is anything on the board to work out (and it is asked for)
     values?: boolean;
+    // The board's, for a circuit built from it to be called after
+    title?: string;
 }>();
+
+// The drawing built on a breadboard, as a new circuit (features/circuits)
+const building = ref(false);
+const toBreadboard = () => {
+    building.value = true;
+    buildCircuit(
+        drawingOnBreadboard(props.items),
+        `${props.title?.trim() || 'Circuit'} on a breadboard`,
+        () => (building.value = false),
+    );
+};
 
 const open = ref(false);
 const tab = ref<'parts' | 'nets' | 'truth' | 'values'>('parts');
 
 // Only worked out while it is being looked at
 const reading = computed(() => (open.value ? readCircuit(props.items) : null));
+
+// Parts drawn as they look, on a breadboard: what it is as a diagram
+const onBreadboard = computed(() =>
+    props.items.some((item) => {
+        const symbol = symbolOf(item.symbol);
+
+        return !!symbol?.real && symbol.role !== 'breadboard';
+    }),
+);
+const asText = () =>
+    onBreadboard.value ? diagramText(props.items) : circuitText(reading.value!);
+const drawing = ref(false);
+const toDiagram = () => {
+    drawing.value = true;
+    drawDiagram(
+        props.items,
+        `${props.title?.trim() || 'Circuit'} as a diagram`,
+        () => (drawing.value = false),
+    );
+};
 const bom = computed(() =>
     reading.value ? billOfMaterials(reading.value) : [],
 );
@@ -315,8 +352,34 @@ const copy = async (text: string, what: string) => {
                         :disabled="!reading.parts.length"
                         title="The circuit as text: paste it into a note's circuit block and it is drawn there"
                         data-test="circuit-copy-text"
-                        @click="copy(circuitText(reading), 'Circuit text')"
+                        @click="copy(asText(), 'Circuit text')"
                         >Copy as text</Button
+                    >
+                    <Button
+                        v-if="onBreadboard"
+                        variant="outline"
+                        size="sm"
+                        :disabled="!reading.parts.length || drawing"
+                        title="A new board with this breadboard drawn as its diagram: each part as its symbol, wired as it is joined"
+                        data-test="circuit-to-diagram"
+                        @click="toDiagram"
+                        >Draw as a diagram</Button
+                    >
+                    <Button
+                        size="sm"
+                        :disabled="!reading.parts.length || building"
+                        :title="
+                            onBreadboard
+                                ? 'A new circuit with these parts laid out again on a breadboard, tidily'
+                                : 'A new circuit with these parts on a breadboard, wired as drawn, to run'
+                        "
+                        data-test="circuit-to-breadboard"
+                        @click="toBreadboard"
+                        >{{
+                            onBreadboard
+                                ? 'Lay out again'
+                                : 'Build on a breadboard'
+                        }}</Button
                     >
                 </div>
             </template>

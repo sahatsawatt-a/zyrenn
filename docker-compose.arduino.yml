@@ -1,0 +1,39 @@
+# Optional overlay: the Arduino compiler (docker/arduino, arduino-cli with the AVR core), which makes a
+# sketch into the program the board simulator runs. CPU only, no GPU needed. NOT loaded by default -- opt
+# in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.arduino.yml
+#   ARDUINO_URL=http://arduino:3000     # without it sketches are not compiled
+#
+# Then `docker compose up -d --no-deps arduino`.
+#
+# No `ports`: only the app asks it, on the compose network. It compiles one sketch at a time and runs
+# nothing it compiles -- the program goes back to the browser, which runs it.
+services:
+    arduino:
+        build: ./docker/arduino
+        image: zyrenn-arduino:local
+        pull_policy: never
+        restart: unless-stopped
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/arduino/server.py:/srv/server.py:ro
+        tmpfs:
+            # Each compile's folder and the compiled core it reuses: gone on a restart, and kept small
+            - /tmp:size=256m,mode=1777
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # avr-gcc on one sketch at a time: well under 200 MB
+        mem_limit: 384m
+        cpus: 1
+        pids_limit: 64
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 20s

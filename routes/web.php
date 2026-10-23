@@ -60,11 +60,13 @@ Route::prefix('internal/collab')
 require __DIR__.'/features/notes.php';
 require __DIR__.'/features/drive.php';
 require __DIR__.'/features/boards.php';
+require __DIR__.'/features/arduino.php';
 require __DIR__.'/features/prototypes.php';
 require __DIR__.'/features/tables.php';
 require __DIR__.'/features/maps.php';
 require __DIR__.'/features/designs.php';
 require __DIR__.'/features/cad.php';
+require __DIR__.'/features/circuits.php';
 require __DIR__.'/features/chats.php';
 require __DIR__.'/features/knowledge.php';
 require __DIR__.'/features/agents.php';

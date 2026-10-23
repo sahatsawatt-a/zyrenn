@@ -17,6 +17,10 @@ import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import CircuitTextDialog from '../circuit/CircuitTextDialog.vue';
 import { useBoardCircuit } from '../circuit/useBoardCircuit';
+import BreadboardPanel from '@/features/circuits/BreadboardPanel.vue';
+import { useBench } from '@/features/circuits/useBench';
+import { ZOOM } from '@/features/circuits/zoom';
+import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
@@ -31,12 +35,13 @@ import InspectorPanel from '../inspector/InspectorPanel.vue';
 import {
     attachmentsOf,
     connectorHops,
+    hopsOnTop,
     connectorPoints,
 } from '../model/connectors';
 import { boundsOf, boundsOfAll, overlaps } from '../model/geometry';
 import { connectorRoutes } from '../model/routing';
 import { groupKeys } from '../model/layers';
-import { nameOf as itemName } from '../model/items';
+import { isConnector, nameOf as itemName } from '../model/items';
 import {
     carriedBy,
     isAcross,
@@ -132,6 +137,8 @@ const props = withDefaults(
         tables?: ProjectTable[];
         // A CAD board's sheet (#97): drawn to the millimetre, to be cut
         cad?: CadSettings | null;
+        // A circuit (features/circuits): a breadboard and parts to wire up and run
+        circuit?: boolean;
     }>(),
     {
         items: null,
@@ -146,6 +153,7 @@ const props = withDefaults(
         prototype: null,
         tables: () => [],
         cad: null,
+        circuit: false,
     },
 );
 
@@ -155,6 +163,9 @@ provideCad(computed(() => props.cad));
 const emit = defineEmits<{ change: [Item[]]; deck: [Deck | null] }>();
 
 const board = useBoard(props.items);
+
+// A circuit's white bench grows to hold its parts (features/circuits)
+useBench(board, () => props.circuit);
 
 // Light, or dark with the rest of the app: everything drawn below follows it
 const theme = provideBoardTheme(() => board.items.value);
@@ -470,6 +481,8 @@ const {
 });
 // The strokes the eraser is passing over show they are going
 provide(ERASING, erasing);
+// How far it is zoomed, for a part's trouble to stay readable (circuits)
+provide(ZOOM, camera.scale);
 
 // The vector pen: drawing a path a point at a time, and moving a path's
 // points about once it is double-clicked
@@ -729,6 +742,13 @@ const resizeSelection = (change: {
 
 // ----------------------------------------------------------------- Circuits
 const {
+    benched,
+    bench,
+    pinDrives,
+    knobs,
+    drivePin,
+    drivePins,
+    turnKnob,
     hasCircuit,
     canWorkOut,
     showValues,
@@ -746,6 +766,16 @@ const {
     // Presenting, a click on the slide is the next click of the show
     click: (event) => (presenting.value ? advance() : onClick(event)),
 });
+
+/** A sketch kept on its Uno, as its notes: undone like any change. */
+const keepSketch = (id: string, text: string) => {
+    const uno = board.byId.value.get(id);
+
+    if (uno && uno.notes !== text) {
+        board.commit();
+        uno.notes = text;
+    }
+};
 
 const hasSchema = computed(() => board.items.value.some(isTable));
 
@@ -932,6 +962,38 @@ const routes = computed(() =>
 );
 // Where lines cross, which hops over which
 const hops = computed(() => connectorHops(board.items.value, connectorPath));
+// On a breadboard, run: a wire on a pin in danger -- asked for too much, a
+// battery shorted -- glows red along its length, while it lasts
+const endsInDanger = computed(() => {
+    const ends = new Set<string>();
+
+    for (const [id, reading] of bench.value?.parts ?? []) {
+        for (const trouble of reading.trouble ?? []) {
+            if (trouble.level === 'danger') {
+                ends.add(`${id}:${trouble.pin ?? '*'}`);
+            }
+        }
+    }
+
+    return ends;
+});
+const inDanger = (item: Item) =>
+    isConnector(item) &&
+    [item.from, item.to].some(
+        (end) =>
+            !!end?.item &&
+            (endsInDanger.value.has(`${end.item}:${end.pin}`) ||
+                endsInDanger.value.has(`${end.item}:*`)),
+    );
+
+// ...drawn so the line that hops is over the one it hops
+const painted = computed(() =>
+    hopsOnTop(drawn.value, hops.value).map((item) =>
+        endsInDanger.value.size && inDanger(item)
+            ? { ...item, glow: '#dc2626', glowSize: 18 }
+            : item,
+    ),
+);
 
 // A line not on the board yet -- one being drawn -- is routed on its own
 const connectorPath = (item: Item) =>
@@ -964,7 +1026,7 @@ defineExpose({ board, camera });
             :has-circuit="hasCircuit"
             :has-schema="hasSchema"
             :frame-count="board.frames.value.length"
-            :prototype="!!props.prototype || !!props.cad"
+            :prototype="!!props.prototype || !!props.cad || props.circuit"
             @templates="choosingTemplate = true"
             @add-slide="addSlide"
             @present="startPresenting"
@@ -1027,7 +1089,7 @@ defineExpose({ board, camera });
             >
                 <Layer ref="contentLayer">
                     <BoardNode
-                        v-for="item in drawn"
+                        v-for="item in painted"
                         :key="item.id"
                         :item="item"
                         :selected="isSelected(item)"
@@ -1043,6 +1105,7 @@ defineExpose({ board, camera });
                         :playing="videos.isPlaying(item.id)"
                         :level="signals?.levels.get(item.id)"
                         :lit="signals?.lit.get(item.id)"
+                        :reading="bench?.parts.get(item.id)"
                         :worked="
                             worked?.notes.get(item.id)?.text ??
                             worked?.wires.get(item.id)
@@ -1055,6 +1118,12 @@ defineExpose({ board, camera });
                 </Layer>
 
                 <Layer ref="overlayLayer">
+                    <!-- What is wrong on a breadboard, run: over the wires too -->
+                    <TroubleMarks
+                        v-if="bench && !presenting"
+                        :items="board.items.value"
+                        :parts="bench.parts"
+                    />
                     <BoardOverlay
                         :connectable="connectable"
                         :aiming="
@@ -1077,7 +1146,12 @@ defineExpose({ board, camera });
                     <!-- The notes a slide has, while picked, and the handle
                          that makes one -->
                     <SlideTies
-                        v-if="!presenting && !props.prototype && !props.cad"
+                        v-if="
+                            !presenting &&
+                            !props.prototype &&
+                            !props.cad &&
+                            !props.circuit
+                        "
                         :items="board.items.value"
                         :selected="board.selected.value"
                         :by-id="board.byId.value"
@@ -1183,6 +1257,7 @@ defineExpose({ board, camera });
                     :compact="compact"
                     :has-schema="hasSchema"
                     :kit-first="!!props.prototype"
+                    :circuit="props.circuit"
                     @circuit-text="writingCircuit = true"
                     @templates="choosingTemplate = true"
                     :my-shapes="props.myShapes ? myShapes.shapes.value : null"
@@ -1229,6 +1304,20 @@ defineExpose({ board, camera });
                 </button>
             </Tip>
 
+            <!-- A circuit built on a breadboard, running: its pins, knobs and warnings -->
+            <BreadboardPanel
+                v-if="props.circuit && benched && bench && !presenting"
+                :items="board.items.value"
+                :bench="bench"
+                :drives="pinDrives"
+                :turned="knobs"
+                :editable="true"
+                @drive="drivePin"
+                @drives="drivePins"
+                @knob="turnKnob"
+                @sketch="keepSketch"
+            />
+
             <!-- What is selected, and everything about it, down the right -->
             <div
                 v-show="!presenting && panelOpen"
@@ -1237,6 +1326,7 @@ defineExpose({ board, camera });
             >
                 <InspectorPanel
                     :hide-geometry="!!props.cad"
+                    :no-slides="props.circuit"
                     :selection="board.selected.value"
                     :fill="board.selected.value[0]?.fill ?? fillColour"
                     :stroke="board.selected.value[0]?.stroke ?? strokeColour"
@@ -1247,7 +1337,7 @@ defineExpose({ board, camera });
                     :tables="props.tables"
                     :link="connectorLink"
                     :deck="deck"
-                    :deck-ready="deckReady"
+                    :deck-ready="deckReady && !props.circuit && !props.cad"
                     :slide="selectedSlide"
                     :name-of="nameOf"
                     @animate="

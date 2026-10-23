@@ -74,12 +74,14 @@ abstract class BoardTool extends FiledTool
             ...($thing->kind === Board::CAD
                 ? ['kind' => Board::CAD, 'sheet' => $thing->cad, 'units_per_mm' => 10]
                 : []),
+            // A circuit says so: a breadboard wired and run
+            ...($thing->kind === Board::CIRCUIT ? ['kind' => Board::CIRCUIT] : []),
         ];
     }
 
     /**
-     * A prototype is opened among its project's prototypes, and a CAD board
-     * among the drawings, not as a board.
+     * A prototype is opened among its project's prototypes, a CAD board
+     * among the drawings and a circuit among the circuits, not as a board.
      *
      * @param  Board  $thing
      */
@@ -88,6 +90,7 @@ abstract class BoardTool extends FiledTool
         return match ($thing->kind) {
             Board::PROTOTYPE => route('prototypes.show', $thing),
             Board::CAD => route('cad.show', $thing),
+            Board::CIRCUIT => route('circuits.show', $thing),
             default => parent::urlOf($thing),
         };
     }

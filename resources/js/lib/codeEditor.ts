@@ -25,7 +25,7 @@ import {
 // colours are classes (tok-*), set in CodeEditor.vue for light and dark.
 
 // OpenSCAD is coloured as JavaScript, which it reads much like
-export type Language = 'html' | 'design' | 'openscad';
+export type Language = 'html' | 'design' | 'openscad' | 'arduino';
 
 export type Made = {
     view: EditorView;
@@ -128,7 +128,8 @@ export function makeEditor(
                 keymap.of([indentWithTab]),
                 language === 'html'
                     ? html({ autoCloseTags: true, matchClosingTags: true })
-                    : language === 'openscad'
+                    : // OpenSCAD and an Arduino's C++ read near enough as JavaScript
+                      language === 'openscad' || language === 'arduino'
                       ? javascript()
                       : designLanguage,
                 syntaxHighlighting(classHighlighter),

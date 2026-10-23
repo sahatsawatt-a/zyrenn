@@ -68,6 +68,13 @@ interface Owner
     public function cads(): HasMany;
 
     /**
+     * Its circuits: breadboards wired and run, kept as boards.
+     *
+     * @return HasMany<Board, covariant Model&Owner>
+     */
+    public function circuits(): HasMany;
+
+    /**
      * Boards and prototypes together, as the MCP board tools reach them.
      *
      * @return HasMany<Board, covariant Model&Owner>

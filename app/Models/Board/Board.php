@@ -28,7 +28,7 @@ use Illuminate\Support\Carbon;
  * @property string $ref_id
  * @property int|null $folder_id
  * @property string $title
- * @property string $kind a board, a prototype (screens at a device's size), or a CAD board (parts drawn to cut)
+ * @property string $kind a board, a prototype (screens at a device's size), a CAD board (parts drawn to cut), or a circuit (a breadboard wired and run)
  * @property array{device: string, start: string|null, data?: string}|null $prototype a prototype's own settings: its device, the screen Play opens on, and where Play's saves go
  * @property array{width: float|int, height: float|int, thickness: float|int, material: string, kerf: float|int}|null $cad a CAD board's sheet: its size and thickness in mm, what it is, and the beam's kerf
  * @property array<string, mixed>|null $content
@@ -48,6 +48,9 @@ class Board extends Model
 
     /** Parts drawn to the millimetre for a laser to cut (#97): a sheet, and what is cut from it. */
     public const CAD = 'cad';
+
+    /** A breadboard wired and run (#105): its parts drawn as they look, an Arduino and its sketch. */
+    public const CIRCUIT = 'circuit';
 
     /** A CAD board's sheet, as a new one starts. */
     public const CAD_DEFAULTS = ['width' => 300, 'height' => 200, 'thickness' => 3, 'material' => 'plywood', 'kerf' => 0.15];
@@ -194,6 +197,11 @@ class Board extends Model
     public function isCad(): bool
     {
         return $this->kind === self::CAD;
+    }
+
+    public function isCircuit(): bool
+    {
+        return $this->kind === self::CIRCUIT;
     }
 
     /**

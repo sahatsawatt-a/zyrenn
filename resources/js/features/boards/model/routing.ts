@@ -7,6 +7,8 @@ import type { Ends } from './connectors';
 import {
     endsOf,
     isSwept,
+    JUMPER_STUB,
+    onRealPart,
     labelWidth,
     LABEL_HEIGHT,
     midpointOf,
@@ -19,6 +21,7 @@ import { boundsOf } from './geometry';
 import type { Item, Side } from './items';
 import { isConnector } from './items';
 import { shapeOf } from './shapes';
+import { pinsOf, symbolOf } from '../circuit/symbols';
 
 type Point = { x: number; y: number };
 type Box = { left: number; top: number; right: number; bottom: number };
@@ -108,19 +111,103 @@ const isObstacle = (item: Item) =>
  */
 const CELL = 256;
 
-type Obstacle = { id: string; box: Box };
+// An item, or a breadboard hole something is already in -- which a route
+// keeps less room from, so it can pass between two holes a pitch apart
+type Obstacle = { id: string; box: Box; margin: number };
+
+/**
+ * How far round a used hole's middle a jumper keeps off it: half a pitch, so
+ * it passes midway between two rows and clear of the plug in the hole.
+ */
+const HOLE = 10;
+
+/**
+ * The breadboard holes in use: where a part's leg is pushed in, and where a
+ * jumper is plugged -- the jumpers between the other holes go round them
+ * rather than over, so no wire looks as if it went into the wrong hole.
+ */
+const usedHoles = (items: Item[]): Obstacle[] => {
+    const boards = items.filter(
+        (item) => !item.hidden && symbolOf(item.symbol)?.role === 'breadboard',
+    );
+
+    if (!boards.length) {
+        return [];
+    }
+
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const spots: Point[] = [];
+
+    for (const item of items) {
+        if (item.hidden) {
+            continue;
+        }
+
+        const symbol = symbolOf(item.symbol);
+
+        if (symbol?.real && symbol.role !== 'breadboard') {
+            spots.push(...pinsOf(item));
+        }
+
+        if (!isConnector(item)) {
+            continue;
+        }
+
+        for (const end of [item.from, item.to]) {
+            const host = end?.item ? byId.get(end.item) : undefined;
+            const pin =
+                host && end?.pin
+                    ? pinsOf(host).find((each) => each.name === end.pin)
+                    : undefined;
+
+            if (pin && symbolOf(host!.symbol)?.role === 'breadboard') {
+                spots.push(pin);
+            }
+        }
+    }
+
+    const seen = new Set<string>();
+
+    return spots.flatMap((spot) => {
+        const key = `${Math.round(spot.x)},${Math.round(spot.y)}`;
+
+        if (
+            seen.has(key) ||
+            !boards.some((board) => holds(boxOf(board), spot))
+        ) {
+            return [];
+        }
+
+        seen.add(key);
+
+        return [
+            {
+                id: `hole:${key}`,
+                box: grown(
+                    {
+                        left: spot.x,
+                        top: spot.y,
+                        right: spot.x,
+                        bottom: spot.y,
+                    },
+                    HOLE,
+                ),
+                margin: 0,
+            },
+        ];
+    });
+};
 
 const obstaclesOf = (items: Item[]) => {
     const cells = new Map<string, Obstacle[]>();
     const all: Obstacle[] = [];
 
-    for (const item of items) {
-        if (!isObstacle(item)) {
-            continue;
-        }
-
-        const obstacle = { id: item.id, box: boxOf(item) };
-
+    for (const obstacle of [
+        ...items
+            .filter(isObstacle)
+            .map((item) => ({ id: item.id, box: boxOf(item), margin: MARGIN })),
+        ...usedHoles(items),
+    ]) {
         all.push(obstacle);
 
         for (
@@ -490,28 +577,40 @@ const routeRound = (
     near: (box: Box) => Obstacle[],
 ): Point[] => {
     const { start, end, fromSide, toSide, fromHost, toHost } = ends;
+    const stub = onRealPart(ends) ? JUMPER_STUB : STUB;
 
     if (!fromSide || !toSide) {
         return plain;
     }
 
     const out = {
-        x: start.x + STEPS[OUTWARDS[fromSide]].x * STUB,
-        y: start.y + STEPS[OUTWARDS[fromSide]].y * STUB,
+        x: start.x + STEPS[OUTWARDS[fromSide]].x * stub,
+        y: start.y + STEPS[OUTWARDS[fromSide]].y * stub,
     };
     const back = {
-        x: end.x + STEPS[OUTWARDS[toSide]].x * STUB,
-        y: end.y + STEPS[OUTWARDS[toSide]].y * STUB,
+        x: end.x + STEPS[OUTWARDS[toSide]].x * stub,
+        y: end.y + STEPS[OUTWARDS[toSide]].y * stub,
     };
     const hosts = [fromHost, toHost].flatMap((host) =>
         host ? [boxOf(host)] : [],
     );
+    // What lies over a line's own shape is not in its way -- the words on a
+    // card, a box drawn round a group -- but the parts pushed into a
+    // breadboard are, for the jumpers between its holes to go round
+    const covering = [fromHost, toHost].flatMap((host) =>
+        host && symbolOf(host.symbol)?.role !== 'breadboard'
+            ? [boxOf(host)]
+            : [],
+    );
     const inTheWay = (obstacle: Obstacle) =>
         obstacle.id !== fromHost?.id &&
         obstacle.id !== toHost?.id &&
-        !hosts.some((host) => meet(host, obstacle.box)) &&
-        !holds(grown(obstacle.box, MARGIN), out) &&
-        !holds(grown(obstacle.box, MARGIN), back);
+        // A used hole by the line's own end is the one it is plugged into
+        !holds(grown(obstacle.box, 1), start) &&
+        !holds(grown(obstacle.box, 1), end) &&
+        !covering.some((host) => meet(host, obstacle.box)) &&
+        !holds(grown(obstacle.box, obstacle.margin), out) &&
+        !holds(grown(obstacle.box, obstacle.margin), back);
 
     // The plain elbow, checked against everything near it -- and against its
     // own shapes, which it may not double back through
@@ -519,7 +618,9 @@ const routeRound = (
         const checked = [
             ...near(grown(spanOf(plain), NEAR))
                 .filter(inTheWay)
-                .map((obstacle) => grown(obstacle.box, NEAR)),
+                .map((obstacle) =>
+                    grown(obstacle.box, Math.min(NEAR, obstacle.margin)),
+                ),
             ...hosts,
         ];
 
@@ -568,7 +669,7 @@ const routeRound = (
     }
 
     const boxes = [
-        ...found.map((obstacle) => grown(obstacle.box, MARGIN)),
+        ...found.map((obstacle) => grown(obstacle.box, obstacle.margin)),
         // Its own shapes too, so it goes round them rather than back through
         ...hosts
             .map((host) => grown(host, MARGIN))
@@ -928,10 +1029,13 @@ export const connectorRoutes = (
         }
 
         const plain = pathBetween(item, ends);
+        // A wire of a drawn circuit keeps the path it was laid out on; a
+        // jumper on a breadboard is routed and given its lane like any line
+        const jumper = onRealPart(ends);
 
         if (
             item.routing !== 'elbow' ||
-            ends.wire ||
+            (ends.wire && !jumper) ||
             ends.along ||
             plain.length < 4
         ) {

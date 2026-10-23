@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { PartReading } from '@/features/circuits/simulate';
 import { computed } from 'vue';
 import { Ellipse, Line, Path, Rect, Star } from 'vue-konva';
 import type { Hops } from '@/lib/lineHops';
@@ -45,6 +46,8 @@ const props = defineProps<{
     // What its circuit was worked out to: under a part, what flows through
     // it and is across it; beside a wire, the voltage it is at
     worked?: string;
+    // A part on a breadboard, run: how it glows, turns, conducts
+    reading?: PartReading;
     // A connector's path, worked out from what it is pinned to
     path: number[];
     // Where it hops over the lines it crosses, by the run of its path
@@ -168,6 +171,7 @@ const sketched = computed(() =>
         :level="level"
         :lit="lit"
         :worked="worked"
+        :reading="reading"
     />
 
     <LibraryShape

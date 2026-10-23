@@ -33,10 +33,13 @@ return Application::configure(basePath: dirname(__DIR__))
         // and a board's shapes carry empty strings that mean "nothing written here"
         // -- turned into nulls, the canvas has no label to draw. Both run before
         // routing, so they match on method + path rather than route name.
-        // The collaboration server stores the same documents, whole.
+        // The collaboration server stores the same documents, whole. An Arduino
+        // sketch goes as written too: its blank first lines count in the line
+        // numbers the compiler's errors give.
         $autosave = fn (Request $request) => ($request->isMethod('PATCH')
             && ($request->is('notes/*') || $request->is('boards/*')))
-            || $request->is('internal/collab/*');
+            || $request->is('internal/collab/*')
+            || $request->is('arduino/compile');
 
         // The collaboration server stores shared documents with its own secret
         // (VerifyCollabSecret), and an agent uploads to the Drive with a signed

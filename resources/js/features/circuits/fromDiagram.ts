@@ -1,0 +1,741 @@
+// A circuit diagram built on a breadboard: each part as it looks, its legs
+// pushed into the holes the way a person wires one -- pins that are joined
+// share a strip where they can, jumpers join the strips where they cannot,
+// the supply and ground go along the rails, and an Uno and a battery sit
+// beside the board, wired in. Read from a diagram's parts and nets, whether
+// drawn on a board (circuit/netlist.ts) or written as text (circuit/parse.ts),
+// so the breadboard is the same circuit: readCircuit() of what this makes
+// joins the same pins.
+import { JUMPER_COLOURS } from '@/features/boards/model/connectors';
+import { makeItem } from '@/features/boards/model/items';
+import type { Item } from '@/features/boards/model/items';
+import { readCircuit } from '@/features/boards/circuit/netlist';
+import { parseCircuit } from '@/features/boards/circuit/parse';
+import {
+    pinsOf,
+    symbolOf,
+    withWords,
+    writtenValue,
+} from '@/features/boards/circuit/symbols';
+import type { SymbolDef } from '@/features/boards/circuit/symbols';
+
+export type DiagramPart = { name: string; symbol: SymbolDef; value: string };
+
+export type DiagramNet = {
+    kind: 'ground' | 'power' | 'wire';
+    pins: { part: string; pin: string }[];
+};
+
+export type Built = {
+    items: Item[];
+    // The parts with nothing to stand for them on a breadboard, by name
+    left: string[];
+};
+
+type As = { symbol: string; pins: Record<string, string> };
+
+/** Volts from a written value: "9V", "4.5 V", "3v3". */
+const voltsOf = (value: string) => {
+    const typed = /(\d+)(?:[.,](\d+)|v(\d+))?\s*v?/i.exec(value);
+
+    return typed ? Number(`${typed[1]}.${typed[2] ?? typed[3] ?? 0}`) : 9;
+};
+
+const same = (...pins: string[]) =>
+    Object.fromEntries(pins.map((pin) => [pin, pin]));
+
+/** What stands for a diagram's part on a breadboard, and its pins there. */
+const breadboardPart = (part: DiagramPart): As | null => {
+    // A breadboard's own part stands for itself: a circuit laid out again
+    if (part.symbol.real && part.symbol.role !== 'breadboard') {
+        return {
+            symbol: part.symbol.id,
+            pins: same(...part.symbol.pins.map((pin) => pin.name)),
+        };
+    }
+
+    switch (part.symbol.id) {
+        case 'resistor':
+        case 'resistor_us':
+            return { symbol: 'bb_resistor', pins: same('1', '2') };
+        case 'led':
+            return { symbol: 'bb_led', pins: same('a', 'k') };
+        case 'diode':
+            return { symbol: 'bb_diode', pins: same('a', 'k') };
+        case 'potentiometer':
+            return { symbol: 'bb_pot', pins: same('1', 'w', '2') };
+        case 'button':
+        case 'switch':
+            return { symbol: 'bb_button', pins: same('1', '2') };
+        case 'motor':
+            return { symbol: 'bb_motor', pins: same('1', '2') };
+        case 'npn':
+            return {
+                symbol: /tip\s*12/i.test(part.value) ? 'bb_tip120' : 'bb_npn',
+                pins: same('b', 'c', 'e'),
+            };
+        case 'battery':
+        case 'vsource': {
+            const volts = voltsOf(part.value);
+
+            return {
+                symbol:
+                    volts <= 3.3
+                        ? 'bb_battery_2aa'
+                        : volts <= 6.5
+                          ? 'bb_battery_4aa'
+                          : 'bb_battery_9v',
+                pins: same('-', '+'),
+            };
+        }
+        case 'arduino_uno': {
+            const uno = symbolOf('bb_uno')!;
+            const pins = Object.fromEntries(
+                part.symbol.pins.flatMap((pin) => {
+                    const there =
+                        pin.name === 'GND'
+                            ? 'GND1'
+                            : uno.pins.some((each) => each.name === pin.name)
+                              ? pin.name
+                              : null;
+
+                    return there ? [[pin.name, there]] : [];
+                }),
+            );
+
+            return { symbol: 'bb_uno', pins };
+        }
+        default:
+            return null;
+    }
+};
+
+// The breadboard's holes, as parts.ts lays them out: a strip of five down
+// each column above the trench (a-e) and below it (f-j), and the rails
+const TOP = ['a', 'b', 'c', 'd', 'e'];
+const BOTTOM = ['f', 'g', 'h', 'i', 'j'];
+// Where a jumper goes in a strip, best first: away from the parts' legs
+const JUMPER_ROWS = ['e', 'd', 'c', 'b', 'a', 'f', 'g', 'h', 'i', 'j'];
+// The rail each kind of net runs along, the second of a kind on the bottom
+const RAILS = { power: ['tp', 'bp'], ground: ['tn', 'bn'] } as const;
+// The rail along the bottom beside each along the top
+const BELOW: Record<string, string> = { tp: 'bp', tn: 'bn' };
+
+const stripOf = (hole: string) => {
+    const [, row, column] = /^([a-j])(\d+)$/.exec(hole) ?? [];
+
+    return row ? `${TOP.includes(row) ? 't' : 'b'}${column}` : null;
+};
+
+type Placed = {
+    part: DiagramPart;
+    as: As;
+    item: Item;
+};
+
+/**
+ * Everything for one try at a layout, at one breadboard and one rule for
+ * how full a strip may get. Answers null when the circuit does not fit.
+ */
+const lay = (
+    parts: DiagramPart[],
+    nets: DiagramNet[],
+    boardSymbol: string,
+    room: number,
+): Built | null => {
+    const placed = new Map<string, Placed>();
+    const left: string[] = [];
+    const netOf = new Map<string, number>();
+
+    nets.forEach((net, at) =>
+        net.pins.forEach((pin) => netOf.set(`${pin.part}.${pin.pin}`, at)),
+    );
+
+    // A battery's terminals are the supply and ground, whatever they are
+    // called, and an Uno's 5V, 3V3 and grounds are too
+    const kinds = nets.map((net) => net.kind);
+
+    for (const part of parts) {
+        const as = breadboardPart(part);
+
+        if (!as) {
+            left.push(part.name);
+            continue;
+        }
+
+        placed.set(part.name, { part, as, item: null! });
+
+        const battery = as.symbol.startsWith('bb_battery');
+
+        for (const [pin, kind] of [
+            ['+', 'power'],
+            ['-', 'ground'],
+            ['5V', 'power'],
+            ['3V3', 'power'],
+            ['GND', 'ground'],
+        ] as const) {
+            const net = netOf.get(`${part.name}.${pin}`);
+
+            if (
+                net !== undefined &&
+                kinds[net] === 'wire' &&
+                (battery || as.symbol === 'bb_uno')
+            ) {
+                kinds[net] = kind;
+            }
+        }
+    }
+
+    // ------------------------------------------------- The board and the rest
+    // What sits beside a breadboard rather than in it, wired in: the Uno to
+    // its left, a battery to its right, a motor above it
+    const offBoard = [...placed.values()].filter(
+        ({ as }) =>
+            as.symbol === 'bb_uno' ||
+            as.symbol === 'bb_motor' ||
+            as.symbol.startsWith('bb_battery'),
+    );
+    const onBoard = [...placed.values()].filter(
+        (each) => !offBoard.includes(each),
+    );
+    const uno = offBoard.find(({ as }) => as.symbol === 'bb_uno');
+    const breadboard = {
+        ...makeItem('symbol', uno ? 700 : 0, 0, { symbol: boardSymbol }),
+        id: 'bb',
+        text: 'Breadboard',
+    };
+    const holes = new Map(
+        pinsOf(breadboard).map((pin) => [pin.name, pin] as const),
+    );
+    const columns = Math.max(
+        ...[...holes.keys()].map((name) =>
+            Number(/^a(\d+)$/.exec(name)?.[1] ?? 0),
+        ),
+    );
+    // What each hole holds, and which net each strip is
+    const used = new Map<string, 'pin' | 'covered' | 'jumper'>();
+    const strips = new Map<string, number>();
+
+    const spots = new Map(
+        [...holes].map(([name, hole]) => [
+            `${Math.round(hole.x)},${Math.round(hole.y)}`,
+            name,
+        ]),
+    );
+    const holeAt = (x: number, y: number) =>
+        spots.get(`${Math.round(x)},${Math.round(y)}`) ?? null;
+    // A pin joined to nothing has a strip to itself: a net of its own
+    let alone = -1;
+    // A strip joined to another inside a part, by the one it is joined to
+    const joined = new Map<string, string>();
+
+    const freeIn = (strip: string) =>
+        (strip.startsWith('t') ? TOP : BOTTOM)
+            .map((row) => `${row}${strip.slice(1)}`)
+            .filter((hole) => !used.has(hole));
+
+    // ------------------------------------------------- The parts, one by one
+    // Taken in the order they join on to each other, so each next part can
+    // share a strip with one already in
+    const order: Placed[] = [];
+    const waiting = [...onBoard];
+
+    while (waiting.length) {
+        const joined = waiting.findIndex((each) =>
+            Object.keys(each.as.pins).some((pin) => {
+                const net = netOf.get(`${each.part.name}.${pin}`);
+
+                return (
+                    net !== undefined &&
+                    order.some((done) =>
+                        Object.keys(done.as.pins).some(
+                            (other) =>
+                                netOf.get(`${done.part.name}.${other}`) === net,
+                        ),
+                    )
+                );
+            }),
+        );
+
+        order.push(...waiting.splice(Math.max(0, joined), 1));
+    }
+
+    for (const each of order) {
+        const symbol = symbolOf(each.as.symbol)!;
+        const wanted = Object.values(each.as.pins);
+        // Its legs: those of the diagram's pins, and those joined to them inside it
+        const pins = symbol.pins.filter(
+            (pin) =>
+                wanted.includes(pin.name) ||
+                symbol.buses?.some((bus) => bus.includes(pin.name)),
+        );
+        const anchor = symbol.pins.find((pin) => pin.name === wanted[0])!;
+        /** The diagram's net a leg is on: its own pin's, or the one it is joined to inside. */
+        const netOfLeg = (leg: string) => {
+            const named = Object.entries(each.as.pins).find(
+                ([, there]) =>
+                    there === leg ||
+                    !!symbol.buses?.some(
+                        (bus) => bus.includes(there) && bus.includes(leg),
+                    ),
+            )?.[0];
+
+            return named === undefined
+                ? undefined
+                : netOf.get(`${each.part.name}.${named}`);
+        };
+        const nets = new Map(
+            pins.map((pin) => [pin.name, netOfLeg(pin.name) ?? alone--]),
+        );
+        let best: {
+            x: number;
+            y: number;
+            score: number;
+            holes: Map<string, string>;
+            covered: string[];
+        } | null = null;
+
+        for (let column = 1; column <= columns; column++) {
+            for (const row of [...TOP, ...BOTTOM]) {
+                const at = holes.get(`${row}${column}`)!;
+                const x = at.x - anchor.x;
+                const y = at.y - anchor.y;
+                const into = new Map<string, string>();
+                const holding = new Map<string, number>();
+                let fits = true;
+                let score = 0;
+
+                for (const pin of pins) {
+                    const hole = holeAt(x + pin.x, y + pin.y);
+                    const strip = hole ? stripOf(hole) : null;
+                    const net = nets.get(pin.name)!;
+
+                    if (!hole || !strip || used.has(hole)) {
+                        fits = false;
+                        break;
+                    }
+
+                    // A strip is one net: the one already in it, or the one
+                    // another of this part's legs puts in it
+                    const before = strips.get(strip) ?? holding.get(strip);
+
+                    if (before !== undefined && before !== net) {
+                        fits = false;
+                        break;
+                    }
+
+                    // Most of all for a signal: the supply and ground have
+                    // their rails to meet on anyway
+                    if (strips.get(strip) === net) {
+                        score += kinds[net] === 'wire' ? 10 : 4;
+                    }
+
+                    holding.set(strip, net);
+                    into.set(pin.name, hole);
+                }
+
+                if (!fits) {
+                    continue;
+                }
+
+                // The holes its body lies over, which nothing else may be in
+                const covered = [...holes.entries()]
+                    .filter(
+                        ([name, hole]) =>
+                            ![...into.values()].includes(name) &&
+                            hole.x > x + 1 &&
+                            hole.x < x + symbol.width - 1 &&
+                            hole.y > y + 1 &&
+                            hole.y < y + symbol.height - 1,
+                    )
+                    .map(([name]) => name);
+
+                if (covered.some((hole) => used.has(hole))) {
+                    continue;
+                }
+
+                // Room left in each strip it is in, for the jumpers to come
+                const after = new Set([...into.values(), ...covered]);
+                const crowded = [
+                    ...new Set([...into.values()].map(stripOf)),
+                ].some(
+                    (strip) =>
+                        freeIn(strip!).filter((hole) => !after.has(hole))
+                            .length < room,
+                );
+
+                if (crowded) {
+                    continue;
+                }
+
+                // A column apart from the other parts' legs, so each is seen
+                // on its own...
+                for (const [strip, net] of holding) {
+                    for (const side of [-1, 1]) {
+                        const next = strips.get(
+                            `${strip[0]}${Number(strip.slice(1)) + side}`,
+                        );
+
+                        if (next !== undefined && next !== net) {
+                            score -= 3;
+                        }
+                    }
+                }
+
+                // ...above the trench unless it stands across it...
+                if (symbol.id !== 'bb_button') {
+                    score -= [...into.values()].filter((hole) =>
+                        BOTTOM.includes(hole[0]),
+                    ).length;
+                }
+
+                // ...and otherwise as far left as it goes -- but a few
+                // columns in, leaving the edge to the wires coming in
+                score -=
+                    column * 0.1 +
+                    Math.max(0, 3 - column) * 2 +
+                    TOP.concat(BOTTOM).indexOf(row) * 0.01;
+
+                if (!best || score > best.score) {
+                    best = { x, y, score, holes: into, covered };
+                }
+            }
+        }
+
+        if (!best) {
+            return null;
+        }
+
+        for (const [pin, hole] of best.holes) {
+            used.set(hole, 'pin');
+            strips.set(stripOf(hole)!, nets.get(pin)!);
+        }
+
+        // Strips its legs join inside it -- a button's two sides -- are one
+        for (const bus of symbol.buses ?? []) {
+            const [first, ...rest] = bus.map((leg) =>
+                stripOf(best.holes.get(leg) ?? ''),
+            );
+
+            rest.forEach((strip) => strip && first && joined.set(strip, first));
+        }
+
+        best.covered.forEach((hole) => used.set(hole, 'covered'));
+        each.item = {
+            ...makeItem('symbol', best.x, best.y, { symbol: each.as.symbol }),
+            id: each.part.name.toLowerCase(),
+            text: withWords(
+                each.part.name,
+                writtenValue(symbol, each.part.value || (symbol.value ?? '')),
+            ),
+        };
+    }
+
+    // ------------------------------------ The Uno, batteries and motors
+    let batteries = 0;
+    let motors = 0;
+
+    for (const each of offBoard) {
+        const symbol = symbolOf(each.as.symbol)!;
+        const { x, y } =
+            each.as.symbol === 'bb_uno'
+                ? { x: 0, y: 0 }
+                : each.as.symbol === 'bb_motor'
+                  ? {
+                        x: breadboard.x + 200 + motors++ * 200,
+                        y: breadboard.y - symbol.height - 100,
+                    }
+                  : {
+                        x:
+                            breadboard.x +
+                            breadboard.width +
+                            100 +
+                            batteries++ * 200,
+                        y: 20,
+                    };
+
+        each.item = {
+            ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
+            id: each.part.name.toLowerCase(),
+            text: withWords(
+                each.part.name,
+                writtenValue(symbol, each.part.value || (symbol.value ?? '')),
+            ),
+        };
+    }
+
+    /** The breadboard's column nearest a point across. */
+    const columnAt = (x: number) =>
+        Math.min(
+            columns,
+            Math.max(1, Math.round((x - breadboard.x - 20) / 20)),
+        );
+
+    // ------------------------------------------------------------ Jumpers
+    const jumpers: Item[] = [];
+    let colour = 0;
+    const railOf = new Map<number, string>();
+    const taken = { power: 0, ground: 0 };
+
+    nets.forEach((_, at) => {
+        const kind = kinds[at];
+
+        // Two rails of each: a third supply is wired as any other net
+        if (kind !== 'wire' && taken[kind] < 2) {
+            railOf.set(at, RAILS[kind][taken[kind]++]);
+        } else {
+            kinds[at] = 'wire';
+        }
+    });
+
+    const jumper = (
+        net: number,
+        from: { item: string; pin: string },
+        to: { item: string; pin: string },
+    ) => {
+        const kind = kinds[net];
+        const stroke =
+            kind === 'power'
+                ? '#dc2626'
+                : kind === 'ground'
+                  ? '#111111'
+                  : JUMPER_COLOURS.slice(2)[
+                        colour % (JUMPER_COLOURS.length - 2)
+                    ];
+
+        jumpers.push({
+            ...makeItem('arrow', 0, 0),
+            id: `wire${jumpers.length + 1}`,
+            from: { ...from, side: null, x: 0, y: 0 },
+            to: { ...to, side: null, x: 0, y: 0 },
+            routing: 'elbow',
+            lineWidth: 5,
+            stroke,
+            startHead: 'circle',
+            endHead: 'circle',
+            headSize: 7,
+        });
+    };
+
+    /** A free hole in a strip, best first, taken. */
+    const take = (strip: string, rows = JUMPER_ROWS) => {
+        const hole = rows
+            .map((row) => `${row}${strip.slice(1)}`)
+            .find(
+                (each) =>
+                    stripOf(each) === strip &&
+                    holes.has(each) &&
+                    !used.has(each),
+            );
+
+        if (hole) {
+            used.set(hole, 'jumper');
+        }
+
+        return hole ?? null;
+    };
+
+    /** A rail's free hole nearest a column. */
+    const railHole = (rail: string, column: number) => {
+        for (let off = 0; off <= columns; off++) {
+            for (const at of [column - off, column + off]) {
+                const hole = `${rail}${at}`;
+
+                if (holes.has(hole) && !used.has(hole)) {
+                    used.set(hole, 'jumper');
+
+                    return hole;
+                }
+            }
+        }
+
+        return null;
+    };
+
+    for (const [at, net] of nets.entries()) {
+        const ends = net.pins.flatMap((pin) => {
+            const each = placed.get(pin.part);
+            const there = each?.as.pins[pin.pin];
+
+            return each && there ? [{ each, pin: there }] : [];
+        });
+        const inStrips = [...strips.entries()]
+            .filter(([strip, held]) => held === at && !joined.has(strip))
+            .map(([strip]) => strip)
+            .sort(
+                (a, b) =>
+                    Number(a.slice(1)) - Number(b.slice(1)) ||
+                    a.localeCompare(b),
+            );
+        const outside = ends.filter(({ each }) => offBoard.includes(each));
+        const rail = railOf.get(at);
+
+        if (inStrips.length + outside.length + (rail ? 1 : 0) < 2) {
+            continue;
+        }
+
+        if (inStrips.length + outside.length === 0) {
+            continue;
+        }
+
+        // On a rail, each strip straight to it: the top's to the top rail,
+        // the bottom's to the bottom one, which is joined to the top's at
+        // the end -- as a breadboard is wired by hand
+        const below = rail && BELOW[rail];
+        const lower =
+            below && ![...railOf.values()].includes(below) ? below : null;
+        let bridge = false;
+
+        for (const strip of rail ? inStrips : []) {
+            const low = !!lower && strip.startsWith('b');
+            const from = take(
+                strip,
+                low ? [...BOTTOM].reverse() : [...TOP, ...BOTTOM],
+            );
+            const to = railHole(low ? lower! : rail!, Number(strip.slice(1)));
+
+            if (!from || !to) {
+                return null;
+            }
+
+            jumper(at, { item: 'bb', pin: from }, { item: 'bb', pin: to });
+            bridge ||= low;
+        }
+
+        if (bridge) {
+            const top = railHole(rail!, columns);
+            const bottom = railHole(lower!, columns);
+
+            if (!top || !bottom) {
+                return null;
+            }
+
+            jumper(at, { item: 'bb', pin: top }, { item: 'bb', pin: bottom });
+        }
+
+        // Off a rail, the strips one to the next
+        for (let i = 1; i < (rail ? 0 : inStrips.length); i++) {
+            const a = take(inStrips[i - 1]);
+            const b = take(inStrips[i]);
+
+            if (!a || !b) {
+                return null;
+            }
+
+            jumper(at, { item: 'bb', pin: a }, { item: 'bb', pin: b });
+        }
+
+        // And what is off the board: to the rail, or into a strip, or to each other
+        for (const [index, { each, pin }] of outside.entries()) {
+            // Into the board where it is nearest: the strip, or the rail's hole
+            const near = columnAt(
+                pinsOf(each.item).find((leg) => leg.name === pin)?.x ?? 0,
+            );
+            const closest = [...inStrips].sort(
+                (a, b) =>
+                    Math.abs(Number(a.slice(1)) - near) -
+                    Math.abs(Number(b.slice(1)) - near),
+            )[0];
+            const to = rail
+                ? railHole(rail, near)
+                : closest
+                  ? take(closest)
+                  : null;
+
+            if (to) {
+                jumper(
+                    at,
+                    { item: each.item.id, pin },
+                    { item: 'bb', pin: to },
+                );
+            } else if (inStrips.length || rail) {
+                return null;
+            } else if (index > 0) {
+                const first = outside[0];
+
+                jumper(
+                    at,
+                    { item: first.each.item.id, pin: first.pin },
+                    { item: each.item.id, pin },
+                );
+            }
+        }
+
+        colour += kinds[at] === 'wire' ? 1 : 0;
+    }
+
+    const drawn = [breadboard, ...[...placed.values()].map(({ item }) => item)];
+
+    return {
+        items: [benchAround(drawn), ...drawn, ...jumpers],
+        left,
+    };
+};
+
+/**
+ * A white bench under a circuit, round its parts with room for their labels
+ * and wires: it keeps black wires and parts seen on a dark board, and holds
+ * the circuit together -- moved, the bench takes what is on it along.
+ */
+export const benchAround = (parts: Item[]): Item => {
+    const left = Math.min(...parts.map((part) => part.x)) - 60;
+    const top = Math.min(...parts.map((part) => part.y)) - 80;
+    const right = Math.max(...parts.map((part) => part.x + part.width)) + 60;
+    const bottom = Math.max(...parts.map((part) => part.y + part.height)) + 60;
+
+    return {
+        ...makeItem('frame', left, top),
+        id: 'bench',
+        width: right - left,
+        height: bottom - top,
+        fill: '#ffffff',
+        stroke: '#e2e8f0',
+        text: 'Bench',
+    };
+};
+
+/**
+ * A diagram's parts and nets built on a breadboard: on a half one if they
+ * fit, a full one if not, sharing strips as much as leaves room for the
+ * jumpers. Null when even a full board has no room for it.
+ */
+export const onBreadboard = (
+    parts: DiagramPart[],
+    nets: DiagramNet[],
+): Built | null => {
+    for (const board of ['bb_half', 'bb_full']) {
+        for (const room of [1, 2, 3]) {
+            const built = lay(parts, nets, board, room);
+
+            if (built) {
+                return built;
+            }
+        }
+    }
+
+    return null;
+};
+
+/** A circuit written as text (a note's ```circuit), built on a breadboard. */
+export const textOnBreadboard = (
+    source: string,
+): (Built & { error?: undefined }) | { error: string } => {
+    const parsed = parseCircuit(source);
+
+    if (!parsed.ok) {
+        return { error: parsed.error };
+    }
+
+    return (
+        onBreadboard(parsed.circuit.parts, parsed.circuit.nets) ?? {
+            error: 'There is not room for it on a breadboard.',
+        }
+    );
+};
+
+/** The circuit drawn on a board, built on a breadboard. */
+export const drawingOnBreadboard = (items: Item[]): Built | null => {
+    const reading = readCircuit(items);
+
+    return onBreadboard(reading.parts, reading.nets);
+};

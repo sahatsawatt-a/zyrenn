@@ -86,7 +86,9 @@ export const isOperable = (item: Pick<Item, 'symbol'>): boolean => {
 
 /** A part that is on only while it is held down: a push-button. */
 export const isPressable = (item: Pick<Item, 'symbol'>): boolean =>
-    symbolOf(item.symbol)?.logic === 'button';
+    symbolOf(item.symbol)?.logic === 'button' ||
+    // and a push button on a breadboard, held down while the pointer is
+    symbolOf(item.symbol)?.sim === 'button';
 
 /** Whether anything on the board works something out. */
 export const hasLogic = (items: Item[]): boolean =>
