@@ -8,7 +8,9 @@ import { HZ, Uno } from './uno';
 // draws what its output pins drive.
 
 export type ArduinoIO = {
-    readDigital(pin: number): boolean; // D0..D13 = 0..13, A0..A5 = 14..19 as digital
+    // D0..D13 = 0..13, A0..A5 = 14..19 as digital; pulledUp while the chip's
+    // own pull-up is on (INPUT_PULLUP)
+    readDigital(pin: number, pulledUp: boolean): boolean;
     readAnalog(channel: number): number; // A0..A5, volts 0..5
 };
 export type ArduinoPins = {

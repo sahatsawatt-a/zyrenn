@@ -55,7 +55,7 @@ const PHASE_CORRECT = 1;
 const PHASE_FREQUENCY_CORRECT = 4;
 
 export type UnoInputs = {
-    readDigital(pin: number): boolean;
+    readDigital(pin: number, pulledUp: boolean): boolean;
     readAnalog(channel: number): number;
 };
 
@@ -211,6 +211,10 @@ export class Uno {
                             Boolean(value & (1 << bit)),
                             this.cpu.cycles,
                         );
+                        // A pull-up turned on or off is read at once, as on
+                        // the chip: not at the next slice, after a loop()
+                        // has already read the pin it was set on
+                        this.feed(first + bit);
                     }
                 }
             });
@@ -239,19 +243,7 @@ export class Uno {
         this.inputs = inputs;
 
         for (let pin = 0; pin < PINS; pin++) {
-            const [port, bit] = this.at(pin);
-
-            if (this.driven(port, bit)) {
-                this.fed[pin] = null;
-                continue;
-            }
-
-            const level = Boolean(inputs.readDigital(pin));
-
-            if (this.fed[pin] !== level) {
-                this.fed[pin] = level;
-                port.setPin(bit, level);
-            }
+            this.feed(pin);
         }
 
         const { cpu } = this;
@@ -296,6 +288,29 @@ export class Uno {
         }
 
         return { level, output, pwm, duty, pulse };
+    }
+
+    /** An input pin given the level it reads, if it has changed. */
+    private feed(pin: number): void {
+        const [port, bit] = this.at(pin);
+
+        if (!this.inputs || this.driven(port, bit)) {
+            this.fed[pin] = null;
+
+            return;
+        }
+
+        const level = Boolean(
+            this.inputs.readDigital(
+                pin,
+                port.pinState(bit) === PinState.InputPullUp,
+            ),
+        );
+
+        if (this.fed[pin] !== level) {
+            this.fed[pin] = level;
+            port.setPin(bit, level);
+        }
     }
 
     private at(pin: number): [AVRIOPort, number] {

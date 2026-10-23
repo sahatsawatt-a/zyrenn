@@ -4,13 +4,14 @@ import { runSketch } from './index';
 import type { ArduinoIO } from './index';
 import blink from './fixtures/blink.hex?raw';
 import inputs from './fixtures/inputs.hex?raw';
+import pullup from './fixtures/pullup.hex?raw';
 import pwm from './fixtures/pwm.hex?raw';
 import servo from './fixtures/servo.hex?raw';
 import { HZ, Uno } from './uno';
 
 // The fixtures are compiled from the .ino beside each by docker/arduino;
 // compile one again after changing its sketch.
-const PROGRAMS = { blink, inputs, pwm, servo };
+const PROGRAMS = { blink, inputs, pullup, pwm, servo };
 const program = (name: keyof typeof PROGRAMS) => PROGRAMS[name];
 
 const MS = HZ / 1000;
@@ -74,6 +75,21 @@ describe('an Arduino sketch on an emulated Uno', () => {
         runTo(uno, 30, io);
         expect(uno.pins().level[13]).toBe(false);
         expect(uno.pins().level[12]).toBe(true);
+    });
+
+    it('reads a pull-up the moment it is turned on, not a slice later', () => {
+        const uno = new Uno(program('pullup'));
+        // An open button: the pin reads whatever its pull-up gives it
+        const io: ArduinoIO = {
+            readDigital: (_pin, pulledUp) => pulledUp,
+            readAnalog: () => 0,
+        };
+        let said = '';
+        uno.usart.onByteTransmit = (byte) =>
+            (said += String.fromCharCode(byte));
+
+        runTo(uno, 20, io);
+        expect(said).toBe('high\r\n');
     });
 
     it('tells the duty analogWrite gives a pin on each timer', () => {

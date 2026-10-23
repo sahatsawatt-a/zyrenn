@@ -191,7 +191,13 @@ const upload = async (uno: Item | null = editing.value) => {
             props.bench.volts.get(`${name}.${pin}`) ?? 0;
 
         run = runSketch(made.hex, {
-            readDigital: (pin) => volts(PIN_NAMES[pin] ?? '') > 2.5,
+            // Pulled up inside the chip before the breadboard was worked out
+            // so: high at once, as a real pin is, not low until it catches up
+            readDigital: (pin, pulledUp) =>
+                pulledUp &&
+                props.drives.get(`${name}.${PIN_NAMES[pin]}`) !== 'pullup'
+                    ? true
+                    : volts(PIN_NAMES[pin] ?? '') > 2.5,
             readAnalog: (channel) => volts(`A${channel}`),
         });
         runningOn.value = uno.id;
