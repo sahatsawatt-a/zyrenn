@@ -32,6 +32,9 @@ export type PinDrives = Map<string, PinDrive>;
 
 export type BenchState = {
     pins: PinDrives;
+    // The last pulse on each pin a sketch pulses, in ms, by "U1.D9": what a
+    // servo's arm turns to
+    pulses?: Map<string, number>;
     // Push buttons held down just now, by item id
     pressed: Set<string>;
     // How far each potentiometer is turned, 0 to 1, by item id
@@ -59,6 +62,10 @@ export type PartReading = {
     speed?: number;
     // A transistor: whether it lets current through
     state?: 'on' | 'off' | 'part way';
+    // A servo: the angle its arm is told to, by the pulses on its signal
+    angle?: number;
+    // A motor driver: which way it drives its motor, or that it lets it go
+    mode?: 'forward' | 'backward' | 'brake' | 'coasting';
 };
 
 export type Bench = {
@@ -335,6 +342,24 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
         transistors.map((part) => [part.name, 'off']),
     );
     const arduinoPins: Bench['pins'] = [];
+    // Each motor driver's inputs as last read: high or low, ENA with them
+    const drivers = reading.parts.filter(
+        (part) => part.symbol.sim === 'driver',
+    );
+    const driving = new Map(
+        drivers.map((part) => [
+            part.name,
+            { in1: false, in2: false, en: false },
+        ]),
+    );
+    // ENA joined to nothing has its jumper on: always enabled
+    const jumpered = (name: string) =>
+        !reading.nets.some(
+            (net) =>
+                net.pins.some(
+                    (pin) => pin.part === name && pin.pin === 'ENA',
+                ) && net.pins.some((pin) => pin.part !== name),
+        );
 
     const build = () => {
         pieces.length = 0;
@@ -370,6 +395,79 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         [on('1'), on('2')],
                     );
                     break;
+                // Its inputs barely draw from the pins that drive them; each
+                // output is joined to the motor's supply or to ground, as IN1
+                // and IN2 say, or let go while ENA is low
+                case 'driver': {
+                    const ground = on('GND');
+                    const supply = on('12V');
+                    const now = driving.get(name)!;
+
+                    for (const input of ['IN1', 'IN2', 'ENA']) {
+                        add(`${name}_${input}`, 'resistor', '100k', [
+                            on(input),
+                            ground,
+                        ]);
+                    }
+
+                    if (now.en || jumpered(name)) {
+                        add(`${name}_out1`, 'resistor', '1.5', [
+                            on('OUT1'),
+                            now.in1 ? supply : ground,
+                        ]);
+                        add(`${name}_out2`, 'resistor', '1.5', [
+                            on('OUT2'),
+                            now.in2 ? supply : ground,
+                        ]);
+                    }
+
+                    break;
+                }
+                // A servo draws a little from its supply and nothing from its
+                // signal, which only says where its arm goes
+                case 'servo':
+                    add(`${name}_draw`, 'resistor', '500', [
+                        on('VCC'),
+                        on('GND'),
+                    ]);
+                    add(`${name}_sig`, 'resistor', '100k', [
+                        on('SIG'),
+                        on('GND'),
+                    ]);
+                    break;
+                // A motion sensor's OUT: 5 V while it sees motion (a click on
+                // it), else pulled low; it draws a little from its supply
+                case 'pir':
+                    add(`${name}_draw`, 'resistor', '50k', [
+                        on('VCC'),
+                        on('GND'),
+                    ]);
+
+                    if (item.on) {
+                        add(`${name}_out`, 'battery', '5V', [
+                            on('GND'),
+                            on('OUT'),
+                        ]);
+                    } else {
+                        add(`${name}_out`, 'resistor', '10k', [
+                            on('OUT'),
+                            on('GND'),
+                        ]);
+                    }
+
+                    break;
+                // A light sensor: 1 MΩ in the dark down to 1 kΩ in full light
+                case 'ldr': {
+                    const light = state.knobs.get(item.id) ?? 0.5;
+
+                    add(
+                        name,
+                        'resistor',
+                        `${Math.round(10 ** (6 - 3 * light))}`,
+                        [on('1'), on('2')],
+                    );
+                    break;
+                }
                 // Its middle leg to the left one, or slid over, the right
                 case 'switch':
                     add(`${name}_left`, 'switch', item.on ? 'open' : 'closed', [
@@ -512,11 +610,33 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
             nets: nets.filter((net) => net.pins.length),
         });
 
-        if (!solved.ok || !transistors.length) {
+        if (!solved.ok || (!transistors.length && !drivers.length)) {
             break;
         }
 
         let changed = false;
+        const answered = solved;
+
+        // A driver's inputs read as they are now: above half its 5 V is high
+        for (const part of drivers) {
+            const high = (pin: string) =>
+                (answered.nets.get(netOf(part.name, pin)) ?? 0) > 2.5;
+            const now = driving.get(part.name)!;
+            const next = {
+                in1: high('IN1'),
+                in2: high('IN2'),
+                en: high('ENA'),
+            };
+
+            if (
+                next.in1 !== now.in1 ||
+                next.in2 !== now.in2 ||
+                next.en !== now.en
+            ) {
+                driving.set(part.name, next);
+                changed = true;
+            }
+        }
 
         for (const part of transistors) {
             const kind = TRANSISTORS[part.symbol.id] ?? TRANSISTORS.bb_npn;
@@ -639,6 +759,59 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                 });
                 break;
             }
+            case 'servo': {
+                const supply = answer(`${name}_draw`);
+                // The pulse on whichever pin its signal is wired to
+                const signal = reading.nets
+                    .find((net) =>
+                        net.pins.some(
+                            (pin) => pin.part === name && pin.pin === 'SIG',
+                        ),
+                    )
+                    ?.pins.map((pin) =>
+                        state.pulses?.get(`${pin.part}.${pin.pin}`),
+                    )
+                    .find((pulse) => pulse !== undefined);
+                const powered = Math.abs(supply?.voltage ?? 0) > 4;
+
+                parts.set(item.id, {
+                    voltage: supply?.voltage ?? 0,
+                    current: Math.abs(supply?.current ?? 0),
+                    ...(powered && signal !== undefined
+                        ? {
+                              angle: Math.round(
+                                  Math.min(
+                                      180,
+                                      Math.max(
+                                          0,
+                                          ((signal - 0.544) / (2.4 - 0.544)) *
+                                              180,
+                                      ),
+                                  ),
+                              ),
+                          }
+                        : {}),
+                });
+                break;
+            }
+            case 'driver': {
+                const now = driving.get(name)!;
+                const on = now.en || jumpered(name);
+                const out = answer(`${name}_out1`);
+
+                parts.set(item.id, {
+                    voltage: out?.voltage ?? 0,
+                    current: Math.abs(out?.current ?? 0),
+                    mode: !on
+                        ? 'coasting'
+                        : now.in1 === now.in2
+                          ? 'brake'
+                          : now.in1
+                            ? 'forward'
+                            : 'backward',
+                });
+                break;
+            }
             case 'battery': {
                 const current = Math.abs(got?.current ?? 0);
                 parts.set(item.id, { voltage: got?.voltage ?? 0, current });
@@ -758,12 +931,12 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
     for (const row of reading.parts) {
         const symbol = row.symbol;
 
-        // An Uno, a switch's other side and a pot used as a rheostat have
-        // legs that are rightly left alone
+        // An Uno, a driver board, a switch's other side and a pot used as a
+        // rheostat have legs that are rightly left alone
         if (
             !symbol.real ||
             !symbol.sim ||
-            ['arduino', 'switch', 'pot'].includes(symbol.sim)
+            ['arduino', 'driver', 'switch', 'pot'].includes(symbol.sim)
         ) {
             continue;
         }

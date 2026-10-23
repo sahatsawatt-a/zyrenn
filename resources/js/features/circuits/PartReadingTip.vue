@@ -69,6 +69,8 @@ const shown = computed(() => {
         volts(reading.voltage),
         amps(reading.current),
         ...(reading.state ? [reading.state] : []),
+        ...(reading.mode ? [reading.mode] : []),
+        ...(reading.angle !== undefined ? [`${reading.angle}°`] : []),
         ...(reading.speed !== undefined && Math.abs(reading.speed) > 0.02
             ? [`${Math.round((Math.abs(reading.speed) / 2) * 100)}% speed`]
             : []),

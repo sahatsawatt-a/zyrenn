@@ -16,6 +16,12 @@ export type ArduinoPins = {
     level: boolean[];
     output: boolean[]; // 20 pins, DDR set
     pwm: (number | null)[]; // duty 0..1 on 3,5,6,9,10,11 while analogWrite runs, else null
+    // 20 pins, how much of the last 60 ms each was high (over whole periods
+    // when it pulses), however the sketch made it: Servo, software PWM too
+    duty: number[];
+    // 20 pins, ms the last whole high pulse lasted, null when none ended in
+    // those 60 ms (a servo reads it: 0.544 ms is 0°, 2.4 ms 180°)
+    pulse: (number | null)[];
 };
 export type ArduinoRun = {
     stop(): void;

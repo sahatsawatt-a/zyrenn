@@ -649,6 +649,184 @@ const slideSwitch = part({
         ),
 });
 
+/**
+ * An L298N motor driver board: an H-bridge for a motor, worked by an Uno's
+ * pins. IN1 and IN2 say which way, ENA (its jumper on, or a PWM pin) whether
+ * and how fast; the motor's own supply comes in at 12V, beside its ground.
+ * It sits beside a breadboard, wired in, as a motor does.
+ */
+const l298n = part({
+    id: 'bb_l298n',
+    label: 'L298N motor driver',
+    prefix: 'U',
+    aliases: ['l298n', 'motor driver', 'h-bridge'],
+    hint: 'L298N motor driver',
+    width: 200,
+    height: 200,
+    labels: 'top',
+    pins: [
+        pin('OUT1', 0, 60, 'left'),
+        pin('OUT2', 0, 120, 'left'),
+        pin('12V', 40, 200, 'bottom', ['VS', 'VIN']),
+        pin('GND', 60, 200, 'bottom'),
+        pin('5V', 80, 200, 'bottom'),
+        pin('ENA', 120, 200, 'bottom', ['EN', 'ENABLE']),
+        pin('IN1', 140, 200, 'bottom'),
+        pin('IN2', 160, 200, 'bottom'),
+    ],
+    sim: 'driver',
+    art: () =>
+        svg(
+            200,
+            200,
+            [
+                `<rect x="10" y="10" width="180" height="170" rx="6" fill="#b91c1c" stroke="#7f1d1d" stroke-width="2"/>`,
+                // Its heatsink, and the chip under it
+                `<rect x="70" y="18" width="90" height="74" rx="3" fill="#111827"/>`,
+                ...[0, 1, 2, 3, 4, 5].map(
+                    (at) =>
+                        `<rect x="${76 + at * 14}" y="22" width="6" height="66" fill="#374151"/>`,
+                ),
+                `<text x="115" y="112" font-size="12" font-weight="700" fill="#fef2f2" text-anchor="middle">L298N</text>`,
+                // Screw terminals: the motor's on the left, the supply below
+                `<rect x="10" y="42" width="26" height="96" rx="2" fill="#1d4ed8"/>`,
+                ...[60, 120].map(
+                    (y) =>
+                        `<circle cx="22" cy="${y}" r="7" fill="#cbd5e1" stroke="#475569"/><line x1="17" y1="${y}" x2="27" y2="${y}" stroke="#475569" stroke-width="2"/><line x1="0" y1="${y}" x2="10" y2="${y}" stroke="#a1a1aa" stroke-width="3"/>`,
+                ),
+                `<rect x="28" y="150" width="64" height="30" rx="2" fill="#1d4ed8"/>`,
+                ...[40, 60, 80].map(
+                    (x) =>
+                        `<circle cx="${x}" cy="164" r="7" fill="#cbd5e1" stroke="#475569"/><line x1="${x}" y1="180" x2="${x}" y2="200" stroke="#a1a1aa" stroke-width="3"/>`,
+                ),
+                // The header: ENA, with its jumper, then IN1 and IN2
+                `<rect x="108" y="158" width="64" height="22" rx="2" fill="#18181b"/>`,
+                ...[120, 140, 160].map(
+                    (x) =>
+                        `<rect x="${x - 3}" y="164" width="6" height="10" fill="#d4d4d8"/><line x1="${x}" y1="180" x2="${x}" y2="200" stroke="#a1a1aa" stroke-width="3"/>`,
+                ),
+                ...[
+                    ['OUT1', 40, 64],
+                    ['OUT2', 40, 124],
+                    ['12V', 40, 146],
+                    ['GND', 60, 146],
+                    ['5V', 80, 146],
+                    ['ENA', 120, 152],
+                    ['IN1', 140, 152],
+                    ['IN2', 160, 152],
+                ].map(
+                    ([text, x, y]) =>
+                        `<text x="${x}" y="${y}" font-size="8" fill="#fef2f2" text-anchor="${Number(x) < 50 && Number(y) < 140 ? 'start' : 'middle'}">${text}</text>`,
+                ),
+            ].join(''),
+        ),
+});
+
+/**
+ * A hobby servo (an SG90): its arm turned to the angle its signal's pulses
+ * say -- 0.544 ms for 0°, 2.4 ms for 180°, as Arduino's Servo library sends
+ * them -- on its brown, red and orange leads. It sits beside a breadboard.
+ */
+const servo = part({
+    id: 'bb_servo',
+    label: 'Servo',
+    prefix: 'M',
+    aliases: ['sg90', 'servo motor'],
+    hint: 'Servo (SG90)',
+    width: 120,
+    height: 120,
+    labels: 'top',
+    pins: [
+        pin('GND', 40, 120, 'bottom'),
+        pin('VCC', 60, 120, 'bottom', ['5V', '+']),
+        pin('SIG', 80, 120, 'bottom', ['PWM', 'S']),
+    ],
+    sim: 'servo',
+    art: () =>
+        svg(
+            120,
+            120,
+            [
+                ...[
+                    [40, '#78350f'],
+                    [60, '#dc2626'],
+                    [80, '#f97316'],
+                ].map(
+                    ([x, colour]) =>
+                        `<path d="M${x},120 C${x},104 60,100 60,86" stroke="${colour}" stroke-width="4" fill="none"/>`,
+                ),
+                `<rect x="14" y="30" width="92" height="56" rx="4" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="2"/>`,
+                `<rect x="4" y="46" width="112" height="10" rx="2" fill="#1e40af"/>`,
+                `<circle cx="40" cy="44" r="13" fill="#e2e8f0" stroke="#94a3b8"/>`,
+                `<text x="80" y="74" font-size="11" font-weight="700" fill="#dbeafe" text-anchor="middle">SG90</text>`,
+            ].join(''),
+        ),
+});
+
+/**
+ * A PIR motion sensor: its OUT goes high while it sees something move, for
+ * an Uno to read. On the bench a click says there is motion, or not.
+ */
+const pir = part({
+    id: 'bb_pir',
+    label: 'PIR motion sensor',
+    prefix: 'U',
+    aliases: ['pir', 'motion sensor', 'hc-sr501'],
+    hint: 'PIR motion sensor',
+    width: 80,
+    height: 100,
+    labels: 'top',
+    pins: [
+        pin('VCC', 20, 100, 'bottom', ['5V', '+']),
+        pin('OUT', 40, 100, 'bottom', ['SIG']),
+        pin('GND', 60, 100, 'bottom', ['-']),
+    ],
+    sim: 'pir',
+    art: () =>
+        svg(
+            80,
+            100,
+            [
+                ...[20, 40, 60].map(
+                    (x) =>
+                        `<line x1="${x}" y1="78" x2="${x}" y2="100" stroke="#a1a1aa" stroke-width="3"/>`,
+                ),
+                `<rect x="4" y="30" width="72" height="50" rx="3" fill="#166534" stroke="#14532d" stroke-width="1.5"/>`,
+                `<path d="M14,36 A26,26 0 0 1 66,36 L66,44 L14,44 Z" fill="#f8fafc" stroke="#cbd5e1"/>`,
+                `<path d="M18,30 A22,22 0 0 1 62,30" fill="none" stroke="#e2e8f0" stroke-width="2"/>`,
+                `<text x="40" y="66" font-size="9" fill="#dcfce7" text-anchor="middle">PIR</text>`,
+            ].join(''),
+        ),
+});
+
+/**
+ * A light sensor (an LDR, a photoresistor): its resistance falls as light
+ * falls on it, about 1 MΩ in the dark to 1 kΩ in sunlight. On the bench its
+ * light is a slider, as a pot's knob is.
+ */
+const ldr = part({
+    id: 'bb_ldr',
+    label: 'Light sensor (LDR)',
+    prefix: 'R',
+    aliases: ['ldr', 'photoresistor', 'light dependent resistor'],
+    hint: 'Light sensor (LDR)',
+    width: 40,
+    height: 40,
+    labels: 'top',
+    pins: [pin('1', 0, 20, 'left'), pin('2', 40, 20, 'right')],
+    sim: 'ldr',
+    art: () =>
+        svg(
+            40,
+            40,
+            [
+                `<line x1="0" y1="20" x2="40" y2="20" stroke="#9ca3af" stroke-width="3"/>`,
+                `<circle cx="20" cy="20" r="13" fill="#f5e6c8" stroke="#b45309" stroke-width="1.5"/>`,
+                `<path d="M11,15 L15,15 L15,20 L25,20 L25,25 L29,25" fill="none" stroke="#b91c1c" stroke-width="2"/>`,
+            ].join(''),
+        ),
+});
+
 /** A potentiometer: its knob, and its three legs, the wiper in the middle. */
 const potentiometer = part({
     id: 'bb_pot',
@@ -790,6 +968,10 @@ export const BREADBOARD_PARTS: SymbolDef[] = [
     button,
     slideSwitch,
     potentiometer,
+    l298n,
+    servo,
+    pir,
+    ldr,
     npn,
     tip120,
     diode,

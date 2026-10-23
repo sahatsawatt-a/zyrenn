@@ -62,6 +62,31 @@ watch(
     { immediate: true },
 );
 
+// A servo's arm: swung to its angle at a servo's own pace, about a sixth
+// of a turn in a tenth of a second, rather than jumping there
+const arm = ref(props.reading?.angle ?? 90);
+const swinging = useRafFn(
+    ({ delta }) => {
+        const goal = props.reading?.angle;
+
+        if (goal === undefined || Math.abs(goal - arm.value) < 0.5) {
+            swinging.pause();
+
+            return;
+        }
+
+        const step = Math.min(Math.abs(goal - arm.value), delta * 0.6);
+
+        arm.value += Math.sign(goal - arm.value) * step;
+    },
+    { immediate: false },
+);
+watch(
+    () => props.reading?.angle,
+    (goal) => goal !== undefined && swinging.resume(),
+    { immediate: true },
+);
+
 const ledGlow = computed(() =>
     symbolOf(props.item.symbol)?.sim === 'led' ? (props.reading?.glow ?? 0) : 0,
 );
@@ -229,6 +254,36 @@ const drawWords =
             }"
         />
     </template>
+    <!-- A servo, run: its arm where its pulses tell it, 0° left, 180° right -->
+    <Line
+        v-if="symbolOf(item.symbol)?.sim === 'servo'"
+        :config="{
+            x: (40 * item.width) / 120,
+            y: (44 * item.height) / 120,
+            points: [0, 0, (34 * item.width) / 120, 0],
+            rotation: 180 + arm,
+            stroke: '#f8fafc',
+            strokeWidth: (9 * item.width) / 120,
+            lineCap: 'round',
+            shadowColor: '#0f172a',
+            shadowBlur: 2,
+            shadowOpacity: 0.4,
+            listening: false,
+        }"
+    />
+    <!-- A motion sensor that sees something: its red light on -->
+    <Circle
+        v-if="symbolOf(item.symbol)?.sim === 'pir' && item.on"
+        :config="{
+            x: (66 * item.width) / 80,
+            y: (72 * item.height) / 100,
+            radius: (5 * item.width) / 80,
+            fill: '#ef4444',
+            shadowColor: '#ef4444',
+            shadowBlur: 10,
+            listening: false,
+        }"
+    />
     <!-- A slide switch: its knob, left or slid over to the right -->
     <Rect
         v-if="symbolOf(item.symbol)?.sim === 'switch'"

@@ -76,6 +76,26 @@ const breadboardPart = (part: DiagramPart): As | null => {
             return { symbol: 'bb_switch', pins: { '1': 'c', '2': '2' } };
         case 'motor':
             return { symbol: 'bb_motor', pins: same('1', '2') };
+        case 'servo':
+            return { symbol: 'bb_servo', pins: same('GND', 'VCC', 'SIG') };
+        case 'pir':
+            return { symbol: 'bb_pir', pins: same('VCC', 'OUT', 'GND') };
+        case 'ldr':
+            return { symbol: 'bb_ldr', pins: same('1', '2') };
+        case 'l298n':
+            return {
+                symbol: 'bb_l298n',
+                pins: same(
+                    'IN1',
+                    'IN2',
+                    'ENA',
+                    '12V',
+                    'GND',
+                    '5V',
+                    'OUT1',
+                    'OUT2',
+                ),
+            };
         case 'npn':
             return {
                 symbol: /tip\s*12/i.test(part.value) ? 'bb_tip120' : 'bb_npn',
@@ -196,11 +216,14 @@ const lay = (
 
     // ------------------------------------------------- The board and the rest
     // What sits beside a breadboard rather than in it, wired in: the Uno to
-    // its left, a battery to its right, a motor above it
+    // its left, a battery to its right, a motor above it, a driver below
     const offBoard = [...placed.values()].filter(
         ({ as }) =>
             as.symbol === 'bb_uno' ||
             as.symbol === 'bb_motor' ||
+            as.symbol === 'bb_servo' ||
+            as.symbol === 'bb_pir' ||
+            as.symbol === 'bb_l298n' ||
             as.symbol.startsWith('bb_battery'),
     );
     const onBoard = [...placed.values()].filter(
@@ -439,25 +462,57 @@ const lay = (
     // ------------------------------------ The Uno, batteries and motors
     let batteries = 0;
     let motors = 0;
+    let drivers = 0;
 
-    for (const each of offBoard) {
+    // Drivers first: a motor they drive is put beside its driver
+    const driverOf = (motor: Placed) =>
+        offBoard.find(
+            (other) =>
+                other.as.symbol === 'bb_l298n' &&
+                nets.some(
+                    (net) =>
+                        net.pins.some((pin) => pin.part === motor.part.name) &&
+                        net.pins.some(
+                            (pin) =>
+                                pin.part === other.part.name &&
+                                pin.pin.startsWith('OUT'),
+                        ),
+                ),
+        );
+
+    for (const each of [...offBoard].sort(
+        (a, b) =>
+            Number(b.as.symbol === 'bb_l298n') -
+            Number(a.as.symbol === 'bb_l298n'),
+    )) {
         const symbol = symbolOf(each.as.symbol)!;
+        const driver =
+            each.as.symbol === 'bb_motor' ? driverOf(each) : undefined;
         const { x, y } =
             each.as.symbol === 'bb_uno'
                 ? { x: 0, y: 0 }
-                : each.as.symbol === 'bb_motor'
-                  ? {
-                        x: breadboard.x + 200 + motors++ * 200,
-                        y: breadboard.y - symbol.height - 100,
-                    }
-                  : {
-                        x:
-                            breadboard.x +
-                            breadboard.width +
-                            100 +
-                            batteries++ * 200,
-                        y: 20,
-                    };
+                : driver
+                  ? { x: driver.item.x - symbol.width - 100, y: driver.item.y }
+                  : each.as.symbol === 'bb_l298n'
+                    ? {
+                          x: breadboard.x + 120 + drivers++ * 260,
+                          y: breadboard.y + breadboard.height + 100,
+                      }
+                    : ['bb_motor', 'bb_servo', 'bb_pir'].includes(
+                            each.as.symbol,
+                        )
+                      ? {
+                            x: breadboard.x + 200 + motors++ * 200,
+                            y: breadboard.y - symbol.height - 100,
+                        }
+                      : {
+                            x:
+                                breadboard.x +
+                                breadboard.width +
+                                100 +
+                                batteries++ * 200,
+                            y: 20,
+                        };
 
         each.item = {
             ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
@@ -629,17 +684,6 @@ const lay = (
             bridge ||= low;
         }
 
-        if (bridge) {
-            const top = railHole(rail!, columns);
-            const bottom = railHole(lower!, columns);
-
-            if (!top || !bottom) {
-                return null;
-            }
-
-            jumper(at, { item: 'bb', pin: top }, { item: 'bb', pin: bottom });
-        }
-
         // Off a rail, the strips one to the next
         for (let i = 1; i < (rail ? 0 : inStrips.length); i++) {
             const a = take(inStrips[i - 1]);
@@ -663,11 +707,18 @@ const lay = (
                     Math.abs(Number(a.slice(1)) - near) -
                     Math.abs(Number(b.slice(1)) - near),
             )[0];
+            // What sits below the board takes the bottom rail
+            const low =
+                !!lower &&
+                (pinsOf(each.item).find((leg) => leg.name === pin)?.y ?? 0) >
+                    breadboard.y + breadboard.height;
             const to = rail
-                ? railHole(rail, near)
+                ? railHole(low ? lower! : rail, near)
                 : closest
                   ? take(closest)
                   : null;
+
+            bridge ||= low && !!to;
 
             if (to) {
                 jumper(
@@ -686,6 +737,18 @@ const lay = (
                     { item: each.item.id, pin },
                 );
             }
+        }
+
+        // The bottom rail joined to the top one, at the end, once used
+        if (bridge) {
+            const top = railHole(rail!, columns);
+            const bottom = railHole(lower!, columns);
+
+            if (!top || !bottom) {
+                return null;
+            }
+
+            jumper(at, { item: 'bb', pin: top }, { item: 'bb', pin: bottom });
         }
 
         colour += kinds[at] === 'wire' ? 1 : 0;

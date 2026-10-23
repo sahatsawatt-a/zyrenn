@@ -25,6 +25,10 @@ import { loadHex } from './hex';
 
 export const HZ = 16_000_000;
 export const PINS = 20;
+// How far back a pin's duty and its last pulse are told from: three of a
+// servo's 20 ms frames
+export const WINDOW_MS = 60;
+const WINDOW = (HZ / 1000) * WINDOW_MS;
 // The pins analogWrite drives, and which timer's which output does it
 const PWM: Record<number, [timer: 0 | 1 | 2, output: 'A' | 'B']> = {
     3: [2, 'B'],
@@ -59,7 +63,108 @@ export type UnoPins = {
     level: boolean[];
     output: boolean[];
     pwm: (number | null)[];
+    duty: number[];
+    pulse: (number | null)[];
 };
+
+// When a pin went high and low again, oldest first; those over before the
+// window are dropped from the front, a few at a time
+class Highs {
+    rises: number[] = [];
+    falls: number[] = [];
+    head = 0;
+    // When it went high and is still, or null when it is low
+    rose: number | null = null;
+
+    edge(high: boolean, at: number): void {
+        if (high) {
+            this.rose ??= at;
+
+            return;
+        }
+
+        if (this.rose === null) {
+            return;
+        }
+
+        this.rises.push(this.rose);
+        this.falls.push(at);
+        this.rose = null;
+        this.drop(at);
+    }
+
+    drop(now: number): void {
+        const { falls } = this;
+
+        while (this.head < falls.length && falls[this.head] < now - WINDOW) {
+            this.head++;
+        }
+
+        if (this.head > 512 && this.head * 2 > falls.length) {
+            this.rises.splice(0, this.head);
+            this.falls.splice(0, this.head);
+            this.head = 0;
+        }
+    }
+
+    /**
+     * How much of the time it is high. Over whole periods when it went high
+     * twice or more in the window, so a steady signal reads steady; else over
+     * the window, or over the time since the start when that is shorter.
+     */
+    duty(now: number): number {
+        this.drop(now);
+        const { rises, falls, head } = this;
+        const from = Math.max(0, now - WINDOW);
+        const last = this.rose ?? rises.at(-1);
+        let first = null;
+
+        for (let n = head; n < rises.length; n++) {
+            if (rises[n] >= from) {
+                first = n;
+                break;
+            }
+        }
+
+        if (first !== null && last !== undefined && last > rises[first]) {
+            let high = 0;
+            let periods = 0;
+
+            for (let n = first; n < rises.length && rises[n] < last; n++) {
+                high += falls[n] - rises[n];
+                periods++;
+            }
+
+            const span = last - rises[first];
+
+            // Unless it stopped: then it is the window that tells
+            if (now - last <= (2 * span) / periods) {
+                return high / span;
+            }
+        }
+
+        if (now <= from) {
+            return this.rose !== null ? 1 : 0;
+        }
+
+        let high = this.rose !== null ? now - Math.max(this.rose, from) : 0;
+
+        for (let n = head; n < rises.length; n++) {
+            high += falls[n] - Math.max(rises[n], from);
+        }
+
+        return high / (now - from);
+    }
+
+    /** The last whole time it was high, in its clock's cycles, when that ended in the window. */
+    pulse(now: number): number | null {
+        this.drop(now);
+
+        return this.head < this.falls.length
+            ? this.falls.at(-1)! - this.rises.at(-1)!
+            : null;
+    }
+}
 
 export class Uno {
     readonly cpu: CPU;
@@ -71,6 +176,7 @@ export class Uno {
     written = true;
 
     private inputs: UnoInputs | null = null;
+    private highs = Array.from({ length: PINS }, () => new Highs());
     // What each input pin was last given, so it is set only on a change
     private fed: (boolean | null)[] = Array(PINS).fill(null);
 
@@ -90,9 +196,25 @@ export class Uno {
         this.usart = new AVRUSART(this.cpu, usart0Config, HZ);
         this.adc = new AVRADC(this.cpu, adcConfig);
 
-        for (const port of this.ports) {
-            port.addListener(() => (this.written = true));
-        }
+        // Each pin's edges by the cycle they came on, timers' outputs and
+        // pull-ups among them, so pulses made in software are measured too
+        this.ports.forEach((port, p) => {
+            const first = [0, 8, 14][p];
+
+            port.addListener((value, was) => {
+                this.written = true;
+                const flipped = value ^ was;
+
+                for (let bit = 0; flipped >> bit && first + bit < PINS; bit++) {
+                    if (flipped & (1 << bit)) {
+                        this.highs[first + bit].edge(
+                            Boolean(value & (1 << bit)),
+                            this.cpu.cycles,
+                        );
+                    }
+                }
+            });
+        });
 
         // A conversion asks for its channel's volts when it starts, not before
         const convert = this.adc.onADCRead;
@@ -141,11 +263,19 @@ export class Uno {
         }
     }
 
-    /** Each pin as the chip drives it, which are outputs, and the duty of those analogWrite runs. */
+    /**
+     * Each pin as the chip drives it, which are outputs, the duty of those
+     * analogWrite runs, and how much of the last 60 ms each was high and for
+     * how long (ms) it last was -- however the sketch made it, a Servo's
+     * pulses among them.
+     */
     pins(): UnoPins {
         const level: boolean[] = [];
         const output: boolean[] = [];
         const pwm: (number | null)[] = [];
+        const duty: number[] = [];
+        const pulse: (number | null)[] = [];
+        const now = this.cpu.cycles;
 
         for (let pin = 0; pin < PINS; pin++) {
             const [port, bit] = this.at(pin);
@@ -158,9 +288,14 @@ export class Uno {
             );
             output.push(out);
             pwm.push(out && pin in PWM ? this.duty(...PWM[pin]) : null);
+
+            const highs = this.highs[pin];
+            const cycles = highs.pulse(now);
+            duty.push(highs.duty(now));
+            pulse.push(cycles === null ? null : cycles / (HZ / 1000));
         }
 
-        return { level, output, pwm };
+        return { level, output, pwm, duty, pulse };
     }
 
     private at(pin: number): [AVRIOPort, number] {

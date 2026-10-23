@@ -43,7 +43,8 @@ const props = defineProps<{
 
 const emit = defineEmits<{
     drive: [key: string, drive: PinDrive];
-    drives: [drives: PinDrives];
+    // ...and the last pulse on each pin that pulses, in ms: a servo's angle
+    drives: [drives: PinDrives, pulses: Map<string, number>];
     knob: [id: string, to: number];
     // A sketch kept on its Uno
     sketch: [id: string, text: string];
@@ -55,8 +56,14 @@ const open = ref(!phone.value);
 const unos = computed(() =>
     props.items.filter((item) => symbolOf(item.symbol)?.sim === 'arduino'),
 );
+// Knobs turned, and light sensors' light, each a slider
 const pots = computed(() =>
-    props.items.filter((item) => symbolOf(item.symbol)?.sim === 'pot'),
+    props.items.filter((item) =>
+        ['pot', 'ldr'].includes(symbolOf(item.symbol)?.sim ?? ''),
+    ),
+);
+const sensors = computed(() =>
+    props.items.some((item) => symbolOf(item.symbol)?.sim === 'pir'),
 );
 const buttons = computed(() =>
     props.items.some((item) => symbolOf(item.symbol)?.sim === 'button'),
@@ -126,7 +133,7 @@ const stop = () => {
     run = null;
     runningOn.value = null;
     // Back to what was set by hand: nothing driven
-    emit('drives', new Map());
+    emit('drives', new Map(), new Map());
 };
 
 const PIN_NAMES = Array.from({ length: 20 }, (_, at) =>
@@ -206,13 +213,18 @@ const upload = async (uno: Item | null = editing.value) => {
             }
 
             const drives: PinDrives = new Map();
+            const pulses = new Map<string, number>();
 
             PIN_NAMES.forEach((pin, at) => {
+                // An output as it is on average: its timer's PWM, or how long
+                // it was high of late -- a pin switched in software too
+                const pwm = pins.pwm[at] ?? pins.duty?.[at] ?? null;
+
                 drives.set(
                     `${name}.${pin}`,
                     pins.output[at]
-                        ? pins.pwm[at] !== null && pins.pwm[at] !== undefined
-                            ? 5 * pins.pwm[at]!
+                        ? pwm !== null
+                            ? Math.round(5 * pwm * 100) / 100
                             : pins.level[at]
                               ? 5
                               : 0
@@ -220,13 +232,19 @@ const upload = async (uno: Item | null = editing.value) => {
                           ? 'pullup'
                           : null,
                 );
+
+                const pulse = pins.pulse?.[at];
+
+                if (pins.output[at] && pulse !== null && pulse !== undefined) {
+                    pulses.set(`${name}.${pin}`, Math.round(pulse * 100) / 100);
+                }
             });
 
-            const now = JSON.stringify([...drives]);
+            const now = JSON.stringify([[...drives], [...pulses]]);
 
             if (now !== last) {
                 last = now;
-                emit('drives', drives);
+                emit('drives', drives, pulses);
             }
         };
 
@@ -428,7 +446,11 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                     :model-value="
                         Math.round(100 * (turned.get(knob.id) ?? 0.5))
                     "
-                    :label="`${wordsOf(knob).name} turned`"
+                    :label="
+                        symbolOf(knob.symbol)?.sim === 'ldr'
+                            ? `Light on ${wordsOf(knob).name}`
+                            : `${wordsOf(knob).name} turned`
+                    "
                     unit="%"
                     :data-test="`breadboard-knob-${wordsOf(knob).name}`"
                     @update:model-value="emit('knob', knob.id, $event / 100)"
@@ -437,6 +459,9 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
 
             <p v-if="buttons" class="text-muted-foreground text-xs">
                 Hold a push button down on the board to press it.
+            </p>
+            <p v-if="sensors" class="text-muted-foreground text-xs">
+                Click a motion sensor on the board to make it see something.
             </p>
         </div>
 

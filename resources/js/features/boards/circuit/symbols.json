@@ -2055,6 +2055,24 @@
             "right": ["COM", "NO", "NC"]
         },
         {
+            "id": "ldr",
+            "label": "Light sensor (LDR)",
+            "prefix": "R",
+            "aliases": ["photoresistor", "light sensor", "light dependent resistor"],
+            "hint": "LDR",
+            "left": ["1"],
+            "right": ["2"]
+        },
+        {
+            "id": "l298n",
+            "label": "L298N motor driver",
+            "prefix": "U",
+            "aliases": ["l298", "motor driver", "h-bridge", "hbridge"],
+            "hint": "L298N",
+            "left": ["IN1", "IN2", "ENA", "12V", "GND", "5V"],
+            "right": ["OUT1", "OUT2"]
+        },
+        {
             "id": "servo",
             "label": "Servo",
             "prefix": "M",

@@ -5,11 +5,12 @@ import type { ArduinoIO } from './index';
 import blink from './fixtures/blink.hex?raw';
 import inputs from './fixtures/inputs.hex?raw';
 import pwm from './fixtures/pwm.hex?raw';
+import servo from './fixtures/servo.hex?raw';
 import { HZ, Uno } from './uno';
 
 // The fixtures are compiled from the .ino beside each by docker/arduino;
 // compile one again after changing its sketch.
-const PROGRAMS = { blink, inputs, pwm };
+const PROGRAMS = { blink, inputs, pwm, servo };
 const program = (name: keyof typeof PROGRAMS) => PROGRAMS[name];
 
 const MS = HZ / 1000;
@@ -89,6 +90,45 @@ describe('an Arduino sketch on an emulated Uno', () => {
         // Pins analogWrite doesn't run, and those it can't
         expect(pwm[10]).toBeNull();
         expect(pwm[13]).toBeNull();
+    });
+
+    it('measures how much a pin is high the way a timer drives it', () => {
+        const uno = new Uno(program('pwm'));
+        runTo(uno, 100);
+        const { pwm, duty, pulse } = uno.pins();
+
+        // avr8js ends a fast PWM pulse a timer tick before the chip does (200
+        // of 256 for 201), so pin 6 agrees to within that
+        for (const pin of [9, 6, 3]) {
+            expect(Math.abs(duty[pin] - pwm[pin]!)).toBeLessThanOrEqual(
+                1 / 256,
+            );
+        }
+
+        // Timer 0 at 16 MHz / 64 / 256: a period of 1.024 ms
+        expect(pulse[6]).toBeCloseTo((200 / 256) * 1.024, 3);
+        expect(duty[10]).toBe(0);
+        expect(pulse[10]).toBeNull();
+    });
+
+    it('measures the pulses a Servo makes in software', () => {
+        const uno = new Uno(program('servo'));
+        runTo(uno, 300);
+        let pins = uno.pins();
+
+        // write(90): 544 + 90/180 of (2400 - 544) µs, every 20 ms
+        expect(pins.pwm[9]).toBeNull();
+        expect(pins.pulse[9]).toBeCloseTo(1.472, 2);
+        expect(pins.duty[9]).toBeCloseTo(1.472 / 20, 2);
+        // A pin left low and one left high
+        expect([pins.duty[5], pins.pulse[5]]).toEqual([0, null]);
+        expect([pins.duty[13], pins.pulse[13]]).toEqual([1, null]);
+
+        runTo(uno, 700);
+        pins = uno.pins();
+        // write(0)
+        expect(pins.pulse[9]).toBeCloseTo(0.544, 2);
+        expect(pins.duty[9]).toBeCloseTo(0.544 / 20, 2);
     });
 
     it('refuses a program that is not one', () => {

@@ -188,11 +188,13 @@ export function useBoardCircuit({
     // the buttons held down are this page's, not kept with the board
     const benched = computed(() => hasBench(board.items.value));
     const pinDrives = ref<PinDrives>(new Map());
+    const pinPulses = ref(new Map<string, number>());
     const knobs = ref(new Map<string, number>());
     const bench = computed(() =>
         benched.value
             ? runBench(board.items.value, {
                   pins: pinDrives.value,
+                  pulses: pinPulses.value,
                   pressed: new Set(
                       [...held.value.keys()].filter(
                           (id) =>
@@ -210,9 +212,13 @@ export function useBoardCircuit({
         pinDrives.value = new Map(pinDrives.value).set(key, drive);
     };
 
-    /** Every pin as a sketch drives them, all at once. */
-    const drivePins = (drives: PinDrives) => {
+    /** Every pin as a sketch drives them, all at once, and how each pulses. */
+    const drivePins = (
+        drives: PinDrives,
+        pulses = new Map<string, number>(),
+    ) => {
         pinDrives.value = drives;
+        pinPulses.value = pulses;
     };
 
     const turnKnob = (id: string, to: number) => {

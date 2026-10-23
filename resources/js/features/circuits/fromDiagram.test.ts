@@ -280,3 +280,134 @@ D1: led red
         expect(alone.unpowered).toEqual(['5V']);
     });
 });
+
+describe('a motor driver', () => {
+    const DRIVEN = `U1: arduino uno
+U2: l298n
+M1: motor
+B1: battery 6V
+U1.D5 -- U2.IN1
+U1.D6 -- U2.IN2
+U1.D9 -- U2.ENA
+U2.OUT1 -- M1.1
+U2.OUT2 -- M1.2
+B1.+ -- U2.12V
+B1.- -- gnd
+U2.GND -- gnd
+U1.GND -- gnd`;
+
+    it('turns its motor either way as IN1 and IN2 say, as fast as ENA lets it', () => {
+        const { items, left } = built(DRIVEN);
+        const run = (pins: [string, number][]) => {
+            const bench = runBench(items, {
+                pins: new Map(pins),
+                pressed: new Set(),
+                knobs: new Map(),
+            });
+
+            return {
+                speed: bench.parts.get('m1')?.speed ?? 0,
+                mode: bench.parts.get('u2')?.mode,
+                warnings: bench.warnings,
+            };
+        };
+        const forward = run([
+            ['U1.D5', 5],
+            ['U1.D6', 0],
+            ['U1.D9', 5],
+        ]);
+        const backward = run([
+            ['U1.D5', 0],
+            ['U1.D6', 5],
+            ['U1.D9', 5],
+        ]);
+        const stopped = run([
+            ['U1.D5', 5],
+            ['U1.D6', 0],
+            ['U1.D9', 0],
+        ]);
+        const half = run([
+            ['U1.D5', 5],
+            ['U1.D6', 0],
+            ['U1.D9', 2.5],
+        ]);
+
+        expect(left).toEqual([]);
+        expect(forward).toMatchObject({ mode: 'forward', warnings: [] });
+        expect(forward.speed).toBeGreaterThan(1);
+        expect(backward.mode).toBe('backward');
+        expect(backward.speed).toBeCloseTo(-forward.speed, 2);
+        expect(stopped.mode).toBe('coasting');
+        expect(Math.abs(stopped.speed)).toBeLessThan(0.01);
+        expect(half.speed).toBeCloseTo(forward.speed / 2, 1);
+    });
+
+    it("comes back as the diagram's driver", () => {
+        const back = diagramText(built(DRIVEN).items);
+
+        expect(back).toMatch(/U2: l298n/);
+        expect(parseCircuit(back).ok).toBe(true);
+    });
+});
+
+describe('sensors and a servo on the bench', () => {
+    const run = (
+        items: Item[],
+        extra: {
+            pulses?: Map<string, number>;
+            knobs?: Map<string, number>;
+        } = {},
+    ) =>
+        runBench(items, {
+            pins: new Map(),
+            pressed: new Set(),
+            knobs: extra.knobs ?? new Map(),
+            pulses: extra.pulses,
+        });
+
+    it("turns a servo's arm to the angle its pulses say", () => {
+        const { items } = built(`U1: arduino uno
+M1: servo
+U1.D9 -- M1.SIG
+U1.5V -- M1.VCC
+U1.GND -- M1.GND`);
+        const angle = (pulse: number) =>
+            run(items, { pulses: new Map([['U1.D9', pulse]]) }).parts.get('m1')
+                ?.angle;
+
+        expect(angle(1.47)).toBeCloseTo(90, -1);
+        expect(angle(0.544)).toBe(0);
+    });
+
+    it("gives a motion sensor's OUT high to the pin it is wired to, while it sees motion", () => {
+        const { items } = built(`U1: arduino uno
+S1: pir
+U1.5V -- S1.VCC
+S1.OUT -- U1.D2
+U1.GND -- S1.GND`);
+        const reads = (on: boolean) =>
+            run(
+                items.map((item) =>
+                    item.id === 's1' ? { ...item, on } : item,
+                ),
+            ).volts.get('U1.D2') ?? 0;
+
+        expect(reads(false)).toBeLessThan(0.5);
+        expect(reads(true)).toBeGreaterThan(4.5);
+    });
+
+    it('reads more on A0 the more light falls on a light sensor', () => {
+        const { items } = built(`U1: arduino uno
+R1: ldr
+R2: 10k
+U1.5V -- R1 -- U1.A0 -- R2 -- gnd
+U1.GND -- gnd`);
+        const a0 = (light: number) =>
+            run(items, { knobs: new Map([['r1', light]]) }).volts.get(
+                'U1.A0',
+            ) ?? 0;
+
+        expect(a0(0)).toBeLessThan(0.2);
+        expect(a0(1)).toBeGreaterThan(4);
+    });
+});

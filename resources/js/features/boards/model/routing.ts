@@ -624,15 +624,24 @@ const routeRound = (
             ...hosts,
         ];
 
-        return plain.slice(1).some((point, index) =>
-            checked.some((box) =>
-                // The first and last runs leave and reach their shapes
-                index === 0 || index === plain.length - 2
-                    ? !hosts.includes(box) &&
-                      runThrough(plain[index], point, box)
-                    : runThrough(plain[index], point, box),
-            ),
-        );
+        // The first and last runs leave and reach their shapes: from inside
+        // one (a breadboard's hole) a run may cross it; from a pin on its
+        // edge, back across it is through it
+        const leaves = (box: Box, index: number) =>
+            hosts.includes(box) &&
+            ((index === 0 && holds(box, plain[0])) ||
+                (index === plain.length - 2 &&
+                    holds(box, plain[plain.length - 1])));
+
+        return plain
+            .slice(1)
+            .some((point, index) =>
+                checked.some(
+                    (box) =>
+                        !leaves(box, index) &&
+                        runThrough(plain[index], point, box),
+                ),
+            );
     };
 
     if (!plainBlocked()) {
@@ -671,8 +680,10 @@ const routeRound = (
     const boxes = [
         ...found.map((obstacle) => grown(obstacle.box, obstacle.margin)),
         // Its own shapes too, so it goes round them rather than back through
+        // -- kept nearer than its stub reaches, or a jumper's short stub
+        // would start inside the margin and the shape be no obstacle at all
         ...hosts
-            .map((host) => grown(host, MARGIN))
+            .map((host) => grown(host, Math.min(MARGIN, stub - 2)))
             .filter((box) => !holds(box, out) && !holds(box, back)),
     ];
     const key = JSON.stringify([out, back, fromSide, toSide, boxes, bounds]);
