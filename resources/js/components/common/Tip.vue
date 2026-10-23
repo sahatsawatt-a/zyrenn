@@ -96,9 +96,12 @@ onBeforeUnmount(() => clearTimeout(timer));
                 <slot />
             </TooltipTrigger>
             <!-- Above the media viewer and anything else laid over the page -->
-            <TooltipContent :side="side" :to="to" class="z-[150] text-xs">{{
-                text
-            }}</TooltipContent>
+            <TooltipContent
+                :side="side"
+                :to="to"
+                class="z-[150] max-w-xs text-xs"
+                >{{ text }}</TooltipContent
+            >
         </Tooltip>
     </TooltipProvider>
 </template>

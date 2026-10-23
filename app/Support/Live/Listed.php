@@ -7,6 +7,8 @@ use App\Models\Board\Board;
 use App\Models\Board\BoardFolder;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Concerns\BelongsToOwner;
+use App\Models\Design\Design;
+use App\Models\Design\DesignFolder;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Map\Place;
@@ -49,6 +51,8 @@ final class Listed
         TableFolder::class => 'tables',
         Trip::class => 'trips',
         TripFolder::class => 'trips',
+        Design::class => 'designs',
+        DesignFolder::class => 'designs',
         Workflow::class => 'workflows',
         WorkflowFolder::class => 'workflows',
         DriveFile::class => 'drive',

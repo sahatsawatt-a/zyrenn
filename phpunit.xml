@@ -23,6 +23,14 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="COLLAB_URL" value=""/>
+        <!-- The picture model is off unless a test fakes it (TestCase::fakeDino) -->
+        <env name="DINO_URL" value=""/>
+        <env name="WHISPER_URL" value=""/>
+        <env name="OCR_URL" value=""/>
+        <env name="LAYOUT_URL" value=""/>
+        <!-- Not the machine's imported test run (storage/app/lab/documents): a test that wants one sets its own -->
+        <env name="LAYOUT_EXAMPLES" value="storage/framework/testing/no-lab-documents"/>
+        <env name="TTS_URL" value=""/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>

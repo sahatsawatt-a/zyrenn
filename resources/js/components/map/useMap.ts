@@ -5,6 +5,7 @@ import {
     NavigationControl,
     ScaleControl,
 } from 'maplibre-gl';
+import type { PaddingOptions } from 'maplibre-gl';
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { BasemapId } from './maplibre';
@@ -117,8 +118,15 @@ export function useMap(
         return at ? { lat: at.lat, lng: at.lng } : { lat: 13.75, lng: 100.52 };
     };
 
-    /** Brings points into view, leaving room for the panel on the left. */
-    const frame = (points: { lat: number; lng: number }[], maxZoom = 15) => {
+    /**
+     * Brings points into view, leaving room for the panel on the left -- or,
+     * for a map with no panel beside it, the `padding` given.
+     */
+    const frame = (
+        points: { lat: number; lng: number }[],
+        maxZoom = 15,
+        padding?: PaddingOptions,
+    ) => {
         if (!map.value || !points.length) {
             return;
         }
@@ -132,9 +140,11 @@ export function useMap(
                 [Math.max(...lngs), Math.max(...lats)],
             ],
             {
-                padding: wide
-                    ? { top: 60, bottom: 60, right: 60, left: 440 }
-                    : { top: 60, bottom: 320, right: 40, left: 40 },
+                padding:
+                    padding ??
+                    (wide
+                        ? { top: 60, bottom: 60, right: 60, left: 440 }
+                        : { top: 60, bottom: 320, right: 40, left: 40 }),
                 maxZoom,
                 duration: 800,
             },

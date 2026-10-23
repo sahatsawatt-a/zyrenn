@@ -260,23 +260,6 @@ const onMove = (event: PointerEvent) => {
 };
 </script>
 
-<style>
-/* The colours of what a graph draws, first to fourth: one set for a light
-   page and one for a dark, wherever the drawing is shown */
-:root {
-    --plot-1: #2a78d6;
-    --plot-2: #eb6834;
-    --plot-3: #1baf7a;
-    --plot-4: #eda100;
-}
-.dark {
-    --plot-1: #3987e5;
-    --plot-2: #d95926;
-    --plot-3: #199e70;
-    --plot-4: #c98500;
-}
-</style>
-
 <style scoped>
 .plot-controls {
     display: flex;

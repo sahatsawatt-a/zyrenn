@@ -2,12 +2,18 @@
 
 use App\Events\AppUpdated;
 use App\Jobs\ReadKnowledge;
+use App\Models\Design\Design;
 use App\Models\Drive\DriveFile;
 use App\Models\Knowledge\KnowledgeBase;
 use App\Models\User;
 use App\Support\Browser\SuiteRun;
+use App\Support\Design\DesignRender;
+use App\Support\Dino\Dino;
+use App\Support\Drive\PictureLooks;
 use App\Support\Drive\VideoMp4;
+use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
+use App\Support\Voice\Voices;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Health;
 use App\Support\Workflow\Inbound\Schedules;
@@ -16,6 +22,7 @@ use App\Support\Workflow\Listeners;
 use App\Support\Workflow\Retention;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -162,6 +169,68 @@ Artisan::command('drive:videos-to-mp4 {--limit=0 : At most this many} {--dry : O
     $this->info("{$done} made MP4".($failed ? ", {$failed} not" : '').'.');
 })->purpose('Make the Drive\'s WebM videos MP4, in place');
 
+// Designs' list pictures taken again by the renderer (DesignRender::LIST),
+// framed round all of each as first seen: for pictures kept before they
+// were framed, and designs made over MCP that were never opened.
+Artisan::command('designs:pictures {--missing : Only those with none} {--project= : One project\'s, by ref_id} {--limit=0 : At most this many}', function () {
+    $designs = Design::query()->orderBy('id')
+        ->when($this->option('missing'), fn ($query) => $query->whereNull('preview'))
+        ->when($this->option('project'), fn ($query, $ref) => $query->whereHas('project', fn ($project) => $project->where('ref_id', $ref)));
+    $limit = (int) $this->option('limit');
+
+    if ($limit > 0) {
+        $designs->limit($limit);
+    }
+
+    $done = 0;
+    $failed = 0;
+
+    // One at a time: each is a page in the one Chrome
+    foreach ($designs->get() as $design) {
+        try {
+            // A new picture isn't a change to it: its place in "newest first" stays
+            $design->timestamps = false;
+            $design->forceFill(['preview' => DesignRender::listPicture($design, $design->creator)])->save();
+            $done++;
+            $this->line("{$design->ref_id}  {$design->title}");
+        } catch (Throwable $e) {
+            $failed++;
+            $this->error("{$design->ref_id}  {$design->title}: {$e->getMessage()}");
+        }
+    }
+
+    $this->info("{$done} pictured".($failed ? ", {$failed} not" : '').'.');
+})->purpose('Take designs\' list pictures again, framed round all of each');
+
+// The Drive's pictures given their vectors for "Find similar" (PictureLooks):
+// those put in before the picture model was there, or while it was down
+Artisan::command('drive:picture-vectors {--again : Those that have one too} {--limit=0 : At most this many}', function () {
+    if (! Dino::on()) {
+        $this->error('The picture model is not set up here: DINO_URL is empty (see docker-compose.dino.yml).');
+
+        return 1;
+    }
+
+    $files = DriveFile::query()->where('kind', 'image')->whereNot('mime', 'image/svg+xml')->orderBy('id')
+        ->when(! $this->option('again'), fn ($files) => $files->whereDoesntHave('pictureVector'));
+    $limit = (int) $this->option('limit');
+
+    if ($limit > 0) {
+        $files->limit($limit);
+    }
+
+    $seen = 0;
+    $kept = 0;
+
+    foreach ($files->get()->chunk(Dino::AT_ONCE) as $some) {
+        $seen += $some->count();
+        $kept += PictureLooks::make($some);
+        $this->line("{$seen} looked at, {$kept} kept");
+    }
+
+    $this->info("{$kept} of {$seen} pictures given a vector.");
+})->purpose('Give the Drive\'s pictures their vectors, for Find similar');
+
 // Every open page told that Zyrenn was built again (bin/deploy runs it after
 // the build): a page of an older build reloads itself at a quiet moment
 Artisan::command('app:updated', function () {
@@ -183,3 +252,45 @@ Artisan::command('app:updated', function () {
 
     $this->info("Open pages told that build {$build} is out; older ones reload when quiet.");
 })->purpose('Tell every open page that Zyrenn was updated, so older ones reload');
+
+// Keeps a run of the document-layout test (#86) for the Lab's Documents tab: its manifest, its pages, each
+// method's results and the scores, copied from the folder docker/layout/run.py and score.py wrote to
+Artisan::command('lab:documents {from : The folder holding manifest.json, set/ and results/}', function () {
+    $given = $this->argument('from');
+    $from = rtrim(is_string($given) ? $given : '', '/');
+
+    foreach (['manifest.json', 'set', 'results/scores.json'] as $needed) {
+        if (! File::exists("$from/$needed")) {
+            $this->error("$from has no $needed");
+
+            return 1;
+        }
+    }
+
+    $to = Examples::dir();
+    File::deleteDirectory($to);
+    File::ensureDirectoryExists("$to/results");
+    File::copy("$from/manifest.json", "$to/manifest.json");
+    File::copyDirectory("$from/set", "$to/set");
+    File::copy("$from/results/scores.json", "$to/results/scores.json");
+
+    foreach (File::directories("$from/results") as $dir) {
+        File::copyDirectory($dir, "$to/results/".basename($dir));
+    }
+
+    $this->info(count(Examples::pages()).' pages and '.count(Examples::methods())." methods kept in $to");
+})->purpose("Keep a document-layout test run's pages and results for the Lab");
+
+// Each voice set to learn at night (#87) starts at its hour and stops at its morning's; one at a time on the GPU,
+// so a second voice due the same minute waits for the next night
+Artisan::command('voices:nightly', function () {
+    foreach (Voices::dueTonight() as $voice) {
+        try {
+            Voices::train($voice, Voices::endOfNight($voice));
+            $this->info("{$voice->name} is learning until ".Voices::endOfNight($voice)->format('H:i'));
+        } catch (Throwable $e) {
+            $this->warn("{$voice->name}: {$e->getMessage()}");
+        }
+    }
+})->purpose('Start the voices due to learn tonight');
+Schedule::command('voices:nightly')->everyMinute()->withoutOverlapping();

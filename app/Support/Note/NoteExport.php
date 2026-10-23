@@ -7,6 +7,7 @@ use App\Models\Note\Note;
 use App\Models\User;
 use App\Support\Chrome\Chrome;
 use App\Support\Formula\NoteValues;
+use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Markdown\TiptapToMarkdown;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Gate;
@@ -19,8 +20,9 @@ use ZipArchive;
  * Notes as a folder of Markdown files, zipped: each note a `.md` file where
  * its folder is, and beside it an `assets` folder with what it shows -- its
  * pictures from the Drive, and a picture of each diagram that only this app
- * draws (a circuit, a graph, a timing diagram, a board, a trip, a map), so
- * the files read the same anywhere. A Mermaid diagram stays as its code,
+ * draws (a circuit, a graph, a timing diagram, a board, a trip, a map, a 3D
+ * model -- that one with its file beside it), so the files read the same
+ * anywhere. A Mermaid diagram stays as its code,
  * which Markdown viewers draw themselves.
  *
  * A link to another note in the zip goes to its file, from where the
@@ -33,7 +35,7 @@ use ZipArchive;
 class NoteExport
 {
     /** Code blocks drawn by the app alone, which go out as pictures. */
-    public const PICTURED = ['circuit', 'plot', 'timing', 'board', 'trip', 'map'];
+    public const PICTURED = ['circuit', 'plot', 'timing', 'board', 'trip', 'map', 'model'];
 
     /** The width the note is laid out at for its pictures, and how sharp they are. */
     private const WIDTH = 900;
@@ -268,8 +270,22 @@ class NoteExport
                     ? Quiz::portable(self::textOf($child))
                     : null;
 
-                if ($quiz !== null) {
+                // A table shown in the note goes out as its rows, as a Markdown table (#82)
+                $table = $quiz === null && is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === NoteTables::LANGUAGE
+                    ? $this->table($child, $note)
+                    : null;
+
+                // A 3D model goes out as its picture and its file
+                $model = $quiz === null && is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === 'model'
+                    ? $this->model($child, $note, $prefix, $shots)
+                    : null;
+
+                if ($model !== null) {
+                    array_push($content, ...$model);
+                } elseif ($quiz !== null) {
                     array_push($content, ...$quiz);
+                } elseif ($table !== null) {
+                    array_push($content, ...$table);
                 } elseif (is_array($child)) {
                     $content[] = $this->rewrite($child, $note, $prefix, $shots);
                 }
@@ -279,6 +295,66 @@ class NoteExport
         }
 
         return $node;
+    }
+
+    /**
+     * A ```model block as a picture of it, as the note draws it, and under it
+     * a link to the model's own file, packed beside the note, or to the
+     * design it shows, in the app -- or, when the
+     * browser could take no picture, the link alone, which needs no warning.
+     * Null, to keep the fence, when it names no file.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  array<string, string>  $shots
+     * @return list<array<string, mixed>>|null
+     */
+    private function model(array $node, Note $note, string $prefix, array $shots): ?array
+    {
+        $source = self::textOf($node);
+        $file = preg_match('/^\s*file\s*:\s*(\S+)\s*$/mi', $source, $m) === 1 ? $m[1] : null;
+        $design = preg_match('/^\s*design\s*:\s*([A-Za-z0-9]+)\s*$/mi', $source, $m) === 1 ? $m[1] : null;
+        $name = preg_match('/^\s*name\s*:\s*(.+?)\s*$/mi', $source, $m) === 1 ? $m[1] : '';
+
+        // A design goes to its page; a file is packed beside the note
+        $href = match (true) {
+            $design !== null => route('designs.show', $design),
+            $file !== null && preg_match(self::DRIVE, $file) === 1 => $this->address($this->drive($file, $prefix, true)),
+            default => null,
+        };
+
+        if ($href === null) {
+            return null;
+        }
+
+        $words = $name !== '' ? $name : '3D model';
+        $out = [];
+        $shot = $shots[$node['attrs']['id'] ?? ''] ?? null;
+
+        if ($shot !== null) {
+            $path = $this->put($prefix, 'assets/'.$note->ref_id.'-model', '.png', $shot);
+            $out[] = ['type' => 'image', 'attrs' => ['src' => $path, 'alt' => $words]];
+        }
+
+        $out[] = ['type' => 'paragraph', 'content' => [
+            ['type' => 'text', 'text' => $words, 'marks' => [['type' => 'link', 'attrs' => ['href' => $href]]]],
+        ]];
+
+        return $out;
+    }
+
+    /**
+     * A ```table block as the note shows it now, written out as a Markdown
+     * table, for whoever is exporting: null, to keep the fence as it is, when
+     * there is nothing they may see.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array<string, mixed>>|null
+     */
+    private function table(array $node, Note $note): ?array
+    {
+        $view = NoteTables::view($note->owner(), $this->user, NoteTables::parse(self::textOf($node)));
+
+        return is_string($view) ? null : array_values(TiptapMarkdown::toDoc(NoteTables::markdown($view))['content']);
     }
 
     /**
@@ -425,6 +501,7 @@ class NoteExport
             'board' => 'Board',
             'trip' => 'Trip',
             'map' => 'Map',
+            'model' => '3D model',
             default => 'Diagram',
         };
     }

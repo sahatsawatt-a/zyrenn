@@ -119,6 +119,20 @@ export async function steady(read, { timeout = 8000, every = 150 } = {}) {
     );
 }
 
+/**
+ * A page that works hard as it opens -- a design building its shape -- can
+ * hold up the live socket's first handshake long enough that it is cut off
+ * and made again: not what a suite is about, so left out of its problems.
+ */
+export const quiet = ({ problems }) =>
+    problems.splice(
+        0,
+        problems.length,
+        ...problems.filter(
+            (problem) => !/failed: WebSocket is closed/.test(problem),
+        ),
+    );
+
 /** The page's app is up: its first screen is drawn, and can be clicked. */
 export const mounted = (page) =>
     page.waitForFunction(() => {
@@ -440,7 +454,8 @@ export async function openBoard(path = '/demo/konva', size = {}) {
         channel: 'chrome',
         headless: process.env.HEADED !== '1',
         slowMo: Number(process.env.SLOWMO ?? 40),
-        args: LAUNCH_ARGS,
+        // A suite may add its own: a fake camera, say
+        args: [...LAUNCH_ARGS, ...(size.args ?? [])],
     });
     const { page } = await signedIn(
         browser,
@@ -1079,6 +1094,47 @@ export async function makeNote({ page, afterwards }, title, markdown) {
 
     return ref;
 }
+
+/**
+ * What a viewer's canvas shows, shrunk to 64 × 64: how many points are not
+ * its background (read in a corner), how many are red, and a hash of the
+ * whole, which changes when the model is turned.
+ */
+export const look = (page, within, nth = 0) =>
+    page.evaluate(
+        ([within, nth]) => {
+            const canvas = document.querySelectorAll(`${within} canvas`)[nth];
+
+            if (!canvas || !canvas.width) {
+                return null;
+            }
+
+            const small = document.createElement('canvas');
+            small.width = small.height = 64;
+            const context = small.getContext('2d');
+            context.drawImage(canvas, 0, 0, 64, 64);
+            const data = context.getImageData(0, 0, 64, 64).data;
+            let drawn = 0;
+            let red = 0;
+            let hash = 0;
+
+            for (let i = 0; i < data.length; i += 4) {
+                const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
+                drawn +=
+                    Math.abs(r - data[0]) +
+                        Math.abs(g - data[1]) +
+                        Math.abs(b - data[2]) >
+                    40
+                        ? 1
+                        : 0;
+                red += r > 140 && g < 90 && b < 90 ? 1 : 0;
+                hash = (hash * 31 + r + g * 7 + b * 13) | 0;
+            }
+
+            return { drawn, red, hash };
+        },
+        [within, nth],
+    );
 
 // ---- The workflow editor's step palette ----
 

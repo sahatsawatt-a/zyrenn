@@ -534,3 +534,21 @@
         @apply bg-background text-foreground;
     }
 }
+
+/* The colours of what a chart draws, first to fourth -- a graph in a note, a
+   table's chart -- one set for a light page and one for a dark. Checked with
+   the dataviz validator (2026-10-19): distinct to colour-blind eyes in both;
+   in light, green and amber are under 3:1 on the page, so values ride as
+   labels or a table beside them. */
+:root {
+    --plot-1: #2a78d6;
+    --plot-2: #eb6834;
+    --plot-3: #1baf7a;
+    --plot-4: #eda100;
+}
+.dark {
+    --plot-1: #3987e5;
+    --plot-2: #d95926;
+    --plot-3: #199e70;
+    --plot-4: #c98500;
+}

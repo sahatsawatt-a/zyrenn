@@ -41,12 +41,15 @@ services:
         volumes:
             - .:/var/www/html
             - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/zz-uploads.ini:ro
+            # PHP-FPM's workers: how many, how long a request may take
+            - ./docker/php/fpm.conf:/usr/local/etc/php-fpm.d/zz-zyrenn.conf:ro
         # So a chat can reach an Ollama on this machine as host.docker.internal
         extra_hosts:
             - 'host.docker.internal:host-gateway'
-        # Deliberately unpublished: `web` is the single origin. See docker/nginx.
+        # PHP-FPM, deliberately unpublished: `web` is the single origin, and
+        # hands it PHP over FastCGI. See docker/nginx.
         expose:
-            - '8000'
+            - '9000'
         # Declared here so a recreate keeps it (it was set by `docker update`)
         mem_limit: 2048m
         # `sandbox` reaches the Python runner, which has no other network
@@ -58,11 +61,12 @@ services:
                 condition: service_completed_successfully
             postgres:
                 condition: service_healthy
+        # FPM asked for the app's /up itself, as nginx asks: the app boots and answers
         healthcheck:
             test:
                 [
                     'CMD-SHELL',
-                    'php -r "exit(@file_get_contents(''http://127.0.0.1:8000/up'') === false ? 1 : 0);"',
+                    'SCRIPT_FILENAME=/var/www/html/public/index.php SCRIPT_NAME=/index.php REQUEST_URI=/up REQUEST_METHOD=GET HTTP_HOST=localhost cgi-fcgi -bind -connect 127.0.0.1:9000 | grep -q "Application up"',
                 ]
             interval: 10s
             timeout: 5s
@@ -76,6 +80,8 @@ services:
         restart: unless-stopped
         volumes:
             - ./docker/nginx/app.conf:/etc/nginx/conf.d/default.conf:ro
+            # The app's own files (built assets, icons), served without PHP
+            - ./public:/var/www/html/public:ro
         ports:
             - '${APP_PORT:-8001}:8080'
         depends_on:
@@ -178,7 +184,7 @@ services:
         expose:
             - '1234'
         environment:
-            COLLAB_APP_URL: 'http://app:8000'
+            COLLAB_APP_URL: 'http://web:8080'
         depends_on:
             app:
                 condition: service_healthy
@@ -280,15 +286,21 @@ services:
     # No `ports`: something that takes a session cookie and fetches pages as
     # that user is not left listening on the LAN. `app` reaches it privately.
     chrome:
-        image: mcr.microsoft.com/playwright:v1.61.0-noble
+        # Playwright's image with a sound server added (docker/chrome/Dockerfile)
+        build: ./docker/chrome
+        image: zyrenn-chrome:local
+        pull_policy: never
         restart: unless-stopped
         working_dir: /srv
+        # Where a filmed check's browser plays and is heard (sound.mjs)
+        environment:
+            PULSE_SERVER: 'unix:/tmp/pulse/native'
         volumes:
             - ./docker/chrome:/srv:ro
             # The pointer a check draws, the one the app's tours and tests draw
             - ./resources/js/features/browser/cursor.js:/shared/cursor.js:ro
         command: >
-            bash -lc "mkdir -p /work && cd /work &&
+            bash -lc "mkdir -p /work && cd /work && sh /srv/sound.sh &&
                       { { [ -d node_modules/playwright ] && [ -d node_modules/ffmpeg-static ]; } ||
                         npm i playwright@1.61.0 ffmpeg-static@5.2.0 >/tmp/npm.log 2>&1 ||
                         { echo 'npm install failed:'; tail -20 /tmp/npm.log; exit 1; }; } &&

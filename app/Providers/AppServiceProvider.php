@@ -7,6 +7,7 @@ use App\Models\Board\BoardShape;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Chat\ChatRoom;
 use App\Models\Connection;
+use App\Models\Design\Design;
 use App\Models\Drive\DriveFile;
 use App\Models\Folder;
 use App\Models\Map\Place;
@@ -59,7 +60,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One policy for everything a user or a project owns; the Gate finds
         // Folder's for each kind of folder
-        foreach ([Note::class, Board::class, BoardShape::class, Table::class, Trip::class, PlaceList::class, Place::class, DriveFile::class, Folder::class, Connection::class, Workflow::class, BrowserSuite::class] as $model) {
+        foreach ([Note::class, Board::class, BoardShape::class, Table::class, Trip::class, Design::class, PlaceList::class, Place::class, DriveFile::class, Folder::class, Connection::class, Workflow::class, BrowserSuite::class] as $model) {
             Gate::policy($model, ContentPolicy::class);
         }
 

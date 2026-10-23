@@ -4,6 +4,7 @@ import {
     BookOpen,
     FolderGit2,
     LayoutTemplate,
+    Server,
     SquareCode,
     TestTubes,
 } from '@lucide/vue';
@@ -28,6 +29,7 @@ import { dashboard, guide } from '@/routes';
 import { inboxChanges, useUnreadChats } from '@/composables/useUnreadChats';
 import { page as codeAdminPage } from '@/routes/admin/code';
 import { index as projectTypesPage } from '@/routes/admin/project-types';
+import { page as serverPage } from '@/routes/admin/server';
 import { page as testRunsPage } from '@/routes/admin/test-runs';
 import { edit as appsSettings } from '@/routes/apps';
 import {
@@ -83,18 +85,17 @@ const more = computed(() => {
 });
 
 // Help, and the app's own pages for whoever runs it: apart from the apps
-const footerNavItems = computed<NavItem[]>(() => [
+const helpNavItems: NavItem[] = [
     {
         title: 'Repository',
         href: 'https://github.com/sahatsawatt-a/zyrenn',
         icon: FolderGit2,
     },
-    {
-        title: 'Guide',
-        href: guide(),
-        icon: BookOpen,
-    },
-    ...(page.props.auth.user?.is_admin
+    { title: 'Guide', href: guide(), icon: BookOpen },
+];
+
+const adminNavItems = computed<NavItem[]>(() =>
+    page.props.auth.user?.is_admin
         ? [
               { title: 'Test runs', href: testRunsPage(), icon: TestTubes },
               { title: 'Code', href: codeAdminPage(), icon: SquareCode },
@@ -103,9 +104,10 @@ const footerNavItems = computed<NavItem[]>(() => [
                   href: projectTypesPage(),
                   icon: LayoutTemplate,
               },
+              { title: 'Server', href: serverPage(), icon: Server },
           ]
-        : []),
-]);
+        : [],
+);
 </script>
 
 <template>
@@ -134,7 +136,7 @@ const footerNavItems = computed<NavItem[]>(() => [
         </SidebarContent>
 
         <SidebarFooter>
-            <NavFooter label="Help & admin" :items="footerNavItems" />
+            <NavFooter :help="helpNavItems" :admin="adminNavItems" />
             <NavUser />
         </SidebarFooter>
     </Sidebar>

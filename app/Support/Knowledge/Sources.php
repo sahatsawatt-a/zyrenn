@@ -3,6 +3,7 @@
 namespace App\Support\Knowledge;
 
 use App\Models\Drive\DriveFile;
+use App\Models\Drive\Transcript;
 use App\Models\Folder;
 use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Note\Note;
@@ -19,7 +20,8 @@ use Illuminate\Support\Facades\Storage;
 /**
  * What a knowledge base reads, as documents: each note of a folder (and the
  * folders in it) as Markdown, a table's rows as lines of "column: value",
- * and the text files of a Drive folder. Only ever its owner's.
+ * and the text files of a Drive folder, with what its transcribed
+ * recordings say. Only ever its owner's.
  *
  * @phpstan-type Document array{kind: string, ref: string, title: string, url: string|null, text: string}
  */
@@ -146,17 +148,22 @@ final class Sources
     {
         $folders = self::under($owner->driveFolders(), $path);
 
+        // Text files, and recordings by what they say (#76)
         $files = $owner->driveFiles()
             ->when($folders !== null, fn ($query) => $query->whereIn('folder_id', $folders))
-            ->where(fn ($query) => $query->where('mime', 'like', 'text/%')->orWhereIn('mime', self::TEXT_MIMES))
+            ->where(fn ($query) => $query->where('mime', 'like', 'text/%')->orWhereIn('mime', self::TEXT_MIMES)
+                ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)))
+            ->with('transcript')
             ->orderBy('id')
             ->lazy();
 
         foreach ($files as $file) {
             /** @var DriveFile $file */
-            $read = Storage::disk(DriveFile::DISK)->exists($file->path)
-                ? mb_strcut((string) Storage::disk(DriveFile::DISK)->get($file->path), 0, self::MAX_FILE_BYTES, 'UTF-8')
-                : '';
+            $read = match (true) {
+                $file->transcript?->state === Transcript::DONE => mb_strcut((string) $file->transcript->text, 0, self::MAX_FILE_BYTES, 'UTF-8'),
+                Storage::disk(DriveFile::DISK)->exists($file->path) => mb_strcut((string) Storage::disk(DriveFile::DISK)->get($file->path), 0, self::MAX_FILE_BYTES, 'UTF-8'),
+                default => '',
+            };
 
             if ($read === '' || ! mb_check_encoding($read, 'UTF-8')) {
                 continue;

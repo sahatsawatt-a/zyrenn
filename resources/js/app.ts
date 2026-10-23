@@ -41,6 +41,7 @@ void createInertiaApp({
             // window beside a show: nothing of the app round them
             case name === 'Welcome' ||
                 name === 'boards/Render' ||
+                name === 'designs/Render' ||
                 name === 'boards/Presenter' ||
                 // A prototype played: the screen and its own bar, nothing else
                 name === 'prototypes/Play' ||

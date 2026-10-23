@@ -32,12 +32,16 @@ import TimingBlock from '@/features/notes/components/TimingBlock.vue';
 import BoardBlock from '@/features/notes/components/BoardBlock.vue';
 // A trip shown in the note, the whole of it or one day
 import TripBlock from '@/features/notes/components/TripBlock.vue';
+// One of the space's Tables, as a table, gallery, board, calendar, chart or map
+import TableBlock from '@/features/notes/components/TableBlock.vue';
 // A place shown on a small map
 import MapBlock from '@/features/notes/components/MapBlock.vue';
 // A link shown as a card: its page's picture, title and site
 import LinkCard from '@/features/notes/components/LinkCard.vue';
 // Questions to answer, marked as they are answered, the reader's best kept
 import QuizBlock from '@/features/notes/components/QuizBlock.vue';
+// A 3D model from the Drive, to turn
+import ModelBlock from '@/features/notes/components/ModelBlock.vue';
 
 const lowlight = createLowlight();
 
@@ -63,10 +67,13 @@ lowlight.register('timing', plaintext);
 // "key: value" lines naming what to show
 lowlight.register('board', plaintext);
 lowlight.register('trip', plaintext);
+lowlight.register('table', plaintext);
 lowlight.register('map', plaintext);
 lowlight.register('link', plaintext);
 // A quiz is lines of questions and their options
 lowlight.register('quiz', plaintext);
+// A 3D model is "key: value" lines too: the file, its name, its colour
+lowlight.register('model', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -83,9 +90,11 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'timing',
             'board',
             'trip',
+            'table',
             'map',
             'link',
             'quiz',
+            'model',
         ] as const;
         const kindOf = (
             node: ProseMirrorNode,
@@ -112,9 +121,11 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 timing: TimingBlock,
                 board: BoardBlock,
                 trip: TripBlock,
+                table: TableBlock,
                 map: MapBlock,
                 link: LinkCard,
                 quiz: QuizBlock,
+                model: ModelBlock,
                 code: CodeBlockView,
             } as const;
 

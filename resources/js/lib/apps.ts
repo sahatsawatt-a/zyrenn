@@ -2,6 +2,8 @@ import type { RouteDefinition } from '@/wayfinder';
 import {
     BookOpenText,
     Bot,
+    Box,
+    FlaskConical,
     HardDrive,
     Inbox,
     ListTree,
@@ -10,6 +12,7 @@ import {
     MonitorCheck,
     MousePointerClick,
     NotebookPen,
+    PencilRuler,
     Plane,
     Presentation,
     Table2,
@@ -20,15 +23,20 @@ import type { Component } from 'vue';
 import { index as agentsIndex } from '@/routes/agents';
 import { index as boardsIndex } from '@/routes/boards';
 import { index as checksIndex } from '@/routes/checks';
+import { index as cadIndex } from '@/routes/cad';
 import { index as chatsIndex } from '@/routes/chats';
+import { index as designsIndex } from '@/routes/designs';
 import { index as driveIndex } from '@/routes/drive';
 import { index as knowledgeIndex } from '@/routes/knowledge';
+import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as notesIndex } from '@/routes/notes';
 import { chat as projectChat, inbox as projectInbox } from '@/routes/projects';
 import { index as projectAgentsIndex } from '@/routes/projects/agents';
 import { index as projectBoardsIndex } from '@/routes/projects/boards';
+import { index as projectCadIndex } from '@/routes/projects/cad';
 import { index as projectChecksIndex } from '@/routes/projects/checks';
+import { index as projectDesignsIndex } from '@/routes/projects/designs';
 import { index as projectDriveIndex } from '@/routes/projects/drive';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
@@ -123,6 +131,18 @@ export const APPS: Record<AppKey, App> = {
         about: 'Plans day by day: stops, flights, hotels.',
         href: owned(tripsIndex, projectTripsIndex),
     },
+    designs: {
+        title: 'Designs',
+        icon: Box,
+        about: '3D parts made from sizes: cases, mounts, brackets, for printing.',
+        href: owned(designsIndex, projectDesignsIndex),
+    },
+    cad: {
+        title: 'Laser CAD',
+        icon: PencilRuler,
+        about: 'Parts drawn to the millimetre, cut, scored or engraved by a laser.',
+        href: owned(cadIndex, projectCadIndex),
+    },
     workflows: {
         title: 'Workflows',
         icon: Workflow,
@@ -167,6 +187,13 @@ export const APPS: Record<AppKey, App> = {
         icon: MonitorCheck,
         about: 'A real browser going through a site.',
         href: owned(checksIndex, projectChecksIndex),
+    },
+    lab: {
+        title: 'Lab',
+        icon: FlaskConical,
+        about: 'Try the models on this machine: pictures, speech, text.',
+        // The same page in any space: it keeps nothing
+        href: () => labIndex(),
     },
 };
 

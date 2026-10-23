@@ -16,7 +16,7 @@ import { defaultMermaidTemplate, mermaidTemplates } from './mermaidTemplates';
 export const MATH_EDIT_EVENT = 'math:edit';
 
 // Fired on the editor DOM so TiptapEditor opens its picker; the detail says
-// for what ('image' or 'video')
+// for what ('image', 'video' or 'model')
 export const MEDIA_PICK_EVENT = 'media:pick';
 
 const insertMath = (
@@ -199,6 +199,48 @@ export const commandItems: SlashCommandItem[] = [
         },
     },
     {
+        title: '3D model',
+        description: 'Show a 3D model to turn: STL, GLB, OBJ, 3MF or PLY.',
+        icon: '🧊',
+        keywords: [
+            '3d',
+            'model',
+            'stl',
+            'glb',
+            'gltf',
+            'obj',
+            '3mf',
+            'ply',
+            'cad',
+            'print',
+            'enclosure',
+            'mesh',
+        ],
+        command: ({ editor, range }) => {
+            editor.chain().focus().deleteRange(range).run();
+            editor.view.dom.dispatchEvent(
+                new CustomEvent(MEDIA_PICK_EVENT, { detail: 'model' }),
+            );
+        },
+    },
+    {
+        title: '3D design',
+        description: 'Show one of your designs, built as it is now.',
+        icon: '📐',
+        keywords: ['3d', 'design', 'cad', 'part', 'enclosure', 'case'],
+        // Chosen in the block itself (see ModelBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'model' },
+                })
+                .run(),
+    },
+    {
         title: 'YouTube',
         description: 'Play a YouTube video, from its link.',
         icon: '▶️',
@@ -346,6 +388,38 @@ export const commandItems: SlashCommandItem[] = [
                     attrs: { language: 'trip' },
                     // Filled in from the block's own dropdowns
                     content: [{ type: 'text', text: 'ref: \nday: all' }],
+                })
+                .run();
+        },
+    },
+    {
+        title: 'Table view',
+        description:
+            'Show one of your tables here: as a table, gallery, board, calendar, chart or map.',
+        icon: '▦',
+        keywords: [
+            'table',
+            'database',
+            'view',
+            'gallery',
+            'board',
+            'kanban',
+            'calendar',
+            'chart',
+            'graph',
+            'embed',
+            'rows',
+        ],
+        command: ({ editor, range }) => {
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'table' },
+                    // Filled in from the block's own dropdowns
+                    content: [{ type: 'text', text: 'table: \nview: table' }],
                 })
                 .run();
         },

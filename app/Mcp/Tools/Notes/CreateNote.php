@@ -41,9 +41,19 @@ Fences a note draws, each a ``` block of lines:
   clock pulse (n one that starts low), x unknown, z let go, = a value named in order after "|"
   ("MOSI: x=.=.x | D7 | D6"); "title: ..." and "mark: 2 start, 10 stop" on lines of their own.
 - ```trip: "ref: <a trip's ref_id>" and "day: all" (the whole trip) or "day: <a day's id>".
+- ```table: one of the same owner's Tables, shown live: "table: <its title or ref_id>", "view: " table,
+  gallery, board, calendar, chart or map, and as wanted "columns: A, B" (labels, in order), "sort: -A"
+  ("-" for largest first), "rows: 20"; a gallery or board or calendar its "title: " column, a gallery its
+  "picture: ", a board "group: " (a choice column), a calendar "date: "; a chart "x: " (along the bottom),
+  "y: A, B" (numbers), "chart: " bar, line or pie, "sum: " sum, avg or count. Keep data in a table and show it
+  so, rather than writing a Markdown table into the note.
 - ```map: "name: ", "address: ", "lat: ", "lng: " (and "zoom: " 1 to 20, or "saved: <a saved place's
   ref_id>" to show that place as it is now).
 - ```link: "url: " and "title: ", shown as a card with its page's title and picture.
+- ```model: a 3D model from the Drive, to turn: "file: /drive/files/<ref_id>", "name: <its file name>"
+  (STL, GLB, glTF, OBJ, 3MF or PLY; the name says which), and "color: #rrggbb" for one without colours
+  of its own. Upload the file first (upload-file or request-upload). Or "design: <a design's ref_id>"
+  and "name: <its title>": one of the same owner's designs, built as it is now.
 - ```quiz: "title: " and "pass: 3" (how many right to pass; all unless said), then each question:
   "? " asks it, "+ " is a right option and "- " a wrong one, or "= " the answer to a written question,
   and "> " says why, shown once it is answered. Each reader's best score is kept.

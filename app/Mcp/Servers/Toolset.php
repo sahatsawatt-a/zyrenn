@@ -29,6 +29,12 @@ use App\Mcp\Tools\Chats\GetChat;
 use App\Mcp\Tools\Chats\ListChats;
 use App\Mcp\Tools\Chats\SayInChat;
 use App\Mcp\Tools\Chats\UpdateChat;
+use App\Mcp\Tools\Designs\CreateDesign;
+use App\Mcp\Tools\Designs\DeleteDesign;
+use App\Mcp\Tools\Designs\GetDesign;
+use App\Mcp\Tools\Designs\ListDesignFolders;
+use App\Mcp\Tools\Designs\ListDesigns;
+use App\Mcp\Tools\Designs\UpdateDesign;
 use App\Mcp\Tools\Drive\DeleteFile;
 use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\ListDrive;
@@ -54,6 +60,7 @@ use App\Mcp\Tools\Product\SaveProductRequest;
 use App\Mcp\Tools\Product\SaveRequirement;
 use App\Mcp\Tools\Product\UpdateProduct;
 use App\Mcp\Tools\Projects\CreateProject;
+use App\Mcp\Tools\Projects\InviteToProject;
 use App\Mcp\Tools\Projects\ListProjects;
 use App\Mcp\Tools\Tables\CreateTable;
 use App\Mcp\Tools\Tables\DeleteTable;
@@ -61,6 +68,7 @@ use App\Mcp\Tools\Tables\GetTable;
 use App\Mcp\Tools\Tables\ListTableFolders;
 use App\Mcp\Tools\Tables\ListTables;
 use App\Mcp\Tools\Tables\UpdateTable;
+use App\Mcp\Tools\Tickets\CommentOnTicket;
 use App\Mcp\Tools\Tickets\CreateTicket;
 use App\Mcp\Tools\Tickets\GetTicket;
 use App\Mcp\Tools\Tickets\ListTickets;
@@ -96,10 +104,12 @@ final class Toolset
     private const TOOLS = [
         ListProjects::class,
         CreateProject::class,
+        InviteToProject::class,
         ListTickets::class,
         GetTicket::class,
         CreateTicket::class,
         UpdateTicket::class,
+        CommentOnTicket::class,
         GetProduct::class,
         GetProductPart::class,
         UpdateProduct::class,
@@ -141,6 +151,12 @@ final class Toolset
         CreateTrip::class,
         UpdateTrip::class,
         DeleteTrip::class,
+        ListDesigns::class,
+        ListDesignFolders::class,
+        GetDesign::class,
+        CreateDesign::class,
+        UpdateDesign::class,
+        DeleteDesign::class,
         ListBrowserSuites::class,
         GetBrowserSuite::class,
         SaveBrowserSuite::class,

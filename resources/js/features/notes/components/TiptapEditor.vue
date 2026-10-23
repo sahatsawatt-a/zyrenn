@@ -49,7 +49,7 @@
         <!-- LaTeX editor for inline / block math -->
         <MathPopover v-if="editor" ref="mathPopover" :editor="editor" />
 
-        <!-- /image and /video: upload, pick from Drive, or link -->
+        <!-- /image, /video and /model: upload, pick from Drive, or link -->
         <MediaPickerDialog
             v-model:open="showPicker"
             :kind="pickKind"
@@ -106,7 +106,9 @@ import MediaViewer from '@/components/media/MediaViewer.vue';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
 import { isImageFile, isVideoFile, uploadToDrive } from '@/lib/drive';
-import type { MediaKind } from '@/lib/drive';
+import { isModelFile } from '@/lib/models';
+import { modelBlock } from '@/features/notes/lib/model';
+import type { PickKind } from '@/lib/drive';
 import { markEditorReady } from '@/lib/printReady';
 import { useSpellcheck } from '@/composables/useSpellcheck';
 import CustomMenu from './CustomMenu.vue';
@@ -197,22 +199,29 @@ const trackPosition = (target: Editor, pos: number) => {
     return tracker;
 };
 
-const insertMediaAt = (target: Editor, pos: number, media: PickedMedia) => {
+const insertMediaAt = (
+    target: Editor,
+    pos: number,
+    media: PickedMedia<PickKind>,
+) => {
     const at = Math.min(pos, target.state.doc.content.size);
     // A YouTube link plays in YouTube's own player
     const node =
-        media.kind === 'video'
-            ? (youTubeBlock(media.src) ?? {
-                  type: 'video',
-                  attrs: { src: media.src, title: media.name },
-              })
-            : { type: 'image', attrs: { src: media.src, alt: media.name } };
+        media.kind === 'model'
+            ? modelBlock(media.src, media.name)
+            : media.kind === 'video'
+              ? (youTubeBlock(media.src) ?? {
+                    type: 'video',
+                    attrs: { src: media.src, title: media.name },
+                })
+              : { type: 'image', attrs: { src: media.src, alt: media.name } };
     target.chain().insertContentAt(at, node).run();
     return target.state.selection.to;
 };
 
 // What a pasted or dropped file can become in a note
-const isMediaFile = (file: File) => isImageFile(file) || isVideoFile(file);
+const isMediaFile = (file: File) =>
+    isImageFile(file) || isVideoFile(file) || isModelFile(file);
 
 // Pasted / dropped files: save each to the Drive, then place it where it was pasted or dropped
 const uploadMedia = async (files: File[], pos: number) => {
@@ -236,7 +245,11 @@ const uploadMedia = async (files: File[], pos: number) => {
                 );
                 if (target.isDestroyed) return;
                 tracker.pos = insertMediaAt(target, tracker.pos, {
-                    kind: isVideoFile(file) ? 'video' : 'image',
+                    kind: isModelFile(file)
+                        ? 'model'
+                        : isVideoFile(file)
+                          ? 'video'
+                          : 'image',
                     src: stored.url,
                     name: stored.name,
                 });
@@ -252,10 +265,10 @@ const uploadMedia = async (files: File[], pos: number) => {
 
 // /image and /video open the picker; its choice goes where the command was typed
 const showPicker = ref(false);
-const pickKind = ref<MediaKind>('image');
+const pickKind = ref<PickKind>('image');
 let pickPos = 0;
 
-const onMediaPicked = (picked: PickedMedia[]) => {
+const onMediaPicked = (picked: PickedMedia<PickKind>[]) => {
     const target = editor.value;
     if (!target) return;
 
@@ -519,12 +532,12 @@ useEventListener(
     (event: Event) => editMath((event as CustomEvent<MathTarget>).detail),
 );
 
-// The /image and /video slash commands ask for the picker
+// The /image, /video and /model slash commands ask for the picker
 useEventListener(
     () => editor.value?.view.dom,
     MEDIA_PICK_EVENT,
     (event: Event) => {
-        pickKind.value = (event as CustomEvent<MediaKind>).detail;
+        pickKind.value = (event as CustomEvent<PickKind>).detail;
         pickPos = editor.value?.state.selection.from ?? 0;
         showPicker.value = true;
     },

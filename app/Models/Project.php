@@ -12,6 +12,7 @@ use App\Models\Product\ProductRequest;
 use App\Models\Product\Requirement;
 use App\Models\Table\Table;
 use App\Models\Ticket\Ticket;
+use App\Models\Workflow\Workflow;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -88,6 +89,26 @@ class Project extends Model implements Owner
             ->using(Membership::class)
             ->withPivot('id', 'ref_id', 'role')
             ->withTimestamps();
+    }
+
+    /**
+     * Those asked in who have no account yet (#72), newest first.
+     *
+     * @return HasMany<ProjectInvitation, $this>
+     */
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(ProjectInvitation::class)->latest('id');
+    }
+
+    /**
+     * The workflow of the project's that sends its invitations, when one is chosen.
+     *
+     * @return BelongsTo<Workflow, $this>
+     */
+    public function inviteWorkflow(): BelongsTo
+    {
+        return $this->belongsTo(Workflow::class, 'invite_workflow_id');
     }
 
     /**

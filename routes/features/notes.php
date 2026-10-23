@@ -9,6 +9,7 @@ use App\Http\Controllers\Note\NoteVersionController;
 use App\Http\Controllers\Note\PageLinkController;
 use App\Http\Controllers\Note\PlotController;
 use App\Http\Controllers\Note\QuizScoreController;
+use App\Http\Controllers\Note\TableViewController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -37,6 +38,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('notes/{note}/quiz-scores', [QuizScoreController::class, 'store'])->name('notes.quiz-scores.store');
     // The columns of a table that a graph in the note draws
     Route::get('notes/{note}/plot-table', [PlotController::class, 'table'])->name('notes.plot-table');
+    // A table the note shows (#82), as a table, gallery, board, calendar, chart or map
+    Route::get('notes/{note}/table-view', [TableViewController::class, 'show'])->name('notes.table-view');
     // Each one holds a browser on the server for a few seconds
     Route::get('notes/{note}/pdf', [NotePdfController::class, 'show'])
         ->middleware('throttle:10,1')

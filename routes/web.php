@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\CollabController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\GuideController;
@@ -32,6 +33,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // The collaboration server asks, with the browser's own cookie, who may open a shared note or board
     Route::get('collab/auth', [CollabController::class, 'auth'])->name('collab.auth');
+
+    // How the app is served, for its admins: PHP-FPM's workers, and a slow
+    // request seen holding up nothing else
+    Route::prefix('admin/server')->name('admin.server.')->group(function () {
+        Route::get('/', [ServerController::class, 'page'])->name('page');
+        Route::get('workers', [ServerController::class, 'workers'])->name('workers');
+        Route::get('slow', [ServerController::class, 'slow'])->middleware('throttle:60,1')->name('slow');
+        Route::get('quick', [ServerController::class, 'quick'])->name('quick');
+    });
     Route::inertia('template', 'template/TemplateSample')->name('template_sample');
 });
 
@@ -53,6 +63,8 @@ require __DIR__.'/features/boards.php';
 require __DIR__.'/features/prototypes.php';
 require __DIR__.'/features/tables.php';
 require __DIR__.'/features/maps.php';
+require __DIR__.'/features/designs.php';
+require __DIR__.'/features/cad.php';
 require __DIR__.'/features/chats.php';
 require __DIR__.'/features/knowledge.php';
 require __DIR__.'/features/agents.php';
@@ -63,6 +75,7 @@ require __DIR__.'/hooks.php';
 require __DIR__.'/features/projects.php';
 require __DIR__.'/features/tickets.php';
 require __DIR__.'/features/links.php';
+require __DIR__.'/features/lab.php';
 
 // ---------------------------------
 //      Demo

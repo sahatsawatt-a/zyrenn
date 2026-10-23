@@ -60,7 +60,7 @@ TEXT,
 
     /** Each part's line, by the words it starts with. */
     private const LINES = [
-        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips',
+        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs',
         'places' => 'Saved places', 'workflows' => 'Workflows', 'checks' => 'Browser checks',
         'tickets' => 'Tickets', 'product' => 'Product', 'chats' => 'Chats with customers', 'drive' => 'Drive',
     ];
@@ -121,6 +121,7 @@ descriptions.
   update-table, list-table-folders.
 - Trips: days of stops, hotels, flights; every place needs "lat" and "lng" from search-places.
   list-trips, get-trip, create-trip, update-trip, list-trip-folders.
+- Designs: 3D parts as text, a part a line. list-designs, get-design, create-design, update-design.
 - Saved places: map pins in lists. list-places, save-place, delete-place.
 - Workflows: steps that run by themselves; list-workflow-steps says what steps there are.
   create-workflow, update-workflow (the draft, by step key), publish-workflow, then switch-workflow to

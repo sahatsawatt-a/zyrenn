@@ -7,6 +7,8 @@ use App\Models\Board\BoardFolder;
 use App\Models\Board\BoardShape;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Connection;
+use App\Models\Design\Design;
+use App\Models\Design\DesignFolder;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Map\Place;
@@ -83,6 +85,16 @@ trait OwnsContent
     }
 
     /**
+     * Its CAD boards: parts drawn to the millimetre to cut, kept as boards.
+     *
+     * @return HasMany<Board, $this>
+     */
+    public function cads(): HasMany
+    {
+        return $this->hasMany(Board::class)->where('kind', Board::CAD);
+    }
+
+    /**
      * @return HasMany<BoardFolder, $this>
      */
     public function boardFolders(): HasMany
@@ -130,6 +142,22 @@ trait OwnsContent
     public function tripFolders(): HasMany
     {
         return $this->hasMany(TripFolder::class);
+    }
+
+    /**
+     * @return HasMany<Design, $this>
+     */
+    public function designs(): HasMany
+    {
+        return $this->hasMany(Design::class);
+    }
+
+    /**
+     * @return HasMany<DesignFolder, $this>
+     */
+    public function designFolders(): HasMany
+    {
+        return $this->hasMany(DesignFolder::class);
     }
 
     /**

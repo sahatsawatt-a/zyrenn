@@ -3,6 +3,7 @@
 use App\Models\Board\Board;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Chat\ChatRoom;
+use App\Models\Design\Design;
 use App\Models\Map\Trip;
 use App\Models\Note\Note;
 use App\Models\Project;
@@ -18,7 +19,7 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
 // What a project's lists hold changing (ListChanged): any of its members
 Broadcast::channel('projects.{project}', fn (User $user, Project $project) => $project->roleOf($user) !== null);
 
-// Who has a note, board, table, trip or workflow open, and what changes in it. Anyone who
+// Who has a note, board, table, trip, design or workflow open, and what changes in it. Anyone who
 // may see it may listen; what they are shown of each other is their name.
 $here = fn (User $user) => ['id' => $user->id, 'name' => $user->name];
 
@@ -26,6 +27,7 @@ Broadcast::channel('notes.{note}', fn (User $user, Note $note) => $user->can('vi
 Broadcast::channel('boards.{board}', fn (User $user, Board $board) => $user->can('view', $board) ? $here($user) : false);
 Broadcast::channel('tables.{table}', fn (User $user, Table $table) => $user->can('view', $table) ? $here($user) : false);
 Broadcast::channel('trips.{trip}', fn (User $user, Trip $trip) => $user->can('view', $trip) ? $here($user) : false);
+Broadcast::channel('designs.{design}', fn (User $user, Design $design) => $user->can('view', $design) ? $here($user) : false);
 Broadcast::channel('workflows.{workflow}', fn (User $user, Workflow $workflow) => $user->can('view', $workflow) ? $here($user) : false);
 // A suite of browser checks open: how each of its runs goes, as it goes
 Broadcast::channel('checks.{suite}', fn (User $user, BrowserSuite $suite) => $user->can('view', $suite) ? $here($user) : false);

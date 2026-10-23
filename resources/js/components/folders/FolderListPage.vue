@@ -38,6 +38,8 @@ export type ListItem = {
     snippet?: string | null;
     // Only in a project: who changed it last
     edited_by?: string | null;
+    // A picture of it, where the kind keeps one (a design), in place of its icon
+    picture?: string | null;
 };
 
 type ByRef = { url: (ref_id: string) => string };
@@ -352,6 +354,7 @@ const plural = computed(() => props.rootLabel.toLowerCase());
                     :layout="view"
                     :href="routes.show.url(item.ref_id)"
                     :icon="icon"
+                    :picture="item.picture"
                     :title="item.title"
                     :query="props.filters.q"
                     :path="item.path"

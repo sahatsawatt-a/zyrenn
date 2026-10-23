@@ -14,6 +14,8 @@ defineProps<{
     layout: 'grid' | 'list';
     href: InertiaLinkProps['href'];
     icon: Component;
+    // A picture of it in place of the icon, where its kind keeps one
+    picture?: string | null;
     title: string;
     query: string;
     // Only in search results, which span every folder
@@ -50,7 +52,16 @@ defineEmits<{ rename: []; move: []; remove: [] }>();
                     : 'items-center gap-3 py-2.5 pl-4'
             "
         >
+            <img
+                v-if="picture"
+                :src="picture"
+                alt=""
+                class="bg-muted shrink-0 rounded-lg object-contain"
+                :class="layout === 'grid' ? 'aspect-[4/3] w-full' : 'size-8'"
+                loading="lazy"
+            />
             <div
+                v-else
                 class="bg-muted text-muted-foreground group-hover:bg-primary/10 group-hover:text-primary flex shrink-0 items-center justify-center rounded-lg transition-colors"
                 :class="layout === 'grid' ? 'size-10' : 'size-8'"
             >

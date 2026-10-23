@@ -47,3 +47,9 @@ tools/mcp/zyrenn-mcp.sh
 # Local database dumps
 /backup_*.sql
 .plan
+# Models the Lab loads in the browser, fetched once (resources/js/features/lab/live/hands.ts says where from)
+/public/models/
+
+# Python caches and core dumps
+__pycache__/
+/core.[0-9]*

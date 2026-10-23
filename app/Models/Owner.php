@@ -5,6 +5,8 @@ namespace App\Models;
 use App\Models\Board\Board;
 use App\Models\Board\BoardFolder;
 use App\Models\Browser\BrowserSuite;
+use App\Models\Design\Design;
+use App\Models\Design\DesignFolder;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Map\Place;
@@ -59,6 +61,13 @@ interface Owner
     public function boards(): HasMany;
 
     /**
+     * Its CAD boards: parts drawn to cut, kept as boards.
+     *
+     * @return HasMany<Board, covariant Model&Owner>
+     */
+    public function cads(): HasMany;
+
+    /**
      * Boards and prototypes together, as the MCP board tools reach them.
      *
      * @return HasMany<Board, covariant Model&Owner>
@@ -89,6 +98,16 @@ interface Owner
      * @return HasMany<TripFolder, covariant Model&Owner>
      */
     public function tripFolders(): HasMany;
+
+    /**
+     * @return HasMany<Design, covariant Model&Owner>
+     */
+    public function designs(): HasMany;
+
+    /**
+     * @return HasMany<DesignFolder, covariant Model&Owner>
+     */
+    public function designFolders(): HasMany;
 
     /**
      * @return HasMany<PlaceList, covariant Model&Owner>

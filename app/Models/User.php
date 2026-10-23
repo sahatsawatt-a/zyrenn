@@ -36,6 +36,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property string|null $remember_token
  * @property array<string, bool>|null $apps their own space's switches, an app's key => on (App\Support\Apps)
  * @property bool $spellcheck whether the browser checks the spelling of what they write (code never)
+ * @property bool $design_code whether a design opens on its text rather than the builder
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -53,6 +54,7 @@ class User extends Authenticatable implements Owner, PasskeyUser
      */
     protected $attributes = [
         'spellcheck' => true,
+        'design_code' => false,
     ];
 
     /**
@@ -87,6 +89,7 @@ class User extends Authenticatable implements Owner, PasskeyUser
             'two_factor_confirmed_at' => 'datetime',
             'apps' => 'array',
             'spellcheck' => 'boolean',
+            'design_code' => 'boolean',
         ];
     }
 

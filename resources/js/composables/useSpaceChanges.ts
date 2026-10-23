@@ -9,6 +9,7 @@ export type ListKind =
     | 'boards'
     | 'tables'
     | 'trips'
+    | 'designs'
     | 'workflows'
     | 'drive'
     | 'tickets'

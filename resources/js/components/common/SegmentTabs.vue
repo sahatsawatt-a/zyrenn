@@ -53,6 +53,10 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
 <style scoped>
 .segment-tabs {
     display: inline-flex;
+    /* Wider than a phone (the Lab's six), it scrolls sideways */
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: none;
     padding: 2px;
     gap: 2px;
     background-color: var(--muted);

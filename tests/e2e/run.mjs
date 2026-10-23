@@ -20,8 +20,9 @@
 // and says it is there in listener.json.
 //
 // workflow-workers scales the queue workers up and down, so it runs only when
-// named. The app serves 4 requests at a time (PHP_CLI_SERVER_WORKERS); more
-// than 3 lanes mostly wait on it.
+// named. The app serves up to 12 requests at a time (PHP-FPM, docker/php/
+// fpm.conf), and three lanes kept all 12 busy at moments: more lanes mostly
+// wait on it, and on the machine's memory.
 import { spawn } from 'node:child_process';
 import {
     existsSync,

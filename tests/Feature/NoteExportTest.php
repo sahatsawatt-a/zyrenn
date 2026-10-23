@@ -176,6 +176,42 @@ class NoteExportTest extends TestCase
         $this->assertStringNotContainsString('/drive/files/', $files['Notes/Tour.md']);
     }
 
+    public function test_a_3d_model_goes_out_as_its_picture_and_its_file()
+    {
+        Storage::fake('local');
+        Http::fake(['chrome:3000/shots' => Http::response(['shots' => ['modl0001' => base64_encode(self::SHOT)], 'finalUrl' => 'http://web:8080/notes/x'])]);
+        $user = User::factory()->create();
+        $case = DriveFile::factory()->for($user)->create(['name' => 'Sensor case.stl', 'mime' => 'model/stl', 'ext' => 'stl', 'kind' => 'model']);
+        Storage::disk('local')->put($case->path, 'stl bytes');
+        $note = Note::factory()->for($user)->create(['title' => 'Build', 'content' => $this->doc(
+            $this->code('modl0001', 'model', "file: /drive/files/{$case->ref_id}\nname: Sensor case.stl\ncolor: #dc2626"),
+        )]);
+
+        $files = $this->unzip($this->actingAs($user)->get(route('notes.export'))->assertOk());
+
+        $this->assertSame('stl bytes', $files['Notes/assets/sensor-case.stl']);
+        $this->assertSame(self::SHOT, $files['Notes/assets/'.$note->ref_id.'-model.png']);
+        $this->assertStringContainsString('![Sensor case.stl](assets/'.$note->ref_id.'-model.png)', $files['Notes/Build.md']);
+        $this->assertStringContainsString('[Sensor case.stl](assets/sensor-case.stl)', $files['Notes/Build.md']);
+        $this->assertStringNotContainsString('```model', $files['Notes/Build.md']);
+    }
+
+    public function test_a_3d_model_the_browser_could_not_picture_goes_out_as_its_file()
+    {
+        Storage::fake('local');
+        Http::fake(['chrome:3000/shots' => Http::response('down', 500)]);
+        $user = User::factory()->create();
+        $case = DriveFile::factory()->for($user)->create(['name' => 'board.glb', 'mime' => 'model/gltf-binary', 'ext' => 'glb', 'kind' => 'model']);
+        Storage::disk('local')->put($case->path, 'glb bytes');
+        Note::factory()->for($user)->create(['title' => 'Board', 'content' => $this->doc(
+            $this->code('modl0002', 'model', "file: /drive/files/{$case->ref_id}"),
+        )]);
+
+        $response = $this->actingAs($user)->get(route('notes.export'))->assertOk()->assertHeaderMissing('X-Export-Warning');
+
+        $this->assertStringContainsString('[3D model](assets/board.glb)', $this->unzip($response)['Notes/Board.md']);
+    }
+
     public function test_someone_elses_drive_file_is_linked_not_packed()
     {
         Storage::fake('local');

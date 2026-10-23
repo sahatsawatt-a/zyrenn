@@ -15,13 +15,16 @@ export type AppKey =
     | 'drive'
     | 'maps'
     | 'trips'
+    | 'designs'
+    | 'cad'
     | 'workflows'
     | 'agents'
     | 'knowledge'
     | 'product'
     | 'tickets'
     | 'prototypes'
-    | 'browser_checks';
+    | 'browser_checks'
+    | 'lab';
 
 /** A heading in the sidebar and its apps in order; no title, no heading. */
 export type AppGroup = { title: string | null; apps: AppKey[] };
