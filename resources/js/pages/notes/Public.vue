@@ -36,8 +36,8 @@ const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
         <meta name="robots" content="noindex, nofollow" />
     </Head>
 
-    <div class="bg-background min-h-svh" data-test="public-note">
-        <header class="mx-3 flex items-center gap-2 border-b py-3 sm:mx-8">
+    <div class="public-note bg-background min-h-svh" data-test="public-note">
+        <header class="mx-4 flex items-center gap-2 border-b py-3 sm:mx-8">
             <Link
                 :href="home()"
                 class="flex items-center gap-2 text-sm font-medium"
@@ -45,8 +45,10 @@ const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
                 <AppLogoIcon class="size-5" />
                 ZyrenN
             </Link>
-            <span class="text-muted-foreground ml-auto text-xs">
-                Shared to read · edited {{ editedOn }}
+            <span
+                class="text-muted-foreground bg-muted ml-auto rounded-full px-2.5 py-0.5 text-xs"
+            >
+                Read only
             </span>
         </header>
 
@@ -55,11 +57,14 @@ const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
             :class="note.is_wide ? 'max-w-none' : 'max-w-[800px]'"
         >
             <h1
-                class="text-3xl font-bold tracking-tight break-words sm:text-4xl"
+                class="text-[1.75rem] leading-tight font-bold tracking-tight break-words sm:text-4xl"
                 data-test="public-note-title"
             >
                 {{ note.title || 'Untitled' }}
             </h1>
+            <p class="text-muted-foreground mt-1.5 text-xs sm:text-sm">
+                Edited {{ editedOn }}
+            </p>
         </div>
 
         <TiptapEditor
@@ -70,3 +75,74 @@ const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
         />
     </div>
 </template>
+
+<style>
+/* Read through its link: nothing to edit, so the block's own toolbar ("Quiz")
+   has nothing to offer */
+.public-note .quiz-toolbar {
+    display: none;
+}
+
+/* On a phone: one edge for the title, the words and the blocks, headings
+   that fit on a line or two, and quizzes and reveals that give their room to
+   the words */
+@media (max-width: 640px) {
+    .public-note .editor-surface {
+        padding: 8px 16px 48px !important;
+    }
+
+    .public-note .tiptap h2 {
+        margin: 1.75rem 0 0.75rem;
+        font-size: 1.375rem;
+        line-height: 1.3;
+    }
+
+    .public-note .tiptap h3 {
+        font-size: 1.125rem;
+        line-height: 1.35;
+    }
+
+    .public-note .tiptap div[data-type='callout'] {
+        gap: 0.5rem;
+        padding: 0.75rem 0.875rem !important;
+    }
+
+    .public-note .tiptap div[data-type='callout'] .callout-content {
+        font-size: 14.5px;
+    }
+
+    .public-note .quiz-head {
+        padding: 0.625rem 0.75rem;
+    }
+
+    /* Its words say how far along it is; the bar would push them onto a
+       line of their own */
+    .public-note .quiz-meter {
+        display: none;
+    }
+
+    .public-note .quiz-question {
+        padding: 0.875rem 0.75rem;
+    }
+
+    .public-note .quiz-asked {
+        grid-template-columns: 1.375rem minmax(0, 1fr);
+        gap: 0.5rem;
+        font-size: 15px;
+        line-height: 1.5;
+    }
+
+    .public-note .quiz-number {
+        width: 1.375rem;
+        height: 1.375rem;
+    }
+
+    .public-note .quiz-option {
+        padding: 0.5rem 0.625rem;
+    }
+
+    .public-note .reveal-body {
+        padding: 0 0.75rem 0.5rem;
+    }
+}
+</style>
