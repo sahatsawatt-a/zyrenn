@@ -87,6 +87,12 @@ watch(
     { immediate: true },
 );
 
+// An LED's epoxy as its picture draws it (parts.ts), on a 60 by 60 box: its
+// dome on its body, then its rim -- and the chip the light comes from
+const LED_EPOXY =
+    'M10.5,42 L10.5,22 A19.5,19.5 0 0 1 49.5,22 L49.5,42 Z M7,42 L50,42 L50,48 L7,48 Z';
+const LED_CHIP = { x: 36.5, y: 22 };
+
 const ledGlow = computed(() =>
     symbolOf(props.item.symbol)?.sim === 'led' ? (props.reading?.glow ?? 0) : 0,
 );
@@ -222,41 +228,37 @@ const drawWords =
             listening: false,
         }"
     />
-    <!-- An LED, run: lit in its colour, a halo round it, brighter the more
-         flows -- seen at a glance even zoomed out -->
-    <template v-if="ledGlow > 0.01">
-        <Circle
-            :config="{
-                x: (item.width * 30) / 60,
-                y: (item.height * 24) / 60,
-                radius: (item.width * 58) / 60,
-                fillRadialGradientStartPoint: { x: 0, y: 0 },
-                fillRadialGradientEndPoint: { x: 0, y: 0 },
-                fillRadialGradientStartRadius: 0,
-                fillRadialGradientEndRadius: (item.width * 58) / 60,
-                fillRadialGradientColorStops: [
-                    0,
-                    ledColour(wordsOf(item).value),
-                    0.45,
-                    ledColour(wordsOf(item).value),
-                    1,
-                    'rgba(255,255,255,0)',
-                ],
-                opacity: 0.45 + ledGlow * 0.5,
-                listening: false,
-            }"
-        />
-        <Circle
-            :config="{
-                x: (item.width * 30) / 60,
-                y: (item.height * 24) / 60,
-                radius: (item.width * 14) / 60,
-                fill: '#ffffff',
-                opacity: 0.45 + ledGlow * 0.5,
-                listening: false,
-            }"
-        />
-    </template>
+    <!-- An LED, run: its own epoxy lit from the chip -- white-hot there,
+         its colour out to the edge -- and a glow of that colour round its
+         dome and rim, not a disc over the board; brighter the more flows -->
+    <Path
+        v-if="ledGlow > 0.01"
+        :config="{
+            data: LED_EPOXY,
+            scaleX: item.width / 60,
+            scaleY: item.height / 60,
+            fillRadialGradientStartPoint: LED_CHIP,
+            fillRadialGradientEndPoint: LED_CHIP,
+            fillRadialGradientStartRadius: 0,
+            fillRadialGradientEndRadius: 30,
+            fillRadialGradientColorStops: [
+                0,
+                '#ffffff',
+                0.05 + ledGlow * 0.15,
+                '#ffffff',
+                0.3 + ledGlow * 0.3,
+                ledColour(wordsOf(item).value),
+                1,
+                ledColour(wordsOf(item).value),
+            ],
+            // Still clear enough to see the frame inside it
+            opacity: 0.5 + ledGlow * 0.35,
+            shadowColor: ledColour(wordsOf(item).value),
+            shadowBlur: 6 + ledGlow * 26,
+            shadowOpacity: 1,
+            listening: false,
+        }"
+    />
     <!-- A motor, run: a fan of three blades on its shaft, going round as
          fast as it turns, so speeding up and slowing down are seen -->
     <template
