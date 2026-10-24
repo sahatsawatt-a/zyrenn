@@ -380,10 +380,14 @@ const batteryPack = (
 ): SymbolDef => {
     const width = 160;
     const height = cells * 40 + 40;
+    // Head to tail, as cells in series lie: the first's + to the right,
+    // the next's to the left, and so on
     const cell = (at: number) => {
         const y = 20 + at * 40;
 
-        return `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="40" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="140" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="80" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text><text x="129" y="${y + 22}" font-size="15" font-weight="700" fill="#27272a" text-anchor="middle">+</text><rect x="45" y="${y + 15}" width="8" height="2.5" fill="#e4e4e7"/>`;
+        return at % 2 === 0
+            ? `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="40" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="140" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="80" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text><text x="129" y="${y + 22}" font-size="15" font-weight="700" fill="#27272a" text-anchor="middle">+</text><rect x="45" y="${y + 15}" width="8" height="2.5" fill="#e4e4e7"/>`
+            : `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="62" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="34" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="100" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text><text x="51" y="${y + 22}" font-size="15" font-weight="700" fill="#27272a" text-anchor="middle">+</text><rect x="127" y="${y + 15}" width="8" height="2.5" fill="#e4e4e7"/>`;
     };
     const art = svg(
         width,

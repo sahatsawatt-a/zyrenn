@@ -351,16 +351,24 @@ function whole(name: string) {
 }
 
 /**
- * A battery pack: its holder, and so many AA cells laid in it side by side,
- * their + ends towards its leads -- two of the system's designs put together.
+ * A battery pack: its holder, and so many AA cells laid in it head to tail,
+ * as cells in series are -- each the other way round from the one beside
+ * it -- two of the system's designs put together.
  */
 function batteryPack(cells: number) {
+    const half = cells / 2;
+    // The first slot's cell has its + towards the leads, the next its −
+    const up = -(cells - 1) * 7.25 + (half - 1) * 14.5;
+
     return [
         `// A holder of ${cells} AA cells, ${cells * 1.5} V: red lead +, black lead −`,
         `holder: component system:aa_holder_${cells}`,
-        // A cell stands on its − end; laid down, its + end is to +y. A row
-        // of copies is centred on where it is put
-        `cells: component system:aa_cell at 0, -25.25, 9.5 turn -90, 0, 0 repeat ${cells} every 14.5 along x`,
+        // A cell stands on its − end: turned one way it lies + to +y, the
+        // other + to -y. A row of copies is centred on where it is put
+        `cells: component system:aa_cell at ${up}, -25.25, 9.5 turn -90, 0, 0 repeat ${half} every 29 along x`,
+        // Turned end for end, and over about its length, so its + and −
+        // face up as the others' do
+        `cells_reversed: component system:aa_cell at ${up + 14.5}, 25.25, 9.5 turn 90, 180, 0 repeat ${half} every 29 along x`,
     ].join('\n');
 }
 
