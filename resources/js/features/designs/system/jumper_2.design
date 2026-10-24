@@ -1,0 +1,5 @@
+// Jumper, 2 pins
+// Two pins, 2.54 mm apart, joined by the shunt pushed over them
+strip: box 5.08, 2.54, 2.5 color #18181b
+pins: box 0.64, 0.64, 8.5 at 0, 0, -3 repeat 2 every 2.54 along x color #d4d4d8
+shunt: box 5, 2.5, 6 round 0.3 at 0, 0, 2.5 color #18181b

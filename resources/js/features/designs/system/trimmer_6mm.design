@@ -1,0 +1,7 @@
+// Trimmer knob, 6 mm
+// A small trimmer potentiometer turned with a screwdriver: its orange body, the round rotor on top with its cross slot, three legs
+body: box 6.6, 6.6, 4 round 0.3 color #f97316
+rotor: cylinder 5, 0.6 sides 32 at 0, 0, 4 color #fdba74
+slot: hole box 3.6, 0.6, 0.5 at 0, 0, 4.2 color #9a3412
+slot_2: hole box 0.6, 3.6, 0.5 at 0, 0, 4.2 color #9a3412
+legs: box 0.5, 0.5, 3 at 0, -2.5, -3 repeat 3 every 2.54 along x color #d4d4d8

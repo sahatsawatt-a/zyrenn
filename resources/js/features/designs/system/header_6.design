@@ -1,0 +1,4 @@
+// Pin header, 6 pins
+// A row of 6 square pins, 2.54 mm apart, through a black plastic strip: 6 mm above it, 3 below
+strip: box 15.24, 2.54, 2.5 color #18181b
+pins: box 0.64, 0.64, 11.5 at 0, 0, -3 repeat 6 every 2.54 along x color #d4d4d8

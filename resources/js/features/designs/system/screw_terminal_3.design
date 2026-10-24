@@ -1,0 +1,8 @@
+// Screw terminal, 3 ways
+// A blue screw terminal block, 5.08 mm a way: a screw on top of each, the hole a wire goes into in front (-y)
+block: box 15.24, 7.5, 10 color #1d4ed8
+openings: hole box 3.2, 3, 3.2 at 0, -2.6, 1.6 repeat 3 every 5.08 along x color #172554
+wells: hole cylinder 4, 2 sides 24 at 0, 0.5, 8.2 repeat 3 every 5.08 along x color #172554
+screws: cylinder 3.4, 1.8 sides 24 at 0, 0.5, 8 repeat 3 every 5.08 along x color #cbd5e1
+slots: hole box 2.6, 0.5, 0.6 at 0, 0.5, 9.4 repeat 3 every 5.08 along x color #64748b
+legs: box 1, 0.5, 3.5 at 0, 0.5, -3.5 repeat 3 every 5.08 along x color #d4d4d8

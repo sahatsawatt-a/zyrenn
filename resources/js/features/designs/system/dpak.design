@@ -1,0 +1,5 @@
+// DPAK regulator
+// A regulator in its TO-252 case: the 6.5 mm body, its metal tab soldered to the board behind, two legs in front
+tab: box 5.3, 1.8, 0.5 at 0, 3.4, 0 color #d4d4d8
+body: box 6.5, 6.1, 2.3 round 0.3 at 0, 0, 0 color #18181b
+legs: box 0.75, 2.5, 0.5 at 0, -4.3, 0 repeat 2 every 4.56 along x color #d4d4d8

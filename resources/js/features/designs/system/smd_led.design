@@ -1,0 +1,5 @@
+// SMD LED, 0805
+// A surface-mount LED, 2 × 1.25 mm: its clear lens on a white body, its two metal ends
+ends: box 2, 1.25, 0.45 color #d4d4d8
+body: box 1.2, 1.25, 0.5 color #f8fafc
+lens: box 1, 1, 0.3 at 0, 0, 0.5 color #ef4444a6

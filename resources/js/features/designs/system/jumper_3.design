@@ -1,0 +1,5 @@
+// Jumper, 3 pins
+// Three pins, 2.54 mm apart, the shunt over the first two: which of two ways it is set
+strip: box 7.62, 2.54, 2.5 color #18181b
+pins: box 0.64, 0.64, 11.5 at 0, 0, -3 repeat 3 every 2.54 along x color #d4d4d8
+shunt: box 5, 2.5, 6 round 0.3 at -1.27, 0, 2.5 color #facc15

@@ -68,10 +68,62 @@ const usesOf = (source: string) => [
 ];
 
 const byKey = new Map(models.map((model) => [model.key, model]));
-const groups = (['Components', 'Breadboard parts'] as const).map((name) => ({
-    name,
-    models: models.filter((model) => model.group === name),
-}));
+
+// The same part in other sizes, kept as one entry with its sizes to choose
+// from: a component by its name less its size (capacitor_5x7, _8x10) and
+// its title as "Name, size"; the breadboard parts as listed here
+const PART_SIZES: Record<
+    string,
+    [family: string, title: string, size: string]
+> = {
+    bb_half: ['breadboard', 'Breadboard', 'half, 30 columns'],
+    bb_full: ['breadboard', 'Breadboard', 'full, 63 columns'],
+    bb_battery_2aa: ['aa_pack', 'AA battery pack', '2 cells, 3 V'],
+    bb_battery_4aa: ['aa_pack', 'AA battery pack', '4 cells, 6 V'],
+};
+
+type Entry = {
+    id: string;
+    title: string;
+    sizes: { key: string; label: string }[];
+};
+
+const familyOf = (model: Model) =>
+    model.group === 'Components'
+        ? model.key.replace(/_\d+(x\d+)?$/, '')
+        : (PART_SIZES[model.key]?.[0] ?? model.key);
+const sizeOf = (model: Model) =>
+    model.group === 'Components'
+        ? model.title.split(', ').slice(1).join(', ')
+        : (PART_SIZES[model.key]?.[2] ?? '');
+
+const groups = (['Components', 'Breadboard parts'] as const).map((name) => {
+    const entries = new Map<string, Entry>();
+
+    for (const model of models.filter((each) => each.group === name)) {
+        const id = familyOf(model);
+        const entry = entries.get(id) ?? { id, title: '', sizes: [] };
+        entry.sizes.push({ key: model.key, label: sizeOf(model) });
+        entries.set(id, entry);
+    }
+
+    // One size: its whole title; several: the name they share
+    for (const entry of entries.values()) {
+        const first = byKey.get(entry.sizes[0].key)!;
+        entry.title =
+            entry.sizes.length === 1
+                ? first.title
+                : first.group === 'Components'
+                  ? first.title.split(', ')[0]
+                  : PART_SIZES[first.key][1];
+    }
+
+    return { name, entries: [...entries.values()] };
+});
+const entryOf = (key: string) =>
+    groups
+        .flatMap((group) => group.entries)
+        .find((entry) => entry.sizes.some((size) => size.key === key));
 
 // 3D designs, or 2D drawings: every symbol a circuit draws, a breadboard
 // part as it looks
@@ -86,6 +138,25 @@ const drawings = SYMBOL_GROUPS.map((group) => ({
 
 const picked = ref(models[0]?.key ?? '');
 const model = computed(() => byKey.get(picked.value) ?? null);
+const entry = computed(() => entryOf(picked.value) ?? null);
+// An entry chosen: its first size, unless one of its own is shown already
+const choose = (chosen: Entry) => {
+    if (!chosen.sizes.some((size) => size.key === picked.value)) {
+        picked.value = chosen.sizes[0].key;
+    }
+};
+const chosenEntry = computed({
+    get: () => entry.value?.id ?? '',
+    set: (id: string) => {
+        const found = groups
+            .flatMap((group) => group.entries)
+            .find((each) => each.id === id);
+
+        if (found) {
+            choose(found);
+        }
+    },
+});
 const uses = computed(() => (model.value ? usesOf(model.value.source) : []));
 const usedBy = computed(() =>
     models.filter((each) => usesOf(each.source).includes(picked.value)),
@@ -149,7 +220,7 @@ const usedBy = computed(() =>
 
         <div v-else class="grid gap-5 md:grid-cols-[15rem_1fr]">
             <!-- On a phone, a list to choose from, not a column to scroll past -->
-            <Select v-model="picked">
+            <Select v-model="chosenEntry">
                 <SelectTrigger
                     class="w-full md:hidden"
                     aria-label="System design"
@@ -161,9 +232,9 @@ const usedBy = computed(() =>
                     <SelectGroup v-for="group in groups" :key="group.name">
                         <SelectLabel>{{ group.name }}</SelectLabel>
                         <SelectItem
-                            v-for="each in group.models"
-                            :key="each.key"
-                            :value="each.key"
+                            v-for="each in group.entries"
+                            :key="each.id"
+                            :value="each.id"
                         >
                             {{ each.title }}
                         </SelectItem>
@@ -178,28 +249,50 @@ const usedBy = computed(() =>
                     class="space-y-1"
                 >
                     <h2 class="text-muted-foreground px-2 text-xs font-medium">
-                        {{ group.name }} · {{ group.models.length }}
+                        {{ group.name }} · {{ group.entries.length }}
                     </h2>
                     <button
-                        v-for="each in group.models"
-                        :key="each.key"
+                        v-for="each in group.entries"
+                        :key="each.id"
                         type="button"
-                        class="hover:bg-muted w-full rounded-md px-2 py-1.5 text-left text-sm"
-                        :class="{ 'bg-muted font-medium': each.key === picked }"
-                        :aria-current="each.key === picked ? 'true' : undefined"
-                        :data-test="`model-${each.key}`"
-                        @click="picked = each.key"
+                        class="hover:bg-muted flex w-full items-baseline gap-2 rounded-md px-2 py-1.5 text-left text-sm"
+                        :class="{
+                            'bg-muted font-medium': each.id === entry?.id,
+                        }"
+                        :aria-current="
+                            each.id === entry?.id ? 'true' : undefined
+                        "
+                        :data-test="`model-${each.sizes[0].key}`"
+                        @click="choose(each)"
                     >
-                        {{ each.title }}
+                        <span class="flex-1">{{ each.title }}</span>
+                        <span
+                            v-if="each.sizes.length > 1"
+                            class="text-muted-foreground text-xs font-normal"
+                            >{{ each.sizes.length }} sizes</span
+                        >
                     </button>
                 </section>
             </nav>
 
             <article v-if="model" class="min-w-0 space-y-3" data-test="model">
-                <div>
+                <div class="space-y-2">
                     <h2 class="text-lg font-semibold">
-                        {{ model.title }}
+                        {{ entry?.title ?? model.title }}
                     </h2>
+                    <!-- The same part in each size it comes in -->
+                    <SegmentTabs
+                        v-if="entry && entry.sizes.length > 1"
+                        v-model="picked"
+                        label="Its size"
+                        :options="
+                            entry.sizes.map((size) => ({
+                                value: size.key,
+                                label: size.label,
+                                test: `size-${size.key}`,
+                            }))
+                        "
+                    />
                     <p class="text-muted-foreground text-sm">
                         {{ model.about }}
                     </p>

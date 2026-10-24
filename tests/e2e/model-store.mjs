@@ -52,7 +52,7 @@ await runBoard(
                 const uses = await byTest('model-uses').innerText();
 
                 return (
-                    uses.includes('Holder for 2 AA cells') &&
+                    uses.includes('AA cell holder, 2 cells') &&
                     uses.includes('AA cell')
                 );
             },

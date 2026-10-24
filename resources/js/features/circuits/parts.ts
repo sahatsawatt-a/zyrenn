@@ -383,7 +383,7 @@ const batteryPack = (
     const cell = (at: number) => {
         const y = 20 + at * 40;
 
-        return `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="40" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="140" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="78" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text>`;
+        return `<rect x="40" y="${y}" width="100" height="32" rx="6" fill="#d4d4d8" stroke="#71717a"/><rect x="40" y="${y}" width="78" height="32" rx="6" fill="#18181b"/><rect x="140" y="${y + 10}" width="6" height="12" fill="#a1a1aa"/><text x="80" y="${y + 21}" font-size="11" fill="#e4e4e7" text-anchor="middle">AA 1.5V</text><text x="129" y="${y + 22}" font-size="15" font-weight="700" fill="#27272a" text-anchor="middle">+</text><rect x="45" y="${y + 15}" width="8" height="2.5" fill="#e4e4e7"/>`;
     };
     const art = svg(
         width,
@@ -428,6 +428,9 @@ const nineVolt = (() => {
             `<rect x="20" y="20" width="96" height="40" rx="6" fill="#facc15"/>`,
             `<rect x="38" y="6" width="18" height="16" rx="3" fill="#a1a1aa"/><rect x="76" y="8" width="22" height="14" rx="2" fill="#a1a1aa"/>`,
             `<text x="68" y="120" font-size="26" font-weight="700" fill="#facc15" text-anchor="middle">9V</text>`,
+            // Its snaps marked: the small round +, the six-sided −
+            `<text x="47" y="44" font-size="18" font-weight="700" fill="#1f2937" text-anchor="middle">+</text>`,
+            `<rect x="81" y="36" width="12" height="3" fill="#1f2937"/>`,
             // The clip's leads, off its snaps to the two pins on its left
             `<path d="M47,6 C47,0 20,2 12,20 C6,32 8,40 0,40" stroke="#dc2626" stroke-width="5" fill="none" stroke-linecap="round"/>`,
             `<path d="M87,8 C87,0 36,2 22,30 C14,46 10,60 0,60" stroke="#111111" stroke-width="5" fill="none" stroke-linecap="round"/>`,

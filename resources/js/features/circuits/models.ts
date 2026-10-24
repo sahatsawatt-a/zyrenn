@@ -284,28 +284,27 @@ const MODELS: Record<string, (value: string) => string> = {
             'top: box 26.5, 17.5, 4.5 round 2 at 0, 0, 44 color #facc15',
             'plus: cylinder 5.8, 3 at -6.35, 0, 48.5 color #d4d4d8',
             'minus: cylinder 7.8, 3 sides 6 at 6.35, 0, 48.5 color #d4d4d8',
+            // Its snaps marked on its top: the small round + and the six-sided −
+            'plus_mark: text "+" size 4 depth 0.1 at -6.35, -6.6, 48.5 color #1f2937',
+            'minus_mark: box 2.6, 0.6, 0.1 at 6.35, -6.6, 48.5 color #1f2937',
             'label: text "9V" size 8 depth 0.1 at 0, -8.75, 22 turn 90, 0, 0 color #facc15',
         ].join('\n'),
     bb_l298n: () =>
         [
             '// An L298N motor driver board: the chip under its heatsink, screw terminals for the motor and the supply',
-            'pcb: box 43, 43, 1.6 at 0, 0, 0 color #b91c1c',
+            "// 43 × 43 mm: the heatsink and its fins, the motor terminals on the left, the supply terminal and the input pins along the front, its capacitors, regulator, 5 V jumper and power light -- each of the system's own parts",
+            'pcb: box 43, 43, 1.6 color #b91c1c',
             'heatsink: box 23, 15, 3 at 4, 8, 1.6 color #111827',
             'fins: box 1.2, 15, 18 at 4, 8, 4.6 repeat 9 every 2.6 along x color #1f2937',
-            'motor_terminal: box 7.5, 10, 9.5 at -17.5, 6, 1.6 repeat 2 every 13 along y color #1d4ed8',
-            'supply_terminal: box 15, 7.5, 9.5 at -8, -17.5, 1.6 color #1d4ed8',
-            'screws: cylinder 3, 1 at -17.5, 6, 11 repeat 2 every 13 along y color #cbd5e1',
-            'header: box 15.24, 2.54, 2.5 at 10, -17.5, 1.6 color #18181b',
-            'pins: box 0.64, 0.64, 8.5 at 10, -17.5, 1.6 repeat 6 every 2.54 along x color #d4d4d8',
-            'label: text "L298N" size 3 depth 0.05 at 4, -6, 1.6 color #fef2f2',
-            // Its two 220 µF capacitors, the 78M05 regulator, the jumper
-            // that lets it make 5 V, and its power light
-            'capacitors: cylinder 8, 10 sides 32 at 9, -7, 1.6 repeat 2 every 10 along x color #1e3a8a',
-            'capacitor_tops: cylinder 7.2, 0.2 sides 32 at 9, -7, 11.6 repeat 2 every 10 along x color #cbd5e1',
-            'regulator: box 6.5, 6, 2.3 at -8, -7, 1.6 color #18181b',
-            'jumper_pins: box 0.64, 0.64, 6 at -13, -12, 1.6 repeat 2 every 2.54 along x color #d4d4d8',
-            'jumper_cap: box 5, 2.5, 6 at -13, -12, 2.5 color #18181b',
-            'power_led: cylinder 3, 4 sides 16 at 18.5, 12, 1.6 color #ef4444a6',
+            // The motor's terminals face out of the left edge
+            'motor_terminals: component system:screw_terminal_2 at -17.2, 6, 1.6 turn 0, 0, -90 repeat 2 every 13 along y',
+            'supply_terminal: component system:screw_terminal_3 at -8, -17.2, 1.6',
+            'inputs: component system:header_6 at 10, -17.5, 1.6',
+            'capacitors: component system:capacitor_8x10 at 9, -7, 1.6 repeat 2 every 10 along x',
+            'regulator: component system:dpak at -8, -6, 1.6',
+            'jumper_5v: component system:jumper_2 at -14, -10, 1.6',
+            'power_led: component system:smd_led at 18.5, 12, 1.6',
+            'label: text "L298N" size 3 depth 0.05 at 4, -14, 1.6 color #fef2f2',
         ].join('\n'),
     bb_servo: () =>
         [
@@ -325,7 +324,7 @@ const MODELS: Record<string, (value: string) => string> = {
     bb_pir: () =>
         [
             '// An HC-SR501 PIR motion sensor: its white lens over the sensor, three pins below',
-            '// 32.2 × 24.3 mm, as its datasheet draws it: the Fresnel lens on top; under the board the pins, the two knobs (sensitivity, time), the trigger jumper and the BISS0001 chip',
+            "// 32.2 × 24.3 mm, as its datasheet draws it: the Fresnel lens on top; under the board the pins, the two knobs (sensitivity, time), the trigger jumper, the BISS0001 chip, its regulator and capacitor -- each of the system's own parts",
             // The lens's dome first, trimmed to stand on its foot: a hole
             // cuts what is above it, and the board isn't yet
             'lens: sphere 23 at 0, 0, -7.3 color #f8fafc',
@@ -333,17 +332,13 @@ const MODELS: Record<string, (value: string) => string> = {
             'lens_foot: box 23.5, 23.5, 3 round 1 at 0, 0, 1.2 color #f8fafc',
             'pcb: box 32.2, 24.3, 1.2 color #166534',
             'mount_holes: hole cylinder 2.2, 3 at 0, 0, -1 repeat 2 every 29 along x',
-            // Underneath: each part hangs from the board's underside
-            'header: box 7.62, 2.54, 2.5 at 0, -10.4, -2.5 color #18181b',
-            'pins: box 0.64, 0.64, 8.5 at 0, -10.4, -8.5 repeat 3 every 2.54 along x color #d4d4d8',
-            'knobs: box 6.5, 6.5, 3.6 at 8.6, -6.6, -3.6 repeat 2 every 7.4 along x color #f97316',
-            'knob_slots: box 0.6, 3.6, 0.3 at 8.6, -6.6, -3.9 repeat 2 every 7.4 along x color #9a3412',
-            'jumper_pins: box 0.64, 0.64, 3 at -11.5, -6.6, -3 repeat 3 every 2.54 along y color #d4d4d8',
-            'jumper_cap: box 2.5, 5, 2.5 at -11.5, -7.9, -3.2 color #facc15',
-            'chip: box 10, 4, 1.6 at -2, 3.5, -1.6 color #18181b',
-            'chip_legs: box 0.4, 6, 0.3 at -2, 3.5, -0.5 repeat 8 every 1.27 along x color #d4d4d8',
-            'capacitor: cylinder 5, 5 at 10, 6, -5 color #1e3a8a',
-            'regulator: box 3, 1.6, 1.1 at 5.5, 7.5, -1.1 color #27272a',
+            // Underneath, each turned over to hang from the board's underside
+            'pins: component system:header_3 at 0, -10.4, 0 turn 180, 0, 0',
+            'knobs: component system:trimmer_6mm at 8.6, -6.6, 0 turn 180, 0, 0 repeat 2 every 7.4 along x',
+            'trigger_jumper: component system:jumper_3 at -11.5, -6.6, 0 turn 180, 0, 90',
+            'chip: component system:soic_16 at -2, 3.5, 0 turn 180, 0, 0',
+            'regulator: component system:sot_23 at 6, 8, 0 turn 180, 0, 0',
+            'capacitor: component system:capacitor_5x7 at 11.5, 6, 0 turn 180, 0, 0',
         ].join('\n'),
 };
 
