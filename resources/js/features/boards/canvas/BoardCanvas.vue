@@ -37,6 +37,7 @@ import PresentControls from '../deck/PresentControls.vue';
 import { BUILD_HIDDEN } from '../deck/useBuild';
 import { ERASING } from '../model/erase';
 import { FADE, useShow } from '../deck/useShow';
+import { useSwipe } from '../deck/useSwipe';
 import BoardFormulae from '../drawing/BoardFormulae.vue';
 import BoardNode from '../drawing/BoardNode.vue';
 import { provideBoardTheme } from '../drawing/useBoardTheme';
@@ -216,9 +217,11 @@ const measurePage = () => {
 onMounted(measurePage);
 useEventListener(window, 'resize', measurePage);
 
-const pageStyle = computed(() => ({
-    height: `calc(100svh - ${pageOffset.value}px)`,
-}));
+// Presenting, the board is the whole screen: laid over the page even where
+// the browser won't go full screen (an iPhone)
+const pageStyle = computed(() =>
+    presenting.value ? {} : { height: `calc(100svh - ${pageOffset.value}px)` },
+);
 
 // ------------------------------------------------------------------ Canvas
 const canvas = useTemplateRef<HTMLDivElement>('canvas');
@@ -318,6 +321,7 @@ const {
     presenting,
     frameIndex,
     currentFrame,
+    slideWindow,
     showFrame,
     fullScreen,
     enterFullScreen,
@@ -344,6 +348,13 @@ const {
     presenter: () => props.presenter,
     slideDecor,
     stage,
+});
+
+// A swipe across the slide goes through the show, as a tap does
+const swipe = useSwipe({
+    on: () => presenting.value,
+    next: () => advance(),
+    back: () => retreat(),
 });
 
 // What a slide's animations keep hidden just now, where each item is drawn
@@ -375,9 +386,8 @@ const nameOf = (id: string) => {
 
 const spaceHeld = ref(false);
 
-const panning = computed(
-    () => spaceHeld.value || (tool.value === 'select' && presenting.value),
-);
+// (Presenting, a drag is a swipe through the show, not a way round the board)
+const panning = computed(() => spaceHeld.value && !presenting.value);
 
 const stageConfig = computed(() => ({
     width: width.value || 1,
@@ -814,8 +824,10 @@ const {
     tool,
     presenting,
     stage,
-    // Presenting, a click on the slide is the next click of the show
-    click: (event) => (presenting.value ? advance() : onClick(event)),
+    // Presenting, a click on the slide is the next click of the show -- and
+    // the end of a swipe is the swipe's
+    click: (event) =>
+        presenting.value ? swipe.moved() || advance() : onClick(event),
 });
 
 /** A sketch kept on its Uno, as its notes: undone like any change. */
@@ -1097,7 +1109,7 @@ defineExpose({ board, camera });
         ref="page"
         :style="pageStyle"
         class="flex min-h-0 flex-none flex-col overflow-hidden"
-        :class="{ 'bg-background': presenting }"
+        :class="{ 'fixed inset-0 z-50 bg-black': presenting }"
     >
         <!-- One slim bar: what this is, where it stands, and what to do with it -->
         <BoardBar
@@ -1137,15 +1149,19 @@ defineExpose({ board, camera });
             "
             @dragover.prevent
             @drop="onDropFiles"
+            @pointerdown.capture="swipe.down"
+            @pointerup.capture="swipe.up"
+            @pointercancel.capture="swipe.cancel"
             @pointermove="onCanvasPointer"
             @pointerleave="
                 pointers?.point(null);
                 pointerOnBoard = null;
             "
             :data-camera="`${camera.position.value.x},${camera.position.value.y},${camera.scale.value}`"
-            class="relative min-h-[420px] flex-1 overflow-hidden"
-            :style="{ backgroundColor: theme.paper }"
+            class="relative flex-1 overflow-hidden"
+            :style="{ backgroundColor: presenting ? '#000' : theme.paper }"
             :class="{
+                'min-h-[420px]': !presenting,
                 'cursor-grab': panning,
                 'cursor-grabbing': rightPan.dragging.value,
                 'board-erasing': tool === 'eraser' && !panning,
@@ -1548,6 +1564,20 @@ defineExpose({ board, camera });
                 :compact="compact"
                 @zoom="camera.zoomBy($event, { x: width / 2, y: height / 2 })"
                 @fit="fitAll()"
+            />
+
+            <!-- Presenting, only the slide: the board round it in black -->
+            <div
+                v-if="slideWindow"
+                class="pointer-events-none absolute"
+                :style="{
+                    left: `${slideWindow.x}px`,
+                    top: `${slideWindow.y}px`,
+                    width: `${slideWindow.width}px`,
+                    height: `${slideWindow.height}px`,
+                    boxShadow: '0 0 0 100vmax #000',
+                }"
+                data-test="present-window"
             />
 
             <!-- A fade between slides goes through black -->

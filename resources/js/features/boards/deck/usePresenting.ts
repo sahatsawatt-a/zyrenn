@@ -12,6 +12,12 @@ type Show = {
         select: (ids: string[]) => void;
     };
     camera: {
+        /** Where the camera would be to fit a box: its zoom and offset. */
+        cameraFor: (
+            box: { x: number; y: number; width: number; height: number },
+            padding?: number,
+            inset?: { bottom?: number },
+        ) => { scale: number; x: number; y: number };
         focus: (
             box: { x: number; y: number; width: number; height: number } | null,
             options?: {
@@ -57,16 +63,42 @@ export function usePresenting({
     // When this showing began, for the presenter's clock
     const startedAt = ref(0);
 
+    // The slide fills the screen, edge to edge, as a slideshow's does
     const fit = (frame: Item, animate = false) =>
         camera.focus(boundsOf(frame), {
             animate,
-            padding: 24,
+            padding: 0,
             inset: { bottom: below() },
         });
 
     const currentFrame = computed(
         () => board.frames.value[frameIndex.value] ?? null,
     );
+
+    /**
+     * Where the slide is on the screen while it is shown: where the camera
+     * fits it, wherever the camera is on its way. What is round it is
+     * covered, so the show is the slide alone -- not the board's other
+     * slides beside it on a wide screen -- and the next one slides in under
+     * it.
+     */
+    const slideWindow = computed(() => {
+        const frame = currentFrame.value;
+
+        if (!presenting.value || !frame || !width.value || !height.value) {
+            return null;
+        }
+
+        const box = boundsOf(frame);
+        const at = camera.cameraFor(box, 0, { bottom: below() });
+
+        return {
+            x: at.x + box.x * at.scale,
+            y: at.y + box.y * at.scale,
+            width: box.width * at.scale,
+            height: box.height * at.scale,
+        };
+    });
 
     const showFrame = (index: number, animate = true) => {
         const frames = board.frames.value;
@@ -160,6 +192,7 @@ export function usePresenting({
         presenting,
         frameIndex,
         currentFrame,
+        slideWindow,
         showFrame,
         refit,
         startedAt,

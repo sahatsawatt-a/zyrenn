@@ -199,6 +199,25 @@ await runBoard(
         await page.keyboard.press('Escape');
         await page.locator('[data-test="present"]').click();
         await page.locator('[data-test="frame-position"]').waitFor();
+        await soon(
+            'only the slide is shown: the board round it covered, the slide as wide as the screen lets it be',
+            () =>
+                page.evaluate(() => {
+                    const shown = document
+                        .querySelector('[data-test="present-window"]')
+                        ?.getBoundingClientRect();
+                    const screen = document
+                        .querySelector('[data-test="present-window"]')
+                        ?.parentElement?.getBoundingClientRect();
+
+                    return (
+                        !!shown &&
+                        Math.abs(shown.width / shown.height - 16 / 9) < 0.01 &&
+                        (Math.abs(shown.width - screen.width) < 1 ||
+                            Math.abs(shown.height - screen.height) < 1)
+                    );
+                }),
+        );
         await page.keyboard.press('n');
         await soon('N shows the speaker notes under the slide', async () =>
             (

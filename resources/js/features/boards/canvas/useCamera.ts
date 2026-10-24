@@ -269,6 +269,7 @@ export function useCamera(
         toBoard,
         visibleBox,
         zoomBy,
+        cameraFor,
         focus,
         reveal,
         readable,

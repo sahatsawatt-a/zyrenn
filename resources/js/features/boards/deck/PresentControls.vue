@@ -7,6 +7,8 @@ import {
     NotebookText,
     X,
 } from '@lucide/vue';
+import { useEventListener } from '@vueuse/core';
+import { onBeforeUnmount, onMounted, ref } from 'vue';
 import type { Item } from '../model/items';
 import { NOTES_ROOM } from './useShow';
 import Tip from '@/components/common/Tip.vue';
@@ -33,6 +35,39 @@ const emit = defineEmits<{
     fullScreen: [];
     stop: [];
 }>();
+
+// On a phone the bar sits over the foot of the slide: after a touch it goes
+// once the show is left alone a moment, and the next touch brings it back.
+// A mouse keeps it.
+const HIDE_AFTER = 3000;
+const barShown = ref(true);
+let hiding: ReturnType<typeof setTimeout> | undefined;
+
+const hideSoon = () => {
+    clearTimeout(hiding);
+    hiding = setTimeout(() => (barShown.value = false), HIDE_AFTER);
+};
+
+useEventListener(
+    window,
+    'pointerdown',
+    (event: PointerEvent) => {
+        barShown.value = true;
+        clearTimeout(hiding);
+
+        if (event.pointerType === 'touch') {
+            hideSoon();
+        }
+    },
+    { capture: true },
+);
+
+onMounted(() => {
+    if (window.matchMedia?.('(pointer: coarse)').matches) {
+        hideSoon();
+    }
+});
+onBeforeUnmount(() => clearTimeout(hiding));
 </script>
 
 <template>
@@ -58,7 +93,10 @@ const emit = defineEmits<{
 
     <!-- Frame position, arrows, and a way out -->
     <div
-        class="bg-background/95 absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-2 py-1.5 shadow-lg"
+        class="bg-background/95 absolute bottom-4 left-1/2 flex -translate-x-1/2 items-center gap-2 rounded-full border px-2 py-1.5 shadow-lg transition-opacity duration-300"
+        :class="{ 'pointer-events-none opacity-0': !barShown }"
+        data-test="present-bar"
+        :data-shown="barShown"
     >
         <button
             type="button"
