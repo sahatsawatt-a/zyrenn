@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { Box } from '@lucide/vue';
+import { Head, router } from '@inertiajs/vue3';
+import { Box, Pencil, RotateCcw } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FoldSection from '@/components/common/FoldSection.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
 import {
     Select,
     SelectContent,
@@ -16,47 +25,84 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { SYMBOL_GROUPS } from '@/features/boards/circuit/symbols';
-import { MODELLED, modelOf } from '@/features/circuits/models';
+import type { SymbolDef } from '@/features/boards/circuit/symbols';
+import ArtEditor from '@/features/circuits/ArtEditor.vue';
+import { MODELLED, builtModelOf, modelOf } from '@/features/circuits/models';
 import PartModel from '@/features/circuits/PartModel.vue';
 import { BREADBOARD_PARTS } from '@/features/circuits/parts';
 import { symbolPicture } from '@/features/circuits/symbolPicture';
-import { SYSTEM_DESIGNS, aboutOf, titleOf } from '@/features/designs/system';
+import {
+    SYSTEM_DESIGNS,
+    aboutOf,
+    systemDesigns,
+    titleOf,
+} from '@/features/designs/system';
+import { edited as editedParts } from '@/features/designs/system/edited';
+import { edit as editRoute, reset as resetRoute } from '@/routes/admin/models';
+import { show as designPage } from '@/routes/designs';
 
-// The system's 3D store, for the app's admins: its own designs, kept with
-// the code -- the pieces (an AA cell, a battery holder, an Uno) and the
-// breadboard parts a circuit shows in 3D, some made of those pieces. Each
-// one turned in 3D, with its text, what it uses and what uses it.
+// The system's parts store, for the app's admins: its own designs, kept
+// with the code -- the pieces (an AA cell, a battery holder, an Uno) and the
+// breadboard parts a circuit shows in 3D, some made of those pieces -- and
+// how each part is drawn in 2D. Each one turned in 3D, with its text, what it
+// uses and what uses it. Any of them can be changed: a design in the
+// builder, a drawing here; the change is drawn for everyone, and taken back
+// puts the built-in one back (SystemParts.php).
+
+type Changed = { updated_at: string | null; by: string | null };
+
+const props = defineProps<{
+    // What admins have changed, by name: the rest is as built
+    edited: {
+        designs: Record<string, Changed & { ref_id: string }>;
+        art: Record<string, Changed>;
+    };
+}>();
 
 type Model = {
     // How it is named: "system:aa_cell", or a part's symbol
     key: string;
+    // ...and as the design that stands in for it: "model:bb_led"
+    name: string;
     title: string;
     about: string;
+    // As it is now, and as built
     source: string;
+    built: string;
     group: 'Components' | 'Breadboard parts';
 };
 
-const models: Model[] = [
-    ...Object.entries(SYSTEM_DESIGNS).map(([key, design]) => ({
-        key,
-        title: design.title,
-        about: aboutOf(design.source),
-        source: design.source,
-        group: 'Components' as const,
-    })),
-    ...MODELLED.map((id) => {
-        const part = BREADBOARD_PARTS.find((each) => each.id === id)!;
-        const source = modelOf(id, part.value ?? '')!;
+const models = computed<Model[]>(() => {
+    // Read again when the changes come in
+    void editedParts.value;
+    const now = systemDesigns();
 
-        return {
-            key: id,
-            title: part.label,
-            about: titleOf(source),
-            source,
-            group: 'Breadboard parts' as const,
-        };
-    }),
-];
+    return [
+        ...Object.entries(SYSTEM_DESIGNS).map(([key, design]) => ({
+            key,
+            name: key,
+            title: design.title,
+            about: aboutOf(design.source),
+            source: now[key]?.source ?? design.source,
+            built: design.source,
+            group: 'Components' as const,
+        })),
+        ...MODELLED.map((id) => {
+            const part = BREADBOARD_PARTS.find((each) => each.id === id)!;
+            const built = builtModelOf(id, part.value ?? '')!;
+
+            return {
+                key: id,
+                name: `model:${id}`,
+                title: part.label,
+                about: titleOf(built),
+                source: modelOf(id, part.value ?? '')!,
+                built,
+                group: 'Breadboard parts' as const,
+            };
+        }),
+    ];
+});
 
 /** The system designs a design's text uses whole. */
 const usesOf = (source: string) => [
@@ -67,7 +113,9 @@ const usesOf = (source: string) => [
     ),
 ];
 
-const byKey = new Map(models.map((model) => [model.key, model]));
+const byKey = computed(
+    () => new Map(models.value.map((model) => [model.key, model])),
+);
 
 // The same part in other sizes, kept as one entry with its sizes to choose
 // from: a component by its name less its size (capacitor_5x7, _8x10) and
@@ -100,7 +148,7 @@ const sizeOf = (model: Model) =>
 const groups = (['Components', 'Breadboard parts'] as const).map((name) => {
     const entries = new Map<string, Entry>();
 
-    for (const model of models.filter((each) => each.group === name)) {
+    for (const model of models.value.filter((each) => each.group === name)) {
         const id = familyOf(model);
         const entry = entries.get(id) ?? { id, title: '', sizes: [] };
         entry.sizes.push({ key: model.key, label: sizeOf(model) });
@@ -109,7 +157,7 @@ const groups = (['Components', 'Breadboard parts'] as const).map((name) => {
 
     // One size: its whole title; several: the name they share
     for (const entry of entries.values()) {
-        const first = byKey.get(entry.sizes[0].key)!;
+        const first = byKey.value.get(entry.sizes[0].key)!;
         entry.title =
             entry.sizes.length === 1
                 ? first.title
@@ -128,16 +176,21 @@ const entryOf = (key: string) =>
 // 3D designs, or 2D drawings: every symbol a circuit draws, a breadboard
 // part as it looks
 const view = ref<'3d' | '2d'>('3d');
-const drawings = SYMBOL_GROUPS.map((group) => ({
-    group: group.name,
-    symbols: group.symbols.map((symbol) => ({
-        symbol,
-        picture: symbolPicture(symbol),
-    })),
-}));
+const drawings = computed(() => {
+    // Drawn again when the changes come in
+    void editedParts.value;
 
-const picked = ref(models[0]?.key ?? '');
-const model = computed(() => byKey.get(picked.value) ?? null);
+    return SYMBOL_GROUPS.map((group) => ({
+        group: group.name,
+        symbols: group.symbols.map((symbol) => ({
+            symbol,
+            picture: symbolPicture(symbol),
+        })),
+    }));
+});
+
+const picked = ref(models.value[0]?.key ?? '');
+const model = computed(() => byKey.value.get(picked.value) ?? null);
 const entry = computed(() => entryOf(picked.value) ?? null);
 // An entry chosen: its first size, unless one of its own is shown already
 const choose = (chosen: Entry) => {
@@ -159,8 +212,66 @@ const chosenEntry = computed({
 });
 const uses = computed(() => (model.value ? usesOf(model.value.source) : []));
 const usedBy = computed(() =>
-    models.filter((each) => usesOf(each.source).includes(picked.value)),
+    models.value.filter((each) => usesOf(each.source).includes(picked.value)),
 );
+
+// ------------------------------------------------- Changing one of them
+/** The one shown, as an admin changed it; null while it is as built. */
+const changedModel = computed(() =>
+    model.value ? (props.edited.designs[model.value.name] ?? null) : null,
+);
+
+const when = (at: string | null) =>
+    at
+        ? new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' })
+        : '';
+
+/** Into the builder: the design that stands in for it, made the first time. */
+const change = () => {
+    const shown = model.value;
+
+    if (!shown) {
+        return;
+    }
+
+    if (changedModel.value) {
+        router.visit(designPage(changedModel.value.ref_id));
+
+        return;
+    }
+
+    router.post(editRoute(), {
+        name: shown.name,
+        title:
+            shown.group === 'Components' ? shown.title : `${shown.title} in 3D`,
+        source: shown.built,
+    });
+};
+
+// Taking a change back: asked first, in the app's own dialog
+const resetting = ref(false);
+const reset = () => {
+    const shown = model.value;
+
+    if (shown) {
+        router.delete(resetRoute(shown.name), {
+            preserveScroll: true,
+            onFinish: () => (resetting.value = false),
+        });
+    }
+};
+
+// A drawing being changed
+const drawing = ref<SymbolDef | null>(null);
+const drawingOpen = computed({
+    get: () => drawing.value !== null,
+    set: (open: boolean) => {
+        if (!open) {
+            drawing.value = null;
+        }
+    },
+});
+const reloadEdited = () => router.reload({ only: ['edited'] });
 </script>
 
 <template>
@@ -203,16 +314,40 @@ const usedBy = computed(() =>
                         <!-- Drawn from the app's own symbols, not anything typed -->
                         <div
                             class="text-foreground flex aspect-[4/3] items-center justify-center [&>svg]:max-h-full [&>svg]:max-w-full"
+                            data-test="drawing-picture"
                             :class="{ 'rounded bg-[#f4f2ec]': symbol.real }"
                             v-html="picture"
                         />
-                        <p class="mt-1 truncate text-xs font-medium">
-                            {{ symbol.label }}
-                        </p>
+                        <div class="mt-1 flex items-center gap-1">
+                            <p
+                                class="min-w-0 flex-1 truncate text-xs font-medium"
+                            >
+                                {{ symbol.label }}
+                            </p>
+                            <!-- A breadboard part's drawing, changed here -->
+                            <Button
+                                v-if="symbol.real && symbol.art"
+                                variant="ghost"
+                                size="icon"
+                                class="size-6"
+                                :aria-label="`Change the drawing of the ${symbol.label}`"
+                                :data-test="`drawing-change-${symbol.id}`"
+                                @click="drawing = symbol"
+                            >
+                                <Pencil class="size-3.5" />
+                            </Button>
+                        </div>
                         <p class="text-muted-foreground truncate text-[11px]">
                             {{ symbol.id }} · {{ symbol.pins.length }}
                             {{ symbol.pins.length === 1 ? 'pin' : 'pins' }}
                         </p>
+                        <Badge
+                            v-if="edited.art[symbol.id]"
+                            variant="secondary"
+                            class="mt-1"
+                            :data-test="`drawing-changed-${symbol.id}`"
+                            >Changed</Badge
+                        >
                     </li>
                 </ul>
             </section>
@@ -305,6 +440,29 @@ const usedBy = computed(() =>
                     <PartModel :key="model.key" :source="model.source" />
                 </div>
 
+                <!-- Changed in the builder, for everyone; or taken back -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <Button size="sm" data-test="model-change" @click="change">
+                        <Pencil /> Change in the builder
+                    </Button>
+                    <template v-if="changedModel">
+                        <Badge variant="secondary" data-test="model-changed">
+                            Changed{{
+                                changedModel.by ? ` by ${changedModel.by}` : ''
+                            }}
+                            {{ when(changedModel.updated_at) }}
+                        </Badge>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            data-test="model-reset"
+                            @click="resetting = true"
+                        >
+                            <RotateCcw /> Back to built-in
+                        </Button>
+                    </template>
+                </div>
+
                 <dl class="space-y-2 text-sm">
                     <div class="flex flex-wrap items-baseline gap-2">
                         <dt class="text-muted-foreground w-16 text-xs">Name</dt>
@@ -367,5 +525,38 @@ const usedBy = computed(() =>
                 </FoldSection>
             </article>
         </div>
+
+        <ArtEditor
+            v-if="drawing"
+            v-model:open="drawingOpen"
+            :symbol="drawing"
+            :changed="edited.art[drawing.id] ?? null"
+            @saved="reloadEdited"
+        />
+
+        <!-- Taking a change back, asked first -->
+        <Dialog v-model:open="resetting">
+            <DialogContent class="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Back to the built-in design?</DialogTitle>
+                    <DialogDescription>
+                        {{ model?.title }} will be drawn as the app has it
+                        again, for everyone. The changed design is deleted.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button variant="secondary" @click="resetting = false">
+                        Cancel
+                    </Button>
+                    <Button
+                        variant="destructive"
+                        data-test="model-reset-confirm"
+                        @click="reset"
+                    >
+                        Back to built-in
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

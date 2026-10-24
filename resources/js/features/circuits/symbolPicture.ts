@@ -1,5 +1,6 @@
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import { PIN_TEXT_SIZE } from '@/features/boards/circuit/symbols';
+import { artOf } from './edits';
 
 const escaped = (text: string) =>
     text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -9,14 +10,16 @@ const escaped = (text: string) =>
  * as it looks (its drawing, for its usual value); any other as the board
  * draws it -- its lines, a chip's pin names -- with a dot on each pin.
  */
-export const symbolPicture = (symbol: SymbolDef): string => {
+export const symbolPicture = (
+    symbol: SymbolDef,
+    value = symbol.value ?? '',
+): string => {
     const { width, height } = symbol;
     const pad = 8;
     const box = `${-pad} ${-pad} ${width + 2 * pad} ${height + 2 * pad}`;
 
     if (symbol.real && symbol.art) {
-        return symbol
-            .art(symbol.value ?? '')
+        return artOf(symbol, value)
             .replace(
                 /viewBox="[^"]*"/,
                 `viewBox="${box}" preserveAspectRatio="xMidYMid meet"`,

@@ -4,6 +4,7 @@
 // name, "cell: component system:aa_cell", as it would another design by its
 // ref_id, so a battery pack is its holder and its cells put together.
 import type { Components } from '../engine/build';
+import { edited } from './edited';
 
 /** How a system design is named where it is used. */
 export const SYSTEM = 'system:';
@@ -29,3 +30,16 @@ export const SYSTEM_DESIGNS: Components = Object.fromEntries(
         { title: titleOf(source), source, revision: 1 },
     ]),
 );
+
+/**
+ * The system's designs as they are now: those kept here, and in place of any
+ * an admin changed, the change.
+ */
+export const systemDesigns = (): Components => ({
+    ...SYSTEM_DESIGNS,
+    ...Object.fromEntries(
+        Object.entries(edited.value.designs).filter(([name]) =>
+            name.startsWith(SYSTEM),
+        ),
+    ),
+});

@@ -85,6 +85,8 @@ class DesignController extends Controller
             'breadcrumbs' => self::crumbs($design->folder),
             // Whether this person builds by hand or reads the text first
             'code' => $request->user()->design_code,
+            // The system's own design it stands in for, if it is one (SystemParts)
+            'system' => $design->system_name,
         ]);
     }
 

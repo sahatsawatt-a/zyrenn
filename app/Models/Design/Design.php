@@ -9,6 +9,7 @@ use App\Models\Concerns\KeepsRevisions;
 use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Support\Design\DesignText;
+use App\Support\Design\SystemParts;
 use Database\Factories\Design\DesignFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -28,6 +29,7 @@ use Illuminate\Support\Carbon;
  * @property string $source
  * @property string|null $preview
  * @property int $revision
+ * @property string|null $system_name the system's own design it stands in for, "system:aa_cell" or "model:bb_resistor" (SystemParts)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -53,6 +55,13 @@ class Design extends Model
         'source' => '',
         'revision' => 0,
     ];
+
+    protected static function booted(): void
+    {
+        // One of the system's own, changed: every page draws it anew
+        static::saved(fn (Design $design) => $design->system_name !== null && SystemParts::forget());
+        static::deleted(fn (Design $design) => $design->system_name !== null && SystemParts::forget());
+    }
 
     protected function revisedBy(): array
     {

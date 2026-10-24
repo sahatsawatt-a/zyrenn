@@ -1,6 +1,6 @@
 // First, so it hears the browser's Back before Inertia does (lib/pageSteps)
 import './lib/pageSteps';
-import { createInertiaApp } from '@inertiajs/vue3';
+import { createInertiaApp, router } from '@inertiajs/vue3';
 import { initializeTheme } from './composables/useAppearance';
 import AppLayout from './layouts/AppLayout.vue';
 import AuthLayout from './layouts/AuthLayout.vue';
@@ -8,6 +8,7 @@ import SettingsLayout from './layouts/settings/Layout.vue';
 import { watchForUpdates } from './lib/appUpdates';
 import { initializeFlashToast } from './lib/flashToast';
 import { configureEcho } from '@laravel/echo-vue';
+import { followSystemParts } from './features/designs/system/edited';
 
 // The socket rides the page's own origin: nginx carries /app/ through to Reverb
 // (see docker/nginx/app.conf), so it follows whatever address the page was
@@ -29,6 +30,12 @@ if (typeof window !== 'undefined') {
 
     // A newer build out: reloaded at a quiet moment (lib/appUpdates)
     watchForUpdates();
+
+    // The system's parts as its admins changed them, followed page to page
+    // -- the first page too, which Inertia also tells of
+    router.on('navigate', (event) =>
+        followSystemParts(event.detail.page.props.systemParts),
+    );
 }
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';

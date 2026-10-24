@@ -6,6 +6,7 @@ use App\Models\Chat\ChatRoom;
 use App\Models\Project;
 use App\Support\Apps;
 use App\Support\Copyright;
+use App\Support\Design\SystemParts;
 use App\Support\Live\Collab;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -60,6 +61,9 @@ class HandleInertiaRequests extends Middleware
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // What the sidebar shows here: the space's apps that are on, grouped its way
             'sidebar' => fn () => $request->user() ? Apps::sidebar($request->user(), $this->projectOf($request)) : null,
+            // Which of the system's parts, as its admins changed them, the
+            // page should draw with: fetched again when this moves on
+            'systemParts' => fn () => SystemParts::version(),
         ];
     }
 

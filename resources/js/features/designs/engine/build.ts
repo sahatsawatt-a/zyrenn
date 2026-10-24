@@ -19,7 +19,8 @@ import { UNITS, parseDesign } from '../lang/parse';
 import type { Problem } from '../lang/parse';
 import { loadManifold } from './manifold';
 import { textOutlines } from './text';
-import { SYSTEM_DESIGNS } from '../system';
+import { systemDesigns } from '../system';
+import { systemPartsLoaded } from '../system/edited';
 
 type Disposable = { delete: () => void };
 type Keep = <T extends Disposable>(m: T) => T;
@@ -117,6 +118,8 @@ export async function buildDesign(
     components: Components = {},
 ): Promise<Built> {
     const wasm = await loadManifold();
+    // The system's designs as its admins left them, when the page has asked
+    await systemPartsLoaded();
     // Everything Manifold makes lives in WebAssembly until it is let go
     const made: Disposable[] = [];
     const keep = <T extends Disposable>(m: T): T => (made.push(m), m);
@@ -129,7 +132,7 @@ export async function buildDesign(
         wasm,
         keep,
         // The system's own designs, which any design may use
-        components: { ...SYSTEM_DESIGNS, ...components },
+        components: { ...systemDesigns(), ...components },
         colours: new Map(),
     };
 

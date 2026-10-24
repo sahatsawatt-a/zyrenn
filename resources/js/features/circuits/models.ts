@@ -4,8 +4,9 @@
 // and an LED's colour are its value's, as on the board. What is the same
 // wherever it is used -- the Uno, the motor, an AA cell and its holder -- is
 // one of the system's own designs (features/designs/system), used whole.
-import { SYSTEM_DESIGNS } from '@/features/designs/system';
+import { systemDesigns } from '@/features/designs/system';
 import { bandsOf, ohmsOf } from './bands';
+import { editedModel } from './edits';
 import { ledColour } from './parts';
 
 const PITCH = 2.54;
@@ -345,7 +346,7 @@ const MODELS: Record<string, (value: string) => string> = {
 /** A system design used whole, saying first what it is. */
 function whole(name: string) {
     return [
-        `// ${SYSTEM_DESIGNS[`system:${name}`].title}`,
+        `// ${systemDesigns()[`system:${name}`].title}`,
         `${name}: component system:${name}`,
     ].join('\n');
 }
@@ -372,9 +373,19 @@ function batteryPack(cells: number) {
     ].join('\n');
 }
 
-/** A breadboard part's 3D design as a design's text, for its value; none for a part without one. */
-export const modelOf = (symbol: string, value: string): string | null =>
+/** A breadboard part's 3D design as built here, for its value. */
+export const builtModelOf = (symbol: string, value: string): string | null =>
     MODELS[symbol]?.(value) ?? null;
+
+/**
+ * A breadboard part's 3D design as a design's text, for its value: as an
+ * admin changed it, else as built; none for a part without one.
+ */
+export const modelOf = (symbol: string, value: string): string | null => {
+    const built = builtModelOf(symbol, value);
+
+    return editedModel(symbol, value, built) ?? built;
+};
 
 /** As many copies as a full breadboard's holes come to, and some. */
 export const MODEL_COPIES = 1200;

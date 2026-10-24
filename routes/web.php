@@ -23,6 +23,10 @@ Route::get('data-deletion/{receipt?}', [LegalController::class, 'deletion'])->na
 Route::get('version', fn () => response()->json(['build' => Collab::build()])->header('Cache-Control', 'no-store'))
     ->name('version');
 
+// The system's parts as its admins changed them, for any page to draw with --
+// the renderer's too, signed in as nobody: they are the app's, not anyone's
+Route::get('system-parts', [ModelStoreController::class, 'served'])->name('system-parts');
+
 Route::middleware(['auth', 'verified'])->group(function () {
     // Your own at /dashboard, a project's at /p/{project}/dashboard
     Route::owned(function () {
@@ -38,6 +42,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // How the app is served, for its admins: PHP-FPM's workers, and a slow
     // request seen holding up nothing else
     Route::get('admin/models', [ModelStoreController::class, 'page'])->name('admin.models.page');
+    // The system's parts changed by its admins: a design opened in the builder, a drawing saved
+    Route::prefix('admin/models')->name('admin.models.')->group(function () {
+        Route::post('designs', [ModelStoreController::class, 'edit'])->name('edit');
+        Route::delete('designs/{name}', [ModelStoreController::class, 'reset'])->where('name', '(system|model):[a-z0-9_]+')->name('reset');
+        Route::put('art/{symbol}', [ModelStoreController::class, 'saveArt'])->where('symbol', '[a-z0-9_]+')->name('art.save');
+        Route::delete('art/{symbol}', [ModelStoreController::class, 'resetArt'])->where('symbol', '[a-z0-9_]+')->name('art.reset');
+    });
     Route::prefix('admin/server')->name('admin.server.')->group(function () {
         Route::get('/', [ServerController::class, 'page'])->name('page');
         Route::get('workers', [ServerController::class, 'workers'])->name('workers');

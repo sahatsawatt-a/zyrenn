@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, router, setLayoutProps } from '@inertiajs/vue3';
+import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
 import {
     AlertTriangle,
     Check,
@@ -80,6 +80,9 @@ import { SHAPE_PALETTE } from '@/features/designs/lib/shapes';
 import type { BasicShape } from '@/features/designs/lang/parse';
 import { driveFileLink, uploadToDrive } from '@/lib/drive';
 import { canChange, owned } from '@/lib/projects';
+import { page as partsStore } from '@/routes/admin/models';
+import { symbolOf } from '@/features/boards/circuit/symbols';
+import { filledNames } from '@/features/circuits/edits';
 import { index as ownIndex, show } from '@/routes/designs';
 import { index as projectIndex } from '@/routes/projects/designs';
 
@@ -98,7 +101,28 @@ const props = defineProps<{
     code: boolean;
     /** The designs it uses whole, to build it with. */
     components: Components;
+    // The system's own design it stands in for: "system:aa_cell", "model:bb_led"
+    system?: string | null;
 }>();
+
+// One of the system's own, as an admin changes it: what it is, and the names
+// a part's value colours, said over its text
+const systemPart = computed(() => {
+    const name = props.system;
+
+    if (!name) {
+        return null;
+    }
+
+    const part = name.startsWith('model:') ? name.slice(6) : null;
+
+    return {
+        what: part
+            ? `3D model of the ${symbolOf(part)?.label ?? part}`
+            : `${name.slice(7).replace(/_/g, ' ')} design`,
+        fills: part ? filledNames(part) : [],
+    };
+});
 
 const editable = canChange();
 const preview = useTemplateRef<InstanceType<typeof DesignPreview>>('preview');
@@ -654,6 +678,22 @@ const conflictOpen = computed({
 
         <!-- Its sizes and its text -->
         <div class="flex min-h-0 flex-1 flex-col gap-3 p-3 md:order-1">
+            <!-- The system's own: changed here, changed for everyone -->
+            <p
+                v-if="systemPart"
+                class="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
+                data-test="design-system"
+            >
+                The system's own {{ systemPart.what }}: what is saved here is
+                what the app draws for everyone.
+                <template v-if="systemPart.fills.length">
+                    Parts named {{ systemPart.fills.join(', ') }} take their
+                    colours from the part's value.
+                </template>
+                <Link :href="partsStore()" class="font-medium underline">
+                    Parts store
+                </Link>
+            </p>
             <div class="flex items-center gap-2">
                 <input
                     v-model="plan.title.value"
