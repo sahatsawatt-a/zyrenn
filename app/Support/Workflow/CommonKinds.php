@@ -147,6 +147,15 @@ final class CommonKinds
         ];
 
         return [
+            self::kind('mail.find', Steps\MailFind::class, 'Email: find', 'search', 'mail', 'Finds emails in a mailbox: from whom, words in the subject or anywhere in it, how recent. Gives out emails -- newest first, each as "An email comes in" gives one: from, subject, text, message_id, uid, folder, attachments -- count, and first: the newest, or null. Reply to one with Send an email and "In reply to" {{ node("find").first.message_id }}.', [
+                $mailbox,
+                ['name' => 'folder', 'label' => 'In folder', 'type' => 'template', 'required' => false, 'default' => 'INBOX', 'placeholder' => 'INBOX'],
+                ['name' => 'from', 'label' => 'From', 'type' => 'template', 'required' => false, 'placeholder' => 'ada@example.com', 'help' => 'An address, or part of one.'],
+                ['name' => 'subject', 'label' => 'Subject has', 'type' => 'template', 'required' => false, 'placeholder' => 'CFA'],
+                ['name' => 'words', 'label' => 'Has the words', 'type' => 'template', 'required' => false, 'help' => 'Anywhere in it: its subject, its words, who it is from.'],
+                ['name' => 'days', 'label' => 'Came in the last', 'type' => 'number', 'required' => false, 'placeholder' => '30', 'help' => 'Days. Left empty, any time.'],
+                ['name' => 'count', 'label' => 'At most', 'type' => 'number', 'required' => false, 'default' => 5, 'help' => 'Newest first; at most '.Steps\MailFind::MOST.'.'],
+            ]),
             self::kind('mail.attachments', Steps\MailAttachments::class, 'Email: get the attachments', 'paperclip', 'mail', 'Keeps what came attached to an email in the Drive. Gives out files -- each as the Drive gives a file: ref_id, name, type, size, url -- count, and skipped: the names passed over.', [
                 $mailbox,
                 ['name' => 'which', 'label' => 'Which', 'type' => 'choice', 'required' => true, 'default' => 'attached', 'options' => ['attached' => 'Those attached', 'everything' => 'Those shown in its words too: a signature\'s logo', 'named' => 'One, by its name']],

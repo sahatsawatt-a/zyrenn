@@ -153,4 +153,39 @@ class ImapClientTest extends TestCase
 
         ImapClient::over($stream, 'imap.gmail.com', 993, 'ada@outlook.com', 'x');
     }
+
+    public function test_a_search_says_only_what_is_asked_and_words_beyond_ascii_go_as_literals()
+    {
+        $stream = $this->server(<<<'IMAP'
+            * OK ready
+            z1 OK
+            * CAPABILITY IMAP4rev1
+            z2 OK
+            * SEARCH 12 7
+            z3 OK
+            + go ahead
+            * SEARCH
+            z4 OK
+
+            IMAP);
+        $client = ImapClient::over($stream, 'imap.example.com', 993, 'a', 'b');
+
+        $this->assertSame([7, 12], $client->search(['from' => 'cfainstitute', 'subject' => 'CFA']));
+        $this->assertSame([], $client->search(['subject' => 'สอบ']));
+        $said = $this->said();
+        $this->assertStringContainsString('z3 UID SEARCH FROM "cfainstitute" SUBJECT "CFA"'."\n", $said);
+        $this->assertStringContainsString('z4 UID SEARCH CHARSET UTF-8 SUBJECT {9}'."\n".'สอบ'."\n", $said);
+    }
+
+    public function test_heads_are_read_many_at_once_by_uid()
+    {
+        $head = "From: Ada <ada@example.com>\r\nSubject: CFA_Ethics\r\n\r\n";
+        $stream = $this->server("* OK ready\nz1 OK\n* CAPABILITY IMAP4rev1\nz2 OK\n* 4 FETCH (UID 12 BODY[HEADER.FIELDS (FROM SUBJECT DATE)] {".strlen($head)."}\n");
+        fwrite($this->pair[1], $head.")\r\nz3 OK\r\n");
+
+        $client = ImapClient::over($stream, 'imap.example.com', 993, 'a', 'b');
+
+        $this->assertSame([12 => $head], $client->heads([12, 7]));
+        $this->assertStringContainsString('z3 UID FETCH 12,7 (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])', $this->said());
+    }
 }

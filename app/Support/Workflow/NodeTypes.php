@@ -1975,7 +1975,7 @@ final class NodeTypes
                 'Any call' => ['krungsri.request'],
             ],
             'mail' => [
-                'Receive' => ['trigger.mail', 'mail.attachments', 'mail.mark', 'mail.move'],
+                'Receive' => ['trigger.mail', 'mail.find', 'mail.attachments', 'mail.mark', 'mail.move'],
                 'Send' => ['mail.send'],
             ],
             'stripe' => [

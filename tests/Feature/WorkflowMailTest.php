@@ -8,12 +8,14 @@ use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
+use App\Models\Workflow\WorkflowVersion;
 use App\Support\Connections\ConnectionCheck;
 use App\Support\Connections\Services;
 use App\Support\Outside\Imap\ImapFailed;
 use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Outside\Imap\Mailbox;
 use App\Support\Outside\SmtpTransports;
+use App\Support\Workflow\Engine;
 use App\Support\Workflow\Inbound\MailPoll;
 use App\Support\Workflow\RunStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -302,7 +304,36 @@ class WorkflowMailTest extends TestCase
         $this->assertSame(['smtp.gmail.com', 'gmail.com', 'wrong.example.com'], $tried->getArrayCopy());
     }
 
-    public function test_a_reply_says_which_email_it_answers()
+    public function test_emails_are_found_newest_first_and_one_answered_by_hand()
+    {
+        [$sent, $user] = [$this->sending(), User::factory()->create()];
+        $imap = $this->imap($user);
+        $smtp = Connection::factory()->for($user)->create(['name' => 'Out', 'service' => Services::SMTP, 'settings' => ['host' => 'smtp.example.com', 'port' => '587', 'security' => 'tls', 'from' => 'shop@example.com'], 'secrets' => ['password' => 'x']]);
+        $this->mailbox->arrive('INBOX', 3, self::email('ada@example.com', 'CFA ethics questions'));
+        $this->mailbox->arrive('INBOX', 4, self::email('bo@example.com', 'Lunch'));
+        $this->mailbox->arrive('INBOX', 9, self::email('cy@example.com', 'More CFA_Ethics notes'));
+        $nodes = [
+            ['id' => 'start', 'key' => 'start', 'type' => 'trigger.manual', 'position' => ['x' => 0, 'y' => 0], 'config' => ['payload' => '{}']],
+            $this->node('find', 'mail.find', ['connection' => $imap->ref_id, 'subject' => 'cfa', 'count' => 5]),
+            $this->node('thanks', 'mail.send', ['connection' => $smtp->ref_id, 'to' => '{{ node("find").first.from.email }}', 'subject' => 'Re: {{ node("find").first.subject }}', 'body' => 'Thank you!', 'format' => 'text', 'in_reply_to' => '{{ node("find").first.message_id }}', 'unsure' => 'ask']),
+        ];
+        $workflow = Workflow::factory()->for($user)->steps($nodes, [
+            ['id' => 'a', 'source' => 'start', 'sourceHandle' => 'out', 'target' => 'find'],
+            ['id' => 'b', 'source' => 'find', 'sourceHandle' => 'out', 'target' => 'thanks'],
+        ])->create();
+        $run = Engine::start($workflow, $workflow->freeze(WorkflowVersion::TEST, $user), $user);
+        $this->work();
+
+        $run = $run->fresh();
+        $this->assertSame(RunStatus::Succeeded, $run->status, (string) json_encode($run->steps()->pluck('error')));
+        $found = $this->step($run, 'find')->output;
+        $this->assertSame([2, ['More CFA_Ethics notes', 'CFA ethics questions'], 9], [$found['count'], array_column($found['emails'], 'subject'), $found['first']['uid']]);
+        // The server narrows by words and date alone; the subject is matched here, part of a word too
+        $this->assertSame([[]], $this->mailbox->searched);
+        $this->assertSame(['cy@example.com', 'Re: More CFA_Ethics notes', '<'.md5('cy@example.comMore CFA_Ethics notes').'@example.com>'], [$sent->emails[0]->getTo()[0]->getAddress(), $sent->emails[0]->getSubject(), $sent->emails[0]->getHeaders()->get('In-Reply-To')?->getBodyAsString()]);
+    }
+
+    private function sending(): AbstractTransport
     {
         $sent = new class extends AbstractTransport
         {
@@ -329,6 +360,13 @@ class WorkflowMailTest extends TestCase
                 return $this->sent;
             }
         });
+
+        return $sent;
+    }
+
+    public function test_a_reply_says_which_email_it_answers()
+    {
+        $sent = $this->sending();
         $user = User::factory()->create();
         $imap = $this->imap($user);
         $smtp = Connection::factory()->for($user)->create(['name' => 'Out', 'service' => Services::SMTP, 'settings' => ['host' => 'smtp.example.com', 'port' => '587', 'security' => 'tls', 'from' => 'shop@example.com'], 'secrets' => ['password' => 'x']]);
@@ -389,6 +427,31 @@ class FakeMailbox implements Mailbox
         sort($uids);
 
         return $uids;
+    }
+
+    /** @var list<array<string, mixed>> */
+    public array $searched = [];
+
+    public function search(array $wanted): array
+    {
+        $this->searched[] = $wanted;
+
+        return array_keys(array_filter($this->folders[$this->open] ?? [], function (string $raw) use ($wanted) {
+            preg_match('/^From: (.*)$/mi', $raw, $from);
+            preg_match('/^Subject: (.*)$/mi', $raw, $subject);
+
+            return (! isset($wanted['from']) || str_contains(strtolower($from[1] ?? ''), strtolower($wanted['from'])))
+                && (! isset($wanted['subject']) || str_contains(strtolower($subject[1] ?? ''), strtolower($wanted['subject'])))
+                && (! isset($wanted['text']) || str_contains(strtolower($raw), strtolower($wanted['text'])));
+        }));
+    }
+
+    public function heads(array $uids): array
+    {
+        return array_map(
+            fn (string $raw) => (string) strstr($raw, "\r\n\r\n", true),
+            array_intersect_key($this->folders[$this->open] ?? [], array_flip($uids)),
+        );
     }
 
     public function size(int $uid): int

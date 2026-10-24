@@ -133,6 +133,58 @@ final class ImapClient implements Mailbox
         return array_values(array_unique($uids));
     }
 
+    public function search(array $wanted): array
+    {
+        $parts = [];
+        $wide = false;
+
+        foreach (['from' => 'FROM', 'subject' => 'SUBJECT', 'text' => 'TEXT'] as $key => $word) {
+            $value = trim((string) ($wanted[$key] ?? ''));
+
+            if ($value !== '') {
+                $parts[] = " {$word} ";
+                $parts[] = self::astring($value);
+                $wide = $wide || preg_match('/[^\x20-\x7e]/', $value) === 1;
+            }
+        }
+
+        if (($wanted['days'] ?? 0) > 0) {
+            $parts[] = ' SINCE '.now()->subDays((int) $wanted['days'])->format('j-M-Y');
+        }
+
+        // Nothing asked: every message
+        $uids = [];
+
+        foreach ($this->command(['UID SEARCH'.($wide ? ' CHARSET UTF-8' : ''), ...($parts ?: [' ALL'])], 'Searching') as $response) {
+            if (preg_match('/^\* SEARCH\b(.*)$/i', $response['text'], $m)) {
+                foreach (preg_split('/\s+/', trim($m[1])) ?: [] as $each) {
+                    if (ctype_digit($each)) {
+                        $uids[] = (int) $each;
+                    }
+                }
+            }
+        }
+
+        sort($uids);
+
+        return array_values(array_unique($uids));
+    }
+
+    public function heads(array $uids): array
+    {
+        $heads = [];
+
+        foreach (array_chunk(array_values(array_unique($uids)), 200) as $some) {
+            foreach ($this->command(['UID FETCH '.implode(',', $some).' (BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)])'], 'Reading') as $response) {
+                if (preg_match('/\bUID (\d+)\b/', $response['text'], $m) && isset($response['literals'][0])) {
+                    $heads[(int) $m[1]] = $response['literals'][0];
+                }
+            }
+        }
+
+        return $heads;
+    }
+
     public function size(int $uid): int
     {
         foreach ($this->command(["UID FETCH {$uid} (RFC822.SIZE)"]) as $response) {

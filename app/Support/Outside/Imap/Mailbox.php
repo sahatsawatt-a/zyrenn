@@ -25,6 +25,25 @@ interface Mailbox
      */
     public function after(int $uid): array;
 
+    /**
+     * The UIDs of the open folder's messages that match, oldest first: by
+     * who sent it, words in its subject, words anywhere in it, and how long
+     * ago it came (at most this many days).
+     *
+     * @param  array{from?: string, subject?: string, text?: string, days?: int}  $wanted
+     * @return list<int>
+     */
+    public function search(array $wanted): array;
+
+    /**
+     * The heads of these messages -- who from, the subject, the date --
+     * by UID: enough to choose among many without reading them all.
+     *
+     * @param  list<int>  $uids
+     * @return array<int, string>
+     */
+    public function heads(array $uids): array;
+
     /** How many bytes a message is. */
     public function size(int $uid): int;
 

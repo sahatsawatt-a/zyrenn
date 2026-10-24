@@ -161,6 +161,7 @@ try {
                         // Mail coming in, and what is done with it, then sending
                         [
                             'trigger.mail',
+                            'mail.find',
                             'mail.attachments',
                             'mail.mark',
                             'mail.move',
