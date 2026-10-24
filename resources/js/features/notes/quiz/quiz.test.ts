@@ -75,4 +75,13 @@ describe('a score', () => {
         expect(scoreOf(quiz, [true, false, true]).passed).toBe(true);
         expect(scoreOf(quiz, [true, false, false]).passed).toBe(false);
     });
+    it('keeps each "> " line of why a paragraph of its own', () => {
+        const read = parseQuiz(
+            '? Two plus two?\n+ 4\n- 5\n> It is four.\n> Count them on your fingers.',
+        );
+
+        expect(read.ok && read.quiz.questions[0].why).toBe(
+            'It is four.\nCount them on your fingers.',
+        );
+    });
 });

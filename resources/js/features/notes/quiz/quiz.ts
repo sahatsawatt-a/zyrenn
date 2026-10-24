@@ -12,7 +12,8 @@
 //   = The buttons and sensors sense, its controller thinks, its motors act.
 //
 // "? " asks; "+ " is a right option and "- " a wrong one; "= " is what a
-// written question wants; "> " says why, once it is answered. A line that
+// written question wants; "> " says why, once it is answered -- each "> "
+// line a paragraph of it. A line that
 // starts with none of them goes on the line before it. The same reading is
 // App\Support\Note\Quiz, for the note's exports; keep the two in step.
 
@@ -91,7 +92,8 @@ export function parseQuiz(source: string): QuizResult {
         } else if (question && line.startsWith('>')) {
             const why = line.slice(1).trim();
 
-            question.why = question.why ? `${question.why} ${why}` : why;
+            // Each "> " line is a paragraph of its own
+            question.why = question.why ? `${question.why}\n${why}` : why;
             last = { question, field: 'why' };
         } else if (last && 'option' in last) {
             last.option.text += ` ${line}`;

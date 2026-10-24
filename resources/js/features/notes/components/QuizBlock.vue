@@ -574,6 +574,8 @@ const restart = () => (answers.value = fresh());
 }
 
 .quiz-why {
+    /* Each "> " line of it a paragraph */
+    white-space: pre-line;
     padding: 0.5625rem 0.75rem;
     font-size: 0.875rem;
     border-radius: 0.625rem;

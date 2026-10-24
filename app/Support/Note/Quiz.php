@@ -59,7 +59,8 @@ final class Quiz
                 $last = 'answer';
             } elseif (str_starts_with($line, '>')) {
                 $why = trim(substr($line, 1));
-                $asking['why'] = $asking['why'] === '' ? $why : $asking['why'].' '.$why;
+                // Each "> " line a paragraph of its own
+                $asking['why'] = $asking['why'] === '' ? $why : $asking['why']."\n".$why;
                 $last = 'why';
             } elseif ($last === 'option' && $asking['options'] !== []) {
                 $option = array_pop($asking['options']);
