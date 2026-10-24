@@ -16,6 +16,7 @@ use App\Support\Live\Collab;
 use App\Support\Voice\Voices;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Health;
+use App\Support\Workflow\Inbound\MailPoll;
 use App\Support\Workflow\Inbound\Schedules;
 use App\Support\Workflow\Inbound\TelegramPoll;
 use App\Support\Workflow\Listeners;
@@ -132,6 +133,15 @@ Artisan::command('workflows:telegram-poll {--seconds=55}', function () {
 })->purpose('Ask Telegram for the messages of bots that are polled, for workflows');
 
 Schedule::command('workflows:telegram-poll')->everyMinute()->withoutOverlapping()->runInBackground();
+
+// The mailboxes "An email comes in" waits on, asked once a minute
+Artisan::command('workflows:mail-poll', function () {
+    if (Listeners::forKind('mail')->isNotEmpty()) {
+        MailPoll::once();
+    }
+})->purpose('Ask the mailboxes workflows wait on for the mail that came');
+
+Schedule::command('workflows:mail-poll')->everyMinute()->withoutOverlapping()->runInBackground();
 
 // The Drive's WebM videos made MP4, each in place (VideoMp4) -- those put in
 // before it was done as they come in, or whose making failed then.

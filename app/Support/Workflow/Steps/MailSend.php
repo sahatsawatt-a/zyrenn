@@ -65,6 +65,18 @@ final class MailSend implements Step
         $id = $step->sendKey().'@workflow.zyrenn';
         $email->getHeaders()->addIdHeader('Message-ID', $id);
 
+        // An answer to another email: shown in its conversation
+        $answers = trim($step->text('in_reply_to'), " \t\n\r\0\x0B<>");
+
+        if ($answers !== '') {
+            if (! preg_match('/^[^\s<>@]+@[^\s<>@]+$/', $answers)) {
+                throw new StepFailed('"In reply to" is a Message-ID, written as <something@somewhere>.');
+            }
+
+            $email->getHeaders()->addIdHeader('In-Reply-To', $answers);
+            $email->getHeaders()->addIdHeader('References', $answers);
+        }
+
         try {
             $transport = app(SmtpTransports::class)->for(
                 (string) $smtp->setting('host'),

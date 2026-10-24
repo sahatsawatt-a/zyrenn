@@ -792,6 +792,26 @@ final class NodeTypes
                 ],
             ],
 
+            [
+                'type' => 'trigger.mail',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'An email comes in',
+                'group' => 'mail',
+                'icon' => 'mail',
+                'description' => 'Starts a run when an email comes into a mailbox, read by IMAP: it is looked at once a minute, from when the workflow is switched on -- the mail already there is not run over. Later steps read trigger.from.email and trigger.from.name, trigger.to and trigger.cc (lists of email and name), trigger.reply_to, trigger.subject, trigger.text (its words as plain text) and trigger.html, trigger.date, trigger.message_id (for a reply: "In reply to" on Send an email), trigger.in_reply_to, trigger.references, trigger.attachments (each its index, name, type, size and whether it is inline) -- fetched into the Drive by "Email: get the attachments" -- and trigger.uid and trigger.folder, which "Email: mark" and "Email: move" work on. Words past '.(Inbound\MailMessage::MOST_TEXT / 1000).' kB are cut (trigger.cut says so); one larger than '.(Inbound\MailPoll::MOST_BYTES / 1024 / 1024).' MB comes with its head alone (trigger.too_big).',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [self::OUT],
+                'config' => [
+                    ['name' => 'connection', 'label' => 'Mailbox', 'type' => 'connection', 'required' => true, 'services' => ['imap'], 'help' => 'An "Email (IMAP)" connection: the mail server, and whose mailbox.'],
+                    ['name' => 'folder', 'label' => 'Folder', 'type' => 'text', 'required' => false, 'default' => 'INBOX', 'placeholder' => 'INBOX', 'help' => 'As the mailbox names it: INBOX, Orders, [Gmail]/Starred.'],
+                    ['name' => 'from', 'label' => 'Only from', 'type' => 'text', 'required' => false, 'placeholder' => 'ada@example.com, @shop.co.th', 'help' => 'Addresses, or "@" and a domain for all of it, with commas between. Left empty, anyone.'],
+                    ['name' => 'subject', 'label' => 'Only when its subject has', 'type' => 'text', 'required' => false, 'placeholder' => 'Order', 'help' => 'Any case. Left empty, any subject.'],
+                    ['name' => 'mark', 'label' => 'Once taken', 'type' => 'choice', 'required' => true, 'default' => 'leave', 'options' => ['leave' => 'Leave it as it is', 'read' => 'Mark it read']],
+                ],
+            ],
+
             // --- Thai banks' word that a payment came in (zyrenn-62's) ---
             [
                 'type' => 'trigger.scb',
@@ -1953,6 +1973,10 @@ final class NodeTypes
             'krungsri' => [
                 'Transfers' => ['krungsri.transfer', 'krungsri.transfer_confirm', 'krungsri.transfer_status', 'krungsri.transfer_advice'],
                 'Any call' => ['krungsri.request'],
+            ],
+            'mail' => [
+                'Receive' => ['trigger.mail', 'mail.attachments', 'mail.mark', 'mail.move'],
+                'Send' => ['mail.send'],
             ],
             'stripe' => [
                 'Payments' => ['trigger.stripe', 'stripe.payment_link_create', 'stripe.checkout_create', 'stripe.checkout', 'stripe.payment', 'stripe.payments', 'stripe.refund_create'],

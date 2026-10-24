@@ -7,6 +7,7 @@ import {
     Flag,
     GitBranch,
     Hash,
+    Inbox,
     KeyRound,
     Landmark,
     Mail,
@@ -188,6 +189,8 @@ export function lookOf(service: string, group?: ServiceGroup): Look {
             return { icon: MessageSquare, tone: TONES.blue };
         case 'smtp':
             return { icon: Mail, tone: TONES.rose };
+        case 'imap':
+            return { icon: Inbox, tone: TONES.rose };
         case 'serpapi':
             return { icon: Search, tone: TONES.cyan };
         case 'tavily':
@@ -293,6 +296,13 @@ const GUIDES: Record<string, Guide> = {
         },
     },
     smtp: { summary: 'Sends email through your mail server' },
+    imap: {
+        summary: 'Reads a mailbox, for workflows started by an email',
+        docs: {
+            label: 'Gmail app passwords',
+            url: 'https://support.google.com/accounts/answer/185833',
+        },
+    },
     linkedin: {
         summary: 'Posts as a LinkedIn member',
         docs: {
@@ -473,6 +483,13 @@ export function detailOf(
 
             if (connection.service === 'smtp') {
                 return `From ${s.from ?? ''} through ${s.host ?? ''}`;
+            }
+
+            // What went wrong last time it was read, until it works again
+            if (connection.service === 'imap') {
+                return s.problem
+                    ? `Not read: ${s.problem}`
+                    : `${s.username ?? ''} at ${s.host ?? ''}`;
             }
 
             if (connection.service === 'channel') {

@@ -81,6 +81,20 @@ try {
             await sheet.getByRole('button', { name: 'Cancel' }).click();
 
             await page.locator('[data-connection-add]').click();
+            await sheet.locator('[data-service="imap"]').click();
+            check(
+                'a mailbox to read asks for its server, port, user and a password',
+                (
+                    await Promise.all(
+                        ['host', 'port', 'username', 'password'].map((field) =>
+                            sheet.locator(`#connection-${field}`).count(),
+                        ),
+                    )
+                ).every((count) => count === 1),
+            );
+            await sheet.getByRole('button', { name: 'Cancel' }).click();
+
+            await page.locator('[data-connection-add]').click();
             await sheet.locator('[data-service="slack"]').click();
             await sheet.locator('#connection-name').fill(`e2e common ${RUN}`);
             await sheet
@@ -144,8 +158,16 @@ try {
                     JSON.stringify([
                         ['slack.send'],
                         ['discord.send'],
-                        ['mail.send'],
+                        // Mail coming in, and what is done with it, then sending
+                        [
+                            'trigger.mail',
+                            'mail.attachments',
+                            'mail.mark',
+                            'mail.move',
+                            'mail.send',
+                        ],
                     ]),
+                JSON.stringify(await kindsIn('Email')),
             );
 
             const settings = page.locator('[data-step-settings]');

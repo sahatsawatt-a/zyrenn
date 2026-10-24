@@ -126,7 +126,45 @@ final class CommonKinds
                 ['name' => 'subject', 'label' => 'Subject', 'type' => 'template', 'required' => true, 'placeholder' => 'Your order {{ trigger.order }}'],
                 ['name' => 'body', 'label' => 'Message', 'type' => 'template', 'required' => true, 'html' => ['format' => 'html'], 'help' => 'Written in HTML, what its {{ formulas }} give is escaped; {{ raw(...) }} puts HTML in as it is -- an HTML step\'s, say.'],
                 ['name' => 'format', 'label' => 'Written in', 'type' => 'choice', 'required' => true, 'default' => 'text', 'options' => ['text' => 'Plain text', 'markdown' => 'Markdown, sent as HTML', 'html' => 'HTML']],
+                ['name' => 'in_reply_to', 'label' => 'In reply to', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.message_id }}', 'help' => 'The Message-ID of the email it answers, so mail programs show it in that conversation.'],
             ], sends: true, unsure: $unsure),
+            ...self::mailbox(),
+        ];
+    }
+
+    /**
+     * What is done to an email in its mailbox: by default the one that
+     * started the run ("An email comes in"), or one named by folder and UID.
+     *
+     * @return list<NodeType>
+     */
+    private static function mailbox(): array
+    {
+        $mailbox = ['name' => 'connection', 'label' => 'Mailbox', 'type' => 'connection', 'required' => true, 'services' => ['imap'], 'help' => 'The "Email (IMAP)" connection it came into.'];
+        $which = [
+            ['name' => 'uid', 'label' => 'Email', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.uid }}', 'help' => 'Its UID. Left empty, the email that started the run.'],
+            ['name' => 'folder', 'label' => 'In folder', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.folder }}', 'help' => 'Left empty, where the email that started the run came.'],
+        ];
+
+        return [
+            self::kind('mail.attachments', Steps\MailAttachments::class, 'Email: get the attachments', 'paperclip', 'mail', 'Keeps what came attached to an email in the Drive. Gives out files -- each as the Drive gives a file: ref_id, name, type, size, url -- count, and skipped: the names passed over.', [
+                $mailbox,
+                ['name' => 'which', 'label' => 'Which', 'type' => 'choice', 'required' => true, 'default' => 'attached', 'options' => ['attached' => 'Those attached', 'everything' => 'Those shown in its words too: a signature\'s logo', 'named' => 'One, by its name']],
+                ['name' => 'name', 'label' => 'Named', 'type' => 'template', 'required' => false, 'placeholder' => 'order.pdf', 'when' => ['which' => 'named']],
+                ['name' => 'folder', 'label' => 'Kept in', 'type' => 'folder', 'required' => false, 'placeholder' => 'Mail/Attachments', 'help' => 'A Drive folder; left empty, the top.'],
+                $which[0],
+                [...$which[1], 'name' => 'mail_folder'],
+            ]),
+            self::kind('mail.mark', Steps\MailMark::class, 'Email: mark', 'mail-check', 'mail', 'Marks an email read or unread, flagged or not, in its mailbox. Gives out uid, folder and marked.', [
+                $mailbox,
+                ['name' => 'mark', 'label' => 'Mark it', 'type' => 'choice', 'required' => true, 'default' => 'read', 'options' => ['read' => 'Read', 'unread' => 'Unread', 'flagged' => 'Flagged (starred)', 'unflagged' => 'Not flagged']],
+                ...$which,
+            ]),
+            self::kind('mail.move', Steps\MailMove::class, 'Email: move', 'folder-input', 'mail', 'Moves an email to another folder of its mailbox. Gives out uid, from and to.', [
+                $mailbox,
+                ['name' => 'to', 'label' => 'To folder', 'type' => 'template', 'required' => true, 'placeholder' => 'Done', 'help' => 'As the mailbox names it: Archive, [Gmail]/Trash.'],
+                ...$which,
+            ]),
         ];
     }
 

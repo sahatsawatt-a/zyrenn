@@ -2,6 +2,7 @@
 
 namespace App\Support\Connections;
 
+use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Outside\SmtpTransports;
 use Illuminate\Validation\Rule;
 
@@ -97,6 +98,9 @@ final class Services
 
     /** A mail server of the user's own, sent through by SMTP. */
     public const SMTP = 'smtp';
+
+    /** A mailbox of the user's own, read by IMAP: what starts "An email comes in". */
+    public const IMAP = 'imap';
 
     /** Slip-checking services: Thai transfer slips looked up by their QR code. */
     public const EASYSLIP = 'easyslip';
@@ -501,6 +505,21 @@ final class Services
             ],
         ];
 
+        $services[self::IMAP] = [
+            'label' => 'Email (IMAP)',
+            'group' => self::MESSAGING,
+            'hint' => 'Reads a mailbox of your own, for workflows that start when an email comes in: Gmail (imap.gmail.com, with an app password), Outlook (outlook.office365.com), or your provider\'s IMAP server. It is looked at once a minute. It must be on the public internet.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'host', 'label' => 'Server', 'type' => 'text', 'required' => true, 'placeholder' => 'imap.gmail.com'],
+                ['name' => 'port', 'label' => 'Port', 'type' => 'text', 'required' => false, 'default' => '993', 'placeholder' => '993', 'help' => '993 (TLS from the start), or 143 (raised to TLS).'],
+                ['name' => 'username', 'label' => 'User name', 'type' => 'text', 'required' => true, 'placeholder' => 'you@gmail.com', 'help' => 'Usually the whole address.'],
+            ],
+            'secrets' => [
+                ['name' => 'password', 'label' => 'Password', 'type' => 'secret', 'required' => true, 'help' => 'For Gmail and Outlook, an app password, not the one you sign in with.'],
+            ],
+        ];
+
         // --- Thai payments (zyrenn-7d): slip checks, KBank, Krungsri ---
         $env = ['name' => 'env', 'label' => 'Where', 'type' => 'choice', 'required' => true, 'default' => 'sandbox', 'options' => ['sandbox' => 'The bank\'s sandbox, to try it', 'production' => 'For real']];
 
@@ -783,6 +802,11 @@ final class Services
 
         if (isset(self::WEBHOOKS[$name])) {
             $rules['secrets.url'][] = 'regex:'.self::WEBHOOKS[$name];
+        }
+
+        if ($name === self::IMAP) {
+            $rules['settings.host'][] = 'regex:/^[A-Za-z0-9.-]+$/';
+            $rules['settings.port'][] = Rule::in(array_map('strval', ImapMailboxes::PORTS));
         }
 
         if ($name === self::SMTP) {

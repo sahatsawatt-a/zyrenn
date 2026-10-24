@@ -6,6 +6,8 @@ use App\Models\Connection;
 use App\Support\Agents\Toolbox;
 use App\Support\Ai\AiClient;
 use App\Support\Ai\AiFailed;
+use App\Support\Outside\Imap\ImapFailed;
+use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Outside\RemoteDownload;
 use App\Support\Workflow\Steps\BblCall;
 use App\Support\Workflow\Steps\GbPrimePayCall;
@@ -63,6 +65,7 @@ class ConnectionCheck
             Services::GBPRIMEPAY => $this->gateway(fn () => GbPrimePayCall::status($connection, 'ZYCHECK'.now()->format('ymdHi')), GbPrimePayCall::testing($connection)),
             Services::PROMPTX => $this->promptx($connection),
             Services::MCP => $this->mcp($connection),
+            Services::IMAP => $this->imap($connection),
             default => ['ok' => true, 'message' => 'Nothing to try ahead: it is checked when it is used.'],
         };
     }
@@ -85,6 +88,28 @@ class ConnectionCheck
         $count = count($catalog['models']);
 
         return ['ok' => true, 'message' => "Works: {$count} ".($count === 1 ? 'model' : 'models').' available.', ...$catalog];
+    }
+
+    /**
+     * Signed in, and the inbox opened: what "An email comes in" will do.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function imap(Connection $connection): array
+    {
+        try {
+            $mailbox = app(ImapMailboxes::class)->of($connection);
+
+            try {
+                $mailbox->open('INBOX');
+            } finally {
+                $mailbox->close();
+            }
+        } catch (ImapFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        return ['ok' => true, 'message' => 'Works: signed in, and the inbox opened.'];
     }
 
     /**
