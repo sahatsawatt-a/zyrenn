@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { useLocalStorage } from '@vueuse/core';
+import { computed } from 'vue';
 import FoldSection from '@/components/common/FoldSection.vue';
 import NumberField from '@/components/common/NumberField.vue';
 import type { Item } from '../model/items';
 
 // Where one item is and how big, to the pixel: seldom wanted, so folded
-// away, and left however the person last had it.
-defineProps<{ item: Item }>();
+// away, and left however the person last had it. A part drawn as it looks
+// keeps its true size: only where it is.
+const props = defineProps<{ item: Item; fixedSize?: boolean }>();
 const emit = defineEmits<{
     resize: [
         change: { x?: number; y?: number; width?: number; height?: number },
@@ -24,6 +26,12 @@ const FIELDS = [
     { field: 'height', short: 'H', label: 'Height' },
 ] as const;
 
+const fields = computed(() =>
+    props.fixedSize
+        ? FIELDS.filter((one) => one.field === 'x' || one.field === 'y')
+        : FIELDS,
+);
+
 const onNumber = (
     field: 'x' | 'y' | 'width' | 'height',
     value: number | null,
@@ -39,13 +47,17 @@ const onNumber = (
          in the page while folded, as a <details> keeps it -->
     <FoldSection
         v-model:open="geometryOpen"
-        title="Position and size"
-        :hint="`${round(item.width)} × ${round(item.height)}`"
+        :title="fixedSize ? 'Position' : 'Position and size'"
+        :hint="
+            fixedSize
+                ? `${round(item.x)}, ${round(item.y)}`
+                : `${round(item.width)} × ${round(item.height)}`
+        "
         data-test="geometry"
         :unmount-on-hide="false"
     >
         <div class="inspector-grid">
-            <label v-for="one in FIELDS" :key="one.field">
+            <label v-for="one in fields" :key="one.field">
                 {{ one.short }}
                 <NumberField
                     :model-value="round(item[one.field])"

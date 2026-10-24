@@ -5,6 +5,7 @@ import {
     ChevronDown,
     CircuitBoard,
     Code,
+    Highlighter,
     LoaderCircle,
     Play,
     Square,
@@ -13,6 +14,7 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import RangeField from '@/components/common/RangeField.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
+import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -27,6 +29,7 @@ import type { Item } from '@/features/boards/model/items';
 import { compileSketch, runSketch } from './arduino';
 import type { ArduinoRun } from './arduino';
 import type { GuideStep } from './guide';
+import { netHoverOn } from './netHover';
 import type { Bench, PinDrive, PinDrives } from './simulate';
 import WiringGuide from './WiringGuide.vue';
 
@@ -346,18 +349,41 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
 
         <div v-if="open" class="space-y-3 px-3 pb-3 text-sm">
             <!-- Run it, or build it for real, step by step -->
-            <SegmentTabs
-                v-model="view"
-                label="What the panel shows"
-                :options="[
-                    { value: 'run', label: 'Run', test: 'breadboard-run' },
-                    {
-                        value: 'build',
-                        label: 'Build',
-                        test: 'breadboard-build',
-                    },
-                ]"
-            />
+            <div class="flex items-center gap-2">
+                <SegmentTabs
+                    v-model="view"
+                    label="What the panel shows"
+                    :options="[
+                        { value: 'run', label: 'Run', test: 'breadboard-run' },
+                        {
+                            value: 'build',
+                            label: 'Build',
+                            test: 'breadboard-build',
+                        },
+                    ]"
+                />
+                <!-- A wire's net lit on hover, for whoever finds it in the way -->
+                <Tip
+                    :text="
+                        netHoverOn
+                            ? 'Stop lighting up what a wire joins when pointed at'
+                            : 'Light up what a wire joins when pointed at'
+                    "
+                >
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="ml-auto size-8"
+                        :class="{ 'bg-primary/10 text-primary': netHoverOn }"
+                        :aria-pressed="netHoverOn"
+                        aria-label="Light up a wire's net on hover"
+                        data-test="breadboard-net-hover"
+                        @click="netHoverOn = !netHoverOn"
+                    >
+                        <Highlighter class="size-4" />
+                    </Button>
+                </Tip>
+            </div>
             <WiringGuide
                 v-if="view === 'build'"
                 :items="items"

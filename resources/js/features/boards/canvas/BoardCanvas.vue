@@ -25,7 +25,7 @@ import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
-import { useNetHover } from '@/features/circuits/netHover';
+import { netHoverOn, useNetHover } from '@/features/circuits/netHover';
 import { laidOutAgain } from '@/features/circuits/layOutAgain';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
@@ -245,6 +245,14 @@ const partPicked = computed(() => {
     return props.circuit && symbol?.real ? one : null;
 });
 
+// Parts drawn as they look keep their true size, their legs a hole's pitch
+// apart: turned only by quarters, never stretched off the holes
+const realOnly = computed(
+    () =>
+        board.selected.value.length > 0 &&
+        board.selected.value.every((item) => !!symbolOf(item.symbol)?.real),
+);
+
 const onCanvasPointer = (event: PointerEvent) => {
     const box = canvas.value?.getBoundingClientRect();
 
@@ -444,6 +452,7 @@ const {
     editingItem,
     editorText,
     editorStyle,
+    editorPlaceholder,
     startEditing,
     stopEditing,
     onItemDoubleClick,
@@ -1036,7 +1045,9 @@ const inDanger = (item: Item) =>
 const litNet = useNetHover(
     board.items,
     computed(() =>
-        props.circuit && !presenting.value ? pointerOnBoard.value : null,
+        props.circuit && !presenting.value && netHoverOn.value
+            ? pointerOnBoard.value
+            : null,
     ),
     (item) => connectorPath(item),
     camera.scale,
@@ -1248,10 +1259,12 @@ defineExpose({ board, camera });
                         ref="transformerRef"
                         :config="{
                             rotateEnabled: true,
+                            resizeEnabled: !realOnly,
                             // Turning catches lightly at the quarter turns:
-                            // square again, for any shape
+                            // square again, for any shape -- and a real
+                            // part only turns by quarters
                             rotationSnaps: [0, 90, 180, 270],
-                            rotationSnapTolerance: 6,
+                            rotationSnapTolerance: realOnly ? 45 : 6,
                             keepRatio: false,
                             borderStroke: '#6366f1',
                             anchorStroke: '#6366f1',
@@ -1299,7 +1312,9 @@ defineExpose({ board, camera });
                 v-model="editorText"
                 :spellcheck="spellcheck"
                 class="board-editor"
-                :style="[editorStyle, { color: theme.inkOn(editingItem) }]"
+                :style="[{ color: theme.inkOn(editingItem) }, editorStyle]"
+                :placeholder="editorPlaceholder"
+                :aria-label="editorPlaceholder || undefined"
                 data-test="text-editor"
                 @blur="stopEditing()"
                 @keydown.enter.exact.prevent="stopEditing()"

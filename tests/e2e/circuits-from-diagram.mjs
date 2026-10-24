@@ -123,6 +123,22 @@ await runBoard(
         );
         await byTest('breadboard-run').click();
 
+        // -------------------------------- A wire's net lit on hover, turned off
+        const lighting = byTest('breadboard-net-hover');
+        const pressed = async () =>
+            (await lighting.getAttribute('aria-pressed')) === 'true';
+        check('a net is lit on hover to begin with', await pressed());
+        await lighting.click();
+        await soon(
+            'turned off, and remembered in this browser',
+            async () =>
+                !(await pressed()) &&
+                (await page.evaluate(() =>
+                    localStorage.getItem('circuits.net-hover'),
+                )) === 'false',
+        );
+        await lighting.click();
+
         // -------------------------------------- Drawn on a board, built from it
         const title = `Blink ${RUN}`;
         const board = tinker(

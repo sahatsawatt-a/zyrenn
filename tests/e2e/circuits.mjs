@@ -172,6 +172,49 @@ await runBoard(
             ),
             await byTest('part-model').innerText(),
         );
+        check(
+            'kept at its true size: no handles to stretch it, only to turn it',
+            await page.evaluate(() => {
+                const handles = window.Konva.stages[0].findOne('Transformer');
+
+                return !handles.resizeEnabled() && handles.rotateEnabled();
+            }),
+        );
+        check(
+            'and only where it is, not how big, to the pixel',
+            (await byTest('prop-x').count()) === 1 &&
+                (await byTest('prop-width').count()) === 0,
+        );
+
+        // Its value typed under it, apart from its name above
+        const part = await page.evaluate(() => {
+            const stage = window.Konva.stages[0];
+            const box = stage
+                .findOne((node) => node.id && node.id() === 'r1')
+                .getClientRect();
+            const canvas = stage.container().getBoundingClientRect();
+
+            return {
+                x: canvas.x + box.x + box.width / 2,
+                y: canvas.y + box.y + box.height / 2,
+                bottom: canvas.y + box.y + box.height,
+            };
+        });
+        await page.mouse.dblclick(part.x, part.y);
+        const editor = byTest('text-editor');
+        await editor.waitFor();
+        const typing = await editor.boundingBox();
+        check(
+            "a part's value is typed in a box of its own, under the part",
+            typing.y >= part.bottom &&
+                (await editor.getAttribute('placeholder')).startsWith(
+                    "R1's value",
+                ) &&
+                /^220/.test(await editor.inputValue()),
+            JSON.stringify([typing, part, await editor.inputValue()]),
+        );
+        await page.keyboard.press('Enter');
+        await editor.waitFor({ state: 'detached' });
         await byTest('part-model-larger').click();
         await byTest('part-model-dialog').locator('canvas').waitFor();
         check(

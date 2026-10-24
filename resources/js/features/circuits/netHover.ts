@@ -1,3 +1,4 @@
+import { useLocalStorage } from '@vueuse/core';
 import { computed } from 'vue';
 import type { Ref } from 'vue';
 import { wiring } from '@/features/boards/circuit/netlist';
@@ -6,6 +7,12 @@ import { isConnector } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 
 type Point = { x: number; y: number };
+
+/**
+ * Whether pointing at a wire lights its net: on unless whoever is looking
+ * turns it off, which this browser remembers.
+ */
+export const netHoverOn = useLocalStorage('circuits.net-hover', true);
 type Wired = ReturnType<typeof wiring>;
 
 export type LitNet = {

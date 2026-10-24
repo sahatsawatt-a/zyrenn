@@ -402,6 +402,7 @@ const summary = computed(() => {
             <GeometryFold
                 v-if="one && !hideGeometry"
                 :item="one"
+                :fixed-size="!!symbolOf(one.symbol)?.real"
                 @resize="emit('resize', $event)"
             />
         </div>
