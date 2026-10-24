@@ -33,6 +33,19 @@ describe('path data', () => {
         expect(Math.round(pathBounds(segments).y)).toBe(0);
     });
 
+    it("reads an arc's flags run on into the next number, as icons write them", () => {
+        // Lucide's zap: "0 00-2.474" is a turn of 0, flags 0 and 0, then -2.474
+        const zap =
+            'M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z';
+        const box = pathBounds(parsePath(zap));
+
+        expect(Math.round(box.width)).toBe(16);
+        expect(Math.round(box.height)).toBe(20);
+        expect(pathString(parsePath('M0 0 a1 1 0 01 2 0'))).toBe(
+            pathString(parsePath('M0 0 A1 1 0 0 1 2 0')),
+        );
+    });
+
     it('measures the line, not the handles, and keeps what it could read', () => {
         // Handles far above, the curve itself only halfway up
         const box = pathBounds(parsePath('M0 100 C0 0 100 0 100 100'));

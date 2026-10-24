@@ -19,6 +19,53 @@ final class PathData
     private const PARAMS = ['M' => 2, 'L' => 2, 'H' => 1, 'V' => 1, 'C' => 6, 'S' => 4, 'Q' => 4, 'T' => 2, 'A' => 7, 'Z' => 0];
 
     /**
+     * The numbers and letters of a path, in order. An arc's two flags are one
+     * digit each and may run on into what follows ("a1 1 0 00-2 1"), so they
+     * are read as such; anything else unreadable ends it there.
+     *
+     * @return list<string|float>
+     */
+    private static function tokens(string $d): array
+    {
+        $found = [];
+        $at = 0;
+        $arc = false;
+        $read = 0;
+        $length = strlen($d);
+
+        while ($at < $length) {
+            $char = $d[$at];
+
+            if (ctype_space($char) || $char === ',') {
+                $at++;
+
+                continue;
+            }
+
+            if (str_contains('MmLlHhVvCcSsQqTtAaZz', $char)) {
+                $found[] = $char;
+                $arc = $char === 'A' || $char === 'a';
+                $read = 0;
+                $at++;
+
+                continue;
+            }
+
+            $pattern = $arc && in_array($read % 7, [3, 4], true) ? '/\G[01]/' : '/\G[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/';
+
+            if (! preg_match($pattern, $d, $match, 0, $at)) {
+                break;
+            }
+
+            $found[] = (float) $match[0];
+            $read++;
+            $at += strlen($match[0]);
+        }
+
+        return $found;
+    }
+
+    /**
      * Reads path data. Anything it cannot read stops it there: what came
      * before is kept, as a browser does.
      *
@@ -26,8 +73,7 @@ final class PathData
      */
     public static function parse(string $d): array
     {
-        preg_match_all('/([MmLlHhVvCcSsQqTtAaZz])|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/', $d, $found);
-        $tokens = array_map(fn (string $letter, string $number) => $letter !== '' ? $letter : (float) $number, $found[1], $found[2]);
+        $tokens = self::tokens($d);
         $segments = [];
         $at = 0;
         $command = '';

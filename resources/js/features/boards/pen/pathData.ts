@@ -41,15 +41,48 @@ const PARAMS: Record<string, number> = {
     Z: 0,
 };
 
-/** The numbers and letters of a path, in order. */
+/**
+ * The numbers and letters of a path, in order. An arc's two flags are one
+ * digit each and may run on into what follows ("a1 1 0 00-2 1"), so they
+ * are read as such; anything else unreadable ends it there.
+ */
 function tokens(d: string): (string | number)[] {
     const found: (string | number)[] = [];
-    const pattern =
-        /([MmLlHhVvCcSsQqTtAaZz])|([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)/g;
-    let match: RegExpExecArray | null;
+    const number = /[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/y;
+    const flag = /[01]/y;
+    let at = 0;
+    let arc = false;
+    let read = 0;
 
-    while ((match = pattern.exec(d)) !== null) {
-        found.push(match[1] ?? Number(match[2]));
+    while (at < d.length) {
+        const char = d[at];
+
+        if (/[\s,]/.test(char)) {
+            at++;
+
+            continue;
+        }
+
+        if (/[MmLlHhVvCcSsQqTtAaZz]/.test(char)) {
+            found.push(char);
+            arc = char === 'A' || char === 'a';
+            read = 0;
+            at++;
+
+            continue;
+        }
+
+        const pattern = arc && [3, 4].includes(read % 7) ? flag : number;
+        pattern.lastIndex = at;
+        const match = pattern.exec(d);
+
+        if (!match) {
+            break;
+        }
+
+        found.push(Number(match[0]));
+        read++;
+        at = pattern.lastIndex;
     }
 
     return found;
