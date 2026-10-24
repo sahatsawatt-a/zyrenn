@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin\ModelStoreController;
 use App\Http\Controllers\Admin\ServerController;
 use App\Http\Controllers\CollabController;
 use App\Http\Controllers\DashboardController;
@@ -36,6 +37,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // How the app is served, for its admins: PHP-FPM's workers, and a slow
     // request seen holding up nothing else
+    Route::get('admin/models', [ModelStoreController::class, 'page'])->name('admin.models.page');
     Route::prefix('admin/server')->name('admin.server.')->group(function () {
         Route::get('/', [ServerController::class, 'page'])->name('page');
         Route::get('workers', [ServerController::class, 'workers'])->name('workers');

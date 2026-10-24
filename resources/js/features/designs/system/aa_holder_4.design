@@ -1,0 +1,8 @@
+// Holder for 4 AA cells
+// Side by side, 6 V: red lead +, black lead −. Its cells lie along y with their + ends to +y, the leads out of that end
+holder: box 61, 57.5, 13 round 1.5 color #27272a
+inside: hole box 58, 54, 12 at 0, 0, 2 color #18181b
+springs: cylinder 6, 1.5 at 0, -27, 9.5 turn -90, 0, 0 repeat 4 every 14.5 along x color #a1a1aa
+plates: box 6, 0.6, 6 at 0, 26.6, 6.5 repeat 4 every 14.5 along x color #a1a1aa
+lead_plus: cylinder 1.4, 20 at 30.5, 24, 4 turn 0, 90, 0 color #dc2626
+lead_minus: cylinder 1.4, 20 at 30.5, 20, 4 turn 0, 90, 0 color #111111

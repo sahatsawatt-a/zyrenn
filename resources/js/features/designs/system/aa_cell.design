@@ -1,0 +1,7 @@
+// AA cell
+// 1.5 V, standing on its − end with its + button on top: 14.2 across and 50.5 tall, as IEC LR6 has it
+let d = 14.2
+case: cylinder d, 44.5 sides 48 color #475569
+band: cylinder d + 0.1, 4.5 sides 48 at 0, 0, 44.5 color #d4d4d8
+shoulder: cylinder 10, 0.5 sides 32 at 0, 0, 49 color #d4d4d8
+plus: cylinder 5.5, 1 sides 24 at 0, 0, 49.5 color #e5e7eb

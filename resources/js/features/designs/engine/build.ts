@@ -19,6 +19,7 @@ import { UNITS, parseDesign } from '../lang/parse';
 import type { Problem } from '../lang/parse';
 import { loadManifold } from './manifold';
 import { textOutlines } from './text';
+import { SYSTEM_DESIGNS } from '../system';
 
 type Disposable = { delete: () => void };
 type Keep = <T extends Disposable>(m: T) => T;
@@ -112,7 +113,8 @@ export async function buildDesign(
     const assembly: Assembly = {
         wasm,
         keep,
-        components,
+        // The system's own designs, which any design may use
+        components: { ...SYSTEM_DESIGNS, ...components },
         colours: new Map(),
     };
 

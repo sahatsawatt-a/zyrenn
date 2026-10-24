@@ -1,11 +1,11 @@
 // Each breadboard part as a 3D design (features/designs), to see what it looks
 // like in the hand: written as a design is, a part a line, at its real size
 // in millimetres, sitting on z = 0 with its legs below. A resistor's bands
-// and an LED's colour are its value's, as on the board. The Uno is Arduino's
-// own board file, drawn once in ZyrenN's Designs; the motor is the course's.
+// and an LED's colour are its value's, as on the board. What is the same
+// wherever it is used -- the Uno, the motor, an AA cell and its holder -- is
+// one of the system's own designs (features/designs/system), used whole.
+import { SYSTEM_DESIGNS } from '@/features/designs/system';
 import { bandsOf, ohmsOf } from './bands';
-import motor from './models/motor.design?raw';
-import uno from './models/uno.design?raw';
 import { ledColour } from './parts';
 
 const PITCH = 2.54;
@@ -106,8 +106,8 @@ const led = (value: string) => {
 const MODELS: Record<string, (value: string) => string> = {
     bb_half: () => breadboard(30),
     bb_full: () => breadboard(63),
-    bb_uno: () => uno,
-    bb_motor: () => motor,
+    bb_uno: () => whole('arduino_uno'),
+    bb_motor: () => whole('dc_motor_130'),
     bb_resistor: resistor,
     bb_led: led,
     bb_diode: () =>
@@ -192,10 +192,10 @@ const MODELS: Record<string, (value: string) => string> = {
             '// An L298N motor driver board: the chip under its heatsink, screw terminals for the motor and the supply',
             'pcb: box 43, 43, 1.6 at 0, 0, 0 color #b91c1c',
             'heatsink: box 23, 15, 3 at 4, 8, 1.6 color #111827',
-            'fins: box 1.2, 15, 18 at -6, 8, 4.6 repeat 9 every 2.6 along x color #1f2937',
+            'fins: box 1.2, 15, 18 at 4, 8, 4.6 repeat 9 every 2.6 along x color #1f2937',
             'motor_terminal: box 7.5, 10, 9.5 at -17.5, 6, 1.6 repeat 2 every 13 along y color #1d4ed8',
             'supply_terminal: box 15, 7.5, 9.5 at -8, -17.5, 1.6 color #1d4ed8',
-            'screws: cylinder 3, 1 at -17.5, 3.5, 11 repeat 2 every 5 along y color #cbd5e1',
+            'screws: cylinder 3, 1 at -17.5, 6, 11 repeat 2 every 13 along y color #cbd5e1',
             'header: box 15.24, 2.54, 2.5 at 10, -17.5, 1.6 color #18181b',
             'pins: box 0.64, 0.64, 8.5 at 10, -17.5, 1.6 repeat 6 every 2.54 along x color #d4d4d8',
             'label: text "L298N" size 3 depth 0.05 at 4, -6, 1.6 color #fef2f2',
@@ -217,24 +217,30 @@ const MODELS: Record<string, (value: string) => string> = {
             'pcb: box 32.3, 24.3, 1.6 at 0, 0, 0 color #166534',
             'lens: sphere 23 at 0, 0, -6 color #f8fafc',
             'cut: hole box 40, 40, 20 at 0, 0, -20',
-            'pots: cylinder 5, 3 at -10, -9, 1.6 repeat 2 every 20 along x color #f97316',
+            'pots: cylinder 5, 3 at 0, -9, 1.6 repeat 2 every 20 along x color #f97316',
             'pins: box 0.64, 0.64, 8 at 0, -11, -6.4 repeat 3 every 2.54 along x color #d4d4d8',
         ].join('\n'),
 };
 
-/** A battery holder of so many AA cells side by side, its leads at one end. */
-function batteryPack(cells: number) {
-    const width = cells * 14.5 + 3;
+/** A system design used whole, saying first what it is. */
+function whole(name: string) {
+    return [
+        `// ${SYSTEM_DESIGNS[`system:${name}`].title}`,
+        `${name}: component system:${name}`,
+    ].join('\n');
+}
 
+/**
+ * A battery pack: its holder, and so many AA cells laid in it side by side,
+ * their + ends towards its leads -- two of the system's designs put together.
+ */
+function batteryPack(cells: number) {
     return [
         `// A holder of ${cells} AA cells, ${cells * 1.5} V: red lead +, black lead −`,
-        `holder: box ${width.toFixed(1)}, 57.5, 3 round 1.5 at 0, 0, 0 color #27272a`,
-        `walls: box ${width.toFixed(1)}, 57.5, 13 round 1.5 at 0, 0, 0 color #27272a`,
-        `inside: hole box ${(width - 3).toFixed(1)}, 54, 12 at 0, 0, 2 color #18181b`,
-        `cell: cylinder 14.2, 50.5 at ${(-(cells - 1) * 7.25).toFixed(2)}, -25.25, 9.5 turn -90, 0, 0 repeat ${cells} every 14.5 along x color #18181b`,
-        `cap: cylinder 14.3, 6 at ${(-(cells - 1) * 7.25).toFixed(2)}, 19.25, 9.5 turn -90, 0, 0 repeat ${cells} every 14.5 along x color #d4d4d8`,
-        `lead_plus: cylinder 1.4, 20 at ${(width / 2).toFixed(1)}, 24, 4 turn 0, 90, 0 color #dc2626`,
-        `lead_minus: cylinder 1.4, 20 at ${(width / 2).toFixed(1)}, 20, 4 turn 0, 90, 0 color #111111`,
+        `holder: component system:aa_holder_${cells}`,
+        // A cell stands on its − end; laid down, its + end is to +y. A row
+        // of copies is centred on where it is put
+        `cells: component system:aa_cell at 0, -25.25, 9.5 turn -90, 0, 0 repeat ${cells} every 14.5 along x`,
     ].join('\n');
 }
 

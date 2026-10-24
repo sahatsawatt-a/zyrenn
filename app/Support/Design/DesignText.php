@@ -22,7 +22,8 @@ final class DesignText
     public const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'prism', 'text', 'component'];
 
     /** How a design is named in another, used whole: its ref_id. */
-    public const DESIGN_REF = '/^[a-z0-9]{10}$/';
+    // Another design by its ref_id, or one of the system's by its name
+    public const DESIGN_REF = '/^([a-z0-9]{10}|system:[a-z0-9_]+)$/';
 
     public const SHAPE_ARGS = [
         'box' => ['width', 'depth', 'height'],

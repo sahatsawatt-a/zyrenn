@@ -635,6 +635,81 @@
                 6,
                 7
             ]
+        },
+        {
+            "title": "one of the system's own designs is used whole by its name",
+            "source": "holder: component system:aa_holder_2\ncells: component system:aa_cell at 0, -25.25, 9.5 turn -90, 0, 0\nbad: component system:\nworse: component System:AA",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "holder",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": "system:aa_holder_2",
+                    "ghost": false
+                },
+                {
+                    "name": "cells",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": [
+                        "0",
+                        "-25.25",
+                        "9.5"
+                    ],
+                    "turn": [
+                        "-90",
+                        "0",
+                        "0"
+                    ],
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": "system:aa_cell",
+                    "ghost": false
+                },
+                {
+                    "name": "bad",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": false
+                },
+                {
+                    "name": "worse",
+                    "hole": false,
+                    "shape": "component",
+                    "args": [],
+                    "options": {},
+                    "at": null,
+                    "turn": null,
+                    "repeat": [],
+                    "mirror": [],
+                    "color": null,
+                    "ref": null,
+                    "ghost": false
+                }
+            ],
+            "problems": [
+                3,
+                4
+            ]
         }
     ]
 }

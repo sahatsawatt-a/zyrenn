@@ -10,7 +10,8 @@
 //     post: cylinder 5, 6 hole 2.5 at 0, 0, wall repeat 2 every w - 16 along x
 //     board: component 7n08wwyz3o at 0, 0, 6 ghost
 //
-// A component is another design, used whole by its ref_id: built once as it
+// A component is another design, used whole by its ref_id -- or one of the
+// system's own, by its name, "component system:aa_cell": built once as it
 // is saved and placed like any part. "ghost" leaves a part out of the solid
 // (and the file it is printed from) and draws it see-through, to see that a
 // case fits round what goes in it.
@@ -36,7 +37,8 @@ export type ShapeName = (typeof SHAPES)[number];
 export type BasicShape = Exclude<ShapeName, 'component'>;
 
 /** How a design is named in another: its ref_id. */
-export const DESIGN_REF = /^[a-z0-9]{10}$/;
+// Another design by its ref_id, or one of the system's by its name
+export const DESIGN_REF = /^([a-z0-9]{10}|system:[a-z0-9_]+)$/;
 
 /** What each shape takes, in order, before its options. */
 export const SHAPE_ARGS: Record<ShapeName, string[]> = {

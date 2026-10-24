@@ -1,5 +1,5 @@
-// An Arduino Uno R3: the board itself, its sockets and chips where they are
-// From Arduino's own board file (arduino_Uno_Rev3-02-TH, CC BY-SA 3.0):
+// Arduino Uno R3
+// The board itself, its sockets and chips where they are. From Arduino's own board file (arduino_Uno_Rev3-02-TH, CC BY-SA 3.0):
 // outline, holes and each part where it is; colours sampled from Arduino's product photo; heights from datasheets.
 // Centred on the board, its top at z = 1.6; the USB socket and the jack overhang the left edge, as they do.
 
