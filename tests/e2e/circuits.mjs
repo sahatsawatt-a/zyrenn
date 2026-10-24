@@ -186,7 +186,8 @@ await runBoard(
                 (await byTest('prop-width').count()) === 0,
         );
 
-        // Its value typed under it, apart from its name above
+        // Its value chosen from those it comes in, in a list under it
+        // apart from its name above: typing only finds one
         const part = await page.evaluate(() => {
             const stage = window.Konva.stages[0];
             const box = stage
@@ -201,20 +202,31 @@ await runBoard(
             };
         });
         await page.mouse.dblclick(part.x, part.y);
-        const editor = byTest('text-editor');
-        await editor.waitFor();
-        const typing = await editor.boundingBox();
+        const chooser = byTest('value-chooser');
+        await chooser.waitFor();
+        const finding = page.locator('[data-pick-search]');
+        await finding.waitFor();
         check(
-            "a part's value is typed in a box of its own, under the part",
-            typing.y >= part.bottom &&
-                (await editor.getAttribute('placeholder')).startsWith(
-                    "R1's value",
-                ) &&
-                /^220/.test(await editor.inputValue()),
-            JSON.stringify([typing, part, await editor.inputValue()]),
+            "a part's value is chosen in a list of its own, under the part",
+            (await chooser.boundingBox()).y >= part.bottom &&
+                (await page.locator('[data-pick="220 Ω"]').count()) === 1,
+            JSON.stringify([await chooser.boundingBox(), part]),
         );
-        await page.keyboard.press('Enter');
-        await editor.waitFor({ state: 'detached' });
+        await finding.fill('123');
+        await soon(
+            'typing finds one, and adds none of its own',
+            async () =>
+                (await page.locator('[data-pick-new]').count()) === 0 &&
+                /None of them is that/.test(
+                    await page.locator('[data-pick-or-add]').innerText(),
+                ),
+        );
+        await finding.fill('4.7');
+        await page.locator('[data-pick="4.7 kΩ"]').click();
+        await chooser.waitFor({ state: 'detached' });
+        await soon('and the one chosen is its value', async () =>
+            (await byTest('symbol-value').innerText()).includes('4.7 kΩ'),
+        );
         await byTest('part-model-larger').click();
         await byTest('part-model-dialog').locator('canvas').waitFor();
         check(

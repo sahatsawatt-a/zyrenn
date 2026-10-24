@@ -7,6 +7,7 @@ import type { Ref } from 'vue';
 import type * as Y from 'yjs';
 import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import PickOrAdd from '@/components/common/PickOrAdd.vue';
 import Tip from '@/components/common/Tip.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import type { ProjectTable } from '../inspector/play/tables';
@@ -453,6 +454,8 @@ const {
     editorText,
     editorStyle,
     editorPlaceholder,
+    editingChoices,
+    chooseValue,
     startEditing,
     stopEditing,
     onItemDoubleClick,
@@ -1306,8 +1309,26 @@ defineExpose({ board, camera });
             />
 
             <!-- Typing happens in a real textarea laid over the canvas -->
+            <!-- ...or a part's value chosen from those it comes in -->
+            <div
+                v-if="editingChoices"
+                class="board-chooser"
+                :style="editorStyle"
+                data-test="value-chooser"
+            >
+                <PickOrAdd
+                    :model-value="editorText"
+                    :options="editingChoices.options"
+                    :adding="false"
+                    :label="editingChoices.label"
+                    start-open
+                    class="h-full"
+                    @update:model-value="chooseValue"
+                    @closed="stopEditing(false)"
+                />
+            </div>
             <textarea
-                v-if="editingItem"
+                v-else-if="editingItem"
                 ref="editor"
                 v-model="editorText"
                 :spellcheck="spellcheck"
@@ -1572,6 +1593,10 @@ defineExpose({ board, camera });
 </template>
 
 <style scoped>
+.board-chooser {
+    position: absolute;
+    z-index: 20;
+}
 .board-editor {
     position: absolute;
     z-index: 20;

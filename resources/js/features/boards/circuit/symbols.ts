@@ -78,6 +78,10 @@ export type SymbolDef = {
     buses?: string[][];
     // What a new one says it is: 220 on a resistor, red on an LED
     value?: string;
+    // The values a part drawn as it looks comes in, chosen from rather than
+    // typed: a resistor's kit values, an LED's colours. One with a value and
+    // none to choose keeps the one it comes with: a 9 V battery's
+    choices?: string[];
     // How it is worked out when the board is run (features/circuits/simulate.ts)
     sim?:
         | 'resistor'
@@ -822,3 +826,20 @@ export const writtenValue = (symbol: SymbolDef, value: string): string => {
 
     return `${number} ${scale === 'u' ? 'µ' : scale === 'R' ? '' : scale}${symbol.unit}`;
 };
+
+/**
+ * Whether a part's value is chosen from its list, fixed as it comes, or
+ * typed: a part drawn as it looks is never typed into, a drawn one is.
+ */
+export const valueKind = (
+    symbol: SymbolDef,
+): 'chosen' | 'fixed' | 'typed' | null =>
+    !symbol.prefix
+        ? null
+        : symbol.real
+          ? symbol.choices?.length
+              ? 'chosen'
+              : symbol.value
+                ? 'fixed'
+                : null
+          : 'typed';

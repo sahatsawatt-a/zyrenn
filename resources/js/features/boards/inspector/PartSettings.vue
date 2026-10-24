@@ -1,17 +1,22 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import PickOrAdd from '@/components/common/PickOrAdd.vue';
 import { Switch } from '@/components/ui/switch';
 import {
     chipFrom,
     pinList,
     symbolOf,
+    valueKind,
     withWords,
     wordsOf,
+    writtenValue,
 } from '../circuit/symbols';
 import type { Item } from '../model/items';
 
 // A part of a circuit chosen on its own: its name and its value, the two
-// things said of it; whether a switch or a clock is on; a module's pins.
+// things said of it; whether a switch or a clock is on; a module's pins. A
+// part drawn as it looks has its value chosen from those it comes in, or
+// keeps the one it has: nothing typed that no such part could be.
 const props = defineProps<{ item: Item }>();
 const emit = defineEmits<{ update: [patch: Partial<Item>] }>();
 
@@ -39,14 +44,27 @@ const onPins = (event: Event) => {
     }
 };
 
-const onWord = (field: 'name' | 'value', event: Event) => {
+// How its value is had: chosen, fixed, or typed
+const kind = computed(() => (part.value ? valueKind(part.value.symbol) : null));
+
+// The values it comes in, as written on it ("220 Ω"), and the one it has
+const choices = computed(() =>
+    (part.value?.symbol.choices ?? []).map((value) => ({
+        value: writtenValue(part.value!.symbol, value),
+    })),
+);
+
+const onWord = (field: 'name' | 'value', event: Event | string) => {
     const chosen = part.value;
 
     if (!chosen) {
         return;
     }
 
-    const typed = (event.target as HTMLInputElement).value;
+    const typed =
+        typeof event === 'string'
+            ? event
+            : (event.target as HTMLInputElement).value;
 
     emit('update', {
         text: chosen.symbol.prefix
@@ -72,7 +90,28 @@ const onWord = (field: 'name' | 'value', event: Event) => {
                 @change="onWord('name', $event)"
             />
         </label>
-        <label>
+        <label v-if="kind === 'chosen'">
+            Value
+            <PickOrAdd
+                :model-value="part.value"
+                :options="choices"
+                :adding="false"
+                :label="`${part.symbol.label} value`"
+                class="h-7 px-1.5 text-xs"
+                data-test="symbol-value"
+                @update:model-value="onWord('value', $event)"
+            />
+        </label>
+        <label v-else-if="kind === 'fixed'">
+            Value
+            <span
+                class="text-foreground text-xs"
+                data-test="symbol-value-fixed"
+            >
+                {{ part.value || part.symbol.value }}
+            </span>
+        </label>
+        <label v-else-if="kind !== null || !part.symbol.prefix">
             {{ part.symbol.prefix ? 'Value' : 'Name' }}
             <input
                 type="text"

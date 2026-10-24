@@ -9,8 +9,10 @@ import {
     labelWidth,
     symbolLabels,
     symbolOf,
+    valueKind,
     withWords,
     wordsOf,
+    writtenValue,
 } from '@/features/boards/circuit/symbols';
 import { isSwept, midpointOf } from '../model/connectors';
 import { boundsOf } from '../model/geometry';
@@ -63,6 +65,24 @@ export function useLabelEditor({
             : null,
     );
 
+    /**
+     * A part drawn as it looks has its value chosen from those it comes in,
+     * in a list under it: what is typed there only finds one.
+     */
+    const editingChoices = computed(() => {
+        const item = editingItem.value;
+        const symbol = item ? symbolOf(item.symbol) : undefined;
+
+        return item && symbol?.real && valueKind(symbol) === 'chosen'
+            ? {
+                  label: `${wordsOf(item).name || symbol.label}'s value`,
+                  options: symbol.choices!.map((value) => ({
+                      value: writtenValue(symbol, value),
+                  })),
+              }
+            : null;
+    });
+
     /** Where the textarea goes, in screen coordinates that follow the camera. */
     const editorStyle = computed(() => {
         const item = editingItem.value;
@@ -103,31 +123,19 @@ export function useLabelEditor({
             };
         }
 
-        // A part drawn as it looks has its value typed under it, apart from
-        // its name, on a card of its own over the holes -- and big enough to
-        // read however far out the board is
-        if (valued(item) && symbolOf(item.symbol)?.real) {
+        // A part drawn as it looks has its value chosen in a list under it,
+        // apart from its name, big enough to read however far out the board is
+        if (editingChoices.value) {
             const size = Math.max(13, LABEL_SIZE * scale);
-            const wide = Math.max(
-                110,
-                ((labelWidth(editorText.value || '0') + 28) * size) /
-                    LABEL_SIZE,
-            );
             const bounds = boundsOf(item);
+            const wide = Math.max(120, size * 9);
 
             return {
                 left: `${(bounds.x + bounds.width / 2) * scale + x - wide / 2}px`,
                 top: `${(bounds.y + bounds.height) * scale + y + 10}px`,
                 width: `${wide}px`,
-                height: `${Math.round(size * 1.9)}px`,
+                height: `${Math.round(size * 2.2)}px`,
                 fontSize: `${size}px`,
-                fontWeight: 'normal',
-                textAlign: 'center' as const,
-                padding: `${Math.round(size * 0.3)}px 6px`,
-                color: 'var(--foreground)',
-                background: 'var(--background)',
-                borderRadius: '6px',
-                boxShadow: '0 2px 8px rgb(0 0 0 / 0.15)',
             };
         }
 
@@ -180,6 +188,17 @@ export function useLabelEditor({
         };
     });
 
+    /** A value chosen from the list: put on the part, and the list gone. */
+    const chooseValue = (value: string) => {
+        const item = editingItem.value;
+
+        if (item) {
+            board.setText(item.id, withWords(wordsOf(item).name, value));
+        }
+
+        editingId.value = null;
+    };
+
     /** What is being typed, said where the box is empty: a part's value. */
     const editorPlaceholder = computed(() => {
         const item = editingItem.value;
@@ -194,8 +213,15 @@ export function useLabelEditor({
         const item = board.byId.value.get(id);
 
         // Ink has nowhere to put a label; everything else, connectors included,
-        // does
-        if (!item || (!hasText(item) && !isConnector(item))) {
+        // does -- but a part that keeps the value it comes with has none to
+        // change, nor one with no value at all
+        const symbol = item ? symbolOf(item.symbol) : undefined;
+
+        if (
+            !item ||
+            (!hasText(item) && !isConnector(item)) ||
+            (symbol?.real && valueKind(symbol) !== 'chosen')
+        ) {
             return;
         }
 
@@ -249,6 +275,8 @@ export function useLabelEditor({
         editorText,
         editorStyle,
         editorPlaceholder,
+        editingChoices,
+        chooseValue,
         startEditing,
         stopEditing,
         onItemDoubleClick,

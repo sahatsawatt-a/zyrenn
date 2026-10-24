@@ -473,6 +473,17 @@ const resistor = part({
     hint: 'Resistor',
     unit: 'Ω',
     value: '220',
+    // The E12 values a kit comes with, 10 Ω to 1 MΩ
+    choices: [
+        ...[10, 100, 1000, 10000, 100000].flatMap((decade) =>
+            [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82].map((base) => {
+                const ohms = (base * decade) / 10;
+
+                return ohms < 1000 ? `${ohms}` : `${ohms / 1000}k`;
+            }),
+        ),
+        '1M',
+    ],
     width: 80,
     height: 40,
     labels: 'top',
@@ -525,6 +536,7 @@ const led = part({
     aliases: [],
     hint: 'LED',
     value: 'red',
+    choices: Object.keys(LED_COLOURS),
     width: 60,
     height: 60,
     labels: 'top',
@@ -874,6 +886,7 @@ const potentiometer = part({
     hint: 'Potentiometer',
     unit: 'Ω',
     value: '10k',
+    choices: ['1k', '5k', '10k', '50k', '100k'],
     width: 80,
     height: 80,
     labels: 'top',

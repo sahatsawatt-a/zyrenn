@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, ChevronsUpDown, Plus, X } from '@lucide/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     Popover,
@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 // One of a list, or a new one: the app's own field for a value that is
 // usually one already in use -- the part a ticket is about, a column's
 // type -- but may be one nobody has used yet. Typing narrows the list;
-// what was typed and is not in it can be added as itself.
+// what was typed and is not in it can be added as itself -- unless only
+// the list's own will do (a resistor's value), when typing only finds.
 
 export type PickOrAddOption =
     | string
@@ -38,13 +39,27 @@ const props = withDefaults(
         mono?: boolean;
         id?: string;
         class?: string;
+        // Whether one not in the list may be added; else typing only finds
+        adding?: boolean;
+        // Open as it is shown: chosen from at once, where it was asked for
+        startOpen?: boolean;
     }>(),
-    { placeholder: 'Choose…', addLabel: 'Add', maxLength: 255 },
+    {
+        placeholder: 'Choose…',
+        addLabel: 'Add',
+        maxLength: 255,
+        adding: true,
+    },
 );
 
-const emit = defineEmits<{ 'update:modelValue': [value: string] }>();
+const emit = defineEmits<{
+    'update:modelValue': [value: string];
+    // Shut, chosen from or not
+    closed: [];
+}>();
 
 const open = ref(false);
+const searchWord = computed(() => (props.adding ? 'Find or add' : 'Find'));
 const typed = ref('');
 const active = ref(0);
 const search = ref<HTMLInputElement | null>(null);
@@ -78,7 +93,8 @@ const shown = computed(() => {
 const fresh = computed(() => {
     const text = typed.value.trim().slice(0, props.maxLength);
 
-    return text !== '' &&
+    return props.adding &&
+        text !== '' &&
         !all.value.some(
             (option) =>
                 option.value.toLowerCase() === text.toLowerCase() ||
@@ -111,6 +127,8 @@ const chosenLabel = computed(
 
 watch(open, async (now) => {
     if (!now) {
+        emit('closed');
+
         return;
     }
 
@@ -122,6 +140,12 @@ watch(open, async (now) => {
     await nextTick();
     search.value?.focus();
     showActive();
+});
+
+onMounted(() => {
+    if (props.startOpen) {
+        open.value = true;
+    }
 });
 
 // The highlighted row follows what is typed: the best match first
@@ -197,12 +221,12 @@ function enter() {
                 :maxlength="maxLength"
                 class="placeholder:text-muted-foreground w-full border-b bg-transparent px-3 py-2.5 text-sm outline-none"
                 :class="{ 'font-mono text-xs': mono }"
-                :placeholder="`Find or add ${label.toLowerCase()}…`"
+                :placeholder="`${searchWord} ${label.toLowerCase()}…`"
                 autocomplete="off"
                 autocapitalize="off"
                 spellcheck="false"
                 role="searchbox"
-                :aria-label="`Find or add ${label.toLowerCase()}`"
+                :aria-label="`${searchWord} ${label.toLowerCase()}`"
                 data-pick-search
                 @keydown.down.prevent="move(1)"
                 @keydown.up.prevent="move(-1)"
@@ -263,7 +287,7 @@ function enter() {
                     v-if="!rows.length"
                     class="text-muted-foreground px-2 py-3 text-center text-sm"
                 >
-                    Type to add one.
+                    {{ adding ? 'Type to add one.' : 'None of them is that.' }}
                 </p>
             </div>
             <button
