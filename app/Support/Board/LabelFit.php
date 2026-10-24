@@ -50,6 +50,13 @@ final class LabelFit
 
     private const MARKER = 1.1;
 
+    /** Inter, Prompt and Playfair Display, as wide as Arial is by these. */
+    private const MODERN = 1.06;
+
+    private const DISPLAY = 1.08;
+
+    private const ELEGANT = 0.98;
+
     /** Heading sizes, against the label's own, for "#", "##" and "###". */
     private const HEADINGS = [1 => 1.6, 2 => 1.3, 3 => 1.1];
 
@@ -315,6 +322,9 @@ final class LabelFit
             'serif' => self::SERIF,
             'hand' => self::HAND,
             'marker' => self::MARKER,
+            'modern' => self::MODERN,
+            'display' => self::DISPLAY,
+            'elegant' => self::ELEGANT,
             default => 1,
         };
 

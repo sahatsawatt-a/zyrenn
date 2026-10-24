@@ -10,17 +10,63 @@ import type { Across } from '@/features/boards/model/slides';
 import library from '@/features/boards/lib/deck.json';
 import { boundsOf } from '../model/geometry';
 import type { FontFamily, Item } from '../model/items';
-import { makeItem } from '../model/items';
+import { isConnector, makeItem } from '../model/items';
+
+/** A colour: one of the theme's by its name, or as written ("#0d9488"). */
+type Tone = string;
+
+/** A fill: one colour, or a straight blend from one to another at an angle (0 up, 90 right). */
+export type ArtFill = Tone | { from: Tone; to: Tone; angle?: number };
+
+/**
+ * One piece of a master's art, in a 960 x 540 frame's units: a box, a
+ * circle, a line (with a pad at each end, for a circuit's traces), a grid
+ * over the whole slide, or dots over an area.
+ */
+export type ArtPiece = {
+    rect?: [number, number, number, number];
+    circle?: [number, number, number];
+    line?: number[];
+    grid?: number;
+    dots?: number;
+    area?: [number, number, number, number];
+    r?: number;
+    radius?: number;
+    fill?: ArtFill;
+    stroke?: Tone;
+    width?: number;
+    opacity?: number;
+    pads?: boolean;
+};
+
+/** What a kind of slide looks like in a designed theme: its PowerPoint "master". */
+export type SlideMaster = {
+    background?: ArtFill;
+    ink?: Tone;
+    muted?: Tone;
+    accent?: Tone;
+    art?: ArtPiece[];
+};
+
+/** The title slide, a section's first slide, and every other. */
+export type SlideKind = 'title' | 'section' | 'content';
 
 export type DeckTheme = {
     id: string;
     label: string;
+    // What a designed theme is like, said in its gallery
+    about?: string;
     background: string;
     ink: string;
     muted: string;
     accent: string;
+    // A second accent, for a designed theme's art
+    accent2?: string;
     font: FontFamily;
     headingFont: FontFamily;
+    // A designed theme's masters: each kind of slide's background, colours
+    // and art, drawn under what is on it (FrameShape)
+    masters?: Partial<Record<SlideKind, SlideMaster>>;
 };
 
 /**
@@ -95,11 +141,127 @@ export const deckLook = (deck: Deck | null | undefined): DeckTheme => {
         const value = deck?.[key];
 
         if (value) {
-            (look as Record<string, string>)[key] = value;
+            (look as unknown as Record<string, string>)[key] = value;
         }
     }
 
     return look;
+};
+
+/**
+ * Which kind a slide is: a bare one is the title slide; one beginning a
+ * section is that section's divider when it is no more than a few words --
+ * a section's first slide full of what it shows is drawn as any other.
+ */
+export const slideKind = (
+    frame: Item,
+    items: Item[] | null = null,
+): SlideKind => {
+    if (frame.bare) {
+        return 'title';
+    }
+
+    if (!frame.section?.trim()) {
+        return 'content';
+    }
+
+    const on = items
+        ? items.filter((item) => item !== frame && onFrame(item, frame))
+        : [];
+
+    return on.length <= 3 && on.every((item) => item.kind === 'text')
+        ? 'section'
+        : 'content';
+};
+
+/** A fill's one colour: itself, or where its blend begins. */
+const solidOf = (fill: ArtFill): Tone =>
+    typeof fill === 'string' ? fill : fill.from;
+
+/**
+ * A kind of slide's colours: the deck's look, with its master's said over
+ * it -- and what the deck says itself over both, as it is said on purpose.
+ */
+export const kindLook = (
+    deck: Deck | null | undefined,
+    kind: SlideKind,
+): DeckTheme => {
+    const look = deckLook(deck);
+    const master = look.masters?.[kind];
+
+    if (!master) {
+        return look;
+    }
+
+    const own = (key: 'background' | 'ink' | 'muted' | 'accent') =>
+        deck?.[key] ||
+        (key === 'background'
+            ? master.background && toned(solidOf(master.background), look)
+            : master[key] && toned(master[key]!, look)) ||
+        look[key];
+
+    return {
+        ...look,
+        background: own('background'),
+        ink: own('ink'),
+        muted: own('muted'),
+        accent: own('accent'),
+    };
+};
+
+/** A tone in colours: the theme's own by its name, or as written. */
+const toned = (tone: Tone, look: DeckTheme): string => {
+    switch (tone) {
+        case 'ink':
+        case 'muted':
+        case 'accent':
+        case 'background':
+            return look[tone];
+        case 'accent2':
+            return look.accent2 ?? look.accent;
+        default:
+            return tone;
+    }
+};
+
+/** A master's art in colours: what a slide of that kind has drawn under it. */
+export type SlideArt = {
+    background: ArtFill | null;
+    pieces: ArtPiece[];
+};
+
+/** A kind of slide's art in a deck, its colours worked out; null where its theme has none. */
+export const artOf = (
+    deck: Deck | null | undefined,
+    kind: SlideKind,
+): SlideArt | null => {
+    const master = deckLook(deck).masters?.[kind];
+
+    if (!master) {
+        return null;
+    }
+
+    const look = kindLook(deck, kind);
+    const fill = (value: ArtFill | undefined): ArtFill | undefined =>
+        value === undefined
+            ? undefined
+            : typeof value === 'string'
+              ? toned(value, look)
+              : {
+                    from: toned(value.from, look),
+                    to: toned(value.to, look),
+                    angle: value.angle,
+                };
+
+    return {
+        // A background said over by the deck is that one colour
+        background: deck?.background ? null : (fill(master.background) ?? null),
+        pieces: (master.art ?? []).map((piece) => ({
+            ...piece,
+            fill: fill(piece.fill),
+            stroke: piece.stroke ? toned(piece.stroke, look) : undefined,
+        })),
+    };
 };
 
 /** Whether a deck has anything written on its slides. */
@@ -127,6 +289,8 @@ export type SlideDecor = {
     color: string;
     font: FontFamily;
     margin: number;
+    /** What its theme draws under it, for its kind of slide; null for none. */
+    art?: SlideArt | null;
 };
 
 /**
@@ -140,19 +304,45 @@ export const decorOf = (
     title: string,
 ): Map<string, SlideDecor> => {
     const decor = new Map<string, SlideDecor>();
+    const writes = writesOnSlides(deck);
+    const designed = !!deckLook(deck).masters;
 
-    if (!writesOnSlides(deck)) {
+    if (!writes && !designed) {
         return decor;
     }
 
-    const look = deckLook(deck);
     const slides = slidesOf(items);
+    const arts = new Map<SlideKind, SlideArt | null>();
     let section = '';
 
     slides.forEach((frame, index) => {
         section = frame.section?.trim() || section;
 
-        if (frame.bare) {
+        const kind = slideKind(frame, items);
+        const look = kindLook(deck, kind);
+
+        if (!arts.has(kind)) {
+            arts.set(kind, artOf(deck, kind));
+        }
+
+        const scale = frame.height / FRAME.height;
+        const margin = FRAME.margin * (frame.width / FRAME.width);
+
+        // A title slide is counted, and has its art, but nothing written on it
+        if (frame.bare || !writes) {
+            if (designed) {
+                decor.set(frame.id, {
+                    header: '',
+                    footer: '',
+                    number: '',
+                    scale,
+                    color: look.muted,
+                    font: look.font,
+                    margin,
+                    art: arts.get(kind),
+                });
+            }
+
             return;
         }
 
@@ -163,8 +353,6 @@ export const decorOf = (
             title,
             slide: frame.text?.trim() ?? '',
         };
-        const scale = frame.height / FRAME.height;
-
         decor.set(frame.id, {
             header: filledIn(deck?.header ?? '', values).trim(),
             footer: filledIn(deck?.footer ?? '', values).trim(),
@@ -172,7 +360,8 @@ export const decorOf = (
             scale,
             color: look.muted,
             font: look.font,
-            margin: FRAME.margin * (frame.width / FRAME.width),
+            margin,
+            art: arts.get(kind),
         });
     });
 
@@ -219,7 +408,10 @@ export const slideOf = (
     deck: Deck | null | undefined,
     slots: Record<string, string> = {},
 ): Item[] => {
-    const look = deckLook(deck);
+    const look = kindLook(
+        deck,
+        layout.bare ? 'title' : layout.section ? 'section' : 'content',
+    );
     const words = (slot: string) => slots[slot] ?? placeholderOf(slot);
     const named = slots.title ?? (layout.parts.length ? '' : layout.label);
     const frame: Item = {
@@ -264,12 +456,16 @@ export const slideOf = (
     return [frame, ...parts];
 };
 
-/** Whether an item's middle is on a frame. */
-const onFrame = (item: Item, frame: Item) => {
+/**
+ * Whether an item's middle is on a frame -- a line's, halfway between its
+ * ends: it has no place of its own.
+ */
+function onFrame(item: Item, frame: Item) {
     const box = boundsOf(item);
     const slide = boundsOf(frame);
-    const x = box.x + box.width / 2;
-    const y = box.y + box.height / 2;
+    const ends = isConnector(item) && item.from && item.to;
+    const x = ends ? (item.from!.x + item.to!.x) / 2 : box.x + box.width / 2;
+    const y = ends ? (item.from!.y + item.to!.y) / 2 : box.y + box.height / 2;
 
     return (
         x >= slide.x &&
@@ -277,7 +473,7 @@ const onFrame = (item: Item, frame: Item) => {
         y >= slide.y &&
         y <= slide.y + slide.height
     );
-};
+}
 
 /**
  * Every slide in the deck's look, as changes by item id: each frame in its
@@ -291,33 +487,94 @@ export const slidesRestyled = (
     items: Item[],
     deck: Deck | null | undefined,
 ): Map<string, Partial<Item>> => {
-    const look = deckLook(deck);
     const frames = items.filter((item) => item.kind === 'frame');
     const changes = new Map<string, Partial<Item>>();
+    const lookOf = (frame: Item) => kindLook(deck, slideKind(frame, items));
 
     for (const frame of frames) {
         changes.set(frame.id, {
-            fill: look.background,
+            fill: lookOf(frame).background,
             gradient: '',
             gradientStops: undefined,
         });
     }
 
     for (const item of items) {
-        if (item.kind !== 'text' || !frames.some((f) => onFrame(item, f))) {
+        const frame =
+            item.kind === 'frame' ? null : frames.find((f) => onFrame(item, f));
+
+        if (!frame) {
             continue;
         }
 
-        const heading = item.fontSize >= 30;
+        const look = lookOf(frame);
 
-        changes.set(item.id, {
-            fontFamily: heading ? look.headingFont : look.font,
-            color: item.caps ? look.accent : look.ink,
-            colorTo: undefined,
-        });
+        if (item.kind === 'text') {
+            const heading = item.fontSize >= 30;
+
+            changes.set(item.id, {
+                fontFamily: heading ? look.headingFont : look.font,
+                color: item.caps ? look.accent : look.ink,
+                colorTo: undefined,
+            });
+
+            continue;
+        }
+
+        // A line, or words on a see-through shape, that the new background
+        // would swallow -- dark on dark, pale on pale -- in the slide's ink
+        const change: Partial<Item> = {};
+        const bare = !item.fill || item.fill === 'transparent';
+
+        if (isConnector(item) && faint(item.stroke, look.background)) {
+            change.stroke = look.ink;
+        }
+
+        if (
+            (isConnector(item) || bare) &&
+            item.text &&
+            faint(item.color, look.background)
+        ) {
+            change.color = look.ink;
+        }
+
+        if (Object.keys(change).length) {
+            changes.set(item.id, change);
+        }
     }
 
     return changes;
+};
+
+/** How light a colour written #rgb or #rrggbb is, 0 to 1 (WCAG); null for any other. */
+const lightness = (colour: string | undefined): number | null => {
+    const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(colour ?? '')?.[1];
+
+    if (!hex) {
+        return null;
+    }
+
+    const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex;
+    const [r, g, b] = [0, 2, 4].map((at) => {
+        const channel = Number.parseInt(full.slice(at, at + 2), 16) / 255;
+
+        return channel <= 0.03928
+            ? channel / 12.92
+            : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/** Whether a colour would be hard to see on a background: less than 2.2 to 1 apart. */
+const faint = (colour: string | undefined, background: string) => {
+    const [a, b] = [lightness(colour), lightness(background)];
+
+    return (
+        a !== null &&
+        b !== null &&
+        (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2.2
+    );
 };
 
 const KEY: InjectionKey<ComputedRef<Map<string, SlideDecor>>> =

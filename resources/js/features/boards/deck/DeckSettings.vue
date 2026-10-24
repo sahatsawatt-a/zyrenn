@@ -20,13 +20,19 @@ import { DECK_THEMES, deckLook } from '@/features/boards/deck/deck';
 import type { FontFamily } from '@/features/boards/model/items';
 import { FONT_CHOICES, FONT_FAMILIES } from '@/features/boards/model/items';
 import ColourChip from '../inspector/ColourChip.vue';
+import DeckDesigns from './DeckDesigns.vue';
+import DeckThumb from './DeckThumb.vue';
 
 // The deck the board's frames make, behind a button in the panel: one look
-// for every slide, and what is written on each -- a header, a footer, its
+// for every slide (a design picked from a gallery, its typefaces and colours
+// said over it), and what is written on each -- a header, a footer, its
 // number. A change is made as it is chosen; putting the slides already drawn
 // into the look is a button of its own, since it changes what is on them.
 const props = defineProps<{ deck: Deck | null; side: 'top' | 'left' }>();
-const emit = defineEmits<{ update: [deck: Deck | null]; restyle: [] }>();
+const emit = defineEmits<{
+    update: [deck: Deck | null];
+    restyle: [deck?: Deck | null];
+}>();
 
 const look = computed(() => deckLook(props.deck));
 
@@ -43,13 +49,28 @@ const change = (patch: Partial<Deck>) => {
         }
     }
 
-    emit('update', Object.keys(next).length ? (next as Deck) : null);
+    const deck = Object.keys(next).length ? (next as Deck) : null;
+
+    emit('update', deck);
+
+    return deck;
+};
+
+// The designs' gallery: beside the popover, not in it, the popover put
+// away as it opens
+const settingsOpen = ref(false);
+const designsOpen = ref(false);
+
+const showDesigns = () => {
+    settingsOpen.value = false;
+    designsOpen.value = true;
 };
 
 // A theme chosen is taken whole: its colours and typefaces, not those said
-// over the last one's
-const pickTheme = (theme: DeckTheme) =>
-    change({
+// over the last one's -- and the slides put in it, the new deck said with
+// it as the board has not had it back yet
+const pickTheme = (theme: DeckTheme, restyle: boolean) => {
+    const next = change({
         theme: theme.id,
         background: undefined,
         ink: undefined,
@@ -58,6 +79,11 @@ const pickTheme = (theme: DeckTheme) =>
         font: undefined,
         headingFont: undefined,
     });
+
+    if (restyle) {
+        emit('restyle', next);
+    }
+};
 
 const FONTS = FONT_CHOICES;
 
@@ -72,7 +98,7 @@ const text = (event: Event) => (event.target as HTMLInputElement).value;
 </script>
 
 <template>
-    <Popover>
+    <Popover v-model:open="settingsOpen">
         <PopoverTrigger as-child>
             <button
                 type="button"
@@ -92,33 +118,22 @@ const text = (event: Event) => (event.target as HTMLInputElement).value;
         >
             <div class="space-y-3" data-test="deck-settings">
                 <div class="space-y-1.5">
-                    <p class="inspector-label">Theme</p>
-                    <div class="grid grid-cols-3 gap-1.5">
-                        <button
-                            v-for="theme in DECK_THEMES"
-                            :key="theme.id"
-                            type="button"
-                            class="deck-theme"
-                            :class="{ 'is-on': look.id === theme.id }"
-                            :style="{ backgroundColor: theme.background }"
-                            :title="theme.label"
-                            :data-test="`deck-theme-${theme.id}`"
-                            @click="pickTheme(theme)"
-                        >
-                            <span
-                                :style="{
-                                    color: theme.ink,
-                                    fontFamily:
-                                        FONT_FAMILIES[theme.headingFont],
-                                }"
-                                >Aa</span
-                            >
-                            <span
-                                class="deck-theme-bar"
-                                :style="{ backgroundColor: theme.accent }"
-                            />
-                        </button>
-                    </div>
+                    <p class="inspector-label">Design</p>
+                    <button
+                        type="button"
+                        class="deck-current"
+                        title="Pick a design: a background, colours, typefaces and art for each kind of slide"
+                        data-test="deck-designs-open"
+                        @click="showDesigns"
+                    >
+                        <span class="w-16 shrink-0 overflow-hidden rounded-sm">
+                            <DeckThumb :deck="deck ?? {}" kind="title" />
+                        </span>
+                        <span class="min-w-0 flex-1 truncate">{{
+                            look.label
+                        }}</span>
+                        <span class="text-muted-foreground">Change…</span>
+                    </button>
                 </div>
 
                 <div class="grid grid-cols-2 gap-2">
@@ -248,32 +263,27 @@ const text = (event: Event) => (event.target as HTMLInputElement).value;
             </div>
         </PopoverContent>
     </Popover>
+    <DeckDesigns
+        v-model:open="designsOpen"
+        :current="look.id"
+        @pick="pickTheme"
+    />
 </template>
 
 <style scoped>
-.deck-theme {
-    position: relative;
+.deck-current {
     display: flex;
-    height: 2.5rem;
+    width: 100%;
     align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    font-size: 0.875rem;
-    font-weight: 600;
+    gap: 0.5rem;
+    padding: 0.25rem;
+    font-size: 0.75rem;
+    text-align: left;
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
     cursor: pointer;
 }
-.deck-theme.is-on {
-    outline: 2px solid var(--primary);
-    outline-offset: 1px;
-}
-.deck-theme-bar {
-    position: absolute;
-    left: 0.375rem;
-    bottom: 0.375rem;
-    width: 0.875rem;
-    height: 0.1875rem;
-    border-radius: 999px;
+.deck-current:hover {
+    background-color: var(--muted);
 }
 </style>

@@ -133,7 +133,15 @@ export type Fit = 'fill' | 'contain' | 'cover';
  * written by hand come with the app (drawing/fonts.ts), each with a Thai
  * hand after it for the letters it has none of.
  */
-export type FontFamily = 'sans' | 'serif' | 'mono' | 'hand' | 'marker';
+export type FontFamily =
+    | 'sans'
+    | 'serif'
+    | 'mono'
+    | 'hand'
+    | 'marker'
+    | 'modern'
+    | 'display'
+    | 'elegant';
 
 export const FONT_FAMILIES: Record<FontFamily, string> = {
     sans: 'Arial',
@@ -141,6 +149,10 @@ export const FONT_FAMILIES: Record<FontFamily, string> = {
     mono: 'Courier New',
     hand: 'Caveat, Mali',
     marker: '"Permanent Marker", Sriracha',
+    // Served with the app (drawing/fonts), each with its Thai: for decks
+    modern: 'Inter, "Noto Sans Thai"',
+    display: 'Prompt',
+    elegant: '"Playfair Display", "Noto Serif Thai"',
 };
 
 /** The typefaces, as a font picker lists them. */
@@ -150,10 +162,21 @@ export const FONT_CHOICES: { value: FontFamily; label: string }[] = [
     { value: 'mono', label: 'Mono' },
     { value: 'hand', label: 'Handwriting' },
     { value: 'marker', label: 'Marker' },
+    { value: 'modern', label: 'Modern' },
+    { value: 'display', label: 'Display' },
+    { value: 'elegant', label: 'Elegant' },
 ];
 
 /** The typefaces that look written by hand, which load before they are drawn. */
 export const HAND_FONTS: FontFamily[] = ['hand', 'marker'];
+
+/** Every typeface served with the app: each loads before it is drawn. */
+export const SERVED_FONTS: FontFamily[] = [
+    ...HAND_FONTS,
+    'modern',
+    'display',
+    'elegant',
+];
 
 /**
  * How rough a hand-drawn item is drawn: crisp (left out, or 0), a little

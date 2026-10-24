@@ -120,7 +120,7 @@ class BoardItems
      * by hand -- Caveat, or Permanent Marker -- each with a Thai hand for the
      * letters it lacks (drawing/fonts.ts).
      */
-    public const FONTS = ['sans', 'serif', 'mono', 'hand', 'marker'];
+    public const FONTS = ['sans', 'serif', 'mono', 'hand', 'marker', 'modern', 'display', 'elegant'];
 
     /**
      * How rough an item drawn as by hand is: 0 crisp, 1 a little unsteady,

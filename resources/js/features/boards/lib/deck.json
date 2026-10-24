@@ -1,6 +1,10 @@
 {
-    "about": "How a board's frames are made into a deck: its themes (a few colours and two typefaces), the parts each kind of slide is laid out from on a 960 x 540 frame, and the type each part is set in. Read by the canvas (deck/deck.ts) and by the server (App\\Support\\Board\\Deck), so a slide is laid out the same wherever it is asked for.",
-    "frame": { "width": 960, "height": 540, "margin": 56 },
+    "about": "How a board's frames are made into a deck: its themes (a few colours and two typefaces), the parts each kind of slide is laid out from on a 960 x 540 frame, and the type each part is set in. Read by the canvas (deck/deck.ts) and by the server (App\\Support\\Board\\Deck), so a slide is laid out the same wherever it is asked for. A designed theme has a master for each kind of slide -- the title slide, a section's first slide and the rest -- with its own background, colours and art drawn under what is on it: rects, circles, lines (with pads at their ends, for traces), a grid and dots, in a 960 x 540 frame's units, coloured by the theme's names (ink, muted, accent, accent2, background) or as written.",
+    "frame": {
+        "width": 960,
+        "height": 540,
+        "margin": 56
+    },
     "themes": [
         {
             "id": "paper",
@@ -61,6 +65,782 @@
             "accent": "#111827",
             "font": "mono",
             "headingFont": "sans"
+        },
+        {
+            "id": "circuit",
+            "label": "Circuit",
+            "about": "White slides with a teal edge and circuit traces; title slides in deep teal.",
+            "background": "#ffffff",
+            "ink": "#0f172a",
+            "muted": "#64748b",
+            "accent": "#0d9488",
+            "accent2": "#f59e0b",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "rect": [0, 0, 10, 540],
+                            "fill": "accent"
+                        },
+                        {
+                            "rect": [10, 0, 3, 540],
+                            "fill": "accent2"
+                        },
+                        {
+                            "dots": 16,
+                            "area": [808, 18, 128, 48],
+                            "r": 1.6,
+                            "fill": "accent",
+                            "opacity": 0.28
+                        },
+                        {
+                            "line": [760, 540, 760, 506, 812, 480, 960, 480],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.16,
+                            "pads": true
+                        },
+                        {
+                            "line": [848, 540, 848, 516, 884, 500, 960, 500],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.16,
+                            "pads": true
+                        },
+                        {
+                            "line": [700, 540, 700, 524, 736, 508],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.12,
+                            "pads": true
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#0b3b38",
+                        "to": "#0f766e",
+                        "angle": 135
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#99f6e4",
+                    "accent": "#5eead4",
+                    "art": [
+                        {
+                            "circle": [830, 150, 210],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.16
+                        },
+                        {
+                            "circle": [830, 150, 140],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.12
+                        },
+                        {
+                            "line": [960, 250, 820, 250, 770, 300, 770, 420],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.4,
+                            "pads": true
+                        },
+                        {
+                            "line": [960, 300, 860, 300, 820, 340, 820, 470],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.32,
+                            "pads": true
+                        },
+                        {
+                            "line": [960, 350, 900, 350, 870, 380, 870, 540],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.26,
+                            "pads": true
+                        },
+                        {
+                            "line": [620, 540, 620, 480, 680, 440, 720, 440],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.22,
+                            "pads": true
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent2",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": {
+                        "from": "#0f766e",
+                        "to": "#134e4a",
+                        "angle": 120
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#ccfbf1",
+                    "accent": "#5eead4",
+                    "art": [
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent2",
+                            "radius": 3
+                        },
+                        {
+                            "line": [960, 120, 860, 120, 820, 160, 820, 260],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.3,
+                            "pads": true
+                        },
+                        {
+                            "line": [960, 170, 900, 170, 870, 200, 870, 300],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.24,
+                            "pads": true
+                        },
+                        {
+                            "dots": 20,
+                            "area": [640, 400, 300, 120],
+                            "r": 1.8,
+                            "fill": "accent",
+                            "opacity": 0.3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "blueprint",
+            "label": "Blueprint",
+            "about": "A navy drawing sheet: a fine grid, crop marks and cyan lines.",
+            "background": "#0b1f3a",
+            "ink": "#e6f0ff",
+            "muted": "#8ba6cf",
+            "accent": "#38bdf8",
+            "accent2": "#fbbf24",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "grid": 24,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.06
+                        },
+                        {
+                            "grid": 120,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.11
+                        },
+                        {
+                            "line": [904, 20, 940, 20, 940, 56],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.6
+                        },
+                        {
+                            "line": [20, 484, 20, 520, 56, 520],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.6
+                        },
+                        {
+                            "rect": [56, 34, 40, 4],
+                            "fill": "accent2",
+                            "radius": 2
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#0b1f3a",
+                        "to": "#14365f",
+                        "angle": 135
+                    },
+                    "art": [
+                        {
+                            "grid": 24,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.06
+                        },
+                        {
+                            "grid": 120,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [790, 270, 220],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.28
+                        },
+                        {
+                            "circle": [790, 270, 150],
+                            "stroke": "accent",
+                            "width": 1.5,
+                            "opacity": 0.2
+                        },
+                        {
+                            "line": [790, 20, 790, 520],
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.22
+                        },
+                        {
+                            "line": [540, 270, 950, 270],
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.22
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent2",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": {
+                        "from": "#12325c",
+                        "to": "#0b1f3a",
+                        "angle": 120
+                    },
+                    "art": [
+                        {
+                            "grid": 24,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.06
+                        },
+                        {
+                            "grid": 120,
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [880, 460, 200],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.22
+                        },
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent2",
+                            "radius": 3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "aurora",
+            "label": "Aurora",
+            "about": "Violet to pink: glowing title slides, clean white content with a gradient edge.",
+            "background": "#ffffff",
+            "ink": "#1e1b4b",
+            "muted": "#6b7280",
+            "accent": "#7c3aed",
+            "accent2": "#ec4899",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "rect": [0, 0, 960, 8],
+                            "fill": {
+                                "from": "accent",
+                                "to": "accent2",
+                                "angle": 90
+                            }
+                        },
+                        {
+                            "circle": [960, 0, 170],
+                            "fill": "accent",
+                            "opacity": 0.06
+                        },
+                        {
+                            "circle": [930, 50, 90],
+                            "fill": "accent2",
+                            "opacity": 0.06
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#312e81",
+                        "to": "#7c3aed",
+                        "angle": 135
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#ddd6fe",
+                    "accent": "#f9a8d4",
+                    "art": [
+                        {
+                            "circle": [830, 80, 260],
+                            "fill": "#ec4899",
+                            "opacity": 0.28
+                        },
+                        {
+                            "circle": [960, 520, 230],
+                            "fill": "#22d3ee",
+                            "opacity": 0.18
+                        },
+                        {
+                            "circle": [660, 580, 170],
+                            "fill": "#ffffff",
+                            "opacity": 0.07
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": {
+                        "from": "#6d28d9",
+                        "to": "#db2777",
+                        "angle": 120
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#fce7f3",
+                    "accent": "#fde68a",
+                    "art": [
+                        {
+                            "circle": [860, 120, 220],
+                            "fill": "#ffffff",
+                            "opacity": 0.1
+                        },
+                        {
+                            "circle": [980, 480, 180],
+                            "fill": "#22d3ee",
+                            "opacity": 0.16
+                        },
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "executive",
+            "label": "Executive",
+            "about": "Navy and gold, set in a serif: for a board room.",
+            "background": "#ffffff",
+            "ink": "#0f172a",
+            "muted": "#64748b",
+            "accent": "#1e3a8a",
+            "accent2": "#b8860b",
+            "font": "modern",
+            "headingFont": "elegant",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "rect": [0, 0, 960, 6],
+                            "fill": "accent"
+                        },
+                        {
+                            "rect": [56, 104, 64, 3],
+                            "fill": "accent2"
+                        }
+                    ]
+                },
+                "title": {
+                    "background": "#0f1e46",
+                    "ink": "#ffffff",
+                    "muted": "#cbd5e1",
+                    "accent": "#d4af37",
+                    "art": [
+                        {
+                            "rect": [0, 0, 16, 540],
+                            "fill": "accent"
+                        },
+                        {
+                            "rect": [56, 160, 80, 3],
+                            "fill": "accent"
+                        },
+                        {
+                            "line": [690, 540, 960, 270],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.55
+                        },
+                        {
+                            "line": [760, 540, 960, 340],
+                            "stroke": "accent",
+                            "width": 1.5,
+                            "opacity": 0.35
+                        },
+                        {
+                            "line": [830, 540, 960, 410],
+                            "stroke": "accent",
+                            "width": 1,
+                            "opacity": 0.25
+                        }
+                    ]
+                },
+                "section": {
+                    "background": "#1e3a8a",
+                    "ink": "#ffffff",
+                    "muted": "#c7d2fe",
+                    "accent": "#d4af37",
+                    "art": [
+                        {
+                            "rect": [0, 0, 16, 540],
+                            "fill": "accent"
+                        },
+                        {
+                            "rect": [56, 186, 64, 3],
+                            "fill": "accent"
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "sunrise",
+            "label": "Sunrise",
+            "about": "Warm orange and rose, round soft shapes on cream.",
+            "background": "#fffaf3",
+            "ink": "#3b1d0f",
+            "muted": "#8a6a55",
+            "accent": "#ea580c",
+            "accent2": "#db2777",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "circle": [950, 10, 130],
+                            "fill": "accent",
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [890, 80, 56],
+                            "fill": "accent2",
+                            "opacity": 0.1
+                        },
+                        {
+                            "rect": [56, 34, 48, 5],
+                            "fill": "accent",
+                            "radius": 2.5
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#f97316",
+                        "to": "#db2777",
+                        "angle": 135
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#ffedd5",
+                    "accent": "#fde68a",
+                    "art": [
+                        {
+                            "circle": [790, 300, 250],
+                            "fill": "#ffffff",
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [900, 110, 120],
+                            "fill": "#ffffff",
+                            "opacity": 0.1
+                        },
+                        {
+                            "circle": [620, 520, 90],
+                            "fill": "#fde68a",
+                            "opacity": 0.18
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": {
+                        "from": "#ea580c",
+                        "to": "#be123c",
+                        "angle": 120
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#ffe4e6",
+                    "accent": "#fde68a",
+                    "art": [
+                        {
+                            "circle": [880, 420, 230],
+                            "fill": "#ffffff",
+                            "opacity": 0.12
+                        },
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "graphite",
+            "label": "Graphite",
+            "about": "Charcoal with a lime spark: dark, bold and modern.",
+            "background": "#18181b",
+            "ink": "#fafafa",
+            "muted": "#a1a1aa",
+            "accent": "#a3e635",
+            "accent2": "#22d3ee",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "dots": 18,
+                            "area": [722, 22, 216, 72],
+                            "r": 1.6,
+                            "fill": "accent",
+                            "opacity": 0.28
+                        },
+                        {
+                            "rect": [56, 34, 40, 4],
+                            "fill": "accent",
+                            "radius": 2
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#09090b",
+                        "to": "#27272a",
+                        "angle": 135
+                    },
+                    "art": [
+                        {
+                            "circle": [810, 270, 200],
+                            "stroke": "accent",
+                            "width": 3,
+                            "opacity": 0.55
+                        },
+                        {
+                            "circle": [810, 270, 140],
+                            "fill": "accent",
+                            "opacity": 0.08
+                        },
+                        {
+                            "dots": 20,
+                            "area": [40, 430, 260, 90],
+                            "r": 1.8,
+                            "fill": "accent",
+                            "opacity": 0.3
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": "#0f0f11",
+                    "art": [
+                        {
+                            "rect": [0, 0, 12, 540],
+                            "fill": "accent"
+                        },
+                        {
+                            "circle": [880, 120, 160],
+                            "stroke": "accent2",
+                            "width": 2,
+                            "opacity": 0.4
+                        },
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "ocean",
+            "label": "Ocean",
+            "about": "Deep blue to teal, with rings like ripples.",
+            "background": "#ffffff",
+            "ink": "#0c2340",
+            "muted": "#5b7083",
+            "accent": "#0284c7",
+            "accent2": "#14b8a6",
+            "font": "modern",
+            "headingFont": "display",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "rect": [0, 532, 960, 8],
+                            "fill": {
+                                "from": "accent",
+                                "to": "accent2",
+                                "angle": 90
+                            }
+                        },
+                        {
+                            "circle": [960, 540, 150],
+                            "stroke": "accent",
+                            "width": 2,
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [960, 540, 96],
+                            "stroke": "accent2",
+                            "width": 2,
+                            "opacity": 0.12
+                        }
+                    ]
+                },
+                "title": {
+                    "background": {
+                        "from": "#0c4a6e",
+                        "to": "#0284c7",
+                        "angle": 135
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#bae6fd",
+                    "accent": "#5eead4",
+                    "art": [
+                        {
+                            "circle": [860, 470, 330],
+                            "stroke": "#ffffff",
+                            "width": 2,
+                            "opacity": 0.12
+                        },
+                        {
+                            "circle": [860, 470, 250],
+                            "stroke": "#ffffff",
+                            "width": 2,
+                            "opacity": 0.14
+                        },
+                        {
+                            "circle": [860, 470, 170],
+                            "stroke": "#ffffff",
+                            "width": 2,
+                            "opacity": 0.16
+                        },
+                        {
+                            "circle": [860, 470, 90],
+                            "fill": "accent",
+                            "opacity": 0.25
+                        },
+                        {
+                            "rect": [56, 150, 72, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                },
+                "section": {
+                    "background": {
+                        "from": "#0369a1",
+                        "to": "#0d9488",
+                        "angle": 120
+                    },
+                    "ink": "#ffffff",
+                    "muted": "#ccfbf1",
+                    "accent": "#fde68a",
+                    "art": [
+                        {
+                            "circle": [900, 80, 220],
+                            "stroke": "#ffffff",
+                            "width": 2,
+                            "opacity": 0.14
+                        },
+                        {
+                            "circle": [900, 80, 140],
+                            "stroke": "#ffffff",
+                            "width": 2,
+                            "opacity": 0.16
+                        },
+                        {
+                            "rect": [56, 174, 56, 6],
+                            "fill": "accent",
+                            "radius": 3
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "id": "minimal",
+            "label": "Minimal Pro",
+            "about": "Black on white with one red mark: quiet and exact.",
+            "background": "#ffffff",
+            "ink": "#111111",
+            "muted": "#737373",
+            "accent": "#e11d48",
+            "accent2": "#111111",
+            "font": "modern",
+            "headingFont": "modern",
+            "masters": {
+                "content": {
+                    "art": [
+                        {
+                            "rect": [56, 34, 24, 4],
+                            "fill": "accent"
+                        },
+                        {
+                            "line": [56, 494, 904, 494],
+                            "stroke": "#e5e5e5",
+                            "width": 1
+                        }
+                    ]
+                },
+                "title": {
+                    "art": [
+                        {
+                            "rect": [24, 24, 912, 492],
+                            "stroke": "ink",
+                            "width": 1.5
+                        },
+                        {
+                            "rect": [56, 156, 40, 6],
+                            "fill": "accent"
+                        }
+                    ]
+                },
+                "section": {
+                    "background": "#111111",
+                    "ink": "#ffffff",
+                    "muted": "#a3a3a3",
+                    "art": [
+                        {
+                            "rect": [56, 182, 40, 6],
+                            "fill": "accent"
+                        }
+                    ]
+                }
+            }
         }
     ],
     "roles": {
@@ -71,14 +851,22 @@
             "caps": true,
             "letterSpacing": 3
         },
-        "title": { "fontSize": 44, "font": "heading", "color": "ink" },
+        "title": {
+            "fontSize": 44,
+            "font": "heading",
+            "color": "ink"
+        },
         "subtitle": {
             "fontSize": 22,
             "font": "body",
             "color": "muted",
             "rich": true
         },
-        "heading": { "fontSize": 32, "font": "heading", "color": "ink" },
+        "heading": {
+            "fontSize": 32,
+            "font": "heading",
+            "color": "ink"
+        },
         "body": {
             "fontSize": 20,
             "font": "body",
@@ -91,8 +879,16 @@
             "color": "muted",
             "rich": true
         },
-        "big": { "fontSize": 120, "font": "heading", "color": "accent" },
-        "quote": { "fontSize": 32, "font": "heading", "color": "ink" },
+        "big": {
+            "fontSize": 120,
+            "font": "heading",
+            "color": "accent"
+        },
+        "quote": {
+            "fontSize": 32,
+            "font": "heading",
+            "color": "ink"
+        },
         "picture": {}
     },
     "layouts": [

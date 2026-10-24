@@ -184,7 +184,7 @@ class Deck
      * A deck's colours and typefaces: its theme's, with what it says over them.
      *
      * @param  array<string, mixed>|null  $deck
-     * @return array<string, string>
+     * @return array<string, mixed>
      */
     public static function look(?array $deck): array
     {
@@ -198,6 +198,180 @@ class Deck
         }
 
         return $theme;
+    }
+
+    /**
+     * Which kind a slide is (deck.ts, slideKind): a bare one the title
+     * slide; one that begins a section that section's divider when it is no
+     * more than a few words; any other content.
+     *
+     * @param  array<string, mixed>  $frame
+     * @param  list<array<string, mixed>>  $items
+     */
+    public static function slideKind(array $frame, array $items = []): string
+    {
+        if ($frame['bare'] ?? false) {
+            return 'title';
+        }
+
+        if (! is_string($frame['section'] ?? null) || trim($frame['section']) === '') {
+            return 'content';
+        }
+
+        $on = array_filter($items, fn (array $item) => ($item['id'] ?? null) !== ($frame['id'] ?? null) && self::onFrame($item, $frame));
+
+        return count($on) <= 3 && collect($on)->every(fn (array $item) => ($item['kind'] ?? null) === 'text') ? 'section' : 'content';
+    }
+
+    /**
+     * A kind of slide's colours: the deck's look, with its theme's master
+     * for that kind said over it, and what the deck says itself over both.
+     *
+     * @param  array<string, mixed>|null  $deck
+     * @return array<string, mixed>
+     */
+    public static function kindLook(?array $deck, string $kind): array
+    {
+        $look = self::look($deck);
+        $master = $look['masters'][$kind] ?? null;
+
+        if (! is_array($master)) {
+            return $look;
+        }
+
+        $tone = fn (string $tone): string => match ($tone) {
+            'ink', 'muted', 'accent', 'background' => (string) $look[$tone],
+            'accent2' => (string) ($look['accent2'] ?? $look['accent']),
+            default => $tone,
+        };
+
+        foreach (self::COLOURS as $key) {
+            if (is_string($deck[$key] ?? null) && $deck[$key] !== '') {
+                continue;
+            }
+
+            $given = $master[$key] ?? null;
+
+            if ($key === 'background' && is_array($given)) {
+                $given = $given['from'] ?? null;
+            }
+
+            if (is_string($given)) {
+                $look[$key] = $tone($given);
+            }
+        }
+
+        return $look;
+    }
+
+    /**
+     * Every slide in the deck's look, as changes by item id -- as the deck
+     * panel's "Put every slide in this look" makes them (deck.ts,
+     * slidesRestyled): each frame in its kind's background, the words on it
+     * in its typefaces and colours, and a line or words on a see-through
+     * shape that the background would swallow in its ink. Shapes and
+     * pictures keep their own colours.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @param  array<string, mixed>|null  $deck
+     * @return list<array<string, mixed>>
+     */
+    public static function restyled(array $items, ?array $deck): array
+    {
+        $frames = array_values(array_filter($items, fn (array $item) => ($item['kind'] ?? null) === 'frame'));
+        $changes = [];
+
+        foreach ($frames as $frame) {
+            $changes[] = ['id' => $frame['id'], 'fill' => self::kindLook($deck, self::slideKind($frame, $items))['background'], 'gradient' => ''];
+        }
+
+        foreach ($items as $item) {
+            $kind = $item['kind'] ?? null;
+
+            if ($kind === 'frame' || ! isset($item['id'])) {
+                continue;
+            }
+
+            $frame = collect($frames)->first(fn (array $one) => self::onFrame($item, $one));
+
+            if ($frame === null) {
+                continue;
+            }
+
+            $look = self::kindLook($deck, self::slideKind($frame, $items));
+
+            if ($kind === 'text') {
+                $changes[] = [
+                    'id' => $item['id'],
+                    'fontFamily' => (float) ($item['fontSize'] ?? 20) >= 30 ? $look['headingFont'] : $look['font'],
+                    'color' => ($item['caps'] ?? false) ? $look['accent'] : $look['ink'],
+                ];
+
+                continue;
+            }
+
+            $change = [];
+            $connector = in_array($kind, ['arrow', 'line'], true);
+            $bare = ! isset($item['fill']) || $item['fill'] === 'transparent';
+
+            if ($connector && self::faint($item['stroke'] ?? null, (string) $look['background'])) {
+                $change['stroke'] = $look['ink'];
+            }
+
+            if (($connector || $bare) && filled($item['text'] ?? null) && self::faint($item['color'] ?? null, (string) $look['background'])) {
+                $change['color'] = $look['ink'];
+            }
+
+            if ($change !== []) {
+                $changes[] = ['id' => $item['id'], ...$change];
+            }
+        }
+
+        return $changes;
+    }
+
+    /**
+     * Whether an item's middle is on a frame (a line's, halfway between its ends).
+     *
+     * @param  array<string, mixed>  $item
+     * @param  array<string, mixed>  $frame
+     */
+    private static function onFrame(array $item, array $frame): bool
+    {
+        $x = (float) ($item['x'] ?? 0) + (float) ($item['width'] ?? 0) / 2;
+        $y = (float) ($item['y'] ?? 0) + (float) ($item['height'] ?? 0) / 2;
+
+        // A line has no place of its own: halfway between its ends
+        if (is_array($item['from'] ?? null) && is_array($item['to'] ?? null) && isset($item['from']['x'], $item['to']['x'])) {
+            $x = ((float) $item['from']['x'] + (float) $item['to']['x']) / 2;
+            $y = ((float) $item['from']['y'] + (float) $item['to']['y']) / 2;
+        }
+
+        return $x >= (float) $frame['x'] && $x <= (float) $frame['x'] + (float) $frame['width']
+            && $y >= (float) $frame['y'] && $y <= (float) $frame['y'] + (float) $frame['height'];
+    }
+
+    /** Whether a colour would be hard to see on a background: less than 2.2 to 1 apart. */
+    private static function faint(mixed $colour, string $background): bool
+    {
+        $light = function (mixed $colour): ?float {
+            if (! is_string($colour) || ! preg_match('/^#([0-9a-f]{3}|[0-9a-f]{6})$/i', $colour, $m)) {
+                return null;
+            }
+
+            $hex = strlen($m[1]) === 3 ? preg_replace('/(.)/', '$1$1', $m[1]) : $m[1];
+            $channels = array_map(function (string $pair): float {
+                $c = hexdec($pair) / 255;
+
+                return $c <= 0.03928 ? $c / 12.92 : (($c + 0.055) / 1.055) ** 2.4;
+            }, str_split((string) $hex, 2));
+
+            return 0.2126 * $channels[0] + 0.7152 * $channels[1] + 0.0722 * $channels[2];
+        };
+
+        [$a, $b] = [$light($colour), $light($background)];
+
+        return $a !== null && $b !== null && (max($a, $b) + 0.05) / (min($a, $b) + 0.05) < 2.2;
     }
 
     /**
@@ -252,6 +426,8 @@ class Deck
 
         foreach ($slides as $slide) {
             $layout = $layouts[$slide['layout'] ?? 'title-body'] ?? $layouts['title-body'];
+            // In its kind of slide's colours, in a designed theme
+            $look = self::kindLook($deck, ($slide['bare'] ?? $layout['bare'] ?? false) ? 'title' : (isset($layout['section']) ? 'section' : 'content'));
             $at = self::nextSlideAt([...$items, ...$specs]);
 
             // The client's own id, or the next "slideN" nothing has

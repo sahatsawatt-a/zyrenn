@@ -98,7 +98,7 @@ const emit = defineEmits<{
     sketch: [on: boolean, board: boolean];
     // The deck changed, and every slide put in its look
     deck: [Deck | null];
-    'restyle-deck': [];
+    'restyle-deck': [deck?: Deck | null];
     // A slide's animations changed, and one played through for its author
     animate: [slide: string, build: BuildStep[]];
     preview: [slide: Item];
@@ -396,7 +396,7 @@ const summary = computed(() => {
                 :deck="deck ?? null"
                 :side="beside"
                 @update="emit('deck', $event)"
-                @restyle="emit('restyle-deck')"
+                @restyle="emit('restyle-deck', $event)"
             />
 
             <!-- How a picture fills its box, and its photo editor -->
@@ -446,7 +446,7 @@ const summary = computed(() => {
             @restyle-board="emit('restyle-board', $event)"
             @sketch="emit('sketch', $event, true)"
             @deck="emit('deck', $event)"
-            @restyle-deck="emit('restyle-deck')"
+            @restyle-deck="emit('restyle-deck', $event)"
         />
     </aside>
 </template>

@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+    DECK_THEMES,
     SLIDE_LAYOUTS,
+    artOf,
     deckLook,
     decorOf,
     filledIn,
     nextSlideAt,
     slideOf,
+    slideKind,
     slidesRestyled,
 } from './deck';
 import { makeItem } from '../model/items';
@@ -183,5 +186,118 @@ describe('every slide put in the look', () => {
         expect(changes.get('body')).toMatchObject({ fontFamily: 'sans' });
         expect(changes.has('shape')).toBe(false);
         expect(changes.has('off')).toBe(false);
+    });
+});
+
+const end = (x: number, y: number) => ({ item: null, side: null, x, y });
+
+describe('a designed theme', () => {
+    it('tells a title slide, a divider and any other apart', () => {
+        const words = (x: number, id: string): Item => ({
+            ...makeItem('text', x + 100, 200),
+            id,
+        });
+        const title = frame(0, { bare: true });
+        const divider = frame(1000, { section: 'Part two' });
+        const full = frame(2000, { section: 'Part three' });
+        const items = [
+            title,
+            divider,
+            words(1000, 'kicker'),
+            words(1000, 'name'),
+            full,
+            { ...makeItem('rect', 2100, 200), id: 'box' },
+        ];
+
+        expect(slideKind(title, items)).toBe('title');
+        expect(slideKind(divider, items)).toBe('section');
+        // A section's first slide with more than words on it is any other
+        expect(slideKind(full, items)).toBe('content');
+        expect(slideKind(frame(3000), items)).toBe('content');
+    });
+
+    it("draws each kind's art in the theme's colours, and none for a plain theme", () => {
+        const title = artOf({ theme: 'circuit' }, 'title')!;
+
+        expect(title.background).toEqual({
+            from: '#0b3b38',
+            to: '#0f766e',
+            angle: 135,
+        });
+        // A tone by its name is the theme's colour
+        expect(artOf({ theme: 'circuit' }, 'content')!.pieces[0]).toMatchObject(
+            { rect: [0, 0, 10, 540], fill: '#0d9488' },
+        );
+        expect(artOf({ theme: 'circuit' }, 'content')!.pieces[1].fill).toBe(
+            '#f59e0b',
+        );
+        // A background the deck says itself is that colour, without a blend
+        expect(
+            artOf({ theme: 'circuit', background: '#000000' }, 'title')!
+                .background,
+        ).toBeNull();
+        expect(artOf({ theme: 'night' }, 'title')).toBeNull();
+    });
+
+    it('has a master for every kind, and says what it is like', () => {
+        for (const theme of DECK_THEMES.filter((one) => one.masters)) {
+            expect(theme.about, theme.id).toBeTruthy();
+            expect(Object.keys(theme.masters!).sort(), theme.id).toEqual([
+                'content',
+                'section',
+                'title',
+            ]);
+        }
+    });
+
+    it("puts each kind of slide in its own master's colours", () => {
+        const items = [
+            frame(0, { id: 'cover', bare: true }),
+            { ...makeItem('text', 100, 200), id: 'big', fontSize: 44 },
+            frame(1000, { id: 'point' }),
+            { ...makeItem('text', 1100, 200), id: 'line', fontSize: 20 },
+        ];
+
+        const changes = slidesRestyled(items, { theme: 'circuit' });
+
+        // A blend's first colour, under the art drawn over it
+        expect(changes.get('cover')).toMatchObject({ fill: '#0b3b38' });
+        expect(changes.get('big')).toMatchObject({
+            fontFamily: 'display',
+            color: '#ffffff',
+        });
+        expect(changes.get('point')).toMatchObject({ fill: '#ffffff' });
+        expect(changes.get('line')).toMatchObject({
+            fontFamily: 'modern',
+            color: '#0f172a',
+        });
+    });
+
+    it('darkens a line the new background would swallow, by where its ends are', () => {
+        const items = [
+            frame(0, { id: 'cover', bare: true }),
+            frame(1000, { id: 'point' }),
+            // At 0,0 as every arrow is, but drawn on the second slide
+            {
+                ...makeItem('arrow', 0, 0),
+                id: 'pale',
+                stroke: '#f8fafc',
+                from: end(1100, 200),
+                to: end(1400, 200),
+            },
+            {
+                ...makeItem('arrow', 0, 0),
+                id: 'teal',
+                stroke: '#0d9488',
+                from: end(1100, 300),
+                to: end(1400, 300),
+            },
+        ];
+
+        const changes = slidesRestyled(items, { theme: 'circuit' });
+
+        expect(changes.get('pale')).toMatchObject({ stroke: '#0f172a' });
+        // One that shows well on white keeps its colour
+        expect(changes.has('teal')).toBe(false);
     });
 });

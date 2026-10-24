@@ -21,7 +21,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import type { Align, FontFamily, Item, VerticalAlign } from '../model/items';
 import { FONT_CHOICES, FONT_FAMILIES } from '../model/items';
-import { loadHandFonts } from '../drawing/fonts';
+import { loadFont } from '../drawing/fonts';
 
 // The words written on what is selected: where they sit in it, their type
 // and size, the room round them, and whether they are light Markdown. Shown
@@ -72,11 +72,11 @@ const verticalAligns: {
 const families = FONT_CHOICES;
 
 /**
- * A typeface picked: a handwritten one is fetched first, so the label is
+ * A typeface picked: one the app serves is fetched first, so the label is
  * measured -- and a box hugging its words sized -- in the font itself.
  */
 const pickFont = async (fontFamily: FontFamily) => {
-    await loadHandFonts();
+    await loadFont(fontFamily);
     emit('update', { fontFamily });
 };
 

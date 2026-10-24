@@ -65,6 +65,7 @@ class UpdateBoard extends BoardTool
             'arrange_frames' => $schema->string()->enum(['row', '1', '2', '3', '4', '5', '6'])->description('Lay the frames out in the order they are presented (after frame_order, when both are sent): "row" for one row, or how many to a row ("1" a column). Each takes along what is on it and its notes; nothing but positions changes. The deck\'s "arranged" keeps them so.'),
             'items' => $this->itemsLike($schema, 'The whole board, drawn back to front, each item as in add_items; replaces what is on it. Pass [] to clear it.'),
             'deck' => $this->deckArgument($schema),
+            'restyle' => $schema->boolean()->description('Put every slide in the deck\'s look, as the deck panel\'s "Put every slide in this look" does: each frame in its kind\'s background (a designed theme has its own for the title slide, a section\'s first slide and the rest), the words written on it in its typefaces and colours, and lines that would vanish on the new background in its ink. Shapes and pictures keep their colours. Send with "deck" to change the theme and restyle at once.'),
             'add_slides' => $this->slidesArgument($schema, 'Slides to add after the last frame, in order, each laid out from a layout in the deck\'s look.'),
             'folder' => $this->folderArgument($schema, 'Move the board to this folder; folders that don\'t exist yet are created.'),
         ];
@@ -86,6 +87,7 @@ class UpdateBoard extends BoardTool
             'frame_order' => ['sometimes', 'array', 'max:'.self::MAX_ITEMS],
             'frame_order.*' => ['string', 'max:64'],
             'arrange_frames' => ['sometimes', 'string', 'in:row,1,2,3,4,5,6'],
+            'restyle' => ['sometimes', 'boolean'],
             'add_circuit' => ['sometimes', 'string', 'max:'.self::MAX_CIRCUIT],
             'circuit_at' => ['sometimes', 'array'],
             'circuit_at.x' => ['required_with:circuit_at', 'numeric', 'between:-100000,100000'],
@@ -103,7 +105,8 @@ class UpdateBoard extends BoardTool
             return $this->notFound($validated['ref_id']);
         }
 
-        $byItem = array_intersect_key($validated, array_flip(['add_items', 'add_circuit', 'update_items', 'delete_items', 'delete_frames', 'frame_order', 'arrange_frames', 'add_slides'])) !== [];
+        $byItem = array_intersect_key($validated, array_flip(['add_items', 'add_circuit', 'update_items', 'delete_items', 'delete_frames', 'frame_order', 'arrange_frames', 'add_slides'])) !== []
+            || ($validated['restyle'] ?? false);
         $also = [];
 
         // The deck as it will be: what was sent said over what it was
@@ -170,7 +173,11 @@ class UpdateBoard extends BoardTool
                 $done = BoardItems::change(
                     $current,
                     $add,
-                    $this->specs($validated, 'update_items'),
+                    [
+                        // The slides in the deck's look, then what was asked over them
+                        ...(($validated['restyle'] ?? false) ? Deck::restyled([...$current, ...$add], $deck) : []),
+                        ...$this->specs($validated, 'update_items'),
+                    ],
                     $delete,
                     BoardTables::of($board->owner()),
                 );

@@ -24,7 +24,7 @@ defineProps<{
 const emit = defineEmits<{
     'restyle-board': [choice: { set: string; style: string }];
     deck: [deck: Deck | null];
-    'restyle-deck': [];
+    'restyle-deck': [deck?: Deck | null];
     sketch: [on: boolean];
 }>();
 </script>
@@ -90,7 +90,7 @@ const emit = defineEmits<{
             :deck="deck ?? null"
             :side="beside"
             @update="emit('deck', $event)"
-            @restyle="emit('restyle-deck')"
+            @restyle="emit('restyle-deck', $event)"
         />
     </div>
 </template>

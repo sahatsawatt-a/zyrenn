@@ -12,6 +12,7 @@ import { DIRECTION, SELECTED, pictured, useItemLook } from '../itemLook';
 import { paint } from '../paint';
 import { figureOf } from '../sketch';
 import SketchShape from './SketchShape.vue';
+import SlideArt from './SlideArt.vue';
 
 // A frame is the slide: a plain board-coloured card, with its own picture
 // behind everything on it, what the deck writes on every slide, and its
@@ -88,6 +89,15 @@ const decorLine = (
         :stroke="selected ? SELECTED : shown(item.stroke)"
         :line-width="selected ? 2 : 1.5"
         :listening="false"
+    />
+    <!-- What a designed theme draws under the slide's own picture and
+         everything put on it: its background and its master's art -->
+    <SlideArt
+        v-if="decor?.art"
+        :art="decor.art"
+        :width="item.width"
+        :height="item.height"
+        :radius="item.radius ?? 0"
     />
     <!-- A slide's own background picture, filling it unless told to fit -->
     <KonvaImage

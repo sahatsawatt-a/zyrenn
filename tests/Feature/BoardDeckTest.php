@@ -149,6 +149,44 @@ class BoardDeckTest extends TestCase
         $this->assertArrayNotHasKey('deck', $board->fresh()->content);
     }
 
+    public function test_a_design_is_put_on_every_slide_by_its_kind_in_one_change()
+    {
+        $board = Board::factory()->for($this->user)->create([
+            'content' => [
+                'items' => [
+                    ...BoardItems::fromSpec([
+                        ['id' => 'cover', 'kind' => 'frame', 'x' => 0, 'y' => 0, 'width' => 960, 'height' => 540, 'bare' => true],
+                        ['id' => 'big', 'kind' => 'text', 'text' => 'Mechatronics', 'x' => 56, 'y' => 200, 'fontSize' => 44],
+                        ['id' => 'point', 'kind' => 'frame', 'x' => 1040, 'y' => 0, 'width' => 960, 'height' => 540],
+                        ['id' => 'line', 'kind' => 'text', 'text' => 'Sense, think, act', 'x' => 1100, 'y' => 200, 'fontSize' => 20],
+                        ['id' => 'box', 'kind' => 'rect', 'x' => 1400, 'y' => 300, 'fill' => '#fde68a'],
+                    ]),
+                    // At 0,0 as every arrow is, drawn on the second slide, pale
+                    ['id' => 'pale', 'kind' => 'arrow', 'x' => 0, 'y' => 0, 'width' => 0, 'height' => 0, 'stroke' => '#f8fafc',
+                        'from' => ['item' => null, 'side' => null, 'x' => 1100, 'y' => 400],
+                        'to' => ['item' => null, 'side' => null, 'x' => 1400, 'y' => 400]],
+                ],
+                'deck' => ['theme' => 'night', 'numbers' => true],
+            ],
+        ]);
+
+        UserServer::actingAs($this->user)
+            ->tool(UpdateBoard::class, ['ref_id' => $board->ref_id, 'deck' => ['theme' => 'circuit'], 'restyle' => true])
+            ->assertOk();
+
+        $items = $this->byId($board);
+
+        $this->assertSame(['theme' => 'circuit', 'numbers' => true], $board->fresh()->content['deck']);
+        // The title slide in its master's colours, under its blend; the rest white
+        $this->assertSame('#0b3b38', $items['cover']['fill']);
+        $this->assertSame(['display', '#ffffff'], [$items['big']['fontFamily'], $items['big']['color']]);
+        $this->assertSame('#ffffff', $items['point']['fill']);
+        $this->assertSame(['modern', '#0f172a'], [$items['line']['fontFamily'], $items['line']['color']]);
+        // A line the white would swallow is darkened; a shape keeps its colour
+        $this->assertSame('#0f172a', $items['pale']['stroke']);
+        $this->assertSame('#fde68a', $items['box']['fill']);
+    }
+
     public function test_a_frame_can_be_left_bare_of_the_header_and_footer()
     {
         $board = Board::factory()->for($this->user)->create([

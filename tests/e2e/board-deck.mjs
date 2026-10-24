@@ -1,6 +1,7 @@
 // A board's frames as a deck: the footer and numbers its deck writes on
 // every slide, the deck changed and every slide put in its look from the
-// panel, a slide added from a layout, and the speaker notes -- under the
+// panel, a design picked from the gallery and drawn under each slide, a
+// slide added from a layout, and the speaker notes -- under the
 // slide while presenting, and in the presenter's own window, which moves the
 // show on.
 import { open, runBoard, tinker } from './harness.mjs';
@@ -83,8 +84,12 @@ await runBoard(
         );
 
         // --------------------------------------------- the deck, from the panel
+        // A plain theme from the designs, the slides left as they are
         await page.locator('[data-test="deck-open"]').click();
+        await page.locator('[data-test="deck-designs-open"]').click();
+        await page.locator('[data-test="deck-designs-restyle"]').click();
         await page.locator('[data-test="deck-theme-night"]').click();
+        await page.locator('[data-test="deck-open"]').click();
         const header = page.locator('[data-test="deck-header"]');
         await header.fill('Q3 · {n} of {count}');
         await header.press('Enter');
@@ -125,6 +130,43 @@ await runBoard(
         );
         await page.keyboard.press('Escape');
 
+        // --------------------------------------- a design, put on the slides
+        await page.locator('[data-test="deck-open"]').click();
+        await page.locator('[data-test="deck-designs-open"]').click();
+        // (the switch is as it was left: off, from the plain theme above)
+        await page.locator('[data-test="deck-designs-restyle"]').click();
+        await page.locator('[data-test="deck-theme-circuit"]').click();
+        await soon(
+            "a design picked puts each kind of slide in its master's look at once",
+            async () => {
+                const { items, deck } = await kept();
+
+                return (
+                    deck?.theme === 'circuit' &&
+                    items.cover.fill === '#0b3b38' &&
+                    items.part.fill === '#0f766e' &&
+                    items.point.fill === '#ffffff' &&
+                    items['point-title'].fontFamily === 'display' &&
+                    items['point-title'].color === '#0f172a'
+                );
+            },
+            async () =>
+                JSON.stringify(
+                    await kept().then(({ items, deck }) => ({
+                        deck,
+                        fills: ['cover', 'part', 'point'].map(
+                            (id) => items[id].fill,
+                        ),
+                    })),
+                ),
+            SAVED,
+        );
+        await soon('…with its art drawn under every slide', () =>
+            page.evaluate(
+                () => window.Konva.stages[0].find('.slide-art').length === 3,
+            ),
+        );
+
         // ------------------------------------------------- a slide laid out
         await page.locator('[data-test="new-slide"]').click();
         await page.locator('[data-test="slide-layout-two-columns"]').click();
@@ -140,7 +182,7 @@ await runBoard(
                 return (
                     frames.length === 4 &&
                     added?.x === 2080 + 960 + 80 &&
-                    added.fill === '#0f172a' &&
+                    added.fill === '#ffffff' &&
                     items.filter(
                         (item) =>
                             item.kind === 'text' &&

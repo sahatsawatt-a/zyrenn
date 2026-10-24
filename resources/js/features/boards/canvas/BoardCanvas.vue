@@ -1480,7 +1480,10 @@ defineExpose({ board, camera });
                     @deck="emit('deck', $event)"
                     @restyle-deck="
                         board.updateEach(
-                            slidesRestyled(board.items.value, deck),
+                            slidesRestyled(
+                                board.items.value,
+                                $event === undefined ? deck : $event,
+                            ),
                         )
                     "
                     @paint="paintFill"
