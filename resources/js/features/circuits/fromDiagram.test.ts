@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { layOut } from '@/features/boards/circuit/layout';
 import { readCircuit } from '@/features/boards/circuit/netlist';
 import { parseCircuit } from '@/features/boards/circuit/parse';
+import { symbolOf } from '@/features/boards/circuit/symbols';
+import { attachmentsOf } from '@/features/boards/model/connectors';
+import { isConnector } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
+import { connectorRoutes } from '@/features/boards/model/routing';
 import { drawingOnBreadboard, textOnBreadboard } from './fromDiagram';
 import { runBench } from './simulate';
 import { diagramText } from './toDiagram';
@@ -409,5 +413,137 @@ U1.GND -- gnd`);
 
         expect(a0(0)).toBeLessThan(0.2);
         expect(a0(1)).toBeGreaterThan(4);
+    });
+});
+
+/**
+ * The wires drawn across a part they don't end on, as "wire/part": each
+ * run of a wire's route against the part's box, a little inside its edge.
+ */
+const overParts = (items: Item[]) => {
+    const byId = new Map(items.map((item) => [item.id, item]));
+    const routes = connectorRoutes(items, byId, attachmentsOf(items));
+    const parts = items.filter(
+        (item) =>
+            symbolOf(item.symbol)?.real &&
+            symbolOf(item.symbol)?.role !== 'breadboard',
+    );
+
+    return items.filter(isConnector).flatMap((wire) => {
+        const points = routes.get(wire.id)?.points ?? [];
+
+        return parts
+            .filter(
+                (part) =>
+                    part.id !== wire.from?.item &&
+                    part.id !== wire.to?.item &&
+                    points.slice(0, -2).some((_, at) => {
+                        if (at % 2) {
+                            return false;
+                        }
+
+                        const [x1, y1, x2, y2] = points.slice(at, at + 4);
+
+                        return (
+                            Math.min(x1, x2) < part.x + part.width - 3 &&
+                            Math.max(x1, x2) > part.x + 3 &&
+                            Math.min(y1, y2) < part.y + part.height - 3 &&
+                            Math.max(y1, y2) > part.y + 3
+                        );
+                    }),
+            )
+            .map((part) => `${wire.id}/${part.id}`);
+    });
+};
+
+describe('wires on a breadboard built from a diagram', () => {
+    it.each([
+        [
+            'a motor turned both ways by four switches',
+            `B1: battery 6V
+S1: switch
+S2: switch
+S3: switch
+S4: switch
+M1: motor
+B1.+ -- S1 -- left -- S2 -- gnd
+B1.+ -- S3 -- right -- S4 -- gnd
+left -- M1 -- right
+B1.- -- gnd`,
+        ],
+        [
+            'a traffic light',
+            `U1: arduino uno
+R1: 220
+R2: 220
+R3: 220
+D1: led red
+D2: led yellow
+D3: led green
+U1.D13 -- R1 -- D1 -- gnd
+U1.D12 -- R2 -- D2 -- gnd
+U1.D11 -- R3 -- D3 -- gnd
+U1.GND -- gnd`,
+        ],
+        [
+            'a button and an LED on one ground',
+            `U1: arduino uno
+S1: button
+R1: 220
+D1: led red
+U1.D2 -- S1 -- gnd
+U1.D13 -- R1 -- D1 -- gnd
+U1.GND -- gnd`,
+        ],
+        [
+            'a knob read by A0',
+            `U1: arduino uno
+P1: pot 10k
+R1: 220
+D1: led green
+U1.5V -- P1.2
+P1.w -- U1.A0
+P1.1 -- gnd
+U1.D9 -- R1 -- D1 -- gnd
+U1.GND -- gnd`,
+        ],
+        [
+            'a night light',
+            `U1: arduino uno
+S1: pir
+R1: ldr
+R2: 10k
+R3: 220
+D1: led yellow
+U1.5V -- S1.VCC
+S1.OUT -- U1.D2
+S1.GND -- gnd
+U1.5V -- R1 -- U1.A0 -- R2 -- gnd
+U1.D13 -- R3 -- D1 -- gnd
+U1.GND -- gnd`,
+        ],
+        [
+            'a motor started by a button',
+            `U1: arduino uno
+S1: button
+R1: 1k
+Q1: npn TIP120
+M1: motor
+D1: diode 1N4001
+B1: battery 6V
+U1.D2 -- S1 -- gnd
+U1.D9 -- R1 -- Q1.b
+Q1.c -- M1.2
+M1.1 -- B1.+
+D1.a -- Q1.c
+D1.k -- B1.+
+Q1.e -- gnd
+B1.- -- gnd
+U1.GND -- gnd`,
+        ],
+    ])('go round the parts, not over them: %s', (_, source) => {
+        const { items } = built(source);
+
+        expect(overParts(items)).toEqual([]);
     });
 });

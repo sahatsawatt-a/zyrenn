@@ -6,7 +6,10 @@
 // drawn on a board (circuit/netlist.ts) or written as text (circuit/parse.ts),
 // so the breadboard is the same circuit: readCircuit() of what this makes
 // joins the same pins.
-import { JUMPER_COLOURS } from '@/features/boards/model/connectors';
+import {
+    JUMPER_COLOURS,
+    JUMPER_STUB,
+} from '@/features/boards/model/connectors';
 import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { circuitText, readCircuit } from '@/features/boards/circuit/netlist';
@@ -187,6 +190,16 @@ const overlap = (a: Box, b: Box) =>
     a.y < b.y + b.height &&
     b.y < a.y + a.height;
 
+/**
+ * Whether a hole is under a part's body, or so near that a jumper leaving
+ * it turns over the part: its wire would be drawn across the part.
+ */
+const byPart = (hole: { x: number; y: number }, part: Box) =>
+    hole.x > part.x - 4 &&
+    hole.x < part.x + part.width + 4 &&
+    hole.y > part.y - 4 - JUMPER_STUB &&
+    hole.y < part.y + part.height + 4 + JUMPER_STUB;
+
 const stripOf = (hole: string) => {
     const [, row, column] = /^([a-j])(\d+)$/.exec(hole) ?? [];
 
@@ -332,6 +345,8 @@ const lay = (
 
     // Each part put on so far, and its words: not to be laid over
     const laidOn: Box[] = [];
+    // ...and the parts alone
+    const partsOn: Box[] = [];
 
     for (const each of order) {
         const symbol = symbolOf(each.as.symbol)!;
@@ -442,6 +457,33 @@ const lay = (
                     continue;
                 }
 
+                // A strip whose holes left are all by a part has its jumper
+                // drawn over that part: somewhere else, if there is room
+                const body = {
+                    x,
+                    y,
+                    width: symbol.width,
+                    height: symbol.height,
+                };
+                score -=
+                    10 *
+                    [...new Set([...into.values()].map(stripOf))].filter(
+                        (strip) => {
+                            const left = freeIn(strip!).filter(
+                                (hole) => !after.has(hole),
+                            );
+
+                            return (
+                                left.length > 0 &&
+                                left.every((hole) =>
+                                    [...partsOn, body].some((part) =>
+                                        byPart(holes.get(hole)!, part),
+                                    ),
+                                )
+                            );
+                        },
+                    ).length;
+
                 // Two columns apart from the legs of parts it isn't joined to,
                 // so each is seen on its own and there is room to wire it...
                 const mine = new Set(holding.values());
@@ -514,6 +556,7 @@ const lay = (
             text: words,
         };
         laidOn.push(...boxesOf(each.item));
+        partsOn.push(boxesOf(each.item)[0]);
     }
 
     // ------------------------------------ The Uno, batteries and motors
@@ -600,6 +643,19 @@ const lay = (
         );
 
     // ------------------------------------------------------------ Jumpers
+    // A hole by a part, its wire drawn over the part: kept for when there's
+    // no other
+    const underPart = (hole: string) => {
+        const at = holes.get(hole);
+
+        return !!at && partsOn.some((part) => byPart(at, part));
+    };
+    /** The holes clear of the parts first, the rest after. */
+    const clearFirst = (names: string[]) => [
+        ...names.filter((name) => !underPart(name)),
+        ...names.filter((name) => underPart(name)),
+    ];
+
     const jumpers: Item[] = [];
     let colour = 0;
     const railOf = new Map<number, string>();
@@ -647,14 +703,12 @@ const lay = (
 
     /** A free hole in a strip, best first, taken. */
     const take = (strip: string, rows = JUMPER_ROWS) => {
-        const hole = rows
-            .map((row) => `${row}${strip.slice(1)}`)
-            .find(
-                (each) =>
-                    stripOf(each) === strip &&
-                    holes.has(each) &&
-                    !used.has(each),
-            );
+        const hole = clearFirst(
+            rows.map((row) => `${row}${strip.slice(1)}`),
+        ).find(
+            (each) =>
+                stripOf(each) === strip && holes.has(each) && !used.has(each),
+        );
 
         if (hole) {
             used.set(hole, 'jumper');
@@ -677,7 +731,17 @@ const lay = (
             (x, y) => x - y,
         );
 
-        for (const row of JUMPER_ROWS) {
+        // Rows whose ends are clear of the parts first
+        const rows = [
+            ...JUMPER_ROWS.filter(
+                (row) =>
+                    !underPart(`${row}${a.slice(1)}`) &&
+                    !underPart(`${row}${b.slice(1)}`),
+            ),
+            ...JUMPER_ROWS,
+        ];
+
+        for (const row of rows) {
             const ends = [`${row}${a.slice(1)}`, `${row}${b.slice(1)}`];
             const clear =
                 stripOf(ends[0]) === a &&
@@ -704,19 +768,18 @@ const lay = (
 
     /** A rail's free hole nearest a column. */
     const railHole = (rail: string, column: number) => {
-        for (let off = 0; off <= columns; off++) {
-            for (const at of [column - off, column + off]) {
-                const hole = `${rail}${at}`;
+        const nearest = Array.from({ length: columns * 2 + 1 }, (_, off) =>
+            off % 2 ? column - (off + 1) / 2 : column + off / 2,
+        ).map((at) => `${rail}${at}`);
+        const hole = clearFirst(nearest).find(
+            (each) => holes.has(each) && !used.has(each),
+        );
 
-                if (holes.has(hole) && !used.has(hole)) {
-                    used.set(hole, 'jumper');
-
-                    return hole;
-                }
-            }
+        if (hole) {
+            used.set(hole, 'jumper');
         }
 
-        return null;
+        return hole ?? null;
     };
 
     for (const [at, net] of nets.entries()) {

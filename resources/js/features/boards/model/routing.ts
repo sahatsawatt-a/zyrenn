@@ -198,14 +198,33 @@ const usedHoles = (items: Item[]): Obstacle[] => {
     });
 };
 
+/**
+ * How far a jumper keeps off a part pushed into a breadboard: less than the
+ * half pitch to the next row, so it can still pass between the part's legs
+ * and the holes beside them -- but never over the part.
+ */
+const ON_BOARD = 4;
+
 const obstaclesOf = (items: Item[]) => {
     const cells = new Map<string, Obstacle[]>();
     const all: Obstacle[] = [];
+    const boards = items
+        .filter(
+            (item) =>
+                !item.hidden && symbolOf(item.symbol)?.role === 'breadboard',
+        )
+        .map(boxOf);
+    const margin = (item: Item, box: Box) =>
+        symbolOf(item.symbol)?.real && boards.some((board) => meet(board, box))
+            ? ON_BOARD
+            : MARGIN;
 
     for (const obstacle of [
-        ...items
-            .filter(isObstacle)
-            .map((item) => ({ id: item.id, box: boxOf(item), margin: MARGIN })),
+        ...items.filter(isObstacle).map((item) => {
+            const box = boxOf(item);
+
+            return { id: item.id, box, margin: margin(item, box) };
+        }),
         ...usedHoles(items),
     ]) {
         all.push(obstacle);
