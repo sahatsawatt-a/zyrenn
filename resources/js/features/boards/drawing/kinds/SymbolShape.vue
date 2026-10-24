@@ -127,10 +127,12 @@ const drawWords =
 
         context.setAttr('textBaseline', 'middle');
 
-        for (const label of [
-            ...symbolLabels(item, worked ? [worked] : []),
-            ...pinTexts(item),
-        ]) {
+        // A part drawn as it looks has its words on a pale plate, read
+        // clear of the holes and wires under them
+        const words = symbolLabels(item, worked ? [worked] : []);
+        const plated = new Set(symbolOf(item.symbol)?.real ? words : []);
+
+        for (const label of [...words, ...pinTexts(item)]) {
             const at = inItem(item, label);
 
             context.setAttr(
@@ -149,6 +151,31 @@ const drawWords =
                 `${label.name ? '600 ' : ''}${label.size ?? LABEL_SIZE}px Arial`,
             );
             context.setAttr('textAlign', label.align);
+
+            if (plated.has(label)) {
+                const width = context.measureText(label.text).width + 6;
+                const middle =
+                    label.baseline === 'top'
+                        ? LABEL_LINE / 2
+                        : label.baseline === 'bottom'
+                          ? -LABEL_LINE / 2
+                          : 0;
+                const fill = context.fillStyle;
+
+                context.setAttr('fillStyle', 'rgba(255, 255, 255, 0.85)');
+                context.fillRect(
+                    label.align === 'center'
+                        ? -width / 2
+                        : label.align === 'right'
+                          ? 3 - width
+                          : -3,
+                    middle - LABEL_LINE / 2 + 1,
+                    width,
+                    LABEL_LINE - 2,
+                );
+                context.setAttr('fillStyle', fill);
+            }
+
             context.fillText(
                 label.text,
                 0,

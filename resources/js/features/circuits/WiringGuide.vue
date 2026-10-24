@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Check, ChevronLeft, ChevronRight, ListChecks } from '@lucide/vue';
+import {
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    LayoutGrid,
+    ListChecks,
+} from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import type { Item } from '@/features/boards/model/items';
@@ -11,7 +17,11 @@ import type { Checked, GuideStep } from './guide';
 // built from -- or one pasted in -- for a circuit wired by hand.
 const props = defineProps<{ items: Item[] }>();
 
-const emit = defineEmits<{ step: [step: GuideStep | null] }>();
+const emit = defineEmits<{
+    step: [step: GuideStep | null];
+    // Its parts and wires laid out again from the diagram kept
+    relay: [];
+}>();
 
 const steps = computed(() => guideSteps(props.items));
 const at = ref(0);
@@ -96,6 +106,17 @@ watch(
             >
                 <ListChecks />
                 {{ kept ? 'Check against its diagram' : 'Check against this' }}
+            </Button>
+            <Button
+                v-if="kept"
+                variant="ghost"
+                size="sm"
+                class="w-full"
+                data-test="guide-relay"
+                @click="emit('relay')"
+            >
+                <LayoutGrid />
+                Lay it out again
             </Button>
             <template v-if="checked">
                 <p

@@ -571,6 +571,17 @@ export const isJumper = (item: Item, byId: Map<string, Item>): boolean =>
         return !!host && isSymbol(host) && !!symbolOf(host.symbol)?.real;
     });
 
+/**
+ * Whether a line is drawn as a jumper is (jumperLook): thick, a plug at each
+ * end, an end in a hole. Told from the line alone, where what it is pinned to
+ * isn't at hand -- to draw it with an edge of its own.
+ */
+export const looksLikeJumper = (item: Item): boolean =>
+    item.startHead === 'circle' &&
+    item.endHead === 'circle' &&
+    item.lineWidth >= 4 &&
+    !!(item.from?.pin || item.to?.pin);
+
 /** The colours jumper wires come in, taken in turn as they are drawn. */
 export const JUMPER_COLOURS = [
     '#dc2626',

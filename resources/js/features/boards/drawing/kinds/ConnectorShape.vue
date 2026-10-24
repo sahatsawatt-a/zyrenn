@@ -11,6 +11,7 @@ import {
     isSwept,
     LABEL_HEIGHT,
     labelWidth,
+    looksLikeJumper,
     midpointOf,
     trimmedPoints,
 } from '../../model/connectors';
@@ -52,6 +53,20 @@ const labelCentre = computed(
 );
 
 const { theme, shown, effects } = useItemLook(props);
+
+// A jumper has a pale edge, so where wires cross or run side by side each is
+// seen on its own, and the holes under it don't show through
+const cased = computed(
+    () => looksLikeJumper(props.item) && !isSketched(props.item),
+);
+const casing = computed(() => ({
+    stroke: '#ffffff',
+    strokeWidth: props.item.lineWidth + 4,
+    opacity: 0.9,
+    lineCap: 'round' as const,
+    lineJoin: 'round' as const,
+    listening: false,
+}));
 
 /** The colour its caps are drawn in: its own, or the selection's. */
 const lineInk = computed(() =>
@@ -146,6 +161,20 @@ const lineStroke = (points: number[]) => {
          later on top, which would cover the caps -->
     <!-- Drawn as by hand, it is drawn by SketchShape below: the line here
          stays, unseen, to take the pointer -->
+    <Shape
+        :config="{
+            visible: cased && !!hops?.size,
+            sceneFunc: hopped(trimmedPoints(item, path), hops),
+            ...casing,
+        }"
+    />
+    <Line
+        :config="{
+            visible: cased && !hops?.size,
+            points: trimmedPoints(item, path),
+            ...casing,
+        }"
+    />
     <Shape
         :config="{
             visible: !!hops?.size && !isSketched(item),

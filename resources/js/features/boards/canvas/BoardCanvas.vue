@@ -24,6 +24,9 @@ import { ZOOM } from '@/features/circuits/zoom';
 import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
+import NetMarks from '@/features/circuits/NetMarks.vue';
+import { useNetHover } from '@/features/circuits/netHover';
+import { laidOutAgain } from '@/features/circuits/layOutAgain';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
 import type { Deck } from '../deck/deck';
@@ -793,6 +796,23 @@ const {
 });
 
 /** A sketch kept on its Uno, as its notes: undone like any change. */
+// A circuit built from a diagram, laid out again from it: one step, undone
+// as one
+const layOutAgain = () => {
+    const again = laidOutAgain(board.items.value);
+
+    if ('error' in again) {
+        toast.error(again.error);
+
+        return;
+    }
+
+    board.swap(again.remove, again.placed);
+    toast.success('Laid out again from its diagram.', {
+        action: { label: 'Undo', onClick: () => board.undo() },
+    });
+};
+
 const keepSketch = (id: string, text: string) => {
     const uno = board.byId.value.get(id);
 
@@ -1011,12 +1031,27 @@ const inDanger = (item: Item) =>
                 endsInDanger.value.has(`${end.item}:*`)),
     );
 
+// In a circuit, the net the pointer is on -- a wire, a leg, a hole -- lit:
+// its holes ringed, the other wires faded, so where one goes is plain
+const litNet = useNetHover(
+    board.items,
+    computed(() =>
+        props.circuit && !presenting.value ? pointerOnBoard.value : null,
+    ),
+    (item) => connectorPath(item),
+    camera.scale,
+);
+
 // ...drawn so the line that hops is over the one it hops
 const painted = computed(() =>
     hopsOnTop(drawn.value, hops.value).map((item) =>
         endsInDanger.value.size && inDanger(item)
             ? { ...item, glow: '#dc2626', glowSize: 18 }
-            : item,
+            : litNet.value?.wires.size &&
+                isConnector(item) &&
+                !litNet.value.wires.has(item.id)
+              ? { ...item, opacity: 0.2 }
+              : item,
     ),
 );
 
@@ -1152,6 +1187,7 @@ defineExpose({ board, camera });
                         :items="board.items.value"
                         :parts="bench.parts"
                     />
+                    <NetMarks v-if="litNet && !presenting" :net="litNet" />
                     <GuideMarks
                         v-if="props.circuit && guideStep && !presenting"
                         :items="board.items.value"
@@ -1356,6 +1392,7 @@ defineExpose({ board, camera });
                 @drives="drivePins"
                 @knob="turnKnob"
                 @guide="guideStep = $event"
+                @relay="layOutAgain"
                 @sketch="keepSketch"
             />
 

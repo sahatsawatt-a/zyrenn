@@ -262,6 +262,21 @@ export function useBoard(initial: Item[] | null = null) {
     };
 
     /**
+     * Swaps some things for others, as one step: a circuit laid out again,
+     * its old parts and wires for new ones under the same ids.
+     */
+    const swap = (ids: string[], placed: Item[]) => {
+        commit();
+        const going = new Set(ids);
+        items.value = [
+            ...items.value.filter((item) => !going.has(item.id)),
+            ...placed,
+        ];
+        settle();
+        selection.value = [];
+    };
+
+    /**
      * Takes things off the board, with any line left hanging off them and any
      * link to a screen among them. Answers how many links went, to say so.
      */
@@ -715,6 +730,7 @@ export function useBoard(initial: Item[] | null = null) {
         ungroup,
         add,
         place,
+        swap,
         remove,
         duplicate,
         reorder,

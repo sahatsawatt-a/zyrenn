@@ -2,12 +2,14 @@
 // circuit's dialog, said wrong while it can't be built, then built and wired
 // -- a battery, a resistor and an LED; and the schematic drawn on a board
 // built from its Circuit dialog, the Uno's pin wired through to the LED as it
-// was drawn, so setting it HIGH on the bench drives it.
+// was drawn, so setting it HIGH on the bench drives it. Laid out again from
+// its diagram, it keeps its parts and its place.
 import {
     boardKept,
     open,
     removeAt,
     runBoard,
+    saved,
     tinker,
     until,
 } from './harness.mjs';
@@ -17,6 +19,7 @@ const WHO = process.env.E2E_EMAIL ?? 'test@example.com';
 
 const kinds = (items) =>
     Object.values(items).map((item) => item.symbol || item.kind);
+const byName = (a, b) => a.localeCompare(b);
 
 await runBoard(
     '/circuits',
@@ -103,6 +106,20 @@ await runBoard(
                 /wired as the diagram says/.test(
                     await byTest('guide-checked').innerText(),
                 ),
+        );
+
+        // ------------------------------- Laid out again from its diagram
+        await byTest('guide-relay').click();
+        await page.getByText('Laid out again from its diagram.').waitFor();
+        await saved(page);
+        const again = await boardKept(page, lamp);
+        check(
+            'laid out again: the same parts, where its bench was',
+            kinds(again).sort(byName).join() ===
+                kinds(items).sort(byName).join() &&
+                again.bench.x === items.bench.x &&
+                again.bench.y === items.bench.y,
+            JSON.stringify([kinds(again), again.bench, items.bench]),
         );
         await byTest('breadboard-run').click();
 

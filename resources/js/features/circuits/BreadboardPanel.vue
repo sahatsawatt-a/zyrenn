@@ -52,6 +52,7 @@ const emit = defineEmits<{
     sketch: [id: string, text: string];
     // The step of its wiring guide shown, to light up on the board
     guide: [step: GuideStep | null];
+    relay: [];
 }>();
 
 const view = ref<'run' | 'build'>('run');
@@ -361,6 +362,7 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                 v-if="view === 'build'"
                 :items="items"
                 @step="emit('guide', $event)"
+                @relay="emit('relay')"
             />
             <template v-else>
                 <p
