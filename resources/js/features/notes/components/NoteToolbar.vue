@@ -6,6 +6,7 @@ import {
     FileDown,
     FolderInput,
     Hash,
+    Globe,
     Link2,
     MoreHorizontal,
     MoveHorizontal,
@@ -14,6 +15,7 @@ import {
 import { useIntersectionObserver } from '@vueuse/core';
 import { computed, ref, useTemplateRef } from 'vue';
 import { toast } from 'vue-sonner';
+import NoteShareDialog from './NoteShareDialog.vue';
 import NoteVersions from './NoteVersions.vue';
 import MoveDialog from '@/components/folders/MoveDialog.vue';
 import type { FolderPath } from '@/components/folders/MoveDialog.vue';
@@ -60,7 +62,13 @@ const props = defineProps<{
     stats: () => { words: number; characters: number };
     // Flushes edits before a version is pinned or restored; false when it couldn't
     beforeVersionChange: () => Promise<boolean>;
+    // Its public link, while it is shared to read
+    shareUrl?: string | null;
 }>();
+
+// Shared to read with anyone who has its link (NoteShareDialog)
+const sharing = ref(false);
+const shareLink = ref<string | null>(props.shareUrl ?? null);
 
 const emit = defineEmits<{
     toggleWide: [];
@@ -208,6 +216,21 @@ const remove = () =>
                 @restored="emit('restored')"
             />
 
+            <!-- Shared to read, through a link: lit while it is -->
+            <Button
+                v-if="editable"
+                variant="outline"
+                size="sm"
+                :class="{ 'text-primary': shareLink }"
+                data-test="note-share"
+                @click="sharing = true"
+            >
+                <Globe />
+                <span class="hidden sm:inline">{{
+                    shareLink ? 'Shared' : 'Share'
+                }}</span>
+            </Button>
+
             <!-- Every PDF is seen before it is handed over -->
             <Button
                 variant="outline"
@@ -314,6 +337,13 @@ const remove = () =>
             </DropdownMenu>
         </div>
     </div>
+
+    <NoteShareDialog
+        v-if="editable"
+        v-model:open="sharing"
+        v-model:url="shareLink"
+        :ref-id="refId"
+    />
 
     <MoveDialog
         v-if="allFolders"

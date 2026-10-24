@@ -66,6 +66,8 @@ class NoteController extends Controller
                 ...$note->only(['ref_id', 'title', 'content', 'is_wide', 'updated_at', 'created_at']),
                 'folder' => $note->folder?->ref_id,
                 'edited_by' => $note->editor?->name,
+                // Its public link, while it is shared
+                'share_url' => $note->shareUrl(),
             ],
             'breadcrumbs' => self::crumbs($note->folder),
             // Where it can be moved, for its menu: only asked for when moving

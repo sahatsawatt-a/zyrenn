@@ -42,6 +42,8 @@ import LinkCard from '@/features/notes/components/LinkCard.vue';
 import QuizBlock from '@/features/notes/components/QuizBlock.vue';
 // A 3D model from the Drive, to turn
 import ModelBlock from '@/features/notes/components/ModelBlock.vue';
+import PrivateBlock from '@/features/notes/components/PrivateBlock.vue';
+import { publicNote } from '@/features/notes/lib/publicNote';
 
 const lowlight = createLowlight();
 
@@ -138,9 +140,20 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 code: CodeBlockView,
             } as const;
 
-            const view = VueNodeViewRenderer(views[kindOf(props.node)], {
-                update,
-            })(props);
+            // Read through a public link, what is its owner's own -- a
+            // board, a trip, a table, a map, a design of theirs -- is said,
+            // not shown; a model from a file the note shows is shown
+            const kind = kindOf(props.node);
+            const kept =
+                publicNote.value !== null &&
+                (['board', 'trip', 'table', 'map'].includes(kind) ||
+                    (kind === 'model' &&
+                        /^design:/m.test(props.node.textContent)));
+
+            const view = VueNodeViewRenderer(
+                kept ? PrivateBlock : views[kind],
+                { update },
+            )(props);
 
             // A block that draws what its text names -- a board, a model, a
             // trip -- keeps the text out of the page. Tiptap gives it a

@@ -30,6 +30,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $plain_text
  * @property string|null $ydoc the collaboration server's shared state, base64
  * @property bool $is_wide
+ * @property string|null $share_token the secret in its public link, while anyone with it may read it
+ * @property Carbon|null $shared_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -128,6 +130,37 @@ class Note extends Model
         return ($start > 0 ? '…' : '').trim($piece).($start + mb_strlen($piece) < mb_strlen($text) ? '…' : '');
     }
 
+    /** Its public link, while it is shared; null while it isn't. */
+    public function shareUrl(): ?string
+    {
+        return $this->share_token !== null ? route('notes.public', $this->share_token) : null;
+    }
+
+    /**
+     * Its content as a public reader is given it: each Drive file it shows
+     * -- a picture, a model -- fetched through its link, which serves only
+     * the files the note has in it.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function sharedContent(): ?array
+    {
+        if ($this->content === null || $this->share_token === null) {
+            return $this->content;
+        }
+
+        $json = (string) json_encode($this->content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $shared = (string) preg_replace('#(?<![\w/])/drive/files/([A-Za-z0-9]+)(?:/(?:original|raw))?#', '/shared/notes/'.$this->share_token.'/files/$1', $json);
+
+        return json_decode($shared, true);
+    }
+
+    /** Whether a Drive file is one the note shows, so its public readers may have it. */
+    public function shows(string $fileRef): bool
+    {
+        return str_contains((string) json_encode($this->content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '/drive/files/'.$fileRef);
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -138,6 +171,7 @@ class Note extends Model
         return [
             'content' => 'array',
             'is_wide' => 'boolean',
+            'shared_at' => 'datetime',
         ];
     }
 

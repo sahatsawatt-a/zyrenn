@@ -39,6 +39,8 @@ type Note = {
     // The folder it is in (null = the top level), and who changed it last
     folder: string | null;
     edited_by: string | null;
+    // Its public link, while it is shared to read
+    share_url: string | null;
 };
 
 const props = defineProps<{
@@ -448,6 +450,7 @@ const statusLabel = computed(() => {
             :all-folders="allFolders"
             :stats="() => editorRef?.stats() ?? { words: 0, characters: 0 }"
             :before-version-change="saveBeforeVersionChange"
+            :share-url="note.share_url"
             @toggle-wide="toggleWide"
             @export="previewing = true"
             @restored="onRestored"

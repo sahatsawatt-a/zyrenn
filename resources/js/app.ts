@@ -49,6 +49,8 @@ void createInertiaApp({
             case name === 'Welcome' ||
                 name === 'boards/Render' ||
                 name === 'designs/Render' ||
+                // A note read through its public link
+                name === 'notes/Public' ||
                 name === 'boards/Presenter' ||
                 // A prototype played: the screen and its own bar, nothing else
                 name === 'prototypes/Play' ||

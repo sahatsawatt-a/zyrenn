@@ -1,4 +1,5 @@
 import { whatIsHere } from '@/lib/maps';
+import { publicNote } from '@/features/notes/lib/publicNote';
 import * as linkPreview from '@/routes/link-preview';
 
 // Links in a note: which may be followed at all, how a long one is written
@@ -129,6 +130,11 @@ const asked = new Map<string, Promise<LinkPreview>>();
 
 /** What a link points at, asked once a page load per link. */
 export const previewOf = (url: string): Promise<LinkPreview> => {
+    // A public reader isn't signed in to ask: the link stays a link
+    if (publicNote.value) {
+        return Promise.reject(new Error('Not shown on a shared page.'));
+    }
+
     if (!asked.has(url)) {
         asked.set(
             url,

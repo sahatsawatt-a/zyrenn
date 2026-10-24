@@ -4,6 +4,7 @@ use App\Http\Controllers\Note\NoteController;
 use App\Http\Controllers\Note\NoteExportController;
 use App\Http\Controllers\Note\NoteFolderController;
 use App\Http\Controllers\Note\NotePdfController;
+use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteValueController;
 use App\Http\Controllers\Note\NoteVersionController;
 use App\Http\Controllers\Note\PageLinkController;
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     });
 
     Route::resource('notes', NoteController::class)->only(['show', 'update', 'destroy']);
+    // Shared with anyone who has its link, or no longer
+    Route::post('notes/{note}/share', [NoteShareController::class, 'store'])->name('notes.share.store');
+    Route::delete('notes/{note}/share', [NoteShareController::class, 'destroy'])->name('notes.share.destroy');
     // What its live values, {{ … }}, come to now
     Route::post('notes/{note}/values', NoteValueController::class)->name('notes.values');
     // Its links to other pages, [[ … ]]: what there is to link to, what each
@@ -53,4 +57,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('note-folders', NoteFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['note-folders' => 'folder']);
+});
+
+// A note shared with anyone who has its link, and the Drive files it shows:
+// read without signing in
+Route::middleware('throttle:120,1')->group(function () {
+    Route::get('shared/notes/{token}', [NoteShareController::class, 'show'])->name('notes.public');
+    Route::get('shared/notes/{token}/files/{file}', [NoteShareController::class, 'file'])->name('notes.public.file');
 });

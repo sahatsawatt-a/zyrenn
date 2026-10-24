@@ -105,6 +105,15 @@ class DriveFileController extends Controller
         return response()->json(['url' => url($link), 'minutes' => self::LINK_MINUTES]);
     }
 
+    /**
+     * Send a file a publicly shared note shows, to whoever reads it
+     * (Note\NoteShareController checks that it is one).
+     */
+    public function sendShared(Request $request, DriveFile $file): BinaryFileResponse
+    {
+        return $this->send($request, $file);
+    }
+
     private function send(Request $request, DriveFile $file): BinaryFileResponse
     {
         $disk = Storage::disk(DriveFile::DISK);
