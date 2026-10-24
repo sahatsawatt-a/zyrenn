@@ -241,9 +241,16 @@ const restart = () => (answers.value = fresh());
                             >
                                 {{ marks[at] ? 'Right.' : 'Not quite.' }}
                             </p>
-                            <p v-if="question.why" class="quiz-why">
-                                {{ question.why }}
-                            </p>
+                            <div v-if="question.why" class="quiz-why">
+                                <p
+                                    v-for="(part, n) in question.why.split(
+                                        '\n',
+                                    )"
+                                    :key="n"
+                                >
+                                    {{ part }}
+                                </p>
+                            </div>
                         </template>
                     </template>
 
@@ -260,9 +267,16 @@ const restart = () => (answers.value = fresh());
                             <p class="quiz-why">
                                 <b>Answer:</b> {{ question.answer }}
                             </p>
-                            <p v-if="question.why" class="quiz-why">
-                                {{ question.why }}
-                            </p>
+                            <div v-if="question.why" class="quiz-why">
+                                <p
+                                    v-for="(part, n) in question.why.split(
+                                        '\n',
+                                    )"
+                                    :key="n"
+                                >
+                                    {{ part }}
+                                </p>
+                            </div>
                             <div class="quiz-row">
                                 <span class="quiz-hint">Did you have it?</span>
                                 <button
@@ -574,12 +588,22 @@ const restart = () => (answers.value = fresh());
 }
 
 .quiz-why {
-    /* Each "> " line of it a paragraph */
-    white-space: pre-line;
     padding: 0.5625rem 0.75rem;
     font-size: 0.875rem;
     border-radius: 0.625rem;
     background-color: var(--muted);
+}
+
+/* Each "> " line of it a paragraph, a little apart -- in the quiz's own
+   size, not a note's paragraph's */
+.quiz-why p {
+    margin: 0 !important;
+    font-size: inherit;
+    line-height: 1.55;
+}
+
+.quiz-why p + p {
+    margin-top: 0.5rem !important;
 }
 
 .quiz-typed {
