@@ -122,9 +122,11 @@ const breadboardPart = (part: DiagramPart): As | null => {
             const uno = symbolOf('bb_uno')!;
             const pins = Object.fromEntries(
                 part.symbol.pins.flatMap((pin) => {
+                    // Its ground by the digital pins: beside the board's top
+                    // rail, not round under the Uno from the power header
                     const there =
                         pin.name === 'GND'
-                            ? 'GND1'
+                            ? 'GND3'
                             : uno.pins.some((each) => each.name === pin.name)
                               ? pin.name
                               : null;
@@ -399,7 +401,7 @@ const lay = (
                     // Most of all for a signal: the supply and ground have
                     // their rails to meet on anyway
                     if (strips.get(strip) === net) {
-                        score += kinds[net] === 'wire' ? 10 : 4;
+                        score += kinds[net] === 'wire' ? 16 : 4;
                     }
 
                     holding.set(strip, net);
@@ -440,16 +442,18 @@ const lay = (
                     continue;
                 }
 
-                // A column apart from the other parts' legs, so each is seen
-                // on its own...
-                for (const [strip, net] of holding) {
-                    for (const side of [-1, 1]) {
+                // Two columns apart from the legs of parts it isn't joined to,
+                // so each is seen on its own and there is room to wire it...
+                const mine = new Set(holding.values());
+
+                for (const [strip] of holding) {
+                    for (const side of [-2, -1, 1, 2]) {
                         const next = strips.get(
                             `${strip[0]}${Number(strip.slice(1)) + side}`,
                         );
 
-                        if (next !== undefined && next !== net) {
-                            score -= 3;
+                        if (next !== undefined && !mine.has(next)) {
+                            score -= Math.abs(side) === 1 ? 6 : 3;
                         }
                     }
                 }
@@ -460,7 +464,7 @@ const lay = (
                     text: words,
                 });
                 score -=
-                    4 *
+                    6 *
                     here.filter((box) =>
                         laidOn.some((other) => overlap(box, other)),
                     ).length;
@@ -517,6 +521,10 @@ const lay = (
     let motors = 0;
     let drivers = 0;
 
+    /** Where an Uno's pin is across, the Uno at 0, 0 as it is put. */
+    const unoPin = (name: string) =>
+        symbolOf('bb_uno')!.pins.find((pin) => pin.name === name)?.x ?? 0;
+
     // Drivers first: a motor they drive is put beside its driver
     const driverOf = (motor: Placed) =>
         offBoard.find(
@@ -547,10 +555,17 @@ const lay = (
                 : driver
                   ? { x: driver.item.x - symbol.width - 100, y: driver.item.y }
                   : each.as.symbol === 'bb_l298n'
-                    ? {
-                          x: breadboard.x + 120 + drivers++ * 260,
-                          y: breadboard.y + breadboard.height + 100,
-                      }
+                    ? uno
+                        ? // Above the Uno, its inputs over the pins that
+                          // drive them: wires straight down, not round it
+                          {
+                              x: unoPin('D6') - 140 + drivers++ * 260,
+                              y: -symbol.height - 120,
+                          }
+                        : {
+                              x: breadboard.x + 120 + drivers++ * 260,
+                              y: breadboard.y + breadboard.height + 100,
+                          }
                     : ['bb_motor', 'bb_servo', 'bb_pir'].includes(
                             each.as.symbol,
                         )
@@ -648,6 +663,45 @@ const lay = (
         return hole ?? null;
     };
 
+    // The rows jumpers between strips run along, each over its columns
+    const lanes: { row: string; from: number; to: number }[] = [];
+
+    /**
+     * A free hole in each of two strips on one row, for a jumper straight
+     * across: a row no other jumper runs along over the same columns, nor
+     * any leg lies on between them -- so jumpers side by side don't lie on
+     * each other. Holes taken one by one when there is no such row.
+     */
+    const takeAcross = (a: string, b: string) => {
+        const [from, to] = [Number(a.slice(1)), Number(b.slice(1))].sort(
+            (x, y) => x - y,
+        );
+
+        for (const row of JUMPER_ROWS) {
+            const ends = [`${row}${a.slice(1)}`, `${row}${b.slice(1)}`];
+            const clear =
+                stripOf(ends[0]) === a &&
+                stripOf(ends[1]) === b &&
+                ends.every((hole) => holes.has(hole) && !used.has(hole)) &&
+                !lanes.some(
+                    (lane) =>
+                        lane.row === row && lane.from < to && from < lane.to,
+                ) &&
+                !Array.from({ length: Math.max(0, to - from - 1) }, (_, i) =>
+                    used.get(`${row}${from + 1 + i}`),
+                ).includes('pin');
+
+            if (clear) {
+                ends.forEach((hole) => used.set(hole, 'jumper'));
+                lanes.push({ row, from, to });
+
+                return ends;
+            }
+        }
+
+        return [take(a), take(b)];
+    };
+
     /** A rail's free hole nearest a column. */
     const railHole = (rail: string, column: number) => {
         for (let off = 0; off <= columns; off++) {
@@ -739,8 +793,7 @@ const lay = (
 
         // Off a rail, the strips one to the next
         for (let i = 1; i < (rail ? 0 : inStrips.length); i++) {
-            const a = take(inStrips[i - 1]);
-            const b = take(inStrips[i]);
+            const [a, b] = takeAcross(inStrips[i - 1], inStrips[i]);
 
             if (!a || !b) {
                 return null;
@@ -752,9 +805,14 @@ const lay = (
         // And what is off the board: to the rail, or into a strip, or to each other
         for (const [index, { each, pin }] of outside.entries()) {
             // Into the board where it is nearest: the strip, or the rail's hole
-            const near = columnAt(
-                pinsOf(each.item).find((leg) => leg.name === pin)?.x ?? 0,
-            );
+            const leg = pinsOf(each.item).find((one) => one.name === pin);
+            const near = columnAt(leg?.x ?? 0);
+            // In at the row nearest where it comes from: from above, a part's
+            // leg in row a; from below, the trench's side of the strip
+            const above = (leg?.y ?? 0) < breadboard.y + breadboard.height / 2;
+            const rows = above
+                ? [...TOP, ...BOTTOM]
+                : [...BOTTOM].reverse().concat([...TOP].reverse());
             const closest = [...inStrips].sort(
                 (a, b) =>
                     Math.abs(Number(a.slice(1)) - near) -
@@ -768,7 +826,7 @@ const lay = (
             const to = rail
                 ? railHole(low ? lower! : rail, near)
                 : closest
-                  ? take(closest)
+                  ? take(closest, rows)
                   : null;
 
             bridge ||= low && !!to;

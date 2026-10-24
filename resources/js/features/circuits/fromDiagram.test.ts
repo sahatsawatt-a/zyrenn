@@ -21,7 +21,7 @@ const built = (source: string) => {
 /**
  * Whether the breadboard joins the same pins as the diagram: every net's
  * pins on one net of the breadboard's, and no two nets on the same one. An
- * Uno's GND is its GND1 there.
+ * Uno's GND is its GND3 there.
  */
 const sameCircuit = (source: string, items: Item[]) => {
     const parsed = parseCircuit(source);
@@ -41,7 +41,7 @@ const sameCircuit = (source: string, items: Item[]) => {
         ...new Set(
             net.pins.map((pin) =>
                 netOf.get(
-                    `${pin.part}.${pin.pin === 'GND' ? 'GND1' : pin.pin}`,
+                    `${pin.part}.${pin.pin === 'GND' ? 'GND3' : pin.pin}`,
                 ),
             ),
         ),
