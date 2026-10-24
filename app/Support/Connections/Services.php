@@ -490,10 +490,10 @@ final class Services
         $services[self::SMTP] = [
             'label' => 'Email (SMTP)',
             'group' => self::MESSAGING,
-            'hint' => 'Sends email through a mail server of your own: your provider\'s SMTP server, or a sending service\'s (Gmail with an app password, Mailgun, SendGrid, Amazon SES). It must be on the public internet.',
-            'testable' => false,
+            'hint' => 'Sends email through a mail server of your own: your provider\'s SMTP server, or a sending service\'s (Gmail: smtp.gmail.com with an app password; Mailgun, SendGrid, Amazon SES). It must be on the public internet.',
+            'testable' => true,
             'settings' => [
-                ['name' => 'host', 'label' => 'Server', 'type' => 'text', 'required' => true, 'placeholder' => 'smtp.example.com'],
+                ['name' => 'host', 'label' => 'Server', 'type' => 'text', 'required' => true, 'placeholder' => 'smtp.gmail.com'],
                 ['name' => 'port', 'label' => 'Port', 'type' => 'text', 'required' => false, 'default' => '587', 'placeholder' => '587', 'help' => '587, 465, 25 or 2525.'],
                 ['name' => 'security', 'label' => 'Security', 'type' => 'choice', 'required' => true, 'default' => 'tls', 'options' => ['tls' => 'STARTTLS (port 587)', 'ssl' => 'TLS from the start (port 465)', 'none' => 'None']],
                 ['name' => 'username', 'label' => 'User name', 'type' => 'text', 'required' => false, 'placeholder' => 'you@example.com'],

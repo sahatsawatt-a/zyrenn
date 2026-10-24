@@ -19,8 +19,10 @@ use App\Support\Workflow\RunStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Symfony\Component\Mailer\Exception\TransportException;
 use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
+use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 use Symfony\Component\Mime\Email;
 use Tests\TestCase;
 
@@ -255,6 +257,49 @@ class WorkflowMailTest extends TestCase
 
         $this->expectException(ImapFailed::class);
         (new ImapMailboxes)->open('imap.example.com', 25, 'a', 'b');
+    }
+
+    public function test_a_mail_server_is_tried_by_signing_in_without_sending()
+    {
+        $tried = new \ArrayObject;
+        $this->app->instance(SmtpTransports::class, new class($tried) extends SmtpTransports
+        {
+            public function __construct(private readonly \ArrayObject $tried) {}
+
+            public function for(string $host, int $port, string $security, ?string $username, ?string $password): EsmtpTransport
+            {
+                $tried = $this->tried;
+
+                return new class($host, $tried) extends EsmtpTransport
+                {
+                    public function __construct(private readonly string $at, private readonly \ArrayObject $tried)
+                    {
+                        parent::__construct('localhost', 587);
+                    }
+
+                    public function start(): void
+                    {
+                        $this->tried[] = $this->at;
+
+                        match ($this->at) {
+                            'gmail.com' => throw new TransportException('Connection could not be established with host "142.250.204.69:587"'),
+                            'wrong.example.com' => throw new TransportException('Expected response code "235" but got code "535", with message "535 5.7.8 Username and Password not accepted."'),
+                            default => null,
+                        };
+                    }
+
+                    public function stop(): void {}
+                };
+            }
+        });
+        $user = User::factory()->create();
+        $smtp = fn (string $host) => Connection::factory()->for($user)->create(['name' => $host, 'service' => Services::SMTP, 'settings' => ['host' => $host, 'port' => '587', 'security' => 'tls', 'username' => 'ada@gmail.com', 'from' => 'ada@gmail.com'], 'secrets' => ['password' => 'x']]);
+        $check = fn (string $host) => app(ConnectionCheck::class)->run($smtp($host));
+
+        $this->assertSame(['ok' => true, 'message' => 'Works: connected and signed in. Nothing was sent.'], $check('smtp.gmail.com'));
+        $this->assertStringContainsString("Gmail's is smtp.gmail.com", $check('gmail.com')['message']);
+        $this->assertSame('wrong.example.com refused the user name or password.', $check('wrong.example.com')['message']);
+        $this->assertSame(['smtp.gmail.com', 'gmail.com', 'wrong.example.com'], $tried->getArrayCopy());
     }
 
     public function test_a_reply_says_which_email_it_answers()

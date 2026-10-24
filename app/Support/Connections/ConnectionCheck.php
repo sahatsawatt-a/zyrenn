@@ -9,6 +9,8 @@ use App\Support\Ai\AiFailed;
 use App\Support\Outside\Imap\ImapFailed;
 use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Outside\RemoteDownload;
+use App\Support\Outside\RemoteDownloadFailed;
+use App\Support\Outside\SmtpTransports;
 use App\Support\Workflow\Steps\BblCall;
 use App\Support\Workflow\Steps\GbPrimePayCall;
 use App\Support\Workflow\Steps\GithubCall;
@@ -20,6 +22,8 @@ use App\Support\Workflow\Steps\TwoC2PCall;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
+use Symfony\Component\Mailer\Transport\Smtp\SmtpTransport;
 
 /**
  * Whether a connection works, asked of the service itself in the cheapest
@@ -66,6 +70,7 @@ class ConnectionCheck
             Services::PROMPTX => $this->promptx($connection),
             Services::MCP => $this->mcp($connection),
             Services::IMAP => $this->imap($connection),
+            Services::SMTP => $this->smtp($connection),
             default => ['ok' => true, 'message' => 'Nothing to try ahead: it is checked when it is used.'],
         };
     }
@@ -88,6 +93,45 @@ class ConnectionCheck
         $count = count($catalog['models']);
 
         return ['ok' => true, 'message' => "Works: {$count} ".($count === 1 ? 'model' : 'models').' available.', ...$catalog];
+    }
+
+    /**
+     * Connected and signed in, as "Send an email" will be -- and nothing
+     * sent.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function smtp(Connection $connection): array
+    {
+        $host = (string) $connection->setting('host');
+
+        try {
+            $transport = app(SmtpTransports::class)->for(
+                $host,
+                (int) ($connection->setting('port') ?: 587),
+                (string) ($connection->setting('security') ?: 'tls'),
+                $connection->setting('username'),
+                $connection->secret('password'),
+            );
+            if ($transport instanceof SmtpTransport) {
+                $transport->start();
+                $transport->stop();
+            }
+        } catch (RemoteDownloadFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        } catch (TransportExceptionInterface $e) {
+            $said = (string) preg_replace('/\s+/', ' ', $e->getMessage());
+
+            return ['ok' => false, 'message' => match (true) {
+                str_contains($said, 'Connection could not be established') => "Could not reach {$host} on port {$connection->setting('port')}: is it the mail server's own name? Gmail's is smtp.gmail.com.",
+                (bool) preg_match('/535|Username and Password not accepted|authentication failed/i', $said) => preg_match('/(^|\.)gmail\.com$/i', $host)
+                    ? 'Gmail refused the password: it takes an app password (Google Account, Security, App passwords), not the one you sign in with.'
+                    : "{$host} refused the user name or password.",
+                default => mb_strimwidth($said, 0, 300, '…'),
+            }];
+        }
+
+        return ['ok' => true, 'message' => 'Works: connected and signed in. Nothing was sent.'];
     }
 
     /**
