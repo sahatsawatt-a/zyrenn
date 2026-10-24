@@ -143,4 +143,14 @@ class ImapClientTest extends TestCase
 
         $this->assertStringContainsString("z3 UID COPY 4 \"Archive\"\nz4 UID STORE 4 +FLAGS.SILENT (\\Deleted)\nz5 UID EXPUNGE 4\n", $this->said());
     }
+
+    public function test_gmail_saying_it_doesnt_know_the_address_is_said_as_what_to_do()
+    {
+        $stream = $this->server("* OK Gimap ready\nz1 NO [ALERT] Lookup failed 41be03b00d2f7 mb230371035a12\n");
+
+        $this->expectException(ImapFailed::class);
+        $this->expectExceptionMessage('Gmail doesn\'t know "ada@outlook.com": sign in with a Gmail (or Google Workspace) address.');
+
+        ImapClient::over($stream, 'imap.gmail.com', 993, 'ada@outlook.com', 'x');
+    }
 }

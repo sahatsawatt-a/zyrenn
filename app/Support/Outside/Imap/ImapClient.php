@@ -81,7 +81,11 @@ final class ImapClient implements Mailbox
                 }
             }
 
-            $client->command(['LOGIN ', self::astring($username), ' ', self::astring($password)], 'Signing in');
+            try {
+                $client->command(['LOGIN ', self::astring($username), ' ', self::astring($password)], 'Signing in');
+            } catch (ImapFailed $e) {
+                throw new ImapFailed(self::signInSaid($host, $username, $e->getMessage()));
+            }
             $said = strtoupper(implode(' ', array_column($client->command(['CAPABILITY']), 'text')));
             $client->moves = (bool) preg_match('/\bMOVE\b/', $said);
             $client->uidplus = (bool) preg_match('/\bUIDPLUS\b/', $said);
@@ -372,6 +376,31 @@ final class ImapClient implements Mailbox
         $folder = trim($folder) !== '' ? trim($folder) : 'INBOX';
 
         return strcasecmp($folder, 'INBOX') === 0 ? 'INBOX' : (string) mb_convert_encoding($folder, 'UTF7-IMAP', 'UTF-8');
+    }
+
+    /**
+     * A sign-in refused, said as what to do about it where the server's own
+     * words are a code: Gmail's for an address it doesn't know, or a
+     * password that isn't an app password; Outlook.com's, which takes no
+     * password at all.
+     */
+    private static function signInSaid(string $host, string $username, string $said): string
+    {
+        $gmail = (bool) preg_match('/(^|\.)(gmail|googlemail)\.com$/i', $host);
+
+        if ($gmail && str_contains($said, 'Lookup failed')) {
+            return "Gmail doesn't know \"{$username}\": sign in with a Gmail (or Google Workspace) address. Another provider's mail is read at its own IMAP server.";
+        }
+
+        if ($gmail && preg_match('/Invalid credentials|Application-specific password required/i', $said)) {
+            return 'Gmail refused the password: it takes an app password (Google Account, Security, App passwords, with 2-Step Verification on), not the one you sign in with.';
+        }
+
+        if (preg_match('/(^|\.)(outlook\.office365|office365|outlook)\.com$/i', $host) && preg_match('/AUTHENTICATE failed|LOGIN failed/i', $said)) {
+            return 'Outlook refused the password: Outlook.com mail is read only with "Sign in with Microsoft", not a password.';
+        }
+
+        return $said;
     }
 
     /** What a server said, without the codes in brackets, to show. */
