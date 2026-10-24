@@ -24,6 +24,8 @@ defineProps<{
     // A prototype: its screens are added in its own bar and played in Play,
     // so there is no slide to add and nothing to present
     prototype?: boolean;
+    // A circuit with the board's tools put away: no templates to start from
+    lean?: boolean;
 }>();
 const showValues = defineModel<boolean>('showValues', { required: true });
 const readingSchema = defineModel<boolean>('readingSchema', {
@@ -95,7 +97,7 @@ const emit = defineEmits<{
                  a phone both are under the tool bar's "More": this bar
                  has the title to show -->
             <Button
-                v-if="!compact"
+                v-if="!compact && !lean"
                 variant="ghost"
                 size="sm"
                 title="Start from a template: a flowchart, an org chart, a data model…"

@@ -2,7 +2,8 @@
 // breadboard and an Uno, is drawn at /circuits/{ref} with no slides, its parts
 // first in the library; a resistor and an LED put in and wired to a pin run
 // on the bench, the pin set HIGH by hand driving the LED; a part picked shows
-// in 3D. A plain board has no breadboard parts to offer.
+// in 3D. The board's other tools are put away until "Board tools" is on (#108).
+// A plain board has no breadboard parts to offer.
 import {
     boardKept,
     boardOn,
@@ -63,8 +64,42 @@ await runBoard(
                 .getAttribute('data-test')) === 'breadboard-toggle' &&
                 (await byTest('tool-symbol:bb_resistor').isVisible()),
         );
+        check(
+            "and only they: none of a board's shapes, and the way to have them",
+            (await byTest('tool-rect').count()) === 0 &&
+                (await byTest('electrical-toggle').count()) === 0 &&
+                (await byTest('board-tools-library').isVisible()),
+        );
         await page.keyboard.press('Escape');
         await byTest('shape-flyout').waitFor({ state: 'hidden' });
+
+        // ---------------- What a circuit is built with, and nothing more
+        const bar = byTest('shape-library');
+        check(
+            'the tools are Select, Wire and the parts: no notes, pens, pictures or templates',
+            (await bar.locator('[data-test="tool-select"]').count()) === 1 &&
+                (await bar.locator('[data-test="tool-arrow"]').count()) === 1 &&
+                (await bar.locator('[data-test="tool-sticky"]').count()) ===
+                    0 &&
+                (await bar.locator('[data-test="tool-draw"]').count()) === 0 &&
+                (await byTest('open-image-picker').count()) === 0 &&
+                (await byTest('board-templates').count()) === 0,
+        );
+        await page.keyboard.press('s');
+        await page.keyboard.press('d');
+        check(
+            'and the keys for those put away pick nothing',
+            (await page
+                .locator('[data-tool]')
+                .first()
+                .getAttribute('data-tool')) === 'select',
+        );
+        check(
+            'nothing picked: nothing to restyle or sketch the board with',
+            (await byTest('restyle-board').count()) === 0 &&
+                (await byTest('sketch-board').count()) === 0 &&
+                (await byTest('inspector-lean').isVisible()),
+        );
 
         // ------------------------- A resistor and an LED, wired to pin D9
         // Behind the scenes: placing parts by hand is the boards' own suites'.
@@ -157,7 +192,9 @@ await runBoard(
             'the bench, picked, offers nothing about slides, notes or animations',
             (await byTest('slide-settings').count()) === 0 &&
                 (await byTest('slide-animations').count()) === 0 &&
-                (await byTest('prop-pdf-hidden').count()) === 0,
+                (await byTest('prop-pdf-hidden').count()) === 0 &&
+                (await byTest('style-chip').count()) === 0 &&
+                (await byTest('sketch-config').count()) === 0,
         );
 
         // ------------------------------- A part picked: what it looks like
@@ -184,6 +221,38 @@ await runBoard(
             'and only where it is, not how big, to the pixel',
             (await byTest('prop-x').count()) === 1 &&
                 (await byTest('prop-width').count()) === 0,
+        );
+        const looks = async () =>
+            (await byTest('style-chip').count()) +
+            (await byTest('stroke-chip').count()) +
+            (await byTest('sketch-config').count()) +
+            (await byTest('item-animation').count());
+        check(
+            'with no style, line, sketch look or animation to give it',
+            (await looks()) === 0,
+            String(await looks()),
+        );
+
+        // The board's tools wanted after all: all of them, and back again
+        await byTest('breadboard-board-tools').click();
+        await soon(
+            'board tools on: the notes, pens and pictures are back, and its look',
+            async () =>
+                (await bar.locator('[data-test="tool-sticky"]').isVisible()) &&
+                (await bar.locator('[data-test="tool-draw"]').isVisible()) &&
+                (await byTest('open-image-picker').isVisible()) &&
+                (await byTest('style-chip').isVisible()) &&
+                (await byTest('sketch-config').isVisible()) &&
+                (await byTest('breadboard-board-tools').getAttribute(
+                    'aria-pressed',
+                )) === 'true',
+        );
+        await byTest('breadboard-board-tools').click();
+        await soon(
+            'put away again, they go',
+            async () =>
+                (await bar.locator('[data-test="tool-sticky"]').count()) ===
+                    0 && (await looks()) === 0,
         );
 
         // Its value chosen from those it comes in, in a list under it

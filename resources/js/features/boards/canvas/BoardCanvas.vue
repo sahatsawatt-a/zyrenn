@@ -27,6 +27,7 @@ import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
 import { netHoverOn, useNetHover } from '@/features/circuits/netHover';
+import { boardToolsOn, circuitTool } from '@/features/circuits/boardTools';
 import { laidOutAgain } from '@/features/circuits/layOutAgain';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
@@ -275,6 +276,16 @@ const onCanvasPointer = (event: PointerEvent) => {
 };
 
 const tool = ref<Tool>('select');
+
+// A circuit shows what wiring a breadboard takes, the rest of the board's
+// tools put away until whoever is looking wants them (features/circuits)
+const lean = computed(() => props.circuit && !boardToolsOn.value);
+
+watch(lean, (now) => {
+    if (now && !circuitTool(tool.value)) {
+        tool.value = 'select';
+    }
+});
 
 // What the next shape is drawn with; recolouring a selection updates it too, so
 // the toolbar always shows the colour you last worked in.
@@ -872,6 +883,7 @@ useShortcuts({
     stopPresenting,
     removeSelection,
     turnSelection,
+    offered: (wanted) => !lean.value || circuitTool(wanted),
 });
 
 // vue-konva components render a fragment, so Vue cannot inherit listeners onto
@@ -1101,6 +1113,7 @@ defineExpose({ board, camera });
             :has-schema="hasSchema"
             :frame-count="board.frames.value.length"
             :prototype="!!props.prototype || !!props.cad || props.circuit"
+            :lean="lean"
             @templates="choosingTemplate = true"
             @add-slide="addSlide"
             @present="startPresenting"
@@ -1369,6 +1382,8 @@ defineExpose({ board, camera });
                     :has-schema="hasSchema"
                     :kit-first="!!props.prototype"
                     :circuit="props.circuit"
+                    :lean="lean"
+                    @board-tools="boardToolsOn = $event"
                     @circuit-text="writingCircuit = true"
                     @templates="choosingTemplate = true"
                     :my-shapes="props.myShapes ? myShapes.shapes.value : null"
@@ -1441,6 +1456,7 @@ defineExpose({ board, camera });
                 <InspectorPanel
                     :hide-geometry="!!props.cad"
                     :no-slides="props.circuit"
+                    :lean="lean"
                     :selection="board.selected.value"
                     :fill="board.selected.value[0]?.fill ?? fillColour"
                     :stroke="board.selected.value[0]?.stroke ?? strokeColour"

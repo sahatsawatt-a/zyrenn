@@ -7,6 +7,7 @@ import {
     Code,
     Highlighter,
     LoaderCircle,
+    PencilRuler,
     Play,
     Square,
 } from '@lucide/vue';
@@ -29,6 +30,7 @@ import type { Item } from '@/features/boards/model/items';
 import { compileSketch, runSketch } from './arduino';
 import type { ArduinoRun } from './arduino';
 import type { GuideStep } from './guide';
+import { boardToolsOn } from './boardTools';
 import { netHoverOn } from './netHover';
 import type { Bench, PinDrive, PinDrives } from './simulate';
 import WiringGuide from './WiringGuide.vue';
@@ -381,6 +383,28 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         @click="netHoverOn = !netHoverOn"
                     >
                         <Highlighter class="size-4" />
+                    </Button>
+                </Tip>
+                <!-- The rest of a board's tools, for whoever wants notes,
+                     shapes and pens on a circuit too -->
+                <Tip
+                    :text="
+                        boardToolsOn
+                            ? 'Put the board tools away: shapes, notes, pens and styles'
+                            : 'Show the board tools: shapes, notes, pens and styles'
+                    "
+                >
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="size-8"
+                        :class="{ 'bg-primary/10 text-primary': boardToolsOn }"
+                        :aria-pressed="boardToolsOn"
+                        aria-label="Board tools"
+                        data-test="breadboard-board-tools"
+                        @click="boardToolsOn = !boardToolsOn"
+                    >
+                        <PencilRuler class="size-4" />
                     </Button>
                 </Tip>
             </div>

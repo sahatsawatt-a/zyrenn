@@ -33,6 +33,7 @@ import { useLocalStorage } from '@vueuse/core';
 import type { Component, Ref } from 'vue';
 import { computed, ref, watch } from 'vue';
 import SearchField from '@/components/common/SearchField.vue';
+import { Switch } from '@/components/ui/switch';
 import {
     Popover,
     PopoverContent,
@@ -69,6 +70,9 @@ const props = defineProps<{
     // A circuit (features/circuits): its breadboard parts come first, and
     // open; a plain board has none
     circuit?: boolean;
+    // ...with the board's other tools put away: only picking, wires and the
+    // parts, and the way to have the rest back
+    lean?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -76,6 +80,8 @@ const emit = defineEmits<{
     'add-picture': [];
     'add-video': [];
     'circuit-text': [];
+    // A circuit's board tools wanted, or put away
+    'board-tools': [on: boolean];
     templates: [];
     schema: [];
     undo: [];
@@ -142,16 +148,26 @@ const after: Entry[] = [
     { tool: 'math', icon: Sigma, label: 'Formula', key: 'E' },
 ];
 
+// A circuit, its board tools put away: Select, and the connector, which
+// draws its wires
+const beforeShown = computed(() =>
+    props.lean ? before.filter((entry) => entry.tool === 'select') : before,
+);
+
 // Of those, the ones a phone's bar still has room for
 const afterShown = computed(() =>
-    props.compact
-        ? after.filter((entry) =>
-              ['arrow', 'draw', 'eraser'].includes(entry.tool),
-          )
-        : after,
+    props.lean
+        ? [{ ...after[0], label: 'Wire' }]
+        : props.compact
+          ? after.filter((entry) =>
+                ['arrow', 'draw', 'eraser'].includes(entry.tool),
+            )
+          : after,
 );
 const afterFolded = computed(() =>
-    after.filter((entry) => !afterShown.value.includes(entry)),
+    props.lean
+        ? []
+        : after.filter((entry) => !afterShown.value.includes(entry)),
 );
 
 const more = ref(false);
@@ -231,6 +247,13 @@ watch(
     },
 );
 
+// ...and wears a part in a circuit that has only parts to offer
+const shapeShown = computed(() =>
+    props.lean && !lastShape.value.symbol?.real
+        ? (shapes.find((entry) => entry.symbol?.real) ?? lastShape.value)
+        : lastShape.value,
+);
+
 const shapeActive = computed(() =>
     shapes.some((entry) => entry.tool === props.tool),
 );
@@ -248,9 +271,11 @@ const placeShape = (shape: MyShape) => {
 // What is wanted most comes first: on a prototype's board the UI kit, in a
 // circuit the parts to wire up -- which only a circuit has
 const ordered = computed(() => {
-    const kept = props.circuit
-        ? groups
-        : groups.filter((group) => group.fold !== 'Breadboard');
+    const kept = props.lean
+        ? groups.filter((group) => group.fold === 'Breadboard')
+        : props.circuit
+          ? groups
+          : groups.filter((group) => group.fold !== 'Breadboard');
     const first: Fold | null = props.circuit
         ? 'Breadboard'
         : props.kitFirst
@@ -353,7 +378,7 @@ const pickShape = (entry: Entry) => {
         data-test="shape-library"
     >
         <Tip
-            v-for="entry in before"
+            v-for="entry in beforeShown"
             :key="entry.tool"
             :text="`${entry.label} (${entry.key})`"
         >
@@ -371,7 +396,7 @@ const pickShape = (entry: Entry) => {
 
         <!-- The tip is round the whole popover: inside it, the tip's own
              anchor would be taken for the popover's -->
-        <Tip text="Shapes and flowchart">
+        <Tip :text="lean ? 'Breadboard parts' : 'Shapes and flowchart'">
             <span class="inline-flex">
                 <Popover v-model:open="open">
                     <PopoverTrigger as-child>
@@ -383,17 +408,17 @@ const pickShape = (entry: Entry) => {
                             data-test="tool-shapes"
                         >
                             <SymbolIcon
-                                v-if="lastShape.symbol"
-                                :symbol="lastShape.symbol"
+                                v-if="shapeShown.symbol"
+                                :symbol="shapeShown.symbol"
                                 class="size-[22px]"
                             />
                             <ShapeIcon
-                                v-else-if="lastShape.shape"
-                                :shape="lastShape.shape"
+                                v-else-if="shapeShown.shape"
+                                :shape="shapeShown.shape"
                                 class="size-[20px]"
                             />
                             <component
-                                :is="lastShape.icon"
+                                :is="shapeShown.icon"
                                 v-else
                                 class="size-[18px]"
                             />
@@ -521,6 +546,26 @@ const pickShape = (entry: Entry) => {
                         <p v-if="!shown.length" class="library-empty">
                             Nothing matches “{{ search }}”.
                         </p>
+
+                        <!-- A circuit's other tools, put away until wanted -->
+                        <label
+                            v-if="circuit"
+                            class="library-tools"
+                            data-test="board-tools-library"
+                        >
+                            <span>
+                                Board tools
+                                <span class="library-tools-hint"
+                                    >Shapes, notes, pens and styles</span
+                                >
+                            </span>
+                            <Switch
+                                :model-value="!lean"
+                                @update:model-value="
+                                    emit('board-tools', $event)
+                                "
+                            />
+                        </label>
                     </PopoverContent>
                 </Popover>
             </span>
@@ -547,7 +592,7 @@ const pickShape = (entry: Entry) => {
              videos, and what the bar above would have no room for -->
         <!-- The tip is round the whole popover: inside it, the tip's own
              anchor would be taken for the popover's -->
-        <Tip v-if="compact" text="More to add">
+        <Tip v-if="compact && !lean" text="More to add">
             <span class="inline-flex">
                 <Popover v-model:open="more">
                     <PopoverTrigger as-child>
@@ -634,7 +679,7 @@ const pickShape = (entry: Entry) => {
         <span class="rail-divider" />
 
         <Tip
-            v-if="!compact"
+            v-if="!compact && !lean"
             text="Add a picture: from this computer, your Drive, a link, or SVG markup"
         >
             <button
@@ -648,7 +693,7 @@ const pickShape = (entry: Entry) => {
             </button>
         </Tip>
         <Tip
-            v-if="!compact"
+            v-if="!compact && !lean"
             text="Add a video: from this computer, your Drive, or a link. It plays on the board."
         >
             <button
@@ -662,7 +707,7 @@ const pickShape = (entry: Entry) => {
             </button>
         </Tip>
 
-        <span v-if="!compact" class="rail-divider" />
+        <span v-if="!compact && !lean" class="rail-divider" />
 
         <Tip text="Undo (Ctrl+Z)">
             <button
@@ -862,6 +907,24 @@ const pickShape = (entry: Entry) => {
     color: var(--primary);
     background-color: color-mix(in oklab, var(--primary) 12%, transparent);
     border-color: var(--primary);
+}
+
+.library-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.625rem;
+    padding-top: 0.5rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    border-top: 1px solid var(--border);
+    cursor: pointer;
+}
+.library-tools-hint {
+    display: block;
+    font-weight: 400;
+    color: var(--muted-foreground);
 }
 
 .library-empty {

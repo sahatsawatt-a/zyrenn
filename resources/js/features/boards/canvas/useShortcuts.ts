@@ -47,6 +47,8 @@ type Keys = {
     removeSelection: () => void;
     /** Turns the selected parts a quarter turn; false when there are none. */
     turnSelection: () => boolean;
+    /** Whether a tool is there to be picked: a circuit can put most away. */
+    offered?: (tool: Tool) => boolean;
 };
 
 /**
@@ -66,6 +68,7 @@ export function useShortcuts({
     stopPresenting,
     removeSelection,
     turnSelection,
+    offered = () => true,
 }: Keys) {
     useEventListener(window, 'keydown', (event: KeyboardEvent) => {
         // A key pressed in something opened over the board -- a colour's
@@ -184,7 +187,7 @@ export function useShortcuts({
 
         const next = TOOL_KEYS[event.key.toLowerCase()];
 
-        if (next && !meta) {
+        if (next && !meta && offered(next)) {
             tool.value = next;
         }
     });

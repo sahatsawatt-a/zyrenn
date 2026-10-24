@@ -70,6 +70,9 @@ const props = defineProps<{
     // A board with no slides, its frames only holding things together -- a
     // circuit's bench: nothing about pages, notes or animations
     noSlides?: boolean;
+    // A circuit with the board's tools put away: what a breadboard's parts,
+    // wires and bench are given is what wiring them takes -- not their style
+    lean?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -151,6 +154,23 @@ const label = computed(
 );
 
 const symbols = computed(() => props.selection.filter(isSymbol));
+
+// In such a circuit, nothing but what it is built of: parts as they look,
+// the wires between them and the bench under them. Anything else -- a note
+// put on while the tools were out -- keeps all it has
+const circuitOnly = computed(
+    () =>
+        !!props.lean &&
+        props.selection.every(
+            (item) =>
+                !!symbolOf(item.symbol)?.real ||
+                item.kind === 'arrow' ||
+                item.kind === 'frame',
+        ),
+);
+const wired = computed(() =>
+    props.selection.some((item) => item.kind === 'arrow'),
+);
 
 // One part chosen on its own, for its name and its value
 const part = computed(() =>
@@ -280,9 +300,12 @@ const summary = computed(() => {
                 />
             </div>
 
-            <!-- Its colours and a ready-made style, and how heavy its edge is -->
+            <!-- Its colours and a ready-made style, and how heavy its edge is:
+                 in a circuit, only a wire's colour -->
             <ColourChips
+                v-if="!circuitOnly || wired"
                 :selection="selection"
+                :styles="!circuitOnly"
                 :fill="fill"
                 :stroke="stroke"
                 :beside="beside"
@@ -312,7 +335,7 @@ const summary = computed(() => {
             <!-- Corners, how see-through, a fading fill, a box as tall as its
                  words, a picture's point in view, a video's still -->
             <LookSettings
-                v-if="!lineOnly"
+                v-if="!lineOnly && !circuitOnly"
                 :selection="selection"
                 :beside="beside"
                 @update="emit('update', $event)"
@@ -320,6 +343,7 @@ const summary = computed(() => {
 
             <!-- Lines drawn as by hand, and the whole look in a click -->
             <SketchSettings
+                v-if="!circuitOnly"
                 :selection="selection"
                 @update="emit('update', $event)"
                 @sketch="emit('sketch', $event, false)"
@@ -327,7 +351,7 @@ const summary = computed(() => {
 
             <!-- Where the label sits, its type and size, the room round it -->
             <LabelSettings
-                v-if="label"
+                v-if="label && !circuitOnly"
                 :label="label"
                 @update="emit('update', $event)"
             />
@@ -391,7 +415,7 @@ const summary = computed(() => {
 
             <!-- How it comes in, draws the eye or goes, on its slide -->
             <ItemAnimation
-                v-if="one && slide && one.kind !== 'frame'"
+                v-if="one && slide && one.kind !== 'frame' && !circuitOnly"
                 :item="one"
                 :slide="slide"
                 @build="emit('animate', slide.id, $event)"
@@ -407,6 +431,10 @@ const summary = computed(() => {
             />
         </div>
 
+        <!-- A circuit, its tools put away: nothing to restyle or sketch -->
+        <p v-else-if="lean" class="inspector-hint" data-test="inspector-lean">
+            Pick a part for its name, its value and how it looks in 3D.
+        </p>
         <BoardSettings
             v-else
             :item-count="itemCount"

@@ -17,13 +17,18 @@ import StylePicker from './StylePicker.vue';
 // What is selected, coloured: a ready-made style, its fill and its line --
 // a chip each, opened for the swatches and any other colour, rather than
 // every palette always out -- and how heavy a shape's edge is.
-const props = defineProps<{
-    selection: Item[];
-    fill: string;
-    stroke: string;
-    // Which way a picker opens: beside the panel, or above it on a phone
-    beside: 'top' | 'left';
-}>();
+const props = withDefaults(
+    defineProps<{
+        selection: Item[];
+        fill: string;
+        stroke: string;
+        // Which way a picker opens: beside the panel, or above it on a phone
+        beside: 'top' | 'left';
+        // A ready-made style offered too; not for a circuit's wires
+        styles?: boolean;
+    }>(),
+    { styles: true },
+);
 const emit = defineEmits<{
     update: [patch: Partial<Item>];
     paint: [colour: string];
@@ -64,7 +69,7 @@ const onStyle = ({ style, colour }: { style: string; colour: string }) =>
          any other colour, rather than both palettes always out --
          and a ready-made style, opened for the sets to choose from -->
     <div class="inspector-colours">
-        <Popover>
+        <Popover v-if="styles">
             <PopoverTrigger as-child>
                 <button
                     type="button"
