@@ -180,6 +180,29 @@ describe('components', () => {
         expect(built.volume).toBeCloseTo(2000, 2);
     });
 
+    it('a see-through part is drawn apart, so what it holds shows, and is in the solid', async () => {
+        const built = await build(
+            'lead: box 2, 2, 8 color #c0c4c8\nepoxy: cylinder 10, 10 color #ef444480',
+        );
+
+        // The lead inside is not swallowed: it is a piece of its own
+        expect(built.pieces.map((piece) => piece.color)).toEqual(['#c0c4c8']);
+        expect(built.clears.map((clear) => clear.name)).toEqual(['epoxy']);
+        expect(built.clears[0].pieces[0].color).toBe('#ef444480');
+        // Both make up the solid: the cylinder holds the lead
+        expect(built.box?.max[2]).toBeCloseTo(10);
+        expect(built.volume).toBeCloseTo(Math.PI * 25 * 10, -1);
+    });
+
+    it('a hole cuts a see-through part too', async () => {
+        const built = await build(
+            'epoxy: box 10, 10, 10 color #ffffff80\ncut: hole box 10, 10, 5 at 0, 0, 5',
+        );
+
+        expect(built.box?.max[2]).toBeCloseTo(5);
+        expect(built.volume).toBeCloseTo(500, 0);
+    });
+
     it('a ghost is drawn but is no part of the solid', async () => {
         const built = await using(
             'case: box 30, 30, 10\nb: component aaaaaaaaaa at 0, 0, 10 ghost',

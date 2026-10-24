@@ -97,6 +97,22 @@ const geometryOf = (mesh: MeshData) => {
     return geometry;
 };
 
+/**
+ * How a colour is drawn: "#rrggbbaa" says how solid it is, seen through to
+ * what is inside it -- an LED's clear epoxy round its leads.
+ */
+const paintOf = (colour: string, solid = 1) => {
+    const alpha = colour.length === 9 ? parseInt(colour.slice(7), 16) / 255 : 1;
+    const opacity = alpha * solid;
+
+    return {
+        color: colour.slice(0, 7),
+        ...(opacity < 1
+            ? { transparent: true, opacity, depthWrite: false }
+            : {}),
+    };
+};
+
 /** Flat faces flat, round ones smooth. */
 const shaded = (mesh: MeshData) => {
     const plain = geometryOf(mesh);
@@ -132,12 +148,28 @@ const draw = (rebuilt = false) => {
             new Mesh(
                 shaded(piece.mesh),
                 new MeshStandardMaterial({
-                    color: piece.color || props.color || MODEL_COLOR,
+                    ...paintOf(piece.color || props.color || MODEL_COLOR),
                     metalness: 0.1,
                     roughness: 0.6,
                 }),
             ),
         );
+    }
+
+    // See-through parts, over what is inside them
+    for (const clear of built.clears ?? []) {
+        for (const piece of clear.pieces) {
+            group.add(
+                new Mesh(
+                    shaded(piece.mesh),
+                    new MeshStandardMaterial({
+                        ...paintOf(piece.color || props.color || MODEL_COLOR),
+                        metalness: 0.1,
+                        roughness: 0.25,
+                    }),
+                ),
+            );
+        }
     }
 
     // Ghosts: what goes in it, seen through, in their own colours
@@ -147,9 +179,11 @@ const draw = (rebuilt = false) => {
                 new Mesh(
                     shaded(piece.mesh),
                     new MeshStandardMaterial({
-                        color: piece.color || props.color || MODEL_COLOR,
+                        ...paintOf(
+                            piece.color || props.color || MODEL_COLOR,
+                            ghost.name === props.selected ? 0.6 : 0.4,
+                        ),
                         transparent: true,
-                        opacity: ghost.name === props.selected ? 0.6 : 0.4,
                         depthWrite: false,
                         metalness: 0.1,
                         roughness: 0.6,

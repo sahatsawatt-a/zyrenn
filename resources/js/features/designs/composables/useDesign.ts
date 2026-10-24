@@ -384,6 +384,8 @@ export function useDesign(
             sphere: `sphere ${s}`,
             text: `text "TEXT" size ${s / 2} depth ${s / 10}`,
             prism: `prism 0, 0; ${s}, 0; 0, ${s} height ${s / 2}`,
+            // A spool, from the side: wide, narrow, wide again
+            revolve: `revolve 0, 0; ${s / 2}, 0; ${s / 4}, ${s / 2}; ${s / 2}, ${s}; 0, ${s}`,
         }[kind];
         const name = freeName(source.value, kind);
         source.value = addPart(

@@ -20,15 +20,17 @@ cut from them; so cut the inside of a case before adding posts inside it.
 
   let NAME = VALUE [from MIN to MAX] [step S]   a size; with a range it gets a slider
   NAME: [hole] SHAPE ... [at X, Y, Z] [turn X, Y, Z] [repeat N every D along x|y|z] [mirror x|y|z]
-        [color #rrggbb] [ghost]
+        [color #rrggbb, or #rrggbbaa to see through it] [ghost]
 
 Shapes: box W, D, H [round R] (upright edges rounded) · cylinder DIAMETER, H [hole d] [sides N] ·
-cone D1, D2, H · sphere D · prism x, y; x, y; x, y height H · text "WORDS" size S depth T (Latin
-letters). "at" is where the middle of the part's base goes; "turn" is degrees about x, y, z; "repeat"
+cone D1, D2, H · sphere D · prism x, y; x, y; x, y height H · revolve OUT, UP; OUT, UP; ... [sides N]
+(an outline seen from the side, each point how far from the middle and how high, spun round into a
+turned shape: a knob, a vase, a resistor's body) · text "WORDS" size S depth T (Latin letters). "at" is where the middle of the part's base goes; "turn" is degrees about x, y, z; "repeat"
 makes N copies centred on the part, D apart (up to three, one per side); "mirror x" adds a copy
 mirrored across x = 0. Numbers can be formulas of sizes: w - 2 * wall, min(a, b), sqrt(2), pi.
 "// ..." is a comment; "color: #2563eb" colours the whole design, "color #2563eb" after a part that part.
-"component REF" is another design used whole, by its ref_id (list-designs), as it is saved, in its
+"component REF" is another design used whole, by its ref_id (list-designs) -- or one of the system's,
+"component system:aa_cell" (aa_holder_2, aa_holder_4, arduino_uno, dc_motor_130) -- as it is saved, in its
 own colours: placed and turned like any part, not sized. "ghost" leaves a part out of what is printed
 and draws it see-through -- a board inside its case, to see that it fits:
 board: component 7n08wwyz3o at 0, 0, wall ghost

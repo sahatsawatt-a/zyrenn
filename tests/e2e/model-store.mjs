@@ -1,6 +1,7 @@
-// The admins' 3D store: the system's own designs, each turned in 3D. A
+// The admins' parts store: the system's own designs, each turned in 3D. A
 // battery pack is made of two of them -- a holder and its AA cells -- so it
-// says it uses them, and the cell says the packs use it.
+// says it uses them, and the cell says the packs use it. And each part and
+// symbol drawn in 2D.
 import { open, runBoard, tinker } from './harness.mjs';
 
 const EMAIL = process.env.E2E_EMAIL ?? 'test@example.com';
@@ -74,6 +75,16 @@ await runBoard(
             () => byTest('model-used-by').innerText(),
         );
         await byTest('model').locator('canvas').waitFor();
+
+        // ------------------------------------------- And each one in 2D
+        await byTest('store-2d').click();
+        await byTest('store-drawings').waitFor();
+        check(
+            'in 2D, a breadboard part is drawn as it looks, a symbol as the board draws it',
+            (await byTest('drawing-bb_led').locator('svg').count()) === 1 &&
+                (await byTest('drawing-resistor').locator('svg path').count()) >
+                    0,
+        );
         quiet(ctx);
     },
     // It opens on a page with no board

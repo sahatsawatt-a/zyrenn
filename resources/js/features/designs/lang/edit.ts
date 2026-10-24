@@ -31,7 +31,7 @@ export function writePart(part: PartLine): string {
     const body =
         part.shape === 'text'
             ? `"${part.text ?? ''}"`
-            : part.shape === 'prism'
+            : part.shape === 'prism' || part.shape === 'revolve'
               ? part.points.map((point) => point.join(', ')).join('; ')
               : part.shape === 'component'
                 ? (part.ref ?? '')

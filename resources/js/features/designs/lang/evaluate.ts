@@ -37,6 +37,8 @@ export type Shape =
       }
     | { kind: 'sphere'; diameter: number }
     | { kind: 'prism'; points: [number, number][]; height: number }
+    /** An outline seen from the side, [out, up], spun round the z axis. */
+    | { kind: 'revolve'; points: [number, number][]; sides: number }
     | { kind: 'text'; text: string; size: number; depth: number }
     /** Another design, used whole. */
     | { kind: 'component'; ref: string };
@@ -278,6 +280,12 @@ function shapeOf(
                 points: line.points.map(([x, y]) => [n(x), n(y)]),
                 height: option('height', 0),
             };
+        case 'revolve':
+            return {
+                kind,
+                points: line.points.map(([x, y]) => [n(x), n(y)]),
+                sides: Math.round(option('sides', ROUND_SIDES)),
+            };
         case 'text':
             return {
                 kind,
@@ -313,6 +321,8 @@ function sizesOf(shape: Shape): [string, number][] {
             return [['diameter', shape.diameter]];
         case 'prism':
             return [['height', shape.height]];
+        case 'revolve':
+            return [];
         case 'text':
             return [
                 ['size', shape.size],

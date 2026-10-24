@@ -710,6 +710,73 @@
                 3,
                 4
             ]
+        },
+        {
+            "title": "a revolve spins an outline seen from the side, and a colour may be see-through",
+            "source": "body: revolve 0, 0; 1.2, 0; 1.2, 1.6; 1.1, 2; 0, 2 sides 32 color #e8d3a8\nepoxy: cylinder 5, 5 color #ef4444a6\nbad: revolve 1, 0; 2\nworse: revolve 1, 0; 2, 0\nwrong: box 1, 1, 1 color #ef44",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "body",
+                    "hole": false,
+                    "shape": "revolve",
+                    "points": [
+                        [
+                            "0",
+                            "0"
+                        ],
+                        [
+                            "1.2",
+                            "0"
+                        ],
+                        [
+                            "1.2",
+                            "1.6"
+                        ],
+                        [
+                            "1.1",
+                            "2"
+                        ],
+                        [
+                            "0",
+                            "2"
+                        ]
+                    ],
+                    "options": {
+                        "sides": "32"
+                    },
+                    "color": "#e8d3a8"
+                },
+                {
+                    "name": "epoxy",
+                    "hole": false,
+                    "shape": "cylinder",
+                    "args": [
+                        "5",
+                        "5"
+                    ],
+                    "options": {},
+                    "color": "#ef4444a6"
+                },
+                {
+                    "name": "bad",
+                    "shape": "revolve"
+                },
+                {
+                    "name": "worse",
+                    "shape": "revolve"
+                },
+                {
+                    "name": "wrong",
+                    "shape": "box",
+                    "color": null
+                }
+            ],
+            "problems": [
+                3,
+                4,
+                5
+            ]
         }
     ]
 }

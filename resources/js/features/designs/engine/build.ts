@@ -43,6 +43,15 @@ export type Built = {
         name: string;
         pieces: { color: string | null; mesh: MeshData }[];
     }[];
+    /**
+     * Parts of a see-through colour (#rrggbbaa), put together and drawn on
+     * their own over the pieces, so what is inside them is seen -- an LED's
+     * leads in its epoxy. They are in the solid, its box and volume too.
+     */
+    clears: {
+        name: string;
+        pieces: { color: string | null; mesh: MeshData }[];
+    }[];
     /** In millimetres, Z up. */
     box: {
         min: [number, number, number];
@@ -53,6 +62,10 @@ export type Built = {
     triangles: number;
     problems: Problem[];
 };
+
+/** Whether a colour is see-through: "#rrggbbaa", less than fully solid. */
+export const seenThrough = (colour: string | null) =>
+    !!colour && colour.length === 9 && !colour.toLowerCase().endsWith('ff');
 
 /** PLA, grams in a cubic centimetre: a print's weight, roughly, if solid. */
 export const PLA_DENSITY = 1.24;
@@ -110,6 +123,8 @@ export async function buildDesign(
     const problems: Problem[] = [];
     const meshes: Record<string, MeshData> = {};
     const ghosts: Built['ghosts'] = [];
+    // The see-through parts, each as later holes leave it
+    const seen: { name: string; shape: Manifold }[] = [];
     const assembly: Assembly = {
         wasm,
         keep,
@@ -122,16 +137,42 @@ export async function buildDesign(
         const whole = await assemble(assembly, parts, mmPerUnit, [], problems, {
             meshes,
             ghosts,
+            seen,
         });
-        const solid = whole && !whole.isEmpty() ? whole : null;
+        const opaque = whole && !whole.isEmpty() ? whole : null;
+        const join = (shapes: (Manifold | null)[]) =>
+            shapes.reduce<Manifold | null>(
+                (sum, shape) =>
+                    !shape
+                        ? sum
+                        : sum
+                          ? keep(wasm.Manifold.union(sum, shape))
+                          : shape,
+                null,
+            );
+        // The see-through parts as one, so where they meet inside each
+        // other -- a dome on a body -- no skin is drawn
+        const through = join(seen.map(({ shape }) => shape));
+        const clears = through
+            ? [
+                  {
+                      name: seen.map(({ name }) => name).join(', '),
+                      pieces: piecesOf(through, assembly.colours),
+                  },
+              ]
+            : [];
+        // The see-through parts are as much a part of it as the rest
+        const all = join([opaque, through]);
+        const solid = all && !all.isEmpty() ? all : null;
         const box = solid?.boundingBox();
 
         return {
             solid: solid ? meshOf(solid) : null,
-            pieces: solid ? piecesOf(solid, assembly.colours) : [],
+            pieces: opaque ? piecesOf(opaque, assembly.colours) : [],
             parts: meshes,
             holes: parts.filter((part) => part.hole).map((part) => part.name),
             ghosts,
+            clears,
             box: box
                 ? {
                       min: [box.min[0], box.min[1], box.min[2]],
@@ -160,7 +201,12 @@ async function assemble(
     mmPerUnit: number,
     within: string[],
     problems: Problem[],
-    drawn?: { meshes: Record<string, MeshData>; ghosts: Built['ghosts'] },
+    drawn?: {
+        meshes: Record<string, MeshData>;
+        ghosts: Built['ghosts'];
+        // The see-through parts, as later holes leave them
+        seen: { name: string; shape: Manifold }[];
+    },
 ): Promise<Manifold | null> {
     const { wasm, keep, colours } = assembly;
     const { Manifold } = wasm;
@@ -230,10 +276,18 @@ async function assemble(
                 name: part.name,
                 pieces: piecesOf(placed, colours),
             });
+        } else if (drawn && !part.hole && seenThrough(part.color)) {
+            // Kept out of the solid that is drawn, so what it holds shows
+            drawn.seen.push({ name: part.name, shape: placed });
         } else if (!part.hole) {
             whole = whole ? keep(Manifold.union(whole, placed)) : placed;
-        } else if (whole) {
-            whole = keep(Manifold.difference(whole, placed));
+        } else if (whole || drawn?.seen.length) {
+            // A hole cuts what is above it, see-through parts too
+            whole = whole ? keep(Manifold.difference(whole, placed)) : null;
+
+            for (const clear of drawn?.seen ?? []) {
+                clear.shape = keep(Manifold.difference(clear.shape, placed));
+            }
         } else {
             problems.push({
                 line: part.line,
@@ -460,6 +514,22 @@ async function shapeOf(
             }
 
             return Manifold.extrude(outline, shape.height);
+        }
+        case 'revolve': {
+            // Seen from the side: how far out, how high; spun round the
+            // middle into a smooth turned shape -- a resistor's body, a knob
+            const outline = keep(
+                CrossSection.ofPolygons(
+                    [shape.points.map(([out, up]) => [Math.max(0, out), up])],
+                    'EvenOdd',
+                ),
+            );
+
+            if (outline.isEmpty()) {
+                throw new Error('its points make no outline to spin');
+            }
+
+            return Manifold.revolve(outline, shape.sides || undefined);
         }
         case 'text': {
             const outlines = await textOutlines(shape.text, shape.size);

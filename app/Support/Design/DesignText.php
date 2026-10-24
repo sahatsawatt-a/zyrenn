@@ -19,9 +19,14 @@ use App\Support\Formula\FormulaError;
  */
 final class DesignText
 {
-    public const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'prism', 'text', 'component'];
+    public const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'prism', 'revolve', 'text', 'component'];
 
     /** How a design is named in another, used whole: its ref_id. */
+    // A colour, #rrggbb -- and two more digits, #rrggbbaa, for how solid it is
+    public const COLOUR = '/^#[0-9a-f]{6}([0-9a-f]{2})?$/i';
+
+    public const COLOUR_IS = 'a colour is written as #rrggbb, or #rrggbbaa to see through it';
+
     // Another design by its ref_id, or one of the system's by its name
     public const DESIGN_REF = '/^([a-z0-9]{10}|system:[a-z0-9_]+)$/';
 
@@ -31,6 +36,7 @@ final class DesignText
         'cone' => ['bottom diameter', 'top diameter', 'height'],
         'sphere' => ['diameter'],
         'prism' => [],
+        'revolve' => [],
         'text' => [],
         'component' => [],
     ];
@@ -41,6 +47,7 @@ final class DesignText
         'cone' => ['sides'],
         'sphere' => [],
         'prism' => ['height'],
+        'revolve' => ['sides'],
         'text' => ['size', 'depth'],
         'component' => [],
     ];
@@ -149,9 +156,9 @@ final class DesignText
                 }
 
                 if ($name === 'color') {
-                    preg_match('/^#[0-9a-f]{6}$/i', $body)
+                    preg_match(self::COLOUR, $body)
                         ? $design['settings']['color'] = strtolower($body)
-                        : $problem('a colour is written as #rrggbb');
+                        : $problem(self::COLOUR_IS);
                 }
 
                 continue;
@@ -208,23 +215,29 @@ final class DesignText
                 preg_match(self::DESIGN_REF, $first)
                     ? $part['ref'] = $first
                     : $problem("{$name}: a component is another design by its ref, \"component 7n08wwyz3o\"");
-            } elseif ($shape === 'prism') {
-                foreach (self::list($first, ';') as $point) {
-                    $xy = self::list($point);
+            } elseif ($shape === 'prism' || $shape === 'revolve') {
+                // A prism's corners, x, y; a revolve's outline from the side,
+                // each point how far out and how high, spun round its middle
+                $point = $shape === 'prism'
+                    ? 'each corner of a prism is "x, y"'
+                    : 'each point of a revolve is "out, up": how far from its middle, how high';
+
+                foreach (self::list($first, ';') as $at) {
+                    $xy = self::list($at);
 
                     if (count($xy) !== 2) {
-                        $problem("{$name}: each corner of a prism is \"x, y\", corners apart by ;");
+                        $problem("{$name}: {$point}, points apart by ;");
                     }
 
                     foreach ($xy as $formula) {
-                        $check($formula, "{$name}'s corner");
+                        $check($formula, "{$name}'s point");
                     }
 
                     $part['points'][] = [$xy[0] ?? '', $xy[1] ?? ''];
                 }
 
                 if (count($part['points']) < 3) {
-                    $problem("{$name}: a prism needs three corners at least");
+                    $problem("{$name}: a {$shape} needs three points at least");
                 }
             } else {
                 $part['args'] = self::list($first);
@@ -277,9 +290,9 @@ final class DesignText
 
                     array_push($part['mirror'], ...$axes);
                 } elseif ($word === 'color') {
-                    preg_match('/^#[0-9a-f]{6}$/i', $value)
+                    preg_match(self::COLOUR, $value)
                         ? $part['color'] = strtolower($value)
-                        : $problem("{$name}: a colour is written as #rrggbb");
+                        : $problem("{$name}: ".self::COLOUR_IS);
                 } elseif ($word === 'ghost') {
                     if ($value !== '') {
                         $problem("{$name}: \"ghost\" takes nothing after it");

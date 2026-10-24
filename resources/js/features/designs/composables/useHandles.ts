@@ -73,6 +73,9 @@ function stretched(
             };
         case 'prism':
             return { options: { height: size(shape.height, sz) } };
+        case 'revolve':
+            // Its outline is its size: changed point by point
+            return {};
         case 'component':
             // Another design is used as it is made: moved and turned only
             return {};

@@ -353,8 +353,11 @@ const moreOpen = ref(false);
                 />
             </div>
 
-            <!-- A prism's corners: x, y each -->
-            <div v-if="part.shape === 'prism'" class="space-y-1.5">
+            <!-- A prism's corners, x, y each; a revolve's outline, out, up -->
+            <div
+                v-if="part.shape === 'prism' || part.shape === 'revolve'"
+                class="space-y-1.5"
+            >
                 <div
                     v-for="(point, at) in part.points"
                     :key="at"

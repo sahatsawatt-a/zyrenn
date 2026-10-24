@@ -4,6 +4,7 @@ import { Box } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FoldSection from '@/components/common/FoldSection.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
+import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Badge } from '@/components/ui/badge';
 import {
     Select,
@@ -14,9 +15,11 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { SYMBOL_GROUPS } from '@/features/boards/circuit/symbols';
 import { MODELLED, modelOf } from '@/features/circuits/models';
 import PartModel from '@/features/circuits/PartModel.vue';
 import { BREADBOARD_PARTS } from '@/features/circuits/parts';
+import { symbolPicture } from '@/features/circuits/symbolPicture';
 import { SYSTEM_DESIGNS, aboutOf, titleOf } from '@/features/designs/system';
 
 // The system's 3D store, for the app's admins: its own designs, kept with
@@ -70,6 +73,17 @@ const groups = (['Components', 'Breadboard parts'] as const).map((name) => ({
     models: models.filter((model) => model.group === name),
 }));
 
+// 3D designs, or 2D drawings: every symbol a circuit draws, a breadboard
+// part as it looks
+const view = ref<'3d' | '2d'>('3d');
+const drawings = SYMBOL_GROUPS.map((group) => ({
+    group: group.name,
+    symbols: group.symbols.map((symbol) => ({
+        symbol,
+        picture: symbolPicture(symbol),
+    })),
+}));
+
 const picked = ref(models[0]?.key ?? '');
 const model = computed(() => byKey.get(picked.value) ?? null);
 const uses = computed(() => (model.value ? usesOf(model.value.source) : []));
@@ -79,16 +93,61 @@ const usedBy = computed(() =>
 </script>
 
 <template>
-    <Head title="3D store" />
+    <Head title="Parts store" />
 
     <div class="mx-auto w-full max-w-5xl space-y-5 p-4 md:p-6">
         <PageHeader
             :icon="Box"
-            title="3D store"
-            description="The system's own 3D designs: the parts a circuit shows in 3D, and the pieces they are made of. Kept with the code. Only admins see this."
+            title="Parts store"
+            description="The system's own parts: their 3D designs and the pieces they are made of, and how each is drawn in 2D. Kept with the code. Only admins see this."
         />
 
-        <div class="grid gap-5 md:grid-cols-[15rem_1fr]">
+        <SegmentTabs
+            v-model="view"
+            label="What the store shows"
+            :options="[
+                { value: '3d', label: '3D designs', test: 'store-3d' },
+                { value: '2d', label: '2D drawings', test: 'store-2d' },
+            ]"
+        />
+
+        <div v-if="view === '2d'" class="space-y-6" data-test="store-drawings">
+            <section
+                v-for="{ group, symbols } in drawings"
+                :key="group"
+                class="space-y-2"
+            >
+                <h2 class="text-muted-foreground text-xs font-medium">
+                    {{ group }} · {{ symbols.length }}
+                </h2>
+                <ul
+                    class="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+                >
+                    <li
+                        v-for="{ symbol, picture } in symbols"
+                        :key="symbol.id"
+                        class="rounded-lg border p-2"
+                        :data-test="`drawing-${symbol.id}`"
+                    >
+                        <!-- Drawn from the app's own symbols, not anything typed -->
+                        <div
+                            class="text-foreground flex aspect-[4/3] items-center justify-center [&>svg]:max-h-full [&>svg]:max-w-full"
+                            :class="{ 'rounded bg-[#f4f2ec]': symbol.real }"
+                            v-html="picture"
+                        />
+                        <p class="mt-1 truncate text-xs font-medium">
+                            {{ symbol.label }}
+                        </p>
+                        <p class="text-muted-foreground truncate text-[11px]">
+                            {{ symbol.id }} · {{ symbol.pins.length }}
+                            {{ symbol.pins.length === 1 ? 'pin' : 'pins' }}
+                        </p>
+                    </li>
+                </ul>
+            </section>
+        </div>
+
+        <div v-else class="grid gap-5 md:grid-cols-[15rem_1fr]">
             <!-- On a phone, a list to choose from, not a column to scroll past -->
             <Select v-model="picked">
                 <SelectTrigger

@@ -62,7 +62,12 @@ describe("each breadboard part's 3D design", () => {
         ['bb_battery_4aa', 'cells', 'holder'],
         ['bb_l298n', 'fins', 'heatsink'],
         ['bb_l298n', 'screws', 'motor_terminal'],
-        ['bb_pir', 'pots', 'pcb'],
+        ['bb_l298n', 'capacitors', 'pcb'],
+        ['bb_pir', 'knobs', 'pcb'],
+        ['bb_pir', 'pins', 'header'],
+        ['bb_pir', 'chip_legs', 'pcb'],
+        ['bb_ldr', 'track', 'disc'],
+        ['bb_ldr', 'fingers_left', 'disc'],
     ])('%s: its %s lie within its %s, across', async (id, row, on) => {
         const built = await buildModel(modelOf(id, '')!);
         const [rowBox, onBox] = [

@@ -479,11 +479,14 @@ const resistor = part({
             40,
             [
                 `<line x1="0" y1="20" x2="80" y2="20" stroke="#9ca3af" stroke-width="3" stroke-linecap="round"/>`,
-                `<rect x="18" y="12" width="44" height="16" rx="7" fill="#e8d3a8" stroke="#c4a67a"/>`,
-                `<rect x="25" y="12" width="4" height="16" fill="${a}"/>`,
-                `<rect x="32" y="12" width="4" height="16" fill="${b}"/>`,
-                `<rect x="39" y="12" width="4" height="16" fill="${c}"/>`,
-                `<rect x="52" y="12" width="4" height="16" fill="${d}"/>`,
+                // Its body as it is made: fatter at each end cap than in the
+                // middle, the bands read from the end they crowd towards
+                `<path d="M24,11 C19,11 17,14 17,20 C17,26 19,29 24,29 C28,29 29,27 32,27 L48,27 C51,27 52,29 56,29 C61,29 63,26 63,20 C63,14 61,11 56,11 C52,11 51,13 48,13 L32,13 C29,13 28,11 24,11 Z" fill="#e8d3a8" stroke="#c4a67a"/>`,
+                `<rect x="23" y="11.4" width="3.5" height="17.2" fill="${a}"/>`,
+                `<rect x="31" y="13" width="3.5" height="14" fill="${b}"/>`,
+                `<rect x="37.5" y="13" width="3.5" height="14" fill="${c}"/>`,
+                `<rect x="53.5" y="11.4" width="3.5" height="17.2" fill="${d}"/>`,
+                `<path d="M22,14 C26,13 30,15.5 34,15.5 L46,15.5" fill="none" stroke="#ffffff" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>`,
             ].join(''),
         );
     },
@@ -527,16 +530,28 @@ const led = part({
     art: (value) => {
         const colour = ledColour(value);
 
+        // Seen from the side, at its true width: a 5.8 mm rim with a flat
+        // by the cathode, a 5 mm body and its dome, of tinted clear epoxy --
+        // and through it the lead frame: the anode's post on the left, the
+        // cathode's anvil holding the chip in its cup, a wire between
         return svg(
             60,
             60,
             [
-                `<line x1="20" y1="40" x2="20" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
+                // The legs, and the frame they hold up inside
+                `<line x1="20" y1="44" x2="20" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
                 `<line x1="40" y1="44" x2="40" y2="60" stroke="#9ca3af" stroke-width="3"/>`,
-                `<path d="M8,34 A22,22 0 1 1 52,34 L52,42 L8,42 Z" fill="${colour}" fill-opacity="0.85" stroke="#00000033" stroke-width="1.5"/>`,
-                // The flat by the cathode
-                `<rect x="48" y="14" width="6" height="28" fill="#f4f3ee" fill-opacity="0.6"/>`,
-                `<ellipse cx="22" cy="20" rx="7" ry="5" fill="#ffffff" fill-opacity="0.45"/>`,
+                `<path d="M18.5,46 L18.5,24 L23,24 L23,28 L21.5,28 L21.5,46 Z" fill="#9ca3af"/>`,
+                `<path d="M38.5,46 L38.5,31 L31,31 L31,27 L42,27 L42,46 Z" fill="#9ca3af"/>`,
+                `<path d="M30,27 L33,22.5 L40,22.5 L43,27 Z" fill="#d4d4d8"/>`,
+                `<rect x="35" y="21" width="3" height="2" fill="${colour}"/>`,
+                `<path d="M22,24 Q28,15 36,21" fill="none" stroke="#fbbf24" stroke-width="0.8"/>`,
+                // The epoxy: the dome on its body, then the rim, its flat on the right
+                `<path d="M10.5,42 L10.5,22 A19.5,19.5 0 0 1 49.5,22 L49.5,42 Z" fill="${colour}" fill-opacity="0.55" stroke="${colour}" stroke-width="1.2"/>`,
+                `<path d="M7,42 L50,42 L50,48 L7,48 Z" fill="${colour}" fill-opacity="0.7" stroke="${colour}" stroke-width="1.2"/>`,
+                `<line x1="50" y1="42" x2="50" y2="48" stroke="#00000055" stroke-width="1.5"/>`,
+                // Light on the dome
+                `<path d="M16,20 A14,14 0 0 1 26,9" fill="none" stroke="#ffffff" stroke-opacity="0.7" stroke-width="3" stroke-linecap="round"/>`,
             ].join(''),
         );
     },
@@ -599,8 +614,21 @@ const button = part({
             60,
             40,
             [
+                // A 6 mm tactile button from above: its black base, the
+                // steel plate folded over it, the round plunger through it
                 `<rect x="4" y="2" width="52" height="36" rx="3" fill="#27272a"/>`,
-                `<circle cx="30" cy="20" r="12" fill="#52525b" stroke="#18181b" stroke-width="2"/>`,
+                `<rect x="9" y="4" width="42" height="32" rx="1.5" fill="#a1a1aa" stroke="#71717a"/>`,
+                ...[
+                    [11, 6],
+                    [49, 6],
+                    [11, 34],
+                    [49, 34],
+                ].map(
+                    ([x, y]) =>
+                        `<circle cx="${x}" cy="${y}" r="1.6" fill="#52525b"/>`,
+                ),
+                `<circle cx="30" cy="20" r="11" fill="#18181b"/>`,
+                `<circle cx="30" cy="20" r="8" fill="#27272a"/>`,
                 ...[
                     [0, 0],
                     [60, 0],
@@ -643,8 +671,11 @@ const slideSwitch = part({
                     (x) =>
                         `<rect x="${x - 1.5}" y="26" width="3" height="14" fill="#a1a1aa"/>`,
                 ),
-                `<rect x="0" y="4" width="40" height="24" rx="3" fill="#1e3a8a" stroke="#172554" stroke-width="1.5"/>`,
-                `<rect x="5" y="11" width="30" height="10" rx="2" fill="#0f172a"/>`,
+                // An SS12D00 from above: its folded steel case, the slot
+                // its black slider runs in
+                `<rect x="0" y="4" width="40" height="24" rx="2" fill="#c0c4c8" stroke="#71717a" stroke-width="1.5"/>`,
+                `<rect x="2.5" y="6.5" width="35" height="19" rx="1" fill="none" stroke="#e4e4e7" stroke-width="1"/>`,
+                `<rect x="5" y="11" width="30" height="10" rx="1.5" fill="#27272a"/>`,
             ].join(''),
         ),
 });
@@ -850,9 +881,17 @@ const potentiometer = part({
             80,
             80,
             [
-                `<rect x="6" y="6" width="68" height="56" rx="6" fill="#2563eb"/>`,
-                `<circle cx="40" cy="34" r="20" fill="#e5e7eb" stroke="#9ca3af" stroke-width="2"/>`,
-                `<rect x="38" y="16" width="4" height="16" fill="#52525b"/>`,
+                // From above: its blue body, the pale shaft under a black
+                // knob, the knob's white line pointing where it is turned
+                `<rect x="6" y="6" width="68" height="56" rx="6" fill="#1d4ed8" stroke="#1e3a8a" stroke-width="1.5"/>`,
+                `<circle cx="40" cy="34" r="24" fill="#e2e8f0"/>`,
+                `<circle cx="40" cy="34" r="20" fill="#18181b"/>`,
+                ...Array.from({ length: 12 }, (_, n) => {
+                    const angle = (n / 12) * 2 * Math.PI;
+
+                    return `<line x1="${(40 + 17 * Math.cos(angle)).toFixed(1)}" y1="${(34 + 17 * Math.sin(angle)).toFixed(1)}" x2="${(40 + 20 * Math.cos(angle)).toFixed(1)}" y2="${(34 + 20 * Math.sin(angle)).toFixed(1)}" stroke="#3f3f46" stroke-width="2"/>`;
+                }),
+                `<rect x="38.5" y="16" width="3" height="14" rx="1" fill="#f8fafc"/>`,
                 ...[20, 40, 60].map(
                     (x) =>
                         `<line x1="${x}" y1="62" x2="${x}" y2="80" stroke="#9ca3af" stroke-width="3"/>`,

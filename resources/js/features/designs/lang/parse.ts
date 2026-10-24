@@ -29,6 +29,7 @@ export const SHAPES = [
     'cone',
     'sphere',
     'prism',
+    'revolve',
     'text',
     'component',
 ] as const;
@@ -36,8 +37,13 @@ export type ShapeName = (typeof SHAPES)[number];
 /** The shapes a part is drawn as, not another design used whole. */
 export type BasicShape = Exclude<ShapeName, 'component'>;
 
-/** How a design is named in another: its ref_id. */
-// Another design by its ref_id, or one of the system's by its name
+// A colour, #rrggbb -- and two more digits, #rrggbbaa, for how solid it is:
+// an LED's clear epoxy, with what is inside it seen through
+export const COLOUR = /^#[0-9a-f]{6}([0-9a-f]{2})?$/i;
+const COLOUR_IS =
+    'a colour is written as #rrggbb, or #rrggbbaa to see through it';
+
+/** How a design is named in another: its ref_id, or a system design's name. */
 export const DESIGN_REF = /^([a-z0-9]{10}|system:[a-z0-9_]+)$/;
 
 /** What each shape takes, in order, before its options. */
@@ -47,6 +53,7 @@ export const SHAPE_ARGS: Record<ShapeName, string[]> = {
     cone: ['bottom diameter', 'top diameter', 'height'],
     sphere: ['diameter'],
     prism: [],
+    revolve: [],
     text: [],
     component: [],
 };
@@ -58,6 +65,7 @@ export const SHAPE_OPTIONS: Record<ShapeName, string[]> = {
     cone: ['sides'],
     sphere: [],
     prism: ['height'],
+    revolve: ['sides'],
     text: ['size', 'depth'],
     component: [],
 };
@@ -112,13 +120,13 @@ export type PartLine = {
     options: Record<string, string>;
     /** A text's words. */
     text: string | null;
-    /** A prism's corners, each [x, y] as written. */
+    /** A prism's corners, or a revolve's outline, each [x, y] as written. */
     points: [string, string][];
     at: [string, string, string] | null;
     turn: [string, string, string] | null;
     repeat: { count: string; every: string; along: Axis }[];
     mirror: Axis[];
-    /** Its own colour, "#rrggbb"; null for the design's. */
+    /** Its own colour, "#rrggbb" -- "#rrggbbaa" to see through it; null for the design's. */
     color: string | null;
     /** A component's design, by ref_id. */
     ref: string | null;
@@ -361,10 +369,10 @@ export function parseDesign(source: string): DesignText {
             }
 
             if (name === 'color') {
-                if (/^#[0-9a-f]{6}$/i.test(body)) {
+                if (COLOUR.test(body)) {
                     design.settings.color = body.toLowerCase();
                 } else {
-                    problem('a colour is written as #rrggbb');
+                    problem(COLOUR_IS);
                 }
             }
 
@@ -462,23 +470,28 @@ export function parseDesign(source: string): DesignText {
                     `${name}: a component is another design by its ref, "component 7n08wwyz3o"`,
                 );
             }
-        } else if (kind === 'prism') {
-            part.points = list(first, ';').map((point) => {
-                const xy = list(point);
+        } else if (kind === 'prism' || kind === 'revolve') {
+            // A prism's corners, x, y; a revolve's outline from the side,
+            // each point how far out and how high, spun round its middle
+            const point =
+                kind === 'prism'
+                    ? 'each corner of a prism is "x, y"'
+                    : 'each point of a revolve is "out, up": how far from its middle, how high';
+
+            part.points = list(first, ';').map((at) => {
+                const xy = list(at);
 
                 if (xy.length !== 2) {
-                    problem(
-                        `${name}: each corner of a prism is "x, y", corners apart by ;`,
-                    );
+                    problem(`${name}: ${point}, points apart by ;`);
                 }
 
-                xy.forEach((formula) => check(formula, `${name}'s corner`));
+                xy.forEach((formula) => check(formula, `${name}'s point`));
 
                 return [xy[0] ?? '', xy[1] ?? ''];
             });
 
             if (part.points.length < 3) {
-                problem(`${name}: a prism needs three corners at least`);
+                problem(`${name}: a ${kind} needs three points at least`);
             }
         } else {
             part.args = list(first);
@@ -538,10 +551,10 @@ export function parseDesign(source: string): DesignText {
 
                 part.mirror.push(...(axes as Axis[]));
             } else if (word === 'color') {
-                if (/^#[0-9a-f]{6}$/i.test(value)) {
+                if (COLOUR.test(value)) {
                     part.color = value.toLowerCase();
                 } else {
-                    problem(`${name}: a colour is written as #rrggbb`);
+                    problem(`${name}: ${COLOUR_IS}`);
                 }
             } else if (word === 'ghost') {
                 if (value !== '') {

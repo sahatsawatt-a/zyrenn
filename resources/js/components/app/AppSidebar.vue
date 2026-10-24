@@ -106,7 +106,7 @@ const adminNavItems = computed<NavItem[]>(() =>
                   href: projectTypesPage(),
                   icon: LayoutTemplate,
               },
-              { title: '3D store', href: modelsPage(), icon: Box },
+              { title: 'Parts store', href: modelsPage(), icon: Box },
               { title: 'Server', href: serverPage(), icon: Server },
           ]
         : [],

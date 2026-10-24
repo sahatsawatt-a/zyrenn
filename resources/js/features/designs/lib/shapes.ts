@@ -1,4 +1,5 @@
 import {
+    Amphora,
     Box,
     Circle,
     Cone,
@@ -22,6 +23,7 @@ export const SHAPE_PALETTE: {
     { kind: 'cone', label: 'Cone', icon: Cone },
     { kind: 'sphere', label: 'Sphere', icon: Circle },
     { kind: 'prism', label: 'Prism', icon: Pentagon },
+    { kind: 'revolve', label: 'Revolve', icon: Amphora },
     { kind: 'text', label: 'Text', icon: Type },
 ];
 
