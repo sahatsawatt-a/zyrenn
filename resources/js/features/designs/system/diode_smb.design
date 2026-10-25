@@ -1,0 +1,6 @@
+// SMD diode, SMB
+// A rectifier diode in its SMB case, 4.3 × 3.6 mm: its body, the pale band at its cathode end (-x), a flat lead under each end onto its tinned pad
+pads: box 2.4, 2.4, 0.03 at 0, 0, 0 repeat 2 every 4.4 along x color #c9ccd1
+body: box 4.3, 3.6, 2.1 round 0.2 at 0, 0, 0.03 color #484647
+band: box 0.6, 3.62, 2.12 at -1.6, 0, 0.03 color #9ca3af
+leads: box 0.6, 2, 0.3 at 0, 0, 0.03 repeat 2 every 4.4 along x color #b4b4b4

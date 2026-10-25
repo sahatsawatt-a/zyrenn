@@ -1,5 +1,7 @@
-// SOT-23 transistor or regulator
-// A tiny three-legged case, 2.9 × 1.3 mm: two legs on one side, one on the other
-body: box 2.9, 1.3, 1 at 0, 0, 0.1 color #27272a
-legs: box 0.4, 0.6, 0.15 at 0, -0.9, 0 repeat 2 every 1.9 along x color #d4d4d8
-leg_3: box 0.4, 0.6, 0.15 at 0, 0.9, 0 color #d4d4d8
+// SOT-23 case, 3 legs
+// A transistor or regulator in a tiny three-legged case, 2.9 × 1.3 mm: one leg down one side (-y), two down the other, on their tinned pads
+pad_1: box 0.8, 0.9, 0.03 at 0, -1.016, 0 color #c9ccd1
+pads: box 0.8, 0.9, 0.03 at 0, 1.016, 0 repeat 2 every 1.9 along x color #c9ccd1
+body: box 2.9, 1.3, 1 round 0.1 at 0, 0, 0.1 color #27272a
+leg_1: box 0.4, 0.6, 0.15 at 0, -0.9, 0.03 color #d4d4d8
+legs: box 0.4, 0.6, 0.15 at 0, 0.9, 0.03 repeat 2 every 1.9 along x color #d4d4d8

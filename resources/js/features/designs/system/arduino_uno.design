@@ -1,102 +1,148 @@
 // Arduino Uno R3
-// The board itself, its sockets and chips where they are. From Arduino's own board file (arduino_Uno_Rev3-02-TH, CC BY-SA 3.0):
-// outline, holes and each part where it is; colours sampled from Arduino's product photo; heights from datasheets.
-// Centred on the board, its top at z = 1.6; the USB socket and the jack overhang the left edge, as they do.
+// The board itself, every part and white label where Arduino's own board file has it (arduino_Uno_Rev3-02-TH, CC BY-SA 3.0).
+// Every part where the file puts it and turned as it has it, its white labels from the file's silkscreen; colours sampled
+// from Arduino's product photo; heights from datasheets. Centred on the board, its top at z = 1.6; the USB socket and the
+// jack overhang the left edge, as they do. Every part on it is one of the system's own.
 
 pcb: prism -34.29, -25.67; -34.214, -26.053; -33.997, -26.377; -33.673, -26.594; -33.29, -26.67; 30.75, -26.67; 31.133, -26.594; 31.457, -26.377; 31.674, -26.053; 31.75, -25.67; 31.75, -24.13; 34.29, -21.59; 34.29, 11.176; 31.75, 13.716; 31.75, 25.146; 30.226, 26.67; -33.29, 26.67; -33.673, 26.594; -33.997, 26.377; -34.214, 26.053; -34.29, 25.67 height 1.6 color #038683
 mounting_hole: hole cylinder 3.2, 4.8 at 31.75, 8.89, -1.6
 mounting_hole_2: hole cylinder 3.2, 4.8 at 31.75, -19.05, -1.6
 mounting_hole_3: hole cylinder 3.2, 4.8 at -19.05, 24.13, -1.6
 mounting_hole_4: hole cylinder 3.2, 4.8 at -20.32, -24.13, -1.6
-atmega328p_socket: box 37.6, 10.2, 3.2 at 12.065, -10.287, 1.6 color #2d2b2b
-atmega328p: box 35.2, 7.4, 3.6 at 12.065, -10.287, 4.8 color #3f4049
-atmega328p_leads: cylinder 0.8, 2.5 at 12.065, -14.097, -2.5 repeat 14 every 2.54 along x color #b4b4b4
-atmega328p_leads_2: cylinder 0.8, 2.5 at 12.065, -6.477, -2.5 repeat 14 every 2.54 along x color #b4b4b4
-icsp_base: box 5.08, 7.62, 2.5 at 30.607, 1.27, 1.6 color #29282a
-icsp_pin: box 0.64, 0.64, 6 at 29.337, 3.81, 4.1 color #8e8f88
-icsp_pin_2: box 0.64, 0.64, 6 at 31.877, 3.81, 4.1 color #848c91
-icsp_pin_3: box 0.64, 0.64, 6 at 29.337, 1.27, 4.1 color #9fa289
-icsp_pin_4: box 0.64, 0.64, 6 at 31.877, 1.27, 4.1 color #8a908e
-icsp_pin_5: box 0.64, 0.64, 6 at 29.337, -1.27, 4.1 color #9fa0a2
-icsp_pin_6: box 0.64, 0.64, 6 at 31.877, -1.27, 4.1 color #85858d
-icsp_leads: cylinder 0.8, 2.5 at 29.337, 1.27, -2.5 repeat 3 every 2.54 along y color #b4b4b4
-icsp_leads_2: cylinder 0.8, 2.5 at 31.877, 1.27, -2.5 repeat 3 every 2.54 along y color #b4b4b4
-header_d0_7: box 20.32, 2.54, 8.5 at 20.32, 24.13, 1.6 color #1a191a
-header_d0_7_sockets: hole box 1, 1, 7 at 20.32, 24.13, 3.6 repeat 8 every 2.54 along x color #111111
-header_d0_7_leads: cylinder 0.8, 2.5 at 20.32, 24.13, -2.5 repeat 8 every 2.54 along x color #b4b4b4
-header_d8_13: box 25.4, 2.54, 8.5 at -4.064, 24.13, 1.6 color #1a1b1c
-header_d8_13_sockets: hole box 1, 1, 7 at -4.064, 24.13, 3.6 repeat 10 every 2.54 along x color #111111
-header_d8_13_leads: cylinder 0.8, 2.5 at -4.064, 24.13, -2.5 repeat 10 every 2.54 along x color #b4b4b4
-header_analog: box 15.24, 2.54, 8.5 at 22.86, -24.13, 1.6 color #191819
-header_analog_sockets: hole box 1, 1, 7 at 22.86, -24.13, 3.6 repeat 6 every 2.54 along x color #111111
-header_analog_leads: cylinder 0.8, 2.5 at 22.86, -24.13, -2.5 repeat 6 every 2.54 along x color #b4b4b4
-c2: box 1.668, 0.95, 0.8 at -22.221, 3.17, 1.6 color #a79a89
-cap_47u_base: box 6.6, 6.6, 1 at -8.763, -17.526, 1.6 color #59585c
-cap_47u: cylinder 6.3, 4.4 at -8.763, -17.526, 2.6 color #eeece9
-cap_47u_2_base: box 6.6, 6.6, 1 at -15.875, -17.526, 1.6 color #5d5b5f
-cap_47u_2: cylinder 6.3, 4.4 at -15.875, -17.526, 2.6 color #eeedeb
-led_on: box 2.1, 1.35, 0.8 at 24.13, 9.906, 1.6 color #e7d19c
-led_rx: box 2.1, 1.35, 0.8 at -6.35, 7.62, 1.6 color #efdeb6
-led_tx: box 2.1, 1.35, 0.8 at -6.35, 9.906, 1.6 color #e7d2a6
-diode: box 4.521, 3.81, 2.2 at -12.7, -23.876, 1.6 color #484647
-dc_jack: box 13.487, 8.992, 11 at -29.35, -18.872, 1.6 color #504f54
-// The jack's 5.5 mm socket, open to the left, its 2.1 mm pin inside
-dc_jack_bore: hole cylinder 6.3, 9.5 at -36.1, -18.872, 8.1 turn 0, 90, 0 color #1a1919
-dc_jack_pin: cylinder 2, 8.5 at -35.6, -18.872, 8.1 turn 0, 90, 0 color #c8c8c8
-dc_jack_leads: cylinder 0.8, 2.5 at -25.603, -23.368, -2.5 repeat 3 every 0.76 along x color #b4b4b4
-dc_jack_leads_2: cylinder 0.8, 2.5 at -25.603, -19.126, -2.5 repeat 2 every 5.99 along x color #b4b4b4
-dc_jack_leads_3: cylinder 0.8, 2.5 at -25.603, -18.364, -2.5 repeat 2 every 5.99 along x color #b4b4b4
-dc_jack_leads_4: cylinder 0.8, 2.5 at -25.603, -17.602, -2.5 repeat 2 every 5.99 along x color #b4b4b4
-usb_b: box 15.75, 11.8, 10.9 at -32.755, 11.43, 1.6 color #c8c2c0
-// The USB-B mouth, its top corners cut, and the plastic tongue inside
-usb_b_mouth: hole prism 3.89, -4.225; 3.89, 4.225; -2.39, 4.225; -3.89, 2.725; -3.89, -2.725; -2.39, -4.225 height 9.1 at -40.65, 11.43, 7.05 turn 0, 90, 0 color #2b2b2b
-usb_b_tongue: box 8, 5.4, 3 at -36.6, 11.43, 5.55 color #f0f0ee
-usb_b_leads: cylinder 0.8, 2.5 at -30.48, 11.43, -2.5 repeat 2 every 12 along y color #b4b4b4
-usb_b_leads_2: cylinder 0.8, 2.5 at -27.77, 11.43, -2.5 repeat 2 every 2.5 along y color #b4b4b4
-usb_b_leads_3: cylinder 0.8, 2.5 at -25.77, 11.43, -2.5 repeat 2 every 2.5 along y color #b4b4b4
-regulator_5v: box 3.556, 6.553, 1.6 at -26.543, -9.271, 1.6 color #454246
-c4: box 1.668, 0.95, 0.8 at -6.346, 17.775, 1.6 color #a6997d
-fuse: box 3.3, 4.785, 1 at -30.225, -0.122, 1.6 color #6a5e53
-c7: box 1.668, 0.95, 0.8 at -6.354, 4.831, 1.6 color #bfa37f
-led_l: box 2.1, 1.35, 0.8 at -6.35, 15.494, 1.6 color #e1d5b8
-mosfet: box 1.88, 2.311, 1 at -26.162, -0.14, 1.6 color #46464c
-c1: box 0.95, 1.668, 0.8 at -15.87, -11.299, 1.6 color #c0ab91
-atmega16u2: box 5, 5, 0.9 at -14.351, 8.001, 1.6 color #62656d
-c5: box 1.668, 0.95, 0.8 at -6.354, 3.18, 1.6 color #b6a282
-icsp_usb_base: box 7.62, 5.08, 2.5 at -16.002, 19.558, 1.6 color #211f22
-icsp_usb_pin: box 0.64, 0.64, 6 at -13.462, 20.828, 4.1 color #b69994
-icsp_usb_pin_2: box 0.64, 0.64, 6 at -13.462, 18.288, 4.1 color #7e8490
-icsp_usb_pin_3: box 0.64, 0.64, 6 at -16.002, 20.828, 4.1 color #bba69c
-icsp_usb_pin_4: box 0.64, 0.64, 6 at -16.002, 18.288, 4.1 color #868a96
-icsp_usb_pin_5: box 0.64, 0.64, 6 at -18.542, 20.828, 4.1 color #ae9b8c
-icsp_usb_pin_6: box 0.64, 0.64, 6 at -18.542, 18.288, 4.1 color #848895
-icsp_usb_leads: cylinder 0.8, 2.5 at -16.002, 18.288, -2.5 repeat 3 every 2.54 along x color #b4b4b4
-icsp_usb_leads_2: cylinder 0.8, 2.5 at -16.002, 20.828, -2.5 repeat 3 every 2.54 along x color #b4b4b4
-z1: box 1.5, 0.7, 0.8 at -21.59, 12.7, 1.6 color #2e2f32
-z2: box 1.5, 0.7, 0.8 at -21.59, 6.985, 1.6 color #333032
-l1: box 2.5, 1.25, 0.9 at -26.62, 18.415, 1.6 color #abacb5
-r2: box 1.676, 0.864, 0.45 at 6.985, -3.937, 1.6 color #53574d
-rn2: box 1.5, 3.1, 0.5 at -6.35, 12.7, 1.6 color #2b2828
-rn1: box 1.5, 3.1, 0.5 at -6.35, -2.794, 1.6 color #48474a
-c6: box 1.668, 0.95, 0.8 at 9.148, -16.261, 1.6 color #56524f
-c8: box 1.668, 0.95, 0.8 at -21.586, 15.235, 1.6 color #8a7c72
-rn4: box 1.5, 3.1, 0.5 at 24.13, 7.112, 1.6 color #2d2f31
-rn3: box 1.5, 3.1, 0.5 at -21.463, 10.16, 1.6 color #3e3c3c
-c3: box 0.95, 1.668, 0.8 at -8.768, -11.307, 1.6 color #b49e8a
-r1: box 1.676, 0.864, 0.45 at -15.24, 2.921, 1.6 color #554f4a
-c9: box 1.668, 0.95, 0.8 at -18.284, 2.916, 1.6 color #b7b5b8
-c11: box 1.668, 0.95, 0.8 at -12.069, 2.926, 1.6 color #b6b2b2
-opamp: box 3.25, 3.25, 1.1 at -15.239, -6.351, 1.6 color #4d4f54
-reset_button_body: box 5.95, 4.4, 2.5 at -28.065, 22.733, 1.6 color #cfd5da
-reset_button: cylinder 2.6, 1 at -28.065, 22.733, 4.1 color #d6d5cf
-resonator: box 3.2, 1.6, 1 at 6.985, -1.778, 1.6 color #48403f
-regulator_3v3: box 1.62, 2.844, 1.1 at -12.319, -11.43, 1.6 color #4f4f56
-header_power: box 20.32, 2.54, 8.5 at 2.54, -24.13, 1.6 color #1a1919
-header_power_sockets: hole box 1, 1, 7 at 2.54, -24.13, 3.6 repeat 8 every 2.54 along x color #111111
-header_power_leads: cylinder 0.8, 2.5 at 2.54, -24.13, -2.5 repeat 8 every 2.54 along x color #b4b4b4
-d2: box 1.727, 3.708, 1.6 at 25.146, 1.27, 1.6 color #45454a
-d3: box 1.727, 3.708, 1.6 at -21.209, 19.558, 1.6 color #5a5a62
-crystal: box 11.05, 4.65, 3.5 round 2.2 at -15.367, -0.508, 1.6 color #d8d4d1
-crystal_leads: cylinder 0.8, 2.5 at -15.367, -0.508, -2.5 repeat 2 every 5.08 along x color #b4b4b4
-label_arduino: text "ARDUINO" size 1.9 depth 0.05 at 4.71, 6.93, 1.6 color #ffffff
-label_uno_r3: text "UNO R3" size 2 depth 0.05 at 4.51, 2.13, 1.6 color #ffffff
+
+// The parts, as the file names them
+zu4: component system:dip_28 at 12.065, -10.287, 1.6 turn 0, 0, 180
+zu4_marking: text "ATMEGA328P-PU" size 1.3 depth 0.03 at 12.065, -10.287, 8.4 turn 0, 0, 180 color #c8c8cc
+icsp: component system:header_3 at 30.607, 1.27, 1.6 turn 0, 0, 270 repeat 2 every 2.54 along x
+iol: component system:socket_header_8 at 20.32, 24.13, 1.6 turn 0, 0, 180
+ioh: component system:socket_header_10 at -4.064, 24.13, 1.6 turn 0, 0, 180
+ad: component system:socket_header_6 at 22.86, -24.13, 1.6
+c2: component system:ceramic_capacitor_0603 at -22.225, 3.175, 1.6 turn 0, 0, 180
+pc1: component system:capacitor_6x5 at -8.763, -17.526, 1.6 turn 0, 0, 90
+pc1_marking: text "47" size 1.4 depth 0.03 at -8.763, -17.526, 7.03 turn 0, 0, 90 color #1f2937
+pc2: component system:capacitor_6x5 at -15.875, -17.526, 1.6 turn 0, 0, 90
+pc2_marking: text "47" size 1.4 depth 0.03 at -15.875, -17.526, 7.03 turn 0, 0, 90 color #1f2937
+on: component system:smd_led_green at 24.13, 9.906, 1.6
+rx: component system:smd_led_yellow at -6.35, 7.62, 1.6 turn 0, 0, 180
+tx: component system:smd_led_yellow at -6.35, 9.906, 1.6 turn 0, 0, 180
+d1: component system:diode_smb at -12.7, -23.876, 1.6 turn 0, 0, 180
+x1: component system:dc_jack at -29.35, -18.872, 1.6
+fd1: cylinder 1, 0.03 sides 20 at -27.94, 23.241, 1.6 color #c9ccd1
+fd2: cylinder 1, 0.03 sides 20 at 19.55, -9.929, 1.6 color #c9ccd1
+fd3: cylinder 1, 0.03 sides 20 at -30.56, -23.26, 1.6 color #c9ccd1
+x2: component system:usb_b at -32.755, 11.43, 1.6
+u1: component system:sot_223 at -26.543, -9.271, 1.6 turn 0, 0, 90
+u1_marking: text "117-5.0" size 0.8 depth 0.03 at -26.543, -9.271, 3.25 turn 0, 0, 90 color #c8c8cc
+c4: component system:ceramic_capacitor_0603 at -6.35, 17.78, 1.6 turn 0, 0, 180
+f1: component system:fuse_1812 at -30.226, -0.127, 1.6 turn 0, 0, 90
+c7: component system:ceramic_capacitor_0603 at -6.35, 4.826, 1.6
+l: component system:smd_led_yellow at -6.35, 15.494, 1.6
+t1: component system:sot_23 at -26.162, -0.127, 1.6 turn 0, 0, 270
+c1: component system:ceramic_capacitor_0603 at -15.875, -11.303, 1.6 turn 0, 0, 270
+u3: component system:qfn_32 at -14.351, 8.001, 1.6 turn 0, 0, 90
+u3_marking: text "MEGA16U2" size 0.6 depth 0.03 at -14.351, 8.001, 2.55 turn 0, 0, 90 color #c8c8cc
+c5: component system:ceramic_capacitor_0603 at -6.35, 3.175, 1.6
+icsp1: component system:header_3 at -16.002, 19.558, 1.6 turn 0, 0, 180 repeat 2 every 2.54 along y
+z1: component system:resistor_0603 at -21.59, 12.7, 1.6 turn 0, 0, 180
+z2: component system:resistor_0603 at -21.59, 6.985, 1.6 turn 0, 0, 180
+l1: component system:ferrite_0805 at -26.67, 18.415, 1.6 turn 0, 0, 180
+reset_en: box 0.7, 1.2, 0.03 at -6.35, 0.635, 1.6 repeat 2 every 1.1 along x color #c9ccd1
+r2: component system:resistor_0603 at 6.985, -3.937, 1.6 turn 0, 0, 180
+rn2: component system:resistor_array_4 at -6.35, 12.7, 1.6 turn 0, 0, 270
+rn1: component system:resistor_array_4 at -6.35, -2.794, 1.6 turn 0, 0, 90
+c6: component system:ceramic_capacitor_0603 at 9.144, -16.256, 1.6 turn 0, 0, 180
+c8: component system:ceramic_capacitor_0603 at -21.59, 15.24, 1.6 turn 0, 0, 180
+rn4: component system:resistor_array_4 at 24.13, 7.112, 1.6 turn 0, 0, 90
+rn3: component system:resistor_array_4 at -21.463, 10.16, 1.6 turn 0, 0, 90
+c3: component system:ceramic_capacitor_0603 at -8.763, -11.303, 1.6 turn 0, 0, 90
+r1: component system:resistor_0603 at -15.24, 2.921, 1.6
+c9: component system:ceramic_capacitor_0603_grey at -18.288, 2.921, 1.6 turn 0, 0, 180
+c11: component system:ceramic_capacitor_0603_grey at -12.065, 2.921, 1.6
+jp2_pads: cylinder 1.6, 0.035 sides 20 at -14.732, 14.478, 1.6 repeat 2 every 2.54 along x repeat 2 every 2.54 along y color #c9ccd1
+jp2_holes: hole cylinder 0.95, 1.8 sides 16 at -14.732, 14.478, -0.1 repeat 2 every 2.54 along x repeat 2 every 2.54 along y color #1a1a1a
+u5: component system:msop_8 at -15.24, -6.35, 1.6 turn 0, 0, 90
+u5_marking: text "MV358" size 0.5 depth 0.03 at -15.24, -6.35, 2.65 turn 0, 0, 90 color #c8c8cc
+reset: component system:button_smd at -27.94, 22.733, 1.6
+y2: component system:resonator_smd at 6.985, -1.778, 1.6
+u2: component system:sot_23_5 at -12.319, -11.43, 1.6 turn 0, 0, 270
+power: component system:socket_header_8 at 2.54, -24.13, 1.6
+d2: component system:diode_minimelf at 25.146, 1.27, 1.6 turn 0, 0, 270
+d3: component system:diode_minimelf at -21.209, 19.558, 1.6 turn 0, 0, 90
+y1: component system:crystal_hc49 at -15.367, -0.508, 1.6 turn 0, 0, 180
+y1_marking: text "16.000" size 1.2 depth 0.03 at -15.367, -0.508, 5.1 turn 0, 0, 180 color #6b6b70
+
+// Underneath: the tinned pad round every leg through the board
+pads_under_1: cylinder 1.422, 0.035 sides 16 at 2.54, -24.13, -0.035 repeat 8 every 2.54 along x color #c9ccd1
+pads_under_2: cylinder 1.422, 0.035 sides 16 at 22.86, -24.13, -0.035 repeat 6 every 2.54 along x color #c9ccd1
+pads_under_3: cylinder 2.21, 0.035 sides 16 at -25.603, -23.37, -0.035 repeat 2 every 1.524 along x color #c9ccd1
+pads_under_4: cylinder 4, 0.035 sides 16 at -25.603, -23.37, -0.035 color #c9ccd1
+pads_under_5: cylinder 2.21, 0.035 sides 16 at -25.603, -19.13, -0.035 repeat 2 every 5.994 along x color #c9ccd1
+pads_under_6: cylinder 4, 0.035 sides 16 at -25.603, -18.36, -0.035 repeat 2 every 5.994 along x color #c9ccd1
+pads_under_7: cylinder 2.21, 0.035 sides 16 at -25.603, -17.6, -0.035 repeat 2 every 5.994 along x color #c9ccd1
+pads_under_8: cylinder 1.422, 0.035 sides 16 at 12.065, -14.1, -0.035 repeat 14 every 2.54 along x color #c9ccd1
+pads_under_9: cylinder 1.422, 0.035 sides 16 at 12.065, -6.48, -0.035 repeat 14 every 2.54 along x color #c9ccd1
+pads_under_10: cylinder 1.55, 0.035 sides 16 at 30.607, -1.27, -0.035 repeat 2 every 2.54 along x color #c9ccd1
+pads_under_11: cylinder 1.676, 0.035 sides 16 at -15.367, -0.51, -0.035 repeat 2 every 5.08 along x color #c9ccd1
+pads_under_12: cylinder 1.55, 0.035 sides 16 at 30.607, 1.27, -0.035 repeat 2 every 2.54 along x color #c9ccd1
+pads_under_13: cylinder 1.55, 0.035 sides 16 at 30.607, 3.81, -0.035 repeat 2 every 2.54 along x color #c9ccd1
+pads_under_14: cylinder 3.74, 0.035 sides 16 at -30.48, 5.43, -0.035 color #c9ccd1
+pads_under_15: cylinder 1.676, 0.035 sides 16 at -26.77, 10.18, -0.035 repeat 2 every 2 along x color #c9ccd1
+pads_under_16: cylinder 1.676, 0.035 sides 16 at -26.77, 12.68, -0.035 repeat 2 every 2 along x color #c9ccd1
+pads_under_17: cylinder 1.676, 0.035 sides 16 at -14.732, 13.21, -0.035 repeat 2 every 2.54 along x color #c9ccd1
+pads_under_18: cylinder 1.676, 0.035 sides 16 at -14.732, 15.75, -0.035 repeat 2 every 2.54 along x color #c9ccd1
+pads_under_19: cylinder 3.74, 0.035 sides 16 at -30.48, 17.43, -0.035 color #c9ccd1
+pads_under_20: cylinder 1.55, 0.035 sides 16 at -16.002, 18.29, -0.035 repeat 3 every 2.54 along x color #c9ccd1
+pads_under_21: cylinder 1.55, 0.035 sides 16 at -16.002, 20.83, -0.035 repeat 3 every 2.54 along x color #c9ccd1
+pads_under_22: cylinder 1.422, 0.035 sides 16 at -4.064, 24.13, -0.035 repeat 10 every 2.54 along x color #c9ccd1
+pads_under_23: cylinder 1.422, 0.035 sides 16 at 20.32, 24.13, -0.035 repeat 8 every 2.54 along x color #c9ccd1
+
+// Its white labels, as the file's silkscreen has them
+label_1: text "5V" size 1.494 depth 0.04 at 3.563, -21.814, 1.6 color #f8fafc
+label_2: text "A0" size 1.067 depth 0.04 at 16.339, -21.956, 1.6 color #f8fafc
+label_3: text "ANALOG IN" size 1.76 depth 0.04 at 21.009, -19.94, 1.6 color #f8fafc
+label_4: text "DIGITAL" size 1.76 depth 0.04 at 8.559, 18.378, 1.6 color #f8fafc
+label_5: text "ARDUINO" size 2.934 depth 0.04 at 12.511, 12.486, 1.6 color #f8fafc
+label_6: text "AREF" size 1.494 depth 0.04 at -10.736, 20.7, 1.6 turn 0, 0, 270 color #f8fafc
+label_7: text "1" size 1.334 depth 0.04 at 27.356, 3.754, 1.6 color #f8fafc
+label_8: text "GND" size 1.494 depth 0.04 at -8.079, 21.123, 1.6 turn 0, 0, 270 color #f8fafc
+label_9: text "TX" size 1.494 depth 0.04 at 26.89, 17.672, 1.6 turn 0, 0, 90 color #f8fafc
+label_10: text "RX" size 1.494 depth 0.04 at 29.434, 17.66, 1.6 turn 0, 0, 90 color #f8fafc
+label_11: text "TX" size 1.494 depth 0.04 at -9.532, 10.384, 1.6 turn 0, 0, 180 color #f8fafc
+label_12: text "RX" size 1.494 depth 0.04 at -9.278, 7.971, 1.6 turn 0, 0, 180 color #f8fafc
+label_13: text "UNO" size 3.334 depth 0.04 at 9.35, 8.82, 1.6 color #f8fafc
+label_14: text "RESET" size 1.494 depth 0.04 at -1.554, -19.985, 1.6 turn 0, 0, 90 color #f8fafc
+label_15: text "3V3" size 1.494 depth 0.04 at 1.24, -21.008, 1.6 turn 0, 0, 90 color #f8fafc
+label_16: text "RX" size 1.334 depth 0.04 at -3.899, 7.465, 1.6 color #f8fafc
+label_17: text "TX" size 1.334 depth 0.04 at -4.153, 9.878, 1.6 color #f8fafc
+label_18: text "L" size 1.334 depth 0.04 at -4.299, 15.466, 1.6 color #f8fafc
+label_19: text "A1" size 1.067 depth 0.04 at 18.879, -21.956, 1.6 color #f8fafc
+label_20: text "A2" size 1.067 depth 0.04 at 21.419, -21.956, 1.6 color #f8fafc
+label_21: text "A3" size 1.067 depth 0.04 at 23.959, -21.956, 1.6 color #f8fafc
+label_22: text "A4" size 1.067 depth 0.04 at 26.499, -21.956, 1.6 color #f8fafc
+label_23: text "A5" size 1.067 depth 0.04 at 29.039, -21.956, 1.6 color #f8fafc
+label_24: text "VIN" size 1.494 depth 0.04 at 11.377, -21.814, 1.6 color #f8fafc
+label_25: text "GND" size 1.494 depth 0.04 at 7.068, -21.828, 1.6 color #f8fafc
+label_26: text "13" size 1.494 depth 0.04 at -5.558, 21.456, 1.6 turn 0, 0, 270 color #f8fafc
+label_27: text "12" size 1.494 depth 0.04 at -3.018, 21.456, 1.6 turn 0, 0, 270 color #f8fafc
+label_28: text "11" size 1.494 depth 0.04 at -0.478, 21.456, 1.6 turn 0, 0, 270 color #f8fafc
+label_29: text "10" size 1.494 depth 0.04 at 2.062, 21.456, 1.6 turn 0, 0, 270 color #f8fafc
+label_30: text "9" size 1.494 depth 0.04 at 4.602, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_31: text "8" size 1.494 depth 0.04 at 7.142, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_32: text "7" size 1.494 depth 0.04 at 11.206, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_33: text "6" size 1.494 depth 0.04 at 13.746, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_34: text "5" size 1.494 depth 0.04 at 16.286, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_35: text "4" size 1.494 depth 0.04 at 18.826, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_36: text "3" size 1.494 depth 0.04 at 21.366, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_37: text "2" size 1.494 depth 0.04 at 23.906, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_38: text "1" size 1.494 depth 0.04 at 26.446, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_39: text "0" size 1.494 depth 0.04 at 28.986, 21.904, 1.6 turn 0, 0, 270 color #f8fafc
+label_40: text "(PWM~)" size 1.173 depth 0.04 at 8.716, 16.805, 1.6 color #f8fafc
+label_41: text "~" size 1.173 depth 0.04 at -0.041, 19.021, 1.6 turn 0, 0, 90 color #f8fafc
+label_42: text "~" size 1.173 depth 0.04 at 2.499, 19.021, 1.6 turn 0, 0, 90 color #f8fafc
+label_43: text "~" size 1.173 depth 0.04 at 16.596, 20.291, 1.6 turn 0, 0, 90 color #f8fafc
+label_44: text "~" size 1.173 depth 0.04 at 21.676, 20.291, 1.6 turn 0, 0, 90 color #f8fafc
+label_45: text "~" size 1.173 depth 0.04 at 14.183, 20.291, 1.6 turn 0, 0, 90 color #f8fafc
+label_46: text "~" size 1.173 depth 0.04 at 4.912, 20.291, 1.6 turn 0, 0, 90 color #f8fafc
+label_47: text "www.arduino.cc" size 2.294 depth 0.04 at 7.855, 6.16, 1.6 color #f8fafc
+label_48: text "ON" size 1.334 depth 0.04 at 21.247, 9.624, 1.6 color #f8fafc
+label_49: text "IOREF" size 1.494 depth 0.04 at -3.713, -19.985, 1.6 turn 0, 0, 90 color #f8fafc

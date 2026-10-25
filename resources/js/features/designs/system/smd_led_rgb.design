@@ -1,0 +1,12 @@
+// SMD LED, 5050 RGB
+// A surface-mount RGB LED, 5 × 5 mm, unlit: a red, a green and a blue chip on the metal floor of the round well in its white body, under clear resin a little below its top; three legs down each side (±x) on their tinned pads, the cut corner by its first leg
+pads: box 1.4, 1, 0.03 at 2.45, 0, 0 repeat 3 every 1.6 along y mirror x color #c9ccd1
+body: box 5, 5, 1.6 at 0, 0, 0.03 color #f8fafc
+well: hole cylinder 4.2, 1 sides 48 at 0, 0, 0.83 color #d4d4d8
+corner: hole box 0.8, 0.8, 0.5 turn 0, 0, 45 at -2.5, -2.5, 1.33 color #d4d4d8
+floor: box 3, 3.4, 0.04 at 0, 0, 0.83 color #c9ccd1
+red: box 0.5, 0.5, 0.15 at -0.75, 0.45, 0.87 color #dc2626
+green: box 0.5, 0.5, 0.15 at 0, -0.6, 0.87 color #16a34a
+blue: box 0.5, 0.5, 0.15 at 0.75, 0.45, 0.87 color #2563eb
+resin: cylinder 4.2, 0.65 sides 48 at 0, 0, 0.83 color #fef9c34d
+legs: box 0.4, 0.9, 0.5 at 2.6, 0, 0.03 repeat 3 every 1.6 along y mirror x color #d4d4d8

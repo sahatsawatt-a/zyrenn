@@ -1,0 +1,5 @@
+// SMD ferrite bead, 0805
+// A ferrite bead that keeps noise off a supply, 2 × 1.25 mm: its grey body, a metal end at each side on its tinned pad
+pads: box 1.2, 1, 0.03 at 0, 0, 0 repeat 2 every 2.2 along x color #c9ccd1
+body: box 2, 1.25, 0.9 at 0, 0, 0.03 color #abacb5
+ends: box 0.4, 1.27, 0.92 at 0, 0, 0.03 repeat 2 every 1.6 along x color #d4d4d8

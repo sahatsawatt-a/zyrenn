@@ -1,0 +1,10 @@
+// Electrolytic capacitor, 6.3 × 5.4 mm SMD
+// An aluminium electrolytic capacitor for the board's surface: its can, 6.3 mm across, on its plastic base with the corners cut at its + end (+x), the dark mark on top by its − end (-x), the vent scored across the top
+pads: box 3, 1.4, 0.03 at 0, 0, 0 repeat 2 every 4.8 along x color #c9ccd1
+base: prism -3.3, -3.3; 2.5, -3.3; 3.3, -2.5; 3.3, 2.5; 2.5, 3.3; -3.3, 3.3 height 1 at 0, 0, 0.03 color #59585c
+can: cylinder 6.3, 4.4 sides 48 at 0, 0, 1.03 color #eeece9
+top: cylinder 5.6, 0.05 sides 48 at 0, 0, 5.43 color #d4d4d8
+mark: box 1.2, 3.4, 0.06 at -2.1, 0, 5.43 color #1f2937
+vent: hole box 3.2, 0.25, 0.1 at 0.3, 0, 5.4 color #9ca3af
+vent_2: hole box 0.25, 3.2, 0.1 at 0.3, 0, 5.4 color #9ca3af
+legs: box 1, 0.6, 0.3 at 0, 0, 0.03 repeat 2 every 7 along x color #b4b4b4

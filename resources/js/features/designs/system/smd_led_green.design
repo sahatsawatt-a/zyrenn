@@ -1,0 +1,6 @@
+// SMD LED, 0805 green
+// A surface-mount LED, 2 × 1.25 mm, unlit, as the Uno's ON: its clear green lens on a white body, its two metal ends on their tinned pads
+pads: box 1.2, 1.2, 0.03 at 0, 0, 0 repeat 2 every 2.1 along x color #c9ccd1
+ends: box 2, 1.25, 0.45 at 0, 0, 0.03 color #d4d4d8
+body: box 1.2, 1.25, 0.5 at 0, 0, 0.03 color #f8fafc
+lens: box 1, 1, 0.3 at 0, 0, 0.53 color #4ade80a6

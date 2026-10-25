@@ -1,0 +1,9 @@
+// DC barrel jack, 5.5 × 2.1 mm
+// The round power socket a wall adapter plugs into: its black body, the 5.5 mm bore open to -x with its 2.1 mm pin inside, its legs through the board
+body: box 13.487, 8.992, 11 color #504f54
+bore: hole cylinder 6.3, 9.5 sides 32 at -6.75, 0, 6.5 turn 0, 90, 0 color #1a1919
+pin: cylinder 2, 8.5 sides 16 at -6.25, 0, 6.5 turn 0, 90, 0 color #c8c8c8
+legs: cylinder 0.8, 4.1 sides 12 at 3.747, -4.496, -4.1 repeat 3 every 0.76 along x color #b4b4b4
+legs_2: cylinder 0.8, 4.1 sides 12 at 3.747, -0.254, -4.1 repeat 2 every 5.99 along x color #b4b4b4
+legs_3: cylinder 0.8, 4.1 sides 12 at 3.747, 0.508, -4.1 repeat 2 every 5.99 along x color #b4b4b4
+legs_4: cylinder 0.8, 4.1 sides 12 at 3.747, 1.27, -4.1 repeat 2 every 5.99 along x color #b4b4b4

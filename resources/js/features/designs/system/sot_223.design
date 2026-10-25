@@ -1,0 +1,7 @@
+// SOT-223 regulator
+// A voltage regulator in its SOT-223 case, 6.5 × 3.5 mm: three legs down one long side (-y), the wide tab down the other, on their tinned pads
+pads: box 1.2, 2.2, 0.03 at 0, -3.1, 0 repeat 3 every 2.31 along x color #c9ccd1
+tab_pad: box 3.6, 2.2, 0.03 at 0, 3.1, 0 color #c9ccd1
+body: box 6.5, 3.5, 1.6 round 0.15 at 0, 0, 0.05 color #454246
+tab: box 3, 1.1, 0.25 at 0, 2.3, 0.03 color #c1c1b8
+legs: box 0.7, 1.1, 0.25 at 0, -2.3, 0.03 repeat 3 every 2.3 along x color #c1c1b8

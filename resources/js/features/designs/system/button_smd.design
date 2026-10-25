@@ -1,0 +1,6 @@
+// Push button, 6 × 4.4 mm SMD
+// A small push button for the board's surface, a reset button: its body, the round cap pressed from the top, its legs out of each side onto their tinned pads
+pads: box 1.6, 1.4, 0.03 at 0, 0, 0 repeat 2 every 8.4 along x repeat 2 every 4.5 along y color #c9ccd1
+body: box 5.95, 4.4, 2.5 round 0.2 at 0, 0, 0.03 color #cfd5da
+cap: cylinder 2.6, 1 sides 24 at 0, 0, 2.53 color #d6d5cf
+legs: box 1.6, 0.7, 0.3 at 0, 0, 0.03 repeat 2 every 7.6 along x repeat 2 every 4.5 along y color #b4b4b4

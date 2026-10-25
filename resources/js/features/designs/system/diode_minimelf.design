@@ -1,0 +1,6 @@
+// SMD diode, MiniMELF
+// A small glass diode lying on its side, 3.5 mm long and 1.5 across: its body, the dark band at its cathode end (-x), a metal cap on each end soldered to its tinned pad
+pads: box 1.4, 1.8, 0.03 at 0, 0, 0 repeat 2 every 3.4 along x color #c9ccd1
+body: cylinder 1.45, 2.7 sides 24 at -1.35, 0, 0.78 turn 0, 90, 0 color #9a7b6a
+band: cylinder 1.47, 0.4 sides 24 at -1.1, 0, 0.78 turn 0, 90, 0 color #1f1f22
+caps: cylinder 1.5, 0.4 sides 24 at -0.2, 0, 0.78 turn 0, 90, 0 repeat 2 every 3.1 along x color #c8c8c8

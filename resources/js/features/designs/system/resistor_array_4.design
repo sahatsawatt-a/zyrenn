@@ -1,0 +1,5 @@
+// Resistor array, 4 × 0603
+// Four resistors in one dark case, 3.2 × 1.6 mm: four metal ends down each long side, 0.8 mm apart, on their tinned pads
+pads: box 0.5, 0.65, 0.03 at 0, 0.675, 0 repeat 4 every 0.8 along x mirror y color #c9ccd1
+body: box 3.2, 1.6, 0.5 at 0, 0, 0.03 color #2b2828
+ends: box 0.4, 0.35, 0.52 at 0, 0.65, 0.03 repeat 4 every 0.8 along x mirror y color #d4d4d8

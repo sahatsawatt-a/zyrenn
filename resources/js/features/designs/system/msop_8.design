@@ -1,0 +1,6 @@
+// MSOP-8 chip
+// A small chip in its MSOP-8 case, 3 × 3 mm, an op-amp say: four legs down each side, 0.65 mm apart, pin 1 at the -x, -y corner by its dot, on their tinned pads
+pads: box 0.3, 1.2, 0.03 at 0, 2.11, 0 repeat 4 every 0.65 along x mirror y color #c9ccd1
+body: box 3, 3, 0.95 round 0.1 at 0, 0, 0.1 color #4d4f54
+dot: hole cylinder 0.4, 0.2 sides 16 at -1, -1, 0.95 color #2a2b2e
+legs: box 0.3, 0.95, 0.15 at 0, 1.95, 0.03 repeat 4 every 0.65 along x mirror y color #b4b4b4

@@ -1,0 +1,5 @@
+// Resettable fuse, 1812
+// A fuse that opens when too much flows and closes again as it cools, 4.5 × 3.2 mm: its body, a metal end at each side on its tinned pad
+pads: box 1.9, 3.4, 0.03 at 0, 0, 0 repeat 2 every 3.9 along x color #c9ccd1
+body: box 4.5, 3.2, 1 at 0, 0, 0.03 color #6a5e53
+ends: box 0.6, 3.22, 1.02 at 0, 0, 0.03 repeat 2 every 3.9 along x color #d4d4d8

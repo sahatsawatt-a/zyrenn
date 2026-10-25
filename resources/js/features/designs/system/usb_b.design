@@ -1,0 +1,8 @@
+// USB-B socket
+// The square USB socket a printer lead plugs into: its metal shell, the mouth facing -x with its top corners cut, the plastic tongue inside, its legs through the board
+shell: box 15.75, 11.8, 10.9 color #c8c2c0
+mouth: hole prism 3.89, -4.225; 3.89, 4.225; -2.39, 4.225; -3.89, 2.725; -3.89, -2.725; -2.39, -4.225 height 9.1 at -7.895, 0, 5.45 turn 0, 90, 0 color #2b2b2b
+tongue: box 8, 5.4, 3 at -3.845, 0, 3.95 color #f0f0ee
+shell_legs: cylinder 0.8, 4.1 sides 12 at 2.275, 0, -4.1 repeat 2 every 12 along y color #b4b4b4
+legs: cylinder 0.8, 4.1 sides 12 at 4.985, 0, -4.1 repeat 2 every 2.5 along y color #b4b4b4
+legs_2: cylinder 0.8, 4.1 sides 12 at 6.985, 0, -4.1 repeat 2 every 2.5 along y color #b4b4b4

@@ -1,0 +1,9 @@
+// DIP-28 chip in its socket
+// A 28-pin chip, 7.62 mm across its legs, pushed into its black socket on the board: 14 legs down each side, 2.54 mm apart, through the board, the notch and the dot by pin 1 at the -x end (pin 1 on the -y side)
+socket: box 37.6, 10.2, 3.2 round 0.3 color #2d2b2b
+socket_holes: hole box 1.1, 1.1, 1 at 0, -3.81, 2.4 repeat 14 every 2.54 along x mirror y color #1a1919
+chip: box 35.2, 7.4, 3.6 round 0.4 at 0, 0, 3.2 color #3f4049
+notch: hole cylinder 1.6, 0.6 sides 24 at -17.6, 0, 6.3 color #2b2b30
+dot: hole cylinder 1, 0.15 sides 24 at -15.4, -2.2, 6.7 color #33343b
+legs: box 0.5, 0.3, 1.2 at 0, -3.81, 2.6 repeat 14 every 2.54 along x mirror y color #b4b4b4
+leads: cylinder 0.8, 4.1 sides 12 at 0, -3.81, -4.1 repeat 14 every 2.54 along x mirror y color #b4b4b4

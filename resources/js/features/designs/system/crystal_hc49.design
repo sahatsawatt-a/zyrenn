@@ -1,0 +1,4 @@
+// Crystal, HC-49/S
+// A quartz crystal in its low metal can, 11 × 4.65 mm with rounded ends, its two legs 5.08 mm apart through the board
+can: box 11.05, 4.65, 3.5 round 2.2 color #d8d4d1
+legs: cylinder 0.8, 4.1 sides 12 at 0, 0, -4.1 repeat 2 every 5.08 along x color #b4b4b4

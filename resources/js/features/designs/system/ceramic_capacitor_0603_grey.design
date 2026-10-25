@@ -1,0 +1,5 @@
+// SMD capacitor, 0603 grey
+// A tiny ceramic capacitor, 1.6 × 0.8 mm, the grey kind (a few picofarads): its body, a metal end at each side on its tinned pad
+pads: box 0.9, 1.1, 0.03 at 0, 0, 0 repeat 2 every 1.78 along x color #c9ccd1
+body: box 1.6, 0.8, 0.8 at 0, 0, 0.03 color #b7b5b8
+ends: box 0.3, 0.82, 0.82 at 0, 0, 0.03 repeat 2 every 1.3 along x color #d4d4d8

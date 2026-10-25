@@ -1,0 +1,5 @@
+// Socket header, 6 pins
+// A row of 6 sockets, 2.54 mm apart, in a black plastic strip 8.5 mm tall: a pin or jumper wire pushes in from the top, its legs through the board
+strip: box 15.24, 2.54, 8.5 color #1a191a
+sockets: hole box 1, 1, 7 at 0, 0, 2 repeat 6 every 2.54 along x color #111111
+legs: cylinder 0.8, 4.1 sides 12 at 0, 0, -4.1 repeat 6 every 2.54 along x color #b4b4b4
