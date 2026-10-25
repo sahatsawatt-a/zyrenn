@@ -350,6 +350,17 @@ const {
     stage,
 });
 
+/** A click or tap while presenting: back on the screen's left half, on on its right. */
+const pressedOnShow = (event: Konva.KonvaEventObject<MouseEvent>) => {
+    const x = event.target.getStage()?.getPointerPosition()?.x;
+
+    if (x !== undefined && x < width.value / 2) {
+        retreat();
+    } else {
+        advance();
+    }
+};
+
 // A swipe across the slide goes through the show, as a tap does
 const swipe = useSwipe({
     on: () => presenting.value,
@@ -824,12 +835,13 @@ const {
     tool,
     presenting,
     stage,
-    // Presenting, a click on the slide is the next click of the show -- but
-    // the end of a swipe is the swipe's, and a tap is one click, not the
-    // tap and the click a phone's browser makes of it after
+    // Presenting, a click on the screen's right half is the next click of
+    // the show, on its left half back one -- but the end of a swipe is the
+    // swipe's, and a tap is one click, not the tap and the click a phone's
+    // browser makes of it after
     click: (event) =>
         presenting.value
-            ? swipe.moved() || swipe.echo(event.evt) || advance()
+            ? swipe.moved() || swipe.echo(event.evt) || pressedOnShow(event)
             : onClick(event),
 });
 

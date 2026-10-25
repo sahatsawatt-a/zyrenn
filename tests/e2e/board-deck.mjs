@@ -218,6 +218,28 @@ await runBoard(
                     );
                 }),
         );
+        // A click on the screen's right half goes on, on its left half back
+        const press = async (across) => {
+            const shown = await page
+                .locator('[data-test="present-window"]')
+                .boundingBox();
+
+            await page.mouse.click(
+                shown.x + shown.width * across,
+                shown.y + shown.height * 0.4,
+            );
+        };
+        const position = () =>
+            page.locator('[data-test="frame-position"]').innerText();
+
+        await press(0.8);
+        await soon('a click on the right half goes on a slide', async () =>
+            (await position()).startsWith('2 / 4'),
+        );
+        await press(0.2);
+        await soon('…and one on the left half back', async () =>
+            (await position()).startsWith('1 / 4'),
+        );
         await page.keyboard.press('n');
         await soon('N shows the speaker notes under the slide', async () =>
             (
