@@ -38,6 +38,7 @@ import {
     titleOf,
 } from '@/features/designs/system';
 import { edited as editedParts } from '@/features/designs/system/edited';
+import USES from '@/features/designs/system/uses.json';
 import { edit as editRoute, reset as resetRoute } from '@/routes/admin/models';
 import { show as designPage } from '@/routes/designs';
 
@@ -69,8 +70,21 @@ type Model = {
     // As it is now, and as built
     source: string;
     built: string;
-    group: 'Components' | 'Breadboard parts';
+    group: Group;
 };
+
+// Built-in designs, those made of other parts apart from the single parts
+// they are made of; then the breadboard parts drawn in 3D
+const GROUPS = [
+    'Boards and assemblies',
+    'Components',
+    'Breadboard parts',
+] as const;
+type Group = (typeof GROUPS)[number];
+
+/** A built-in design's own, rather than a breadboard part's. */
+const isDesign = (model: { group: Group }) =>
+    model.group !== 'Breadboard parts';
 
 const models = computed<Model[]>(() => {
     // Read again when the changes come in
@@ -78,15 +92,22 @@ const models = computed<Model[]>(() => {
     const now = systemDesigns();
 
     return [
-        ...Object.entries(SYSTEM_DESIGNS).map(([key, design]) => ({
-            key,
-            name: key,
-            title: design.title,
-            about: aboutOf(design.source),
-            source: now[key]?.source ?? design.source,
-            built: design.source,
-            group: 'Components' as const,
-        })),
+        ...Object.entries(SYSTEM_DESIGNS).map(([key, design]) => {
+            const source = now[key]?.source ?? design.source;
+
+            return {
+                key,
+                name: key,
+                title: design.title,
+                about: aboutOf(design.source),
+                source,
+                built: design.source,
+                // A board, or a holder with its springs: placing other parts
+                group: usesOf(source).length
+                    ? ('Boards and assemblies' as const)
+                    : ('Components' as const),
+            };
+        }),
         ...MODELLED.map((id) => {
             const part = BREADBOARD_PARTS.find((each) => each.id === id)!;
             const built = builtModelOf(id, part.value ?? '')!;
@@ -117,12 +138,13 @@ const byKey = computed(
     () => new Map(models.value.map((model) => [model.key, model])),
 );
 
-// The same part in other sizes, kept as one entry with its sizes to choose
-// from: a component by its name less its size (capacitor_5x7, _8x10) and
-// its title as "Name, size"; the breadboard parts as listed here
-const PART_SIZES: Record<
+// The same part in other sizes, colours or kinds, kept as one entry with
+// its options to choose from: a component by its title, "Name, option" --
+// "SMD LED, 0805 red" beside "SMD LED, 5050 RGB"; the breadboard parts as
+// listed here
+const PART_OPTIONS: Record<
     string,
-    [family: string, title: string, size: string]
+    [family: string, title: string, option: string]
 > = {
     bb_half: ['breadboard', 'Breadboard', 'half, 30 columns'],
     bb_full: ['breadboard', 'Breadboard', 'full, 63 columns'],
@@ -133,45 +155,84 @@ const PART_SIZES: Record<
 type Entry = {
     id: string;
     title: string;
-    sizes: { key: string; label: string }[];
+    options: { key: string; label: string }[];
 };
 
 const familyOf = (model: Model) =>
-    model.group === 'Components'
-        ? model.key.replace(/_\d+(x\d+)?$/, '')
-        : (PART_SIZES[model.key]?.[0] ?? model.key);
-const sizeOf = (model: Model) =>
-    model.group === 'Components'
+    isDesign(model)
+        ? model.title.split(', ')[0]
+        : (PART_OPTIONS[model.key]?.[0] ?? model.key);
+const optionOf = (model: Model) =>
+    isDesign(model)
         ? model.title.split(', ').slice(1).join(', ')
-        : (PART_SIZES[model.key]?.[2] ?? '');
+        : (PART_OPTIONS[model.key]?.[2] ?? '');
 
-const groups = (['Components', 'Breadboard parts'] as const).map((name) => {
+/**
+ * What each part is for, and what each of its options does, by its key
+ * (uses.json): an entry says what the first of its options to say it does.
+ */
+const PART_USES: Record<string, { use?: string; option?: string }> = USES;
+const purposeOf = (chosen: Entry) =>
+    chosen.options.map((option) => PART_USES[option.key]?.use).find(Boolean) ??
+    '';
+
+// What the list is narrowed to, by a part's name, what it is or is for
+const finding = ref('');
+
+const groups = GROUPS.map((name) => {
     const entries = new Map<string, Entry>();
 
     for (const model of models.value.filter((each) => each.group === name)) {
         const id = familyOf(model);
-        const entry = entries.get(id) ?? { id, title: '', sizes: [] };
-        entry.sizes.push({ key: model.key, label: sizeOf(model) });
+        const entry = entries.get(id) ?? { id, title: '', options: [] };
+        entry.options.push({ key: model.key, label: optionOf(model) });
         entries.set(id, entry);
     }
 
-    // One size: its whole title; several: the name they share
+    // One option: its whole title; several: the name they share, its
+    // options smallest first (6, 8, 10 pins)
     for (const entry of entries.values()) {
-        const first = byKey.value.get(entry.sizes[0].key)!;
+        entry.options.sort((one, other) =>
+            one.label.localeCompare(other.label, undefined, { numeric: true }),
+        );
+        const first = byKey.value.get(entry.options[0].key)!;
         entry.title =
-            entry.sizes.length === 1
+            entry.options.length === 1
                 ? first.title
-                : first.group === 'Components'
+                : isDesign(first)
                   ? first.title.split(', ')[0]
-                  : PART_SIZES[first.key][1];
+                  : PART_OPTIONS[first.key][1];
     }
 
     return { name, entries: [...entries.values()] };
+}).filter((group) => group.entries.length);
+
+const found = computed(() => {
+    const words = finding.value.trim().toLowerCase();
+
+    if (!words) {
+        return groups;
+    }
+
+    return groups
+        .map((group) => ({
+            ...group,
+            entries: group.entries.filter((each) =>
+                each.options.some((option) => {
+                    const model = byKey.value.get(option.key);
+
+                    return `${each.title} ${model?.title ?? ''} ${model?.about ?? ''} ${purposeOf(each)} ${PART_USES[option.key]?.option ?? ''} ${option.key}`
+                        .toLowerCase()
+                        .includes(words);
+                }),
+            ),
+        }))
+        .filter((group) => group.entries.length);
 });
 const entryOf = (key: string) =>
     groups
         .flatMap((group) => group.entries)
-        .find((entry) => entry.sizes.some((size) => size.key === key));
+        .find((entry) => entry.options.some((option) => option.key === key));
 
 // 3D designs, or 2D drawings: every symbol a circuit draws, a breadboard
 // part as it looks
@@ -192,10 +253,10 @@ const drawings = computed(() => {
 const picked = ref(models.value[0]?.key ?? '');
 const model = computed(() => byKey.value.get(picked.value) ?? null);
 const entry = computed(() => entryOf(picked.value) ?? null);
-// An entry chosen: its first size, unless one of its own is shown already
+// An entry chosen: its first option, unless one of its own is shown already
 const choose = (chosen: Entry) => {
-    if (!chosen.sizes.some((size) => size.key === picked.value)) {
-        picked.value = chosen.sizes[0].key;
+    if (!chosen.options.some((option) => option.key === picked.value)) {
+        picked.value = chosen.options[0].key;
     }
 };
 const chosenEntry = computed({
@@ -242,8 +303,7 @@ const change = () => {
 
     router.post(editRoute(), {
         name: shown.name,
-        title:
-            shown.group === 'Components' ? shown.title : `${shown.title} in 3D`,
+        title: isDesign(shown) ? shown.title : `${shown.title} in 3D`,
         source: shown.built,
     });
 };
@@ -377,9 +437,27 @@ const reloadEdited = () => router.reload({ only: ['edited'] });
                 </SelectContent>
             </Select>
 
-            <nav class="space-y-4 max-md:hidden" aria-label="System designs">
+            <!-- Beside the part, kept in view and scrolled on its own, found by name -->
+            <nav
+                class="space-y-4 self-start max-md:hidden md:sticky md:top-4 md:max-h-[calc(100dvh-2rem)] md:overflow-y-auto md:pr-1"
+                aria-label="System designs"
+            >
+                <input
+                    v-model="finding"
+                    type="search"
+                    class="bg-background focus-visible:ring-ring sticky top-0 z-10 w-full rounded-md border px-2.5 py-1.5 text-sm outline-none focus-visible:ring-2"
+                    placeholder="Find a part"
+                    aria-label="Find a part"
+                    data-test="model-find"
+                />
+                <p
+                    v-if="!found.length"
+                    class="text-muted-foreground px-2 text-xs"
+                >
+                    No part is called that.
+                </p>
                 <section
-                    v-for="group in groups"
+                    v-for="group in found"
                     :key="group.name"
                     class="space-y-1"
                 >
@@ -397,14 +475,14 @@ const reloadEdited = () => router.reload({ only: ['edited'] });
                         :aria-current="
                             each.id === entry?.id ? 'true' : undefined
                         "
-                        :data-test="`model-${each.sizes[0].key}`"
+                        :data-test="`model-${each.options[0].key}`"
                         @click="choose(each)"
                     >
                         <span class="flex-1">{{ each.title }}</span>
                         <span
-                            v-if="each.sizes.length > 1"
+                            v-if="each.options.length > 1"
                             class="text-muted-foreground text-xs font-normal"
-                            >{{ each.sizes.length }} sizes</span
+                            >{{ each.options.length }} options</span
                         >
                     </button>
                 </section>
@@ -415,21 +493,36 @@ const reloadEdited = () => router.reload({ only: ['edited'] });
                     <h2 class="text-lg font-semibold">
                         {{ entry?.title ?? model.title }}
                     </h2>
-                    <!-- The same part in each size it comes in -->
+                    <p
+                        v-if="entry && purposeOf(entry)"
+                        class="text-sm"
+                        data-test="model-use"
+                    >
+                        {{ purposeOf(entry) }}
+                    </p>
+                    <!-- The same part in each size, colour or kind it comes in -->
                     <SegmentTabs
-                        v-if="entry && entry.sizes.length > 1"
+                        v-if="entry && entry.options.length > 1"
                         v-model="picked"
-                        label="Its size"
+                        label="Its options"
                         :options="
-                            entry.sizes.map((size) => ({
-                                value: size.key,
-                                label: size.label,
-                                test: `size-${size.key}`,
+                            entry.options.map((option) => ({
+                                value: option.key,
+                                label: option.label,
+                                test: `option-${option.key}`,
                             }))
                         "
                     />
-                    <p class="text-muted-foreground text-sm">
-                        {{ model.about }}
+                    <p
+                        v-if="
+                            entry &&
+                            entry.options.length > 1 &&
+                            PART_USES[model.key]?.option
+                        "
+                        class="text-sm"
+                        data-test="model-option"
+                    >
+                        {{ PART_USES[model.key].option }}
                     </p>
                 </div>
 
@@ -439,6 +532,10 @@ const reloadEdited = () => router.reload({ only: ['edited'] });
                 >
                     <PartModel :key="model.key" :source="model.source" />
                 </div>
+                <!-- What is drawn -->
+                <p class="text-muted-foreground text-xs">
+                    {{ model.about }}
+                </p>
 
                 <!-- Changed in the builder, for everyone; or taken back -->
                 <div class="flex flex-wrap items-center gap-2">
@@ -468,7 +565,7 @@ const reloadEdited = () => router.reload({ only: ['edited'] });
                         <dt class="text-muted-foreground w-16 text-xs">Name</dt>
                         <dd>
                             <code class="text-xs">{{
-                                model.group === 'Components'
+                                isDesign(model)
                                     ? model.key
                                     : `breadboard part ${model.key}`
                             }}</code>

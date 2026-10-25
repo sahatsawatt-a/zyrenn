@@ -50,6 +50,37 @@ await runBoard(
             await byTest('model').innerText(),
         );
 
+        await page
+            .getByRole('navigation', { name: 'System designs' })
+            .getByRole('button', { name: /^SMD LED/ })
+            .click();
+        await soon(
+            'a part in other colours is one entry, each colour an option, RGB too',
+            async () => {
+                const options = await byTest('model').innerText();
+
+                return ['0805 red', '0805 green', '5050 RGB'].every((option) =>
+                    options.includes(option),
+                );
+            },
+            () => byTest('model').innerText(),
+        );
+        check(
+            'it says what the part is for',
+            (await byTest('model-use').innerText()).includes('resistor'),
+            await byTest('model-use').innerText(),
+        );
+
+        await byTest('option-system:smd_led_rgb').click();
+        await soon(
+            'and what the option picked does',
+            async () =>
+                (await byTest('model-option').innerText()).includes(
+                    'mix any colour',
+                ),
+            () => byTest('model-option').innerText(),
+        );
+
         await byTest('model-bb_battery_2aa').click();
         await soon(
             'a battery pack is its holder and its AA cells put together',
