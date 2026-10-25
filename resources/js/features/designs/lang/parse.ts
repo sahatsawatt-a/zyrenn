@@ -14,7 +14,10 @@
 // system's own, by its name, "component system:aa_cell": built once as it
 // is saved and placed like any part. "ghost" leaves a part out of the solid
 // (and the file it is printed from) and draws it see-through, to see that a
-// case fits round what goes in it.
+// case fits round what goes in it. "wrap" bends a part round the design's
+// upright middle line (x 0, y 0), at its own distance from it: a mark made
+// flat in front of a cylinder lies on its round side.
+//     plus_mark: text "+" size 4 depth 0.1 at 0, -7.2, 40 turn 90, 0, 0 wrap
 //
 // Read by hand, like a plot's formulas: nothing written is ever run as code.
 // App\Support\Design\DesignText reads the same lines for MCP, and both are
@@ -88,6 +91,7 @@ export const KEYWORDS = [
     'along',
     'mirror',
     'ghost',
+    'wrap',
     ...SHAPES,
 ];
 
@@ -132,6 +136,8 @@ export type PartLine = {
     ref: string | null;
     /** Drawn see-through, and left out of the solid. */
     ghost: boolean;
+    /** Bent round the design's upright middle line, at its own distance from it. */
+    wrap: boolean;
 };
 
 export type Problem = { line: number; message: string };
@@ -419,6 +425,7 @@ export function parseDesign(source: string): DesignText {
             color: null,
             ref: null,
             ghost: false,
+            wrap: false,
         };
         const kind = part.shape;
         const words = [
@@ -431,8 +438,12 @@ export function parseDesign(source: string): DesignText {
             'mirror',
             'color',
             'ghost',
+            'wrap',
         ];
-        const pieces = clauses(shaped.slice(shape.length), words, ['ghost']);
+        const pieces = clauses(shaped.slice(shape.length), words, [
+            'ghost',
+            'wrap',
+        ]);
         const triple = (value: string, what: string) => {
             const three = list(value);
 
@@ -562,6 +573,12 @@ export function parseDesign(source: string): DesignText {
                 }
 
                 part.ghost = true;
+            } else if (word === 'wrap') {
+                if (value !== '') {
+                    problem(`${name}: "wrap" takes nothing after it`);
+                }
+
+                part.wrap = true;
             } else {
                 problem(`${name}: "${word}" has nothing to go with`);
             }

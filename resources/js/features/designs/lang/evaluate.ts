@@ -58,6 +58,8 @@ export type Part = {
     color: string | null;
     /** Drawn see-through, and left out of the solid. */
     ghost: boolean;
+    /** Bent round the design's upright middle line. */
+    wrap: boolean;
 };
 
 export type Worked = { sizes: Size[]; parts: Part[]; problems: Problem[] };
@@ -230,6 +232,7 @@ export function evaluateDesign(
                 mirror: line.mirror,
                 color: line.color,
                 ghost: line.ghost,
+                wrap: line.wrap,
             });
         } catch (error) {
             wrong((error as Error).message);

@@ -50,8 +50,9 @@ export function writePart(part: PartLine): string {
         : '';
     const color = part.color ? ` color ${part.color}` : '';
     const ghost = part.ghost ? ' ghost' : '';
+    const wrap = part.wrap ? ' wrap' : '';
 
-    return `${part.name}: ${part.hole ? 'hole ' : ''}${part.shape} ${body}${options}${at}${turn}${repeat}${mirror}${color}${ghost}`;
+    return `${part.name}: ${part.hole ? 'hole ' : ''}${part.shape} ${body}${options}${at}${turn}${repeat}${mirror}${color}${ghost}${wrap}`;
 }
 
 const lineOf = (source: string, name: string) =>

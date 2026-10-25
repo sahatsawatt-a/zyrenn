@@ -20,7 +20,7 @@ cut from them; so cut the inside of a case before adding posts inside it.
 
   let NAME = VALUE [from MIN to MAX] [step S]   a size; with a range it gets a slider
   NAME: [hole] SHAPE ... [at X, Y, Z] [turn X, Y, Z] [repeat N every D along x|y|z] [mirror x|y|z]
-        [color #rrggbb, or #rrggbbaa to see through it] [ghost]
+        [color #rrggbb, or #rrggbbaa to see through it] [ghost] [wrap]
 
 Shapes: box W, D, H [round R] (upright edges rounded) · cylinder DIAMETER, H [hole d] [sides N] ·
 cone D1, D2, H · sphere D · prism x, y; x, y; x, y height H · revolve OUT, UP; OUT, UP; ... [sides N]
@@ -34,6 +34,9 @@ mirrored across x = 0. Numbers can be formulas of sizes: w - 2 * wall, min(a, b)
 own colours: placed and turned like any part, not sized. "ghost" leaves a part out of what is printed
 and draws it see-through -- a board inside its case, to see that it fits:
 board: component 7n08wwyz3o at 0, 0, wall ghost
+"wrap" bends a part round the design's upright middle line (x 0, y 0), at its own distance from it: a
+mark made flat in front of a cylinder lies on its round side instead of standing off it:
+plus_mark: text "+" size 4 depth 0.1 at 0, -7.15, 40 turn 90, 0, 0 wrap
 
 A case with a lid lip, a USB hole and four posts:
 let wall = 2 from 1 to 4

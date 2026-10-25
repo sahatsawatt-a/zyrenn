@@ -253,6 +253,10 @@ async function assemble(
                 : keep(marked(assembly, shape, part.color));
         let placed = keep(keep(own.rotate(part.turn)).translate(part.at));
 
+        if (part.wrap) {
+            placed = wrapped(placed, keep);
+        }
+
         for (const { count, every, along } of part.repeat) {
             const axis = 'xyz'.indexOf(along);
             const copies = Array.from({ length: count }, (_, i) => {
@@ -300,6 +304,38 @@ async function assemble(
     }
 
     return whole;
+}
+
+/**
+ * A part bent round the design's upright middle line (x 0, y 0): each point
+ * keeps how far out from it it is, and how far across the part it is
+ * becomes how far round, at the part's own distance -- so a mark made flat
+ * in front of a cylinder lies on its round side. It is cut finer first, for
+ * its straight edges to bend.
+ */
+function wrapped(shape: Manifold, keep: Keep): Manifold {
+    const { min, max } = shape.boundingBox();
+    const middle = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2];
+    const distance = Math.hypot(middle[0], middle[1]);
+
+    // On the line itself there is no round to lie on
+    if (distance < 1e-6) {
+        return shape;
+    }
+
+    const facing = Math.atan2(middle[1], middle[0]);
+    const [outX, outY] = [middle[0] / distance, middle[1] / distance];
+    const fine = keep(shape.refineToLength(Math.max(distance * 0.03, 0.02)));
+
+    return keep(
+        fine.warp((point) => {
+            const out = point[0] * outX + point[1] * outY;
+            const across = point[1] * outX - point[0] * outY;
+            const round = facing + across / distance;
+            point[0] = out * Math.cos(round);
+            point[1] = out * Math.sin(round);
+        }),
+    );
 }
 
 /** A shape marked as its own, its faces given `color`. */

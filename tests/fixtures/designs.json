@@ -777,6 +777,40 @@
                 4,
                 5
             ]
+        },
+        {
+            "title": "a part may be wrapped round the middle line",
+            "source": "case: cylinder 14.2, 44.5\nmark: text \"+\" size 4 depth 0.1 at 0, -7.15, 40 turn 90, 0, 0 wrap\nbad: box 1, 1, 1 wrap 2",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "case",
+                    "shape": "cylinder",
+                    "wrap": false
+                },
+                {
+                    "name": "mark",
+                    "shape": "text",
+                    "options": {
+                        "size": "4",
+                        "depth": "0.1"
+                    },
+                    "at": [
+                        "0",
+                        "-7.15",
+                        "40"
+                    ],
+                    "wrap": true
+                },
+                {
+                    "name": "bad",
+                    "shape": "box",
+                    "wrap": true
+                }
+            ],
+            "problems": [
+                3
+            ]
         }
     ]
 }

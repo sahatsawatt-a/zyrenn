@@ -58,6 +58,27 @@ describe('buildDesign', () => {
         expect(built.problems[0].message).toContain('there are none');
     });
 
+    it('wraps a flat mark round the middle line, onto a cylinder of its distance', async () => {
+        // A plate 6 wide and 0.2 thick, standing 10 to 10.2 in front of the middle
+        const radii = async (source: string) => {
+            const { positions } = (await build(source)).parts.mark;
+            const out: number[] = [];
+
+            for (let i = 0; i < positions.length; i += 3) {
+                out.push(Math.hypot(positions[i], positions[i + 1]));
+            }
+
+            return { least: Math.min(...out), most: Math.max(...out) };
+        };
+        const flat = await radii('mark: box 6, 0.2, 1 at 0, -10.1, 0');
+        const wrapped = await radii('mark: box 6, 0.2, 1 at 0, -10.1, 0 wrap');
+
+        // Flat, its corners stand off the round; wrapped, every point lies on it
+        expect(flat.most).toBeGreaterThan(10.6);
+        expect(wrapped.least).toBeCloseTo(10, 2);
+        expect(wrapped.most).toBeCloseTo(10.2, 2);
+    });
+
     it('gives triangles to draw', async () => {
         const built = await build('a: box 1, 1, 1');
 

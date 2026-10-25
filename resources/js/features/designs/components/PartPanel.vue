@@ -557,6 +557,26 @@ const moreOpen = ref(false);
                     </span>
                 </label>
 
+                <label class="flex items-start gap-2">
+                    <Switch
+                        :model-value="part.wrap"
+                        aria-label="Wrap round the middle"
+                        data-test="part-wrap"
+                        @update:model-value="
+                            set((line) => (line.wrap = $event))
+                        "
+                    />
+                    <span class="text-sm md:text-xs">
+                        Wrap round the middle
+                        <span
+                            class="text-muted-foreground block text-xs md:text-[11px]"
+                            >Bent round the design's upright middle line, at its
+                            own distance: a mark on a cylinder's round
+                            side.</span
+                        >
+                    </span>
+                </label>
+
                 <div
                     v-if="optionsOf(true).length"
                     class="grid grid-cols-2 gap-2"

@@ -13,7 +13,7 @@ use App\Support\Formula\FormulaError;
  * themselves are worked out only in the page, which builds the shapes.
  *
  * @phpstan-type Size array{line: int, name: string, value: string, from: string|null, to: string|null, step: string|null}
- * @phpstan-type Part array{line: int, name: string, hole: bool, shape: string, args: list<string>, options: array<string, string>, text: string|null, points: list<array{string, string}>, at: list<string>|null, turn: list<string>|null, repeat: list<array{count: string, every: string, along: string}>, mirror: list<string>, color: string|null, ref: string|null, ghost: bool}
+ * @phpstan-type Part array{line: int, name: string, hole: bool, shape: string, args: list<string>, options: array<string, string>, text: string|null, points: list<array{string, string}>, at: list<string>|null, turn: list<string>|null, repeat: list<array{count: string, every: string, along: string}>, mirror: list<string>, color: string|null, ref: string|null, ghost: bool, wrap: bool}
  * @phpstan-type Problem array{line: int, message: string}
  * @phpstan-type Read array{sizes: list<Size>, parts: list<Part>, settings: array{units: string, color: string|null}, problems: list<Problem>}
  */
@@ -56,7 +56,7 @@ final class DesignText
      * Words a size can't be called. A shape's options (round, sides, size,
      * depth, height) can: right after the option's own word, one is its value.
      */
-    public const KEYWORDS = ['let', 'from', 'to', 'step', 'hole', 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'ghost', ...self::SHAPES];
+    public const KEYWORDS = ['let', 'from', 'to', 'step', 'hole', 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'ghost', 'wrap', ...self::SHAPES];
 
     public const SETTINGS = ['units', 'color'];
 
@@ -185,8 +185,8 @@ final class DesignText
                 continue;
             }
 
-            $part = ['line' => $line, 'name' => $name, 'hole' => $hole, 'shape' => $shape, 'args' => [], 'options' => [], 'text' => null, 'points' => [], 'at' => null, 'turn' => null, 'repeat' => [], 'mirror' => [], 'color' => null, 'ref' => null, 'ghost' => false];
-            $pieces = self::clauses(substr($shaped, strlen($shape)), [...self::SHAPE_OPTIONS[$shape], 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'color', 'ghost'], ['ghost']);
+            $part = ['line' => $line, 'name' => $name, 'hole' => $hole, 'shape' => $shape, 'args' => [], 'options' => [], 'text' => null, 'points' => [], 'at' => null, 'turn' => null, 'repeat' => [], 'mirror' => [], 'color' => null, 'ref' => null, 'ghost' => false, 'wrap' => false];
+            $pieces = self::clauses(substr($shaped, strlen($shape)), [...self::SHAPE_OPTIONS[$shape], 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'color', 'ghost', 'wrap'], ['ghost', 'wrap']);
             $triple = function (string $value, string $what) use ($name, $problem, $check): ?array {
                 $three = self::list($value);
 
@@ -299,6 +299,12 @@ final class DesignText
                     }
 
                     $part['ghost'] = true;
+                } elseif ($word === 'wrap') {
+                    if ($value !== '') {
+                        $problem("{$name}: \"wrap\" takes nothing after it");
+                    }
+
+                    $part['wrap'] = true;
                 } else {
                     $problem("{$name}: \"{$word}\" has nothing to go with");
                 }
