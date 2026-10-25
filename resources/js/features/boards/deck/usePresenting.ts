@@ -18,6 +18,11 @@ type Show = {
             padding?: number,
             inset?: { bottom?: number },
         ) => { scale: number; x: number; y: number };
+        /** Keep the camera to a box: no further out than it fills the room, nor off it. */
+        keepTo: (
+            box: { x: number; y: number; width: number; height: number } | null,
+            inset?: { bottom?: number },
+        ) => void;
         focus: (
             box: { x: number; y: number; width: number; height: number } | null,
             options?: {
@@ -117,6 +122,17 @@ export function usePresenting({
             fit(currentFrame.value, true);
         }
     };
+
+    // While it is shown, the slide is as far out as the camera goes: a pinch
+    // or the wheel may look closer, never past its edges
+    watch(
+        () =>
+            presenting.value && currentFrame.value
+                ? { box: boundsOf(currentFrame.value), bottom: below() }
+                : null,
+        (on) => camera.keepTo(on?.box ?? null, { bottom: on?.bottom }),
+        { flush: 'sync' },
+    );
 
     let refitOnResize: 'all' | null = null;
 

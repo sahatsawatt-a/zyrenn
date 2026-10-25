@@ -1,6 +1,6 @@
 import Konva from 'konva';
 import type { Ref } from 'vue';
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -105,6 +105,55 @@ export function useCamera(
                 box.x * next,
             y: (down - height * next) / 2 - box.y * next,
         };
+    };
+
+    // A box the camera is kept to, when one is: never zoomed out past it nor
+    // moved off it -- the slide being presented. Closer in is free.
+    let kept: { box: Box; inset: Inset } | null = null;
+
+    /** Where along one side the camera may be at a zoom: the box centred, or filling the room. */
+    const within = (at: number, start: number, size: number, room: number) =>
+        size <= room + 0.5
+            ? (room - size) / 2 - start
+            : Math.min(-start, Math.max(room - start - size, at));
+
+    const hold = () => {
+        if (!kept || animating.value || !viewport.width.value) {
+            return;
+        }
+
+        const { box, inset } = kept;
+        const next = Math.max(scale.value, cameraFor(box, 0, inset).scale);
+        const down = viewport.height.value - (inset.bottom ?? 0);
+        const x = within(
+            position.value.x,
+            box.x * next,
+            box.width * next,
+            viewport.width.value,
+        );
+        const y = within(
+            position.value.y,
+            box.y * next,
+            box.height * next,
+            down,
+        );
+
+        if (next !== scale.value) {
+            scale.value = next;
+        }
+
+        if (x !== position.value.x || y !== position.value.y) {
+            position.value = { x, y };
+        }
+    };
+
+    // Whatever moved it -- a pinch, the wheel, a hand, the zoom buttons
+    watch([scale, position], hold, { flush: 'sync' });
+
+    /** Keep the camera to a box (null lets it go): no further out than it fills the room, nor off it. */
+    const keepTo = (box: Box | null, inset: Inset = {}) => {
+        kept = box ? { box, inset } : null;
+        hold();
     };
 
     /** Move the camera so `box` fills the viewport, optionally gliding there. */
@@ -270,6 +319,7 @@ export function useCamera(
         visibleBox,
         zoomBy,
         cameraFor,
+        keepTo,
         focus,
         reveal,
         readable,
