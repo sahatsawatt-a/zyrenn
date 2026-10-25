@@ -824,10 +824,13 @@ const {
     tool,
     presenting,
     stage,
-    // Presenting, a click on the slide is the next click of the show -- and
-    // the end of a swipe is the swipe's
+    // Presenting, a click on the slide is the next click of the show -- but
+    // the end of a swipe is the swipe's, and a tap is one click, not the
+    // tap and the click a phone's browser makes of it after
     click: (event) =>
-        presenting.value ? swipe.moved() || advance() : onClick(event),
+        presenting.value
+            ? swipe.moved() || swipe.echo(event.evt) || advance()
+            : onClick(event),
 });
 
 /** A sketch kept on its Uno, as its notes: undone like any change. */

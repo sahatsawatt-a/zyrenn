@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { useSwipe } from './useSwipe';
 
-const at = (x: number, y = 100, pointerId = 1) =>
-    ({ clientX: x, clientY: y, pointerId }) as PointerEvent;
+const at = (x: number, y = 100, pointerId = 1, pointerType = 'touch') =>
+    ({ clientX: x, clientY: y, pointerId, pointerType }) as PointerEvent;
+
+/** The mouse click a phone's browser sends after a tap. */
+const click = (x: number, y = 100) =>
+    ({ type: 'mouseup', clientX: x, clientY: y }) as MouseEvent;
 
 const swiping = (on = true) => {
     const went: string[] = [];
@@ -56,5 +60,22 @@ describe('a swipe through the show', () => {
         off.swipe.down(at(400));
         off.swipe.up(at(200));
         expect(off.went).toEqual([]);
+    });
+
+    it("takes a tap once: not again as the click a phone's browser makes of it", () => {
+        const { swipe } = swiping();
+
+        swipe.down(at(400));
+        swipe.up(at(402));
+
+        expect(swipe.echo(click(401))).toBe(true);
+        // A click somewhere else, or a mouse's with no finger before it, is its own
+        expect(swipe.echo(click(700))).toBe(false);
+
+        const mouse = swiping();
+
+        mouse.swipe.down(at(400, 100, 1, 'mouse'));
+        mouse.swipe.up(at(400, 100, 1, 'mouse'));
+        expect(mouse.swipe.echo(click(400))).toBe(false);
     });
 });
