@@ -5,25 +5,33 @@ import {
     Blend,
     Circle,
     Contrast,
+    Crop as CropIcon,
     Droplet,
     Eye,
+    EyeOff,
     FlipHorizontal2,
     FlipVertical2,
     Grid3x3,
+    Hash,
     LoaderCircle,
+    MoveUpRight,
     RectangleHorizontal,
     Redo2,
     RotateCcw,
     RotateCw,
+    SlidersHorizontal,
     Square,
     Squircle,
     Sun,
+    Tag,
     Thermometer,
     Undo2,
+    X,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import {
     Select,
     SelectContent,
@@ -43,12 +51,17 @@ import type {
     HideStyle,
     Light,
     LightKey,
+    MarkKind,
+    MarkSize,
     PhotoEdit,
     Shape,
     Size,
 } from '@/lib/photo';
 import {
     flip,
+    inkOn,
+    MARK_COLOURS,
+    newMark,
     fractionRatio,
     fullEdit,
     isUnedited,
@@ -66,8 +79,9 @@ import PhotoLooks from './PhotoLooks.vue';
 import PhotoStage from './PhotoStage.vue';
 import Tip from '@/components/common/Tip.vue';
 
-// A picture cropped, turned, flipped and lightened, wherever pictures are --
-// a note, a board, the Drive. Saving keeps a new picture in the Drive beside
+// A picture cropped, turned, flipped, lightened and marked -- its parts
+// numbered, named and pointed at -- wherever pictures are: a note, a board,
+// the Drive. Saving keeps a new picture in the Drive beside
 // the original, which is where the next edit starts from: the crop is never
 // lost. Every change can be undone, and the original held up to compare.
 
@@ -192,6 +206,8 @@ const begin = async () => {
     wasEdited.value = false;
     comparing.value = false;
     ratio.value = 'free';
+    tool.value = 'crop';
+    markChosen.value = null;
     let url = props.src;
     let start = UNEDITED;
     mime.value = props.src.match(/^data:([^;,]+)/)?.[1] ?? null;
@@ -316,6 +332,114 @@ const hideArea = (style: HideStyle) => {
     };
     record();
 };
+
+// ---- one tool at a time ----
+
+type Tool = 'crop' | 'adjust' | 'hide' | 'mark';
+
+/** The tools shown, one at a time; only its own boxes are handled on the picture. */
+const tool = ref<Tool>('crop');
+
+const tools: {
+    id: Tool;
+    label: string;
+    icon: Component;
+    count: () => number;
+}[] = [
+    { id: 'crop', label: 'Crop', icon: CropIcon, count: () => 0 },
+    { id: 'adjust', label: 'Adjust', icon: SlidersHorizontal, count: () => 0 },
+    {
+        id: 'hide',
+        label: 'Hide',
+        icon: EyeOff,
+        count: () => edit.value.hidden.length,
+    },
+    {
+        id: 'mark',
+        label: 'Mark',
+        icon: Tag,
+        count: () => edit.value.marks.length,
+    },
+];
+
+// ---- marking its parts ----
+
+const markKinds: { kind: MarkKind; label: string; icon: Component }[] = [
+    { kind: 'number', label: 'Number', icon: Hash },
+    { kind: 'label', label: 'Label', icon: Tag },
+    { kind: 'arrow', label: 'Arrow', icon: MoveUpRight },
+];
+
+const markSizes: { size: MarkSize; label: string }[] = [
+    { size: 'small', label: 'S' },
+    { size: 'medium', label: 'M' },
+    { size: 'large', label: 'L' },
+];
+
+/** The mark chosen on the picture, or in the list. */
+const markChosen = ref<number | null>(null);
+/** The colour new marks come in: the last one picked. */
+const markColour = ref(MARK_COLOURS[0].value);
+
+const addMark = (kind: MarkKind) => {
+    edit.value = {
+        ...edit.value,
+        marks: [
+            ...edit.value.marks,
+            newMark(
+                edit.value.crop,
+                kind,
+                markColour.value,
+                edit.value.marks.length,
+            ),
+        ],
+    };
+    record();
+};
+
+/** The colour picked, for the mark chosen and those to come. */
+const colourMarks = (colour: string) => {
+    markColour.value = colour;
+
+    if (markChosen.value !== null) {
+        changeMark(markChosen.value, { colour });
+        record();
+    }
+};
+
+const changeMark = (
+    index: number,
+    change: Partial<PhotoEdit['marks'][number]>,
+) => {
+    edit.value = {
+        ...edit.value,
+        marks: edit.value.marks.map((mark, each) =>
+            each === index ? { ...mark, ...change } : mark,
+        ),
+    };
+};
+
+const removeMark = (index: number) => {
+    edit.value = {
+        ...edit.value,
+        marks: edit.value.marks.filter((_, each) => each !== index),
+    };
+    markChosen.value = null;
+    record();
+};
+
+/** What each mark is called in the list: numbers counted in order. */
+const markNames = computed(() => {
+    let number = 0;
+
+    return edit.value.marks.map((mark) =>
+        mark.kind === 'number' ? String(++number) : mark.kind,
+    );
+});
+
+const hasNumbers = computed(() =>
+    edit.value.marks.some((mark) => mark.kind === 'number'),
+);
 
 const sliders: {
     key: LightKey;
@@ -445,7 +569,7 @@ watch(open, (now) => now && begin(), { immediate: true });
 <template>
     <Dialog v-model:open="open">
         <DialogContent
-            class="sm:max-w-5xl"
+            class="max-h-[94dvh] overflow-y-auto sm:max-w-5xl"
             data-test="photo-editor"
             @keydown="onKey"
             @keyup="onKey"
@@ -453,13 +577,15 @@ watch(open, (now) => now && begin(), { immediate: true });
             <DialogHeader>
                 <DialogTitle>Edit photo</DialogTitle>
                 <DialogDescription>
-                    Crop, turn and adjust it. The original stays in your Drive,
-                    so you can come back to it.
+                    Crop, turn, adjust and mark it. The original stays in your
+                    Drive, so you can come back to it.
                 </DialogDescription>
             </DialogHeader>
 
             <div class="flex min-w-0 flex-col gap-4 md:flex-row">
-                <div class="relative h-[min(60vh,560px)] min-w-0 flex-1">
+                <div
+                    class="relative h-[min(42dvh,360px)] min-w-0 shrink-0 md:h-[min(60vh,560px)] md:flex-1 md:shrink"
+                >
                     <div
                         v-if="loading"
                         class="bg-muted flex size-full items-center justify-center rounded-md"
@@ -474,6 +600,8 @@ watch(open, (now) => now && begin(), { immediate: true });
                         :image="image"
                         :size="size"
                         :ratio="held"
+                        v-model:mark="markChosen"
+                        :tool="tool"
                         :comparing="comparing"
                         @settle="record"
                     >
@@ -501,192 +629,417 @@ watch(open, (now) => now && begin(), { immediate: true });
                 </div>
 
                 <div
-                    class="flex flex-col gap-5 md:max-h-[min(60vh,560px)] md:w-64 md:overflow-y-auto md:pr-1"
+                    class="flex min-w-0 flex-col gap-4 md:max-h-[min(60vh,560px)] md:w-64 md:shrink-0 md:overflow-y-auto md:pr-1"
                 >
-                    <section>
-                        <h3 class="mb-2 text-xs font-medium">Crop</h3>
-                        <div class="grid grid-cols-4 gap-1">
-                            <button
-                                v-for="each in ratios"
-                                :key="each.id"
-                                type="button"
-                                class="rounded-md border px-1 py-1 text-xs"
-                                :class="[
-                                    ratio === each.id
-                                        ? 'bg-primary text-primary-foreground border-primary'
-                                        : 'hover:bg-accent',
-                                    each.id === 'original' && 'col-span-2',
-                                ]"
-                                :data-test="`ratio-${each.id}`"
-                                @click="chooseRatio(each.id)"
-                            >
-                                {{ each.label }}
-                            </button>
-                        </div>
-                        <div class="mt-1.5 grid grid-cols-3 gap-1">
-                            <button
-                                v-for="each in shapes"
-                                :key="each.shape"
-                                type="button"
-                                class="flex items-center justify-center gap-1 rounded-md border px-1 py-1 text-xs"
-                                :class="
-                                    edit.shape === each.shape
-                                        ? 'bg-primary text-primary-foreground border-primary'
-                                        : 'hover:bg-accent'
-                                "
-                                :aria-pressed="edit.shape === each.shape"
-                                :data-test="`shape-${each.shape}`"
-                                @click="chooseShape(each.shape)"
-                            >
-                                <component :is="each.icon" class="size-3.5" />
-                                {{ each.label }}
-                            </button>
-                        </div>
-                    </section>
-
-                    <section>
-                        <h3 class="mb-2 text-xs font-medium">Turn & flip</h3>
-                        <div class="grid grid-cols-4 gap-1">
-                            <Tip text="Turn left">
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label="Turn left"
-                                    data-test="turn-left"
-                                    @click="turnBy(false)"
-                                >
-                                    <RotateCcw class="size-4" />
-                                </Button>
-                            </Tip>
-                            <Tip text="Turn right">
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label="Turn right"
-                                    data-test="turn-right"
-                                    @click="turnBy(true)"
-                                >
-                                    <RotateCw class="size-4" />
-                                </Button>
-                            </Tip>
-                            <Tip text="Flip left to right">
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label="Flip left to right"
-                                    data-test="flip-x"
-                                    @click="flipAcross('x')"
-                                >
-                                    <FlipHorizontal2 class="size-4" />
-                                </Button>
-                            </Tip>
-                            <Tip text="Flip upside down">
-                                <Button
-                                    variant="outline"
-                                    size="icon"
-                                    aria-label="Flip upside down"
-                                    data-test="flip-y"
-                                    @click="flipAcross('y')"
-                                >
-                                    <FlipVertical2 class="size-4" />
-                                </Button>
-                            </Tip>
-                        </div>
-                        <label class="mt-3 block">
-                            <span
-                                class="text-muted-foreground mb-1 flex items-center text-xs"
-                            >
-                                Straighten
-                                <span class="ml-auto tabular-nums"
-                                    >{{ edit.angle > 0 ? '+' : ''
-                                    }}{{ edit.angle }}°</span
-                                >
-                            </span>
-                            <RangeField
-                                :model-value="edit.angle"
-                                label="Straighten"
-                                :min="-45"
-                                :max="45"
-                                :step="0.5"
-                                :format="false"
-                                class="w-full"
-                                data-test="straighten"
-                                @update:model-value="setAngle($event)"
-                                @change="record"
-                                @dblclick="
-                                    setAngle(0);
-                                    record();
-                                "
-                            />
-                        </label>
-                    </section>
-
-                    <section>
-                        <h3 class="mb-1 text-xs font-medium">Hide</h3>
-                        <p class="text-muted-foreground mb-2 text-xs">
-                            Cover a face, a number plate or a password. A black
-                            box hides text for certain.
-                        </p>
-                        <div class="grid grid-cols-3 gap-1">
-                            <button
-                                v-for="each in hideStyles"
-                                :key="each.style"
-                                type="button"
-                                class="hover:bg-accent flex flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-xs"
-                                :data-test="`hide-${each.style}`"
-                                @click="hideArea(each.style)"
-                            >
-                                <component :is="each.icon" class="size-4" />
-                                {{ each.label }}
-                            </button>
-                        </div>
-                    </section>
-
-                    <section v-if="image">
-                        <h3 class="mb-2 text-xs font-medium">Looks</h3>
-                        <PhotoLooks
-                            :image="image"
-                            :size="size"
-                            :edit="edit"
-                            @pick="pickLook"
-                        />
-                    </section>
-
-                    <section class="space-y-3">
-                        <h3 class="text-xs font-medium">Light & colour</h3>
-                        <label
-                            v-for="slider in sliders"
-                            :key="slider.key"
-                            class="block"
+                    <div
+                        class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1"
+                        role="tablist"
+                        aria-label="Tools"
+                    >
+                        <button
+                            v-for="each in tools"
+                            :key="each.id"
+                            type="button"
+                            role="tab"
+                            class="relative flex flex-col items-center gap-0.5 rounded-md py-1.5 text-xs"
+                            :class="
+                                tool === each.id
+                                    ? 'bg-background font-medium shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-selected="tool === each.id"
+                            :data-test="`photo-tab-${each.id}`"
+                            @click="tool = each.id"
                         >
+                            <component :is="each.icon" class="size-4" />
+                            {{ each.label }}
                             <span
-                                class="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs"
+                                v-if="each.count()"
+                                class="bg-primary text-primary-foreground absolute top-0.5 right-1 rounded-full px-1 text-[9px] leading-tight"
+                                >{{ each.count() }}</span
                             >
-                                <component :is="slider.icon" class="size-3.5" />
-                                {{ slider.label }}
-                                <span class="ml-auto tabular-nums">
-                                    {{ reading(slider.key) }}
+                        </button>
+                    </div>
+                    <div
+                        v-show="tool === 'crop'"
+                        class="flex flex-col gap-5"
+                        :data-test="`photo-panel-crop`"
+                    >
+                        <section>
+                            <h3 class="mb-2 text-xs font-medium">
+                                Ratio and shape
+                            </h3>
+                            <div class="grid grid-cols-4 gap-1">
+                                <button
+                                    v-for="each in ratios"
+                                    :key="each.id"
+                                    type="button"
+                                    class="rounded-md border px-1 py-1 text-xs"
+                                    :class="[
+                                        ratio === each.id
+                                            ? 'bg-primary text-primary-foreground border-primary'
+                                            : 'hover:bg-accent',
+                                        each.id === 'original' && 'col-span-2',
+                                    ]"
+                                    :data-test="`ratio-${each.id}`"
+                                    @click="chooseRatio(each.id)"
+                                >
+                                    {{ each.label }}
+                                </button>
+                            </div>
+                            <div class="mt-1.5 grid grid-cols-3 gap-1">
+                                <button
+                                    v-for="each in shapes"
+                                    :key="each.shape"
+                                    type="button"
+                                    class="flex items-center justify-center gap-1 rounded-md border px-1 py-1 text-xs"
+                                    :class="
+                                        edit.shape === each.shape
+                                            ? 'bg-primary text-primary-foreground border-primary'
+                                            : 'hover:bg-accent'
+                                    "
+                                    :aria-pressed="edit.shape === each.shape"
+                                    :data-test="`shape-${each.shape}`"
+                                    @click="chooseShape(each.shape)"
+                                >
+                                    <component
+                                        :is="each.icon"
+                                        class="size-3.5"
+                                    />
+                                    {{ each.label }}
+                                </button>
+                            </div>
+                        </section>
+
+                        <section>
+                            <h3 class="mb-2 text-xs font-medium">
+                                Turn & flip
+                            </h3>
+                            <div class="grid grid-cols-4 gap-1">
+                                <Tip text="Turn left">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label="Turn left"
+                                        data-test="turn-left"
+                                        @click="turnBy(false)"
+                                    >
+                                        <RotateCcw class="size-4" />
+                                    </Button>
+                                </Tip>
+                                <Tip text="Turn right">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label="Turn right"
+                                        data-test="turn-right"
+                                        @click="turnBy(true)"
+                                    >
+                                        <RotateCw class="size-4" />
+                                    </Button>
+                                </Tip>
+                                <Tip text="Flip left to right">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label="Flip left to right"
+                                        data-test="flip-x"
+                                        @click="flipAcross('x')"
+                                    >
+                                        <FlipHorizontal2 class="size-4" />
+                                    </Button>
+                                </Tip>
+                                <Tip text="Flip upside down">
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        aria-label="Flip upside down"
+                                        data-test="flip-y"
+                                        @click="flipAcross('y')"
+                                    >
+                                        <FlipVertical2 class="size-4" />
+                                    </Button>
+                                </Tip>
+                            </div>
+                            <label class="mt-3 block">
+                                <span
+                                    class="text-muted-foreground mb-1 flex items-center text-xs"
+                                >
+                                    Straighten
+                                    <span class="ml-auto tabular-nums"
+                                        >{{ edit.angle > 0 ? '+' : ''
+                                        }}{{ edit.angle }}°</span
+                                    >
                                 </span>
-                            </span>
-                            <RangeField
-                                :model-value="edit[slider.key]"
-                                :label="slider.label"
-                                :min="slider.min"
-                                :max="slider.max"
-                                :format="false"
-                                class="w-full"
-                                :data-test="`light-${slider.key}`"
-                                @update:model-value="
-                                    setLight(slider.key, $event)
-                                "
-                                @change="record"
-                                @dblclick="
-                                    setLight(slider.key, UNEDITED[slider.key]);
-                                    record();
-                                "
+                                <RangeField
+                                    :model-value="edit.angle"
+                                    label="Straighten"
+                                    :min="-45"
+                                    :max="45"
+                                    :step="0.5"
+                                    :format="false"
+                                    class="w-full"
+                                    data-test="straighten"
+                                    @update:model-value="setAngle($event)"
+                                    @change="record"
+                                    @dblclick="
+                                        setAngle(0);
+                                        record();
+                                    "
+                                />
+                            </label>
+                        </section>
+                    </div>
+                    <div
+                        v-show="tool === 'adjust'"
+                        class="flex flex-col gap-5"
+                        :data-test="`photo-panel-adjust`"
+                    >
+                        <section v-if="image">
+                            <h3 class="mb-2 text-xs font-medium">Looks</h3>
+                            <PhotoLooks
+                                :image="image"
+                                :size="size"
+                                :edit="edit"
+                                @pick="pickLook"
                             />
-                        </label>
-                    </section>
+                        </section>
+
+                        <section class="space-y-3">
+                            <h3 class="text-xs font-medium">Light & colour</h3>
+                            <label
+                                v-for="slider in sliders"
+                                :key="slider.key"
+                                class="block"
+                            >
+                                <span
+                                    class="text-muted-foreground mb-1 flex items-center gap-1.5 text-xs"
+                                >
+                                    <component
+                                        :is="slider.icon"
+                                        class="size-3.5"
+                                    />
+                                    {{ slider.label }}
+                                    <span class="ml-auto tabular-nums">
+                                        {{ reading(slider.key) }}
+                                    </span>
+                                </span>
+                                <RangeField
+                                    :model-value="edit[slider.key]"
+                                    :label="slider.label"
+                                    :min="slider.min"
+                                    :max="slider.max"
+                                    :format="false"
+                                    class="w-full"
+                                    :data-test="`light-${slider.key}`"
+                                    @update:model-value="
+                                        setLight(slider.key, $event)
+                                    "
+                                    @change="record"
+                                    @dblclick="
+                                        setLight(
+                                            slider.key,
+                                            UNEDITED[slider.key],
+                                        );
+                                        record();
+                                    "
+                                />
+                            </label>
+                        </section>
+                    </div>
+                    <div
+                        v-show="tool === 'hide'"
+                        class="flex flex-col gap-5"
+                        :data-test="`photo-panel-hide`"
+                    >
+                        <section>
+                            <h3 class="mb-1 text-xs font-medium">
+                                Hide part of it
+                            </h3>
+                            <p class="text-muted-foreground mb-2 text-xs">
+                                Cover a face, a number plate or a password. A
+                                black box hides text for certain.
+                            </p>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button
+                                    v-for="each in hideStyles"
+                                    :key="each.style"
+                                    type="button"
+                                    class="hover:bg-accent flex flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-xs"
+                                    :data-test="`hide-${each.style}`"
+                                    @click="hideArea(each.style)"
+                                >
+                                    <component :is="each.icon" class="size-4" />
+                                    {{ each.label }}
+                                </button>
+                            </div>
+                        </section>
+                    </div>
+                    <div
+                        v-show="tool === 'mark'"
+                        class="flex flex-col gap-5"
+                        :data-test="`photo-panel-mark`"
+                    >
+                        <section data-test="photo-marks">
+                            <h3 class="mb-1 text-xs font-medium">Add a mark</h3>
+                            <p class="text-muted-foreground mb-2 text-xs">
+                                Number its parts and name them, or point at one.
+                                Drag a mark, or the dot it points at.
+                            </p>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button
+                                    v-for="each in markKinds"
+                                    :key="each.kind"
+                                    type="button"
+                                    class="hover:bg-accent flex flex-col items-center gap-1 rounded-md border px-1 py-1.5 text-xs"
+                                    :data-test="`mark-add-${each.kind}`"
+                                    @click="addMark(each.kind)"
+                                >
+                                    <component :is="each.icon" class="size-4" />
+                                    {{ each.label }}
+                                </button>
+                            </div>
+                            <div
+                                v-if="edit.marks.length"
+                                class="mt-2 flex items-center gap-1"
+                            >
+                                <Tip
+                                    v-for="colour in MARK_COLOURS"
+                                    :key="colour.value"
+                                    :text="colour.label"
+                                >
+                                    <button
+                                        type="button"
+                                        class="size-5 rounded-full border"
+                                        :class="
+                                            (markChosen !== null
+                                                ? edit.marks[markChosen]?.colour
+                                                : markColour) ===
+                                                colour.value &&
+                                            'ring-primary ring-2 ring-offset-1'
+                                        "
+                                        :style="{
+                                            backgroundColor: colour.value,
+                                        }"
+                                        :aria-label="colour.label"
+                                        :data-test="`mark-colour-${colour.label.toLowerCase()}`"
+                                        @click="colourMarks(colour.value)"
+                                    />
+                                </Tip>
+                                <div class="ml-auto flex rounded-md border">
+                                    <button
+                                        v-for="each in markSizes"
+                                        :key="each.size"
+                                        type="button"
+                                        class="px-1.5 py-0.5 text-xs"
+                                        :class="
+                                            edit.markSize === each.size
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'hover:bg-accent'
+                                        "
+                                        :aria-pressed="
+                                            edit.markSize === each.size
+                                        "
+                                        :aria-label="`${each.label} marks`"
+                                        :data-test="`mark-size-${each.size}`"
+                                        @click="
+                                            edit = {
+                                                ...edit,
+                                                markSize: each.size,
+                                            };
+                                            record();
+                                        "
+                                    >
+                                        {{ each.label }}
+                                    </button>
+                                </div>
+                            </div>
+                            <ul v-if="edit.marks.length" class="mt-2 space-y-1">
+                                <li
+                                    v-for="(mark, index) in edit.marks"
+                                    :key="index"
+                                    class="flex items-center gap-1.5"
+                                >
+                                    <button
+                                        type="button"
+                                        class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                                        :class="
+                                            markChosen === index &&
+                                            'ring-primary ring-2 ring-offset-1'
+                                        "
+                                        :style="{
+                                            backgroundColor: mark.colour,
+                                            color: inkOn(mark.colour),
+                                        }"
+                                        :aria-label="`Choose ${markNames[index]}`"
+                                        @click="markChosen = index"
+                                    >
+                                        <Tag
+                                            v-if="mark.kind === 'label'"
+                                            class="size-3"
+                                        />
+                                        <MoveUpRight
+                                            v-else-if="mark.kind === 'arrow'"
+                                            class="size-3"
+                                        />
+                                        <template v-else>{{
+                                            markNames[index]
+                                        }}</template>
+                                    </button>
+                                    <input
+                                        v-if="mark.kind !== 'arrow'"
+                                        class="min-w-0 flex-1 rounded-md border bg-transparent px-2 py-1 text-xs"
+                                        maxlength="80"
+                                        :placeholder="
+                                            mark.kind === 'number'
+                                                ? 'Its name, for the key'
+                                                : 'Its words'
+                                        "
+                                        :value="mark.text"
+                                        :data-test="`mark-${index}-text`"
+                                        @focus="markChosen = index"
+                                        @input="
+                                            changeMark(index, {
+                                                text: (
+                                                    $event.target as HTMLInputElement
+                                                ).value,
+                                            })
+                                        "
+                                        @change="record"
+                                    />
+                                    <span
+                                        v-else
+                                        class="text-muted-foreground flex-1 text-xs"
+                                        >Arrow</span
+                                    >
+                                    <Tip text="Take it away">
+                                        <button
+                                            type="button"
+                                            class="hover:bg-accent rounded p-1"
+                                            :aria-label="`Take ${markNames[index]} away`"
+                                            @click="removeMark(index)"
+                                        >
+                                            <X class="size-3" />
+                                        </button>
+                                    </Tip>
+                                </li>
+                            </ul>
+                            <label
+                                v-if="hasNumbers"
+                                class="mt-2 flex items-center justify-between gap-2 text-xs"
+                            >
+                                The names under the picture
+                                <Switch
+                                    :model-value="edit.markKey"
+                                    data-test="mark-key"
+                                    @update:model-value="
+                                        edit = { ...edit, markKey: $event };
+                                        record();
+                                    "
+                                />
+                            </label>
+                        </section>
+                    </div>
                 </div>
             </div>
 
@@ -733,10 +1086,10 @@ watch(open, (now) => now && begin(), { immediate: true });
                         <RotateCcw class="size-4" /> Reset to original
                     </Button>
                 </div>
-                <div class="flex gap-2">
+                <div class="flex flex-wrap gap-2 sm:flex-nowrap">
                     <Select v-model="saveSize">
                         <SelectTrigger
-                            class="w-44"
+                            class="w-full sm:w-44"
                             aria-label="Size to save at"
                             data-test="save-size"
                         >
@@ -762,10 +1115,14 @@ watch(open, (now) => now && begin(), { immediate: true });
                             </SelectItem>
                         </SelectContent>
                     </Select>
-                    <Button variant="outline" @click="open = false"
+                    <Button
+                        variant="outline"
+                        class="flex-1 sm:flex-none"
+                        @click="open = false"
                         >Cancel</Button
                     >
                     <Button
+                        class="flex-1 sm:flex-none"
                         :disabled="!image || !changed || saving"
                         data-test="photo-save"
                         @click="save"

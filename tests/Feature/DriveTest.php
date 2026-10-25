@@ -476,6 +476,45 @@ class DriveTest extends TestCase
             ->assertJsonPath('edit', null);
     }
 
+    public function test_a_photos_marks_are_kept_with_its_edit_to_change_again()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('sensor.png'));
+
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            // As the editor sends them: every value a string, a mark pointing at nothing leaving "to" out
+            'edit' => [
+                ...self::photoEdit(),
+                'marks' => [
+                    ['kind' => 'number', 'x' => '0.2', 'y' => '0.1', 'to' => ['x' => '0.4', 'y' => '0.3'], 'text' => 'Lens', 'colour' => '#0D9488'],
+                    ['kind' => 'label', 'x' => '0.7', 'y' => '0.8', 'text' => 'Jumper', 'colour' => '#dc2626'],
+                    ['kind' => 'arrow', 'x' => '0.1', 'y' => '0.9', 'to' => ['x' => '0.3', 'y' => '0.7'], 'text' => '', 'colour' => '#111827'],
+                ],
+                'markSize' => 'large',
+                'markKey' => '0',
+            ],
+        ])->assertCreated();
+
+        $this->actingAs($user)->getJson(route('drive.files.original', $made->json('file.ref_id')))
+            ->assertOk()
+            ->assertJsonPath('edit.marks', [
+                ['kind' => 'number', 'x' => 0.2, 'y' => 0.1, 'to' => ['x' => 0.4, 'y' => 0.3], 'text' => 'Lens', 'colour' => '#0d9488'],
+                ['kind' => 'label', 'x' => 0.7, 'y' => 0.8, 'text' => 'Jumper', 'colour' => '#dc2626'],
+                ['kind' => 'arrow', 'x' => 0.1, 'y' => 0.9, 'to' => ['x' => 0.3, 'y' => 0.7], 'text' => '', 'colour' => '#111827'],
+            ])
+            ->assertJsonPath('edit.markSize', 'large')
+            ->assertJsonPath('edit.markKey', false);
+
+        // A mark that isn't one is turned away
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'marks' => [['kind' => 'star', 'x' => '2', 'y' => '0', 'colour' => 'red']]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['edit.marks.0.kind', 'edit.marks.0.x', 'edit.marks.0.colour']);
+    }
+
     public function test_someone_elses_picture_is_edited_into_ones_own_drive_without_a_link_to_it()
     {
         $user = User::factory()->create();

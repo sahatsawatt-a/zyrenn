@@ -55,6 +55,19 @@ class PhotoEditController extends Controller
             'edit.hidden.*.height' => ['required', 'numeric', 'between:0,1'],
             'edit.hidden.*.style' => ['required', 'string', 'in:blur,pixelate,fill'],
             'edit.hidden.*.shape' => ['nullable', 'string', 'in:rect,rounded,circle'],
+            // Numbers, labels and arrows drawn over it, where on the picture
+            // each is and what it points at
+            'edit.marks' => ['nullable', 'array', 'max:50'],
+            'edit.marks.*.kind' => ['required', 'string', 'in:number,label,arrow'],
+            'edit.marks.*.x' => ['required', 'numeric', 'between:0,1'],
+            'edit.marks.*.y' => ['required', 'numeric', 'between:0,1'],
+            'edit.marks.*.to' => ['nullable', 'array'],
+            'edit.marks.*.to.x' => ['nullable', 'numeric', 'between:0,1'],
+            'edit.marks.*.to.y' => ['nullable', 'numeric', 'between:0,1'],
+            'edit.marks.*.text' => ['nullable', 'string', 'max:80'],
+            'edit.marks.*.colour' => ['required', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
+            'edit.markSize' => ['nullable', 'string', 'in:small,medium,large'],
+            'edit.markKey' => ['nullable', 'boolean'],
         ]);
 
         // The picture the editor started from, if it is a Drive picture this
@@ -128,6 +141,18 @@ class PhotoEditController extends Controller
                 'style' => $area['style'],
                 'shape' => $area['shape'] ?? 'rect',
             ], array_values($edit['hidden'] ?? [])),
+            'marks' => array_map(fn (array $mark) => [
+                'kind' => $mark['kind'],
+                'x' => (float) $mark['x'],
+                'y' => (float) $mark['y'],
+                ...(isset($mark['to']['x'], $mark['to']['y'])
+                    ? ['to' => ['x' => (float) $mark['to']['x'], 'y' => (float) $mark['to']['y']]]
+                    : []),
+                'text' => (string) ($mark['text'] ?? ''),
+                'colour' => strtolower($mark['colour']),
+            ], array_values($edit['marks'] ?? [])),
+            'markSize' => $edit['markSize'] ?? 'medium',
+            'markKey' => filter_var($edit['markKey'] ?? true, FILTER_VALIDATE_BOOLEAN),
         ];
     }
 }

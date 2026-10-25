@@ -1,9 +1,10 @@
 // The photo editor's arithmetic: what an edit is, how the crop box moves and
 // turns with the picture, and how the edited picture is drawn. An edit is
 // applied in one order -- turn, then flip, then straighten, then the areas
-// hidden, then crop, then light and colour, then the shape cut out -- and the
-// crop and the hidden areas are in fractions of the turned picture, so they
-// hold at any size.
+// hidden, then crop, then light and colour, then the marks drawn over it,
+// then the shape cut out, then the key under it -- and the crop, the hidden
+// areas and the marks are in fractions of the turned picture, so they hold
+// at any size.
 
 export interface Rect {
     x: number;
@@ -40,7 +41,52 @@ export interface PhotoEdit {
     shape: Shape;
     /** The longest side to save at, in pixels, never larger; 0 for as it is. */
     maxSide: number;
+    /** Numbers, labels and arrows drawn over it, pointing at its parts. */
+    marks: Mark[];
+    /** How big the marks are drawn, against the picture's shorter side. */
+    markSize: MarkSize;
+    /** The numbers' names listed under the picture. */
+    markKey: boolean;
 }
+
+export interface Point {
+    x: number;
+    y: number;
+}
+
+/**
+ * A number in a dot, its name in the key; words in a pill; or an arrow. A
+ * number or words sit at x, y and may point to a part of the picture,
+ * with a line to a dot on it; an arrow runs from x, y to its head.
+ */
+export interface Mark extends Point {
+    kind: MarkKind;
+    to?: Point;
+    /** A number's name in the key; a label's words. */
+    text: string;
+    colour: string;
+}
+
+export type MarkKind = 'number' | 'label' | 'arrow';
+
+export type MarkSize = 'small' | 'medium' | 'large';
+
+/** The colours a mark comes in: one to stand out on most pictures, first. */
+export const MARK_COLOURS = [
+    { value: '#0d9488', label: 'Teal' },
+    { value: '#dc2626', label: 'Red' },
+    { value: '#f59e0b', label: 'Amber' },
+    { value: '#2563eb', label: 'Blue' },
+    { value: '#111827', label: 'Black' },
+    { value: '#ffffff', label: 'White' },
+];
+
+/** A mark's size, as a share of the shorter side of what is saved. */
+const MARK_UNIT: Record<MarkSize, number> = {
+    small: 0.022,
+    medium: 0.032,
+    large: 0.045,
+};
 
 export type Shape = 'rect' | 'rounded' | 'circle';
 
@@ -128,6 +174,9 @@ export const UNEDITED: PhotoEdit = {
     angle: 0,
     shape: 'rect',
     maxSide: 0,
+    marks: [],
+    markSize: 'medium',
+    markKey: true,
 };
 
 /** An edit as kept, filled out to the whole of an edit today. */
@@ -140,6 +189,10 @@ export const fullEdit = (
     hidden: (edit?.hidden ?? []).map((area) => ({
         ...area,
         shape: area.shape ?? 'rect',
+    })),
+    marks: (edit?.marks ?? []).map((mark) => ({
+        ...mark,
+        text: mark.text ?? '',
     })),
 });
 
@@ -179,9 +232,12 @@ export const isUnedited = (edit: PhotoEdit) =>
             ? (['x', 'y', 'width', 'height'] as const).every(
                   (side) => Math.abs(edit.crop[side] - WHOLE[side]) < 1e-6,
               )
-            : key === 'hidden'
-              ? edit.hidden.length === 0
-              : edit[key] === UNEDITED[key],
+            : key === 'hidden' || key === 'marks'
+              ? edit[key].length === 0
+              : // How marks are drawn matters only once there are some
+                ((key === 'markSize' || key === 'markKey') &&
+                    edit.marks.length === 0) ||
+                edit[key] === UNEDITED[key],
     );
 
 /** The picture's size once turned: a quarter turn swaps its sides. */
@@ -198,6 +254,28 @@ const turnRect = <R extends Rect>(rect: R, clockwise: boolean): R => {
     return clockwise
         ? { ...rect, x: 1 - (y + height), y: x, width: height, height: width }
         : { ...rect, x: y, y: 1 - (x + width), width: height, height: width };
+};
+
+/** A point on the picture, where it is once the picture turns a quarter. */
+const turnPoint = <P extends Point>(point: P, clockwise: boolean): P =>
+    clockwise
+        ? { ...point, x: 1 - point.y, y: point.x }
+        : { ...point, x: point.y, y: 1 - point.x };
+
+/** A mark, where it is once the picture turns a quarter: what it points at too. */
+const turnMark = (mark: Mark, clockwise: boolean): Mark => ({
+    ...turnPoint(mark, clockwise),
+    ...(mark.to ? { to: turnPoint(mark.to, clockwise) } : {}),
+});
+
+/** A mark, mirrored with the picture. */
+const flipMark = (mark: Mark, across: 'x' | 'y'): Mark => {
+    const mirror = <P extends Point>(point: P): P =>
+        across === 'x'
+            ? { ...point, x: 1 - point.x }
+            : { ...point, y: 1 - point.y };
+
+    return { ...mirror(mark), ...(mark.to ? { to: mirror(mark.to) } : {}) };
 };
 
 /** A box on the picture, where it is once the picture is mirrored. */
@@ -217,6 +295,7 @@ export const turn = (edit: PhotoEdit, clockwise: boolean): PhotoEdit => ({
     flipY: edit.flipX,
     crop: turnRect(edit.crop, clockwise),
     hidden: edit.hidden.map((area) => turnRect(area, clockwise)),
+    marks: edit.marks.map((mark) => turnMark(mark, clockwise)),
 });
 
 /** A mirror of the picture as it is seen, the boxes on it mirrored with it. */
@@ -227,6 +306,7 @@ export const flip = (edit: PhotoEdit, across: 'x' | 'y'): PhotoEdit => ({
     angle: edit.angle ? -edit.angle : 0,
     crop: flipRect(edit.crop, across),
     hidden: edit.hidden.map((area) => flipRect(area, across)),
+    marks: edit.marks.map((mark) => flipMark(mark, across)),
 });
 
 /** A new area to hide: a box in the middle of what the crop keeps. */
@@ -238,6 +318,277 @@ export const newHidden = (crop: Rect, style: HideStyle): Hidden => ({
     width: crop.width * 0.3,
     height: crop.height * 0.2,
 });
+
+/**
+ * A new mark in what the crop keeps: a number or words up and to the left
+ * of its middle, pointing at the middle; an arrow ending there. Each one
+ * after the first starts a little lower, so they don't land on each other.
+ */
+export const newMark = (
+    crop: Rect,
+    kind: MarkKind,
+    colour: string,
+    before = 0,
+): Mark => {
+    const step = (before % 5) * 0.12 - 0.24;
+    const middle = {
+        x: crop.x + crop.width / 2,
+        y: crop.y + crop.height * (0.5 + step),
+    };
+
+    return {
+        kind,
+        x: middle.x - crop.width * (kind === 'label' ? 0.2 : 0.14),
+        y: middle.y - crop.height * 0.08,
+        to: middle,
+        text: kind === 'label' ? 'Label' : '',
+        colour,
+    };
+};
+
+/** What the key under the picture lists: each number with its name, in order. */
+export const keyOf = (marks: Mark[]): { n: number; text: string }[] =>
+    marks
+        .filter((mark) => mark.kind === 'number')
+        .map((mark, at) => ({ n: at + 1, text: mark.text.trim() }))
+        .filter((entry) => entry.text);
+
+/** A mark's size in pixels, for a picture saved this large. */
+export const markUnit = (out: Size, size: MarkSize) =>
+    Math.max(10, Math.min(out.width, out.height) * MARK_UNIT[size]);
+
+/** Words written on a colour: dark on a pale one, white on any other. */
+export const inkOn = (colour: string) => {
+    const hex = /^#([0-9a-f]{6})$/i.exec(colour)?.[1];
+
+    if (!hex) {
+        return '#ffffff';
+    }
+
+    const [r, g, b] = [0, 2, 4].map((at) =>
+        parseInt(hex.slice(at, at + 2), 16),
+    );
+
+    return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? '#111827' : '#ffffff';
+};
+
+/** The type marks are written in: the system's own, bold. */
+export const markFont = (unit: number, scale = 1) =>
+    `700 ${Math.round(unit * scale)}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+
+/** How wide a label's pill is drawn, for its words at this size. */
+export const labelWidth = (
+    context: CanvasRenderingContext2D,
+    text: string,
+    unit: number,
+) => {
+    context.font = markFont(unit, 0.95);
+
+    return context.measureText(text || ' ').width + unit * 1.4;
+};
+
+/**
+ * The marks drawn onto a canvas: `frame` is where the whole turned picture
+ * lies in its pixels, `unit` how big a mark is. A line goes from a number or
+ * words to a dot on what it points at, under them; an arrow is outlined in
+ * white to show on anything.
+ */
+export const drawMarks = (
+    context: CanvasRenderingContext2D,
+    marks: Mark[],
+    frame: Rect,
+    unit: number,
+) => {
+    const at = (point: Point) => ({
+        x: frame.x + point.x * frame.width,
+        y: frame.y + point.y * frame.height,
+    });
+    const shadow = (on: boolean) => {
+        context.shadowColor = on ? 'rgba(0, 0, 0, 0.35)' : 'transparent';
+        context.shadowBlur = on ? unit * 0.35 : 0;
+        context.shadowOffsetY = on ? unit * 0.08 : 0;
+    };
+    let number = 0;
+
+    context.save();
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.lineCap = 'round';
+    context.lineJoin = 'round';
+
+    for (const mark of marks) {
+        const from = at(mark);
+        const to = mark.to ? at(mark.to) : null;
+
+        if (mark.kind === 'arrow') {
+            if (!to) {
+                continue;
+            }
+
+            const turnBy = Math.atan2(to.y - from.y, to.x - from.x);
+            const head = unit * 1.1;
+            const shaftEnd = {
+                x: to.x - Math.cos(turnBy) * head * 0.8,
+                y: to.y - Math.sin(turnBy) * head * 0.8,
+            };
+            const arrow = (colour: string, width: number) => {
+                context.strokeStyle = colour;
+                context.fillStyle = colour;
+                context.lineWidth = width;
+                context.beginPath();
+                context.moveTo(from.x, from.y);
+                context.lineTo(shaftEnd.x, shaftEnd.y);
+                context.stroke();
+                context.beginPath();
+                context.moveTo(to.x, to.y);
+                context.lineTo(
+                    to.x - Math.cos(turnBy - 0.45) * head,
+                    to.y - Math.sin(turnBy - 0.45) * head,
+                );
+                context.lineTo(
+                    to.x - Math.cos(turnBy + 0.45) * head,
+                    to.y - Math.sin(turnBy + 0.45) * head,
+                );
+                context.closePath();
+                context.fill();
+                context.stroke();
+            };
+
+            shadow(true);
+            arrow(
+                mark.colour === '#ffffff' ? '#111827' : '#ffffff',
+                unit * 0.5,
+            );
+            shadow(false);
+            arrow(mark.colour, unit * 0.26);
+
+            continue;
+        }
+
+        if (to) {
+            shadow(true);
+            context.strokeStyle = '#ffffff';
+            context.lineWidth = unit * 0.16;
+            context.beginPath();
+            context.moveTo(from.x, from.y);
+            context.lineTo(to.x, to.y);
+            context.stroke();
+            context.fillStyle = '#ffffff';
+            context.strokeStyle = mark.colour;
+            context.lineWidth = unit * 0.14;
+            context.beginPath();
+            context.arc(to.x, to.y, unit * 0.3, 0, Math.PI * 2);
+            context.fill();
+            context.stroke();
+        }
+
+        shadow(true);
+        context.fillStyle = mark.colour;
+        context.strokeStyle = mark.colour === '#ffffff' ? '#111827' : '#ffffff';
+        context.lineWidth = unit * 0.14;
+        context.beginPath();
+
+        if (mark.kind === 'number') {
+            number++;
+            context.arc(from.x, from.y, unit, 0, Math.PI * 2);
+        } else {
+            const width = labelWidth(context, mark.text, unit);
+            const height = unit * 1.9;
+            context.roundRect(
+                from.x - width / 2,
+                from.y - height / 2,
+                width,
+                height,
+                height / 2,
+            );
+        }
+
+        context.fill();
+        shadow(false);
+        context.stroke();
+        context.fillStyle = inkOn(mark.colour);
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = markFont(unit, mark.kind === 'number' ? 1.05 : 0.95);
+        context.fillText(
+            mark.kind === 'number' ? String(number) : mark.text,
+            from.x,
+            from.y + unit * 0.05,
+        );
+    }
+
+    context.restore();
+};
+
+/**
+ * The picture with its key under it: each numbered mark's dot and name, as
+ * many to a row as there is room for, on white.
+ */
+export const withKey = (
+    canvas: HTMLCanvasElement,
+    edit: PhotoEdit,
+    unit: number,
+): HTMLCanvasElement => {
+    const entries = keyOf(edit.marks);
+
+    if (!edit.markKey || !entries.length) {
+        return canvas;
+    }
+
+    const measure = canvas.getContext('2d')!;
+    measure.font = markFont(unit, 0.95);
+    const pad = unit * 1.2;
+    const dot = unit * 0.8;
+    const across =
+        Math.max(
+            ...entries.map(
+                (entry) =>
+                    dot * 2 +
+                    unit * 0.6 +
+                    measure.measureText(entry.text).width,
+            ),
+        ) +
+        unit * 1.6;
+    const columns = Math.max(
+        1,
+        Math.min(entries.length, Math.floor((canvas.width - pad * 2) / across)),
+    );
+    const rowHeight = unit * 2.4;
+    const band = pad * 2 + Math.ceil(entries.length / columns) * rowHeight;
+
+    const out = document.createElement('canvas');
+    out.width = canvas.width;
+    out.height = Math.round(canvas.height + band);
+    const context = out.getContext('2d')!;
+    context.drawImage(canvas, 0, 0);
+    context.fillStyle = '#ffffff';
+    context.fillRect(0, canvas.height, out.width, out.height - canvas.height);
+
+    const colour =
+        edit.marks.find((mark) => mark.kind === 'number')?.colour ?? '#0d9488';
+    entries.forEach((entry, at) => {
+        const x = pad + (at % columns) * across + dot;
+        const y =
+            canvas.height +
+            pad +
+            Math.floor(at / columns) * rowHeight +
+            rowHeight / 2;
+        context.fillStyle = colour;
+        context.beginPath();
+        context.arc(x, y, dot, 0, Math.PI * 2);
+        context.fill();
+        context.fillStyle = inkOn(colour);
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = markFont(unit, 0.85);
+        context.fillText(String(entry.n), x, y + unit * 0.04);
+        context.fillStyle = '#111827';
+        context.textAlign = 'left';
+        context.font = markFont(unit, 0.95).replace('700', '500');
+        context.fillText(entry.text, x + dot + unit * 0.6, y + unit * 0.04);
+    });
+
+    return out;
+};
 
 /**
  * A width-to-height ratio in pixels, as a ratio of the crop's fractions --
@@ -837,19 +1188,23 @@ export const renderPhoto = async (
     const canvas = drawPhoto(image, size, edit, { scale });
     const context = canvas.getContext('2d')!;
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
-    hidePixels(pixels, edit.hidden, pictureFrame(size, edit, scale));
+    const frame = pictureFrame(size, edit, scale);
+    hidePixels(pixels, edit.hidden, frame);
     adjustPixels(pixels, edit);
     context.putImageData(pixels, 0, 0);
+    const unit = markUnit(canvas, edit.markSize);
+    drawMarks(context, edit.marks, frame, unit);
     cutShape(canvas, edit.shape);
+    const kept = withKey(canvas, edit, unit);
 
     const type = outputType(mime, edit.shape);
     const blob = await new Promise<Blob | null>((resolve) =>
-        canvas.toBlob(resolve, type, 0.92),
+        kept.toBlob(resolve, type, 0.92),
     );
 
     if (!blob) {
         throw new Error('The picture couldn’t be made.');
     }
 
-    return { blob, width: canvas.width, height: canvas.height };
+    return { blob, width: kept.width, height: kept.height };
 };

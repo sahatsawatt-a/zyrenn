@@ -307,6 +307,8 @@ await runBoard('/demo/konva', async (ctx) => {
     );
 
     await byTest('ratio-16:9').click();
+    // One tool at a time: the looks and light are under Adjust
+    await byTest('photo-tab-adjust').click();
     await byTest('look-mono').click();
     await soon(
         'a look sets the light, and shows as chosen',
@@ -426,6 +428,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await byTest('photo-crop').waitFor();
 
     // A black box, dragged onto the red quarter
+    await byTest('photo-tab-hide').click();
     await byTest('hide-fill').click();
     const area = await steady(() => byTest('hidden-0').boundingBox());
     const whole = await byTest('photo-picture').boundingBox();
@@ -460,7 +463,9 @@ await runBoard('/demo/konva', async (ctx) => {
     await byTest('hidden-shape-circle').click();
 
     // It goes round with the picture: top left, turned right, is top right
+    await byTest('photo-tab-crop').click();
     await byTest('turn-right').click();
+    await byTest('photo-tab-hide').click();
     let turnedArea;
     await soon(
         'the hidden area turns with the picture',
@@ -483,6 +488,81 @@ await runBoard('/demo/konva', async (ctx) => {
             covered.at === 'red',
         `${covered.size}: ${covered.corners}; box corner ${covered.at}`,
     );
+
+    // ---- marking its parts ----
+
+    await card('quarters.png').hover();
+    await card('quarters.png')
+        .getByRole('button', { name: 'File actions' })
+        .click();
+    await byTest('edit-photo').click();
+    await byTest('photo-crop').waitFor();
+
+    // A number, the dot it points at dragged onto the green quarter, named
+    await byTest('photo-tab-mark').click();
+    await byTest('mark-add-number').click();
+    const dot = await steady(() => byTest('mark-0-to').boundingBox());
+    const picturedAt = await byTest('photo-picture').boundingBox();
+    await page.mouse.move(dot.x + dot.width / 2, dot.y + dot.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+        picturedAt.x + picturedAt.width * 0.75,
+        picturedAt.y + picturedAt.height * 0.25,
+        { steps: 8 },
+    );
+    await page.mouse.up();
+    await byTest('mark-0-text').fill('Green');
+    await byTest('mark-0-text').press('Tab');
+    // ...and words in a pill, in red
+    await byTest('mark-add-label').click();
+    await byTest('mark-colour-red').click();
+    await page.screenshot({ path: `${SHOTS}/photo-editor-marks.png` });
+
+    const markedCopy = await saveCopy();
+    const marked = await read(markedCopy);
+    const [across, down] = marked.size.split('×').map(Number);
+    // The dot sits where it was dragged, on the picture above the key
+    const onDot = await read(markedCopy, [
+        [0.75, 50 / down],
+        [0.02, (down - 4) / down],
+    ]);
+    check(
+        'the marks are drawn into the saved picture, its key under it on white',
+        across === 400 &&
+            down > 200 &&
+            onDot.at === 'grey grey' &&
+            onDot.corners.split(' ')[1] !== 'red',
+        `${marked.size}; on the dot and in the key: ${onDot.at}`,
+    );
+
+    // Opened again, the marks are there to change
+    const markedCard = page
+        .locator('div.group', { has: page.locator(`img[src="${markedCopy}"]`) })
+        .first();
+    await markedCard.hover();
+    await markedCard.getByRole('button', { name: 'File actions' }).click();
+    await byTest('edit-photo').click();
+    await byTest('photo-crop').waitFor();
+    await byTest('photo-tab-mark').click();
+    await soon(
+        'the edit is picked up again with its marks: the name kept',
+        async () =>
+            (await byTest('mark-0-text')
+                .inputValue()
+                .catch(() => '')) === 'Green' &&
+            // Each mark's handle, and the dot it points at
+            (await page
+                .locator('[role="group"][data-test^="mark-"]')
+                .count()) === 4,
+        async () =>
+            `name "${await byTest('mark-0-text')
+                .inputValue()
+                .catch(() => '-')}", ${await page
+                .locator('[role="group"][data-test^="mark-"]')
+                .count()} handles`,
+    );
+    await page.keyboard.press('Escape');
+    await byTest('photo-editor').waitFor({ state: 'detached' });
 
     // ---- straightened, cut to a circle, and saved smaller ----
 

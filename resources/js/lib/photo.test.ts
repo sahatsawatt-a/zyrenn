@@ -6,11 +6,14 @@ import {
     fractionRatio,
     fullEdit,
     hidePixels,
+    inkOn,
     isUnedited,
+    keyOf,
     largestCrop,
     LOOKS,
     lookLight,
     newHidden,
+    newMark,
     pictureFrame,
     outputSize,
     outputType,
@@ -19,7 +22,7 @@ import {
     turn,
     UNEDITED,
 } from './photo';
-import type { PhotoEdit } from './photo';
+import type { Mark, PhotoEdit } from './photo';
 
 const cropped: PhotoEdit = {
     ...UNEDITED,
@@ -322,5 +325,80 @@ describe('straightening, shape and size', () => {
             ),
         ).toBe(1);
         expect(saveScale(big, UNEDITED, 'image/jpeg')).toBe(1);
+    });
+});
+
+describe('marking its parts', () => {
+    const lens: Mark = {
+        kind: 'number',
+        x: 0.2,
+        y: 0.1,
+        to: { x: 0.4, y: 0.3 },
+        text: 'Lens',
+        colour: '#0d9488',
+    };
+
+    it('starts a mark in what the crop keeps, pointing at its middle', () => {
+        const mark = newMark(cropped.crop, 'number', '#dc2626');
+
+        // The first a little above the middle; the next lower down
+        close(mark.to as never, { x: 0.25, y: 0.304 });
+        expect(
+            newMark(cropped.crop, 'number', '#dc2626', 1).to!.y,
+        ).toBeGreaterThan(mark.to!.y);
+        expect(mark.x).toBeGreaterThan(cropped.crop.x);
+        expect(mark.x).toBeLessThan(mark.to!.x);
+        expect(mark.y).toBeLessThan(mark.to!.y);
+        expect(newMark(cropped.crop, 'label', '#dc2626').text).toBe('Label');
+    });
+
+    it('goes round and over with the picture, what it points at too', () => {
+        const marked = { ...UNEDITED, marks: [lens] };
+        const [turned] = turn(marked, true).marks;
+
+        close(turned as never, { x: 0.9, y: 0.2 });
+        close(turned.to as never, { x: 0.7, y: 0.4 });
+
+        // Four quarter turns, and it is back where it was
+        let round = marked;
+
+        for (let i = 0; i < 4; i++) {
+            round = turn(round, false);
+        }
+
+        close(round.marks[0] as never, { x: 0.2, y: 0.1 });
+
+        const [mirrored] = flip(marked, 'x').marks;
+
+        close(mirrored as never, { x: 0.8, y: 0.1 });
+        close(mirrored.to as never, { x: 0.6, y: 0.3 });
+    });
+
+    it('keys each number by its name, in order, leaving the unnamed out', () => {
+        expect(
+            keyOf([
+                lens,
+                { ...lens, kind: 'label', text: 'Not in the key' },
+                { ...lens, text: '  ' },
+                { ...lens, text: 'Pins' },
+            ]),
+        ).toEqual([
+            { n: 1, text: 'Lens' },
+            { n: 3, text: 'Pins' },
+        ]);
+    });
+
+    it('counts as an edit, and how marks are drawn only once there are some', () => {
+        expect(isUnedited({ ...UNEDITED, marks: [lens] })).toBe(false);
+        expect(isUnedited({ ...UNEDITED, markSize: 'large' })).toBe(true);
+        expect(fullEdit({ rotate: 90 } as never).marks).toEqual([]);
+        expect(fullEdit({ rotate: 90 } as never).markKey).toBe(true);
+    });
+
+    it('writes on a pale colour in dark, on any other in white', () => {
+        expect(inkOn('#ffffff')).toBe('#111827');
+        expect(inkOn('#f59e0b')).toBe('#111827');
+        expect(inkOn('#0d9488')).toBe('#ffffff');
+        expect(inkOn('#111827')).toBe('#ffffff');
     });
 });
