@@ -494,6 +494,7 @@ class DriveTest extends TestCase
                 ],
                 'markSize' => 'large',
                 'markKey' => '0',
+                'keyPlace' => 'side',
             ],
         ])->assertCreated();
 
@@ -505,7 +506,8 @@ class DriveTest extends TestCase
                 ['kind' => 'arrow', 'x' => 0.1, 'y' => 0.9, 'to' => ['x' => 0.3, 'y' => 0.7], 'text' => '', 'colour' => '#111827'],
             ])
             ->assertJsonPath('edit.markSize', 'large')
-            ->assertJsonPath('edit.markKey', false);
+            ->assertJsonPath('edit.markKey', false)
+            ->assertJsonPath('edit.keyPlace', 'side');
 
         // A mark that isn't one is turned away
         $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
@@ -571,5 +573,102 @@ class DriveTest extends TestCase
         $this->actingAs($viewer)->postJson(route('projects.drive.photo-edits.store', $project), [
             'file' => self::png(),
         ])->assertForbidden();
+    }
+
+    public function test_each_edited_copy_has_a_name_of_its_own()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('cat.png'));
+        $edit = fn () => $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => self::photoEdit(),
+        ])->assertCreated()->json('file.name');
+
+        $this->assertSame(['cat (edited).png', 'cat (edited 2).png', 'cat (edited 3).png'], [$edit(), $edit(), $edit()]);
+    }
+
+    public function test_an_original_replaced_keeps_its_link_and_its_old_self_beside_it()
+    {
+        $user = User::factory()->create();
+        $folder = DriveFolder::factory()->for($user)->create();
+        $file = $this->upload($user, self::png('cat.png'), $folder);
+        $before = $file->path;
+
+        $this->actingAs($user)->postJson(route('drive.files.photo-edit', $file), [
+            'file' => UploadedFile::fake()->image('photo.jpg', 4, 3),
+            'edit' => self::photoEdit(),
+        ])->assertOk()
+            ->assertJsonPath('file.ref_id', $file->ref_id)
+            ->assertJsonPath('file.name', 'cat.jpg');
+
+        $file->refresh();
+        $kept = $file->source;
+        $this->assertNotSame($before, $file->path);
+        $this->assertSame('image/jpeg', $file->mime);
+        $this->assertSame(90, $file->edit['rotate']);
+        // The original, as it was, beside it: what the edit was made from
+        $this->assertSame(['cat (original).png', $before, $folder->id], [$kept->name, $kept->path, $kept->folder_id]);
+        Storage::disk(DriveFile::DISK)->assertExists([$before, $file->path]);
+
+        // Opened again, the editor starts from that original
+        $this->actingAs($user)->getJson(route('drive.files.original', $file))
+            ->assertJsonPath('source.ref_id', $kept->ref_id)
+            ->assertJsonPath('edit.rotate', 90);
+    }
+
+    public function test_an_edited_copy_replaced_keeps_its_original_and_lets_its_old_bytes_go()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('cat.png'));
+        $copy = DriveFile::query()->where('ref_id', $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => self::photoEdit(),
+        ])->json('file.ref_id'))->sole();
+        $before = $copy->path;
+
+        $this->actingAs($user)->postJson(route('drive.files.photo-edit', $copy), [
+            'file' => self::png('photo.png'),
+            'edit' => [...self::photoEdit(), 'rotate' => '180'],
+        ])->assertOk();
+
+        $copy->refresh();
+        $this->assertSame([$original->id, 180], [$copy->source_id, $copy->edit['rotate']]);
+        $this->assertSame(2, DriveFile::query()->count());
+        Storage::disk(DriveFile::DISK)->assertMissing($before);
+        Storage::disk(DriveFile::DISK)->assertExists([$original->path, $copy->path]);
+    }
+
+    public function test_only_who_may_change_a_picture_replaces_it()
+    {
+        $project = Project::factory()->create();
+        $viewer = User::factory()->create();
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $file = DriveFile::factory()->for($project)->create(['name' => 'plan.png', 'kind' => 'image']);
+
+        $this->actingAs($viewer)->postJson(route('drive.files.photo-edit', $file), [
+            'file' => self::png(),
+            'edit' => self::photoEdit(),
+        ])->assertForbidden();
+    }
+
+    public function test_a_picture_is_asked_for_again_and_answered_unchanged_while_it_is()
+    {
+        $user = User::factory()->create();
+        $file = $this->upload($user, self::png('cat.png'));
+
+        $first = $this->actingAs($user)->get(route('drive.files.show', $file))->assertOk();
+        $this->assertStringContainsString('no-cache', $first->headers->get('Cache-Control'));
+        $tag = $first->headers->get('ETag');
+
+        $this->actingAs($user)->get(route('drive.files.show', $file), ['If-None-Match' => $tag])->assertStatus(304);
+
+        // Replaced, it is new to the browser
+        $this->actingAs($user)->postJson(route('drive.files.photo-edit', $file), [
+            'file' => self::png('photo.png'),
+            'edit' => self::photoEdit(),
+        ])->assertOk();
+        $this->actingAs($user)->get(route('drive.files.show', $file), ['If-None-Match' => $tag])->assertOk();
     }
 }

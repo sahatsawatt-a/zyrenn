@@ -122,23 +122,33 @@ class DriveFileController extends Controller
 
         $inline = ! $request->boolean('download') && in_array($file->mime, self::INLINE_MIMES, true);
 
+        // Asked again each time, and answered "as you have it" while it is: a
+        // picture put in another's place (the photo editor) is seen at once
+        // wherever it is shown
         $response = response()->file($disk->path($file->path), [
             'Content-Type' => $file->mime ?? 'application/octet-stream',
-            'Cache-Control' => 'private, max-age=31536000, immutable',
+            'Cache-Control' => 'private, no-cache',
             'X-Content-Type-Options' => 'nosniff',
             // Opened directly, an SVG is a document: keep any script in it from running.
             // A video opened directly is a document too, which plays only with media-src.
             'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
         ]);
 
+        $response->setEtag(md5($file->path));
+
         // A header can't carry a slash in a file name, and needs a plain-ASCII fallback
         $name = str_replace(['/', '\\'], '-', $file->name);
 
-        return $response->setContentDisposition(
+        $response->setContentDisposition(
             $inline ? 'inline' : 'attachment',
             $name,
             str_replace('%', '', Str::ascii($name)),
         );
+
+        // The same bytes as the browser has: it keeps its own
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**

@@ -639,4 +639,38 @@ await runBoard('/demo/konva', async (ctx) => {
         small.size === '1024×512' && /1024 × 512/.test(smallOption),
         `${small.size}; offered "${smallOption.replace(/\s+/g, ' ')}"`,
     );
+
+    // ---- replacing the picture itself ----
+
+    await card('quarters.png').hover();
+    await card('quarters.png')
+        .getByRole('button', { name: 'File actions' })
+        .click();
+    await byTest('edit-photo').click();
+    await byTest('photo-crop').waitFor();
+    await byTest('photo-save-as').click();
+    await byTest('photo-save-replace').click();
+    await byTest('turn-right').click();
+    await byTest('photo-save').click();
+    await byTest('photo-editor').waitFor({ state: 'detached' });
+    await reopen(page);
+    // The same file, turned; the original kept beside it under its own name
+    let replaced;
+    await soon(
+        'replaced, the picture keeps its name and is turned, the original kept beside it',
+        async () => {
+            const src = await card('quarters.png')
+                .first()
+                .locator('img')
+                .getAttribute('src')
+                .catch(() => null);
+            replaced = src ? await read(src) : null;
+
+            return (
+                replaced?.size === '200×400' &&
+                (await card('quarters (original).png').count()) === 1
+            );
+        },
+        () => JSON.stringify(replaced),
+    );
 });

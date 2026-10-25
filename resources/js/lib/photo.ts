@@ -45,9 +45,13 @@ export interface PhotoEdit {
     marks: Mark[];
     /** How big the marks are drawn, against the picture's shorter side. */
     markSize: MarkSize;
-    /** The numbers' names listed under the picture. */
+    /** The numbers' names listed by the picture. */
     markKey: boolean;
+    /** Where the names go: under the picture, or down its side. */
+    keyPlace: KeyPlace;
 }
+
+export type KeyPlace = 'below' | 'side';
 
 export interface Point {
     x: number;
@@ -177,6 +181,7 @@ export const UNEDITED: PhotoEdit = {
     marks: [],
     markSize: 'medium',
     markKey: true,
+    keyPlace: 'below',
 };
 
 /** An edit as kept, filled out to the whole of an edit today. */
@@ -235,7 +240,9 @@ export const isUnedited = (edit: PhotoEdit) =>
             : key === 'hidden' || key === 'marks'
               ? edit[key].length === 0
               : // How marks are drawn matters only once there are some
-                ((key === 'markSize' || key === 'markKey') &&
+                ((key === 'markSize' ||
+                    key === 'markKey' ||
+                    key === 'keyPlace') &&
                     edit.marks.length === 0) ||
                 edit[key] === UNEDITED[key],
     );
@@ -520,58 +527,57 @@ export const drawMarks = (
 };
 
 /**
- * The picture with its key under it: each numbered mark's dot and name, as
- * many to a row as there is room for, on white.
+ * The key by a picture this size: each numbered mark's dot and name on
+ * white -- under it, as many to a row as there is room for, or down its
+ * side, one to a row and at least as tall as it. Nothing when there is no
+ * key or no number has a name.
  */
-export const withKey = (
-    canvas: HTMLCanvasElement,
+export const keyBand = (
+    picture: Size,
     edit: PhotoEdit,
     unit: number,
-): HTMLCanvasElement => {
+): HTMLCanvasElement | null => {
     const entries = keyOf(edit.marks);
 
     if (!edit.markKey || !entries.length) {
-        return canvas;
+        return null;
     }
 
-    const measure = canvas.getContext('2d')!;
-    measure.font = markFont(unit, 0.95);
+    const side = edit.keyPlace === 'side';
+    const band = document.createElement('canvas');
+    const context = band.getContext('2d')!;
+    context.font = markFont(unit, 0.95);
     const pad = unit * 1.2;
     const dot = unit * 0.8;
-    const across =
-        Math.max(
-            ...entries.map(
-                (entry) =>
-                    dot * 2 +
-                    unit * 0.6 +
-                    measure.measureText(entry.text).width,
-            ),
-        ) +
-        unit * 1.6;
-    const columns = Math.max(
-        1,
-        Math.min(entries.length, Math.floor((canvas.width - pad * 2) / across)),
+    const widest = Math.max(
+        ...entries.map((entry) => context.measureText(entry.text).width),
     );
+    const across = dot * 2 + unit * 0.6 + widest + unit * 1.6;
+    const columns = side
+        ? 1
+        : Math.max(
+              1,
+              Math.min(
+                  entries.length,
+                  Math.floor((picture.width - pad * 2) / across),
+              ),
+          );
     const rowHeight = unit * 2.4;
-    const band = pad * 2 + Math.ceil(entries.length / columns) * rowHeight;
+    const rows = pad * 2 + Math.ceil(entries.length / columns) * rowHeight;
 
-    const out = document.createElement('canvas');
-    out.width = canvas.width;
-    out.height = Math.round(canvas.height + band);
-    const context = out.getContext('2d')!;
-    context.drawImage(canvas, 0, 0);
+    band.width = Math.max(
+        1,
+        Math.round(side ? pad * 2 + across - unit * 1.6 : picture.width),
+    );
+    band.height = Math.round(side ? Math.max(picture.height, rows) : rows);
     context.fillStyle = '#ffffff';
-    context.fillRect(0, canvas.height, out.width, out.height - canvas.height);
+    context.fillRect(0, 0, band.width, band.height);
 
     const colour =
         edit.marks.find((mark) => mark.kind === 'number')?.colour ?? '#0d9488';
     entries.forEach((entry, at) => {
         const x = pad + (at % columns) * across + dot;
-        const y =
-            canvas.height +
-            pad +
-            Math.floor(at / columns) * rowHeight +
-            rowHeight / 2;
+        const y = pad + Math.floor(at / columns) * rowHeight + rowHeight / 2;
         context.fillStyle = colour;
         context.beginPath();
         context.arc(x, y, dot, 0, Math.PI * 2);
@@ -586,6 +592,43 @@ export const withKey = (
         context.font = markFont(unit, 0.95).replace('700', '500');
         context.fillText(entry.text, x + dot + unit * 0.6, y + unit * 0.04);
     });
+
+    return band;
+};
+
+/** The picture with its key under it or beside it, when it has one. */
+export const withKey = (
+    canvas: HTMLCanvasElement,
+    edit: PhotoEdit,
+    unit: number,
+): HTMLCanvasElement => {
+    const band = keyBand(canvas, edit, unit);
+
+    if (!band) {
+        return canvas;
+    }
+
+    const side = edit.keyPlace === 'side';
+    const out = document.createElement('canvas');
+    out.width = side ? canvas.width + band.width : canvas.width;
+    out.height = side
+        ? Math.max(canvas.height, band.height)
+        : canvas.height + band.height;
+    const context = out.getContext('2d')!;
+    context.drawImage(canvas, 0, 0);
+
+    // A key taller than the picture: white under the picture too
+    if (side && band.height > canvas.height) {
+        context.fillStyle = '#ffffff';
+        context.fillRect(
+            0,
+            canvas.height,
+            canvas.width,
+            band.height - canvas.height,
+        );
+    }
+
+    context.drawImage(band, side ? canvas.width : 0, side ? 0 : canvas.height);
 
     return out;
 };

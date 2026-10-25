@@ -19,6 +19,7 @@ import {
     dragCrop,
     drawMarks,
     drawPhoto,
+    keyBand,
     labelWidth,
     markUnit,
     HANDLES,
@@ -71,11 +72,17 @@ const cropping = computed(
 );
 const kept = computed(() => (cropping.value ? WHOLE : edit.value.crop));
 
+/** How big the key by the picture is drawn, in screen pixels: room is kept for it. */
+const bandSize = ref({ width: 0, height: 0 });
+const keySide = computed(() => edit.value.keyPlace === 'side');
+
 /** The whole turned picture's size on screen: larger when only the crop is shown. */
 const shown = computed(() => {
     const scale = Math.min(
-        (stageWidth.value - 32) / (turned.value.width * kept.value.width),
-        (stageHeight.value - 32) / (turned.value.height * kept.value.height),
+        (stageWidth.value - 32 - (keySide.value ? bandSize.value.width : 0)) /
+            (turned.value.width * kept.value.width),
+        (stageHeight.value - 32 - (keySide.value ? 0 : bandSize.value.height)) /
+            (turned.value.height * kept.value.height),
     );
 
     return {
@@ -521,6 +528,66 @@ const nudgeMark = (index: number, end: 'from' | 'to', event: KeyboardEvent) => {
     });
 };
 
+// ---- the key under it, as it is saved ----
+
+const keyShown = ref<HTMLCanvasElement>();
+
+/** The key drawn by what the crop keeps, at the size it is shown; none while cropping. */
+const drawKey = () => {
+    const canvas = keyShown.value;
+    const dpr = window.devicePixelRatio || 1;
+    const band =
+        cropping.value || !canvas
+            ? null
+            : keyBand(
+                  {
+                      width: shown.value.width * kept.value.width * dpr,
+                      height: shown.value.height * kept.value.height * dpr,
+                  },
+                  edit.value,
+                  shownUnit.value * dpr,
+              );
+
+    if (!band || !canvas) {
+        // Set only when it changes: anything else shown would be worked out again
+        if (bandSize.value.width || bandSize.value.height) {
+            bandSize.value = { width: 0, height: 0 };
+        }
+
+        return;
+    }
+
+    canvas.width = band.width;
+    canvas.height = band.height;
+    canvas.getContext('2d')?.drawImage(band, 0, 0);
+
+    // Only a real change: the picture and the key share the room
+    const width = band.width / dpr;
+    const height = band.height / dpr;
+
+    if (
+        Math.abs(width - bandSize.value.width) > 1 ||
+        Math.abs(height - bandSize.value.height) > 1
+    ) {
+        bandSize.value = { width, height };
+    }
+};
+
+// Each by its own value, so the same values again draw nothing
+watch(
+    [
+        () => JSON.stringify(edit.value.marks),
+        () => edit.value.markKey,
+        () => edit.value.markSize,
+        () => edit.value.keyPlace,
+        () => Math.round(shown.value.width * kept.value.width),
+        () => Math.round(shown.value.height * kept.value.height),
+        cropping,
+    ],
+    () => nextTick(drawKey),
+    { immediate: true },
+);
+
 const MARK_NAMES: Record<Mark['kind'], string> = {
     number: 'Number',
     label: 'Label',
@@ -568,179 +635,209 @@ const handleAt = (handle: Handle) => ({
         class="photo-stage relative flex size-full items-center justify-center overflow-hidden rounded-md"
     >
         <div
-            class="relative shrink-0"
-            :class="!cropping && 'overflow-hidden'"
-            :style="seenThrough"
+            class="flex"
+            :class="keySide ? 'flex-row items-start' : 'flex-col items-center'"
         >
             <div
-                class="absolute touch-none select-none"
-                data-test="photo-picture"
-                :style="{
-                    left: `${-kept.x * shown.width}px`,
-                    top: `${-kept.y * shown.height}px`,
-                    width: `${shown.width}px`,
-                    height: `${shown.height}px`,
-                }"
-                @pointermove="
-                    drag($event);
-                    dragMark($event);
-                "
-                @pointerup="
-                    drop();
-                    dropMark();
-                "
-                @pointercancel="
-                    drop();
-                    dropMark();
-                "
+                class="relative shrink-0"
+                :class="!cropping && 'overflow-hidden'"
+                :style="seenThrough"
             >
-                <canvas ref="preview" class="block size-full" />
                 <div
-                    v-if="!comparing && cropping"
-                    class="photo-crop absolute"
-                    tabindex="0"
-                    role="group"
-                    aria-label="Crop box. Drag it or its handles; arrow keys move it."
-                    data-test="photo-crop"
+                    class="absolute touch-none select-none"
+                    data-test="photo-picture"
                     :style="{
-                        ...boxAt(edit.crop),
-                        borderRadius: cropRounding,
-                        cursor: 'move',
+                        left: `${-kept.x * shown.width}px`,
+                        top: `${-kept.y * shown.height}px`,
+                        width: `${shown.width}px`,
+                        height: `${shown.height}px`,
                     }"
-                    @pointerdown="grab('crop', 'move', $event)"
-                    @keydown="nudge('crop', $event)"
-                    @keyup="rest"
+                    @pointermove="
+                        drag($event);
+                        dragMark($event);
+                    "
+                    @pointerup="
+                        drop();
+                        dropMark();
+                    "
+                    @pointercancel="
+                        drop();
+                        dropMark();
+                    "
                 >
-                    <span class="photo-thirds" />
-                    <span
-                        v-for="handle in HANDLES"
-                        :key="handle"
-                        class="photo-handle"
-                        :data-test="`crop-${handle}`"
-                        :style="handleAt(handle)"
-                        @pointerdown.stop="grab('crop', handle, $event)"
-                    />
-                </div>
-                <template v-if="!comparing && tool === 'hide'">
+                    <canvas ref="preview" class="block size-full" />
                     <div
-                        v-for="(area, index) in edit.hidden"
-                        :key="index"
-                        class="photo-hidden absolute"
-                        :class="chosen === index && 'is-chosen'"
+                        v-if="!comparing && cropping"
+                        class="photo-crop absolute"
                         tabindex="0"
                         role="group"
-                        :aria-label="`${STYLES[area.style]}. Drag it or its handles; arrow keys move it, Delete takes it away.`"
-                        :data-test="`hidden-${index}`"
+                        aria-label="Crop box. Drag it or its handles; arrow keys move it."
+                        data-test="photo-crop"
                         :style="{
-                            ...boxAt(area),
-                            borderRadius: areaRounding(area),
+                            ...boxAt(edit.crop),
+                            borderRadius: cropRounding,
                             cursor: 'move',
                         }"
-                        @pointerdown.stop="grab(index, 'move', $event)"
-                        @keydown="nudge(index, $event)"
+                        @pointerdown="grab('crop', 'move', $event)"
+                        @keydown="nudge('crop', $event)"
                         @keyup="rest"
                     >
-                        <template v-if="chosen === index">
-                            <span
-                                v-for="handle in HANDLES"
-                                :key="handle"
-                                class="photo-handle is-small"
-                                :style="handleAt(handle)"
-                                @pointerdown.stop="grab(index, handle, $event)"
-                            />
-                            <div class="photo-hidden-tools" @pointerdown.stop>
-                                <Tip
-                                    v-for="each in AREA_SHAPES"
-                                    :key="each.shape"
-                                    :text="each.label"
-                                >
-                                    <button
-                                        type="button"
-                                        :class="
-                                            area.shape === each.shape && 'is-on'
-                                        "
-                                        :aria-label="each.label"
-                                        :aria-pressed="
-                                            area.shape === each.shape
-                                        "
-                                        :data-test="`hidden-shape-${each.shape}`"
-                                        @click.stop="reshape(index, each.shape)"
-                                    >
-                                        <component
-                                            :is="each.icon"
-                                            class="size-3"
-                                        />
-                                    </button>
-                                </Tip>
-                                <Tip text="Take it away">
-                                    <button
-                                        type="button"
-                                        :aria-label="`Take the ${STYLES[area.style].toLowerCase()} away`"
-                                        data-test="hidden-remove"
-                                        @click.stop="remove(index)"
-                                    >
-                                        <X class="size-3" />
-                                    </button>
-                                </Tip>
-                            </div>
-                        </template>
-                    </div>
-                </template>
-                <template v-if="!comparing && tool === 'mark'">
-                    <template
-                        v-for="(mark, index) in edit.marks"
-                        :key="`m${index}`"
-                    >
-                        <div
-                            v-if="mark.to"
-                            class="photo-mark-dot absolute"
-                            :class="markChosen === index && 'is-chosen'"
-                            tabindex="0"
-                            role="group"
-                            :aria-label="`What the ${MARK_NAMES[mark.kind].toLowerCase()} points at. Drag it; arrow keys move it.`"
-                            :data-test="`mark-${index}-to`"
-                            :style="
-                                handleOn(mark.to, { width: DOT, height: DOT })
-                            "
-                            @pointerdown.stop="grabMark(index, 'to', $event)"
-                            @keydown="nudgeMark(index, 'to', $event)"
-                            @keyup="rest"
+                        <span class="photo-thirds" />
+                        <span
+                            v-for="handle in HANDLES"
+                            :key="handle"
+                            class="photo-handle"
+                            :data-test="`crop-${handle}`"
+                            :style="handleAt(handle)"
+                            @pointerdown.stop="grab('crop', handle, $event)"
                         />
+                    </div>
+                    <template v-if="!comparing && tool === 'hide'">
                         <div
-                            class="photo-mark absolute"
-                            :class="[
-                                markChosen === index && 'is-chosen',
-                                mark.kind === 'label' && 'is-label',
-                            ]"
+                            v-for="(area, index) in edit.hidden"
+                            :key="index"
+                            class="photo-hidden absolute"
+                            :class="chosen === index && 'is-chosen'"
                             tabindex="0"
                             role="group"
-                            :aria-label="`${MARK_NAMES[mark.kind]}${mark.text ? `: ${mark.text}` : ''}. Drag it; arrow keys move it, Delete takes it away.`"
-                            :data-test="`mark-${index}`"
-                            :style="handleOn(mark, handleSize(mark))"
-                            @pointerdown.stop="grabMark(index, 'from', $event)"
-                            @keydown="nudgeMark(index, 'from', $event)"
+                            :aria-label="`${STYLES[area.style]}. Drag it or its handles; arrow keys move it, Delete takes it away.`"
+                            :data-test="`hidden-${index}`"
+                            :style="{
+                                ...boxAt(area),
+                                borderRadius: areaRounding(area),
+                                cursor: 'move',
+                            }"
+                            @pointerdown.stop="grab(index, 'move', $event)"
+                            @keydown="nudge(index, $event)"
                             @keyup="rest"
                         >
-                            <div
-                                v-if="markChosen === index"
-                                class="photo-hidden-tools"
-                                @pointerdown.stop
-                            >
-                                <Tip text="Take it away">
-                                    <button
-                                        type="button"
-                                        :aria-label="`Take the ${MARK_NAMES[mark.kind].toLowerCase()} away`"
-                                        data-test="mark-remove"
-                                        @click.stop="removeMark(index)"
+                            <template v-if="chosen === index">
+                                <span
+                                    v-for="handle in HANDLES"
+                                    :key="handle"
+                                    class="photo-handle is-small"
+                                    :style="handleAt(handle)"
+                                    @pointerdown.stop="
+                                        grab(index, handle, $event)
+                                    "
+                                />
+                                <div
+                                    class="photo-hidden-tools"
+                                    @pointerdown.stop
+                                >
+                                    <Tip
+                                        v-for="each in AREA_SHAPES"
+                                        :key="each.shape"
+                                        :text="each.label"
                                     >
-                                        <X class="size-3" />
-                                    </button>
-                                </Tip>
-                            </div>
+                                        <button
+                                            type="button"
+                                            :class="
+                                                area.shape === each.shape &&
+                                                'is-on'
+                                            "
+                                            :aria-label="each.label"
+                                            :aria-pressed="
+                                                area.shape === each.shape
+                                            "
+                                            :data-test="`hidden-shape-${each.shape}`"
+                                            @click.stop="
+                                                reshape(index, each.shape)
+                                            "
+                                        >
+                                            <component
+                                                :is="each.icon"
+                                                class="size-3"
+                                            />
+                                        </button>
+                                    </Tip>
+                                    <Tip text="Take it away">
+                                        <button
+                                            type="button"
+                                            :aria-label="`Take the ${STYLES[area.style].toLowerCase()} away`"
+                                            data-test="hidden-remove"
+                                            @click.stop="remove(index)"
+                                        >
+                                            <X class="size-3" />
+                                        </button>
+                                    </Tip>
+                                </div>
+                            </template>
                         </div>
                     </template>
-                </template>
+                    <template v-if="!comparing && tool === 'mark'">
+                        <template
+                            v-for="(mark, index) in edit.marks"
+                            :key="`m${index}`"
+                        >
+                            <div
+                                v-if="mark.to"
+                                class="photo-mark-dot absolute"
+                                :class="markChosen === index && 'is-chosen'"
+                                tabindex="0"
+                                role="group"
+                                :aria-label="`What the ${MARK_NAMES[mark.kind].toLowerCase()} points at. Drag it; arrow keys move it.`"
+                                :data-test="`mark-${index}-to`"
+                                :style="
+                                    handleOn(mark.to, {
+                                        width: DOT,
+                                        height: DOT,
+                                    })
+                                "
+                                @pointerdown.stop="
+                                    grabMark(index, 'to', $event)
+                                "
+                                @keydown="nudgeMark(index, 'to', $event)"
+                                @keyup="rest"
+                            />
+                            <div
+                                class="photo-mark absolute"
+                                :class="[
+                                    markChosen === index && 'is-chosen',
+                                    mark.kind === 'label' && 'is-label',
+                                ]"
+                                tabindex="0"
+                                role="group"
+                                :aria-label="`${MARK_NAMES[mark.kind]}${mark.text ? `: ${mark.text}` : ''}. Drag it; arrow keys move it, Delete takes it away.`"
+                                :data-test="`mark-${index}`"
+                                :style="handleOn(mark, handleSize(mark))"
+                                @pointerdown.stop="
+                                    grabMark(index, 'from', $event)
+                                "
+                                @keydown="nudgeMark(index, 'from', $event)"
+                                @keyup="rest"
+                            >
+                                <div
+                                    v-if="markChosen === index"
+                                    class="photo-hidden-tools"
+                                    @pointerdown.stop
+                                >
+                                    <Tip text="Take it away">
+                                        <button
+                                            type="button"
+                                            :aria-label="`Take the ${MARK_NAMES[mark.kind].toLowerCase()} away`"
+                                            data-test="mark-remove"
+                                            @click.stop="removeMark(index)"
+                                        >
+                                            <X class="size-3" />
+                                        </button>
+                                    </Tip>
+                                </div>
+                            </div>
+                        </template>
+                    </template>
+                </div>
             </div>
+            <canvas
+                v-show="bandSize.height > 0"
+                ref="keyShown"
+                class="block shrink-0"
+                data-test="photo-key"
+                :style="{
+                    width: `${bandSize.width}px`,
+                    height: `${bandSize.height}px`,
+                }"
+            />
         </div>
         <slot />
     </div>

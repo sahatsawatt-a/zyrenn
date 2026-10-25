@@ -3,6 +3,8 @@ import RangeField from '@/components/common/RangeField.vue';
 import {
     Aperture,
     Blend,
+    Check,
+    ChevronDown,
     Circle,
     Contrast,
     Crop as CropIcon,
@@ -29,9 +31,15 @@ import {
     X,
 } from '@lucide/vue';
 import type { Component } from 'vue';
+import { useLocalStorage } from '@vueuse/core';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import { Switch } from '@/components/ui/switch';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import {
     Select,
     SelectContent,
@@ -46,7 +54,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { driveRefOf, photoOriginal, savePhotoEdit } from '@/lib/drive';
+import {
+    driveRefOf,
+    photoOriginal,
+    replacePhotoEdit,
+    savePhotoEdit,
+} from '@/lib/drive';
 import type {
     HideStyle,
     Light,
@@ -98,6 +111,8 @@ const mime = ref<string | null>(null);
 const source = ref<{ ref: string; url: string } | null>(null);
 /** The picture opened was itself made in the editor. */
 const wasEdited = ref(false);
+/** The Drive picture opened, to put the edit in its place; null for any other. */
+const opened = ref<string | null>(null);
 const begun = ref<PhotoEdit>(UNEDITED);
 const edit = ref<PhotoEdit>(UNEDITED);
 const loading = ref(false);
@@ -203,6 +218,7 @@ const begin = async () => {
     error.value = '';
     image.value = null;
     source.value = null;
+    opened.value = null;
     wasEdited.value = false;
     comparing.value = false;
     ratio.value = 'free';
@@ -221,6 +237,7 @@ const begin = async () => {
             url = from.url;
             mime.value = from.mime;
             source.value = { ref: from.ref_id, url: from.url };
+            opened.value = found.file.ref_id;
             wasEdited.value = found.source !== null;
             start = fullEdit(found.edit);
         }
@@ -437,6 +454,25 @@ const markNames = computed(() => {
     );
 });
 
+// Where the numbers' names go: nowhere, under the picture, or down its side
+const keyPlaces = [
+    { id: 'off', label: 'Off' },
+    { id: 'below', label: 'Below' },
+    { id: 'side', label: 'Side' },
+] as const;
+
+const keyChoice = computed(() =>
+    edit.value.markKey ? edit.value.keyPlace : 'off',
+);
+
+const chooseKey = (place: 'off' | 'below' | 'side') => {
+    edit.value =
+        place === 'off'
+            ? { ...edit.value, markKey: false }
+            : { ...edit.value, markKey: true, keyPlace: place };
+    record();
+};
+
 const hasNumbers = computed(() =>
     edit.value.marks.some((mark) => mark.kind === 'number'),
 );
@@ -513,6 +549,14 @@ const onKey = (event: KeyboardEvent) => {
 
 // ---- keeping it ----
 
+// A new picture beside it, the one opened left as it was; or the one opened
+// replaced, wherever it is shown. The last chosen is chosen again.
+type SaveAs = 'new' | 'replace';
+const saveAs = useLocalStorage<SaveAs>('photo-editor.save-as', 'new');
+const replacing = computed(
+    () => saveAs.value === 'replace' && opened.value !== null,
+);
+
 const changed = computed(
     () => JSON.stringify(edit.value) !== JSON.stringify(begun.value),
 );
@@ -526,8 +570,26 @@ const save = async () => {
     error.value = '';
 
     try {
-        // Every edit undone: the original itself, with nothing new to keep
-        if (isUnedited(edit.value) && wasEdited.value && source.value) {
+        if (replacing.value && opened.value) {
+            const made = await renderPhoto(
+                image.value,
+                size.value,
+                edit.value,
+                mime.value,
+            );
+            const file = await replacePhotoEdit(
+                made.blob,
+                opened.value,
+                edit.value,
+            );
+            // Its own link, asked for afresh here: elsewhere it is asked again anyway
+            emit('saved', {
+                src: `${file.url}?v=${Date.now().toString(36)}`,
+                width: made.width,
+                height: made.height,
+            });
+        } else if (isUnedited(edit.value) && wasEdited.value && source.value) {
+            // Every edit undone: the original itself, with nothing new to keep
             emit('saved', { src: source.value.url, ...size.value });
         } else {
             const made = await renderPhoto(
@@ -629,7 +691,7 @@ watch(open, (now) => now && begin(), { immediate: true });
                 </div>
 
                 <div
-                    class="flex min-w-0 flex-col gap-4 md:max-h-[min(60vh,560px)] md:w-64 md:shrink-0 md:overflow-y-auto md:pr-1"
+                    class="flex min-w-0 flex-col gap-4 md:max-h-[min(60vh,560px)] md:w-64 md:shrink-0 md:overflow-y-auto md:p-1"
                 >
                     <div
                         class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1"
@@ -916,7 +978,7 @@ watch(open, (now) => now && begin(), { immediate: true });
                                                 ? edit.marks[markChosen]?.colour
                                                 : markColour) ===
                                                 colour.value &&
-                                            'ring-primary ring-2 ring-offset-1'
+                                            'ring-primary ring-offset-background ring-2 ring-offset-1'
                                         "
                                         :style="{
                                             backgroundColor: colour.value,
@@ -965,7 +1027,7 @@ watch(open, (now) => now && begin(), { immediate: true });
                                         class="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                                         :class="
                                             markChosen === index &&
-                                            'ring-primary ring-2 ring-offset-1'
+                                            'ring-primary ring-offset-background ring-2 ring-offset-1'
                                         "
                                         :style="{
                                             backgroundColor: mark.colour,
@@ -1024,20 +1086,35 @@ watch(open, (now) => now && begin(), { immediate: true });
                                     </Tip>
                                 </li>
                             </ul>
-                            <label
+                            <div
                                 v-if="hasNumbers"
                                 class="mt-2 flex items-center justify-between gap-2 text-xs"
                             >
-                                The names under the picture
-                                <Switch
-                                    :model-value="edit.markKey"
-                                    data-test="mark-key"
-                                    @update:model-value="
-                                        edit = { ...edit, markKey: $event };
-                                        record();
-                                    "
-                                />
-                            </label>
+                                The names
+                                <div
+                                    class="flex rounded-md border"
+                                    role="radiogroup"
+                                    aria-label="Where the names go"
+                                >
+                                    <button
+                                        v-for="place in keyPlaces"
+                                        :key="place.id"
+                                        type="button"
+                                        role="radio"
+                                        class="px-2 py-0.5 text-xs"
+                                        :class="
+                                            keyChoice === place.id
+                                                ? 'bg-primary text-primary-foreground'
+                                                : 'hover:bg-accent'
+                                        "
+                                        :aria-checked="keyChoice === place.id"
+                                        :data-test="`mark-key-${place.id}`"
+                                        @click="chooseKey(place.id)"
+                                    >
+                                        {{ place.label }}
+                                    </button>
+                                </div>
+                            </div>
                         </section>
                     </div>
                 </div>
@@ -1121,18 +1198,79 @@ watch(open, (now) => now && begin(), { immediate: true });
                         @click="open = false"
                         >Cancel</Button
                     >
-                    <Button
-                        class="flex-1 sm:flex-none"
-                        :disabled="!image || !changed || saving"
-                        data-test="photo-save"
-                        @click="save"
-                    >
-                        <LoaderCircle
-                            v-if="saving"
-                            class="size-4 animate-spin"
-                        />
-                        Save
-                    </Button>
+                    <!-- Save, and beside it how: as a new picture, or in this one's place -->
+                    <div class="flex flex-1 sm:flex-none">
+                        <Button
+                            class="flex-1 rounded-r-none sm:flex-none"
+                            :disabled="!image || !changed || saving"
+                            data-test="photo-save"
+                            @click="save"
+                        >
+                            <LoaderCircle
+                                v-if="saving"
+                                class="size-4 animate-spin"
+                            />
+                            {{ replacing ? 'Replace' : 'Save as new' }}
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    class="border-primary-foreground/20 rounded-l-none border-l px-2"
+                                    :disabled="!image || saving"
+                                    aria-label="How to save it"
+                                    data-test="photo-save-as"
+                                >
+                                    <ChevronDown class="size-4" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" class="w-64">
+                                <DropdownMenuItem
+                                    class="items-start gap-2"
+                                    data-test="photo-save-new"
+                                    @select="saveAs = 'new'"
+                                >
+                                    <Check
+                                        class="mt-0.5 size-4"
+                                        :class="replacing && 'invisible'"
+                                    />
+                                    <span>
+                                        <span class="block"
+                                            >Save as a new picture</span
+                                        >
+                                        <span
+                                            class="text-muted-foreground block text-xs"
+                                            >Beside this one, which stays as it
+                                            is</span
+                                        >
+                                    </span>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    class="items-start gap-2"
+                                    :disabled="!opened"
+                                    data-test="photo-save-replace"
+                                    @select="saveAs = 'replace'"
+                                >
+                                    <Check
+                                        class="mt-0.5 size-4"
+                                        :class="!replacing && 'invisible'"
+                                    />
+                                    <span>
+                                        <span class="block"
+                                            >Replace this picture</span
+                                        >
+                                        <span
+                                            class="text-muted-foreground block text-xs"
+                                            >{{
+                                                opened
+                                                    ? 'Everywhere it is shown. The original is kept in your Drive.'
+                                                    : 'Only a picture in your Drive can be replaced.'
+                                            }}</span
+                                        >
+                                    </span>
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </div>
             </DialogFooter>
         </DialogContent>

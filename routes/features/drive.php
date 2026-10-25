@@ -30,6 +30,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('drive')->name('drive.')->group(function () {
         Route::resource('files', DriveFileController::class)->only(['show', 'update', 'destroy']);
         Route::get('files/{file}/original', [PhotoEditController::class, 'original'])->name('files.original');
+        // The photo editor's picture put in the place of the one opened
+        Route::post('files/{file}/photo-edit', [PhotoEditController::class, 'replace'])->name('files.photo-edit');
         // A recording's words (#76)
         Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');
         Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])

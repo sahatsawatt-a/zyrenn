@@ -1,7 +1,7 @@
 import { owned } from './projects';
 import { xsrfToken } from './utils';
 import { pick } from '@/routes/drive';
-import { link, original, store } from '@/routes/drive/files';
+import { link, original, photoEdit, store } from '@/routes/drive/files';
 import * as transcriptRoutes from '@/routes/drive/files/transcript';
 import { store as photoEditStore } from '@/routes/drive/photo-edits';
 import { pick as projectPick } from '@/routes/projects/drive';
@@ -213,6 +213,39 @@ const appendFields = (body: FormData, name: string, value: unknown) => {
         );
     }
 };
+
+/**
+ * Put a picture from the photo editor in the place of the Drive picture
+ * `file` (a ref_id): the same file and link, as made by `edit`. One that was
+ * an original is kept beside it, as what the edit was made from.
+ */
+export async function replacePhotoEdit(
+    blob: Blob,
+    file: string,
+    edit: PhotoEdit,
+): Promise<DriveFile> {
+    const body = new FormData();
+    const ext =
+        blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1];
+    body.append('file', blob, `photo.${ext}`);
+    appendFields(body, 'edit', edit);
+
+    const response = await fetch(photoEdit.url(file), {
+        method: 'POST',
+        headers: jsonHeaders(),
+        body,
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            response.status === 403
+                ? 'You can’t change this picture. Save it as a new one instead.'
+                : 'Couldn’t replace the picture.',
+        );
+    }
+
+    return (await response.json()).file;
+}
 
 /**
  * Keep a picture from the photo editor in the Drive of wherever the page is,

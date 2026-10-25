@@ -99,7 +99,7 @@ const current = computed(
             @click="emit('pick', lookLight(look.light))"
         >
             <span
-                class="bg-muted block aspect-square w-full overflow-hidden rounded-md ring-offset-1"
+                class="bg-muted ring-offset-background block aspect-square w-full overflow-hidden rounded-md ring-offset-1"
                 :class="
                     current === look.id
                         ? 'ring-primary ring-2'
