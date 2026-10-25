@@ -8,6 +8,7 @@ import {
     Maximize,
     Minus,
     Plus,
+    SlidersHorizontal,
     X,
 } from '@lucide/vue';
 import { useElementSize, useEventListener, useScrollLock } from '@vueuse/core';
@@ -30,6 +31,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useMediaViewer } from '@/composables/useMediaViewer';
+import type { EditedPicture } from '@/composables/useMediaViewer';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -37,8 +39,28 @@ import Tip from '@/components/common/Tip.vue';
 const ModelViewer = defineAsyncComponent(
     () => import('@/components/model/ModelViewer.vue'),
 );
+const PhotoEditor = defineAsyncComponent(
+    () => import('@/components/photo/PhotoEditor.vue'),
+);
 
-const { items, index, isOpen, current, close, step } = useMediaViewer();
+const { items, index, isOpen, current, close, step, replace } =
+    useMediaViewer();
+
+// A picture edited where it is shown: only where whoever opened it may
+// change it (the opener gave it a way to keep the edit)
+const editing = ref(false);
+const editable = computed(
+    () => current.value?.type === 'image' && !!current.value.edit,
+);
+
+const edited = (picture: EditedPicture) => {
+    const item = current.value;
+
+    if (item?.type === 'image' && item.edit) {
+        item.edit(picture);
+        replace(index.value, picture.src);
+    }
+};
 
 // Zoom resizes the element rather than CSS-scaling it: a transform: scale()
 // stretches a bitmap rasterised at the fitted size, which blurs photos and
@@ -299,8 +321,9 @@ useEventListener(
     window,
     'keydown',
     (event: KeyboardEvent) => {
-        // An open menu has the keys (Escape shuts the menu, not the viewer)
-        if (!isOpen.value || saveMenuOpen.value) {
+        // An open menu has the keys (Escape shuts the menu, not the viewer),
+        // and the photo editor while a picture is edited
+        if (!isOpen.value || saveMenuOpen.value || editing.value) {
             return;
         }
 
@@ -336,8 +359,10 @@ useEventListener(
 
 <template>
     <Teleport to="body">
+        <!-- Put away while its picture is edited: the editor is a dialog below it -->
         <div
             v-if="isOpen && current"
+            v-show="!editing"
             class="fixed inset-0 z-[100] flex flex-col bg-black/90 text-white backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
@@ -456,6 +481,17 @@ useEventListener(
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </span>
+                </Tip>
+                <Tip v-if="editable" text="Edit photo">
+                    <button
+                        type="button"
+                        class="viewer-btn"
+                        aria-label="Edit photo"
+                        data-test="viewer-edit-photo"
+                        @click="editing = true"
+                    >
+                        <SlidersHorizontal class="size-4" />
+                    </button>
                 </Tip>
                 <Tip v-if="current.type !== 'svg'" text="Open original">
                     <a
@@ -592,6 +628,12 @@ useEventListener(
                 double-click to start over
             </p>
         </div>
+        <PhotoEditor
+            v-if="editing && current?.type === 'image'"
+            v-model:open="editing"
+            :src="current.src"
+            @saved="edited"
+        />
     </Teleport>
 </template>
 

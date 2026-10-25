@@ -1,21 +1,31 @@
 <script setup lang="ts">
-import { MapPin, Paperclip, X } from '@lucide/vue';
-import { onBeforeUnmount, ref, watch } from 'vue';
+import { MapPin, Paperclip, SlidersHorizontal, X } from '@lucide/vue';
+import { defineAsyncComponent, onBeforeUnmount, ref, watch } from 'vue';
 import type { DriveFile } from '@/lib/drive';
 import type { ChatPlace } from './MessagePlace.vue';
 import Tip from '@/components/common/Tip.vue';
 
 // What goes with the next message, to look at or take back: a place, or a
-// file -- a picture shown small before it is sent
+// file -- a picture shown small before it is sent, and edited if wanted:
+// the edited one, kept in the Drive, goes in its place
+
+const PhotoEditor = defineAsyncComponent(
+    () => import('@/components/photo/PhotoEditor.vue'),
+);
 
 const props = defineProps<{
     placed: ChatPlace | null;
     attached: File | DriveFile | null;
 }>();
 
-const emit = defineEmits<{ unplace: []; detach: [] }>();
+const emit = defineEmits<{
+    unplace: [];
+    detach: [];
+    edited: [file: DriveFile];
+}>();
 
 const preview = ref<string | null>(null);
+const editing = ref(false);
 
 watch(
     () => props.attached,
@@ -93,6 +103,17 @@ onBeforeUnmount(() => {
             <Paperclip class="size-4" />
         </span>
         <span class="min-w-0 truncate text-sm">{{ attached.name }}</span>
+        <Tip v-if="preview" text="Edit photo">
+            <button
+                type="button"
+                class="text-muted-foreground hover:text-foreground shrink-0 rounded-full p-0.5"
+                aria-label="Edit photo"
+                data-test="chat-attached-edit"
+                @click="editing = true"
+            >
+                <SlidersHorizontal class="size-4" />
+            </button>
+        </Tip>
         <Tip text="Remove the file">
             <button
                 type="button"
@@ -103,5 +124,11 @@ onBeforeUnmount(() => {
                 <X class="size-4" />
             </button>
         </Tip>
+        <PhotoEditor
+            v-if="editing && preview"
+            v-model:open="editing"
+            :src="preview"
+            @saved="$event.file && emit('edited', $event.file)"
+        />
     </div>
 </template>

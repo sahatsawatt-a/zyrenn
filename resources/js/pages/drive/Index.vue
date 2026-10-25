@@ -229,7 +229,17 @@ const viewed = (item: DriveFile): ViewerItem =>
         ? { type: 'video', src: item.url, title: item.name }
         : item.kind === 'model'
           ? { type: 'model', src: item.url, title: item.name }
-          : { type: 'image', src: item.url, alt: item.name };
+          : {
+                type: 'image',
+                src: item.url,
+                alt: item.name,
+                // Edited, the folder is listed again: a new copy, or this one changed
+                ...(editable.value && item.is_image
+                    ? {
+                          edit: () => router.reload({ only: ['files'] }),
+                      }
+                    : {}),
+            };
 
 const openFile = (file: DriveFile) => {
     if (media.value.includes(file)) {

@@ -1,7 +1,14 @@
 import { computed, ref, shallowRef } from 'vue';
 
 export type ViewerItem =
-    | { type: 'image'; src: string; alt?: string }
+    // `edit` is given where whoever opened it may change the picture: it is
+    // handed the picture the photo editor made, to put in the old one's place
+    | {
+          type: 'image';
+          src: string;
+          alt?: string;
+          edit?: (picture: EditedPicture) => void;
+      }
     // Played, not zoomed; `start` picks up where a smaller player left off
     | { type: 'video'; src: string; title?: string; start?: number }
     // Turned and zoomed by its own controls; its name says its format
@@ -9,6 +16,9 @@ export type ViewerItem =
     // Already-rendered markup, e.g. a Mermaid diagram, with a way to keep it
     // as a picture when whoever opened it can make one
     | { type: 'svg'; svg: string; title?: string; save?: SaveImage };
+
+/** A picture the photo editor made: where it is, and how big. */
+export type EditedPicture = { src: string; width: number; height: number };
 
 export type SaveImage = {
     /** Whether the Drive of wherever the page is will take it. */
@@ -44,5 +54,12 @@ export function useMediaViewer() {
         }
     };
 
-    return { items, index, isOpen, current, open, close, step };
+    /** The picture shown put in place of the one there, edited. */
+    const replace = (at: number, src: string) => {
+        items.value = items.value.map((item, each) =>
+            each === at && item.type === 'image' ? { ...item, src } : item,
+        );
+    };
+
+    return { items, index, isOpen, current, open, close, step, replace };
 }

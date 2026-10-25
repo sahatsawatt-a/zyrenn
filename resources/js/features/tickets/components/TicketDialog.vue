@@ -130,6 +130,19 @@ const show = (index: number) =>
                       type: 'image' as const,
                       src: picture.src,
                       alt: picture.name,
+                      // Edited, the picture takes the old one's place
+                      ...(props.canChange
+                          ? {
+                                edit: ({ src }: { src: string }) => {
+                                    draft.value.pictures =
+                                        draft.value.pictures.map((one) =>
+                                            one === picture
+                                                ? { ...one, src }
+                                                : one,
+                                        );
+                                },
+                            }
+                          : {}),
                   },
         ),
         index,

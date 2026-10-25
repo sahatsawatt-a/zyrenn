@@ -353,10 +353,31 @@ const pickKind = ref<MediaKind>('image');
 
 const showMedia = (index: number) =>
     viewer.open(
-        props.ticket.pictures.map((one) =>
+        props.ticket.pictures.map((one, at) =>
             isVideo(one)
                 ? { type: 'video' as const, src: one.src, title: one.name }
-                : { type: 'image' as const, src: one.src, alt: one.name },
+                : {
+                      type: 'image' as const,
+                      src: one.src,
+                      alt: one.name,
+                      // Edited, the picture takes the old one's place
+                      ...(props.canChange
+                          ? {
+                                edit: ({ src }: { src: string }) =>
+                                    save(
+                                        {
+                                            pictures: props.ticket.pictures.map(
+                                                (picture, each) =>
+                                                    each === at
+                                                        ? { ...picture, src }
+                                                        : picture,
+                                            ),
+                                        },
+                                        'Picture edited',
+                                    ),
+                            }
+                          : {}),
+                  },
         ),
         index,
     );

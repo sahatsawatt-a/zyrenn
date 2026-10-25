@@ -60,6 +60,7 @@ import {
     replacePhotoEdit,
     savePhotoEdit,
 } from '@/lib/drive';
+import type { DriveFile } from '@/lib/drive';
 import type {
     HideStyle,
     Light,
@@ -101,7 +102,15 @@ import Tip from '@/components/common/Tip.vue';
 const props = defineProps<{ src: string }>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{
-    saved: [picture: { src: string; width: number; height: number }];
+    /** The picture made: where it is, how big, and its Drive file when one was kept. */
+    saved: [
+        picture: {
+            src: string;
+            width: number;
+            height: number;
+            file?: DriveFile;
+        },
+    ];
 }>();
 
 const image = shallowRef<HTMLImageElement | null>(null);
@@ -587,6 +596,7 @@ const save = async () => {
                 src: `${file.url}?v=${Date.now().toString(36)}`,
                 width: made.width,
                 height: made.height,
+                file,
             });
         } else if (isUnedited(edit.value) && wasEdited.value && source.value) {
             // Every edit undone: the original itself, with nothing new to keep
@@ -613,6 +623,7 @@ const save = async () => {
                 src: file.url,
                 width: made.width,
                 height: made.height,
+                file,
             });
         }
 

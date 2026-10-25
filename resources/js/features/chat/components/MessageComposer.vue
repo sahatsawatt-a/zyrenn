@@ -145,6 +145,7 @@ function onKey(event: KeyboardEvent) {
             :attached="attached"
             @unplace="placed = null"
             @detach="attached = null"
+            @edited="attached = $event"
         />
         <AnswerWindow
             v-if="room.desk?.answer_until && !noting"

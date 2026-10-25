@@ -640,6 +640,32 @@ await runBoard('/demo/konva', async (ctx) => {
         `${small.size}; offered "${smallOption.replace(/\s+/g, ' ')}"`,
     );
 
+    // ---- edited where it is looked at ----
+
+    // Opened in the viewer, a picture one may change has Edit there too
+    await card('quarters.png').first().locator('button').first().click();
+    await byTest('viewer-edit-photo').click();
+    await byTest('photo-crop').waitFor();
+    await byTest('turn-right').click();
+    await byTest('photo-save').click();
+    await byTest('photo-editor').waitFor({ state: 'detached' });
+    let seen;
+    await soon(
+        'edited from the viewer, the viewer shows the edited picture',
+        async () => {
+            const src = await page
+                .locator('[role="dialog"] img')
+                .first()
+                .getAttribute('src')
+                .catch(() => null);
+            seen = src ? await read(src) : null;
+
+            return seen?.size === '200×400';
+        },
+        () => JSON.stringify(seen),
+    );
+    await page.keyboard.press('Escape');
+
     // ---- replacing the picture itself ----
 
     await card('quarters.png').hover();
