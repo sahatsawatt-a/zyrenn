@@ -47,8 +47,21 @@ const loadFont = (): Promise<Font> => {
     return font;
 };
 
-/** Steps a curve is cut into. */
+/** Steps a curve is cut into, at most. */
 const STEPS = 8;
+
+/**
+ * How far a curve's straight steps may stray from it, against the letters'
+ * height: a small label needs few, and each is triangles to build and draw.
+ */
+const STRAY = 0.01;
+
+/**
+ * Steps enough for a curve that bends `bend` (how far its middle point is
+ * off the line between its ends, roughly) to stray no more than `stray`.
+ */
+const stepsFor = (bend: number, stray: number) =>
+    Math.min(STEPS, Math.max(1, Math.ceil(Math.sqrt(bend / stray))));
 
 /**
  * The outlines of `text`, `size` high from the foot of a capital to its top,
@@ -59,6 +72,7 @@ export async function textOutlines(
     size: number,
 ): Promise<[number, number][][]> {
     const { commands } = (await loadFont()).getPath(text, 0, 0, size / 0.7);
+    const stray = size * STRAY;
     const outlines: [number, number][][] = [];
     let current: [number, number][] = [];
     let last: [number, number] = [0, 0];
@@ -79,9 +93,16 @@ export async function textOutlines(
             to(command.x, command.y);
         } else if (command.type === 'Q') {
             const [x0, y0] = [last[0], -last[1]];
+            const steps = stepsFor(
+                Math.hypot(
+                    x0 - 2 * command.x1 + command.x,
+                    y0 - 2 * command.y1 + command.y,
+                ) / 4,
+                stray,
+            );
 
-            for (let i = 1; i <= STEPS; i++) {
-                const t = i / STEPS;
+            for (let i = 1; i <= steps; i++) {
+                const t = i / steps;
                 const u = 1 - t;
                 to(
                     u * u * x0 + 2 * u * t * command.x1 + t * t * command.x,
@@ -90,9 +111,23 @@ export async function textOutlines(
             }
         } else if (command.type === 'C') {
             const [x0, y0] = [last[0], -last[1]];
+            const steps = stepsFor(
+                (3 / 4) *
+                    Math.max(
+                        Math.hypot(
+                            x0 - 2 * command.x1 + command.x2,
+                            y0 - 2 * command.y1 + command.y2,
+                        ),
+                        Math.hypot(
+                            command.x1 - 2 * command.x2 + command.x,
+                            command.y1 - 2 * command.y2 + command.y,
+                        ),
+                    ),
+                stray,
+            );
 
-            for (let i = 1; i <= STEPS; i++) {
-                const t = i / STEPS;
+            for (let i = 1; i <= steps; i++) {
+                const t = i / steps;
                 const u = 1 - t;
                 to(
                     u ** 3 * x0 +

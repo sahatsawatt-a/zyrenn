@@ -85,6 +85,13 @@ describe('buildDesign', () => {
         expect(built.solid?.index.length).toBe(36);
         expect(built.triangles).toBe(12);
     });
+
+    it('the same parts again are not built again', async () => {
+        const first = await build('a: box 3, 3, 3');
+
+        expect(await build('a: box 3, 3, 3')).toBe(first);
+        expect(await build('a: box 3, 3, 4')).not.toBe(first);
+    });
 });
 
 describe('export', () => {
@@ -184,7 +191,7 @@ describe('components', () => {
         });
 
         expect(first.volume).toBeCloseTo(2 * 416, 3);
-        expect(again.volume).toBeCloseTo(first.volume, 6);
+        expect(again).toBe(first);
         expect(changed.volume).toBeCloseTo(2 * 200, 3);
     });
 

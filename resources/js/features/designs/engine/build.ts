@@ -97,8 +97,28 @@ type MadeComponent = {
     problems: Problem[];
 };
 
-/** Components built on this page, by ref_id and revision. */
+/**
+ * A design as it is saved, in a word: its revision, and its text in short
+ * -- a system part an admin changed may start again at revision 1.
+ */
+const versionOf = (ref: string, { source, revision }: Components[string]) => {
+    let hash = 0x811c9dc5;
+
+    for (let i = 0; i < source.length; i++) {
+        hash = Math.imul(hash ^ source.charCodeAt(i), 0x01000193);
+    }
+
+    return `${ref}@${revision}:${(hash >>> 0).toString(36)}`;
+};
+
+/** Components built on this page, by versionOf. */
 const madeComponents = new Map<string, Promise<MadeComponent>>();
+
+/** Designs built on this page, the latest last: one opened again is there at once. */
+const madeDesigns = new Map<string, Promise<Built>>();
+
+/** How many designs built are kept. */
+const KEEP_DESIGNS = 8;
 
 type Assembly = {
     wasm: ManifoldToplevel;
@@ -111,15 +131,51 @@ type Assembly = {
 /**
  * Build a design's parts, measured in `mmPerUnit` millimetres to a unit
  * (1 for mm, 1000 for metres): the box and volume come in its own units.
+ * What it comes to is kept for the page, for the same parts again.
  */
 export async function buildDesign(
     parts: Part[],
     mmPerUnit = 1,
     components: Components = {},
 ): Promise<Built> {
-    const wasm = await loadManifold();
     // The system's designs as its admins left them, when the page has asked
     await systemPartsLoaded();
+    const all = { ...systemDesigns(), ...components };
+    // The same parts with the same designs in them come to the same thing
+    const key = JSON.stringify([
+        parts,
+        mmPerUnit,
+        Object.entries(all).map(([ref, design]) => versionOf(ref, design)),
+    ]);
+    let building = madeDesigns.get(key);
+
+    if (building) {
+        // The latest last, to be kept longest
+        madeDesigns.delete(key);
+    } else {
+        building = build(parts, mmPerUnit, all);
+        building.catch(() => madeDesigns.delete(key));
+    }
+
+    madeDesigns.set(key, building);
+
+    for (const old of madeDesigns.keys()) {
+        if (madeDesigns.size <= KEEP_DESIGNS) {
+            break;
+        }
+
+        madeDesigns.delete(old);
+    }
+
+    return building;
+}
+
+async function build(
+    parts: Part[],
+    mmPerUnit: number,
+    components: Components,
+): Promise<Built> {
+    const wasm = await loadManifold();
     // Everything Manifold makes lives in WebAssembly until it is let go
     const made: Disposable[] = [];
     const keep = <T extends Disposable>(m: T): T => (made.push(m), m);
@@ -131,8 +187,8 @@ export async function buildDesign(
     const assembly: Assembly = {
         wasm,
         keep,
-        // The system's own designs, which any design may use
-        components: { ...systemDesigns(), ...components },
+        // The system's own designs too, which any design may use
+        components,
         colours: new Map(),
     };
 
@@ -215,6 +271,18 @@ async function assemble(
     const { Manifold } = wasm;
     const past = PAST_MM / mmPerUnit;
     let whole: Manifold | null = null;
+    // Parts to add, joined in one go rather than each to all above it: far
+    // quicker for a board of many parts. A hole joins them first, to cut
+    // all that is above it.
+    let adding: Manifold[] = [];
+    const joined = () => {
+        if (adding.length) {
+            whole = keep(Manifold.union(whole ? [whole, ...adding] : adding));
+            adding = [];
+        }
+
+        return whole;
+    };
 
     for (const part of parts) {
         let shape: Manifold;
@@ -287,8 +355,8 @@ async function assemble(
             // Kept out of the solid that is drawn, so what it holds shows
             drawn.seen.push({ name: part.name, shape: placed });
         } else if (!part.hole) {
-            whole = whole ? keep(Manifold.union(whole, placed)) : placed;
-        } else if (whole || drawn?.seen.length) {
+            adding.push(placed);
+        } else if (joined() || drawn?.seen.length) {
             // A hole cuts what is above it, see-through parts too
             whole = whole ? keep(Manifold.difference(whole, placed)) : null;
 
@@ -303,7 +371,7 @@ async function assemble(
         }
     }
 
-    return whole;
+    return joined();
 }
 
 /**
@@ -379,7 +447,7 @@ async function componentOf(
         throw new Error(`designs are inside designs ${DEEPEST} deep at most`);
     }
 
-    const key = `${ref}@${design.revision}`;
+    const key = versionOf(ref, design);
     let making = madeComponents.get(key);
 
     if (!making) {
