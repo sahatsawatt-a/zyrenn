@@ -640,9 +640,6 @@ const handleAt = (handle: Handle) => ({
                         @keydown="nudge(index, $event)"
                         @keyup="rest"
                     >
-                        <span class="photo-hidden-label">{{
-                            STYLES[area.style]
-                        }}</span>
                         <template v-if="chosen === index">
                             <span
                                 v-for="handle in HANDLES"
@@ -811,17 +808,6 @@ const handleAt = (handle: Handle) => ({
 .photo-hidden.is-chosen,
 .photo-hidden:focus-visible {
     outline: 2px solid var(--primary);
-}
-.photo-hidden-label {
-    position: absolute;
-    top: 2px;
-    left: 4px;
-    font-size: 10px;
-    line-height: 1.2;
-    color: white;
-    text-shadow: 0 0 3px rgb(0 0 0 / 0.8);
-    pointer-events: none;
-    white-space: nowrap;
 }
 .photo-hidden-tools {
     /* Above the box, clear of its handles */
