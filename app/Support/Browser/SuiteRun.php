@@ -159,8 +159,8 @@ final class SuiteRun
                 report($problem);
             }
 
-            // Or the device doing it
-            if (Android::there()) {
+            // Or the device doing it, when one of its checks is done on one
+            if (Android::there() && collect($run->suite->checks)->contains(fn (array $check) => isset($check['device']))) {
                 rescue(fn () => DeviceCheck::stop($run->ref_id));
             }
         }
