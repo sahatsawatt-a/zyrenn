@@ -130,6 +130,66 @@ class ConnectionFactory extends Factory
     }
 
     /**
+     * A DuckDNS token, with a usual name.
+     */
+    public function duckdns(): static
+    {
+        return $this->state(['name' => 'Home name', 'service' => Services::DUCKDNS, 'settings' => ['domains' => 'myhome'], 'secrets' => ['token' => 'duck-token']]);
+    }
+
+    /**
+     * A No-IP DDNS key, with a usual name.
+     */
+    public function noip(): static
+    {
+        return $this->state(['name' => 'No-IP', 'service' => Services::NOIP, 'settings' => ['hostname' => 'myhome.ddns.net'], 'secrets' => ['username' => 'key-user', 'password' => 'key-pass']]);
+    }
+
+    /**
+     * A connection to one of the other services by its kind, with what it
+     * signs in by and the usual name it works on: DDNS services, hosts,
+     * tunnels.
+     *
+     * @param  array<string, string>  $settings
+     * @param  array<string, string>  $secrets
+     */
+    public function service(string $service, array $settings = [], array $secrets = []): static
+    {
+        return $this->state(['name' => ucfirst($service), 'service' => $service, 'settings' => $settings, 'secrets' => $secrets]);
+    }
+
+    /**
+     * A Cloudflare API token, with a usual domain and its account.
+     */
+    public function cloudflare(): static
+    {
+        return $this->state(['name' => 'Cloudflare', 'service' => Services::CLOUDFLARE, 'settings' => ['zone' => 'example.com', 'account_id' => 'acc1'], 'secrets' => ['api_token' => 'cf-token']]);
+    }
+
+    /**
+     * A Tailscale API access token, on the token's own tailnet.
+     */
+    public function tailscale(): static
+    {
+        return $this->state(['name' => 'Tailnet', 'service' => Services::TAILSCALE, 'settings' => [], 'secrets' => ['api_key' => 'tskey-api-test']]);
+    }
+
+    /**
+     * An Oracle Cloud API key: its private half as PEM, as the console's
+     * user pastes it.
+     */
+    public function oracle(string $privateKey): static
+    {
+        return $this->state(['name' => 'Oracle', 'service' => Services::ORACLE, 'settings' => [
+            'region' => 'ap-singapore-1',
+            'tenancy' => 'ocid1.tenancy.oc1..t1',
+            'user' => 'ocid1.user.oc1..u1',
+            'fingerprint' => '12:34:56',
+            'compartment' => 'ocid1.compartment.oc1..c1',
+        ], 'secrets' => ['private_key' => $privateKey]]);
+    }
+
+    /**
      * A Stripe test key, with a webhook signing secret for its trigger.
      */
     public function stripe(): static

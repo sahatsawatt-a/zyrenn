@@ -18,6 +18,7 @@ use App\Support\Connections\SignIns;
 use App\Support\Connections\ThreadsSignIn;
 use App\Support\Workflow\Inbound\Hooks;
 use App\Support\Workflow\Steps\GbPrimePayCall;
+use App\Support\Workflow\Steps\GithubCall;
 use App\Support\Workflow\Steps\KbankCall;
 use App\Support\Workflow\Steps\ScbCall;
 use App\Support\Workflow\Steps\TwoC2PCall;
@@ -49,13 +50,14 @@ class ConnectionController extends Controller
     {
         $owner = $this->owner($request);
         $project = $owner instanceof Project ? $owner : null;
+        $manage = $project === null || Gate::allows('contribute', $project);
 
         return Inertia::render($project ? 'projects/Connections' : 'settings/Connections', [
             'connections' => $owner->connections()->with('creator:id,name')->orderBy('name')->get()
-                ->map(fn (Connection $connection) => $this->describe($connection))
+                ->map(fn (Connection $connection) => $this->describe($connection, $manage))
                 ->values(),
             'services' => Services::all(),
-            'can' => ['manage' => $project === null || Gate::allows('contribute', $project)],
+            'can' => ['manage' => $manage],
             'project' => $project?->only(['ref_id', 'name']),
             // Who added, changed or removed one lately
             'activity' => Audit::forOwner($project === null ? $request->user()->id : null, $project?->id, 'connection', 20),
@@ -274,11 +276,12 @@ class ConnectionController extends Controller
 
     /**
      * What the page is told of a connection: its settings, and which secrets
-     * it holds -- never what they are.
+     * it holds -- never what they are. Only one that is given to the service
+     * by hand, like GitHub's webhook secret, is shown, to whoever may manage it.
      *
      * @return array<string, mixed>
      */
-    private function describe(Connection $connection): array
+    private function describe(Connection $connection, bool $manage): array
     {
         return [
             ...$connection->only(['ref_id', 'name', 'service']),
@@ -286,7 +289,7 @@ class ConnectionController extends Controller
             'saved_secrets' => array_keys($connection->secrets ?? []),
             'added_by' => $connection->creator?->name,
             'created_at' => $connection->created_at,
-            'hook' => self::hookOf($connection),
+            'hook' => self::hookOf($connection, $manage),
             'sign_in' => SignIns::describe($connection),
             // How its last test went; null before it was ever tested
             'check' => $connection->checked_at === null ? null : [
@@ -303,9 +306,9 @@ class ConnectionController extends Controller
      * a workflow using the bot is switched on. The address is null while
      * nothing outside can reach the app (WORKFLOWS_PUBLIC_URL).
      *
-     * @return array{url: string|null, set: string, hint?: string}|null
+     * @return array{url: string|null, set: string, hint?: string, secret?: string}|null
      */
-    private static function hookOf(Connection $connection): ?array
+    private static function hookOf(Connection $connection, bool $manage): ?array
     {
         return match (true) {
             $connection->service === Services::WHATSAPP => [
@@ -367,7 +370,8 @@ class ConnectionController extends Controller
             $connection->service === Services::GITHUB => [
                 'url' => Hooks::url("github/{$connection->ref_id}"),
                 'set' => 'by_hand',
-                'hint' => 'For a workflow to start on what happens in a repository: in its Settings → Webhooks → Add webhook (or an organisation\'s, for all of its repositories), paste it as the Payload URL, choose application/json, give the connection\'s webhook secret as the Secret, and pick the events to send.',
+                'hint' => 'For a workflow to start on what happens in a repository: in its Settings → Webhooks → Add webhook (or an organisation\'s, for all of its repositories), paste it as the Payload URL, choose application/json, paste the secret as the Secret, and pick the events the workflow starts on -- Pull requests and Pull request reviews, say. GitHub then sends a ping: a green tick under Recent Deliveries means the two match.',
+                ...$manage ? ['secret' => GithubCall::webhookSecret($connection)] : [],
             ],
             $connection->service === 'line' => ['url' => Hooks::url("line/{$connection->ref_id}"), 'set' => 'by_hand'],
             $connection->service === 'telegram' && $connection->setting('receive') !== 'poll' => ['url' => Hooks::url("telegram/{$connection->ref_id}"), 'set' => 'by_app'],

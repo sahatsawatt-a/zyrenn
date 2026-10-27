@@ -31,7 +31,7 @@ final class ServiceKinds
      */
     public static function all(): array
     {
-        return [...self::serpapi(), ...self::tavily(), ...self::github(), ...self::stripe(), ...self::promptx(), ...self::promptxProject(), ...self::telegram(), ...self::line(), ...self::whatsapp(), ...self::channel(), ...self::linkedin(), ...self::facebook(), ...self::instagram(), ...self::threads(), ...self::thaiPay(), ...self::scb(), ...self::bbl(), ...self::gateways(), ...self::pure()];
+        return [...self::serpapi(), ...self::tavily(), ...self::ddns(), ...self::cloudflare(), ...self::tailscale(), ...self::oracle(), ...self::hosting(), ...self::tunnels(), ...self::discord(), ...self::code(), ...self::github(), ...self::stripe(), ...self::promptx(), ...self::promptxProject(), ...self::telegram(), ...self::line(), ...self::whatsapp(), ...self::channel(), ...self::linkedin(), ...self::facebook(), ...self::instagram(), ...self::threads(), ...self::thaiPay(), ...self::scb(), ...self::bbl(), ...self::gateways(), ...self::pure()];
     }
 
     // --- SerpApi ---
@@ -170,6 +170,378 @@ final class ServiceKinds
         ];
     }
 
+    // --- Dynamic DNS: DuckDNS, No-IP ---
+
+    /**
+     * A name kept pointing at an address that moves: one step a call.
+     *
+     * @return list<NodeType>
+     */
+    private static function ddns(): array
+    {
+        $duck = ['name' => 'connection', 'label' => 'DuckDNS', 'type' => 'connection', 'required' => true, 'services' => ['duckdns']];
+        $domains = ['name' => 'domains', 'label' => 'Names', 'type' => 'template', 'required' => false, 'placeholder' => 'myhome', 'help' => 'The part before .duckdns.org; several with commas between. Empty, the connection\'s usual ones.'];
+        $ip = ['name' => 'ip', 'label' => 'IPv4 address', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("address").ip }}', 'help' => 'Empty, the address the call comes from: this machine\'s public one.'];
+        $ipv6 = ['name' => 'ipv6', 'label' => 'IPv6 address', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("address").ipv6 }}', 'help' => 'Empty, none is sent.'];
+
+        return [
+            self::kind('duckdns.update', Steps\DdnsCall::class, 'DuckDNS: point a name', 'map-pin', 'Points DuckDNS names at an address: the one given, or where the call comes from. Gives out names, ip and ipv6 as DuckDNS has them now, changed (false when they were already there) and reply, DuckDNS\'s own words.', [$duck, $domains, $ip, $ipv6]),
+            self::kind('duckdns.clear', Steps\DdnsCall::class, 'DuckDNS: clear a name', 'eraser', 'Takes a DuckDNS name\'s addresses away, so it points nowhere. Gives out names, changed and reply.', [$duck, $domains]),
+            self::kind('duckdns.txt', Steps\DdnsCall::class, 'DuckDNS: set a TXT record', 'file-key', 'Sets or clears the TXT record of DuckDNS names: what a certificate\'s DNS check (Let\'s Encrypt\'s) asks to find there. Gives out names, txt, changed and reply.', [
+                $duck,
+                $domains,
+                ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'set', 'options' => ['set' => 'Set it', 'clear' => 'Clear it']],
+                ['name' => 'txt', 'label' => 'TXT record', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.body.token }}', 'when' => ['do' => 'set']],
+            ]),
+            self::kind('noip.update', Steps\DdnsCall::class, 'No-IP: point a name', 'map-pin', 'Points No-IP names at an address: the one given, or this machine\'s public one. A name already there is left alone unless told otherwise -- No-IP blocks a client that keeps sending the address it has. Gives out names, ip, changed, sent (false when nothing needed sending) and reply, No-IP\'s own words.', [
+                ['name' => 'connection', 'label' => 'No-IP', 'type' => 'connection', 'required' => true, 'services' => ['noip']],
+                ['name' => 'hostname', 'label' => 'Names', 'type' => 'template', 'required' => false, 'placeholder' => 'myhome.ddns.net', 'help' => 'Several with commas between. Empty, the connection\'s usual one.'],
+                [...$ip, 'help' => 'Empty, this machine\'s public address, asked of ipify.'],
+                $ipv6,
+                ['name' => 'always', 'label' => 'When already there', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Send nothing', 'yes' => 'Send it anyway'], 'help' => 'Whether a name is already there is told by looking it up. Sending again and again what No-IP has can get the name blocked.'],
+            ]),
+            ...self::moreDdns($ip, $ipv6),
+        ];
+    }
+
+    /**
+     * The other DDNS services' "point a name": each its own step, in its
+     * own group, alike in what they ask.
+     *
+     * @param  Setting  $ip
+     * @param  Setting  $ipv6
+     * @return list<NodeType>
+     */
+    private static function moreDdns(array $ip, array $ipv6): array
+    {
+        $always = ['name' => 'always', 'label' => 'When already there', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Send nothing', 'yes' => 'Send it anyway'], 'help' => 'Whether a name is already there is told by looking it up, so the service is not sent what it has.'];
+        $hostname = fn (string $placeholder) => ['name' => 'hostname', 'label' => 'Names', 'type' => 'template', 'required' => false, 'placeholder' => $placeholder, 'help' => 'Several with commas between. Empty, the connection\'s usual one.'];
+        $gives = ' Gives out names, ip, changed, sent (false when nothing needed sending) and reply, the service\'s own words.';
+        $here = [...$ip, 'help' => 'Empty, this machine\'s public address, asked of ipify.'];
+        // What each takes: [service, label, placeholder of a name (null: it is named by its token), IPv6 too]
+        $services = [
+            ['dynu', 'Dynu', 'myhome.freeddns.org', true],
+            ['he', 'Hurricane Electric', 'home.example.com', true],
+            ['dyndns', 'DynDNS', 'home.example.com', true],
+            ['desec', 'deSEC', 'myhome.dedyn.io', true],
+            ['dynv6', 'dynv6', 'myhome.dynv6.net', true],
+            ['freedns', 'FreeDNS', null, false],
+            ['namecheap', 'Namecheap', 'home.example.com', false],
+            ['cloudns', 'ClouDNS', null, false],
+        ];
+
+        return array_values(array_map(fn (array $one) => self::kind("{$one[0]}.update", Steps\DdnsCall::class, "{$one[1]}: point a name", 'map-pin', $one[2] === null
+            ? "Points the {$one[1]} record its token or link is for at where the call comes from: this machine. Left alone when it is there already -- give the name in Names to have it looked up.{$gives}"
+            : "Points {$one[1]} names at an address: the one given, or this machine's public one, unless they are there already.{$gives}", [
+                ['name' => 'connection', 'label' => $one[1], 'type' => 'connection', 'required' => true, 'services' => [$one[0]]],
+                $one[2] === null ? [...$hostname('home.mooo.com'), 'help' => 'Only to look it up first. Empty, it is always sent.'] : $hostname($one[2]),
+                ...$one[2] === null ? [] : [$here],
+                ...$one[3] ? [$ipv6] : [],
+                $always,
+            ]), $services));
+    }
+
+    // --- Cloudflare ---
+
+    /**
+     * @return list<NodeType>
+     */
+    private static function cloudflare(): array
+    {
+        $as = ['name' => 'connection', 'label' => 'Cloudflare', 'type' => 'connection', 'required' => true, 'services' => ['cloudflare']];
+        $name = ['name' => 'name', 'label' => 'Name', 'type' => 'template', 'required' => true, 'placeholder' => 'home.example.com', 'help' => 'The full name; its domain is found from it.'];
+        $zone = ['name' => 'zone', 'label' => 'Domain', 'type' => 'template', 'required' => false, 'placeholder' => 'example.com', 'help' => 'Empty, the connection\'s usual one.'];
+        $types = ['A' => 'A (IPv4)', 'AAAA' => 'AAAA (IPv6)', 'CNAME' => 'CNAME (another name)', 'TXT' => 'TXT (words)'];
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings, bool $sends = false) => self::kind($type, Steps\CloudflareCall::class, $label, $icon, $description, [$as, ...array_values($settings)], $sends);
+
+        return [
+            $kind('cloudflare.dns_point', 'Cloudflare: point a name', 'map-pin', 'Points a DNS name where it should: made where it is missing, changed where it differs, left as it is where it is right -- DDNS on a domain of your own. An A record with nothing to point at points at this machine\'s public address. Gives out id, name, type, content, proxied, zone, changed and made.', [
+                $name,
+                ['name' => 'type', 'label' => 'Record', 'type' => 'choice', 'required' => true, 'default' => 'A', 'options' => $types],
+                ['name' => 'content', 'label' => 'Points at', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("address").ip }}', 'help' => 'An address, a name, or words for TXT. Empty for an A record: this machine\'s public address.'],
+                ['name' => 'proxied', 'label' => 'Through Cloudflare', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'No: straight to the address', 'yes' => 'Yes: Cloudflare\'s proxy in front (hides the address)'], 'when' => ['type' => ['A', 'AAAA', 'CNAME']]],
+                ['name' => 'ttl', 'label' => 'Kept for', 'type' => 'number', 'required' => false, 'default' => 1, 'help' => 'Seconds a lookup is kept, 60 at least; 1 for Cloudflare\'s own choice.'],
+            ]),
+            $kind('cloudflare.dns_records', 'Cloudflare: list DNS records', 'list', 'Lists a domain\'s DNS records. Gives out records -- each with its id, type, name, content, proxied and ttl -- zone and count.', [
+                $zone,
+                ['name' => 'type', 'label' => 'Of', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'Every kind', ...$types, 'MX' => 'MX (mail)']],
+                [...$name, 'required' => false, 'help' => 'Only this name. Empty, every one.'],
+            ]),
+            $kind('cloudflare.dns_remove', 'Cloudflare: remove a DNS name', 'trash-2', 'Removes a name\'s DNS records: of one kind, or all of them. Gives out removed and count.', [
+                $name,
+                ['name' => 'type', 'label' => 'Which', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'All its records', ...$types]],
+            ], sends: true),
+            $kind('cloudflare.tunnels', 'Cloudflare: tunnels', 'cable', 'Lists the account\'s tunnels and whether each is up now -- a check that this machine is still reachable from outside. Gives out tunnels -- each with its id, name, status (healthy, degraded, down or inactive), up and connections -- count, all_up and down: the names of those not up.', [
+                ['name' => 'name', 'label' => 'Tunnel', 'type' => 'template', 'required' => false, 'help' => 'Only this one, by its name. Empty, all.'],
+            ]),
+            $kind('cloudflare.purge', 'Cloudflare: clear the cache', 'refresh-ccw', 'Has Cloudflare forget what it keeps of a domain\'s pages and files, so the next visit fetches them fresh -- after a deploy. Gives out zone, everything and urls.', [
+                $zone,
+                ['name' => 'what', 'label' => 'What', 'type' => 'choice', 'required' => true, 'default' => 'everything', 'options' => ['everything' => 'Everything', 'urls' => 'These addresses']],
+                ['name' => 'urls', 'label' => 'Addresses', 'type' => 'template', 'required' => false, 'placeholder' => 'https://example.com/app.js', 'help' => 'Up to 30, with commas between or one on a line.', 'when' => ['what' => 'urls']],
+            ]),
+        ];
+    }
+
+    // --- Tailscale ---
+
+    /**
+     * @return list<NodeType>
+     */
+    private static function tailscale(): array
+    {
+        $as = ['name' => 'connection', 'label' => 'Tailscale', 'type' => 'connection', 'required' => true, 'services' => ['tailscale']];
+        $device = ['name' => 'device', 'label' => 'Device', 'type' => 'template', 'required' => true, 'placeholder' => 'my-laptop', 'help' => 'Its name, host name or id.'];
+        $yes = fn (string $name, string $label, string $default, string $help) => ['name' => $name, 'label' => $label, 'type' => 'choice', 'required' => true, 'default' => $default, 'options' => ['no' => 'No', 'yes' => 'Yes'], 'help' => $help];
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings, bool $sends = false) => self::kind($type, Steps\TailscaleCall::class, $label, $icon, $description, [$as, ...array_values($settings)], $sends);
+
+        return [
+            $kind('tailscale.devices', 'Tailscale: devices', 'laptop', 'Lists the tailnet\'s devices. Gives out devices -- each with its id, name, hostname, os, ip and addresses, online, last_seen, authorized, key_expires, tags and update_available -- count, and names: their names with commas between.', [
+                ['name' => 'only', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'all', 'options' => ['all' => 'All of them', 'online' => 'Those on now', 'offline' => 'Those off', 'waiting' => 'Those waiting to be let in']],
+            ]),
+            $kind('tailscale.device_authorize', 'Tailscale: let a device in', 'shield-check', 'Lets a device that waits for approval into the tailnet, or keeps one out. Gives out the device.', [
+                $device,
+                ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'in', 'options' => ['in' => 'Let it in', 'out' => 'Keep it out']],
+            ]),
+            $kind('tailscale.device_remove', 'Tailscale: remove a device', 'trash-2', 'Takes a device off the tailnet; it has to sign in again to come back. Gives out removed.', [$device], sends: true),
+            $kind('tailscale.key_create', 'Tailscale: make an auth key', 'key-round', 'Makes a key a new device joins the tailnet with -- a server set up by a workflow, say. The key is given out in the run, as Tailscale shows it once: give it on at once, and keep the run to yourself. Gives out key, id, expires and tags.', [
+                $yes('reusable', 'More than once', 'no', 'Whether several devices may join with it.'),
+                $yes('ephemeral', 'Gone when off', 'no', 'Whether a device that joins with it is removed once it goes offline: for short-lived servers.'),
+                $yes('preauthorized', 'Let in at once', 'yes', 'Whether a device that joins with it needs no approval.'),
+                ['name' => 'tags', 'label' => 'Tags', 'type' => 'template', 'required' => false, 'placeholder' => 'server', 'help' => 'Tags its devices get, with commas between; each has to be in the tailnet\'s policy.'],
+                ['name' => 'days', 'label' => 'Lasts', 'type' => 'number', 'required' => false, 'default' => 1, 'help' => 'Days, 1 to 90.'],
+                ['name' => 'description', 'label' => 'Called', 'type' => 'template', 'required' => false, 'placeholder' => 'Relay server'],
+            ]),
+        ];
+    }
+
+    // --- Oracle Cloud ---
+
+    /**
+     * @return list<NodeType>
+     */
+    private static function oracle(): array
+    {
+        $as = ['name' => 'connection', 'label' => 'Oracle Cloud', 'type' => 'connection', 'required' => true, 'services' => ['oracle']];
+        $server = ['name' => 'server', 'label' => 'Server', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("servers").servers, 1).id }}', 'help' => 'Its OCID, ocid1.instance…'];
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings, bool $sends = false) => self::kind($type, Steps\OracleCall::class, $label, $icon, $description, [$as, ...array_values($settings)], $sends);
+
+        return [
+            $kind('oracle.servers', 'Oracle Cloud: servers', 'server', 'Lists the servers in the connection\'s compartment, each with its public address. Gives out servers -- each with its id, name, state, shape, ocpus, memory, domain, created, public_ip and private_ip -- and count.', [
+                ['name' => 'state', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'All but those let go', 'running' => 'Running', 'stopped' => 'Stopped']],
+                ['name' => 'addresses', 'label' => 'Their addresses', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Asked for (two calls more a server)', 'no' => 'Left out']],
+            ]),
+            $kind('oracle.server', 'Oracle Cloud: read a server', 'server', 'Reads a server and its addresses. Gives out id, name, state, shape, ocpus, memory, domain, created, public_ip and private_ip.', [$server]),
+            $kind('oracle.server_action', 'Oracle Cloud: start or stop a server', 'power', 'Starts, stops or restarts a server. Gives out the server, its state as Oracle has it just after, and action.', [
+                $server,
+                ['name' => 'action', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'START', 'options' => ['START' => 'Start', 'SOFTSTOP' => 'Stop, letting it shut down', 'STOP' => 'Stop at once', 'SOFTRESET' => 'Restart, letting it shut down', 'RESET' => 'Restart at once']],
+            ], sends: true),
+            $kind('oracle.server_create', 'Oracle Cloud: make a server', 'server-cog', 'Makes a server -- an Always Free one too: tried in each availability domain until one has room, and when none has, tried again in 10 minutes by itself. Gives out the server, and tried: the domains tried.', [
+                ['name' => 'name', 'label' => 'Called', 'type' => 'template', 'required' => false, 'placeholder' => 'relay'],
+                ['name' => 'shape', 'label' => 'Shape', 'type' => 'template', 'required' => true, 'default' => 'VM.Standard.A1.Flex', 'help' => 'VM.Standard.A1.Flex (ARM; free up to 4 OCPUs and 24 GB in all) or VM.Standard.E2.1.Micro (AMD; free, 1 GB).'],
+                ['name' => 'ocpus', 'label' => 'OCPUs', 'type' => 'number', 'required' => false, 'default' => 1, 'help' => 'For a .Flex shape.'],
+                ['name' => 'memory', 'label' => 'Memory', 'type' => 'number', 'required' => false, 'default' => 6, 'help' => 'GB, for a .Flex shape.'],
+                ['name' => 'subnet', 'label' => 'Subnet', 'type' => 'template', 'required' => true, 'placeholder' => 'ocid1.subnet.oc1…', 'help' => 'Its OCID, from the network\'s page.'],
+                ['name' => 'os', 'label' => 'System', 'type' => 'template', 'required' => false, 'default' => 'Canonical Ubuntu', 'help' => 'Its newest image for the shape is used.'],
+                ['name' => 'os_version', 'label' => 'Version', 'type' => 'template', 'required' => false, 'default' => '24.04'],
+                ['name' => 'image', 'label' => 'Image', 'type' => 'template', 'required' => false, 'help' => 'An image\'s OCID, in place of the system and version.'],
+                ['name' => 'disk', 'label' => 'Disk', 'type' => 'number', 'required' => false, 'help' => 'GB. Empty, the image\'s own (about 47); free up to 200 in all.'],
+                ['name' => 'ssh_key', 'label' => 'SSH public key', 'type' => 'template', 'required' => false, 'placeholder' => 'ssh-ed25519 AAAA…'],
+                ['name' => 'cloud_init', 'label' => 'On first start', 'type' => 'template', 'required' => false, 'help' => 'A cloud-init script it runs once, to set itself up.'],
+                ['name' => 'domain', 'label' => 'Availability domain', 'type' => 'template', 'required' => false, 'help' => 'Empty, each in turn until one has room.'],
+                ['name' => 'public_ip', 'label' => 'Public address', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Given one', 'no' => 'None']],
+            ], sends: true),
+        ];
+    }
+
+    // --- Servers by the hour: DigitalOcean, Hetzner, Vultr, Linode ---
+
+    /**
+     * Each host its own group of four steps that ask alike (HostingCall).
+     *
+     * @return list<NodeType>
+     */
+    private static function hosting(): array
+    {
+        // [host, its name, what it calls a server, a size, a region, an image]
+        $hosts = [
+            ['digitalocean', 'DigitalOcean', 'droplet', 's-1vcpu-1gb', 'sgp1', 'ubuntu-24-04-x64'],
+            ['hetzner', 'Hetzner', 'server', 'cx22', 'fsn1', 'ubuntu-24.04'],
+            ['vultr', 'Vultr', 'instance', 'vc2-1c-1gb', 'sgp', '2284'],
+            ['linode', 'Linode', 'linode', 'g6-nanode-1', 'ap-south', 'linode/ubuntu24.04'],
+        ];
+        $kinds = [];
+
+        foreach ($hosts as [$host, $label, $server, $size, $region, $image]) {
+            $as = ['name' => 'connection', 'label' => $label, 'type' => 'connection', 'required' => true, 'services' => [$host]];
+            $kind = fn (string $op, string $title, string $icon, string $description, array $settings, bool $sends = false) => self::kind("{$host}.{$op}", Steps\HostingCall::class, "{$label}: {$title}", $icon, $description, [$as, ...array_values($settings)], $sends);
+
+            $kinds[] = $kind('servers', "{$server}s", 'server', "Lists the account's {$server}s with their public addresses. Gives out servers -- each with its id, name, status, running, ip, ipv6, size and region -- count and names.", [
+                ['name' => 'state', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'All of them', 'running' => 'Running', 'stopped' => 'Not running']],
+            ]);
+            $kinds[] = $kind('server_action', "start or stop a {$server}", 'power', "Starts, stops or restarts a {$server}. Gives out id, action and asked: the host's own word for it.", [
+                ['name' => 'server', 'label' => ucfirst($server), 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("servers").servers, 1).id }}', 'help' => 'Its id, as the servers step gives it.'],
+                ['name' => 'action', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'reboot', 'options' => ['start' => 'Start', 'stop' => 'Stop, letting it shut down', 'off' => 'Stop at once', 'reboot' => 'Restart']],
+            ], sends: true);
+            $kinds[] = $kind('server_create', "make a {$server}", 'server-cog', "Makes a {$server}, paid by the hour while it is there. Gives out the server as the servers step does: its address may come a moment later.", [
+                ['name' => 'name', 'label' => 'Called', 'type' => 'template', 'required' => false, 'placeholder' => 'relay'],
+                ['name' => 'size', 'label' => 'Size', 'type' => 'template', 'required' => true, 'default' => $size, 'help' => "{$label}'s name for one; {$size} is about the smallest."],
+                ['name' => 'region', 'label' => 'Region', 'type' => 'template', 'required' => true, 'default' => $region],
+                ['name' => 'image', 'label' => 'Image', 'type' => 'template', 'required' => true, 'default' => $image],
+                ['name' => 'ssh_key', 'label' => 'SSH key', 'type' => 'template', 'required' => false, 'help' => $host === 'linode' ? 'The public key itself.' : "A key's id or fingerprint, as {$label} keeps it."],
+                ['name' => 'cloud_init', 'label' => 'On first start', 'type' => 'template', 'required' => false, 'help' => 'A cloud-init script it runs once, to set itself up.'],
+            ], sends: true);
+            $kinds[] = $kind('dns_point', 'point a DNS name', 'map-pin', "Points a DNS name on {$label}'s DNS where it should: made where it is missing, changed where it differs, left as it is where it is right -- DDNS on a domain of your own. An A record with nothing to point at points at this machine. Gives out name, type, content, changed and made.", [
+                ['name' => 'name', 'label' => 'Name', 'type' => 'template', 'required' => true, 'placeholder' => 'home.example.com'],
+                ['name' => 'domain', 'label' => 'Domain', 'type' => 'template', 'required' => false, 'placeholder' => 'example.com', 'help' => 'Empty, the connection\'s usual one.'],
+                ['name' => 'type', 'label' => 'Record', 'type' => 'choice', 'required' => true, 'default' => 'A', 'options' => ['A' => 'A (IPv4)', 'AAAA' => 'AAAA (IPv6)', 'CNAME' => 'CNAME (another name)', 'TXT' => 'TXT (words)']],
+                ['name' => 'content', 'label' => 'Points at', 'type' => 'template', 'required' => false, 'help' => 'Empty for an A record: this machine\'s public address.'],
+                ['name' => 'ttl', 'label' => 'Kept for', 'type' => 'number', 'required' => false, 'default' => 300, 'help' => 'Seconds, 60 at least.'],
+            ], sends: true);
+        }
+
+        return $kinds;
+    }
+
+    // --- Discord, as a bot ---
+
+    /**
+     * Beside "Send to Discord" (CommonKinds), which posts by a webhook.
+     *
+     * @return list<NodeType>
+     */
+    private static function discord(): array
+    {
+        $bot = ['name' => 'connection', 'label' => 'Bot', 'type' => 'connection', 'required' => true, 'services' => ['discord_bot']];
+        $channel = ['name' => 'channel', 'label' => 'Channel', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.channel_id }}', 'help' => 'Its id. Empty, the connection\'s usual one.'];
+        $guild = ['name' => 'guild', 'label' => 'Server', 'type' => 'template', 'required' => false, 'help' => 'Its id. Empty, the connection\'s usual one.'];
+        $message = ['name' => 'message', 'label' => 'Message', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("send").id }}', 'help' => 'Its id.'];
+        $user = ['name' => 'user', 'label' => 'Person', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("messages").messages, 1).author.id }}', 'help' => 'Their user id.'];
+        $text = ['name' => 'text', 'label' => 'Text', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("ask").text }}', 'help' => 'Markdown, as Discord writes it; at most 2000 characters.'];
+        $embeds = ['name' => 'embeds', 'label' => 'Embeds', 'type' => 'template', 'required' => false, 'placeholder' => '{"title": "Paid", "description": "฿350", "color": 5763719}', 'help' => 'Rich cards, as Discord\'s docs write them: one, or a list.'];
+        $gives = ' Gives out id, channel_id, text, author, at, reply_to and files.';
+        $kind = fn (string $type, string $label, string $icon, string $description, array $settings, bool $sends = false) => self::kind($type, Steps\DiscordCall::class, $label, $icon, $description, [$bot, ...array_values($settings)], $sends);
+
+        return [
+            $kind('discord.bot_send', 'Discord: send as the bot', 'send', 'Sends a message to a channel as the bot -- a reply to one, too. A mention of everyone or a role pings nobody unless allowed.'.$gives, [
+                $channel,
+                $text,
+                $embeds,
+                ['name' => 'reply_to', 'label' => 'In reply to', 'type' => 'template', 'required' => false, 'help' => 'A message\'s id in that channel.'],
+                ['name' => 'mentions', 'label' => 'Mentions of everyone and roles', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Ping nobody', 'yes' => 'Ping them']],
+            ], sends: true),
+            $kind('discord.messages', 'Discord: read a channel', 'messages-square', 'Reads a channel\'s latest messages, oldest first -- or only those after one, to read what is new each time. Needs Message Content Intent on the bot to see what people wrote. Gives out messages -- each with its id, text, author (id, name, username, bot), at, reply_to and files -- count, and last: the newest one\'s id.', [
+                $channel,
+                ['name' => 'after', 'label' => 'After', 'type' => 'template', 'required' => false, 'help' => 'A message\'s id: only those after it.'],
+                ['name' => 'count', 'label' => 'At most', 'type' => 'number', 'required' => false, 'default' => 20, 'help' => 'Up to 100.'],
+                ['name' => 'bots', 'label' => 'Bots\' messages', 'type' => 'choice', 'required' => true, 'default' => 'no', 'options' => ['no' => 'Left out', 'yes' => 'Kept']],
+            ]),
+            $kind('discord.dm', 'Discord: write to a person', 'message-circle', 'Sends a person a message of their own, as the bot. They have to share a server with it.'.$gives, [$user, $text, $embeds], sends: true),
+            $kind('discord.message_edit', 'Discord: edit a message', 'pencil', 'Changes what one of the bot\'s own messages says.'.$gives, [$channel, $message, [...$text, 'required' => true]]),
+            $kind('discord.message_delete', 'Discord: delete a message', 'trash-2', 'Takes a message away: the bot\'s own, or anyone\'s with Manage Messages. Gives out id, channel_id and deleted.', [$channel, $message], sends: true),
+            $kind('discord.react', 'Discord: react', 'smile-plus', 'Reacts to a message with an emoji, as the bot. Gives out id, channel_id and emoji.', [
+                $channel,
+                $message,
+                ['name' => 'emoji', 'label' => 'Emoji', 'type' => 'template', 'required' => false, 'default' => '👍', 'help' => 'An emoji, or a server\'s own as name:id.'],
+            ]),
+            $kind('discord.channels', 'Discord: a server\'s channels', 'list', 'Lists a server\'s channels. Gives out channels -- each with its id, name, kind, topic and parent_id -- and count.', [
+                $guild,
+                ['name' => 'only', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'text', 'options' => ['text' => 'Those to write in', 'all' => 'All of them']],
+            ]),
+            $kind('discord.role', 'Discord: give or take a role', 'badge-check', 'Gives a member a role, or takes it -- after they pay, say. The bot\'s own role has to be above it. Gives out user_id, role_id and given.', [
+                $guild,
+                $user,
+                ['name' => 'role', 'label' => 'Role', 'type' => 'template', 'required' => true, 'help' => 'Its id: right-click the role, Copy Role ID.'],
+                ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'give', 'options' => ['give' => 'Give it', 'take' => 'Take it']],
+            ], sends: true),
+        ];
+    }
+
+    // --- Ways in: ngrok, ZeroTier ---
+
+    /**
+     * @return list<NodeType>
+     */
+    private static function tunnels(): array
+    {
+        $network = ['name' => 'network', 'label' => 'Network', 'type' => 'template', 'required' => false, 'help' => 'Its 16-character id. Empty, the connection\'s usual one.'];
+        $zerotier = ['name' => 'connection', 'label' => 'ZeroTier', 'type' => 'connection', 'required' => true, 'services' => ['zerotier']];
+
+        return [
+            self::kind('ngrok.endpoints', Steps\TunnelCall::class, 'ngrok: endpoints online', 'cable', 'Lists the account\'s endpoints online now -- a check that a tunnel is up. Gives out endpoints -- each with its id, url, type, proto and to -- count, and up: whether the address asked for is among them (any, when none is asked). How much has been sent ngrok does not tell by its API.', [
+                ['name' => 'connection', 'label' => 'ngrok', 'type' => 'connection', 'required' => true, 'services' => ['ngrok']],
+                ['name' => 'url', 'label' => 'Address', 'type' => 'template', 'required' => false, 'placeholder' => 'https://my-app.ngrok-free.dev', 'help' => 'The one that should be up. Empty, any.'],
+            ]),
+            self::kind('ngrok.agents', Steps\TunnelCall::class, 'ngrok: agents online', 'laptop', 'Lists the ngrok agents connected now -- this machine\'s tunnel among them. Gives out agents -- each with its id, version, os, region, ip, started and authtoken -- count, and online: whether any is.', [
+                ['name' => 'connection', 'label' => 'ngrok', 'type' => 'connection', 'required' => true, 'services' => ['ngrok']],
+            ]),
+            self::kind('ngrok.agent_command', Steps\TunnelCall::class, 'ngrok: restart an agent', 'refresh-ccw', 'Tells an agent to restart -- a stuck tunnel brought back -- to stop, or to update itself to ngrok\'s newest. Gives out session and done.', [
+                ['name' => 'connection', 'label' => 'ngrok', 'type' => 'connection', 'required' => true, 'services' => ['ngrok']],
+                ['name' => 'session', 'label' => 'Agent', 'type' => 'template', 'required' => false, 'placeholder' => '{{ item(node("agents").agents, 1).id }}', 'help' => 'Its session id. Empty, the one agent online.'],
+                ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'restart', 'options' => ['restart' => 'Restart it', 'stop' => 'Stop it', 'update' => 'Update it']],
+            ], sends: true),
+            self::kind('zerotier.members', Steps\TunnelCall::class, 'ZeroTier: members', 'laptop', 'Lists a network\'s members. Gives out members -- each with its id, name, authorized, ips, online, address and version -- count and names.', [
+                $zerotier,
+                $network,
+                ['name' => 'only', 'label' => 'Only', 'type' => 'choice', 'required' => true, 'default' => 'all', 'options' => ['all' => 'All of them', 'waiting' => 'Those waiting to be let in', 'online' => 'Those online']],
+            ]),
+            self::kind('zerotier.member_authorize', Steps\TunnelCall::class, 'ZeroTier: let a member in', 'shield-check', 'Lets a member that waits into the network, or keeps one out. Gives out id, network and authorized.', [
+                $zerotier,
+                $network,
+                ['name' => 'member', 'label' => 'Member', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("members").members, 1).id }}', 'help' => 'Its 10-character node id.'],
+                ['name' => 'do', 'label' => 'Do', 'type' => 'choice', 'required' => true, 'default' => 'in', 'options' => ['in' => 'Let it in', 'out' => 'Keep it out']],
+            ]),
+        ];
+    }
+
+    // --- Code: a codebase read, cut, fingerprinted and compared ---
+
+    /**
+     * Built-in, needing no account. What one hands the next is kept in the
+     * Drive, too large to give out (CodeSteps).
+     *
+     * @return list<NodeType>
+     */
+    private static function code(): array
+    {
+        $zip = ['name' => 'file', 'label' => 'Codebase', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("repo").file }}', 'help' => 'A zip of it in the Drive: "GitHub: read a repository" gives one, or put one there.'];
+        $only = ['name' => 'only', 'label' => 'Only', 'type' => 'template', 'required' => false, 'placeholder' => 'app/**, resources/js/**', 'help' => 'Paths to keep to, with commas between: * is any part of a name, ** any folders; one without a slash is a name anywhere (*.php). Empty, every file. vendor, node_modules, builds and lock files are left out unless named here.'];
+        $not = ['name' => 'not', 'label' => 'Not', 'type' => 'template', 'required' => false, 'placeholder' => 'tests/**, *.test.ts', 'help' => 'Paths to leave out too.'];
+        $folder = ['name' => 'folder', 'label' => 'Kept in', 'type' => 'template', 'required' => false, 'default' => 'Code', 'help' => 'A Drive folder; a file of the same name there is written over.'];
+        $name = ['name' => 'name', 'label' => 'Called', 'type' => 'template', 'required' => false, 'help' => 'Empty, named after what it was made from.'];
+
+        return [
+            self::kind('code.files', Steps\CodeSteps::class, 'Code: list the files', 'folder-tree', 'Lists a codebase\'s files and counts its lines by language. Gives out files (the first 500, each with its path, language and lines), count, lines, languages -- each with its files and lines -- and cut, true when there were more than 500.', [$zip, $only, $not]),
+            self::kind('code.pieces', Steps\CodeSteps::class, 'Code: split into pieces', 'scissors', 'Cuts a codebase into pieces to compare: its functions and other blocks, found by braces or (Python) by indentation, or windows of lines. They are kept in the Drive with their text, for "Code: fingerprint". Gives out file, count, files and lines.', [
+                $zip,
+                $only,
+                $not,
+                ['name' => 'by', 'label' => 'Pieces', 'type' => 'choice', 'required' => true, 'default' => 'blocks', 'options' => ['blocks' => 'Functions and blocks (windows where a language has none)', 'windows' => 'Windows of lines']],
+                ['name' => 'least', 'label' => 'At least', 'type' => 'number', 'required' => false, 'default' => 6, 'help' => 'Lines, not counting blank ones: shorter pieces are left out.'],
+                ['name' => 'window', 'label' => 'Window', 'type' => 'number', 'required' => false, 'default' => 30, 'help' => 'Lines in a window; each overlaps the next by half.'],
+                $folder,
+                $name,
+            ]),
+            self::kind('code.fingerprint', Steps\CodeSteps::class, 'Code: fingerprint', 'fingerprint', 'Makes each piece a fingerprint that a copy of it shares, even reordered a little -- and, with names ignored, renamed. Works on "Code: split into pieces"\'s file, or on any list of texts an earlier step gave out (notes, messages). Kept in the Drive, for "Code: find alike pieces". Gives out file, count, and left_out: pieces too short to say anything by, or lists of values.', [
+                [...$zip, 'label' => 'Pieces', 'required' => false, 'placeholder' => '{{ node("pieces").file }}', 'help' => '"Code: split into pieces"\'s file. Empty, the list below.'],
+                ['name' => 'items', 'label' => 'Or a list', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("notes").notes }}', 'help' => 'Texts, or records each with a text and a path or title.'],
+                ['name' => 'names', 'label' => 'Names', 'type' => 'choice', 'required' => true, 'default' => 'keep', 'options' => ['keep' => 'Count: only copies alike in their names too', 'ignore' => 'Ignore: copies with their names changed match too']],
+                ['name' => 'run', 'label' => 'Run', 'type' => 'number', 'required' => false, 'default' => 5, 'help' => 'Tokens taken together, 2 to 12: fewer finds looser likeness.'],
+                ['name' => 'data', 'label' => 'Lists of values', 'type' => 'choice', 'required' => true, 'default' => 'leave', 'options' => ['leave' => 'Left out: alike in shape, nothing to make one of', 'keep' => 'Kept']],
+                $folder,
+                $name,
+            ]),
+            self::kind('code.similar', Steps\CodeSteps::class, 'Code: find alike pieces', 'copy', 'Finds the pieces alike enough to be copies of one another, and groups each with its copies -- the largest repeat first: what to make one of. Gives out groups (each with alike, least, copies, lines, repeated and its pieces, by path and lines), count, repeated (the lines that would go), compared, text (a report to read, or give an AI to suggest how) and file: every group, kept in the Drive.', [
+                [...$zip, 'label' => 'Fingerprints', 'placeholder' => '{{ node("fingerprint").file }}', 'help' => '"Code: fingerprint"\'s file.'],
+                ['name' => 'least', 'label' => 'At least', 'type' => 'number', 'required' => false, 'default' => 80, 'help' => 'Percent alike, 30 to 100.'],
+                ['name' => 'lines', 'label' => 'Pieces of at least', 'type' => 'number', 'required' => false, 'default' => 6, 'help' => 'Lines: shorter ones are not compared.'],
+                ['name' => 'same_file', 'label' => 'Within one file', 'type' => 'choice', 'required' => true, 'default' => 'yes', 'options' => ['yes' => 'Counted too', 'no' => 'Only copies in other files']],
+                ['name' => 'most', 'label' => 'Groups given out', 'type' => 'number', 'required' => false, 'default' => 20, 'help' => 'The largest, at most 50; the file has them all.'],
+                $folder,
+                $name,
+            ]),
+        ];
+    }
+
     // --- GitHub ---
 
     /**
@@ -294,6 +666,13 @@ final class ServiceKinds
             $kind('github.release_latest', 'GitHub: latest release', 'package', 'Reads the newest release that is not a draft or pre-release: its tag, name, notes and url.', [$repo]),
 
             // Anything else
+            self::kind('github.repo_read', Steps\GithubRepoRead::class, 'GitHub: read a repository', 'folder-git-2', 'Downloads a repository\'s files at a branch, tag or commit -- in one go, not a call a file -- and keeps them in the Drive as a zip, for the Code steps to read: its copy from before written over. Gives out file, repo, ref, files, lines and languages: the lines of each.', [
+                $as,
+                $repo,
+                ['name' => 'ref', 'label' => 'Branch, tag or commit', 'type' => 'template', 'required' => false, 'placeholder' => 'main', 'help' => 'Empty, the repository\'s usual branch.'],
+                ['name' => 'folder', 'label' => 'Kept in', 'type' => 'template', 'required' => false, 'default' => 'Code', 'help' => 'A Drive folder; made when it is not there.'],
+                ['name' => 'name', 'label' => 'Called', 'type' => 'template', 'required' => false, 'help' => 'Empty, owner-name.zip.'],
+            ]),
             $kind('github.request', 'GitHub: any call', 'globe', 'Any call of GitHub\'s REST API, as docs.github.com writes it, with the connection\'s token. Gives out answer: what GitHub answered.', [
                 ['name' => 'method', 'label' => 'Method', 'type' => 'choice', 'required' => true, 'default' => 'GET', 'options' => ['GET' => 'GET', 'POST' => 'POST', 'PATCH' => 'PATCH', 'PUT' => 'PUT', 'DELETE' => 'DELETE']],
                 ['name' => 'path', 'label' => 'Path', 'type' => 'template', 'required' => true, 'placeholder' => '/repos/owner/name/topics'],

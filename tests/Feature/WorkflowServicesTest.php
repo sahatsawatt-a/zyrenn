@@ -11,13 +11,16 @@ use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Connections\Meta;
 use App\Support\Connections\PromptxSignIn;
+use App\Support\Outside\RemoteDownload;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Inbound\Envelope;
 use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
+use App\Support\Workflow\Steps\CloudflareCall;
 use App\Support\Workflow\Steps\WhatsAppApi;
+use App\Support\Workflow\Templates;
 use Database\Factories\ConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -1966,5 +1969,544 @@ class WorkflowServicesTest extends TestCase
         $gone = Connection::factory()->promptx(days: -1, refresh: 'refresh-old')->for($user)->create();
         $this->assertStringContainsString('type its password on the connection', $runs($gone)->error['message']);
         $this->assertSame('refresh-old', $gone->fresh()->secret('refresh_token'));
+    }
+
+    // --- DDNS and cloud accounts ---
+
+    public function test_a_ddns_step_points_a_name_and_says_whether_it_moved(): void
+    {
+        $user = User::factory()->create();
+        $duck = Connection::factory()->duckdns()->for($user)->create()->ref_id;
+        $noip = Connection::factory()->noip()->for($user)->create()->ref_id;
+        // The name already where the last step points it; the other not yet
+        RemoteDownload::resolveUsing(fn (string $host) => $host === 'there.ddns.net' ? ['27.55.105.54'] : ['1.2.3.4']);
+        Http::fake([
+            'api.ipify.org*' => Http::response(['ip' => '27.55.105.54']),
+            'www.duckdns.org/*' => Http::sequence()
+                ->push("OK\n27.55.105.54\n\nUPDATED")
+                ->push("OK\n\n\nUPDATED")
+                ->push("OK\n_acme-token\nUPDATED"),
+            'dynupdate.no-ip.com/*' => Http::response('good 27.55.105.54'),
+        ]);
+
+        $run = $this->runChain($user, [
+            $this->node('address', 'http.public_ip'),
+            $this->node('duck', 'duckdns.update', ['connection' => $duck, 'domains' => 'Home.duckdns.org, office', 'ip' => '{{ node("address").ip }}']),
+            $this->node('clear', 'duckdns.clear', ['connection' => $duck]),
+            $this->node('txt', 'duckdns.txt', ['connection' => $duck, 'do' => 'set', 'txt' => '_acme-token']),
+            $this->node('noip', 'noip.update', ['connection' => $noip]),
+            $this->node('there', 'noip.update', ['connection' => $noip, 'hostname' => 'there.ddns.net']),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame('27.55.105.54', $this->step($run, 'address')->output['ip']);
+        $duckdns = Http::recorded(fn ($request) => str_contains($request->url(), 'duckdns.org'))->map(fn (array $pair) => $pair[0]->data())->values()->all();
+        // Names without .duckdns.org, in small letters; asked to say more than OK
+        $this->assertSame(['domains' => 'home,office', 'ip' => '27.55.105.54', 'token' => 'duck-token', 'verbose' => 'true'], $duckdns[0]);
+        $this->assertSame(['domains' => 'myhome', 'clear' => 'true', 'token' => 'duck-token', 'verbose' => 'true'], $duckdns[1]);
+        $this->assertSame(['domains' => 'myhome', 'txt' => '_acme-token', 'token' => 'duck-token', 'verbose' => 'true'], $duckdns[2]);
+        $this->assertSame(['names' => ['home.duckdns.org', 'office.duckdns.org'], 'ip' => '27.55.105.54', 'ipv6' => null, 'changed' => true], array_slice($this->step($run, 'duck')->output, 1, 4));
+        $this->assertSame(['_acme-token', true], [$this->step($run, 'txt')->output['txt'], $this->step($run, 'txt')->output['changed']]);
+
+        // No-IP: signed in as the key, saying what asks; the name already there is not sent
+        $sent = Http::recorded(fn ($request) => str_contains($request->url(), 'no-ip.com'))->values();
+        $this->assertCount(1, $sent);
+        $this->assertSame(['hostname' => 'myhome.ddns.net', 'myip' => '27.55.105.54'], $sent[0][0]->data());
+        $this->assertTrue($sent[0][0]->hasHeader('Authorization', 'Basic '.base64_encode('key-user:key-pass')));
+        $this->assertStringStartsWith('Zyrenn/1.0', $sent[0][0]->header('User-Agent')[0]);
+        $this->assertSame([true, true], [$this->step($run, 'noip')->output['changed'], $this->step($run, 'noip')->output['sent']]);
+        $this->assertSame([false, false], [$this->step($run, 'there')->output['changed'], $this->step($run, 'there')->output['sent']]);
+    }
+
+    public function test_a_ddns_service_that_says_no_is_said_in_words(): void
+    {
+        $user = User::factory()->create();
+        $duck = Connection::factory()->duckdns()->for($user)->create()->ref_id;
+        $noip = Connection::factory()->noip()->for($user)->create()->ref_id;
+        $answer = '';
+        Http::fake(function () use (&$answer) {
+            return Http::response($answer);
+        });
+        $failed = function (string $type, string $connection, string $says, array $settings = []) use ($user, &$answer) {
+            $answer = $says;
+
+            return $this->step($this->runChain($user, [$this->node('it', $type, ['connection' => $connection, 'ip' => '1.2.3.4', 'always' => 'yes', ...$settings])], []), 'it')->error['message'];
+        };
+
+        $this->assertStringContainsString('the token is not this account\'s', $failed('duckdns.update', $duck, 'KO'));
+        $this->assertStringContainsString('No-IP has no such name', $failed('noip.update', $noip, 'nohost'));
+        $this->assertStringContainsString('refused the username or password', $failed('noip.update', $noip, 'badauth'));
+        $this->assertStringContainsString('"not-an-ip" is not an IP address', $failed('duckdns.update', $duck, 'OK', ['ip' => 'not-an-ip']));
+    }
+
+    public function test_cloudflare_points_a_name_making_changing_or_leaving_it(): void
+    {
+        $user = User::factory()->create();
+        $cloudflare = Connection::factory()->cloudflare()->for($user)->create()->ref_id;
+        // home.example.com has an old address; www none yet; mail is right already
+        $records = [
+            'home.example.com' => [['id' => 'r1', 'type' => 'A', 'name' => 'home.example.com', 'content' => '1.1.1.1', 'proxied' => false, 'ttl' => 1]],
+            'www.example.com' => [],
+            'mail.example.com' => [['id' => 'r3', 'type' => 'A', 'name' => 'mail.example.com', 'content' => '27.55.105.54', 'proxied' => false, 'ttl' => 1]],
+        ];
+        $ok = fn (mixed $result) => Http::response(['success' => true, 'errors' => [], 'result' => $result]);
+        Http::fake(function ($request) use ($records, $ok) {
+            $url = str_replace(CloudflareCall::API, '', $request->url());
+            parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+
+            return match (true) {
+                str_contains($url, 'api.ipify.org') => Http::response(['ip' => '27.55.105.54']),
+                str_starts_with($url, '/zones?') => $ok(($query['name'] ?? '') === 'example.com' ? [['id' => 'z1', 'name' => 'example.com']] : []),
+                $request->method() === 'GET' && str_starts_with($url, '/zones/z1/dns_records') => $ok($records[$query['name'] ?? ''] ?? array_merge(...array_values($records))),
+                $request->method() === 'POST' && $url === '/zones/z1/dns_records' => $ok(['id' => 'r2', ...$request->data()]),
+                $request->method() === 'PATCH' => $ok(['id' => 'r1', ...$request->data()]),
+                str_starts_with($url, '/accounts/acc1/cfd_tunnel') => $ok([['id' => 't1', 'name' => 'zyrenn', 'status' => 'healthy', 'connections' => [[], []]], ['id' => 't2', 'name' => 'old', 'status' => 'down', 'connections' => []]]),
+                $url === '/zones/z1/purge_cache' => $ok(['id' => 'z1']),
+                default => Http::response(['success' => false, 'errors' => [['message' => "nothing at {$url}"]]], 404),
+            };
+        });
+        $on = fn (array $settings) => ['connection' => $cloudflare, ...$settings];
+
+        $run = $this->runChain($user, [
+            $this->node('home', 'cloudflare.dns_point', $on(['name' => 'Home.example.com', 'type' => 'A', 'proxied' => 'no'])),
+            $this->node('www', 'cloudflare.dns_point', $on(['name' => 'www.example.com', 'type' => 'CNAME', 'content' => 'home.example.com', 'proxied' => 'yes'])),
+            $this->node('mail', 'cloudflare.dns_point', $on(['name' => 'mail.example.com', 'type' => 'A', 'content' => '27.55.105.54'])),
+            $this->node('all', 'cloudflare.dns_records', $on(['type' => 'any'])),
+            $this->node('tunnels', 'cloudflare.tunnels', $on([])),
+            $this->node('purge', 'cloudflare.purge', $on(['what' => 'everything'])),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        // An old address changed, a missing name made, a right one left alone
+        $this->assertSame(['27.55.105.54', true, false], [$this->step($run, 'home')->output['content'], $this->step($run, 'home')->output['changed'], $this->step($run, 'home')->output['made']]);
+        $this->assertSame(['home.example.com', true, true, true], [$this->step($run, 'www')->output['content'], $this->step($run, 'www')->output['proxied'], $this->step($run, 'www')->output['changed'], $this->step($run, 'www')->output['made']]);
+        $this->assertSame([false, 'example.com'], [$this->step($run, 'mail')->output['changed'], $this->step($run, 'mail')->output['zone']]);
+        $this->assertSame(2, $this->step($run, 'all')->output['count']);
+        $this->assertSame([2, false, true], [$this->step($run, 'tunnels')->output['count'], $this->step($run, 'tunnels')->output['all_up'], $this->step($run, 'tunnels')->output['tunnels'][0]['up']]);
+        $writes = Http::recorded(fn ($request) => in_array($request->method(), ['POST', 'PATCH'], true))->map(fn (array $pair) => [$pair[0]->method(), $pair[0]->data()])->values()->all();
+        $this->assertSame(['PATCH', ['type' => 'A', 'name' => 'home.example.com', 'content' => '27.55.105.54', 'ttl' => 1, 'proxied' => false]], $writes[0]);
+        $this->assertSame(['POST', ['type' => 'CNAME', 'name' => 'www.example.com', 'content' => 'home.example.com', 'ttl' => 1, 'proxied' => true]], $writes[1]);
+        $this->assertSame(['POST', ['purge_everything' => true]], $writes[2]);
+        $this->assertTrue(Http::recorded()->every(fn (array $pair) => str_contains($pair[0]->url(), 'ipify') || $pair[0]->hasHeader('Authorization', 'Bearer cf-token')));
+    }
+
+    public function test_tailscale_lists_devices_lets_one_in_and_makes_a_key(): void
+    {
+        $user = User::factory()->create();
+        $tailscale = Connection::factory()->tailscale()->for($user)->create()->ref_id;
+        Http::fake([
+            'api.tailscale.com/api/v2/tailnet/-/devices*' => Http::response(['devices' => [
+                ['id' => 'd1', 'nodeId' => 'n1', 'name' => 'laptop.tail1234.ts.net', 'hostname' => 'laptop', 'os' => 'linux', 'addresses' => ['100.64.0.1', 'fd7a::1'], 'connectedToControl' => true, 'authorized' => true, 'expires' => '2027-04-01T00:00:00Z'],
+                ['id' => 'd2', 'nodeId' => 'n2', 'name' => 'relay.tail1234.ts.net', 'hostname' => 'relay', 'os' => 'linux', 'addresses' => ['100.64.0.2'], 'connectedToControl' => false, 'authorized' => false],
+            ]]),
+            'api.tailscale.com/api/v2/device/d2/authorized' => Http::response([]),
+            'api.tailscale.com/api/v2/tailnet/-/keys' => Http::response(['id' => 'k1', 'key' => 'tskey-auth-k1', 'expires' => '2026-10-26T00:00:00Z']),
+        ]);
+        $on = fn (array $settings = []) => ['connection' => $tailscale, ...$settings];
+
+        $run = $this->runChain($user, [
+            $this->node('waiting', 'tailscale.devices', $on(['only' => 'waiting'])),
+            $this->node('in', 'tailscale.device_authorize', $on(['device' => 'Relay', 'do' => 'in'])),
+            $this->node('key', 'tailscale.key_create', $on(['reusable' => 'no', 'ephemeral' => 'yes', 'preauthorized' => 'yes', 'tags' => 'server, tag:relay', 'days' => 200])),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $waiting = $this->step($run, 'waiting')->output;
+        $this->assertSame([1, 'relay', '100.64.0.2', false], [$waiting['count'], $waiting['devices'][0]['name'], $waiting['devices'][0]['ip'], $waiting['devices'][0]['online']]);
+        $this->assertTrue($this->step($run, 'in')->output['authorized']);
+        $this->assertSame('tskey-auth-k1', $this->step($run, 'key')->output['key']);
+        $made = Http::recorded(fn ($request) => str_ends_with($request->url(), '/keys'))->first()[0]->data();
+        // Tags named as the policy names them; at most 90 days
+        $this->assertSame(['reusable' => false, 'ephemeral' => true, 'preauthorized' => true, 'tags' => ['tag:server', 'tag:relay']], $made['capabilities']['devices']['create']);
+        $this->assertSame(90 * 86400, $made['expirySeconds']);
+        $this->assertSame(['authorized' => true], Http::recorded(fn ($request) => str_ends_with($request->url(), '/authorized'))->first()[0]->data());
+    }
+
+    public function test_oracle_signs_each_call_and_makes_a_server_where_there_is_room(): void
+    {
+        $user = User::factory()->create();
+        $pair = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($pair, $private);
+        $public = openssl_pkey_get_details($pair)['key'];
+        // Pasted onto one line, as a field may leave it
+        $oracle = Connection::factory()->oracle(str_replace("\n", ' ', $private))->for($user)->create()->ref_id;
+        $signed = [];
+        Http::fake(function ($request) use ($public, &$signed) {
+            // The signature is checked as Oracle checks it: the headers it names, signed by the key
+            preg_match('/headers="([^"]+)",signature="([^"]+)"/', $request->header('authorization')[0] ?? '', $parts);
+            $uri = parse_url($request->url());
+            $lines = array_map(fn (string $name) => $name === '(request-target)'
+                ? '(request-target): '.strtolower($request->method()).' '.$uri['path'].(isset($uri['query']) ? '?'.$uri['query'] : '')
+                : ($name === 'host' ? "host: {$uri['host']}" : "{$name}: ".$request->header($name)[0]), explode(' ', $parts[1] ?? ''));
+            $signed[] = openssl_verify(implode("\n", $lines), base64_decode($parts[2] ?? ''), $public, OPENSSL_ALGO_SHA256) === 1;
+            $path = $uri['path'];
+
+            return match (true) {
+                str_ends_with($path, '/availabilityDomains') => Http::response([['name' => 'AD-1'], ['name' => 'AD-2']]),
+                str_ends_with($path, '/images') => Http::response([['id' => 'ocid1.image.ubuntu']]),
+                str_ends_with($path, '/instances') && $request->method() === 'POST' => $request->data()['availabilityDomain'] === 'AD-1'
+                    ? Http::response(['code' => 'InternalError', 'message' => 'Out of host capacity.'], 500)
+                    : Http::response(['id' => 'ocid1.instance.new', 'displayName' => 'relay', 'lifecycleState' => 'PROVISIONING', 'shape' => 'VM.Standard.A1.Flex', 'shapeConfig' => ['ocpus' => 1, 'memoryInGBs' => 6], 'availabilityDomain' => 'AD-2']),
+                str_ends_with($path, '/instances') => Http::response([
+                    ['id' => 'ocid1.instance.a', 'compartmentId' => 'ocid1.compartment.oc1..c1', 'displayName' => 'web', 'lifecycleState' => 'RUNNING', 'shape' => 'VM.Standard.E2.1.Micro'],
+                    ['id' => 'ocid1.instance.b', 'displayName' => 'gone', 'lifecycleState' => 'TERMINATED'],
+                ]),
+                str_ends_with($path, '/vnicAttachments') => Http::response([['lifecycleState' => 'ATTACHED', 'vnicId' => 'ocid1.vnic.a']]),
+                str_ends_with($path, '/vnics/ocid1.vnic.a') => Http::response(['publicIp' => '152.67.1.2', 'privateIp' => '10.0.0.5']),
+                default => Http::response(['message' => "nothing at {$path}"], 404),
+            };
+        });
+        $on = fn (array $settings = []) => ['connection' => $oracle, ...$settings];
+
+        $run = $this->runChain($user, [
+            $this->node('servers', 'oracle.servers', $on(['state' => 'any', 'addresses' => 'yes'])),
+            $this->node('make', 'oracle.server_create', $on(['name' => 'relay', 'shape' => 'VM.Standard.A1.Flex', 'ocpus' => 1, 'memory' => 6, 'subnet' => 'ocid1.subnet.s1', 'ssh_key' => 'ssh-ed25519 AAAA', 'cloud_init' => "#cloud-config\npackages: [wireguard]"])),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertNotEmpty($signed);
+        $this->assertNotContains(false, $signed);
+        // The one let go is left out; the running one has its address
+        $this->assertSame([1, 'web', '152.67.1.2'], [$this->step($run, 'servers')->output['count'], $this->step($run, 'servers')->output['servers'][0]['name'], $this->step($run, 'servers')->output['servers'][0]['public_ip']]);
+        $made = $this->step($run, 'make')->output;
+        $this->assertSame(['ocid1.instance.new', ['AD-1', 'AD-2']], [$made['id'], $made['tried']]);
+        $launched = Http::recorded(fn ($request) => $request->method() === 'POST')->last()[0]->data();
+        $this->assertSame(['ocid1.image.ubuntu', 'ocid1.compartment.oc1..c1', base64_encode("#cloud-config\npackages: [wireguard]")], [$launched['sourceDetails']['imageId'], $launched['compartmentId'], $launched['metadata']['user_data']]);
+    }
+
+    public function test_the_cloud_accounts_pure_calls_are_filled_from_the_connection(): void
+    {
+        $user = User::factory()->create();
+        $cloudflare = Connection::factory()->cloudflare()->for($user)->create()->ref_id;
+        $tailscale = Connection::factory()->tailscale()->for($user)->create()->ref_id;
+        $pair = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+        openssl_pkey_export($pair, $private);
+        $oracle = Connection::factory()->oracle($private)->for($user)->create()->ref_id;
+        Http::fake(['*' => Http::response(['success' => true, 'result' => [], 'devices' => []])]);
+
+        $run = $this->runChain($user, [
+            $this->node('tunnels', 'cloudflare.api.tunnels_list', ['connection' => $cloudflare]),
+            $this->node('devices', 'tailscale.api.devices_list', ['connection' => $tailscale]),
+            $this->node('servers', 'oracle.api.instances_list', ['connection' => $oracle]),
+            $this->node('domains', 'oracle.api.availability_domains_list', ['connection' => $oracle, 'f_compartmentId' => 'ocid1.tenancy.oc1..t1']),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame([
+            'https://api.cloudflare.com/client/v4/accounts/acc1/cfd_tunnel',
+            'https://api.tailscale.com/api/v2/tailnet/-/devices',
+            'https://iaas.ap-singapore-1.oraclecloud.com/20160918/instances?compartmentId=ocid1.compartment.oc1..c1',
+            'https://identity.ap-singapore-1.oci.oraclecloud.com/20160918/availabilityDomains?compartmentId=ocid1.tenancy.oc1..t1',
+        ], Http::recorded()->map(fn (array $pair) => urldecode($pair[0]->url()))->values()->all());
+    }
+
+    /**
+     * A small shop's repository as GitHub downloads it: two files that share
+     * a function, its names changed in the second; a vendor copy and a
+     * picture, which are left out.
+     */
+    private function shopZip(): string
+    {
+        $total = "function total(array \$items): int\n{\n    \$sum = 0;\n    foreach (\$items as \$item) {\n        if (\$item['price'] > 0) {\n            \$sum += \$item['price'] * \$item['count'];\n        }\n    }\n    return \$sum;\n}\n";
+        $zip = (string) tempnam(sys_get_temp_dir(), 'zip');
+        $archive = new \ZipArchive;
+        $archive->open($zip, \ZipArchive::OVERWRITE);
+        $archive->addFromString('me-shop-1a2b3c/app/Cart.php', "<?php\n\n{$total}\nfunction other(): void\n{\n    echo 'a';\n    echo 'b';\n    echo 'c';\n    echo 'd';\n    echo 'e';\n}\n");
+        $archive->addFromString('me-shop-1a2b3c/app/Order.php', "<?php\n\n".str_replace(['total', '$items', '$item', '$sum'], ['orderSum', '$lines', '$line', '$all'], $total));
+        $archive->addFromString('me-shop-1a2b3c/vendor/lib/Copy.php', "<?php\n\n{$total}");
+        $archive->addFromString('me-shop-1a2b3c/public/logo.png', "\x89PNG\0\0");
+        $archive->close();
+        $bytes = (string) file_get_contents($zip);
+        @unlink($zip);
+
+        return $bytes;
+    }
+
+    public function test_the_repeated_code_template_runs_through_to_a_note(): void
+    {
+        $user = User::factory()->create();
+        $github = Connection::factory()->github()->for($user)->create(['settings' => ['repo' => 'me/shop']]);
+        Http::fake(['api.github.com/repos/me/shop/zipball' => Http::response($this->shopZip())]);
+        $definition = Templates::all(['github' => $github->ref_id])['github-repeated-code']['definition'];
+        $workflow = Workflow::factory()->for($user)->steps($definition['nodes'], $definition['edges'])->create();
+
+        $this->assertSame([], References::allProblems($workflow));
+        $run = Engine::start($workflow, $workflow->freeze(WorkflowVersion::TEST, $user), $user);
+        $this->work();
+
+        $this->assertAllWentThrough($run->fresh());
+        $note = $user->notes()->where('title', 'Repeated code in me/shop')->sole();
+        $this->assertStringContainsString('Groups of alike code: 1, in 2 files', $note->plain_text);
+        $this->assertStringContainsString('app/Order.php:3-12', $note->plain_text);
+    }
+
+    public function test_every_other_ddns_service_points_a_name_its_own_way(): void
+    {
+        $user = User::factory()->create();
+        $make = fn (string $service, array $settings, array $secrets) => Connection::factory()->service($service, $settings, $secrets)->for($user)->create()->ref_id;
+        RemoteDownload::resolveUsing(fn (string $host) => ['9.9.9.9']);
+        Http::fake([
+            'api.ipify.org*' => Http::response(['ip' => '27.55.105.54']),
+            'api.dynu.com/*' => Http::response('nochg 27.55.105.54'),
+            'dyn.dns.he.net/*' => Http::response('good 27.55.105.54'),
+            'members.example-dns.com/*' => Http::response('good 27.55.105.54'),
+            'update.dedyn.io/*' => Http::response('good'),
+            'dynv6.com/*' => Http::response('addresses updated'),
+            'sync.afraid.org/*' => Http::response('Updated home.mooo.com to 27.55.105.54 in 0.2 seconds'),
+            'dynamicdns.park-your-domain.com/*' => Http::response('<?xml version="1.0" encoding="utf-16"?><interface-response><Command>SETDNSHOST</Command><ErrCount>0</ErrCount><Done>true</Done></interface-response>'),
+            'ipv4.cloudns.net/*' => Http::response('OK'),
+        ]);
+
+        $run = $this->runChain($user, [
+            $this->node('dynu', 'dynu.update', ['connection' => $make('dynu', ['hostname' => 'me.freeddns.org'], ['username' => 'me', 'password' => 'ip-pass'])]),
+            $this->node('he', 'he.update', ['connection' => $make('he', ['hostname' => 'home.example.com'], ['key' => 'he-key']), 'ipv6' => '2001:db8::1']),
+            $this->node('any', 'dyndns.update', ['connection' => $make('dyndns', ['server' => 'https://members.example-dns.com/nic/update', 'hostname' => 'a.example.com'], ['username' => 'u', 'password' => 'p'])]),
+            $this->node('desec', 'desec.update', ['connection' => $make('desec', ['domain' => 'me.dedyn.io'], ['token' => 'tok'])]),
+            $this->node('dynv6', 'dynv6.update', ['connection' => $make('dynv6', ['zone' => 'me.dynv6.net'], ['token' => 'v6tok'])]),
+            $this->node('freedns', 'freedns.update', ['connection' => $make('freedns', [], ['token' => 'afraid-token'])]),
+            $this->node('namecheap', 'namecheap.update', ['connection' => $make('namecheap', ['domain' => 'example.com', 'hostname' => 'home.example.com'], ['password' => 'nc-pass'])]),
+            $this->node('cloudns', 'cloudns.update', ['connection' => $make('cloudns', [], ['url' => 'https://ipv4.cloudns.net/api/dynamicURL/?q=abc'])]),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $asked = Http::recorded(fn ($request) => ! str_contains($request->url(), 'ipify'))->mapWithKeys(fn (array $pair) => [parse_url($pair[0]->url(), PHP_URL_HOST).count(Http::recorded()) => $pair[0]])->values();
+        $by = fn (string $host) => Http::recorded(fn ($request) => str_contains($request->url(), $host))->map(fn (array $pair) => $pair[0])->values();
+
+        // dyndns2: signed in by Basic, the address sent; a nochg is no change
+        $this->assertSame(['hostname' => 'me.freeddns.org', 'myip' => '27.55.105.54'], $by('dynu')[0]->data());
+        $this->assertTrue($by('dynu')[0]->hasHeader('Authorization', 'Basic '.base64_encode('me:ip-pass')));
+        $this->assertFalse($this->step($run, 'dynu')->output['changed']);
+        // Hurricane Electric: the name is the username, one family a call
+        $this->assertCount(2, $by('he.net'));
+        $this->assertSame(['27.55.105.54', '2001:db8::1'], [$by('he.net')[0]->data()['myip'], $by('he.net')[1]->data()['myip']]);
+        $this->assertTrue($by('he.net')[0]->hasHeader('Authorization', 'Basic '.base64_encode('home.example.com:he-key')));
+        $this->assertStringStartsWith('https://members.example-dns.com/nic/update', $by('example-dns')[0]->url());
+        // deSEC: both families sent, IPv6 kept as it is
+        $this->assertSame(['hostname' => 'me.dedyn.io', 'myipv4' => '27.55.105.54', 'myipv6' => 'preserve'], $by('dedyn')[0]->data());
+        $this->assertSame(['zone' => 'me.dynv6.net', 'token' => 'v6tok', 'ipv4' => '27.55.105.54'], $by('dynv6')[0]->data());
+        $this->assertSame('https://sync.afraid.org/u/afraid-token/', $by('afraid')[0]->url());
+        // Namecheap: the host within its domain
+        $this->assertSame(['host' => 'home', 'domain' => 'example.com', 'password' => 'nc-pass', 'ip' => '27.55.105.54'], $by('park-your-domain')[0]->data());
+        $this->assertSame('https://ipv4.cloudns.net/api/dynamicURL/?q=abc', $by('cloudns')[0]->url());
+        $this->assertNotEmpty($asked);
+    }
+
+    public function test_a_ddns_service_that_refuses_is_said_so(): void
+    {
+        $user = User::factory()->create();
+        $answer = null;
+        Http::fake(function ($request) use (&$answer) {
+            return str_contains($request->url(), 'ipify') ? Http::response(['ip' => '1.2.3.4']) : $answer;
+        });
+        $failed = function (string $service, array $settings, array $secrets, $response) use ($user, &$answer) {
+            $answer = $response;
+            $connection = Connection::factory()->service($service, $settings, $secrets)->for($user)->create()->ref_id;
+
+            return $this->step($this->runChain($user, [$this->node('it', "{$service}.update", ['connection' => $connection, 'always' => 'yes'])], []), 'it')->error['message'];
+        };
+
+        $this->assertSame('Dynu has no such name on this account.', $failed('dynu', ['hostname' => 'x.freeddns.org'], ['username' => 'u', 'password' => 'p'], Http::response('nohost')));
+        $this->assertStringContainsString('deSEC asked to wait', $failed('desec', ['domain' => 'me.dedyn.io'], ['token' => 't'], Http::response('', 429, ['Retry-After' => '90'])));
+        $this->assertSame('Namecheap said: Domain name not found', $failed('namecheap', ['domain' => 'example.com'], ['password' => 'p'], Http::response('<?xml version="1.0" encoding="utf-16"?><interface-response><ErrCount>1</ErrCount><errors><Err1>Domain name not found</Err1></errors></interface-response>')));
+        $this->assertSame('FreeDNS does not know this token.', $failed('freedns', [], ['token' => 'bad'], Http::response("Couldn't find any matching DNS records via randomkey method!")));
+    }
+
+    public function test_each_host_lists_its_servers_and_points_a_dns_name_alike(): void
+    {
+        $user = User::factory()->create();
+        $make = fn (string $host) => Connection::factory()->service($host, ['domain' => 'example.com'], ['api_token' => "{$host}-token"])->for($user)->create()->ref_id;
+        Http::fake(function ($request) {
+            $url = $request->url();
+
+            return match (true) {
+                str_contains($url, 'ipify') => Http::response(['ip' => '27.55.105.54']),
+                str_contains($url, 'digitalocean.com/v2/droplets') => Http::response(['droplets' => [['id' => 11, 'name' => 'web', 'status' => 'active', 'size_slug' => 's-1vcpu-1gb', 'region' => ['slug' => 'sgp1'], 'networks' => ['v4' => [['ip_address' => '10.0.0.2', 'type' => 'private'], ['ip_address' => '159.1.2.3', 'type' => 'public']], 'v6' => []]]]]),
+                str_contains($url, 'digitalocean.com/v2/domains/example.com/records') && $request->method() === 'GET' => Http::response(['domain_records' => []]),
+                str_contains($url, 'digitalocean.com/v2/domains/example.com/records') => Http::response(['domain_record' => ['id' => 5]], 201),
+                str_contains($url, 'hetzner.cloud/v1/servers') => Http::response(['servers' => [['id' => 22, 'name' => 'db', 'status' => 'off', 'server_type' => ['name' => 'cx22'], 'public_net' => ['ipv4' => ['ip' => '95.1.2.3'], 'ipv6' => ['ip' => '2a01::/64']]]]]),
+                str_contains($url, 'hetzner.cloud/v1/zones/example.com/rrsets') && $request->method() === 'GET' => Http::response(['rrsets' => [['name' => 'home', 'type' => 'A', 'ttl' => 300, 'records' => [['value' => '1.1.1.1']]]]]),
+                str_contains($url, 'set_records') => Http::response(['action' => ['id' => 1]], 201),
+                str_contains($url, 'api.vultr.com/v2/instances/v1/reboot') => Http::response('', 204),
+                str_contains($url, 'api.linode.com/v4/domains/77/records') && $request->method() === 'GET' => Http::response(['data' => [['id' => 9, 'type' => 'A', 'name' => 'home', 'target' => '27.55.105.54', 'ttl_sec' => 300]]]),
+                str_contains($url, 'api.linode.com/v4/domains') => Http::response(['data' => [['id' => 77, 'domain' => 'example.com']]]),
+                default => Http::response(['message' => "nothing at {$url}"], 404),
+            };
+        });
+
+        $run = $this->runChain($user, [
+            $this->node('droplets', 'digitalocean.servers', ['connection' => $make('digitalocean')]),
+            $this->node('servers', 'hetzner.servers', ['connection' => $make('hetzner'), 'state' => 'stopped']),
+            $this->node('reboot', 'vultr.server_action', ['connection' => $make('vultr'), 'server' => 'v1', 'action' => 'reboot']),
+            $this->node('do_dns', 'digitalocean.dns_point', ['connection' => $make('digitalocean'), 'name' => 'home.example.com']),
+            $this->node('hz_dns', 'hetzner.dns_point', ['connection' => $make('hetzner'), 'name' => 'home.example.com']),
+            $this->node('ln_dns', 'linode.dns_point', ['connection' => $make('linode'), 'name' => 'home.example.com']),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame(['11', 'web', true, '159.1.2.3', 'sgp1'], array_values(array_intersect_key($this->step($run, 'droplets')->output['servers'][0], array_flip(['id', 'name', 'running', 'ip', 'region']))));
+        $this->assertSame(['db', false, '95.1.2.3', '2a01::'], [$this->step($run, 'servers')->output['servers'][0]['name'], $this->step($run, 'servers')->output['servers'][0]['running'], $this->step($run, 'servers')->output['servers'][0]['ip'], $this->step($run, 'servers')->output['servers'][0]['ipv6']]);
+        $this->assertSame('reboot', $this->step($run, 'reboot')->output['asked']);
+        // Made where missing, changed where it differs, left where it is right
+        $this->assertSame([true, true], [$this->step($run, 'do_dns')->output['changed'], $this->step($run, 'do_dns')->output['made']]);
+        $this->assertSame([true, false], [$this->step($run, 'hz_dns')->output['changed'], $this->step($run, 'hz_dns')->output['made']]);
+        $this->assertFalse($this->step($run, 'ln_dns')->output['changed']);
+        $made = Http::recorded(fn ($request) => $request->method() === 'POST' && str_contains($request->url(), 'digitalocean'))->first()[0];
+        $this->assertSame(['type' => 'A', 'name' => 'home', 'data' => '27.55.105.54', 'ttl' => 300], $made->data());
+        $set = Http::recorded(fn ($request) => str_contains($request->url(), 'set_records'))->first()[0];
+        $this->assertSame(['records' => [['value' => '27.55.105.54']]], $set->data());
+        $this->assertTrue(Http::recorded(fn ($request) => str_contains($request->url(), 'hetzner'))->every(fn (array $pair) => $pair[0]->hasHeader('Authorization', 'Bearer hetzner-token')));
+    }
+
+    public function test_ngrok_and_zerotier_say_what_is_online_and_let_a_member_in(): void
+    {
+        $user = User::factory()->create();
+        $ngrok = Connection::factory()->service('ngrok', [], ['api_key' => 'ng-key'])->for($user)->create()->ref_id;
+        $zerotier = Connection::factory()->service('zerotier', ['network' => '8056c2e21c000001'], ['api_token' => 'zt-token'])->for($user)->create()->ref_id;
+        $now = (int) (microtime(true) * 1000);
+        Http::fake([
+            'api.ngrok.com/endpoints*' => Http::response(['endpoints' => [['id' => 'ep_1', 'public_url' => 'https://my-app.ngrok-free.dev', 'type' => 'agent', 'proto' => 'https']]]),
+            'api.zerotier.com/api/v1/network/8056c2e21c000001/member' => Http::response([
+                ['nodeId' => 'a1b2c3d4e5', 'name' => 'phone', 'config' => ['authorized' => true, 'ipAssignments' => ['10.147.17.2']], 'lastSeen' => $now],
+                ['nodeId' => 'f6e5d4c3b2', 'name' => 'relay', 'config' => ['authorized' => false, 'ipAssignments' => []], 'lastSeen' => $now - 3_600_000],
+            ]),
+            'api.zerotier.com/api/v1/network/8056c2e21c000001/member/f6e5d4c3b2' => Http::response(['nodeId' => 'f6e5d4c3b2']),
+        ]);
+
+        $run = $this->runChain($user, [
+            $this->node('up', 'ngrok.endpoints', ['connection' => $ngrok, 'url' => 'https://my-app.ngrok-free.dev/']),
+            $this->node('waiting', 'zerotier.members', ['connection' => $zerotier, 'only' => 'waiting']),
+            $this->node('in', 'zerotier.member_authorize', ['connection' => $zerotier, 'member' => '{{ item(node("waiting").members, 1).id }}', 'do' => 'in']),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertTrue($this->step($run, 'up')->output['up']);
+        $this->assertSame(['relay', false], [$this->step($run, 'waiting')->output['names'], $this->step($run, 'waiting')->output['members'][0]['online']]);
+        $this->assertTrue($this->step($run, 'in')->output['authorized']);
+        $ngrokAsked = Http::recorded(fn ($request) => str_contains($request->url(), 'ngrok'))->first()[0];
+        $this->assertTrue($ngrokAsked->hasHeader('Ngrok-Version', '2') && $ngrokAsked->hasHeader('Authorization', 'Bearer ng-key'));
+        $this->assertSame(['config' => ['authorized' => true]], Http::recorded(fn ($request) => $request->method() === 'POST')->first()[0]->data());
+    }
+
+    public function test_a_discord_bot_reads_sends_reacts_and_gives_a_role(): void
+    {
+        $user = User::factory()->create();
+        $bot = Connection::factory()->service('discord_bot', ['guild' => '900', 'channel' => '100'], ['token' => 'bot-token'])->for($user)->create()->ref_id;
+        Http::fake([
+            'discord.com/api/v10/channels/100/messages?*' => Http::response([
+                ['id' => '3', 'channel_id' => '100', 'content' => 'from a bot', 'author' => ['id' => '7', 'username' => 'helper', 'bot' => true], 'timestamp' => '2026-10-25T10:02:00Z'],
+                ['id' => '2', 'channel_id' => '100', 'content' => 'can I pay by QR?', 'author' => ['id' => '42', 'username' => 'mai', 'global_name' => 'Mai'], 'timestamp' => '2026-10-25T10:01:00Z', 'attachments' => [['filename' => 'slip.jpg', 'url' => 'https://cdn.discordapp.com/slip.jpg', 'size' => 1000, 'content_type' => 'image/jpeg']]],
+                ['id' => '1', 'channel_id' => '100', 'content' => 'hello', 'author' => ['id' => '42', 'username' => 'mai'], 'timestamp' => '2026-10-25T10:00:00Z'],
+            ]),
+            'discord.com/api/v10/channels/100/messages' => Http::response(['id' => '4', 'channel_id' => '100', 'content' => 'Yes!', 'author' => ['id' => '7', 'username' => 'helper', 'bot' => true], 'message_reference' => ['message_id' => '2']]),
+            'discord.com/api/v10/channels/100/messages/2/reactions/*' => Http::response('', 204),
+            'discord.com/api/v10/guilds/900/members/42/roles/55' => Http::response('', 204),
+        ]);
+        $on = fn (array $settings = []) => ['connection' => $bot, ...$settings];
+
+        $run = $this->runChain($user, [
+            $this->node('messages', 'discord.messages', $on(['count' => 10])),
+            $this->node('send', 'discord.bot_send', $on(['text' => 'Yes!', 'reply_to' => '{{ item(node("messages").messages, 2).id }}', 'embeds' => '{"title": "Pay by PromptPay"}'])),
+            $this->node('react', 'discord.react', $on(['message' => '2', 'emoji' => '✅'])),
+            $this->node('role', 'discord.role', $on(['user' => '42', 'role' => '55', 'do' => 'give'])),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        // Oldest first, the bot's own left out; a file named and its address
+        $read = $this->step($run, 'messages')->output;
+        $this->assertSame(['1', '2'], array_column($read['messages'], 'id'));
+        $this->assertSame(['Mai', 'slip.jpg', '2'], [$read['messages'][1]['author']['name'], $read['messages'][1]['files'][0]['name'], $read['last']]);
+        $sent = Http::recorded(fn ($request) => $request->method() === 'POST')->first()[0];
+        $this->assertSame(['content' => 'Yes!', 'embeds' => [['title' => 'Pay by PromptPay']], 'message_reference' => ['message_id' => '2', 'fail_if_not_exists' => false], 'allowed_mentions' => ['parse' => ['users']]], $sent->data());
+        $this->assertTrue($sent->hasHeader('Authorization', 'Bot bot-token'));
+        $this->assertSame('2', $this->step($run, 'send')->output['reply_to']);
+        $this->assertTrue(Http::recorded(fn ($request) => $request->method() === 'PUT' && str_ends_with(urldecode($request->url()), '/reactions/✅/@me'))->isNotEmpty());
+        $this->assertTrue($this->step($run, 'role')->output['given']);
+    }
+
+    public function test_discord_asking_to_slow_down_is_waited_for(): void
+    {
+        $user = User::factory()->create();
+        $bot = Connection::factory()->service('discord_bot', ['channel' => '100'], ['token' => 'bot-token'])->for($user)->create()->ref_id;
+        Http::fake(['discord.com/*' => Http::response(['message' => 'You are being rate limited.', 'retry_after' => 2.5, 'global' => false], 429)]);
+
+        $run = $this->runChain($user, [$this->node('read', 'discord.messages', ['connection' => $bot])], []);
+
+        $error = $this->step($run, 'read')->error;
+        $this->assertSame('Discord asked to slow down.', $error['message']);
+        $this->assertTrue($error['retryable']);
+    }
+
+    public function test_ngrok_lists_its_agents_and_restarts_the_one_online(): void
+    {
+        $user = User::factory()->create();
+        $ngrok = Connection::factory()->service('ngrok', [], ['api_key' => 'ng-key'])->for($user)->create()->ref_id;
+        Http::fake([
+            'api.ngrok.com/tunnel_sessions?*' => Http::response(['tunnel_sessions' => [['id' => 'ts_1', 'agent_version' => '3.22.0', 'os' => 'linux', 'region' => 'ap', 'ip' => '27.55.105.54', 'started_at' => '2026-10-25T09:40:00Z', 'credential' => ['id' => 'cr_1']]]]),
+            'api.ngrok.com/tunnel_sessions/ts_1/restart' => Http::response('', 204),
+        ]);
+
+        $run = $this->runChain($user, [
+            $this->node('agents', 'ngrok.agents', ['connection' => $ngrok]),
+            $this->node('restart', 'ngrok.agent_command', ['connection' => $ngrok, 'do' => 'restart']),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame([true, '3.22.0'], [$this->step($run, 'agents')->output['online'], $this->step($run, 'agents')->output['agents'][0]['version']]);
+        $this->assertSame(['session' => 'ts_1', 'done' => 'restart'], $this->step($run, 'restart')->output);
+    }
+
+    // --- Code: a repository read, cut, fingerprinted and compared ---
+
+    public function test_a_repository_is_read_cut_fingerprinted_and_its_copies_found(): void
+    {
+        $user = User::factory()->create();
+        $github = Connection::factory()->github()->for($user)->create()->ref_id;
+        Http::fake(['api.github.com/repos/me/shop/zipball/main' => Http::response($this->shopZip())]);
+
+        $run = $this->runChain($user, [
+            $this->node('repo', 'github.repo_read', ['connection' => $github, 'repo' => 'https://github.com/me/shop', 'ref' => 'main']),
+            $this->node('files', 'code.files', ['file' => '{{ node("repo").file }}']),
+            $this->node('pieces', 'code.pieces', ['file' => '{{ node("repo").file }}', 'least' => 5]),
+            $this->node('prints', 'code.fingerprint', ['file' => '{{ node("pieces").file }}', 'names' => 'ignore']),
+            $this->node('alike', 'code.similar', ['file' => '{{ node("prints").file }}', 'least' => 80, 'lines' => 5]),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $repo = $this->step($run, 'repo')->output;
+        $this->assertSame(['me/shop', 'main', 2, 'me-shop-main.zip', 'Code'], [$repo['repo'], $repo['ref'], $repo['files'], $repo['file']['name'], $repo['file']['folder']]);
+        $this->assertSame(['app/Cart.php', 'app/Order.php'], array_column($this->step($run, 'files')->output['files'], 'path'));
+        $this->assertSame(3, $this->step($run, 'pieces')->output['count']);
+
+        $alike = $this->step($run, 'alike')->output;
+        // The renamed copy is found, the other function is not
+        $this->assertSame(1, $alike['count']);
+        $this->assertSame([['app/Cart.php', 3], ['app/Order.php', 3]], array_map(fn (array $piece) => [$piece['path'], $piece['start']], $alike['groups'][0]['pieces']));
+        $this->assertGreaterThanOrEqual(0.8, $alike['groups'][0]['alike']);
+        $this->assertStringContainsString('app/Order.php:3-12', $alike['text']);
+        $this->assertSame('me-shop-main-similar.json', $alike['file']['name']);
+
+        // Run again: the files kept are written over, not piled up
+        $this->runChain($user, [
+            $this->node('pieces', 'code.pieces', ['file' => $repo['file']['ref_id'], 'least' => 5]),
+        ], []);
+        $this->assertSame(1, $user->driveFiles()->where('name', 'me-shop-main-pieces.json')->count());
+    }
+
+    public function test_any_texts_are_fingerprinted_and_compared(): void
+    {
+        $user = User::factory()->create();
+        $story = 'The quick brown fox jumps over the lazy dog while the cat sleeps by the warm fire all night long.';
+
+        $run = $this->runChain($user, [
+            $this->node('prints', 'code.fingerprint', ['items' => '{{ trigger.notes }}', 'run' => 3]),
+            $this->node('alike', 'code.similar', ['file' => '{{ node("prints").file }}', 'least' => 70, 'lines' => 1]),
+        ], ['notes' => [
+            ['title' => 'One', 'text' => $story],
+            ['title' => 'Two', 'text' => $story.' Then morning came.'],
+            ['title' => 'Three', 'text' => 'Something else entirely, with words of its own that nobody else wrote here today.'],
+        ]]);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame(['One', 'Two'], array_column($this->step($run, 'alike')->output['groups'][0]['pieces'], 'path'));
     }
 }

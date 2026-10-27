@@ -17,6 +17,7 @@ use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
 use App\Support\Workflow\Steps\ChannelApi;
 use App\Support\Workflow\Steps\GbPrimePayCall;
+use App\Support\Workflow\Steps\GithubCall;
 use App\Support\Workflow\Steps\KbankCall;
 use App\Support\Workflow\Steps\OpnCall;
 use App\Support\Workflow\Steps\ScbCall;
@@ -424,14 +425,16 @@ class HookController extends Controller
     public function github(Request $request, string $connection): JsonResponse
     {
         $github = Connection::where('ref_id', $connection)->where('service', Services::GITHUB)->first();
-        $secret = $github?->secret('webhook_secret');
+        $secret = $github === null ? '' : GithubCall::webhookSecret($github);
 
-        if ($github === null || ! filled($secret) || ! hash_equals('sha256='.hash_hmac('sha256', $request->getContent(), (string) $secret), (string) $request->header('X-Hub-Signature-256'))) {
+        if ($github === null || ! hash_equals('sha256='.hash_hmac('sha256', $request->getContent(), $secret), (string) $request->header('X-Hub-Signature-256'))) {
             return response()->json(['ok' => false], 403);
         }
 
         $event = (string) $request->header('X-GitHub-Event');
-        $payload = $request->json()->all();
+        // Sent as JSON, or as a form with the JSON in its "payload" -- the webhook's Content type
+        $payload = $request->isJson() ? $request->json()->all() : json_decode((string) $request->input('payload'), true);
+        $payload = is_array($payload) ? $payload : [];
 
         if ($event === 'ping' || $event === '' || $payload === []) {
             return response()->json(['ok' => true]);

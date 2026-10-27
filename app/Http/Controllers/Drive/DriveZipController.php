@@ -6,7 +6,9 @@ use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Support\Drive\PublicFiles;
 use App\Support\Folders;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -78,6 +80,15 @@ class DriveZipController extends Controller
         }
 
         $zip->close();
+
+        // A large one is kept off the public address, when an admin says so
+        try {
+            PublicFiles::guard($request, (int) filesize($path));
+        } catch (HttpResponseException $e) {
+            @unlink($path);
+
+            throw $e;
+        }
 
         return response()->download($path, $zipName.'.zip', [
             'Content-Type' => 'application/zip',

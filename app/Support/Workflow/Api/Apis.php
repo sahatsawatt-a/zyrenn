@@ -40,6 +40,17 @@ final class Apis
         Services\SerpApi::class,
         Services\Tavily::class,
         Services\Promptx::class,
+        // Cloud accounts: DNS and tunnels, a tailnet, servers
+        Services\Cloudflare::class,
+        Services\Tailscale::class,
+        Services\Oracle::class,
+        Services\DigitalOcean::class,
+        Services\Hetzner::class,
+        Services\Vultr::class,
+        Services\Linode::class,
+        Services\Ngrok::class,
+        Services\ZeroTier::class,
+        Services\Discord::class,
     ];
 
     /** @var array<string, Service>|null */

@@ -1,18 +1,27 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
+import { Head, useForm } from '@inertiajs/vue3';
 import { useIntervalFn } from '@vueuse/core';
 import { LoaderCircle, Play, Server } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/common/InputError.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { ask } from '@/features/browser/http';
 import { formatRelativeTime } from '@/lib/utils';
-import { quick, slow, workers } from '@/routes/admin/server';
+import {
+    publicFiles as publicFilesRoute,
+    quick,
+    slow,
+    workers,
+} from '@/routes/admin/server';
 
 // How the app is served, for its admins: PHP-FPM's workers, busy and idle,
 // and a try that shows a slow request holds up nothing else -- several slow
-// ones asked for at once, and a quick one beside them.
+// ones asked for at once, and a quick one beside them; and whether large
+// files are kept off the public address.
 
 type Pool = {
     served_by: string;
@@ -26,7 +35,24 @@ type Pool = {
 
 type Answer = { label: string; worker: number | null; ms: number | null };
 
-const props = defineProps<{ pool: Pool }>();
+const props = defineProps<{
+    pool: Pool;
+    publicFiles: {
+        on: boolean;
+        most_mb: number;
+        signed: boolean;
+        local: string;
+    };
+    publicAddress: string | null;
+}>();
+
+// Large files kept off the public address, as an admin sets it
+const files = useForm({ ...props.publicFiles });
+const saveFiles = () =>
+    files.put(publicFilesRoute().url, {
+        preserveScroll: true,
+        onSuccess: () => files.defaults(),
+    });
 
 const pool = ref<Pool>(props.pool);
 
@@ -178,6 +204,83 @@ const quickAnswer = computed(() =>
                 </li>
             </ul>
             <InputError :message="failed" />
+        </section>
+
+        <!-- Large files kept off the tunnel, which has a monthly allowance -->
+        <section
+            class="space-y-3 rounded-xl border p-4"
+            data-test="public-files"
+        >
+            <div class="flex items-start justify-between gap-3">
+                <div class="space-y-1">
+                    <h2 class="text-sm font-medium">
+                        Large files on the public address
+                    </h2>
+                    <p class="text-muted-foreground text-xs">
+                        Keep files larger than this off
+                        {{ publicAddress || 'the public address' }}, so its
+                        monthly allowance lasts. They open as ever on this
+                        machine and the home network.
+                    </p>
+                </div>
+                <Switch
+                    v-model="files.on"
+                    aria-label="Keep large files off the public address"
+                    data-test="public-files-on"
+                />
+            </div>
+
+            <div v-if="files.on" class="grid gap-3 sm:grid-cols-2">
+                <div class="grid gap-1.5">
+                    <Label for="public-files-most">Larger than (MB)</Label>
+                    <Input
+                        id="public-files-most"
+                        v-model.number="files.most_mb"
+                        type="number"
+                        min="1"
+                        max="2048"
+                        data-test="public-files-most"
+                    />
+                    <InputError :message="files.errors.most_mb" />
+                </div>
+                <div class="grid gap-1.5">
+                    <Label for="public-files-local">Where they open</Label>
+                    <Input
+                        id="public-files-local"
+                        v-model="files.local"
+                        placeholder="http://192.168.1.3:8001"
+                        data-test="public-files-local"
+                    />
+                </div>
+                <label class="flex items-start gap-2 text-xs sm:col-span-2">
+                    <Switch
+                        v-model="files.signed"
+                        aria-label="Links given to services count too"
+                        data-test="public-files-signed"
+                    />
+                    <span class="text-muted-foreground">
+                        Links given to services count too -- the pictures LINE
+                        and Telegram are sent. Off, those still go, so a picture
+                        sent to a chat arrives.
+                    </span>
+                </label>
+            </div>
+
+            <div class="flex items-center gap-3">
+                <Button
+                    size="sm"
+                    :disabled="files.processing || !files.isDirty"
+                    data-test="public-files-save"
+                    @click="saveFiles"
+                >
+                    Save
+                </Button>
+                <span
+                    v-if="files.recentlySuccessful"
+                    class="text-muted-foreground text-xs"
+                    >Saved</span
+                >
+            </div>
         </section>
     </div>
 </template>

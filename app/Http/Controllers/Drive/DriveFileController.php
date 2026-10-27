@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Support\Drive\PublicFiles;
 use App\Support\Folders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -82,7 +83,7 @@ class DriveFileController extends Controller
      */
     public function signed(Request $request, DriveFile $file): BinaryFileResponse
     {
-        return $this->send($request, $file);
+        return $this->send($request, $file, signed: true);
     }
 
     /** How long a link to a file works, in minutes. */
@@ -114,11 +115,13 @@ class DriveFileController extends Controller
         return $this->send($request, $file);
     }
 
-    private function send(Request $request, DriveFile $file): BinaryFileResponse
+    private function send(Request $request, DriveFile $file, bool $signed = false): BinaryFileResponse
     {
         $disk = Storage::disk(DriveFile::DISK);
 
         abort_unless($disk->exists($file->path), 404);
+        // A large one is kept off the public address, when an admin says so
+        PublicFiles::guard($request, (int) ($file->size ?: $disk->size($file->path)), $signed);
 
         $inline = ! $request->boolean('download') && in_array($file->mime, self::INLINE_MIMES, true);
 

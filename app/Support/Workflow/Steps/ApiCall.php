@@ -27,7 +27,7 @@ final class ApiCall implements Step
 
         $fills = $service->fills($connection, $endpoint);
         $path = $endpoint['path'];
-        $query = [];
+        $query = $fills['query'] ?? [];
         $body = $fills['body'] ?? [];
         $headers = [];
 

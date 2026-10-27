@@ -3,18 +3,22 @@
 namespace Tests\Feature;
 
 use App\Models\Connection;
+use App\Models\Project;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Workflow\Engine;
+use App\Support\Workflow\Inbound\Envelope;
 use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
+use App\Support\Workflow\Steps\GithubCall;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 /**
@@ -225,10 +229,108 @@ class WorkflowGithubTest extends TestCase
         $send('issues', $issue('opened'), 'd-3')->assertOk();
         // The same delivery sent again starts nothing more
         $send('issues', $issue('opened'), 'd-3')->assertOk();
+        // A webhook whose Content type is the form one: the same JSON, as its "payload"
+        $json = (string) json_encode($issue('reopened'));
+        $form = 'payload='.urlencode($json);
+        $this->call('POST', route('hooks.github', $github->ref_id), ['payload' => $json], [], [], [
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+            'HTTP_X_GITHUB_EVENT' => 'issues',
+            'HTTP_X_GITHUB_DELIVERY' => 'd-4',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $form, 'gh-secret'),
+        ], $form)->assertOk();
         $this->work();
 
-        $run = WorkflowRun::sole();
+        $this->assertSame(2, WorkflowRun::count());
+        $run = WorkflowRun::oldest('id')->first();
         $this->assertSame(RunStatus::Succeeded, $run->status);
         $this->assertSame(['line' => 'bo opened issue #12 Broken export in zyrenn/app', 'number' => 12], $this->step($run, 'said')->output);
+    }
+
+    public function test_an_actions_run_says_which_commit_it_ran_on()
+    {
+        $heard = Envelope::github('workflow_run', [
+            'action' => 'completed',
+            'workflow_run' => ['id' => 5, 'name' => 'CI', 'status' => 'completed', 'conclusion' => 'failure', 'head_branch' => 'main', 'head_sha' => 'abc1234def', 'html_url' => 'https://github.com/zyrenn/app/actions/runs/5'],
+            'repository' => ['full_name' => 'zyrenn/app'],
+            'sender' => ['login' => 'bo'],
+        ], 'd-1');
+
+        // What a ticket's "Found in" is given: {{ trigger.run.sha }}
+        $this->assertSame('abc1234def', data_get($heard, 'run.sha'));
+    }
+
+    public function test_a_connection_given_no_webhook_secret_has_one_of_its_own_shown_to_whoever_keeps_it()
+    {
+        config(['services.workflows.public_url' => 'https://tunnel.example.test']);
+        $editor = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project = Project::factory()->withMember($editor, Project::EDITOR)->withMember($viewer, Project::VIEWER)->create();
+        $github = Connection::factory()->github()->for($project)->create(['user_id' => null, 'secrets' => ['token' => 'ghp-token']]);
+        $own = GithubCall::webhookSecret($github);
+
+        // Shown beside the address, to be given to GitHub, by whoever may change it -- not a viewer
+        $this->actingAs($editor)->get(route('projects.connections.index', $project))->assertInertia(fn (Assert $page) => $page
+            ->where('connections.0.hook.url', "https://tunnel.example.test/hooks/github/{$github->ref_id}")
+            ->where('connections.0.hook.secret', $own)
+            ->where('connections.0.saved_secrets', ['token']));
+        $this->actingAs($viewer)->get(route('projects.connections.index', $project))->assertInertia(fn (Assert $page) => $page
+            ->missing('connections.0.hook.secret'));
+
+        $send = fn (string $secret) => $this->call('POST', route('hooks.github', $github->ref_id), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_GITHUB_EVENT' => 'ping',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', '{"zen":"Hi"}', $secret),
+        ], '{"zen":"Hi"}');
+        $send($own)->assertOk();
+        $send('made-up')->assertForbidden();
+
+        // One given by hand is the one used, and shown, instead
+        $github->secrets = ['token' => 'ghp-token', 'webhook_secret' => 'my-own'];
+        $github->save();
+        $this->assertSame('my-own', GithubCall::webhookSecret($github->fresh()));
+        $send('my-own')->assertOk();
+        $send($own)->assertForbidden();
+    }
+
+    public function test_the_pull_requests_template_tells_discord_of_one_opened_approved_and_merged_into_main()
+    {
+        Http::fake(['https://discord.com/api/webhooks/*' => Http::response(['id' => '991', 'channel_id' => '55', 'timestamp' => '2026-10-26T05:00:00+00:00'])]);
+        $user = User::factory()->create();
+        $github = Connection::factory()->github()->for($user)->create();
+        $discord = Connection::factory()->service('discord', [], ['url' => 'https://discord.com/api/webhooks/123/secret2'])->for($user)->create();
+
+        $this->actingAs($user)->post(route('workflows.store'), ['template' => 'github-pulls-discord', 'connections' => ['github' => $github->ref_id, 'discord' => $discord->ref_id]])->assertRedirect();
+        $workflow = Workflow::sole();
+        $this->actingAs($user)->postJson(route('workflows.publish', $workflow), ['revision' => $workflow->fresh()->revision])->assertOk();
+        $this->actingAs($user)->patchJson(route('workflows.enable', $workflow), ['enabled' => true])->assertOk();
+
+        $pull = fn (array $more = []) => ['number' => 8, 'title' => 'Floor plan', 'state' => 'open', 'draft' => false, 'merged' => false, 'head' => ['ref' => 'feat/floor-plan'], 'base' => ['ref' => 'main'], 'user' => ['login' => 'ada'], 'html_url' => 'https://github.com/zyrenn/app/pull/8', 'merged_by' => ['login' => 'bo'], ...$more];
+        $send = function (string $event, array $payload, string $delivery) use ($github) {
+            $body = (string) json_encode(['repository' => ['full_name' => 'zyrenn/app'], 'sender' => ['login' => 'ada'], ...$payload]);
+
+            return $this->call('POST', route('hooks.github', $github->ref_id), [], [], [], [
+                'CONTENT_TYPE' => 'application/json',
+                'HTTP_X_GITHUB_EVENT' => $event,
+                'HTTP_X_GITHUB_DELIVERY' => $delivery,
+                'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'gh-secret'),
+            ], $body)->assertOk();
+        };
+
+        $send('pull_request', ['action' => 'opened', 'pull_request' => $pull()], 'p-1');
+        $send('pull_request', ['action' => 'opened', 'pull_request' => $pull(['draft' => true])], 'p-2');
+        $send('pull_request_review', ['action' => 'submitted', 'review' => ['state' => 'approved', 'user' => ['login' => 'bo']], 'pull_request' => $pull()], 'p-3');
+        $send('pull_request_review', ['action' => 'submitted', 'review' => ['state' => 'changes_requested', 'user' => ['login' => 'bo']], 'pull_request' => $pull()], 'p-4');
+        $send('pull_request', ['action' => 'closed', 'pull_request' => $pull(['merged' => true, 'state' => 'closed'])], 'p-5');
+        $send('pull_request', ['action' => 'closed', 'pull_request' => $pull(['merged' => true, 'state' => 'closed', 'base' => ['ref' => 'dev']])], 'p-6');
+        $send('pull_request', ['action' => 'closed', 'pull_request' => $pull(['state' => 'closed'])], 'p-7');
+        $this->work();
+
+        // A draft, changes asked for, a merge into another branch and a PR closed unmerged say nothing
+        $said = Http::recorded()->map(fn (array $pair) => (string) $pair[0]->data()['content'])->values()->all();
+        $this->assertSame([
+            "🆕 **New pull request** in zyrenn/app\n[#8 Floor plan](https://github.com/zyrenn/app/pull/8)\n`feat/floor-plan` → `main` · by ada",
+            "✅ **Approved** by bo\n[#8 Floor plan](https://github.com/zyrenn/app/pull/8) in zyrenn/app\n`feat/floor-plan` → `main`",
+            "🎉 **Merged into main** by bo\n[#8 Floor plan](https://github.com/zyrenn/app/pull/8) in zyrenn/app\n`feat/floor-plan` → `main` · opened by ada",
+        ], $said);
     }
 }

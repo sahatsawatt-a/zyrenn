@@ -561,9 +561,21 @@ final class GithubCall implements Step
     }
 
     /**
+     * What GitHub signs the webhook's deliveries with: the one given the
+     * connection, else one of its own, made from it and the app's key, that
+     * its page shows to be given to GitHub -- nothing to make up.
+     */
+    public static function webhookSecret(Connection $github): string
+    {
+        $given = trim((string) $github->secret('webhook_secret'));
+
+        return $given !== '' ? $given : substr(hash_hmac('sha256', "github-webhook:{$github->ref_id}", (string) config('app.key')), 0, 40);
+    }
+
+    /**
      * Where the step works: the repository it names, or the connection's own.
      */
-    private static function repo(StepContext $step, Connection $github): string
+    public static function repo(StepContext $step, Connection $github): string
     {
         $repo = trim($step->text('repo')) ?: trim((string) $github->setting('repo'));
         // A repository's address is taken as its name

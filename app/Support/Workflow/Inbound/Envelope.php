@@ -817,6 +817,7 @@ final class Envelope
                 'status' => $at('workflow_run.status'),
                 'conclusion' => $at('workflow_run.conclusion'),
                 'branch' => $at('workflow_run.head_branch'),
+                'sha' => $at('workflow_run.head_sha'),
                 'url' => $at('workflow_run.html_url'),
             ] : null,
         ], fn ($part) => $part !== null);

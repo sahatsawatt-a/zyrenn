@@ -51,10 +51,10 @@ interface Service
 
     /**
      * What the connection puts into a call itself, under what the step
-     * gives: path parts and body fields, by name.
+     * gives: path parts, query and body fields, by name.
      *
      * @param  Endpoint  $endpoint
-     * @return array{path?: array<string, string>, body?: array<string, mixed>}
+     * @return array{path?: array<string, string>, query?: array<string, mixed>, body?: array<string, mixed>}
      */
     public function fills(Connection $connection, array $endpoint): array;
 

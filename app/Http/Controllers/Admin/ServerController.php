@@ -3,7 +3,9 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Support\Drive\PublicFiles;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Sleep;
@@ -25,10 +27,38 @@ class ServerController extends Controller
     {
         Gate::authorize('admin');
 
-        return Inertia::render('admin/Server', ['pool' => self::pool()]);
+        return Inertia::render('admin/Server', [
+            'pool' => self::pool(),
+            'publicFiles' => PublicFiles::settings(),
+            'publicAddress' => config('services.workflows.public_url'),
+        ]);
     }
 
     /** The workers now, asked again while the page is open. */
+    /**
+     * Whether large files are kept off the public address, and from what size.
+     */
+    public function publicFiles(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin');
+
+        $validated = $request->validate([
+            'on' => ['required', 'boolean'],
+            'most_mb' => ['required', 'integer', 'between:1,2048'],
+            'signed' => ['required', 'boolean'],
+            'local' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        PublicFiles::set([
+            'on' => (bool) $validated['on'],
+            'most_mb' => (int) $validated['most_mb'],
+            'signed' => (bool) $validated['signed'],
+            'local' => (string) ($validated['local'] ?? ''),
+        ]);
+
+        return back();
+    }
+
     public function workers(): JsonResponse
     {
         Gate::authorize('admin');

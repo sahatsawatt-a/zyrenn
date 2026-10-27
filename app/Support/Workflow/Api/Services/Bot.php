@@ -49,11 +49,11 @@ final class Bot extends Plain
         ];
 
         return [
-            ['op' => 'daily_avg_exg_rate', 'label' => 'Bank of Thailand API: daily average exchange rate', 'method' => 'GET', 'path' => BotCall::RATES, 'docs' => 'https://apiportal.bot.or.th', 'fields' => [
+            ['op' => 'daily_avg_exg_rate', 'label' => 'Bank of Thailand API: daily average exchange rate', 'method' => 'GET', 'path' => BotCall::RATES, 'docs' => 'https://portal.api.bot.or.th', 'fields' => [
                 ...$period,
                 ['name' => 'currency', 'label' => 'Currency', 'in' => 'query', 'placeholder' => 'USD'],
             ]],
-            ['op' => 'holidays', 'label' => 'Bank of Thailand API: financial institutions\' holidays', 'method' => 'GET', 'path' => BotCall::HOLIDAYS, 'docs' => 'https://apiportal.bot.or.th', 'fields' => [
+            ['op' => 'holidays', 'label' => 'Bank of Thailand API: financial institutions\' holidays', 'method' => 'GET', 'path' => BotCall::HOLIDAYS, 'docs' => 'https://portal.api.bot.or.th', 'fields' => [
                 ['name' => 'year', 'label' => 'Year', 'in' => 'query', 'required' => true, 'placeholder' => '2026'],
             ]],
         ];

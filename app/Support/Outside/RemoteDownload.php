@@ -83,6 +83,20 @@ class RemoteDownload
     }
 
     /**
+     * A host's IPv4 addresses, as the resolver here answers for them: what
+     * a name points at now (a DDNS name, before it is moved). None when it
+     * points nowhere.
+     *
+     * @return list<string>
+     */
+    public static function addressesOf(string $host): array
+    {
+        $ips = self::$resolver ? (self::$resolver)($host) : gethostbynamel($host);
+
+        return $ips ?: [];
+    }
+
+    /**
      * @param  array<string, string>  $headers  sent to the URL itself, never on to where it redirects
      * @return array{path: string, name: string, type: string} a temporary file the caller deletes, a name for it, and its Content-Type
      *

@@ -12,12 +12,18 @@ use App\Support\Outside\RemoteDownload;
 use App\Support\Outside\RemoteDownloadFailed;
 use App\Support\Outside\SmtpTransports;
 use App\Support\Workflow\Steps\BblCall;
+use App\Support\Workflow\Steps\CloudflareCall;
+use App\Support\Workflow\Steps\DiscordCall;
 use App\Support\Workflow\Steps\GbPrimePayCall;
 use App\Support\Workflow\Steps\GithubCall;
+use App\Support\Workflow\Steps\HostingCall;
 use App\Support\Workflow\Steps\OpnCall;
+use App\Support\Workflow\Steps\OracleCall;
 use App\Support\Workflow\Steps\ScbCall;
 use App\Support\Workflow\Steps\StepFailed;
 use App\Support\Workflow\Steps\StripeCall;
+use App\Support\Workflow\Steps\TailscaleCall;
+use App\Support\Workflow\Steps\TunnelCall;
 use App\Support\Workflow\Steps\TwoC2PCall;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
@@ -60,6 +66,16 @@ class ConnectionCheck
             Services::WHATSAPP => $this->whatsapp($connection),
             Services::SERPAPI => $this->serpapi($connection),
             Services::TAVILY => $this->tavily($connection),
+            Services::CLOUDFLARE => $this->cloud(fn () => $this->cloudflare($connection)),
+            Services::TAILSCALE => $this->cloud(fn () => $this->tailscale($connection)),
+            Services::ORACLE => $this->cloud(fn () => $this->oracle($connection)),
+            Services::DIGITALOCEAN => $this->cloud(fn () => ['ok' => true, 'message' => 'Works, as '.(HostingCall::ask('digitalocean', $connection, 'GET', '/account')['account']['email'] ?? 'the token\'s account').'.']),
+            Services::HETZNER => $this->cloud(fn () => ['ok' => true, 'message' => 'Works: '.count((array) (HostingCall::ask('hetzner', $connection, 'GET', '/servers')['servers'] ?? [])).' servers in the project.']),
+            Services::VULTR => $this->cloud(fn () => ['ok' => true, 'message' => 'Works, as '.(HostingCall::ask('vultr', $connection, 'GET', '/account')['account']['email'] ?? 'the key\'s account').'.']),
+            Services::LINODE => $this->cloud(fn () => ['ok' => true, 'message' => 'Works, as '.(HostingCall::ask('linode', $connection, 'GET', '/profile')['username'] ?? 'the token\'s user').'.']),
+            Services::DISCORD_BOT => $this->cloud(fn () => ['ok' => true, 'message' => 'Works, as '.(DiscordCall::ask($connection, 'GET', '/users/@me')['username'] ?? 'the bot').', in '.count(DiscordCall::ask($connection, 'GET', '/users/@me/guilds')).' servers.']),
+            Services::NGROK => $this->tunnelCheck(fn () => TunnelCall::ngrok($connection)->get(TunnelCall::NGROK.'/endpoints'), fn (array $body) => count((array) ($body['endpoints'] ?? [])).' endpoints online'),
+            Services::ZEROTIER => $this->tunnelCheck(fn () => TunnelCall::zerotier($connection)->get(TunnelCall::ZEROTIER.'/network'), fn (array $body) => count($body).' networks'),
             Services::GITHUB => $this->github($connection),
             Services::STRIPE => $this->stripe($connection),
             Services::SCB => $this->bankToken(fn () => ScbCall::token($connection), $connection),
@@ -479,6 +495,102 @@ class ConnectionCheck
         $plan = $response->json('account.current_plan');
 
         return ['ok' => true, 'message' => 'Works'.(is_numeric($used) && is_numeric($limit) ? ': '.number_format((int) $used).' of '.number_format((int) $limit).' credits used'.(is_string($plan) && $plan !== '' ? " ({$plan})" : '') : '').'.'];
+    }
+
+    /**
+     * A cloud account's check, its own refusal said as it is.
+     *
+     * @param  callable(): array{ok: bool, message: string}  $check
+     * @return array{ok: bool, message: string}
+     */
+    private function cloud(callable $check): array
+    {
+        try {
+            return $check();
+        } catch (StepFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * A tunnel service's key tried by a call that only asks.
+     *
+     * @param  callable(): Response  $call
+     * @param  callable(array<mixed>): string  $says
+     * @return array{ok: bool, message: string}
+     */
+    private function tunnelCheck(callable $call, callable $says): array
+    {
+        try {
+            $response = $call();
+        } catch (ConnectionException) {
+            return ['ok' => false, 'message' => 'Could not reach it.'];
+        } catch (StepFailed $e) {
+            return ['ok' => false, 'message' => $e->getMessage()];
+        }
+
+        return $response->successful()
+            ? ['ok' => true, 'message' => 'Works: '.$says((array) $response->json()).'.']
+            : ['ok' => false, 'message' => in_array($response->status(), [401, 403], true) ? 'The key was refused.' : "It answered with {$response->status()}."];
+    }
+
+    /**
+     * Cloudflare: the token is live, and the domains it may work on.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function cloudflare(Connection $connection): array
+    {
+        $account = (string) ($connection->settings['account_id'] ?? '');
+
+        // A token made for an account is checked there; one made for a user, at the user's
+        try {
+            $token = CloudflareCall::ask($connection, 'GET', '/user/tokens/verify');
+        } catch (StepFailed $e) {
+            $token = $account !== '' ? CloudflareCall::ask($connection, 'GET', "/accounts/{$account}/tokens/verify") : throw $e;
+        }
+
+        if (($token['status'] ?? null) !== 'active') {
+            return ['ok' => false, 'message' => 'Cloudflare says the token is '.($token['status'] ?? 'not active').'.'];
+        }
+
+        $zones = array_filter(array_map(fn ($zone) => is_array($zone) ? ($zone['name'] ?? null) : null, CloudflareCall::ask($connection, 'GET', '/zones', ['per_page' => 50])), is_string(...));
+
+        return ['ok' => true, 'message' => $zones === [] ? 'Works, but it can see no domain.' : 'Works: '.implode(', ', array_slice($zones, 0, 5)).(count($zones) > 5 ? ' and '.(count($zones) - 5).' more' : '').'.'];
+    }
+
+    /**
+     * Tailscale: the token reads the tailnet, and how many devices are on it.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function tailscale(Connection $connection): array
+    {
+        try {
+            $response = TailscaleCall::http($connection)->get(TailscaleCall::API.'/tailnet/'.rawurlencode(TailscaleCall::tailnet($connection)).'/devices');
+        } catch (ConnectionException) {
+            return ['ok' => false, 'message' => 'Could not reach Tailscale.'];
+        }
+
+        if (! $response->successful()) {
+            return ['ok' => false, 'message' => $response->status() === 401 ? 'Tailscale does not know this token, or it has run out.' : "Tailscale answered with {$response->status()}."];
+        }
+
+        $count = count((array) $response->json('devices', []));
+
+        return ['ok' => true, 'message' => "Works: {$count} ".($count === 1 ? 'device' : 'devices').' on the tailnet.'];
+    }
+
+    /**
+     * Oracle Cloud: the API key signs, and whose it is.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    private function oracle(Connection $connection): array
+    {
+        $user = OracleCall::ask($connection, 'GET', OracleCall::base($connection, 'identity').'/users/'.rawurlencode((string) ($connection->settings['user'] ?? '')));
+
+        return ['ok' => true, 'message' => 'Works, as '.($user['name'] ?? 'the key\'s user').'.'];
     }
 
     /**

@@ -34,6 +34,9 @@ final class Services
 
     public const SEARCH = 'search';
 
+    /** Servers, tunnels and the names that point at them: DDNS, DNS, cloud accounts. */
+    public const CLOUD = 'cloud';
+
     /** Banks and payment services: Thai banks' APIs, slip checks. */
     public const PAYMENTS = 'payments';
 
@@ -81,6 +84,53 @@ final class Services
     /** Payments on Stripe: links, checkout, customers, invoices, by a secret key; what happens there, by a webhook. */
     public const STRIPE = 'stripe';
 
+    /** A free name under duckdns.org kept pointing at an address, by a token (duckdns.org). */
+    public const DUCKDNS = 'duckdns';
+
+    /** Names kept pointing at an address (ddns.net and others), by a username and password or a DDNS key (noip.com). */
+    public const NOIP = 'noip';
+
+    /** More services a DDNS name is kept on, each by its own way of signing in. */
+    public const DYNU = 'dynu';
+
+    public const HE = 'he';
+
+    public const DYNDNS = 'dyndns';
+
+    public const DESEC = 'desec';
+
+    public const DYNV6 = 'dynv6';
+
+    public const FREEDNS = 'freedns';
+
+    public const NAMECHEAP = 'namecheap';
+
+    public const CLOUDNS = 'cloudns';
+
+    /** Servers rented by the hour, and DNS on them, each by an API token. */
+    public const DIGITALOCEAN = 'digitalocean';
+
+    public const HETZNER = 'hetzner';
+
+    public const VULTR = 'vultr';
+
+    public const LINODE = 'linode';
+
+    /** ngrok's tunnels, by an API key (not the agent's authtoken). */
+    public const NGROK = 'ngrok';
+
+    /** A ZeroTier network's members, by a Central API token. */
+    public const ZEROTIER = 'zerotier';
+
+    /** DNS names, tunnels and the cache on Cloudflare, by an API token. */
+    public const CLOUDFLARE = 'cloudflare';
+
+    /** A Tailscale network's devices and keys, by an API access token. */
+    public const TAILSCALE = 'tailscale';
+
+    /** Servers on Oracle Cloud, by an API key (a key pair, its fingerprint and the user and tenancy it is for). */
+    public const ORACLE = 'oracle';
+
     /** A PromptX account, for workflows to make, change and publish its flows and read their runs (PromptxSignIn). */
     public const PROMPTX = 'promptx';
 
@@ -95,6 +145,9 @@ final class Services
 
     /** A Discord channel's webhook: its address is its key. */
     public const DISCORD = 'discord';
+
+    /** A Discord bot, by its token: messages read and sent, reactions, roles (DiscordCall). */
+    public const DISCORD_BOT = 'discord_bot';
 
     /** A mail server of the user's own, sent through by SMTP. */
     public const SMTP = 'smtp';
@@ -398,17 +451,268 @@ final class Services
             ],
         ];
 
+        $services[self::DUCKDNS] = [
+            'label' => 'DuckDNS',
+            'group' => self::CLOUD,
+            'hint' => 'Free names under duckdns.org, kept pointing at an address that moves. Sign in at duckdns.org, add a name, and copy the token shown at the top. Nothing is tried ahead: the only call DuckDNS has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'domains', 'label' => 'Usual names', 'type' => 'text', 'required' => false, 'placeholder' => 'myhome', 'help' => 'The part before .duckdns.org; several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => true, 'placeholder' => 'a7c4d0ad-114e-40ef-ba1d-…'],
+            ],
+        ];
+
+        $services[self::NOIP] = [
+            'label' => 'No-IP',
+            'group' => self::CLOUD,
+            'hint' => 'Names kept pointing at an address that moves (ddns.net and others). Best is a DDNS key made for the name on No-IP\'s site (it can change only that name); the account\'s own username and password work too. A free name has to be confirmed on No-IP\'s site every 30 days. Nothing is tried ahead: the only call No-IP has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'hostname', 'label' => 'Usual name', 'type' => 'text', 'required' => false, 'placeholder' => 'myhome.ddns.net', 'help' => 'Several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'username', 'label' => 'Username', 'type' => 'secret', 'required' => true, 'help' => 'The DDNS key\'s username, or the account\'s.'],
+                ['name' => 'password', 'label' => 'Password', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::DYNU] = [
+            'label' => 'Dynu',
+            'group' => self::CLOUD,
+            'hint' => 'Free names kept pointing at an address (dynu.net and others), by the account\'s username and its IP update password -- set one under Control Panel, My Account, rather than the account\'s own. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'hostname', 'label' => 'Usual name', 'type' => 'text', 'required' => false, 'placeholder' => 'myhome.freeddns.org', 'help' => 'Several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'username', 'label' => 'Username', 'type' => 'secret', 'required' => true],
+                ['name' => 'password', 'label' => 'IP update password', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::HE] = [
+            'label' => 'Hurricane Electric',
+            'group' => self::CLOUD,
+            'hint' => 'A name on dns.he.net kept pointing at an address: mark its A (or AAAA) record "Enable entry for dynamic dns" and make it a key there. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'hostname', 'label' => 'Usual name', 'type' => 'text', 'required' => false, 'placeholder' => 'home.example.com', 'help' => 'Several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'key', 'label' => 'DDNS key', 'type' => 'secret', 'required' => true, 'help' => 'The record\'s own key, not the account\'s password.'],
+            ],
+        ];
+
+        $services[self::DYNDNS] = [
+            'label' => 'DynDNS (any server)',
+            'group' => self::CLOUD,
+            'hint' => 'Any service that takes updates the dyndns2 way -- Dyn, ChangeIP and many routers\' own -- at its update address. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'server', 'label' => 'Update address', 'type' => 'url', 'required' => true, 'placeholder' => 'https://members.dyndns.org/nic/update'],
+                ['name' => 'hostname', 'label' => 'Usual name', 'type' => 'text', 'required' => false, 'placeholder' => 'home.example.com', 'help' => 'Several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'username', 'label' => 'Username', 'type' => 'secret', 'required' => true],
+                ['name' => 'password', 'label' => 'Password or updater key', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::DESEC] = [
+            'label' => 'deSEC',
+            'group' => self::CLOUD,
+            'hint' => 'A free name under dedyn.io (one an account) or a domain of your own on deSEC, by a token made at desec.io. At most two updates in two minutes. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Domain', 'type' => 'text', 'required' => true, 'placeholder' => 'myhome.dedyn.io'],
+            ],
+            'secrets' => [
+                ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::DYNV6] = [
+            'label' => 'dynv6',
+            'group' => self::CLOUD,
+            'hint' => 'A free name under dynv6.net and others, by the token on dynv6.com\'s Keys page. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'zone', 'label' => 'Usual zone', 'type' => 'text', 'required' => false, 'placeholder' => 'myhome.dynv6.net'],
+            ],
+            'secrets' => [
+                ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::FREEDNS] = [
+            'label' => 'FreeDNS (afraid.org)',
+            'group' => self::CLOUD,
+            'hint' => 'A name on freedns.afraid.org, by its record\'s update token -- the end of its "Direct URL" under Dynamic DNS. It points the name at where the call comes from: this machine. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [],
+            'secrets' => [
+                ['name' => 'token', 'label' => 'Update token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::NAMECHEAP] = [
+            'label' => 'Namecheap',
+            'group' => self::CLOUD,
+            'hint' => 'A host of a domain on Namecheap\'s DNS kept pointing at an address, by the domain\'s Dynamic DNS password (Advanced DNS, Dynamic DNS). IPv4 only. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Domain', 'type' => 'text', 'required' => true, 'placeholder' => 'example.com'],
+                ['name' => 'hostname', 'label' => 'Usual name', 'type' => 'text', 'required' => false, 'placeholder' => 'home.example.com', 'help' => 'Several with commas between. A step that names none points these.'],
+            ],
+            'secrets' => [
+                ['name' => 'password', 'label' => 'Dynamic DNS password', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::CLOUDNS] = [
+            'label' => 'ClouDNS',
+            'group' => self::CLOUD,
+            'hint' => 'A record on ClouDNS kept pointing at where the call comes from -- this machine -- by its own Dynamic URL (under the record, Dynamic URL). The free plan has one. Nothing is tried ahead: the only call it has moves a name.',
+            'testable' => false,
+            'settings' => [],
+            'secrets' => [
+                ['name' => 'url', 'label' => 'Dynamic URL', 'type' => 'secret', 'required' => true, 'help' => 'https://ipv4.cloudns.net/api/dynamicURL/?q=…'],
+            ],
+        ];
+
+        $services[self::DIGITALOCEAN] = [
+            'label' => 'DigitalOcean',
+            'group' => self::CLOUD,
+            'hint' => 'Droplets -- listed with their addresses, started, stopped, made -- and DNS names on DigitalOcean\'s DNS. Make a token at cloud.digitalocean.com/account/api/tokens, with read and write.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Usual domain', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'For DNS steps that name none.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::HETZNER] = [
+            'label' => 'Hetzner Cloud',
+            'group' => self::CLOUD,
+            'hint' => 'Servers -- listed with their addresses, started, stopped, made -- and DNS names on Hetzner\'s DNS, in one project. Make a token in the project, under Security, API tokens, with read and write.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Usual domain', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'For DNS steps that name none.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::VULTR] = [
+            'label' => 'Vultr',
+            'group' => self::CLOUD,
+            'hint' => 'Instances -- listed with their addresses, started, stopped, made -- and DNS names on Vultr\'s DNS. The API key is under Account, API; let this machine\'s address use it there.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Usual domain', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'For DNS steps that name none.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::LINODE] = [
+            'label' => 'Linode (Akamai)',
+            'group' => self::CLOUD,
+            'hint' => 'Linodes -- listed with their addresses, booted, shut down, made -- and DNS names on Linode\'s DNS. Make a personal access token at cloud.linode.com/profile/tokens, with Linodes and Domains read and write.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'domain', 'label' => 'Usual domain', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'For DNS steps that name none.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::NGROK] = [
+            'label' => 'ngrok',
+            'group' => self::CLOUD,
+            'hint' => 'ngrok\'s endpoints that are online now -- a check that a tunnel is up. Make an API key at dashboard.ngrok.com/api-keys: not the agent\'s authtoken. How much has been sent is not told by ngrok\'s API, only on its dashboard.',
+            'testable' => true,
+            'settings' => [],
+            'secrets' => [
+                ['name' => 'api_key', 'label' => 'API key', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::ZEROTIER] = [
+            'label' => 'ZeroTier',
+            'group' => self::CLOUD,
+            'hint' => 'A ZeroTier network\'s members -- which wait to be let in, which are online -- one let in or kept out. Make an API token at my.zerotier.com, under Account.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'network', 'label' => 'Usual network', 'type' => 'text', 'required' => false, 'placeholder' => '8056c2e21c000001', 'help' => 'Its 16-character id.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::CLOUDFLARE] = [
+            'label' => 'Cloudflare',
+            'group' => self::CLOUD,
+            'hint' => 'DNS names on a domain of your own -- a name kept pointing at an address, like DDNS -- the account\'s tunnels, and the cache. Make an API token at dash.cloudflare.com/profile/api-tokens with Zone: DNS Edit (and Zone: Cache Purge to clear the cache); for tunnels, Account: Cloudflare Tunnel Read and the account ID.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'zone', 'label' => 'Usual domain', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'Where a step that names no domain works.'],
+                ['name' => 'account_id', 'label' => 'Account ID', 'type' => 'text', 'required' => false, 'help' => 'For tunnels: on the dashboard\'s home, under the account\'s name.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_token', 'label' => 'API token', 'type' => 'secret', 'required' => true],
+            ],
+        ];
+
+        $services[self::TAILSCALE] = [
+            'label' => 'Tailscale',
+            'group' => self::CLOUD,
+            'hint' => 'A tailnet\'s devices -- which are on, which wait to be let in -- and keys for new ones to join with. Make an API access token in the admin console, under Settings, Keys. It lasts at most 90 days.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'tailnet', 'label' => 'Tailnet', 'type' => 'text', 'required' => false, 'placeholder' => 'example.com', 'help' => 'Empty, the one the token is for.'],
+            ],
+            'secrets' => [
+                ['name' => 'api_key', 'label' => 'API access token', 'type' => 'secret', 'required' => true, 'placeholder' => 'tskey-api-…'],
+            ],
+        ];
+
+        $services[self::ORACLE] = [
+            'label' => 'Oracle Cloud',
+            'group' => self::CLOUD,
+            'hint' => 'Servers on Oracle Cloud (Always Free ones too): listed with their addresses, started, stopped, made. In the console, under your profile, API keys, add a key: paste its private half here, and the tenancy, user, fingerprint and region it shows beside it.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'region', 'label' => 'Region', 'type' => 'text', 'required' => true, 'placeholder' => 'ap-singapore-1'],
+                ['name' => 'tenancy', 'label' => 'Tenancy OCID', 'type' => 'text', 'required' => true, 'placeholder' => 'ocid1.tenancy.oc1..…'],
+                ['name' => 'user', 'label' => 'User OCID', 'type' => 'text', 'required' => true, 'placeholder' => 'ocid1.user.oc1..…'],
+                ['name' => 'fingerprint', 'label' => 'Key fingerprint', 'type' => 'text', 'required' => true, 'placeholder' => '12:34:56:…'],
+                ['name' => 'compartment', 'label' => 'Compartment OCID', 'type' => 'text', 'required' => false, 'help' => 'Empty, the whole tenancy.'],
+            ],
+            'secrets' => [
+                ['name' => 'private_key', 'label' => 'Private key (PEM)', 'type' => 'secret', 'required' => true, 'help' => 'The API key\'s private half, from -----BEGIN PRIVATE KEY----- to its END line.'],
+            ],
+        ];
+
         $services[self::GITHUB] = [
             'label' => 'GitHub',
             'group' => self::HTTP,
-            'hint' => 'Repositories on GitHub, for workflows to work their issues, pull requests, files, Actions and releases -- and to start on what happens in them. Make a fine-grained token at github.com/settings/personal-access-tokens, for the repositories it may touch, with the permissions the steps need (Issues, Pull requests, Contents, Actions: read and write). For a workflow to start on what happens, the webhook secret is given to GitHub too: the address to send to is shown once this is saved.',
+            'hint' => 'Repositories on GitHub, for workflows to work their issues, pull requests, files, Actions and releases -- and to start on what happens in them. Make a fine-grained token at github.com/settings/personal-access-tokens, for the repositories it may touch, with the permissions the steps need (Issues, Pull requests, Contents, Actions: read and write). For a workflow to start on what happens, the webhook address and its secret are shown once this is saved, to be given to GitHub.',
             'testable' => true,
             'settings' => [
                 ['name' => 'repo', 'label' => 'Usual repository', 'type' => 'text', 'required' => false, 'placeholder' => 'owner/name', 'help' => 'Where a step works when it names no repository of its own.'],
             ],
             'secrets' => [
                 ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => true, 'placeholder' => 'github_pat_…'],
-                ['name' => 'webhook_secret', 'label' => 'Webhook secret', 'type' => 'secret', 'required' => false, 'help' => 'Any long, random string, given to GitHub too as the webhook\'s Secret. Needed only for a workflow that starts on what happens.'],
+                ['name' => 'webhook_secret', 'label' => 'Webhook secret', 'type' => 'secret', 'required' => false, 'help' => 'Left empty, the connection makes one, shown with its webhook address to be given to GitHub. Fill it only to use one of your own, given to GitHub as the webhook\'s Secret too.'],
             ],
         ];
 
@@ -484,6 +788,20 @@ final class Services
             'settings' => [],
             'secrets' => [
                 ['name' => 'url', 'label' => 'Webhook address', 'type' => 'secret', 'required' => true, 'placeholder' => 'https://discord.com/api/webhooks/…'],
+            ],
+        ];
+
+        $services[self::DISCORD_BOT] = [
+            'label' => 'Discord bot',
+            'group' => self::MESSAGING,
+            'hint' => 'A bot of your own on Discord: it reads and sends messages, reacts, writes to people and gives roles, in the servers it is invited to. On the developer portal (discord.com/developers/applications) make an application, and on its Bot page reset and copy the token, and turn on Message Content Intent to read what people write. Invite it from OAuth2, URL Generator: scope bot, with the permissions it needs.',
+            'testable' => true,
+            'settings' => [
+                ['name' => 'guild', 'label' => 'Usual server', 'type' => 'text', 'required' => false, 'placeholder' => '1234567890123456789', 'help' => 'Its id: with Developer Mode on, right-click the server, Copy Server ID.'],
+                ['name' => 'channel', 'label' => 'Usual channel', 'type' => 'text', 'required' => false, 'placeholder' => '1234567890123456789', 'help' => 'Its id, for steps that name none.'],
+            ],
+            'secrets' => [
+                ['name' => 'token', 'label' => 'Bot token', 'type' => 'secret', 'required' => true],
             ],
         ];
 
@@ -620,7 +938,7 @@ final class Services
         $services[self::BOT] = [
             'label' => 'Bank of Thailand',
             'group' => self::PAYMENTS,
-            'hint' => 'The Bank of Thailand\'s public APIs: the baht\'s daily exchange rates, and the days banks are shut. Free: sign up on the BoT\'s API portal (apiportal.bot.or.th), subscribe to each API, and give each one\'s token here.',
+            'hint' => 'The Bank of Thailand\'s public APIs: the baht\'s daily exchange rates, and the days banks are shut. Free: sign up on the BoT\'s API portal (portal.api.bot.or.th), subscribe to each API, and give each one\'s token here.',
             'testable' => false,
             'settings' => [],
             'secrets' => [

@@ -54,6 +54,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('workers', [ServerController::class, 'workers'])->name('workers');
         Route::get('slow', [ServerController::class, 'slow'])->middleware('throttle:60,1')->name('slow');
         Route::get('quick', [ServerController::class, 'quick'])->name('quick');
+        // Large files kept off the public address
+        Route::put('public-files', [ServerController::class, 'publicFiles'])->name('public-files');
     });
     Route::inertia('template', 'template/TemplateSample')->name('template_sample');
 });
