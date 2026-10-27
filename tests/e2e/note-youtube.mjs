@@ -10,6 +10,7 @@
 import {
     SHOTS,
     makeNote,
+    noYouTube,
     open,
     runBoard,
     saved,
@@ -27,24 +28,6 @@ const PICKED = 'ddddddddd04';
 const ASKED = 'eeeeeeeee05';
 const LINKED = 'fffffffff06';
 
-/** YouTube's player and pictures, answered by the suite. */
-const offline = (page) =>
-    page.route(
-        /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com|youtube\.com|ytimg\.com|youtu\.be)\//,
-        (route) =>
-            route.fulfill(
-                route.request().resourceType() === 'image'
-                    ? {
-                          contentType: 'image/svg+xml',
-                          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#c33"/></svg>',
-                      }
-                    : {
-                          contentType: 'text/html',
-                          body: '<body style="margin:0;background:#222"></body>',
-                      },
-            ),
-    );
-
 // As JSON: tinker() answers with its last line only
 /** The link to a video, as the note shows it. */
 const linkTo = (page, video) =>
@@ -61,7 +44,7 @@ const failedDesk = await runBoard(
     '/notes',
     async (ctx) => {
         const { page, check, soon } = ctx;
-        await offline(page);
+        await noYouTube(page);
         const byTest = (id) => page.locator(`[data-test="${id}"]`);
         const players = byTest('note-youtube');
         const frames = byTest('note-youtube-frame');
@@ -75,6 +58,10 @@ const failedDesk = await runBoard(
         await open(page, `${base}/notes/${ref}`);
         await page.waitForSelector('.ProseMirror');
         await saved(page);
+        // The shared copy in: arriving later, it puts the cursor back at the start
+        await page
+            .locator('input[aria-label="Note title"]:not([readonly])')
+            .waitFor();
 
         // ---------------------------------------- Written as a bare link
         await soon(
@@ -272,7 +259,7 @@ const failedPhone = await runBoard(
     '/notes',
     async (ctx) => {
         const { page, check, soon } = ctx;
-        await offline(page);
+        await noYouTube(page);
         const base = new URL(page.url()).origin;
         const ref = await makeNote(
             ctx,

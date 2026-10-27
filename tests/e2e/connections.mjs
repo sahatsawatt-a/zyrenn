@@ -8,6 +8,7 @@
 import {
     SHOTS,
     deleteProject,
+    noYouTube,
     runBoard,
     shareProject,
     signIn,
@@ -90,6 +91,34 @@ await runBoard(
                     .locator('#connection-name')
                     .getAttribute('autocomplete')) === 'off',
         );
+
+        // How to set it up: the service's own page, and a video played only when asked
+        await noYouTube(page);
+        const video = sheet.locator('[data-connection-video]');
+        check(
+            'it links to how the service is set up, and keeps its video folded',
+            (await sheet
+                .locator('[data-connection-docs]')
+                .getAttribute('href')
+                .then((href) =>
+                    href?.startsWith('https://core.telegram.org/'),
+                )) && (await video.count()) === 0,
+        );
+        await sheet.locator('[data-connection-watch]').click();
+        await video.locator('[data-connection-video-play]').waitFor();
+        check(
+            'watching shows its picture first, not a player',
+            (await video.locator('iframe').count()) === 0,
+        );
+        await page.screenshot({ path: `${SHOTS}/connections-video.png` });
+        await video.locator('[data-connection-video-play]').click();
+        check(
+            "played, it is YouTube's player that sets no cookies",
+            (await video.locator('iframe').getAttribute('src'))?.startsWith(
+                'https://www.youtube-nocookie.com/embed/',
+            ) === true,
+        );
+        await sheet.locator('[data-connection-watch]').click();
 
         await sheet.locator('#connection-name').fill(BOT_NAME);
         await sheet.locator('#connection-bot_token').fill('not a token');

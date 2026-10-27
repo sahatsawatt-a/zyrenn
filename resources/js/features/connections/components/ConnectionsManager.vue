@@ -184,12 +184,17 @@ async function check(connection: SavedConnection) {
 }
 
 // An address of a connection's copied -- its webhook's, or the one it comes
-// back to from signing in -- to paste where the service asks for it
+// back to from signing in -- or its webhook's secret, to paste where the
+// service asks for it
 const copied = ref<string | null>(null);
 
-async function copyAddress(connection: SavedConnection, address: string) {
+async function copyAddress(
+    connection: SavedConnection,
+    address: string,
+    what = '',
+) {
     await navigator.clipboard.writeText(address);
-    copied.value = connection.ref_id;
+    copied.value = connection.ref_id + what;
     setTimeout(() => (copied.value = null), 1500);
 }
 
@@ -555,10 +560,53 @@ function remove() {
                                 </p>
                             </div>
                         </li>
-                        <li v-if="connection.hook.url" class="flex gap-2">
+                        <li
+                            v-if="connection.hook.url && connection.hook.secret"
+                            class="flex gap-2"
+                        >
                             <span
                                 class="bg-background text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium"
                                 >2</span
+                            >
+                            <div class="min-w-0 flex-1 space-y-1">
+                                <p class="font-medium">Its secret</p>
+                                <div class="flex items-center gap-1">
+                                    <code
+                                        class="bg-background min-w-0 flex-1 truncate rounded border px-1.5 py-1 text-[11px]"
+                                        data-connection-hook-secret
+                                        >{{ connection.hook.secret }}</code
+                                    >
+                                    <Tip
+                                        :text="`Copy ${connection.name}'s webhook secret`"
+                                    >
+                                        <Button
+                                            size="icon-sm"
+                                            variant="ghost"
+                                            :aria-label="`Copy ${connection.name}'s webhook secret`"
+                                            @click="
+                                                copyAddress(
+                                                    connection,
+                                                    connection.hook.secret,
+                                                    ':secret',
+                                                )
+                                            "
+                                        >
+                                            <Check
+                                                v-if="
+                                                    copied ===
+                                                    `${connection.ref_id}:secret`
+                                                "
+                                            />
+                                            <Copy v-else />
+                                        </Button>
+                                    </Tip>
+                                </div>
+                            </div>
+                        </li>
+                        <li v-if="connection.hook.url" class="flex gap-2">
+                            <span
+                                class="bg-background text-muted-foreground flex size-5 shrink-0 items-center justify-center rounded-full border text-[11px] font-medium"
+                                >{{ connection.hook.secret ? 3 : 2 }}</span
                             >
                             <p class="text-muted-foreground min-w-0 flex-1">
                                 <template v-if="connection.hook.hint">

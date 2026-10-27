@@ -1178,3 +1178,21 @@ export async function paletteGroups(page) {
         .locator('[data-palette-title]')
         .evaluateAll((rows) => rows.map((row) => row.dataset.paletteTitle));
 }
+
+/** YouTube's player and pictures, answered here: a suite never reaches YouTube. */
+export const noYouTube = (page) =>
+    page.route(
+        /^https:\/\/([a-z0-9-]+\.)*(youtube-nocookie\.com|youtube\.com|ytimg\.com|youtu\.be)\//,
+        (route) =>
+            route.fulfill(
+                route.request().resourceType() === 'image'
+                    ? {
+                          contentType: 'image/svg+xml',
+                          body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="360"><rect width="480" height="360" fill="#c33"/></svg>',
+                      }
+                    : {
+                          contentType: 'text/html',
+                          body: '<body style="margin:0;background:#222"></body>',
+                      },
+            ),
+    );

@@ -11,6 +11,7 @@ import {
     Lock,
     Search,
     X,
+    PlayCircle,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/common/InputError.vue';
@@ -19,6 +20,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import ModelPicker from '@/features/chat/components/ModelPicker.vue';
+import GuideVideo from '@/features/connections/components/GuideVideo.vue';
 import {
     folded,
     GROUPS,
@@ -125,6 +127,8 @@ const guide = computed(() =>
 // A long hint is how to set it up, folded until asked for; a short one is shown
 const hintFolded = computed(() => (service.value?.hint.length ?? 0) > 140);
 const showHint = ref(false);
+// The walkthrough video, shown when asked for
+const showVideo = ref(false);
 
 // --- the fields: the essentials in view, the rest under "More options" ---
 type Placed = { field: Field; where: 'settings' | 'secrets' };
@@ -381,7 +385,7 @@ async function save() {
                 </p>
 
                 <div
-                    v-if="hintFolded || guide?.docs"
+                    v-if="hintFolded || guide?.docs || guide?.video"
                     class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"
                 >
                     <button
@@ -410,7 +414,24 @@ async function save() {
                         {{ guide.docs.label }}
                         <ExternalLink class="size-3.5" />
                     </a>
+                    <button
+                        v-if="guide?.video"
+                        type="button"
+                        class="text-primary inline-flex items-center gap-1 font-medium hover:underline"
+                        :aria-expanded="showVideo"
+                        data-connection-watch
+                        @click="showVideo = !showVideo"
+                    >
+                        <PlayCircle class="size-3.5" />
+                        Watch how
+                    </button>
                 </div>
+                <GuideVideo
+                    v-if="guide?.video && showVideo"
+                    :id="guide.video.id"
+                    :title="guide.video.title"
+                    :channel="guide.video.channel"
+                />
                 <p
                     v-if="hintFolded && showHint"
                     class="bg-muted/40 text-muted-foreground rounded-md p-2.5 text-xs leading-relaxed"

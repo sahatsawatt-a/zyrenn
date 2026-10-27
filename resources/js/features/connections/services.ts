@@ -25,6 +25,9 @@ import {
     Wallet,
     Webhook,
     Workflow,
+    Cloud,
+    MapPin,
+    Network,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 
@@ -48,6 +51,7 @@ export type ServiceGroup =
     | 'social'
     | 'search'
     | 'payments'
+    | 'cloud'
     | 'http';
 
 export type Service = {
@@ -78,6 +82,9 @@ export type SavedConnection = {
         url: string | null;
         set: 'by_hand' | 'by_app';
         hint?: string;
+        // What the service signs with, given to it beside the address
+        // (GitHub's webhook secret); only to whoever may manage it
+        secret?: string;
     } | null;
     // For one that is signed in on its service's own pages: the way there,
     // the address the service has to be told it comes back to and where that
@@ -136,6 +143,12 @@ export const GROUPS: {
             'Thai banks and slip checks: payments made, slips checked.',
     },
     {
+        key: 'cloud',
+        title: 'Cloud & addresses',
+        description:
+            'Servers, tunnels and the names that point at them: DDNS, DNS, cloud accounts.',
+    },
+    {
         key: 'http',
         title: 'HTTP & webhooks',
         description:
@@ -186,6 +199,7 @@ export function lookOf(service: string, group?: ServiceGroup): Look {
         case 'slack':
             return { icon: Hash, tone: TONES.violet };
         case 'discord':
+        case 'discord_bot':
             return { icon: MessageSquare, tone: TONES.blue };
         case 'smtp':
             return { icon: Mail, tone: TONES.rose };
@@ -195,6 +209,31 @@ export function lookOf(service: string, group?: ServiceGroup): Look {
             return { icon: Search, tone: TONES.cyan };
         case 'tavily':
             return { icon: Radar, tone: TONES.rose };
+        case 'duckdns':
+        case 'noip':
+        case 'dynu':
+        case 'he':
+        case 'dyndns':
+        case 'desec':
+        case 'dynv6':
+        case 'freedns':
+        case 'namecheap':
+        case 'cloudns':
+            return { icon: MapPin, tone: TONES.amber };
+        case 'digitalocean':
+        case 'hetzner':
+        case 'vultr':
+        case 'linode':
+            return { icon: Server, tone: TONES.sky };
+        case 'ngrok':
+        case 'zerotier':
+            return { icon: Network, tone: TONES.slate };
+        case 'cloudflare':
+            return { icon: Cloud, tone: TONES.amber };
+        case 'tailscale':
+            return { icon: Network, tone: TONES.slate };
+        case 'oracle':
+            return { icon: Server, tone: TONES.rose };
         case 'github':
             return { icon: GitBranch, tone: TONES.slate };
         case 'stripe':
@@ -228,128 +267,487 @@ export function lookOf(service: string, group?: ServiceGroup): Look {
 
 // What each service is, in a few words, for choosing it, and where its key or
 // app is got. Kept clear of the groups' own titles, which head the choice.
-type Guide = { summary: string; docs?: { label: string; url: string } };
-
-const META_APPS = {
-    label: 'Meta for Developers',
-    url: 'https://developers.facebook.com/apps/',
+type Guide = {
+    summary: string;
+    docs?: { label: string; url: string };
+    // A walkthrough on YouTube, played beside the form
+    video?: { id: string; title: string; channel?: string };
 };
 
 const GUIDES: Record<string, Guide> = {
     ollama: {
         summary: 'Models on your own machine, no key',
-        docs: { label: 'Get Ollama', url: 'https://ollama.com/download' },
+        docs: {
+            label: 'Ollama quickstart',
+            url: 'https://docs.ollama.com/quickstart',
+        },
+        video: {
+            id: 'XdgnLhMvYac',
+            title: 'Ollama Tutorial for Beginners: Install, Pick a Model, Run, and Use the Local API',
+            channel: 'Software Simplified',
+        },
     },
     lmstudio: {
         summary: 'LM Studio’s local server, no key',
-        docs: { label: 'Get LM Studio', url: 'https://lmstudio.ai' },
+        docs: {
+            label: 'Run LM Studio as a local server',
+            url: 'https://lmstudio.ai/docs/developer/core/server',
+        },
+        video: {
+            id: 'zAYQGSAn1a8',
+            title: 'Turn LM Studio into a FREE Coding Assistant — Local AI in VS Code (2026)',
+            channel: 'ErrorFixer',
+        },
     },
     openrouter: {
         summary: 'Hundreds of hosted models behind one key',
-        docs: { label: 'OpenRouter keys', url: 'https://openrouter.ai/keys' },
+        docs: {
+            label: 'OpenRouter quickstart',
+            url: 'https://openrouter.ai/docs/quickstart',
+        },
+        video: {
+            id: 'nhwWwVN22nk',
+            title: 'How to create an API Key for OpenRouter',
+            channel: 'AIdeal Academy',
+        },
     },
     openai: {
         summary: 'OpenAI’s own models, with your key',
         docs: {
-            label: 'OpenAI API keys',
-            url: 'https://platform.openai.com/api-keys',
+            label: 'OpenAI API quickstart',
+            url: 'https://developers.openai.com/api/docs/quickstart',
+        },
+        video: {
+            id: 'XHosZkD4pCA',
+            title: 'How to Get Your OpenAI API Key in 2026 | Generate OpenAI API Key',
+            channel: 'Code Bear',
         },
     },
     groq: {
         summary: 'Fast open models, with your key',
-        docs: { label: 'Groq keys', url: 'https://console.groq.com/keys' },
+        docs: {
+            label: 'GroqCloud quickstart',
+            url: 'https://console.groq.com/docs/quickstart',
+        },
+        video: {
+            id: 'znyU6fc6CUU',
+            title: 'How to Generate the GroqCloud API Key Securely',
+            channel: 'InvertedStone',
+        },
     },
     gemini: {
         summary: 'Google’s Gemini, with your key',
         docs: {
-            label: 'Google AI Studio keys',
-            url: 'https://aistudio.google.com/apikey',
+            label: 'Using Gemini API keys',
+            url: 'https://ai.google.dev/gemini-api/docs/api-key',
+        },
+        video: {
+            id: '8g3OXzM5UHQ',
+            title: 'How To Get Your Gemini API Key in Google AI Studio',
+            channel: 'Think Tutorial',
         },
     },
     custom: { summary: 'Any host that speaks the OpenAI chat API' },
     mcp: {
         summary: 'Tools from an MCP server, for agents',
-        docs: { label: 'What MCP is', url: 'https://modelcontextprotocol.io' },
+        docs: {
+            label: 'Connect to remote MCP servers',
+            url: 'https://modelcontextprotocol.io/docs/develop/connect-remote-servers',
+        },
     },
     telegram: {
         summary: 'A bot made with @BotFather',
-        docs: { label: 'Open @BotFather', url: 'https://t.me/BotFather' },
+        docs: {
+            label: 'Get your bot token',
+            url: 'https://core.telegram.org/bots/tutorial#obtain-your-bot-token',
+        },
+        video: {
+            id: 'EOyFsHmcV3c',
+            title: 'How to Create a Telegram Bot & Get the API Token',
+            channel: 'Bot Market',
+        },
     },
     line: {
         summary: 'An official account’s channel',
         docs: {
-            label: 'LINE Developers console',
-            url: 'https://developers.line.biz/console/',
+            label: 'LINE Messaging API: getting started',
+            url: 'https://developers.line.biz/en/docs/messaging-api/getting-started/',
+        },
+        video: {
+            id: 'hmtRZ_SboNU',
+            title: 'วิธีเปิดใช้งาน Messaging API ให้กับ LINE Official Account - LINE Developers Secret Tips #7',
+            channel: 'LINE Developers Thailand',
         },
     },
-    whatsapp: { summary: 'A business number, by Meta', docs: META_APPS },
+    whatsapp: {
+        summary: 'A business number, by Meta',
+        docs: {
+            label: 'WhatsApp Cloud API: get started',
+            url: 'https://developers.facebook.com/documentation/business-messaging/whatsapp/get-started',
+        },
+        video: {
+            id: '8hKEbOHWyQk',
+            title: "Getting Started with WhatsApp Cloud APIs in 2026 | Meta's developer account setup | WhatsApp APIs",
+            channel: 'Programming Make Sense',
+        },
+    },
     channel: { summary: 'Any chat platform with an API of its own' },
     slack: {
         summary: 'Posts to one channel',
-        docs: { label: 'Slack apps', url: 'https://api.slack.com/apps' },
+        docs: {
+            label: 'Incoming webhooks',
+            url: 'https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/',
+        },
+        video: {
+            id: 'VpFZh9qBh_A',
+            title: 'Create a Slack App and Incoming Webhook | Step-by-Step Slack API Tutorial (2025)',
+            channel: 'WebTopTemp',
+        },
+    },
+    discord_bot: {
+        summary: 'A bot that reads, sends and gives roles',
+        docs: {
+            label: 'Discord: getting started',
+            url: 'https://docs.discord.com/developers/quick-start/getting-started',
+        },
+        video: {
+            id: '-m-Z7Wav-fM',
+            title: 'How to Create Discord Bot Application, Bot Token, and Bot Invite link using Developer Portal',
+            channel: 'GAKventure on Tech',
+        },
     },
     discord: {
         summary: 'Posts to one channel',
         docs: {
             label: 'Discord webhooks',
-            url: 'https://support.discord.com/hc/en-us/articles/228383668',
+            url: 'https://docs.discord.com/developers/resources/webhook',
+        },
+        video: {
+            id: 'cDAC_WgQCts',
+            title: 'How To Create Webhooks on Discord',
+            channel: 'How to Simplify Tech',
         },
     },
-    smtp: { summary: 'Sends email through your mail server' },
+    smtp: {
+        summary: 'Sends email through your mail server',
+        docs: {
+            label: 'Google app passwords',
+            url: 'https://support.google.com/accounts/answer/185833',
+        },
+        video: {
+            id: '3oO2S1TQDgE',
+            title: 'How to Create Gmail App Password in 2026 | Google Removed It From the Security Page',
+            channel: 'POSITIVE GEEK',
+        },
+    },
     imap: {
         summary: 'Reads a mailbox, for workflows started by an email',
         docs: {
-            label: 'Gmail app passwords',
-            url: 'https://support.google.com/accounts/answer/185833',
+            label: 'Gmail in another mail app (IMAP)',
+            url: 'https://support.google.com/mail/answer/7126229',
+        },
+        video: {
+            id: '3oO2S1TQDgE',
+            title: 'How to Create Gmail App Password in 2026 | Google Removed It From the Security Page',
+            channel: 'POSITIVE GEEK',
         },
     },
     linkedin: {
         summary: 'Posts as a LinkedIn member',
         docs: {
-            label: 'LinkedIn developer apps',
-            url: 'https://www.linkedin.com/developers/apps',
+            label: 'Sign In with LinkedIn (OpenID Connect)',
+            url: 'https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2',
+        },
+        video: {
+            id: 'LNbtOYH_Y9U',
+            title: 'How to Get LinkedIn Client ID to Allow Users to Sign in with Their LinkedIn ID (Easy Tutorial)',
+            channel: 'MageComp',
         },
     },
-    facebook: { summary: 'Posts as a Facebook Page', docs: META_APPS },
-    instagram: { summary: 'Posts as a professional account', docs: META_APPS },
-    threads: { summary: 'Posts as a Threads profile', docs: META_APPS },
+    facebook: {
+        summary: 'Posts as a Facebook Page',
+        docs: {
+            label: 'Pages API: getting started',
+            url: 'https://developers.facebook.com/documentation/pages-api/getting-started',
+        },
+        video: {
+            id: 'UjPH2FjNAuo',
+            title: 'HOW TO GET FACEBOOK ACCESS TOKEN - META API TUTORIAL (2026)',
+            channel: 'Digital Wisdom',
+        },
+    },
+    instagram: {
+        summary: 'Posts as a professional account',
+        docs: {
+            label: 'Create an Instagram app',
+            url: 'https://developers.facebook.com/documentation/instagram-platform/create-an-instagram-app',
+        },
+        video: {
+            id: 'ad5BMH293Ks',
+            title: 'How to Get Instagram API Key & Access Token (2026 Update)',
+            channel: 'Tech Fury',
+        },
+    },
+    threads: {
+        summary: 'Posts as a Threads profile',
+        docs: {
+            label: 'Threads API: get started',
+            url: 'https://developers.facebook.com/documentation/threads/get-started',
+        },
+        video: {
+            id: 'YFTONlp7-2w',
+            title: 'Threads API Python Tutorial - Complete Setup & Resources Guide (Part 1)',
+            channel: 'Code With Deval',
+        },
+    },
     serpapi: {
         summary: 'Google and other engines, as data',
         docs: {
             label: 'SerpApi key',
             url: 'https://serpapi.com/manage-api-key',
         },
+        video: {
+            id: 'V7YEoR21U1c',
+            title: 'How to Connect SerpAPI to n8n: Step-by-Step Tutorial',
+            channel: 'Alex, PhD AI',
+        },
     },
     tavily: {
         summary: 'Web search made for models to read',
-        docs: { label: 'Tavily key', url: 'https://app.tavily.com' },
+        docs: { label: 'Tavily quickstart', url: 'https://docs.tavily.com/' },
+        video: {
+            id: 'PDy9qnbD7VA',
+            title: 'Getting Started with the Tavily Search API',
+            channel: 'Tavily',
+        },
+    },
+    duckdns: {
+        summary: 'A free duckdns.org name kept on an address',
+        docs: {
+            label: 'DuckDNS update spec',
+            url: 'https://www.duckdns.org/spec.jsp',
+        },
+        video: {
+            id: 'z092FGtP6ME',
+            title: 'How to Setup Duck DNS with Raspberry Pi (EASY)',
+            channel: 'Blue Bot Tech',
+        },
+    },
+    noip: {
+        summary: 'A No-IP name kept on an address',
+        docs: {
+            label: 'Set up a DDNS key',
+            url: 'https://www.noip.com/support/knowledgebase/how-to-setup-and-use-a-ddns-key',
+        },
+        video: {
+            id: '8hcsx1gGs6A',
+            title: 'How to Implement DDNS Keys',
+            channel: 'No-IP',
+        },
+    },
+    cloudflare: {
+        summary: 'DNS names, tunnels and the cache',
+        docs: {
+            label: 'Create an API token',
+            url: 'https://developers.cloudflare.com/fundamentals/api/get-started/create-token/',
+        },
+        video: {
+            id: 'Y8vOoCXYGxE',
+            title: 'How to Generate a Cloudflare API Token (Step by Step) 2026',
+            channel: 'Checkmark Academy',
+        },
+    },
+    tailscale: {
+        summary: "A tailnet's devices and keys",
+        docs: {
+            label: 'Tailscale API access tokens',
+            url: 'https://tailscale.com/docs/reference/tailscale-api',
+        },
+    },
+    dynu: {
+        summary: 'A Dynu name kept on an address',
+        docs: {
+            label: 'Dynu IP update protocol',
+            url: 'https://www.dynu.com/DynamicDNS/IP-Update-Protocol',
+        },
+    },
+    he: {
+        summary: 'A dns.he.net name kept on an address',
+        docs: {
+            label: 'Hurricane Electric dynamic DNS',
+            url: 'https://dns.he.net/docs.html',
+        },
+    },
+    dyndns: {
+        summary: 'A name on any dyndns2 server',
+        docs: {
+            label: 'The dyndns2 protocol',
+            url: 'https://help.dyn.com/remote-access-api/perform-update/',
+        },
+    },
+    desec: {
+        summary: 'A dedyn.io name kept on an address',
+        docs: {
+            label: 'deSEC: configure dynDNS',
+            url: 'https://desec.readthedocs.io/en/latest/dyndns/configure.html',
+        },
+    },
+    dynv6: {
+        summary: 'A dynv6 name kept on an address',
+        docs: { label: 'dynv6 API docs', url: 'https://dynv6.com/docs/apis' },
+    },
+    freedns: {
+        summary: 'A FreeDNS record kept on this machine',
+        docs: {
+            label: 'FreeDNS dynamic DNS',
+            url: 'https://freedns.afraid.org/dynamic/',
+        },
+    },
+    namecheap: {
+        summary: 'A Namecheap host kept on an address',
+        docs: {
+            label: 'Enable Dynamic DNS for a domain',
+            url: 'https://www.namecheap.com/support/knowledgebase/article.aspx/595/11/how-do-i-enable-dynamic-dns-for-a-domain/',
+        },
+        video: {
+            id: 'v_qUnrssuig',
+            title: 'How to Set Up Namecheap Dynamic DNS - Step by Step 2026',
+            channel: 'TechGuidePro',
+        },
+    },
+    cloudns: {
+        summary: 'A ClouDNS record kept on this machine',
+        docs: {
+            label: 'ClouDNS dynamic DNS',
+            url: 'https://www.cloudns.net/wiki/article/35/',
+        },
+        video: {
+            id: 'HGxWySIh_dg',
+            title: 'How to configure Dynamic DNS for *NIX (2020)',
+            channel: 'ClouDNS',
+        },
+    },
+    digitalocean: {
+        summary: 'Droplets and DNS on DigitalOcean',
+        docs: {
+            label: 'Create a personal access token',
+            url: 'https://docs.digitalocean.com/reference/api/create-personal-access-token/',
+        },
+        video: {
+            id: '53ujDMrxRk4',
+            title: 'Working with the DigitalOcean API',
+            channel: 'DigitalOcean',
+        },
+    },
+    hetzner: {
+        summary: 'Servers and DNS on Hetzner Cloud',
+        docs: {
+            label: 'Generate an API token',
+            url: 'https://docs.hetzner.com/cloud/api/getting-started/generating-api-token/',
+        },
+        video: {
+            id: 'wB7QHAdnzc4',
+            title: 'Creating a Hetzner Token',
+            channel: 'Alvaro Lloret',
+        },
+    },
+    vultr: {
+        summary: 'Instances and DNS on Vultr',
+        docs: {
+            label: 'Enable API access',
+            url: 'https://docs.vultr.com/platform/other/api/enable-user-api-access',
+        },
+    },
+    linode: {
+        summary: 'Linodes and DNS on Linode',
+        docs: {
+            label: 'Manage personal access tokens',
+            url: 'https://techdocs.akamai.com/cloud-computing/docs/manage-personal-access-tokens',
+        },
+        video: {
+            id: 'NCEU53wbwSY',
+            title: 'How to authenticate to Linode APIs using personal access tokens - Quick Tutorial',
+            channel: 'SolveStream',
+        },
+    },
+    ngrok: {
+        summary: 'Which ngrok endpoints are online',
+        docs: {
+            label: 'ngrok API keys',
+            url: 'https://dashboard.ngrok.com/api-keys',
+        },
+    },
+    zerotier: {
+        summary: 'Members of a ZeroTier network',
+        docs: {
+            label: 'ZeroTier API tokens',
+            url: 'https://docs.zerotier.com/tokens/',
+        },
+    },
+    oracle: {
+        summary: 'Servers on Oracle Cloud',
+        docs: {
+            label: 'API signing key and OCIDs',
+            url: 'https://docs.oracle.com/en-us/iaas/Content/API/Concepts/apisigningkey.htm',
+        },
+        video: {
+            id: 'cz5h2BYsoG4',
+            title: 'How to Generate API Signing Key pair in Oracle Cloud, create API Signing Key pair in OCI (PKCS8)',
+            channel: 'BEENUM LEARNING',
+        },
     },
     github: {
         summary: 'Issues, pull requests, files and Actions',
         docs: {
-            label: 'GitHub tokens',
-            url: 'https://github.com/settings/personal-access-tokens',
+            label: 'Fine-grained personal access tokens',
+            url: 'https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token',
+        },
+        video: {
+            id: 'p5weEcLrrww',
+            title: 'GitHub Fine-Grained PAT in Minutes | Skip the Security Headaches',
+            channel: 'Some Basic Tech',
         },
     },
     stripe: {
         summary: 'Payment links, checkout, invoices and refunds',
-        docs: {
-            label: 'Stripe API keys',
-            url: 'https://dashboard.stripe.com/apikeys',
+        docs: { label: 'Stripe API keys', url: 'https://docs.stripe.com/keys' },
+        video: {
+            id: 'Lo_sKtxsnAE',
+            title: 'How to Get Restricted API Keys in Stripe (FULL GUIDE) 2026',
+            channel: 'BulbIQ',
         },
     },
     promptx: { summary: 'Makes and runs PromptX flows' },
     easyslip: {
         summary: 'Checks slips from any Thai bank',
-        docs: { label: 'EasySlip', url: 'https://developer.easyslip.com' },
+        docs: {
+            label: 'EasySlip: getting started',
+            url: 'https://document.easyslip.com/en/guide/getting-started',
+        },
+        video: {
+            id: 'HgsL0bk_0o8',
+            title: 'สร้าง n8n Workflow ตรวจสลิปการโอนเงินง่ายๆ ด้วย EasySlip ทำไปด้วยกัน พร้อมดาวน์โหลด workflow ฟรี',
+            channel: 'Tommy Talk',
+        },
     },
     slipok: {
         summary: 'Checks slips, and that they paid you',
-        docs: { label: 'SlipOK', url: 'https://slipok.com' },
+        docs: {
+            label: 'SlipOK API documentation',
+            url: 'https://slipok.com/api-documentation/',
+        },
+        video: {
+            id: 'MSpOjDEnS1Y',
+            title: '🕵️ ทำระบบป้องกัน Slip ปลอม ด้วย SlipOK (สอนแบบจับมือทำ)',
+            channel: 'บริหารงานแบบคนไอที',
+        },
     },
     rdcw: {
         summary: 'Checks slips by their QR code',
-        docs: { label: 'RDCW', url: 'https://slip.rdcw.co.th/docs' },
+        docs: {
+            label: 'RDCW Slip Verify docs',
+            url: 'https://slip.rdcw.co.th/docs',
+        },
     },
     thunder: {
         summary: 'Checks slips by their QR code',
@@ -359,23 +757,66 @@ const GUIDES: Record<string, Guide> = {
     kbank: {
         summary: 'Slips and Thai QR payments, at KBank',
         docs: {
-            label: 'K API portal',
-            url: 'https://apiportal.kasikornbank.com',
+            label: 'KBank API portal',
+            url: 'https://apiportal.kasikornbank.com/',
+        },
+        video: {
+            id: 'Zkv8dHZVroI',
+            title: 'Programing:สอนการสมัคร KBANK API 16 ขั้นตอน ทำ QR Payment แบบจุกๆ EP.31',
+            channel: 'Onisueka GTO',
         },
     },
     bot: {
         summary: 'Exchange rates and bank holidays',
-        docs: { label: 'BoT API portal', url: 'https://apiportal.bot.or.th' },
+        docs: {
+            label: 'Bank of Thailand API portal',
+            url: 'https://portal.api.bot.or.th/',
+        },
     },
     krungsri: {
         summary: 'Accounts and transfers, at Krungsri',
         docs: {
-            label: 'Krungsri Developers',
-            url: 'https://developers.krungsri.com',
+            label: 'Krungsri developer portal',
+            url: 'https://developers.krungsri.com/home',
         },
     },
     http_header: { summary: 'A key or token for one API' },
     webhook_secret: { summary: 'Proves a webhook is genuine' },
+    scb: {
+        summary: 'SCB payments and slips, by its developer app',
+        docs: {
+            label: 'SCB developer: getting started',
+            url: 'https://developer.scb/#/documents/documentation/basics/getting-started',
+        },
+    },
+    bbl: {
+        summary: 'Bangkok Bank payments, by its developer app',
+        docs: {
+            label: 'Bangkok Bank developer portal',
+            url: 'https://developer.bangkokbank.com/',
+        },
+    },
+    opn: {
+        summary: 'Card and QR payments on Opn',
+        docs: {
+            label: 'Opn (Omise) API keys',
+            url: 'https://docs.omise.co/api-authentication',
+        },
+    },
+    twoc2p: {
+        summary: 'Card and QR payments on 2C2P',
+        docs: {
+            label: '2C2P developer docs',
+            url: 'https://developer.2c2p.com/docs/general',
+        },
+    },
+    gbprimepay: {
+        summary: 'Card and QR payments on GB Prime Pay',
+        docs: {
+            label: 'GB Prime Pay API docs',
+            url: 'https://doc.gbprimepay.com/',
+        },
+    },
 };
 
 export function guideOf(name: string, service?: Service): Guide {
@@ -481,6 +922,12 @@ export function detailOf(
                 return 'Posts to a Discord channel by its webhook';
             }
 
+            if (connection.service === 'discord_bot') {
+                return s.guild
+                    ? `A bot in server ${s.guild}`
+                    : 'A bot in the servers it is invited to';
+            }
+
             if (connection.service === 'smtp') {
                 return `From ${s.from ?? ''} through ${s.host ?? ''}`;
             }
@@ -501,6 +948,38 @@ export function detailOf(
             return 'Messaging API channel';
         case 'social':
             return connection.sign_in?.detail ?? '';
+        case 'cloud':
+            switch (connection.service) {
+                case 'duckdns':
+                    return s.domains
+                        ? `Keeps ${s.domains}.duckdns.org on its address`
+                        : 'Keeps duckdns.org names on their address';
+                case 'noip':
+                    return s.hostname
+                        ? `Keeps ${s.hostname} on its address`
+                        : 'Keeps No-IP names on their address';
+                case 'cloudflare':
+                    return s.zone
+                        ? `DNS names on ${s.zone}, tunnels and the cache`
+                        : 'DNS names, tunnels and the cache';
+                case 'tailscale':
+                    return s.tailnet
+                        ? `The ${s.tailnet} tailnet's devices and keys`
+                        : "The tailnet's devices and keys";
+                case 'oracle':
+                    return s.region
+                        ? `Servers in ${s.region}`
+                        : 'Servers on Oracle Cloud';
+                default:
+                    return (
+                        s.hostname ??
+                        s.domain ??
+                        s.zone ??
+                        s.network ??
+                        GUIDES[connection.service]?.summary ??
+                        ''
+                    );
+            }
         case 'search':
             return connection.service === 'tavily'
                 ? 'Searches the web and reads pages, by its key'
