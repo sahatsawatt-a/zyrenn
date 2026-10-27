@@ -33,6 +33,7 @@ final class Apps
         'designs' => false,
         'cad' => false,
         'circuits' => false,
+        'media' => false,
         'workflows' => false,
         'agents' => false,
         'knowledge' => false,
@@ -68,7 +69,7 @@ final class Apps
     {
         $group = fn (string $title, string ...$apps) => ['title' => $title, 'apps' => array_values($apps)];
         $talk = $group('Talk', 'inbox', 'chat');
-        $work = $group('Work', 'notes', 'boards', 'tables', 'designs', 'cad', 'circuits', 'drive');
+        $work = $group('Work', 'notes', 'boards', 'tables', 'designs', 'cad', 'circuits', 'drive', 'media');
         $places = $group('Places', 'maps', 'trips');
         $automate = $group('Automate', 'workflows', 'agents', 'knowledge', 'lab');
         $build = $group('Build', 'product', 'tickets', 'prototypes', 'browser_checks');
@@ -80,7 +81,7 @@ final class Apps
                 'description' => 'From gathering what is wanted to shipping it: requests, designs and prototypes, tickets, and checks in a real browser.',
                 'groups' => [
                     $group('Gather', 'inbox', 'chat', 'product'),
-                    $group('Design', 'notes', 'boards', 'prototypes', 'designs', 'cad', 'circuits'),
+                    $group('Design', 'notes', 'boards', 'prototypes', 'designs', 'cad', 'circuits', 'media'),
                     $group('Build', 'tickets', 'workflows', 'tables', 'drive'),
                     $group('Check', 'browser_checks'),
                     $places,
@@ -94,7 +95,7 @@ final class Apps
                 'groups' => [
                     $talk,
                     $automate,
-                    $group('Work', 'notes', 'tables', 'drive', 'boards', 'designs', 'cad', 'circuits'),
+                    $group('Work', 'notes', 'tables', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits'),
                     $places,
                     $build,
                 ],
@@ -117,7 +118,7 @@ final class Apps
                 'description' => 'Planning a trip together: places on a map, the days of the trip, and the notes and bookings around it.',
                 'groups' => [
                     $group('Talk', 'chat', 'inbox'),
-                    $group('Work', 'notes', 'tables', 'drive', 'boards', 'designs', 'cad', 'circuits'),
+                    $group('Work', 'notes', 'tables', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits'),
                     $places,
                     $automate,
                     $build,

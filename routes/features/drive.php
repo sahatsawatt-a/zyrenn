@@ -5,6 +5,8 @@ use App\Http\Controllers\Drive\DriveFileController;
 use App\Http\Controllers\Drive\DriveFolderController;
 use App\Http\Controllers\Drive\DriveUploadLinkController;
 use App\Http\Controllers\Drive\DriveZipController;
+use App\Http\Controllers\Drive\MediaController;
+use App\Http\Controllers\Drive\MediaEditController;
 use App\Http\Controllers\Drive\PhotoEditController;
 use App\Http\Controllers\Drive\TranscriptController;
 use Illuminate\Support\Facades\Route;
@@ -13,6 +15,9 @@ use Illuminate\Support\Facades\Route;
 // only to whoever may see it.
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::owned(function () {
+        // The Media editor app: the space's videos, sounds and photos to edit
+        Route::get('media', [MediaController::class, 'index'])->name('media.index');
+
         Route::prefix('drive')->name('drive.')->group(function () {
             Route::get('/', [DriveController::class, 'index'])->name('index');
             Route::get('pick', [DriveController::class, 'pick'])->name('pick');
@@ -24,6 +29,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::resource('files', DriveFileController::class)->only(['store']);
             Route::resource('folders', DriveFolderController::class)->only(['store']);
             Route::post('photo-edits', [PhotoEditController::class, 'store'])->name('photo-edits.store');
+            // A media editor's edit, made into the Drive of wherever the page is
+            Route::post('media-edits', [MediaEditController::class, 'store'])->middleware('throttle:20,1')->name('media-edits.store');
         });
     });
 
@@ -32,6 +39,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('files/{file}/original', [PhotoEditController::class, 'original'])->name('files.original');
         // The photo editor's picture put in the place of the one opened
         Route::post('files/{file}/photo-edit', [PhotoEditController::class, 'replace'])->name('files.photo-edit');
+        // The media editor: where an edit starts, what a video or sound is, its frames or wave, an edit being made
+        Route::get('files/{file}/media', [MediaEditController::class, 'original'])->name('files.media');
+        Route::get('files/{file}/media-info', [MediaEditController::class, 'info'])->name('files.media-info');
+        Route::get('files/{file}/frames', [MediaEditController::class, 'frames'])->middleware('throttle:120,1')->name('files.frames');
+        Route::get('files/{file}/wave', [MediaEditController::class, 'wave'])->middleware('throttle:120,1')->name('files.wave');
+        Route::get('files/{file}/poster', [MediaEditController::class, 'poster'])->name('files.poster');
+        Route::get('media-edits/{render}', [MediaEditController::class, 'show'])->name('media-edits.show');
         // A recording's words (#76)
         Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');
         Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])

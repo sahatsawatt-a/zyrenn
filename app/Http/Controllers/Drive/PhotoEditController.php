@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Drive;
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
-use App\Models\Owner;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +53,7 @@ class PhotoEditController extends Controller
         $file = DriveFile::store($request->file('file'), $owner, $folder, $request->user());
         $file->fill([
             // Each copy a name of its own: (edited), (edited 2), ...
-            'name' => self::freeName($owner, $folder?->id, ($original ? pathinfo($original->name, PATHINFO_FILENAME) : 'Photo').' (edited)', $file->ext),
+            'name' => DriveFile::freeName($owner, $folder?->id, ($original ? pathinfo($original->name, PATHINFO_FILENAME) : 'Photo').' (edited)', $file->ext),
             'source_id' => $original?->id,
             'edit' => $original ? $this->edit($validated['edit'] ?? null) : null,
         ])->save();
@@ -83,7 +82,7 @@ class PhotoEditController extends Controller
             // An original keeps its bytes, under a file of its own
             if ($file->source_id === null) {
                 $original = $file->replicate(['ref_id', 'source_id', 'edit']);
-                $original->name = self::freeName($owner, $file->folder_id, pathinfo($file->name, PATHINFO_FILENAME).' (original)', $file->ext ?? 'png');
+                $original->name = DriveFile::freeName($owner, $file->folder_id, pathinfo($file->name, PATHINFO_FILENAME).' (original)', $file->ext ?? 'png');
                 $original->save();
                 $file->source_id = $original->id;
                 $kept = true;
@@ -162,36 +161,6 @@ class PhotoEditController extends Controller
             'edit.markKey' => ['nullable', 'boolean'],
             'edit.keyPlace' => ['nullable', 'string', 'in:below,side'],
         ];
-    }
-
-    /**
-     * A name no other file in the folder has: the name as it is, or with a
-     * number after it -- "Photo (edited)", "Photo (edited 2)", ...
-     */
-    private static function freeName(Owner $owner, ?int $folderId, string $base, string $ext): string
-    {
-        // Every name it might be: "Photo (edited" covers "(edited)" and "(edited 2)"
-        $stem = str_ends_with($base, ')') ? substr($base, 0, -1) : $base;
-        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($stem)).'%';
-        $taken = $owner->driveFiles()
-            ->where('folder_id', $folderId)
-            ->whereRaw('lower(name) like ?', [$like])
-            ->pluck('name')
-            ->map(fn (string $name) => mb_strtolower($name))
-            ->all();
-
-        // The number inside the brackets when the name ends in them: "(edited 2)"
-        $withNumber = fn (int $n) => str_ends_with($base, ')')
-            ? substr($base, 0, -1)." {$n})"
-            : "{$base} {$n}";
-
-        for ($n = 1; ; $n++) {
-            $name = ($n === 1 ? $base : $withNumber($n)).'.'.$ext;
-
-            if (! in_array(mb_strtolower($name), $taken, true)) {
-                return $name;
-            }
-        }
     }
 
     /**

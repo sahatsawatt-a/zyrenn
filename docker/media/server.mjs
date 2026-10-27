@@ -1,0 +1,431 @@
+/**
+ * The video service, asked only by the app on the compose network
+ * (App\Support\Media\Media). A video is given as where to fetch it -- a
+ * signed link into the app's Drive -- and a key that changes when it does;
+ * it is fetched once and kept a while for the next ask.
+ *
+ *   GET  /healthz
+ *   POST /probe    {video}: how long it is, its size and rate, whether it has sound
+ *   POST /frames   {video, times, width}: a picture of it at each time
+ *   POST /wave     {video, from, to, width, height}: a picture of its sound between two times
+ *   POST /render   {id, videos, music?, edit}: the edit made, answered as the MP4 itself
+ *   GET  /render/<id>: how far a render is, 0 to 1
+ *
+ * A video is {key, url}. One render at a time: the next waits its turn.
+ */
+import { execFile } from 'node:child_process';
+import { createReadStream } from 'node:fs';
+import {
+    mkdir,
+    mkdtemp,
+    readdir,
+    rm,
+    stat,
+    utimes,
+    writeFile,
+} from 'node:fs/promises';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { command, ffmpeg } from './render.mjs';
+
+const PORT = 3000;
+const ORIGIN = (process.env.APP_ORIGIN || 'http://web:8080').replace(/\/$/, '');
+const KEPT = join(tmpdir(), 'videos');
+// The most kept videos take before the oldest go
+const KEPT_MOST = 3 * 1024 ** 3;
+
+await mkdir(KEPT, { recursive: true });
+
+// ------------------------------------------------------------------ Videos kept
+
+const fetching = new Map();
+
+/** The video on this disk: fetched the first time it is asked for. */
+function local(video) {
+    if (
+        !video ||
+        !/^[\w.-]{1,120}$/.test(String(video.key)) ||
+        typeof video.url !== 'string' ||
+        !video.url.startsWith('/')
+    ) {
+        throw Object.assign(
+            new Error('A video is {key, url}: its url a path in the app.'),
+            { status: 422 },
+        );
+    }
+
+    const path = join(KEPT, video.key);
+
+    if (!fetching.has(path)) {
+        fetching.set(
+            path,
+            (async () => {
+                try {
+                    const now = new Date();
+                    await utimes(path, now, now);
+
+                    return path;
+                } catch {
+                    const got = await fetch(`${ORIGIN}${video.url}`);
+
+                    if (!got.ok) {
+                        throw Object.assign(
+                            new Error(
+                                `The video could not be fetched (${got.status}).`,
+                            ),
+                            { status: 422 },
+                        );
+                    }
+
+                    await writeFile(path, Buffer.from(await got.arrayBuffer()));
+                    await tidy();
+
+                    return path;
+                }
+            })().finally(() => fetching.delete(path)),
+        );
+    }
+
+    return fetching.get(path);
+}
+
+/** The oldest kept videos let go, while they take more than they may. */
+async function tidy() {
+    const kept = await Promise.all(
+        (await readdir(KEPT)).map(async (name) => {
+            const { size, mtimeMs } = await stat(join(KEPT, name));
+
+            return { path: join(KEPT, name), size, mtimeMs };
+        }),
+    );
+    let size = kept.reduce((sum, one) => sum + one.size, 0);
+
+    for (const one of kept.sort((a, b) => a.mtimeMs - b.mtimeMs)) {
+        if (size <= KEPT_MOST) {
+            break;
+        }
+
+        await rm(one.path, { force: true });
+        size -= one.size;
+    }
+}
+
+// ------------------------------------------------------------------ Reading one
+
+function run(file, args, binary = false) {
+    return new Promise((resolve, reject) =>
+        execFile(
+            file,
+            args,
+            {
+                encoding: binary ? 'buffer' : 'utf8',
+                maxBuffer: 64 * 1024 * 1024,
+                timeout: 120000,
+            },
+            (error, stdout, stderr) =>
+                error
+                    ? reject(
+                          new Error(
+                              String(stderr).trim().split('\n').pop() ||
+                                  error.message,
+                          ),
+                      )
+                    : resolve(stdout),
+        ),
+    );
+}
+
+/** What a video is: how long, its size as it is shown (turned), its rate, and whether it has sound. */
+async function probe(path) {
+    const said = JSON.parse(
+        await run('ffprobe', [
+            '-v',
+            'error',
+            '-print_format',
+            'json',
+            '-show_format',
+            '-show_streams',
+            path,
+        ]),
+    );
+    const video = said.streams.find((one) => one.codec_type === 'video');
+    const audio = said.streams.find((one) => one.codec_type === 'audio');
+    const turned =
+        Math.abs(
+            Number(
+                video?.tags?.rotate ??
+                    video?.side_data_list?.find(
+                        (one) => one.rotation !== undefined,
+                    )?.rotation ??
+                    0,
+            ),
+        ) %
+            180 ===
+        90;
+    const [num, den] = String(
+        video?.avg_frame_rate || video?.r_frame_rate || '30/1',
+    )
+        .split('/')
+        .map(Number);
+
+    return {
+        duration: Number(said.format.duration) || Number(video?.duration) || 0,
+        width: video ? (turned ? video.height : video.width) : 0,
+        height: video ? (turned ? video.width : video.height) : 0,
+        fps: den ? Math.round((num / den) * 100) / 100 : 30,
+        video: Boolean(video),
+        audio: Boolean(audio),
+        codec: video?.codec_name ?? audio?.codec_name ?? null,
+        size: Number(said.format.size) || 0,
+    };
+}
+
+/** A picture of a sound between two times, as a PNG data URL: its wave, in the app's blue. */
+async function wave(path, from, to, width, height) {
+    const png = await run(
+        'ffmpeg',
+        [
+            '-v',
+            'error',
+            '-ss',
+            String(Math.max(0, Number(from) || 0)),
+            ...(Number(to) > Number(from) ? ['-to', String(Number(to))] : []),
+            '-i',
+            path,
+            '-filter_complex',
+            `aformat=channel_layouts=mono,showwavespic=s=${width}x${height}:colors=0x60a5fa`,
+            '-frames:v',
+            '1',
+            '-f',
+            'image2pipe',
+            '-vcodec',
+            'png',
+            '-',
+        ],
+        true,
+    ).catch(() => null);
+
+    return png?.length
+        ? `data:image/png;base64,${png.toString('base64')}`
+        : null;
+}
+
+/** A picture of the video at each time, no wider than `width`, as JPEG data URLs. */
+async function frames(path, times, width) {
+    const out = [];
+
+    for (const time of times.slice(0, 48)) {
+        const jpg = await run(
+            'ffmpeg',
+            [
+                '-v',
+                'error',
+                '-ss',
+                String(Math.max(0, Number(time) || 0)),
+                '-i',
+                path,
+                '-frames:v',
+                '1',
+                '-vf',
+                `scale=${width}:-2`,
+                '-q:v',
+                '5',
+                '-f',
+                'mjpeg',
+                '-',
+            ],
+            true,
+        ).catch(() => null);
+        out.push(
+            jpg?.length
+                ? `data:image/jpeg;base64,${jpg.toString('base64')}`
+                : null,
+        );
+    }
+
+    return out;
+}
+
+// ------------------------------------------------------------------ Making one
+
+/** How far each render is, by its id. */
+const progress = new Map();
+let turn = Promise.resolve();
+
+async function render(body, res) {
+    const id = String(body?.id ?? '');
+
+    if (
+        !/^[\w-]{8,64}$/.test(id) ||
+        !Array.isArray(body?.edit?.pieces) ||
+        body.edit.pieces.length === 0
+    ) {
+        throw Object.assign(
+            new Error('A render needs its id and an edit with pieces.'),
+            { status: 422 },
+        );
+    }
+
+    progress.set(id, { state: 'waiting', done: 0 });
+    const mine = turn.then(async () => {
+        const work = await mkdtemp(join(tmpdir(), 'render-'));
+        progress.set(id, { state: 'fetching', done: 0 });
+
+        try {
+            const files = {};
+            const probes = {};
+
+            for (const [ref, video] of Object.entries(body.videos ?? {})) {
+                files[ref] = await local(video);
+                probes[ref] = await probe(files[ref]);
+            }
+
+            for (const piece of body.edit.pieces) {
+                if (!files[piece.source]) {
+                    throw Object.assign(
+                        new Error(`The video ${piece.source} was not given.`),
+                        { status: 422 },
+                    );
+                }
+            }
+
+            const music = body.music ? await local(body.music) : null;
+            const out = join(work, 'edit.mp4');
+            const made = await command(
+                body.edit,
+                files,
+                probes,
+                music,
+                work,
+                out,
+            );
+            progress.set(id, { state: 'making', done: 0 });
+            await ffmpeg(made.args, made.total, (done) =>
+                progress.set(id, { state: 'making', done }),
+            );
+            progress.set(id, { state: 'done', done: 1 });
+            const { size } = await stat(out);
+
+            await new Promise((resolve, reject) => {
+                res.writeHead(200, {
+                    'Content-Type':
+                        made.kind === 'audio' ? 'audio/mp4' : 'video/mp4',
+                    'X-Kind': made.kind,
+                    'Content-Length': size,
+                    'X-Duration': made.total.toFixed(3),
+                    'X-Width': made.width,
+                    'X-Height': made.height,
+                });
+                createReadStream(out)
+                    .on('error', reject)
+                    .pipe(res)
+                    .on('finish', resolve);
+            });
+        } finally {
+            await rm(work, { recursive: true, force: true });
+            setTimeout(() => progress.delete(id), 10 * 60 * 1000).unref();
+        }
+    });
+    turn = mine.catch(() => {});
+
+    try {
+        await mine;
+    } catch (error) {
+        progress.set(id, { state: 'failed', done: 0, error: error.message });
+        throw error;
+    }
+}
+
+// ------------------------------------------------------------------ Answering
+
+function answer(res, status, body) {
+    const out = JSON.stringify(body);
+    res.writeHead(status, {
+        'Content-Type': 'application/json',
+        'Content-Length': Buffer.byteLength(out),
+    });
+    res.end(out);
+}
+
+async function readBody(req) {
+    const chunks = [];
+
+    for await (const chunk of req) {
+        chunks.push(chunk);
+    }
+
+    try {
+        return JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+    } catch {
+        throw Object.assign(new Error('body is not valid JSON'), {
+            status: 400,
+        });
+    }
+}
+
+http.createServer(async (req, res) => {
+    const path = new URL(req.url, 'http://media').pathname;
+
+    try {
+        if (req.method === 'GET' && path === '/healthz') {
+            return answer(res, 200, { ok: true });
+        }
+
+        const following = /^\/render\/([\w-]{8,64})$/.exec(path);
+
+        if (req.method === 'GET' && following) {
+            return answer(
+                res,
+                200,
+                progress.get(following[1]) ?? { state: 'unknown', done: 0 },
+            );
+        }
+
+        if (
+            req.method !== 'POST' ||
+            !['/probe', '/frames', '/wave', '/render'].includes(path)
+        ) {
+            return answer(res, 404, {
+                error: `no route for ${req.method} ${path}`,
+            });
+        }
+
+        const body = await readBody(req);
+
+        switch (path) {
+            case '/probe':
+                return answer(res, 200, await probe(await local(body.video)));
+            case '/frames':
+                return answer(res, 200, {
+                    frames: await frames(
+                        await local(body.video),
+                        Array.isArray(body.times) ? body.times : [0],
+                        Math.min(1280, Math.max(64, Number(body.width) || 320)),
+                    ),
+                });
+            case '/wave':
+                return answer(res, 200, {
+                    wave: await wave(
+                        await local(body.video),
+                        body.from,
+                        body.to,
+                        Math.min(1600, Math.max(64, Number(body.width) || 600)),
+                        Math.min(400, Math.max(16, Number(body.height) || 80)),
+                    ),
+                });
+            default:
+                return await render(body, res);
+        }
+    } catch (error) {
+        if (!error.status) {
+            console.error(error);
+        }
+
+        if (res.headersSent) {
+            return res.destroy(error);
+        }
+
+        return answer(res, error.status ?? 500, { error: error.message });
+    }
+}).listen(PORT, () => console.log(`media: listening on ${PORT}`));

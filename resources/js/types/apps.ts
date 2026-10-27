@@ -18,6 +18,7 @@ export type AppKey =
     | 'designs'
     | 'cad'
     | 'circuits'
+    | 'media'
     | 'workflows'
     | 'agents'
     | 'knowledge'

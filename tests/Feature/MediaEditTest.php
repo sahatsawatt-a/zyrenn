@@ -1,0 +1,272 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\Media\EditMedia;
+use App\Mcp\Tools\Media\GetMedia;
+use App\Models\Drive\DriveFile;
+use App\Models\Project;
+use App\Models\User;
+use App\Support\Apps;
+use App\Support\Drive\MediaEdit;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\Fluent\AssertableJson;
+use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+
+/**
+ * The media editor: videos and sounds in the Drive cut, joined, framed,
+ * worded and scored, the edit kept on what is made so it can be changed
+ * again from the originals -- made by the media service (docker/media,
+ * faked here), from the page, its own app, and MCP.
+ */
+class MediaEditTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private User $owner;
+
+    private Project $project;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Storage::fake(DriveFile::DISK);
+        config(['services.media.url' => 'http://media:3000']);
+        $this->owner = User::factory()->create();
+        $this->project = Project::start($this->owner, 'Shop');
+    }
+
+    /** A Drive file of the project's, of `$kind`, `$seconds` long as the media service will say. */
+    private function media(string $name, string $mime, float $seconds, bool $video = true): DriveFile
+    {
+        $upload = UploadedFile::fake()->create($name, 20, $mime);
+        $file = DriveFile::store($upload, $this->project, null, $this->owner);
+        $this->probes[$file->ref_id] = ['duration' => $seconds, 'width' => $video ? 1280 : 0, 'height' => $video ? 720 : 0, 'fps' => 30, 'video' => $video, 'audio' => true, 'codec' => 'h264', 'size' => 20480];
+
+        return $file;
+    }
+
+    /** @var array<string, array<string, mixed>> */
+    private array $probes = [];
+
+    /** The media service, answering as each file is, and making what it is asked. */
+    private function mediaAnswers(string $made = 'video'): void
+    {
+        Http::fake(function (Request $request) use ($made) {
+            $path = parse_url($request->url(), PHP_URL_PATH);
+
+            return match (true) {
+                $path === '/probe' => Http::response($this->probes[explode('-', $request->data()['video']['key'])[0]]),
+                $path === '/frames' => Http::response(['frames' => array_map(fn () => 'data:image/jpeg;base64,/9j/4AAQ', $request->data()['times'])]),
+                $path === '/wave' => Http::response(['wave' => 'data:image/png;base64,iVBORw0KGgo=']),
+                $path === '/render' => Http::response('made bytes', 200, ['Content-Type' => $made === 'audio' ? 'audio/mp4' : 'video/mp4', 'X-Kind' => $made, 'X-Duration' => '5', 'X-Width' => '720', 'X-Height' => '1280']),
+                default => Http::response(['state' => 'unknown', 'done' => 0]),
+            };
+        });
+    }
+
+    public function test_an_edit_is_checked_against_the_media_it_is_made_of()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $voice = $this->media('Voice.m4a', 'audio/mp4', 8, video: false);
+        $this->mediaAnswers();
+
+        ['edit' => $edit, 'kind' => $kind, 'duration' => $duration] = MediaEdit::checked([
+            'pieces' => [
+                ['source' => $clip->ref_id, 'from' => 2, 'to' => 99],
+                ['source' => $voice->ref_id, 'from' => 0, 'to' => 4, 'speed' => 2],
+            ],
+            'frame' => ['aspect' => '9:16'],
+            'texts' => [['text' => ' Hello ', 'from' => 0, 'to' => 60], ['text' => 'Past the end', 'from' => 30, 'to' => 40]],
+        ], $this->owner);
+
+        // A piece past its end is cut to it; the words to the edit's length; those wholly past it go
+        $this->assertSame(['source' => $clip->ref_id, 'from' => 2.0, 'to' => 20.0, 'speed' => 1.0, 'mute' => false], $edit['pieces'][0]);
+        $this->assertSame(20.0, $duration);
+        $this->assertSame([['text' => 'Hello', 'from' => 0.0, 'to' => 20.0, 'place' => 'bottom', 'style' => 'caption']], $edit['texts']);
+        $this->assertSame('video', $kind);
+        $this->assertSame('2 pieces, 0:20 · 9:16 · 1 caption', MediaEdit::say($edit));
+
+        // Sounds alone make a sound, with no words on it
+        $sound = MediaEdit::checked(['pieces' => [['source' => $voice->ref_id, 'from' => 1, 'to' => 6]], 'texts' => [['text' => 'x', 'from' => 0, 'to' => 1]]], $this->owner);
+        $this->assertSame('audio', $sound['kind']);
+        $this->assertSame([], $sound['edit']['texts']);
+
+        // Not there, or not media
+        $picture = DriveFile::store(UploadedFile::fake()->image('a.png'), $this->project, null, $this->owner);
+        $this->expectExceptionObject(ValidationException::withMessages(['edit.pieces.0.source' => '"a.png" is not a video or a sound.']));
+        MediaEdit::checked(['pieces' => [['source' => $picture->ref_id, 'from' => 0, 'to' => 1]]], $this->owner);
+    }
+
+    public function test_a_piece_beyond_its_media_or_not_theirs_is_turned_away()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 5);
+        $this->mediaAnswers();
+
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $clip->ref_id, 'as' => 'copy',
+            'edit' => ['pieces' => [['source' => $clip->ref_id, 'from' => 7, 'to' => 9]]],
+        ])->assertJsonValidationErrors(['edit.pieces.0' => 'is only 0:05 long']);
+
+        $stranger = User::factory()->create();
+        $this->actingAs($stranger)->postJson(route('drive.media-edits.store'), [
+            'file' => $clip->ref_id, 'as' => 'copy',
+            'edit' => ['pieces' => [['source' => $clip->ref_id, 'from' => 0, 'to' => 2]]],
+        ])->assertForbidden();
+    }
+
+    public function test_an_edit_is_kept_as_a_copy_beside_the_video_and_opens_again_from_the_originals()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $more = $this->media('More.mp4', 'video/mp4', 10);
+        $music = $this->media('Song.mp3', 'audio/mpeg', 60, video: false);
+        $this->mediaAnswers();
+
+        $render = $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $clip->ref_id,
+            'as' => 'copy',
+            'edit' => [
+                'pieces' => [['source' => $clip->ref_id, 'from' => 1, 'to' => 9], ['source' => $more->ref_id, 'from' => 0, 'to' => 4, 'mute' => true]],
+                'frame' => ['aspect' => '9:16', 'x' => 0.3, 'size' => 720],
+                'texts' => [['text' => 'Our new menu', 'from' => 0, 'to' => 3, 'place' => 'middle', 'style' => 'title']],
+                'sound' => ['own' => 0.8, 'music' => $music->ref_id, 'music_volume' => 0.3],
+                'fade' => ['in' => 0.5, 'out' => 1],
+            ],
+        ])->assertAccepted()->json('render');
+
+        // Made by the media service, from links into the Drive it fetches each by
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/render')
+            && $request->data()['edit']['frame'] === ['aspect' => '9:16', 'x' => 0.3, 'y' => 0.5, 'size' => 720]
+            && collect($request->data()['videos'])->keys()->sort()->values()->all() === collect([$clip->ref_id, $more->ref_id])->sort()->values()->all()
+            && str_contains($request->data()['music']['url'], "/drive/files/{$music->ref_id}/signed"));
+
+        $made = DriveFile::query()->where('name', 'Clip (edited).mp4')->sole();
+        $this->assertSame($clip->id, $made->source_id);
+        $this->assertSame('video/mp4', $made->mime);
+        $this->assertSame('made bytes', Storage::disk(DriveFile::DISK)->get($made->path));
+        $this->assertSame($more->ref_id, $made->edit['pieces'][1]['source']);
+
+        // Followed by whoever started it, and only them
+        $this->getJson(route('drive.media-edits.show', $render))
+            ->assertJsonPath('state', 'done')
+            ->assertJsonPath('file.ref_id', $made->ref_id)
+            ->assertJsonPath('say', '2 pieces, 0:12 · 9:16 · 720p · 1 caption · music');
+        $this->actingAs(User::factory()->create())->getJson(route('drive.media-edits.show', $render))->assertNotFound();
+
+        // Opened again: its edit, and each of the media in it
+        $this->actingAs($this->owner)->getJson(route('drive.files.media', $made))
+            ->assertOk()
+            ->assertJsonPath('edit.texts.0.text', 'Our new menu')
+            ->assertJsonPath("media.{$more->ref_id}.info.duration", 10)
+            ->assertJsonPath("media.{$music->ref_id}.info.video", false);
+    }
+
+    public function test_an_edit_put_in_place_keeps_the_original_and_points_at_it()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+        $bytes = Storage::disk(DriveFile::DISK)->get($clip->path);
+
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $clip->ref_id, 'as' => 'replace',
+            'edit' => ['pieces' => [['source' => $clip->ref_id, 'from' => 2, 'to' => 8]]],
+        ])->assertAccepted();
+
+        $clip->refresh();
+        $original = DriveFile::query()->whereKey($clip->source_id)->sole();
+        $this->assertSame('Clip (original).mp4', $original->name);
+        $this->assertSame($bytes, Storage::disk(DriveFile::DISK)->get($original->path));
+        $this->assertSame('made bytes', Storage::disk(DriveFile::DISK)->get($clip->path));
+        // Its pieces are of the original now, so it is edited again from all of it
+        $this->assertSame($original->ref_id, $clip->edit['pieces'][0]['source']);
+    }
+
+    public function test_sounds_alone_make_a_sound()
+    {
+        $voice = $this->media('Voice.m4a', 'audio/mp4', 30, video: false);
+        $this->mediaAnswers('audio');
+
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $voice->ref_id, 'as' => 'copy',
+            'edit' => ['pieces' => [['source' => $voice->ref_id, 'from' => 0, 'to' => 5], ['source' => $voice->ref_id, 'from' => 20, 'to' => 30]], 'fade' => ['out' => 2]],
+        ])->assertAccepted();
+
+        $made = DriveFile::query()->where('name', 'Voice (edited).m4a')->sole();
+        $this->assertSame('audio', $made->kind);
+
+        // In place, a sound stays a sound: a video made of it is a copy
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $voice->ref_id, 'as' => 'replace',
+            'edit' => ['pieces' => [['source' => $clip->ref_id, 'from' => 0, 'to' => 5]]],
+        ])->assertJsonValidationErrors(['as' => 'keep it as a copy']);
+    }
+
+    public function test_media_is_seen_and_edited_over_mcp()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $voice = $this->media('Voice.m4a', 'audio/mp4', 8, video: false);
+        $this->mediaAnswers();
+
+        UserServer::actingAs($this->owner)->tool(GetMedia::class, ['project' => 'Shop', 'ref_id' => $clip->ref_id, 'pictures' => 2])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('duration', 20)
+                ->where('width', 1280)
+                ->where('pictures_at', [5, 15])
+                ->where('edit', null)
+                ->etc());
+        UserServer::actingAs($this->owner)->tool(GetMedia::class, ['project' => 'Shop', 'ref_id' => $voice->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('sound', true)->missing('width')->etc());
+
+        UserServer::actingAs($this->owner)->tool(EditMedia::class, [
+            'project' => 'Shop', 'ref_id' => $clip->ref_id, 'name' => 'Short',
+            'pieces' => [['from' => 3, 'to' => 6]],
+            'texts' => [['text' => 'สวัสดี', 'from' => 0, 'to' => 2]],
+            'wait' => 5,
+        ])->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->where('state', 'done')
+            ->where('edit', '1 piece, 0:03 · 1 caption')
+            ->where('file.name', 'Short.mp4')
+            ->etc());
+
+        $this->assertSame($clip->ref_id, DriveFile::query()->where('name', 'Short.mp4')->sole()->edit['pieces'][0]['source']);
+    }
+
+    public function test_the_media_editor_app_lists_a_spaces_videos_sounds_and_photos()
+    {
+        $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->media('Voice.m4a', 'audio/mp4', 8, video: false);
+        DriveFile::store(UploadedFile::fake()->image('Dish.png'), $this->project, null, $this->owner);
+        DriveFile::store(UploadedFile::fake()->create('Menu.pdf', 10, 'application/pdf'), $this->project, null, $this->owner);
+
+        $this->actingAs($this->owner)->get(route('projects.media.index', $this->project))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('media/Index')
+            ->has('files', 3)
+            ->where('counts', ['audio' => 1, 'image' => 1, 'video' => 1]));
+
+        $this->get(route('projects.media.index', ['project' => $this->project, 'kind' => 'audio']))
+            ->assertInertia(fn (Assert $page) => $page->has('files', 1)->where('files.0.name', 'Voice.m4a'));
+
+        // A video's small picture: made once, and the same again
+        $clip = DriveFile::query()->where('name', 'Clip.mp4')->sole();
+        $this->mediaAnswers();
+        $this->get(route('drive.files.poster', $clip))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $this->get(route('drive.files.poster', $clip))->assertOk();
+        Http::assertSentCount(2);
+
+        // In the sidebar: one's own space and General have it on
+        $this->assertFalse(Apps::REGISTRY['media']);
+        $this->assertContains('media', Apps::personalTemplate()['on']);
+    }
+}

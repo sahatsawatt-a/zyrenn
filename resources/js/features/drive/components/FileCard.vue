@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import {
+    Box,
+    Clapperboard,
     Download,
     ExternalLink,
-    Box,
     File as FileIcon,
     FileArchive,
     FileAudio,
@@ -20,6 +21,7 @@ import { toast } from 'vue-sonner';
 import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from '@/components/folders/ItemActions.vue';
 import PhotoEditor from '@/components/photo/PhotoEditor.vue';
+import MediaEditor from '@/components/media-editor/MediaEditor.vue';
 import TranscriptDialog from '@/features/drive/components/TranscriptDialog.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { DriveFile } from '@/lib/drive';
@@ -61,6 +63,12 @@ const downloadUrl = computed(() =>
 
 // A picture is edited into a new one beside it, which the list then shows
 const editable = computed(() => props.file.is_image && canChange());
+// A video or a sound is edited by anyone who may add to the Drive: the edit
+// is kept as a copy unless they may change this one
+const isSound = computed(() => props.file.kind === 'audio');
+const mediaEditable = computed(
+    () => (props.file.is_video || isSound.value) && canChange(),
+);
 const editing = ref(false);
 // After the menu has closed, so the dialog takes the focus it hands back
 const startEditing = () => setTimeout(() => (editing.value = true));
@@ -241,6 +249,13 @@ const icon = computed(
                     <SlidersHorizontal /> Edit photo
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                    v-if="mediaEditable"
+                    :data-test="isSound ? 'edit-sound' : 'edit-video'"
+                    @select="startEditing"
+                >
+                    <Clapperboard /> {{ isSound ? 'Edit sound' : 'Edit video' }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
                     v-if="recording && transcriptState"
                     data-test="read-transcript"
                     @select="readTranscript"
@@ -275,8 +290,14 @@ const icon = computed(
             @update:open="closedTranscript"
         />
 
+        <MediaEditor
+            v-if="editing && (file.is_video || isSound)"
+            v-model:open="editing"
+            :src="file.url"
+            @saved="router.reload({ only: ['files'] })"
+        />
         <PhotoEditor
-            v-if="editing"
+            v-else-if="editing"
             v-model:open="editing"
             :src="file.url"
             @saved="router.reload({ only: ['files'] })"

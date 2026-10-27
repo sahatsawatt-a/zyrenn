@@ -153,6 +153,24 @@ services:
         command: php artisan queue:work --queue=checks --sleep=1 --tries=1 --max-time=3600 --timeout=1800
         stop_grace_period: 60s
 
+    # Media editor renders, on a queue of their own (App\Jobs\RenderMedia):
+    # a long video takes minutes, which neither a workflow step nor a browser
+    # check -- itself perhaps saving an edit -- should wait behind. Small: the
+    # work is the media service's; this only waits for it and keeps the file.
+    media-worker:
+        image: zyrenn-app:local
+        pull_policy: never
+        restart: unless-stopped
+        working_dir: /var/www/html
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            app:
+                condition: service_healthy
+        command: php artisan queue:work --queue=media --sleep=1 --tries=1 --max-time=3600 --timeout=1800
+        stop_grace_period: 60s
+        mem_limit: 256m
+
     # Runs the app's timetable (routes/console.php) every minute: scheduled
     # workflows, and looking for runs that are stuck.
     scheduler:
@@ -364,6 +382,40 @@ services:
             timeout: 5s
             retries: 6
             start_period: 60s
+
+    # The video service (docker/media): ffmpeg reading a Drive video, drawing
+    # its frames and making an edit of it (App\Support\Media\Media, the video
+    # editor and its MCP tools). It fetches a video from `web` by a signed
+    # link and keeps a few for the next ask; renders go one at a time.
+    #
+    # No `ports`: only `app` and the workers ask it, on the compose network.
+    media:
+        build: ./docker/media
+        image: zyrenn-media:local
+        pull_policy: never
+        restart: unless-stopped
+        working_dir: /srv
+        environment:
+            APP_ORIGIN: 'http://web:8080'
+        volumes:
+            - ./docker/media:/srv:ro
+        command: node /srv/server.mjs
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # One 1080p encode at a time: well under this
+        mem_limit: 1536m
+        cpus: 3
+        pids_limit: 128
+        healthcheck:
+            test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 15s
 
     # The Python runner (docker/python): a workflow's "Run code" step in Python,
     # run by Pyodide in Node. It is on `sandbox` alone -- a network with no way

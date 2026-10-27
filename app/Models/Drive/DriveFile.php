@@ -195,6 +195,36 @@ class DriveFile extends Model
     }
 
     /**
+     * A name no other file in the folder has: the name as it is, or with a
+     * number after it -- "Photo (edited)", "Photo (edited 2)", ...
+     */
+    public static function freeName(Owner $owner, ?int $folderId, string $base, string $ext): string
+    {
+        // Every name it might be: "Photo (edited" covers "(edited)" and "(edited 2)"
+        $stem = str_ends_with($base, ')') ? substr($base, 0, -1) : $base;
+        $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($stem)).'%';
+        $taken = $owner->driveFiles()
+            ->where('folder_id', $folderId)
+            ->whereRaw('lower(name) like ?', [$like])
+            ->pluck('name')
+            ->map(fn (string $name) => mb_strtolower($name))
+            ->all();
+
+        // The number inside the brackets when the name ends in them: "(edited 2)"
+        $withNumber = fn (int $n) => str_ends_with($base, ')')
+            ? substr($base, 0, -1)." {$n})"
+            : "{$base} {$n}";
+
+        for ($n = 1; ; $n++) {
+            $name = ($n === 1 ? $base : $withNumber($n)).'.'.$ext;
+
+            if (! in_array(mb_strtolower($name), $taken, true)) {
+                return $name;
+            }
+        }
+    }
+
+    /**
      * Only the file name itself, so nothing can aim a file at a path of its
      * choosing; "" when what is left is not a usable name.
      */

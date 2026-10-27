@@ -2,6 +2,7 @@ import type { RouteDefinition } from '@/wayfinder';
 import {
     BookOpenText,
     Bot,
+    Clapperboard,
     Box,
     CircuitBoard,
     FlaskConical,
@@ -32,6 +33,7 @@ import { index as driveIndex } from '@/routes/drive';
 import { index as knowledgeIndex } from '@/routes/knowledge';
 import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
+import { index as mediaIndex } from '@/routes/media';
 import { index as notesIndex } from '@/routes/notes';
 import { chat as projectChat, inbox as projectInbox } from '@/routes/projects';
 import { index as projectAgentsIndex } from '@/routes/projects/agents';
@@ -43,6 +45,7 @@ import { index as projectDesignsIndex } from '@/routes/projects/designs';
 import { index as projectDriveIndex } from '@/routes/projects/drive';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
+import { index as projectMediaIndex } from '@/routes/projects/media';
 import { index as projectNotesIndex } from '@/routes/projects/notes';
 import { index as projectProduct } from '@/routes/projects/product';
 import { index as projectPrototypes } from '@/routes/projects/prototypes';
@@ -121,6 +124,12 @@ export const APPS: Record<AppKey, App> = {
         icon: HardDrive,
         about: 'Files and pictures.',
         href: owned(driveIndex, projectDriveIndex),
+    },
+    media: {
+        title: 'Media editor',
+        icon: Clapperboard,
+        about: 'Videos and sounds cut, joined, captioned and scored; photos edited.',
+        href: owned(mediaIndex, projectMediaIndex),
     },
     maps: {
         title: 'Maps',

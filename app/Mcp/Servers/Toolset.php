@@ -50,6 +50,9 @@ use App\Mcp\Tools\Drive\ListDrive;
 use App\Mcp\Tools\Drive\RequestUpload;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
+use App\Mcp\Tools\Media\EditMedia;
+use App\Mcp\Tools\Media\GetMedia;
+use App\Mcp\Tools\Media\GetMediaEdit;
 use App\Mcp\Tools\Notes\CreateNote;
 use App\Mcp\Tools\Notes\DeleteNote;
 use App\Mcp\Tools\Notes\EditNote;
@@ -205,6 +208,9 @@ final class Toolset
         DeletePlace::class,
         ListDrive::class,
         GetFile::class,
+        GetMedia::class,
+        EditMedia::class,
+        GetMediaEdit::class,
         UploadFile::class,
         RequestUpload::class,
         UpdateFile::class,

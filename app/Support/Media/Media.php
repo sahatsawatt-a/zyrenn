@@ -1,0 +1,177 @@
+<?php
+
+namespace App\Support\Media;
+
+use App\Models\Drive\DriveFile;
+use Illuminate\Http\Client\Response;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
+use RuntimeException;
+
+/**
+ * The media service (docker/media): ffmpeg reading a Drive video or sound,
+ * drawing its frames and its wave, and making a media editor's edit (App\Support\Drive\MediaEdit).
+ * Everything that asks it for something goes through here. A video goes to
+ * it as where to fetch it -- a signed link into the Drive -- and a key that
+ * changes with its bytes, so it is fetched once and kept there a while.
+ */
+final class Media
+{
+    /**
+     * What a video is: how long (seconds), its size as shown, its frame
+     * rate, and whether it has a picture and sound. Kept as long as its bytes
+     * are the same.
+     *
+     * @return array{duration: float, width: int, height: int, fps: float, video: bool, audio: bool, codec: string|null, size: int}
+     *
+     * @throws RuntimeException when the service cannot read it
+     */
+    public static function probe(DriveFile $file): array
+    {
+        /** @var array{duration: float, width: int, height: int, fps: float, video: bool, audio: bool, codec: string|null, size: int} */
+        return Cache::remember('media-probe:'.self::key($file), now()->addDays(7), fn () => self::ask('/probe', ['video' => self::video($file)], 300)->json());
+    }
+
+    /**
+     * A picture of the video at each time (seconds), no wider than `$width`,
+     * as JPEG data URLs; null where none could be drawn.
+     *
+     * @param  list<float>  $times
+     * @return list<string|null>
+     */
+    public static function frames(DriveFile $file, array $times, int $width = 320): array
+    {
+        return self::ask('/frames', ['video' => self::video($file), 'times' => $times, 'width' => $width], 300)->json('frames') ?? [];
+    }
+
+    /**
+     * A small picture of a video, to know it by in a list: a frame from near
+     * its start, as JPEG bytes -- made once, and kept as long as its bytes
+     * are the same. Null when none can be drawn.
+     */
+    public static function poster(DriveFile $file): ?string
+    {
+        $path = 'media-posters/'.self::key($file).'.jpg';
+        $disk = Storage::disk('local');
+
+        if (! $disk->exists($path)) {
+            $at = min(1.0, max(0.0, (float) self::probe($file)['duration'] / 4));
+            $frame = self::frames($file, [$at], 480)[0] ?? null;
+
+            if (! is_string($frame)) {
+                return null;
+            }
+
+            $disk->put($path, (string) base64_decode(substr($frame, strpos($frame, ',') + 1)));
+        }
+
+        return $disk->get($path);
+    }
+
+    /**
+     * A picture of its sound between two times (seconds; none: to its end),
+     * as a PNG data URL: its wave, for a sound's piece on the timeline.
+     */
+    public static function wave(DriveFile $file, float $from = 0, ?float $to = null, int $width = 600, int $height = 80): ?string
+    {
+        $wave = self::ask('/wave', ['video' => self::video($file), 'from' => $from, 'to' => $to, 'width' => $width, 'height' => $height], 300)->json('wave');
+
+        return is_string($wave) ? $wave : null;
+    }
+
+    /**
+     * Makes `$edit` of the videos in `$files` (by ref_id) and writes the MP4
+     * to `$out`; answers its length and size. `$music` is the edit's music.
+     *
+     * @param  array<string, mixed>  $edit
+     * @param  array<string, DriveFile>  $files
+     * @return array{kind: 'video'|'audio', duration: float, width: int, height: int}
+     *
+     * @throws RuntimeException with what ffmpeg said when it cannot be made
+     */
+    public static function render(string $id, array $edit, array $files, ?DriveFile $music, string $out): array
+    {
+        $response = Http::timeout(1800)->connectTimeout(10)
+            ->withOptions(['sink' => $out])
+            ->post(self::url('/render'), [
+                'id' => $id,
+                'edit' => $edit,
+                'videos' => array_map(self::video(...), $files),
+                'music' => $music ? self::video($music) : null,
+            ]);
+
+        // What came back is in the file -- or, faked in a test, only in the answer
+        if (filesize($out) === 0 && $response->body() !== '') {
+            file_put_contents($out, $response->body());
+        }
+
+        if (! $response->successful()) {
+            $said = json_decode((string) @file_get_contents($out), true);
+
+            throw new RuntimeException(is_array($said) && is_string($said['error'] ?? null) ? $said['error'] : 'The media service answered '.$response->status());
+        }
+
+        return [
+            'kind' => $response->header('X-Kind') === 'audio' ? 'audio' : 'video',
+            'duration' => (float) $response->header('X-Duration'),
+            'width' => (int) $response->header('X-Width'),
+            'height' => (int) $response->header('X-Height'),
+        ];
+    }
+
+    /**
+     * How far a render is: waiting, fetching, making (with `done`, 0 to 1),
+     * done or failed.
+     *
+     * @return array{state: string, done: float, error?: string}
+     */
+    public static function progress(string $id): array
+    {
+        return rescue(fn () => self::ask("/render/{$id}", null, 10)->json(), ['state' => 'unknown', 'done' => 0], report: false);
+    }
+
+    /**
+     * @param  array<string, mixed>|null  $body
+     *
+     * @throws RuntimeException when it answers anything but 2xx
+     */
+    private static function ask(string $path, ?array $body, int $timeout): Response
+    {
+        $request = Http::timeout($timeout)->connectTimeout(10);
+        $response = $body === null ? $request->get(self::url($path)) : $request->post(self::url($path), $body);
+
+        if (! $response->successful()) {
+            $said = $response->json('error');
+
+            throw new RuntimeException(is_string($said) && $said !== '' ? $said : 'The media service answered '.$response->status());
+        }
+
+        return $response;
+    }
+
+    private static function url(string $path): string
+    {
+        return rtrim((string) config('services.media.url'), '/').$path;
+    }
+
+    /**
+     * A file as the service fetches it.
+     *
+     * @return array{key: string, url: string}
+     */
+    private static function video(DriveFile $file): array
+    {
+        return [
+            'key' => self::key($file),
+            'url' => URL::temporarySignedRoute('drive.files.signed', now()->addHour(), ['file' => $file->ref_id], absolute: false),
+        ];
+    }
+
+    /** What the service keeps it by: changed whenever its bytes are. */
+    private static function key(DriveFile $file): string
+    {
+        return $file->ref_id.'-'.substr(md5($file->path), 0, 10);
+    }
+}

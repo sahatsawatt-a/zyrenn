@@ -52,11 +52,11 @@
                 </button>
                 <span class="image-divider"></span>
                 <button
-                    v-if="!isVideo && editor.isEditable"
+                    v-if="editor.isEditable && (!isVideo || driveVideo)"
                     type="button"
                     class="image-btn"
-                    title="Edit photo"
-                    data-test="edit-photo"
+                    :title="isVideo ? 'Edit video' : 'Edit photo'"
+                    :data-test="isVideo ? 'edit-video' : 'edit-photo'"
                     @click="editing = true"
                 >
                     <SlidersHorizontal :size="14" />
@@ -72,8 +72,14 @@
             </div>
         </div>
 
+        <MediaEditor
+            v-if="editing && isVideo"
+            v-model:open="editing"
+            :src="node.attrs.src"
+            @saved="updateAttributes({ src: $event.src })"
+        />
         <PhotoEditor
-            v-if="editing"
+            v-else-if="editing"
             v-model:open="editing"
             :src="node.attrs.src"
             @saved="updateAttributes({ src: $event.src })"
@@ -86,6 +92,8 @@ import { computed, ref, watch } from 'vue';
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3';
 import { Maximize2, SlidersHorizontal } from '@lucide/vue';
 import PhotoEditor from '@/components/photo/PhotoEditor.vue';
+import MediaEditor from '@/components/media-editor/MediaEditor.vue';
+import { driveRefOf } from '@/lib/drive';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
 import type { ViewerItem } from '@/composables/useMediaViewer';
@@ -95,6 +103,10 @@ const props = defineProps(nodeViewProps);
 
 // The one view for both picture and video blocks: same widths, same viewer
 const isVideo = computed(() => props.node.type.name === 'video');
+// Only a video in the Drive can be edited
+const driveVideo = computed(
+    () => !!driveRefOf(String(props.node.attrs.src ?? '')),
+);
 const player = ref<InstanceType<typeof VideoPlayer> | null>(null);
 
 const failed = ref(false);
