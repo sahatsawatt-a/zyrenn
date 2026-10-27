@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import { Zap } from '@lucide/vue';
-import { iconOf, summaryOf, toneOf } from '@/features/workflow/steps';
+import {
+    iconOf,
+    labelWithin,
+    summaryOf,
+    toneOf,
+} from '@/features/workflow/steps';
 import type { NodeType } from '@/features/workflow/types';
 import Tip from '@/components/common/Tip.vue';
 
 // One kind of step in the palette: dragged onto the canvas, or clicked to
-// add it. Its name alone; what it does is said when it is pointed at -- or,
-// on a phone with nothing to point with, in a line under it.
+// add it. Its name alone, without the name of the group it is listed under;
+// what it does is said when it is pointed at -- or, on a phone with nothing
+// to point with, in a line under it.
 
-defineProps<{ type: NodeType; compact?: boolean }>();
+defineProps<{
+    type: NodeType;
+    compact?: boolean;
+    // The name of the group it is shown under
+    within?: string;
+}>();
 
-const emit = defineEmits<{ add: [type: NodeType]; drag: [type: NodeType] }>();
+const emit = defineEmits<{ add: [type: NodeType] }>();
 
 function drag(event: DragEvent, type: NodeType) {
     event.dataTransfer?.setData('application/zyrenn-step', type.type);
@@ -18,8 +29,6 @@ function drag(event: DragEvent, type: NodeType) {
     if (event.dataTransfer) {
         event.dataTransfer.effectAllowed = 'move';
     }
-
-    emit('drag', type);
 }
 </script>
 
@@ -42,7 +51,7 @@ function drag(event: DragEvent, type: NodeType) {
             </span>
             <span class="min-w-0 flex-1">
                 <span class="block text-sm leading-tight">{{
-                    type.label
+                    labelWithin(type, within)
                 }}</span>
                 <span
                     v-if="compact"

@@ -40,10 +40,8 @@ class WorkflowController extends Controller
     public function index(Request $request): Response
     {
         // What the "From a template" dialog offers
-        Inertia::share('templates', fn () => collect(Templates::all())->map(fn (array $template, string $key) => [
-            'key' => $key,
-            ...collect($template)->only(['title', 'description', 'needs'])->all(),
-        ])->values());
+        Inertia::share('templates', fn () => Templates::offered());
+        Inertia::share('templateCategories', fn () => Templates::categories());
         // How its workflows have been doing, at the top of the list
         Inertia::share('health', function () use ($request) {
             $owner = $this->owner($request);

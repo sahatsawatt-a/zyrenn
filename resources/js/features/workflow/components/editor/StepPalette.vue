@@ -11,7 +11,12 @@ import {
 import { useLocalStorage } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import { iconOf, toneOf, TRIGGER_STRIP } from '@/features/workflow/steps';
+import {
+    iconOf,
+    isRawApi,
+    toneOf,
+    TRIGGER_STRIP,
+} from '@/features/workflow/steps';
 import type { NodeType } from '@/features/workflow/types';
 import PaletteStep from './PaletteStep.vue';
 import Tip from '@/components/common/Tip.vue';
@@ -20,7 +25,9 @@ import Tip from '@/components/common/Tip.vue';
 // name, what it does, its group or its kind -- by group, a short list of
 // rows under three headings (general steps, those on the app's own things,
 // then the services it reaches, as the server sorts them), each
-// opened to its steps set out in parts; or among the ones used lately. A
+// opened to its steps set out in parts. A service's API, one step a call
+// as it is, has a tab of its own -- the friendly steps would be said twice
+// over beside it -- and a search on either tab says what the other has. A
 // step is dragged onto the canvas, or clicked to add it beside the last --
 // or after the step whose "+" was pressed. With nothing yet to start a run,
 // what starts one is offered first.
@@ -50,18 +57,17 @@ const emit = defineEmits<{
 const HEADINGS = { general: 'General', zyrenn: 'ZyrenN', services: 'Services' };
 // Every trigger, gathered: what is offered first with nothing to start a run
 const STARTS = 'starts';
-// The most of those used lately that are shown
-const RECENT = 5;
 
 const query = ref('');
 const asked = computed(() => query.value.trim().toLowerCase());
 // The group opened, or none: the list of groups
 const opened = ref<string | null>(null);
 
+// The friendly steps, or the APIs' calls as they are
+const tab = ref<'steps' | 'api'>('steps');
+
 // Parts folded away, as they were left: "line:Rich menus"
 const folded = useLocalStorage<string[]>('workflow.palette.folded', []);
-// The kinds this viewer added lately, newest first
-const recent = useLocalStorage<string[]>('workflow.palette.recent', []);
 
 const fold = (part: string) =>
     (folded.value = folded.value.includes(part)
@@ -72,13 +78,17 @@ const fold = (part: string) =>
 const usable = computed(() =>
     props.types.filter((type) => !(props.after && type.trigger)),
 );
+// Those of the tab shown, and of the other one
+const onTab = (type: NodeType, which = tab.value) =>
+    isRawApi(type) === (which === 'api');
+const shown = computed(() => usable.value.filter((type) => onTab(type)));
 
 const titleOf = (group: string) =>
     group === STARTS ? 'Start a run' : (props.groups[group] ?? group);
 
 // Each group's kinds: what starts a run first, then what it can do
 const kindsOf = (group: string) =>
-    usable.value
+    shown.value
         .filter((type) =>
             group === STARTS ? type.trigger : type.group === group,
         )
@@ -105,7 +115,10 @@ const rows = computed(() => {
         );
 
     return {
-        starts: !props.after && !props.started ? row(STARTS) : null,
+        starts:
+            !props.after && !props.started && tab.value === 'steps'
+                ? row(STARTS)
+                : null,
         lists: [
             { heading: 'general' as const, keys: under('general') },
             { heading: 'zyrenn' as const, keys: under('zyrenn') },
@@ -121,13 +134,6 @@ const rows = computed(() => {
     };
 });
 
-const lately = computed(() =>
-    recent.value
-        .map((kind) => usable.value.find((type) => type.type === kind))
-        .filter((type) => type !== undefined)
-        .slice(0, RECENT),
-);
-
 // The open group, in its parts; those in no part before them all
 const parts = computed(() => {
     const group = opened.value;
@@ -137,8 +143,11 @@ const parts = computed(() => {
     }
 
     const kinds = kindsOf(group);
+    // On the API tab a group's calls are the whole of it: no parts
     const named = Object.entries(
-        group === STARTS ? {} : (props.sections?.[group] ?? {}),
+        group === STARTS || tab.value === 'api'
+            ? {}
+            : (props.sections?.[group] ?? {}),
     )
         .map(([name, listed]) => ({
             name,
@@ -179,14 +188,14 @@ const parts = computed(() => {
 // Searched for: what matches every word, the best first -- its name
 // starting so, then its name, then its group or kind, then what it does --
 // each group's together, the group with the best one first
-const found = computed(() => {
+const search = (pool: NodeType[]) => {
     if (!asked.value) {
         return [];
     }
 
     const words = asked.value.split(/\s+/);
     const order = Object.keys(props.groups);
-    const scored = usable.value
+    const scored = pool
         .map((type) => {
             const label = type.label.toLowerCase();
             const group = titleOf(type.group).toLowerCase();
@@ -233,7 +242,22 @@ const found = computed(() => {
                 .sort((a, b) => a.score - b.score)
                 .map((one) => one.type),
         }));
-});
+};
+
+const found = computed(() => search(shown.value));
+// How many the other tab has for the same words
+const elsewhere = computed(() =>
+    asked.value
+        ? search(usable.value.filter((type) => !onTab(type))).reduce(
+              (all, group) => all + group.types.length,
+              0,
+          )
+        : 0,
+);
+const other = computed(() => (tab.value === 'api' ? 'steps' : 'api'));
+
+// Each tab opens at its list of groups
+watch(tab, () => (opened.value = null));
 
 // A search started from inside a group looks everywhere
 watch(asked, (now) => {
@@ -242,15 +266,7 @@ watch(asked, (now) => {
     }
 });
 
-function remember(type: NodeType) {
-    recent.value = [
-        type.type,
-        ...recent.value.filter((kind) => kind !== type.type),
-    ].slice(0, 12);
-}
-
 function add(type: NodeType) {
-    remember(type);
     emit('add', type);
 }
 
@@ -303,6 +319,31 @@ function back() {
             </Tip>
         </div>
 
+        <div
+            class="bg-muted/60 mx-2 mt-2 grid grid-cols-2 gap-0.5 rounded-md p-0.5 text-xs font-medium"
+            role="tablist"
+            aria-label="Which steps"
+        >
+            <button
+                v-for="one in ['steps', 'api'] as const"
+                :key="one"
+                type="button"
+                role="tab"
+                class="rounded px-2 transition-colors"
+                :class="[
+                    compact ? 'py-1.5' : 'py-1',
+                    tab === one
+                        ? 'bg-background text-foreground shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground',
+                ]"
+                :aria-selected="tab === one"
+                :data-palette-tab="one"
+                @click="tab = one"
+            >
+                {{ one === 'api' ? 'API calls' : 'Steps' }}
+            </button>
+        </div>
+
         <p
             v-if="after"
             class="bg-primary/5 flex items-center gap-1.5 border-b py-1.5 pr-1.5 pl-3 text-xs"
@@ -344,16 +385,39 @@ function back() {
                         :key="type.type"
                         :type="type"
                         :compact="compact"
+                        :within="group.title"
                         @add="add"
-                        @drag="remember"
                     />
                 </section>
                 <p
                     v-if="!found.length"
                     class="text-muted-foreground px-1 text-sm"
                 >
-                    No step matches.
+                    {{
+                        tab === 'api'
+                            ? 'No API call matches.'
+                            : 'No step matches.'
+                    }}
                 </p>
+                <button
+                    v-if="elsewhere"
+                    type="button"
+                    class="text-primary mt-1 px-1 text-left text-xs font-medium hover:underline"
+                    data-palette-elsewhere
+                    @click="tab = other"
+                >
+                    {{ elsewhere }}
+                    {{
+                        other === 'api'
+                            ? elsewhere === 1
+                                ? 'API call matches'
+                                : 'API calls match'
+                            : elsewhere === 1
+                              ? 'step matches'
+                              : 'steps match'
+                    }}
+                    · show
+                </button>
             </template>
 
             <!-- One group opened: its steps, in its parts -->
@@ -401,14 +465,18 @@ function back() {
                             :key="type.type"
                             :type="type"
                             :compact="compact"
+                            :within="
+                                opened === STARTS
+                                    ? groups[type.group]
+                                    : titleOf(opened)
+                            "
                             @add="add"
-                            @drag="remember"
                         />
                     </template>
                 </template>
             </section>
 
-            <!-- The groups, as rows; what was used lately above them -->
+            <!-- The groups, as rows -->
             <template v-else>
                 <button
                     v-if="rows.starts"
@@ -435,22 +503,6 @@ function back() {
                     </span>
                     <ChevronRight class="text-muted-foreground size-4" />
                 </button>
-
-                <div v-if="lately.length" class="mb-2" data-palette-recent>
-                    <h3
-                        class="text-muted-foreground mb-0.5 px-1.5 text-[11px] font-medium tracking-wide uppercase"
-                    >
-                        Used lately
-                    </h3>
-                    <PaletteStep
-                        v-for="type in lately"
-                        :key="type.type"
-                        :type="type"
-                        :compact="compact"
-                        @add="add"
-                        @drag="remember"
-                    />
-                </div>
 
                 <template v-for="list in rows.lists" :key="list.heading">
                     <h3

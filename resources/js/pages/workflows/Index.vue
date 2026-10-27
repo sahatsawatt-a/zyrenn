@@ -35,6 +35,7 @@ const page = usePage<{
     ownConnections: InstanceType<
         typeof TemplatePicker
     >['$props']['connections'];
+    templateCategories?: Record<string, string>;
     health?: Health;
 }>();
 const templates = computed(() => page.props.templates ?? []);
@@ -67,6 +68,7 @@ const connections = computed(() => page.props.ownConnections ?? []);
             <TemplatePicker
                 v-if="editable"
                 :templates="templates"
+                :categories="page.props.templateCategories"
                 :connections="connections"
                 :folder="props.folder?.ref_id ?? null"
             />

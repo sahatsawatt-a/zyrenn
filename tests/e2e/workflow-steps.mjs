@@ -71,6 +71,25 @@ await runBoard(
                 .count()) >= 1 &&
                 (await page.locator('[data-make-from-template]').isDisabled()),
         );
+        await page.getByRole('button', { name: 'Back', exact: true }).click();
+        await page.locator('[data-template-only="ready"]').click();
+        const ready = await page
+            .locator('[data-template]')
+            .evaluateAll((cards) =>
+                cards.map((card) => ({
+                    key: card.dataset.template,
+                    missing: card.querySelectorAll(
+                        '[data-template-need="missing"]',
+                    ).length,
+                })),
+            );
+        check(
+            'ready to use lists only what can be made now: every connection there, or none needed',
+            ready.length > 0 &&
+                !ready.some((one) => one.key === 'telegram-ai') &&
+                ready.every((one) => one.missing === 0),
+            ready.map((one) => one.key).join(', '),
+        );
         await page.keyboard.press('Escape');
 
         // --- a new workflow, its palette grouped by service ---

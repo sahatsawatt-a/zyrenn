@@ -121,6 +121,21 @@ import {
     Wallet,
     Webhook,
     Workflow,
+    Router,
+    Eraser,
+    FileKey,
+    Cable,
+    RefreshCcw,
+    Laptop,
+    ShieldCheck,
+    KeyRound,
+    Server,
+    Power,
+    ServerCog,
+    FolderGit2,
+    FolderTree,
+    Scissors,
+    SmilePlus,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import type {
@@ -133,6 +148,21 @@ import type {
 
 const ICONS: Record<string, Component> = {
     play: Play,
+    'smile-plus': SmilePlus,
+    'folder-git-2': FolderGit2,
+    'folder-tree': FolderTree,
+    scissors: Scissors,
+    router: Router,
+    eraser: Eraser,
+    'file-key': FileKey,
+    cable: Cable,
+    'refresh-ccw': RefreshCcw,
+    laptop: Laptop,
+    'shield-check': ShieldCheck,
+    'key-round': KeyRound,
+    server: Server,
+    power: Power,
+    'server-cog': ServerCog,
     braces: Braces,
     code: Code,
     split: Split,
@@ -312,6 +342,88 @@ const TONES: Record<string, { strip: string; tile: string }> = {
         strip: 'bg-rose-500',
         tile: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
     },
+    code: {
+        strip: 'bg-indigo-500',
+        tile: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',
+    },
+    // Cloud and addresses: each its own colour
+    dynu: {
+        strip: 'bg-blue-600',
+        tile: 'bg-blue-600/10 text-foreground',
+    },
+    he: {
+        strip: 'bg-red-700',
+        tile: 'bg-red-700/10 text-foreground',
+    },
+    dyndns: {
+        strip: 'bg-slate-500',
+        tile: 'bg-slate-500/10 text-foreground',
+    },
+    desec: {
+        strip: 'bg-teal-600',
+        tile: 'bg-teal-600/10 text-foreground',
+    },
+    dynv6: {
+        strip: 'bg-cyan-600',
+        tile: 'bg-cyan-600/10 text-foreground',
+    },
+    freedns: {
+        strip: 'bg-lime-600',
+        tile: 'bg-lime-600/10 text-foreground',
+    },
+    namecheap: {
+        strip: 'bg-orange-600',
+        tile: 'bg-orange-600/10 text-foreground',
+    },
+    cloudns: {
+        strip: 'bg-sky-600',
+        tile: 'bg-sky-600/10 text-foreground',
+    },
+    digitalocean: {
+        strip: 'bg-[#0080ff]',
+        tile: 'bg-[#0080ff]/10 text-foreground',
+    },
+    hetzner: {
+        strip: 'bg-[#d50c2d]',
+        tile: 'bg-[#d50c2d]/10 text-foreground',
+    },
+    vultr: {
+        strip: 'bg-[#007bfc]',
+        tile: 'bg-[#007bfc]/10 text-foreground',
+    },
+    linode: {
+        strip: 'bg-[#02b159]',
+        tile: 'bg-[#02b159]/10 text-foreground',
+    },
+    ngrok: {
+        strip: 'bg-zinc-800',
+        tile: 'bg-zinc-800/10 text-foreground',
+    },
+    zerotier: {
+        strip: 'bg-amber-500',
+        tile: 'bg-amber-500/10 text-foreground',
+    },
+
+    duckdns: {
+        strip: 'bg-yellow-500',
+        tile: 'bg-yellow-500/10 text-yellow-700 dark:text-yellow-400',
+    },
+    noip: {
+        strip: 'bg-emerald-600',
+        tile: 'bg-emerald-600/10 text-emerald-700 dark:text-emerald-400',
+    },
+    cloudflare: {
+        strip: 'bg-[#f38020]',
+        tile: 'bg-[#f38020]/10 text-[#c2630f] dark:text-[#f8a65c]',
+    },
+    tailscale: {
+        strip: 'bg-zinc-700',
+        tile: 'bg-zinc-500/10 text-zinc-700 dark:text-zinc-300',
+    },
+    oracle: {
+        strip: 'bg-[#c74634]',
+        tile: 'bg-[#c74634]/10 text-[#c74634] dark:text-[#e8806f]',
+    },
     stripe: {
         strip: 'bg-[#635bff]',
         tile: 'bg-[#635bff]/10 text-[#635bff] dark:text-[#a29dff]',
@@ -440,6 +552,39 @@ export const iconOf = (type?: NodeType): Component =>
 
 export const toneOf = (type?: NodeType) =>
     (type && TONES[type.group]) || TONES.data;
+
+/** A palette group's colours, by its name: a template's services drawn as chips. */
+export const groupTone = (group: string) => TONES[group] ?? TONES.data;
+
+/**
+ * A step's name where its group's name is already said, as in the palette:
+ * "Tavily: read pages" under Tavily is "Read pages", "Tavily API: search" is
+ * "Search". A method's own name -- Telegram's getMe -- keeps its letters.
+ */
+export const labelWithin = (type: NodeType, group?: string) => {
+    const at = type.label.indexOf(': ');
+
+    if (!group || at < 0) {
+        return type.label;
+    }
+
+    const before = type.label.slice(0, at).toLowerCase().replace(/ api$/, '');
+    const name = group.toLowerCase();
+
+    if (before !== name && name.split(' ')[0] !== before) {
+        return type.label;
+    }
+
+    const rest = type.label.slice(at + 2);
+
+    return /^[a-z]+[A-Z]/.test(rest)
+        ? rest
+        : rest.charAt(0).toUpperCase() + rest.slice(1);
+};
+
+/** One call of a service's API as it is, not a friendly step: "tavily.api.search". */
+export const isRawApi = (type: NodeType) =>
+    /^[a-z0-9_]+\.api\./.test(type.type);
 
 // What a step does in a few words, for a tip: its description says
 // everything it gives out, for whoever sets it up -- or an AI writing it --

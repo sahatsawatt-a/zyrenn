@@ -100,7 +100,10 @@ const failed = await runBoard(
                 );
         const open = async (id) => {
             if (await settings.count()) {
-                await settings.getByRole('button', { name: 'Close' }).click();
+                await settings
+                    .getByRole('button', { name: 'Close', exact: true })
+                    .first()
+                    .click();
             }
 
             await page
@@ -126,6 +129,50 @@ const failed = await runBoard(
                 'tavily.search,tavily.extract,tavily.crawl,tavily.map,tavily.usage',
             ofTavily.join(', '),
         );
+        const palette = page.locator('[data-step-palette]');
+        const tavily = await paletteGroup(page, 'Tavily');
+        check(
+            'under its group a step is not called by the group again',
+            (await tavily
+                .locator('[data-palette-step="tavily.extract"]')
+                .innerText()) === 'Read pages',
+        );
+
+        // --- an API's own calls, on a tab of their own ---
+        await palette.locator('[data-palette-tab="api"]').click();
+        const raw = await (
+            await paletteGroup(page, 'Tavily')
+        )
+            .locator('[data-palette-step]')
+            .evaluateAll((steps) =>
+                steps.map((one) => one.getAttribute('data-palette-step')),
+            );
+        check(
+            "Tavily's API, one step a call, is on the API calls tab",
+            raw.length === 5 &&
+                raw.every((type) => type.startsWith('tavily.api.')),
+            raw.join(', '),
+        );
+        await palette.locator('[data-palette-tab="steps"]').click();
+        await palette.locator('[data-palette-search]').fill('tavily');
+        check(
+            'a search on the steps tab says what the other has, a click away',
+            (await palette.locator('[data-palette-step*=".api."]').count()) ===
+                0 &&
+                (await palette
+                    .locator('[data-palette-elsewhere]')
+                    .innerText()) === '5 API calls match · show',
+        );
+        await palette.locator('[data-palette-elsewhere]').click();
+        check(
+            'and shows them',
+            (await palette
+                .locator('[data-palette-tab="api"]')
+                .getAttribute('aria-selected')) === 'true' &&
+                (await palette.locator('[data-palette-step]').count()) === 5,
+        );
+        await palette.locator('[data-palette-tab="steps"]').click();
+
         await (
             await paletteGroup(page, 'SerpApi')
         )

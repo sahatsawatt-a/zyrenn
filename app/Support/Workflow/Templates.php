@@ -7,7 +7,8 @@ namespace App\Support\Workflow;
  * connections it names. Chosen from the workflow list; what is made is an
  * ordinary draft, to change at will, published like any other.
  *
- * @phpstan-type Starter array{title: string, description: string, needs: array<string, string>, definition: array<string, mixed>}
+ * @phpstan-type Steps array{nodes: list<array<string, mixed>>, edges: list<array<string, mixed>>}
+ * @phpstan-type Starter array{title: string, category: string, description: string, needs: array<string, string>, definition: Steps}
  */
 final class Templates
 {
@@ -28,45 +29,59 @@ final class Templates
         $ai = $chosen['ai'] ?? '';
         $easyslip = $chosen['easyslip'] ?? '';
         $kbank = $chosen['kbank'] ?? '';
+        $duckdns = $chosen['duckdns'] ?? '';
+        $noip = $chosen['noip'] ?? '';
+        $cloudflare = $chosen['cloudflare'] ?? '';
+        $tailscale = $chosen['tailscale'] ?? '';
+        $oracle = $chosen['oracle'] ?? '';
+        $github = $chosen['github'] ?? '';
+        $discord = $chosen['discord'] ?? '';
 
         return [
             'telegram-room' => [
+                'category' => 'chat',
                 'title' => 'Telegram chats in a room, both ways',
                 'description' => 'Each Telegram chat with your bot gets a chat of its own here: what is sent to the bot is written in it, and what you write in it goes back to Telegram -- pictures, files, stickers and places too, kept in the Drive on the way.',
                 'needs' => ['telegram' => 'Bot'],
                 'definition' => self::bridge('telegram', $telegram),
             ],
             'line-room' => [
+                'category' => 'chat',
                 'title' => 'LINE chats in a room, both ways',
                 'description' => 'Each LINE chat with your channel gets a chat of its own here: what is sent to it is written in it, and what you write in it goes back to LINE (counted against the channel\'s monthly allowance) -- pictures, files, stickers and places too, kept in the Drive on the way.',
                 'needs' => ['line' => 'Channel'],
                 'definition' => self::bridge('line', $line),
             ],
             'whatsapp-room' => [
+                'category' => 'chat',
                 'title' => 'WhatsApp chats in a room, both ways',
                 'description' => 'Each person who writes to your business number gets a chat of their own here: what they send is written in it, and what you write in it goes back on WhatsApp -- pictures, files and places too, kept in the Drive on the way, and their message is marked read once someone has seen it here. WhatsApp takes an answer only within 24 hours of their last message.',
                 'needs' => ['whatsapp' => 'Number'],
                 'definition' => self::desk('whatsapp', $whatsapp),
             ],
             'instagram-room' => [
+                'category' => 'chat',
                 'title' => 'Instagram messages in a room, both ways',
                 'description' => 'Each person who messages your Instagram account gets a chat of their own here, under their name and picture: what they send is written in it, and what you write in it goes back on Instagram, pictures too. Instagram takes an answer only within 24 hours of their last message.',
                 'needs' => ['instagram' => 'Account'],
                 'definition' => self::desk('instagram', $instagram),
             ],
             'channel-room' => [
+                'category' => 'chat',
                 'title' => 'Custom channel chats in a room, both ways',
                 'description' => 'Each chat a platform of your own sends to its hook address gets a chat of its own here, under the sender\'s name and picture: what they send is written in it, files and places too, and what you write in it is posted back to the platform\'s "Send to" address.',
                 'needs' => ['channel' => 'Custom channel'],
                 'definition' => self::custom($channel),
             ],
             'ai-desk' => [
+                'category' => 'chat',
                 'title' => 'AI answers customers, people take requests',
                 'description' => 'In a project: what a customer writes in any of its chats is put to an agent -- make one from "Customer desk" on the Agents page, with a knowledge base. A question it can answer from what it knows is answered, and goes back through the chat\'s own bridge. A bug or a feature they ask for is thanked for, tagged, and noted for someone to make a ticket of; anything else is left to a person with a note. AI keeps out of a chat someone has taken, or where "AI" is off. Choose the agent after.',
                 'needs' => [],
                 'definition' => self::aiDesk(),
             ],
             'telegram-ai' => [
+                'category' => 'ai',
                 'title' => 'AI answers on Telegram',
                 'description' => 'Whatever is sent to your bot is put to an AI model, and its answer sent back.',
                 'needs' => ['telegram' => 'Bot', 'ai' => 'AI connection'],
@@ -77,6 +92,7 @@ final class Templates
                 ]),
             ],
             'line-ai' => [
+                'category' => 'ai',
                 'title' => 'AI answers on LINE',
                 'description' => 'Whatever is sent to your LINE channel is put to an AI model, and its answer sent back.',
                 'needs' => ['line' => 'Channel', 'ai' => 'AI connection'],
@@ -87,6 +103,7 @@ final class Templates
                 ]),
             ],
             'telegram-drive' => [
+                'category' => 'files',
                 'title' => 'Files sent on Telegram, kept in the Drive',
                 'description' => 'A picture or a file sent to your bot is saved in the Drive, in a folder "Telegram", and the bot says so.',
                 'needs' => ['telegram' => 'Bot'],
@@ -98,6 +115,7 @@ final class Templates
                 ], ['has' => 'true']),
             ],
             'line-drive' => [
+                'category' => 'files',
                 'title' => 'Files sent on LINE, kept in the Drive',
                 'description' => 'A picture or a file sent to your LINE channel is saved in the Drive, in a folder "LINE", and the channel says so.',
                 'needs' => ['line' => 'Channel'],
@@ -109,6 +127,7 @@ final class Templates
                 ], ['has' => 'true']),
             ],
             'line-menu' => [
+                'category' => 'chat',
                 'title' => 'A rich menu for your LINE channel',
                 'description' => 'Run by hand, it makes the panel under the chat from a picture in your Drive -- three buttons side by side -- and shows it to everyone. Choose the picture and say what each button does first; to change the menu later, change them and run it again.',
                 'needs' => ['line' => 'Channel'],
@@ -126,6 +145,7 @@ final class Templates
             ],
             // --- Thai payments (zyrenn-7d's) ---
             'line-slip-check' => [
+                'category' => 'payments',
                 'title' => 'Slips sent on LINE, checked and thanked',
                 'description' => 'A picture a customer sends your LINE channel is kept in the Drive, checked as a transfer slip with EasySlip, and held up against what you take: paid to your own account or PromptPay, within a day, never used before. Paid, they are thanked with the amount, and it is added to a table; not, they are told why, kindly. Set your account numbers in "Check a payment", and choose the table, after.',
                 'needs' => ['line' => 'Channel', 'easyslip' => 'EasySlip'],
@@ -150,6 +170,7 @@ final class Templates
                 ]),
             ],
             'line-promptpay-qr' => [
+                'category' => 'payments',
                 'title' => 'A PromptPay QR when a customer asks to pay on LINE',
                 'description' => 'A customer who writes "ชำระ 350" -- or "pay 350" -- to your LINE channel is answered with a PromptPay QR for that amount, to your own PromptPay: no bank account or key needed. Put your phone number or ID in "Make a PromptPay QR" after.',
                 'needs' => ['line' => 'Channel'],
@@ -163,6 +184,7 @@ final class Templates
                 ], [['heard', 'out', 'amount'], ['amount', 'out', 'asks'], ['asks', 'true', 'qr'], ['qr', 'out', 'send']]),
             ],
             'kbank-paid-telegram' => [
+                'category' => 'payments',
                 'title' => 'Tell the owner on Telegram when KBank is paid',
                 'description' => 'Each payment KBank says came in to a QR it made is told to the owner in a Telegram chat: how much, from whom, and its reference. Choose the chat after.',
                 'needs' => ['kbank' => 'KBank', 'telegram' => 'Bot'],
@@ -172,6 +194,7 @@ final class Templates
                 ]),
             ],
             'promptpay-refund' => [
+                'category' => 'payments',
                 'title' => 'A PromptPay QR to pay a customer back',
                 'description' => 'Run by hand with the customer\'s PromptPay and the amount: a QR to pay them back is made and kept in the Drive, under Payments/Refunds, for the owner to scan with the shop\'s banking app. Give it the phone, amount and order as its test data.',
                 'needs' => [],
@@ -181,6 +204,7 @@ final class Templates
                 ]),
             ],
             'daily-telegram' => [
+                'category' => 'reports',
                 'title' => 'Daily summary to Telegram',
                 'description' => 'Every weekday morning, a table\'s rows are summed up by an AI model and sent to a Telegram chat. Choose the table and the chat after.',
                 'needs' => ['telegram' => 'Bot', 'ai' => 'AI connection'],
@@ -191,6 +215,182 @@ final class Templates
                     ['send', 'telegram.send', ['connection' => $telegram, 'chat' => '', 'text' => '{{ node("ask").text }}']],
                 ]),
             ],
+
+            // --- Cloud and addresses ---
+            'duckdns-keep' => [
+                'category' => 'cloud',
+                'title' => 'Keep a DuckDNS name on this machine',
+                'description' => 'Every five minutes the DuckDNS name is pointed at the address this machine is seen from; DuckDNS changes nothing when it is already there. Set the name on the connection. Behind a carrier\'s shared address (CGNAT) the outside still can\'t reach this machine by it: point it at a server that can be reached instead.',
+                'needs' => ['duckdns' => 'DuckDNS'],
+                'definition' => self::chain([
+                    ['often', 'trigger.schedule', ['cron' => '*/5 * * * *']],
+                    ['point', 'duckdns.update', ['connection' => $duckdns]],
+                ]),
+            ],
+            'noip-keep' => [
+                'category' => 'cloud',
+                'title' => 'Keep a No-IP name on this machine',
+                'description' => 'Every five minutes the No-IP name is pointed at this machine\'s public address -- sent only when it moved, as No-IP blocks a client that keeps sending what it has. Set the name on the connection; confirm a free one on No-IP\'s site every 30 days.',
+                'needs' => ['noip' => 'No-IP'],
+                'definition' => self::chain([
+                    ['often', 'trigger.schedule', ['cron' => '*/5 * * * *']],
+                    ['point', 'noip.update', ['connection' => $noip, 'always' => 'no']],
+                ]),
+            ],
+            'cloudflare-keep' => [
+                'category' => 'cloud',
+                'title' => 'Keep a name on your own domain on this machine',
+                'description' => 'DDNS on a domain of your own, through Cloudflare: every five minutes its A record is pointed at this machine\'s public address, changed only when it moved. Write the name in "Point the name" after.',
+                'needs' => ['cloudflare' => 'Cloudflare'],
+                'definition' => self::chain([
+                    ['often', 'trigger.schedule', ['cron' => '*/5 * * * *']],
+                    ['point', 'cloudflare.dns_point', ['connection' => $cloudflare, 'type' => 'A', 'proxied' => 'no', 'name' => '']],
+                ]),
+            ],
+            'tunnel-down-telegram' => [
+                'category' => 'cloud',
+                'title' => 'Tell me on Telegram when a Cloudflare tunnel is down',
+                'description' => 'Every ten minutes the account\'s tunnels are checked; when one is not up -- this machine off, or its connector stopped -- a Telegram chat is told which. Choose the chat after.',
+                'needs' => ['cloudflare' => 'Cloudflare', 'telegram' => 'Bot'],
+                'definition' => self::chain([
+                    ['often', 'trigger.schedule', ['cron' => '*/10 * * * *']],
+                    ['tunnels', 'cloudflare.tunnels', ['connection' => $cloudflare]],
+                    ['down', 'logic.if', ['condition' => 'not node("tunnels").all_up']],
+                    ['tell', 'telegram.send', ['connection' => $telegram, 'chat' => '', 'text' => 'A Cloudflare tunnel is not up: {{ node("tunnels").down }}.']],
+                ], ['down' => 'true']),
+            ],
+            'tailscale-waiting-telegram' => [
+                'category' => 'cloud',
+                'title' => 'Tell me when a device waits to join the tailnet',
+                'description' => 'Every hour the tailnet is checked for devices waiting for approval, and a Telegram chat is told their names, to let them in from the admin console -- or by a "Let a device in" step. Choose the chat after.',
+                'needs' => ['tailscale' => 'Tailscale', 'telegram' => 'Bot'],
+                'definition' => self::chain([
+                    ['hourly', 'trigger.schedule', ['cron' => '0 * * * *']],
+                    ['waiting', 'tailscale.devices', ['connection' => $tailscale, 'only' => 'waiting']],
+                    ['any', 'logic.if', ['condition' => 'node("waiting").count > 0']],
+                    ['tell', 'telegram.send', ['connection' => $telegram, 'chat' => '', 'text' => 'Waiting to join the tailnet: {{ node("waiting").names }}.']],
+                ], ['any' => 'true']),
+            ],
+            'oracle-free-server' => [
+                'category' => 'cloud',
+                'title' => 'Get an Always Free server on Oracle Cloud',
+                'description' => 'Run by hand: it asks for a free ARM server (1 OCPU, 6 GB, Ubuntu 24.04) in each availability domain in turn, and when none has room it tries again by itself every ten minutes until one does. Give it the subnet and your SSH key after; add more OCPUs or memory up to the free 4 and 24 GB.',
+                'needs' => ['oracle' => 'Oracle Cloud'],
+                'definition' => self::chain([
+                    ['start', 'trigger.manual', []],
+                    ['make', 'oracle.server_create', ['connection' => $oracle, 'shape' => 'VM.Standard.A1.Flex', 'ocpus' => 1, 'memory' => 6, 'os' => 'Canonical Ubuntu', 'os_version' => '24.04', 'public_ip' => 'yes']],
+                ]),
+            ],
+
+            // --- Code ---
+            'github-repeated-code' => [
+                'category' => 'code',
+                'title' => 'Find repeated code in a GitHub repository',
+                'description' => 'Run by hand: the repository is read, cut into its functions and blocks, and the ones alike enough to be copies of each other -- names changed or not -- are grouped, the largest repeat first, in a note to work from. Name the repository on the connection or in "Read the repository"; leave out what you don\'t keep by hand (tests, generated files) in "Split into pieces".',
+                'needs' => ['github' => 'GitHub'],
+                'definition' => self::chain([
+                    ['start', 'trigger.manual', []],
+                    ['repo', 'github.repo_read', ['connection' => $github, 'folder' => 'Code']],
+                    ['pieces', 'code.pieces', ['file' => '{{ node("repo").file }}', 'by' => 'blocks', 'least' => 6, 'not' => 'tests/**, **/*.test.*, **/*.spec.*', 'folder' => 'Code']],
+                    ['fingerprint', 'code.fingerprint', ['file' => '{{ node("pieces").file }}', 'names' => 'ignore', 'data' => 'leave', 'folder' => 'Code']],
+                    ['alike', 'code.similar', ['file' => '{{ node("fingerprint").file }}', 'least' => 85, 'lines' => 6, 'same_file' => 'yes', 'most' => 30, 'folder' => 'Code']],
+                    ['note', 'note.create', ['title' => 'Repeated code in {{ node("repo").repo }}', 'folder' => 'Code', 'markdown' => "Groups of alike code: {{ node(\"alike\").count }}, in {{ node(\"repo\").files }} files. About {{ node(\"alike\").repeated }} lines would go were each made one.\n\n```\n{{ node(\"alike\").text }}\n```"]],
+                ]),
+            ],
+            'github-repeated-code-ai' => [
+                'category' => 'code',
+                'title' => 'Find repeated code, and have AI suggest how to share it',
+                'description' => 'As "Find repeated code in a GitHub repository", and the largest groups are given to an AI model to suggest, for each, what one shared function or component would take their place -- in the note beside them.',
+                'needs' => ['github' => 'GitHub', 'ai' => 'AI connection'],
+                'definition' => self::chain([
+                    ['start', 'trigger.manual', []],
+                    ['repo', 'github.repo_read', ['connection' => $github, 'folder' => 'Code']],
+                    ['pieces', 'code.pieces', ['file' => '{{ node("repo").file }}', 'by' => 'blocks', 'least' => 6, 'not' => 'tests/**, **/*.test.*, **/*.spec.*', 'folder' => 'Code']],
+                    ['fingerprint', 'code.fingerprint', ['file' => '{{ node("pieces").file }}', 'names' => 'ignore', 'data' => 'leave', 'folder' => 'Code']],
+                    ['alike', 'code.similar', ['file' => '{{ node("fingerprint").file }}', 'least' => 85, 'lines' => 6, 'same_file' => 'yes', 'most' => 15, 'folder' => 'Code']],
+                    ['ask', 'ai.chat', ['connection' => $ai, 'system' => 'You review a codebase for repeated code. For each group of alike pieces below, say in two or three lines what one shared function, component or trait could take their place, what to call it, and what differs between the copies that it would take as a parameter. Plain Markdown, a heading per group.', 'prompt' => '{{ node("alike").text }}']],
+                    ['note', 'note.create', ['title' => 'Repeated code in {{ node("repo").repo }}', 'folder' => 'Code', 'markdown' => "{{ node(\"ask\").text }}\n\n## The groups\n\n```\n{{ node(\"alike\").text }}\n```"]],
+                ]),
+            ],
+            'github-pulls-discord' => [
+                'category' => 'code',
+                'title' => 'Tell Discord about GitHub pull requests',
+                'description' => 'A Discord channel is told when a pull request is opened (or a draft is made ready), when one is approved, and when one is merged into main -- linked, with its branches and who did it. Closed without merging, pushes and drafts say nothing. On GitHub, the repository\'s webhook is given the GitHub connection\'s address and secret, with Pull requests and Pull request reviews.',
+                'needs' => ['github' => 'GitHub', 'discord' => 'Discord channel'],
+                'definition' => self::laid([
+                    [0, 0, 'github', 'trigger.github', ['connection' => $github, 'on' => 'any', 'actions' => 'opened, ready_for_review, submitted, closed']],
+                    [1, 0, 'which', 'logic.switch', ['ways' => [
+                        ['name' => 'opened', 'value' => 'trigger.type = "pull_request" and (trigger.action = "opened" or trigger.action = "ready_for_review") and not trigger.pull.draft'],
+                        ['name' => 'approved', 'value' => 'trigger.type = "pull_request_review" and trigger.action = "submitted" and trigger.body.review.state = "approved"'],
+                        ['name' => 'merged', 'value' => 'trigger.type = "pull_request" and trigger.action = "closed" and trigger.pull.merged and trigger.pull.base = "main"'],
+                    ]]],
+                    [2, 0, 'say_opened', 'discord.send', ['connection' => $discord, 'unsure' => 'never', 'content' => "🆕 **New pull request** in {{ trigger.repo }}\n[#{{ trigger.pull.number }} {{ trigger.pull.title }}]({{ trigger.pull.url }})\n`{{ trigger.pull.head }}` → `{{ trigger.pull.base }}` · by {{ trigger.pull.author }}"]],
+                    [2, 1, 'say_approved', 'discord.send', ['connection' => $discord, 'unsure' => 'never', 'content' => "✅ **Approved** by {{ trigger.body.review.user.login }}\n[#{{ trigger.pull.number }} {{ trigger.pull.title }}]({{ trigger.pull.url }}) in {{ trigger.repo }}\n`{{ trigger.pull.head }}` → `{{ trigger.pull.base }}`"]],
+                    [2, 2, 'say_merged', 'discord.send', ['connection' => $discord, 'unsure' => 'never', 'content' => "🎉 **Merged into main** by {{ trigger.body.pull_request.merged_by.login }}\n[#{{ trigger.pull.number }} {{ trigger.pull.title }}]({{ trigger.pull.url }}) in {{ trigger.repo }}\n`{{ trigger.pull.head }}` → `main` · opened by {{ trigger.pull.author }}"]],
+                ], [
+                    ['github', 'out', 'which'],
+                    ['which', 'opened', 'say_opened'],
+                    ['which', 'approved', 'say_approved'],
+                    ['which', 'merged', 'say_merged'],
+                ]),
+            ],
+        ];
+    }
+
+    /**
+     * The templates as the "From a template" dialog lists them: each with
+     * a line to say what it does at a glance, the groups of the steps it
+     * is made of (their icons), and its steps in order, to see before it
+     * is made.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function offered(): array
+    {
+        $kinds = collect(NodeTypes::all())->keyBy('type');
+        $labels = NodeTypes::groups();
+        $offered = [];
+
+        foreach (self::all() as $key => $template) {
+            $steps = collect($template['definition']['nodes'])
+                // Row by row, left to right, as they are laid out
+                ->sort(fn (array $a, array $b) => [$a['position']['y'] ?? 0, $a['position']['x'] ?? 0] <=> [$b['position']['y'] ?? 0, $b['position']['x'] ?? 0])
+                ->map(fn (array $node) => ['label' => $kinds[$node['type']]['label'] ?? $node['type'], 'group' => $kinds[$node['type']]['group'] ?? 'flow', 'type' => $node['type']])
+                ->values();
+
+            $offered[] = [
+                'key' => $key,
+                'title' => $template['title'],
+                'category' => $template['category'],
+                'description' => $template['description'],
+                // Its first sentence
+                'summary' => preg_match('/^.*?[.!?](?=\s|$)/s', $template['description'], $first) === 1 ? $first[0] : $template['description'],
+                'needs' => $template['needs'],
+                // The services it works with, not the flow between them
+                'groups' => $steps->pluck('group')->reject(fn (string $group) => in_array($group, ['flow', 'data', 'logic'], true))->unique()
+                    ->map(fn (string $group) => ['key' => $group, 'label' => $labels[$group] ?? ucfirst($group)])->values()->all(),
+                'steps' => $steps->all(),
+            ];
+        }
+
+        return $offered;
+    }
+
+    /**
+     * What templates are listed under, in this order.
+     *
+     * @return array<string, string>
+     */
+    public static function categories(): array
+    {
+        return [
+            'chat' => 'Chats and customers',
+            'ai' => 'AI answers',
+            'payments' => 'Payments',
+            'files' => 'Files',
+            'reports' => 'Reports',
+            'cloud' => 'Cloud and addresses',
+            'code' => 'Code',
         ];
     }
 
@@ -622,7 +822,7 @@ final class Templates
      *
      * @param  list<array{string, string, array<string, mixed>}>  $steps
      * @param  array<string, string>  $ways
-     * @return array<string, mixed>
+     * @return Steps
      */
     private static function chain(array $steps, array $ways = []): array
     {
