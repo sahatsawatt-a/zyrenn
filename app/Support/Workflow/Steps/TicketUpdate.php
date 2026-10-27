@@ -47,7 +47,11 @@ final class TicketUpdate implements Step
             }
         }
 
-        TicketSteps::saved(fn () => tap($ticket)->save());
+        TicketSteps::saved(function () use ($step, $ticket, $project) {
+            $ticket->code = TicketSteps::code(['found' => (string) $step->template('found_in'), 'fixed' => (string) $step->template('fixed_in')], $ticket, $project);
+
+            return tap($ticket)->save();
+        });
 
         return new StepResult(TicketSteps::out($ticket->refresh()));
     }

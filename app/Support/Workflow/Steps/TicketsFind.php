@@ -3,6 +3,7 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Models\Ticket\Ticket;
+use App\Support\Tickets\CodeRefs;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -24,6 +25,12 @@ final class TicketsFind implements Step
         $unit = mb_strtolower(trim((string) $step->template('unit')));
         $search = mb_strtolower(trim((string) $step->template('search')));
         $limit = max(1, min(200, (int) ($step->setting('limit') ?: 50)));
+        $commit = trim((string) $step->template('commit'));
+        $sha = $commit === '' ? null : CodeRefs::read($commit, null);
+
+        if ($commit !== '' && ($sha === null || $sha['kind'] !== 'commit')) {
+            throw new StepFailed("\"{$commit}\" is not a commit: give its id or its GitHub address.");
+        }
 
         $tickets = $project->tickets()
             ->with(['assignee:id,email', 'project:id,ref_id'])
@@ -34,9 +41,12 @@ final class TicketsFind implements Step
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either
                 ->whereRaw('lower(title) like ?', ["%{$search}%"])
                 ->orWhereRaw('lower(body) like ?', ["%{$search}%"])))
+            // Which commits a ticket names is kept as JSON: those that name any, sorted out here
+            ->when($sha !== null, fn (Builder $query) => $query->whereNotNull('code'))
             ->orderByDesc('number')
-            ->limit($limit)
-            ->get();
+            ->when($sha === null, fn (Builder $query) => $query->limit($limit))
+            ->get()
+            ->when($sha !== null, fn ($all) => $all->filter(fn (Ticket $ticket) => CodeRefs::hasCommit($ticket, $sha['value']))->take($limit)->values());
 
         return new StepResult([
             'tickets' => $tickets->map(fn (Ticket $ticket) => TicketSteps::out($ticket))->values()->all(),

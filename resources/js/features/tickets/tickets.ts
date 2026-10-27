@@ -71,6 +71,18 @@ export type TicketSuite = {
 
 export type TicketPerson = { id: number; name: string };
 
+/** A commit, pull request, branch or tag a ticket was found or fixed in (CodeRefs::of). */
+export type TicketCode = {
+    role: 'found' | 'fixed';
+    kind: 'commit' | 'pull' | 'branch' | 'tag';
+    repo: string | null;
+    value: string;
+    // A commit's first seven, a pull request's #number
+    short: string;
+    // Its page on GitHub, while its repository is known
+    url: string | null;
+};
+
 // A ticket as the page is given it (Ticket::summary)
 export type Ticket = {
     ref_id: string;
@@ -85,6 +97,8 @@ export type Ticket = {
     body: string;
     repro: TicketRepro | null;
     check: TicketCheck | null;
+    // The commits and the rest it was found and fixed in
+    code?: TicketCode[];
     pictures: TicketPicture[];
     created_by: TicketPerson | null;
     assigned_to: TicketPerson | null;
@@ -111,6 +125,9 @@ export type TicketDraft = {
     // The suite and check that makes it happen; null for none
     check: { suite: string; check: string } | null;
     pictures: TicketPicture[];
+    // The commits it was found and fixed in, as written: addresses, owner/repo@sha or ids
+    found_in?: string[];
+    fixed_in?: string[];
 };
 
 export const TYPES: Record<

@@ -26,6 +26,7 @@ final class TicketFile implements Step
             'unit' => mb_substr(trim((string) $step->template('unit')), 0, 64),
             'priority' => in_array($step->setting('priority'), Ticket::PRIORITIES, true) ? $step->setting('priority') : 'normal',
             'assigned_to' => TicketSteps::member($project, (string) $step->template('assignee'))?->id,
+            'code' => TicketSteps::code(['found' => (string) $step->template('found_in')], null, $project),
         ]));
 
         return new StepResult(TicketSteps::out($ticket->refresh()));

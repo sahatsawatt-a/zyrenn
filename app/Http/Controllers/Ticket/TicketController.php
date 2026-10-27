@@ -9,6 +9,7 @@ use App\Models\Ticket\Ticket;
 use App\Models\User;
 use App\Support\Chat\ChatMarkdown;
 use App\Support\Tickets\Activity;
+use App\Support\Tickets\CodeRefs;
 use App\Support\Tickets\Replay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -80,7 +81,7 @@ class TicketController extends Controller
     {
         Gate::authorize('contribute', $project);
 
-        $ticket->update($this->validated($request, $project));
+        $ticket->update($this->validated($request, $project, ticket: $ticket));
 
         return back();
     }
@@ -152,7 +153,7 @@ class TicketController extends Controller
      *
      * @return array<string, mixed>
      */
-    private function validated(Request $request, Project $project, bool $filing = false): array
+    private function validated(Request $request, Project $project, bool $filing = false, ?Ticket $ticket = null): array
     {
         $needed = $filing ? 'required' : 'sometimes';
 
@@ -181,6 +182,11 @@ class TicketController extends Controller
             'pictures' => ['sometimes', 'array', 'max:'.Ticket::MEDIA],
             'pictures.*.src' => ['required', 'string', 'max:2048', 'regex:#^(/drive/files/[A-Za-z0-9]+|https?://\S+)$#'],
             'pictures.*.name' => ['nullable', 'string', 'max:255'],
+            // The commits it was found in and fixed in, as written
+            'found_in' => ['sometimes', 'nullable', 'array', 'max:'.CodeRefs::MOST],
+            'found_in.*' => ['nullable', 'string', 'max:300'],
+            'fixed_in' => ['sometimes', 'nullable', 'array', 'max:'.CodeRefs::MOST],
+            'fixed_in.*' => ['nullable', 'string', 'max:300'],
         ]);
 
         if (array_key_exists('unit', $validated)) {
@@ -193,6 +199,20 @@ class TicketController extends Controller
 
         if (array_key_exists('repro', $validated)) {
             $validated['repro'] = Ticket::repro($validated['repro']);
+        }
+
+        // Only the roles sent: null or [] clears one
+        $code = [];
+
+        foreach (CodeRefs::ROLES as $role) {
+            if (array_key_exists("{$role}_in", $validated)) {
+                $code[$role] = $validated["{$role}_in"] ?? [];
+                unset($validated["{$role}_in"]);
+            }
+        }
+
+        if ($code !== []) {
+            $validated['code'] = CodeRefs::set($code, $ticket?->code, $project);
         }
 
         if (array_key_exists('check', $validated)) {

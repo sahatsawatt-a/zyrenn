@@ -11,6 +11,7 @@ use App\Models\Product\ProductElement;
 use App\Models\Product\Requirement;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Tickets\CodeRefs;
 use App\Support\Tickets\Replay;
 use Database\Factories\Ticket\TicketFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -41,6 +42,7 @@ use Illuminate\Validation\ValidationException;
  * @property array{steps: list<string>, expected: string, happens: string}|null $repro how to make a bug happen again
  * @property int|null $browser_suite_id
  * @property string|null $browser_check the check in that suite which does it
+ * @property list<array{role: 'found'|'fixed', kind: 'commit'|'pull'|'branch'|'tag', repo: string|null, value: string}>|null $code the commits it was found and fixed in (CodeRefs)
  * @property list<array{src: string, name: string, kind?: string}>|null $pictures pictures and videos
  * @property int|null $created_by
  * @property int|null $assigned_to
@@ -57,7 +59,7 @@ use Illuminate\Validation\ValidationException;
  * @property-read ChatRoom|null $askedIn
  * @property-read BrowserSuite|null $suite
  */
-#[Fillable(['type', 'status', 'reason', 'priority', 'title', 'unit', 'body', 'repro', 'browser_suite_id', 'browser_check', 'pictures', 'assigned_to'])]
+#[Fillable(['type', 'status', 'reason', 'priority', 'title', 'unit', 'body', 'repro', 'browser_suite_id', 'browser_check', 'code', 'pictures', 'assigned_to'])]
 class Ticket extends Model
 {
     /** @use HasFactory<TicketFactory> */
@@ -113,6 +115,7 @@ class Ticket extends Model
     {
         return [
             'repro' => 'array',
+            'code' => 'array',
             'pictures' => 'array',
             'closed_at' => 'datetime',
         ];
@@ -320,6 +323,8 @@ class Ticket extends Model
             'repro' => $this->repro,
             // The browser check that makes it happen, and how its last run went
             'check' => Replay::described($this),
+            // The commits, pull requests, branches or tags it was found and fixed in
+            'code' => CodeRefs::of($this),
             // Pictures and videos; ones kept before videos were are pictures
             'pictures' => array_map(fn (array $one) => $one + ['kind' => 'image'], $this->pictures ?? []),
             'created_by' => $this->creator?->only(['id', 'name']),

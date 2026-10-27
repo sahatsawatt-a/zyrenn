@@ -1296,6 +1296,7 @@ final class NodeTypes
                     ['name' => 'unit', 'label' => 'About the part', 'type' => 'template', 'required' => false, 'placeholder' => 'Boards'],
                     ['name' => 'priority', 'label' => 'Priority', 'type' => 'choice', 'required' => true, 'default' => 'normal', 'options' => ['low' => 'Low', 'normal' => 'Normal', 'high' => 'High']],
                     ['name' => 'assignee', 'label' => 'Given to', 'type' => 'template', 'required' => false, 'placeholder' => 'name@example.com', 'help' => 'A project member\'s email; left empty, nobody.'],
+                    ['name' => 'found_in', 'label' => 'Found in', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.run.sha }}', 'help' => 'The commits it was found in, split by spaces or commas: each a commit\'s id (of the project\'s repository), owner/repo@sha, or a GitHub address of a commit, pull request, branch or tag.'],
                 ],
             ],
             [
@@ -1306,7 +1307,7 @@ final class NodeTypes
                 'label' => 'Change a ticket',
                 'group' => 'tickets',
                 'icon' => 'ticket-check',
-                'description' => 'Changes one of the project\'s tickets, by its number: moves it along, or changes its priority, whom it is given to, its title or what it says. What is left empty stays as it was. Gives out the ticket as it is now.',
+                'description' => 'Changes one of the project\'s tickets, by its number: moves it along, or changes its priority, whom it is given to, its title or what it says, or adds the commits it was found or fixed in. What is left empty stays as it was. Gives out the ticket as it is now.',
                 'trigger' => false,
                 'inputs' => [self::IN],
                 'outputs' => [self::OUT],
@@ -1319,6 +1320,8 @@ final class NodeTypes
                     ['name' => 'assignee', 'label' => 'Given to', 'type' => 'template', 'required' => false, 'placeholder' => 'name@example.com', 'help' => 'A project member\'s email, or "nobody"; left empty, as it is.'],
                     ['name' => 'title', 'label' => 'Title', 'type' => 'template', 'required' => false, 'help' => 'Left empty, as it is.'],
                     ['name' => 'body', 'label' => 'What it says', 'type' => 'template', 'required' => false, 'help' => 'Left empty, as it is.'],
+                    ['name' => 'found_in', 'label' => 'Found in', 'type' => 'template', 'required' => false, 'help' => 'Commits it was found in, added to those it has: split by spaces or commas, each a commit\'s id, owner/repo@sha, or a GitHub address.'],
+                    ['name' => 'fixed_in', 'label' => 'Fixed in', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.push.commits.id }}', 'help' => 'Commits it was fixed in, added to those it has, written the same way.'],
                 ],
             ],
             [
@@ -1338,6 +1341,7 @@ final class NodeTypes
                     ['name' => 'type', 'label' => 'Of the type', 'type' => 'choice', 'required' => true, 'default' => 'any', 'options' => ['any' => 'Bugs and features', 'bug' => 'Bugs', 'feature' => 'Features']],
                     ['name' => 'unit', 'label' => 'About the part', 'type' => 'template', 'required' => false],
                     ['name' => 'search', 'label' => 'With the words', 'type' => 'template', 'required' => false],
+                    ['name' => 'commit', 'label' => 'Found or fixed in the commit', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.push.commits.id }}', 'help' => 'Only those that name this commit: its id (seven characters or more) or its GitHub address.'],
                     ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 50],
                 ],
             ],

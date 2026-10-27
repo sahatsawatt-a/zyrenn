@@ -4,6 +4,7 @@ namespace App\Mcp\Tools\Tickets;
 
 use App\Mcp\Tools\TicketTool;
 use App\Models\Ticket\Ticket;
+use App\Support\Tickets\CodeRefs;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Builder;
 use Laravel\Mcp\Request;
@@ -13,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('List a project\'s tickets -- the bugs to fix and features to add it has been asked for -- newest first, each as a line: number, type, status, priority, title, unit. Those still to do unless "status" says otherwise. get-ticket reads one in full.')]
+#[Description('List a project\'s tickets -- the bugs to fix and features to add it has been asked for -- newest first, each as a line: number, type, status, priority, title, unit. Those still to do unless "status" says otherwise; "commit" finds the ones a commit found or fixed. get-ticket reads one in full.')]
 class ListTickets extends TicketTool
 {
     private const LEFT = 'left';
@@ -28,6 +29,7 @@ class ListTickets extends TicketTool
             'type' => $schema->string()->enum(Ticket::TYPES)->description('Only bugs, or only features.'),
             'unit' => $schema->string()->max(64)->description('Only those about this part of the product.'),
             'search' => $schema->string()->max(255)->description('Only those with this text in the title or the body.'),
+            'commit' => $schema->string()->max(300)->description('Only those found or fixed in this commit: its id (seven characters or more) or its GitHub address.'),
         ];
     }
 
@@ -40,6 +42,7 @@ class ListTickets extends TicketTool
             'type' => ['sometimes', 'in:'.implode(',', Ticket::TYPES)],
             'unit' => ['sometimes', 'string', 'max:64'],
             'search' => ['sometimes', 'string', 'max:255'],
+            'commit' => ['sometimes', 'string', 'max:300'],
         ]);
 
         $status = $validated['status'] ?? self::LEFT;
@@ -56,6 +59,11 @@ class ListTickets extends TicketTool
                 ->orWhereRaw('lower(body) like ?', ["%{$search}%"])))
             ->orderByDesc('number')
             ->get();
+
+        if (isset($validated['commit'])) {
+            $sha = CodeRefs::read($validated['commit'], null);
+            $tickets = $tickets->filter(fn (Ticket $ticket) => $sha !== null && $sha['kind'] === 'commit' && CodeRefs::hasCommit($ticket, $sha['value']))->values();
+        }
 
         return Response::structured([
             'project' => $project->only(['ref_id', 'name']),

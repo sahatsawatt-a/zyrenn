@@ -2,7 +2,8 @@
 // its title changed by clicking it, put on hold with what it waits on asked
 // right there, its facts changed in one click each and kept without a Save,
 // its description and steps edited and done, turned into a feature, what has
-// happened to it listed -- and on a phone, the facts as chips that open a
+// happened to it listed, the commits it was found and fixed in linked --
+// and on a phone, the facts as chips that open a
 // sheet, with Discuss along the foot.
 import {
     deleteProject,
@@ -159,6 +160,47 @@ await runBoard(
         await test('ticket-turn').click();
         await soon('(a bug again)', async () => kept('type') === '"bug"');
 
+        // ------------------------------------------------- The code, found and fixed
+        await test('ticket-code-edit').click();
+        await test('ticket-found-in').fill('zyrenn/app@aaaaaaa1');
+        await test('ticket-fixed-in').fill(
+            'https://github.com/zyrenn/app/commit/bbbbbbb2bbbbbbb2\nzyrenn/app#7',
+        );
+        await test('ticket-code-done').click();
+        await soon(
+            'the commits it was found and fixed in are kept, pasted as one has them',
+            async () =>
+                /"found".*aaaaaaa1.*"fixed".*bbbbbbb2.*"pull"/.test(
+                    kept('code'),
+                ),
+        );
+        const refs = test('ticket-code-ref');
+        await refs.first().waitFor();
+        check(
+            'each shows short, and goes to it on GitHub',
+            (await test('ticket-found').innerText()).includes('aaaaaaa') &&
+                (await test('ticket-fixed').innerText()).includes('#7') &&
+                (await refs.nth(1).getAttribute('href')) ===
+                    'https://github.com/zyrenn/app/commit/bbbbbbb2bbbbbbb2' &&
+                (await refs.nth(1).getAttribute('target')) === '_blank',
+        );
+        await test('ticket-side').screenshot({
+            path: `${SHOTS}/ticket-view-code.png`,
+        });
+        await test('ticket-code-edit').click();
+        await test('ticket-fixed-in').fill('soon');
+        await test('ticket-code-done').click();
+        await soon(
+            'what is no commit is turned away, saying what is wanted, and nothing changes',
+            async () =>
+                (await test('ticket-code').innerText()).includes(
+                    'is not a commit',
+                ) && /bbbbbbb2/.test(kept('code')),
+        );
+        await test('ticket-code')
+            .getByRole('button', { name: 'Cancel' })
+            .click();
+
         // ------------------------------------------------------------- Dark
         await page.emulateMedia({ colorScheme: 'dark' });
         await reopen(page);
@@ -175,6 +217,11 @@ await runBoard(
             'on a phone it fills the screen, one column, nothing to the side',
             box.width <= 390 && (await test('ticket-side').count()) === 0,
             JSON.stringify(box),
+        );
+        check(
+            'its code shows in the page itself, there being no side',
+            (await test('ticket-code').count()) === 1 &&
+                (await test('ticket-found').innerText()).includes('aaaaaaa'),
         );
         check(
             'with Discuss along the foot',

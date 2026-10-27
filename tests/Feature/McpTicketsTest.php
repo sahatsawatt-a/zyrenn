@@ -267,4 +267,36 @@ class McpTicketsTest extends TestCase
             ->tool(UpdateTicket::class, ['project' => 'Lakeshore', 'number' => 1, 'check' => ['suite' => 'shop', 'check' => 'Paying']])
             ->assertHasErrors(['The suite "Shop" has no check "Paying".']);
     }
+
+    public function test_a_tickets_commits_are_set_read_back_and_found_by()
+    {
+        $ticket = Ticket::factory()->for($this->project)->create(['number' => 4, 'title' => 'Login loops']);
+        Ticket::factory()->for($this->project)->create(['number' => 5, 'title' => 'Other']);
+
+        UserServer::actingAs($this->owner)
+            ->tool(UpdateTicket::class, ['project' => 'lakeshore', 'number' => 4, 'found_in' => ['zyrenn/app@aaaaaaa1'], 'fixed_in' => ['https://github.com/zyrenn/app/commit/bbbbbbb2']])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('found_in', ['https://github.com/zyrenn/app/commit/aaaaaaa1'])
+                ->where('fixed_in', ['https://github.com/zyrenn/app/commit/bbbbbbb2'])
+                ->etc());
+
+        // Fixed in one more: the found one stays
+        UserServer::actingAs($this->owner)
+            ->tool(UpdateTicket::class, ['project' => 'lakeshore', 'number' => 4, 'fixed_in' => ['zyrenn/app@bbbbbbb2', 'zyrenn/app@ccccccc3']])
+            ->assertOk();
+        $this->assertSame(['found', 'fixed', 'fixed'], array_column($ticket->fresh()->code, 'role'));
+
+        // The tickets a commit found or fixed, by its id or its address
+        foreach (['ccccccc3', 'https://github.com/zyrenn/app/commit/aaaaaaa1'] as $commit) {
+            UserServer::actingAs($this->owner)
+                ->tool(ListTickets::class, ['project' => 'lakeshore', 'status' => 'all', 'commit' => $commit])
+                ->assertOk()
+                ->assertStructuredContent(fn (AssertableJson $json) => $json->where('tickets', fn ($tickets) => collect($tickets)->pluck('number')->all() === [4])->etc());
+        }
+
+        UserServer::actingAs($this->owner)
+            ->tool(UpdateTicket::class, ['project' => 'lakeshore', 'number' => 4, 'fixed_in' => ['soon']])
+            ->assertHasErrors(['"soon" is not a commit']);
+    }
 }

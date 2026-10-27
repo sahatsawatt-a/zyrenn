@@ -70,6 +70,7 @@ import UpdateCard from '@/features/chat/components/UpdateCard.vue';
 import { show as showChat } from '@/routes/chats';
 import { activity as activityRoute, update } from '@/routes/projects/tickets';
 import TicketCheckCard from './TicketCheckCard.vue';
+import TicketCodeField from './TicketCodeField.vue';
 import TicketPick from './TicketPick.vue';
 import TicketRepro from './TicketRepro.vue';
 
@@ -1019,6 +1020,19 @@ const hasCheck = computed(
                         />
                     </section>
 
+                    <!-- On a phone, with no side for it: the code it was found and fixed in -->
+                    <dl v-if="phone" class="text-sm">
+                        <TicketCodeField
+                            :ticket="ticket"
+                            :can-change="canChange"
+                            :saving="saving"
+                            :errors="errors"
+                            @save="
+                                (changes, done) => save(changes, 'Saved', done)
+                            "
+                        />
+                    </dl>
+
                     <section data-test="ticket-activity">
                         <h3 class="ticket-h">Activity</h3>
                         <ul class="space-y-2.5">
@@ -1114,6 +1128,15 @@ const hasCheck = computed(
                                 />
                             </dd>
                         </div>
+                        <TicketCodeField
+                            :ticket="ticket"
+                            :can-change="canChange"
+                            :saving="saving"
+                            :errors="errors"
+                            @save="
+                                (changes, done) => save(changes, 'Saved', done)
+                            "
+                        />
                         <div class="ticket-field">
                             <dt>Filed</dt>
                             <dd class="text-muted-foreground">

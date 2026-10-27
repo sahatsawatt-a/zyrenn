@@ -5,6 +5,7 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\Tickets\CodeRefs;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -96,6 +97,29 @@ final class TicketSteps
         }
     }
 
+    /**
+     * Commits as a step's setting has them -- split by spaces, commas or
+     * lines -- added to those the ticket has; nothing said, as they were.
+     *
+     * @param  array<'found'|'fixed', string>  $written
+     * @return list<array{role: 'found'|'fixed', kind: 'commit'|'pull'|'branch'|'tag', repo: string|null, value: string}>|null
+     */
+    public static function code(array $written, ?Ticket $ticket, Project $project): ?array
+    {
+        $had = CodeRefs::written($ticket ?? new Ticket);
+        $said = [];
+
+        foreach ($written as $role => $text) {
+            $more = preg_split('/[\s,]+/', trim($text), -1, PREG_SPLIT_NO_EMPTY) ?: [];
+
+            if ($more !== []) {
+                $said[$role] = [...$had[$role], ...$more];
+            }
+        }
+
+        return $said === [] ? $ticket?->code : CodeRefs::set($said, $ticket?->code, $project);
+    }
+
     /** @return array<string, mixed> */
     public static function out(Ticket $ticket): array
     {
@@ -109,6 +133,9 @@ final class TicketSteps
             'title' => $ticket->title,
             'unit' => $ticket->unit,
             'assignee' => $ticket->assignee?->email,
+            // The code it was found and fixed in, as GitHub addresses where known
+            'found_in' => CodeRefs::written($ticket)['found'],
+            'fixed_in' => CodeRefs::written($ticket)['fixed'],
             'url' => route('projects.tickets.index', ['project' => $ticket->project, 'ticket' => $ticket->number]),
             // When it came, last changed, and was done or turned down
             'created_at' => $ticket->created_at?->toIso8601String(),

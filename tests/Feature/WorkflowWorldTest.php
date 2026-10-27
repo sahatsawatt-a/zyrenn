@@ -825,6 +825,30 @@ class WorkflowWorldTest extends TestCase
         $this->assertStringContainsString('only with its own project', $wrong->error);
     }
 
+    public function test_a_workflow_says_which_commit_found_a_ticket_and_adds_what_fixed_it()
+    {
+        $owner = User::factory()->create();
+        $project = Project::start($owner, 'Shop');
+        Connection::factory()->github()->for($project)->create(['user_id' => null, 'settings' => ['repo' => 'zyrenn/shop']]);
+
+        $run = $this->runChain($owner, [
+            $this->node('file', 'ticket.file', ['type' => 'bug', 'title' => 'Tests fail on main', 'priority' => 'normal', 'found_in' => '{{ trigger.sha }}']),
+            $this->node('fix', 'ticket.update', ['number' => '{{ node("file").number }}', 'status' => 'keep', 'priority' => 'keep', 'fixed_in' => 'bbbbbbb2, zyrenn/shop@ccccccc3']),
+            $this->node('again', 'ticket.update', ['number' => '{{ node("file").number }}', 'status' => 'done', 'priority' => 'keep', 'fixed_in' => 'ddddddd4']),
+            $this->node('find', 'tickets.find', ['status' => 'all', 'type' => 'any', 'commit' => 'https://github.com/zyrenn/shop/commit/ccccccc3', 'limit' => 10]),
+        ], ['sha' => 'aaaaaaa1'], $project);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status, (string) $run->error);
+        $this->assertSame(['https://github.com/zyrenn/shop/commit/aaaaaaa1'], $this->step($run, 'file')->output['found_in']);
+        // Each change adds to what it was fixed in
+        $this->assertSame(['bbbbbbb2', 'ccccccc3', 'ddddddd4'], array_map(fn (string $url) => basename($url), $this->step($run, 'again')->output['fixed_in']));
+        $this->assertSame(['https://github.com/zyrenn/shop/commit/aaaaaaa1'], $this->step($run, 'again')->output['found_in']);
+        $this->assertSame(1, $this->step($run, 'find')->output['count']);
+
+        $wrong = $this->runChain($owner, [$this->node('find', 'tickets.find', ['status' => 'all', 'type' => 'any', 'commit' => 'main', 'limit' => 10])], [], $project);
+        $this->assertSame('Find tickets: "main" is not a commit: give its id or its GitHub address.', $wrong->error);
+    }
+
     public function test_a_ticket_put_on_hold_or_dropped_says_why()
     {
         $owner = User::factory()->create();

@@ -6,6 +6,7 @@ use App\Models\Chat\ChatMessage;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\Tickets\CodeRefs;
 use App\Support\Tickets\Replay;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\JsonSchema\Types\Type;
@@ -80,6 +81,9 @@ abstract class TicketTool extends UserTool
                 'suite' => $schema->string()->max(200)->description('The suite, by ref_id or title (list-browser-suites, with the same "project").')->required(),
                 'check' => $schema->string()->max(200)->description('The check in it, by id or title.')->required(),
             ])->description('For a bug: the project\'s browser check that does those steps and passes once it is fixed -- run it with run-browser-suite "checks". null takes it off.'),
+            // The code it is about
+            'found_in' => $schema->array()->max(CodeRefs::MOST)->items($schema->string()->max(300))->description('The commits (or pull requests, branches, tags) the problem was found in: each a GitHub address, "owner/repo@sha", "owner/repo#12" for a pull request, or a commit\'s id alone (of the project\'s repository, its GitHub connection\'s). Replaces the ones it had; [] clears them.'),
+            'fixed_in' => $schema->array()->max(CodeRefs::MOST)->items($schema->string()->max(300))->description('The commits (or pull requests, branches, tags) it was fixed in, written the same way. Replaces the ones it had; [] clears them.'),
         ];
     }
 
@@ -110,6 +114,10 @@ abstract class TicketTool extends UserTool
             'check' => ['sometimes', 'nullable', 'array'],
             'check.suite' => ['required_with:check', 'string', 'max:200'],
             'check.check' => ['required_with:check', 'string', 'max:200'],
+            'found_in' => ['sometimes', 'nullable', 'array', 'max:'.CodeRefs::MOST],
+            'found_in.*' => ['nullable', 'string', 'max:300'],
+            'fixed_in' => ['sometimes', 'nullable', 'array', 'max:'.CodeRefs::MOST],
+            'fixed_in.*' => ['nullable', 'string', 'max:300'],
         ], [
             'pictures.*.regex' => 'A picture or video is a file in the Drive, as "/drive/files/<ref_id>", or an http(s) link.',
         ]);
@@ -140,6 +148,19 @@ abstract class TicketTool extends UserTool
 
         if (array_key_exists('check', $validated)) {
             $details += Replay::find($project, $validated['check']['suite'] ?? null, $validated['check']['check'] ?? null);
+        }
+
+        // Each role said alone keeps the other as it was
+        $code = [];
+
+        foreach (CodeRefs::ROLES as $role) {
+            if (array_key_exists("{$role}_in", $validated)) {
+                $code[$role] = $validated["{$role}_in"] ?? [];
+            }
+        }
+
+        if ($code !== []) {
+            $details['code'] = CodeRefs::set($code, $ticket?->code, $project);
         }
 
         return $details;
@@ -215,6 +236,8 @@ abstract class TicketTool extends UserTool
             'pictures' => count(array_filter($ticket->pictures ?? [], fn (array $one) => ($one['kind'] ?? 'image') !== 'video')),
             'videos' => count(array_filter($ticket->pictures ?? [], fn (array $one) => ($one['kind'] ?? 'image') === 'video')),
             'replayable' => $ticket->browser_check !== null,
+            // The code it was found and fixed in, as it can be written back
+            ...self::codeOf($ticket),
             'updated_at' => $ticket->updated_at?->toIso8601String(),
         ];
 
@@ -238,6 +261,19 @@ abstract class TicketTool extends UserTool
             'closed_at' => $ticket->closed_at?->toIso8601String(),
             'url' => route('projects.tickets.index', [$ticket->project, 'ticket' => $ticket->number]),
         ];
+    }
+
+    /**
+     * The commits and the rest it was found and fixed in, each as its
+     * GitHub address where the repository is known, else as it was given.
+     *
+     * @return array{found_in: list<string>, fixed_in: list<string>}
+     */
+    private static function codeOf(Ticket $ticket): array
+    {
+        $written = CodeRefs::written($ticket);
+
+        return ['found_in' => $written['found'], 'fixed_in' => $written['fixed']];
     }
 
     /** How many of a discussion's latest messages a tool shows. */
