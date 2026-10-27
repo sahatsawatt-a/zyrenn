@@ -9,6 +9,7 @@ use App\Models\Drive\DriveFile;
 use App\Support\Browser\BrowserCheck;
 use App\Support\Browser\Limits;
 use App\Support\Browser\SuiteVersions;
+use App\Support\Device\DeviceCheck;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -31,7 +33,7 @@ use Illuminate\Validation\Rule;
  * @property int|null $project_id
  * @property int|null $created_by
  * @property string $title
- * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}> $checks
+ * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, device?: string, log_tag?: string, steps: list<array<string, string>>}> $checks
  * @property int $version
  * @property array{every?: string, at?: string, zone?: string, tickets?: bool, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}}|null $settings
  * @property list<array{name: string, value: string}>|null $secret_values
@@ -83,6 +85,10 @@ class BrowserSuite extends Model
             'checks.*.fresh' => ['nullable', 'boolean'],
             // A recording in the Drive the page hears as its microphone, by ref_id
             'checks.*.microphone' => ['nullable', 'string', 'max:16'],
+            // Done on an Android device rather than in the browser: by its serial or model, or "any"
+            'checks.*.device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
+            // The tag the app logs its own lines under, kept with each run
+            'checks.*.log_tag' => ['nullable', 'string', 'regex:'.DeviceCheck::LOG_TAG],
             ...BrowserCheck::stepRules('checks.*.steps', complete: false),
             'settings' => ['sometimes', 'array'],
             'settings.every' => ['required_with:settings', Rule::in(self::EVERY)],
@@ -133,7 +139,8 @@ class BrowserSuite extends Model
     {
         $signIns = $this->signIns();
 
-        if ($signIns === [] || ($check['fresh'] ?? false) === true || in_array($check['id'] ?? null, array_column($signIns, 'check'), true)) {
+        // A device check signs in on the device, as its steps say: never with the browser's
+        if ($signIns === [] || ($check['fresh'] ?? false) === true || isset($check['device']) || in_array($check['id'] ?? null, array_column($signIns, 'check'), true)) {
             return null;
         }
 
@@ -167,6 +174,8 @@ class BrowserSuite extends Model
                 ...(is_string($check['as'] ?? null) && $check['as'] !== '' ? ['as' => $check['as']] : []),
                 ...(($check['fresh'] ?? false) === true ? ['fresh' => true] : []),
                 ...(is_string($check['microphone'] ?? null) && $check['microphone'] !== '' ? ['microphone' => $check['microphone']] : []),
+                ...(is_string($check['device'] ?? null) && $check['device'] !== '' ? ['device' => $check['device']] : []),
+                ...(is_string($check['log_tag'] ?? null) && $check['log_tag'] !== '' ? ['log_tag' => $check['log_tag']] : []),
             ], $given['checks']));
         }
 
@@ -305,18 +314,25 @@ class BrowserSuite extends Model
      */
     public function valuesFor(array $steps): array
     {
-        $refs = collect($steps)
-            ->filter(fn (array $step) => ($step['do'] ?? null) === 'upload' && is_string($step['file'] ?? null))
+        $refs = fn (string $kind) => collect($steps)
+            ->filter(fn (array $step) => ($step['do'] ?? null) === $kind && is_string($step['file'] ?? null))
             ->pluck('file')
             ->unique();
 
-        if ($refs->isEmpty()) {
-            return $this->values();
+        // An app a device installs: fetched by the device's service from a link that soon ends
+        $apps = $refs('install')->isEmpty() ? [] : $this->owner()->driveFiles()->whereIn('ref_id', $refs('install'))->get()
+            ->mapWithKeys(fn (DriveFile $file) => ["apk:{$file->ref_id}" => (string) json_encode([
+                'name' => $file->name,
+                'url' => URL::temporarySignedRoute('drive.files.signed', now()->addHour(), ['file' => $file->ref_id], absolute: false),
+            ])])->all();
+
+        if ($refs('upload')->isEmpty()) {
+            return $this->values() + $apps;
         }
 
-        $files = $this->owner()->driveFiles()->whereIn('ref_id', $refs)->where('size', '<=', BrowserCheck::MOST_FILE)->get();
+        $files = $this->owner()->driveFiles()->whereIn('ref_id', $refs('upload'))->where('size', '<=', BrowserCheck::MOST_FILE)->get();
 
-        return $this->values() + $files->mapWithKeys(fn (DriveFile $file) => ["file:{$file->ref_id}" => (string) json_encode([
+        return $this->values() + $apps + $files->mapWithKeys(fn (DriveFile $file) => ["file:{$file->ref_id}" => (string) json_encode([
             'name' => $file->ext && ! str_ends_with(strtolower($file->name), '.'.strtolower($file->ext)) ? "{$file->name}.{$file->ext}" : $file->name,
             'type' => $file->mime,
             'data' => base64_encode((string) Storage::disk(DriveFile::DISK)->get($file->path)),

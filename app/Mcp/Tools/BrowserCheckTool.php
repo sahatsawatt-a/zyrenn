@@ -41,13 +41,13 @@ abstract class BrowserCheckTool extends ScopedTool
         return $schema->object([
             'do' => $schema->string()->enum(BrowserCheck::KINDS)->required(),
             'url' => $schema->string()->max(4000)->description('For "open": the page, https://...'),
-            'target' => $schema->string()->max(200)->description('For "click", "hover", "type", "choose", "upload", "see" and "gone": what it says on the page (look-at-page lists the names). For "scroll": what to scroll to, or none for a screen further down. For "down" and "drag": what to press on (a canvas, a card); for "move": the thing its points are in, if any.'),
-            'text' => $schema->string()->max(2000)->description('For "type": what to type; {{name}} for a hidden value. For "choose": the option to choose. For "address": part of the address the page must be at. For "upload": the file\'s name.'),
+            'target' => $schema->string()->max(200)->description('For "click", "hover", "type", "choose", "upload", "see" and "gone": what it says on the page (look-at-page lists the names). For "scroll": what to scroll to, or none for a screen further down. For "down" and "drag": what to press on (a canvas, a card); for "move": the thing its points are in, if any. On a device, for "set": airplane, wifi, rotation, width or touches.'),
+            'text' => $schema->string()->max(2000)->description('For "type": what to type; {{name}} for a hidden value. For "choose": the option to choose. For "address": part of the address the page must be at. For "upload": the file\'s name. On a device: for "launch" and "clear", the app by its package ("com.example.app", or package/activity); for "set", what to set it to (on/off; portrait, landscape or auto; phone or reset); for "install", the file\'s name.'),
             'key' => $schema->string()->max(30)->description('For "press": Enter, Tab, Escape, Backspace, ArrowDown, ArrowUp or Space.'),
             'selector' => $schema->string()->max(1000)->description('For a thing with no words of its own (a picture), its "selector" as look-at-page gives it.'),
             'nth' => $schema->integer()->min(1)->max(50)->description('Which of several sharing the name: 3 for the 3rd "Add to cart".'),
             'frame' => $schema->string()->max(1000)->description('For a thing inside a frame of the page (a card form), its "frame" as look-at-page gives it.'),
-            'file' => $schema->string()->max(40)->description('For "upload": the ref_id of the Drive file to add (list-drive finds it).'),
+            'file' => $schema->string()->max(40)->description('For "upload": the ref_id of the Drive file to add (list-drive finds it). For "install" on a device: the ref_id of the .apk in the Drive.'),
             'note' => $schema->string()->max(600)->description('For any step: what to tell someone watching it, a few sentences at most -- how to do this in the app, why it matters. A demo video captions only steps with a note, in these words.'),
             'wait' => $schema->number()->min(0)->max(30)->description('For any step: how many seconds a demo video stays on it after it is done (0 to 30, e.g. 4.5) -- in place of its note\'s own time (3 to 8 s by its length) or, with no note, its pause. 0 goes straight on. Left out, the defaults.'),
             // Holding the pointer: "down" ... "move" ... "up", or "drag" in one
@@ -70,7 +70,7 @@ abstract class BrowserCheckTool extends ScopedTool
     /**
      * One of a suite's checks, by its name.
      *
-     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}
+     * @return array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, device?: string, log_tag?: string, steps: list<array<string, string>>}
      */
     protected function checkCalled(BrowserSuite $suite, string $title): array
     {
@@ -86,7 +86,7 @@ abstract class BrowserCheckTool extends ScopedTool
     /**
      * A check as the tools give it back: each step in words beside what it is.
      *
-     * @param  array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, steps: list<array<string, string>>}  $check
+     * @param  array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, device?: string, log_tag?: string, steps: list<array<string, string>>}  $check
      * @return array<string, mixed>
      */
     protected function checkDescribed(array $check): array
@@ -99,6 +99,9 @@ abstract class BrowserCheckTool extends ScopedTool
             ...(($check['fresh'] ?? false) ? ['fresh' => true] : []),
             // A recording in the Drive its page hears as its microphone
             ...(isset($check['microphone']) ? ['microphone' => $check['microphone']] : []),
+            // Done on an Android device, and the app's log tag kept with each run
+            ...(isset($check['device']) ? ['device' => $check['device']] : []),
+            ...(isset($check['log_tag']) ? ['log_tag' => $check['log_tag']] : []),
             'steps' => array_map(fn (array $step, int $at) => ['step' => $at + 1, ...$step, 'says' => BrowserCheck::say($step)], $check['steps'], array_keys($check['steps'])),
         ];
     }
@@ -172,6 +175,7 @@ abstract class BrowserCheckTool extends ScopedTool
             'title' => $suite->title,
             'checks' => array_map(fn (array $check) => [
                 'title' => $check['title'],
+                ...(isset($check['device']) ? ['device' => $check['device']] : []),
                 // Whom it starts signed in as (null: signed out)
                 ...($suite->signIns() !== [] ? ['starts_as' => $suite->identityFor($check)] : []),
                 'steps' => array_map(fn (array $step) => $step + ['says' => BrowserCheck::say($step)], $check['steps']),
@@ -228,6 +232,9 @@ abstract class BrowserCheckTool extends ScopedTool
                 'passed' => $check['ok'],
                 ...(isset($check['sign_in']) ? ['sign_in' => $check['sign_in']] : []),
                 'says' => SuiteRun::verdict($check),
+                // Done on a device: which, and what it logged -- its crashes, the app's own lines
+                ...(isset($check['device']) ? ['device' => $check['device']['model'] ?? $check['device']['serial'] ?? null] : []),
+                ...(isset($check['device_log']) ? ['device_log' => array_filter($check['device_log'])] : []),
                 'film' => $check['video']['url'] ?? null,
                 // Cut short by a stop: what was filmed before it
                 ...(($check['video']['partial'] ?? false) ? ['film_partial' => true] : []),

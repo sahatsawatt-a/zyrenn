@@ -15,8 +15,10 @@ import {
     Move,
     MousePointer2,
     MousePointerClick,
+    MoveDown,
     Smartphone,
     Tablet,
+    TabletSmartphone,
     Undo2,
 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
@@ -45,7 +47,7 @@ import DriveFileDialog from '@/features/chat/components/DriveFileDialog.vue';
 import type { DriveFile } from '@/lib/drive';
 import { KIND_ICONS, KIND_TONE } from './icons';
 import PageThings from './PageThings.vue';
-import { KEYS, say } from './steps';
+import { DEVICE_KEYS, KEYS, say } from './steps';
 import type { LivePage, LiveStep, Look, Size, Step, Thing } from './steps';
 import Tip from '@/components/common/Tip.vue';
 
@@ -56,7 +58,8 @@ import Tip from '@/components/common/Tip.vue';
 // What a click on the page does is chosen above it: click it, point at it
 // (a menu that opens on its own), or expect to see it. A click on a field
 // asks what to type, on a list what to choose, on a file field which file
-// from the Drive. A step is kept only once it has worked.
+// from the Drive. A step is kept only once it has worked. A device check is
+// built the same way on its Android device's screen, held while it is.
 
 const open = defineModel<boolean>('open', { required: true });
 
@@ -65,14 +68,22 @@ const props = defineProps<{
     // The check's steps so far, built on; none for a new check
     steps: Step[];
     size: Size;
-    // The browser's side: a page opened at these steps, a step done on it, closed
-    openPage: (steps: Step[], size: Size) => Promise<LivePage>;
+    // Done on an Android device (its serial or model, "any": the one plugged in),
+    // rather than in the browser; and whether a new check may be
+    device?: string | null;
+    devices?: boolean;
+    // The browser's side: a page opened at these steps (or a device held), a step done on it, closed
+    openPage: (
+        steps: Step[],
+        size: Size,
+        device: string | null,
+    ) => Promise<LivePage>;
     stepPage: (id: string, step: Step) => Promise<LiveStep>;
     closePage: (id: string) => Promise<unknown>;
 }>();
 
 const emit = defineEmits<{
-    done: [steps: Step[], title: string, size: Size];
+    done: [steps: Step[], title: string, size: Size, device: string | null];
 }>();
 
 const built = ref<Step[]>([]);
@@ -96,8 +107,16 @@ watch(mode, () => (dragging.value = null));
 
 type Where = { selector?: string; nth?: number; frame?: string };
 
-const started = computed(
-    () => built.value.length > 0 && built.value[0].do === 'open',
+// On a device rather than a page; and the app it starts in, for a new one
+const onDevice = ref<string | null>(null);
+const startIn = ref<'page' | 'device'>('page');
+const app = ref('');
+const deviceStarted = ref(false);
+
+const started = computed(() =>
+    onDevice.value !== null
+        ? deviceStarted.value
+        : built.value.length > 0 && built.value[0].do === 'open',
 );
 
 watch(open, (now) => {
@@ -110,6 +129,10 @@ watch(open, (now) => {
     built.value = props.steps.map((step) => ({ ...step }));
     name.value = props.title;
     size.value = props.size;
+    onDevice.value = props.device ?? null;
+    startIn.value = props.device ? 'device' : 'page';
+    deviceStarted.value = !!props.device && built.value.length > 0;
+    app.value = '';
     page.value = null;
     problem.value = null;
     typing.value = null;
@@ -133,14 +156,17 @@ async function shut() {
 /** A page opened anew at these steps: a new check, one built on, after an undo, or on another screen. */
 async function openOn(steps: Step[]) {
     await shut();
-    doing.value =
-        steps.length > 1
-            ? `Opening the page and doing the ${steps.length} steps so far…`
-            : 'Opening the page…';
+    doing.value = onDevice.value
+        ? steps.length > 0
+            ? `Doing the ${steps.length} steps so far on the device…`
+            : 'Reading the device’s screen…'
+        : steps.length > 1
+          ? `Opening the page and doing the ${steps.length} steps so far…`
+          : 'Opening the page…';
     problem.value = null;
 
     try {
-        const answer = await props.openPage(steps, size.value);
+        const answer = await props.openPage(steps, size.value, onDevice.value);
         pageId.value = answer.id;
         page.value = answer;
     } catch (error) {
@@ -151,7 +177,17 @@ async function openOn(steps: Step[]) {
 }
 
 function begin() {
-    built.value = [{ do: 'open', url: address.value.trim() }];
+    if (startIn.value === 'device') {
+        onDevice.value = 'any';
+        deviceStarted.value = true;
+        built.value = app.value.trim()
+            ? [{ do: 'launch', text: app.value.trim() }]
+            : [];
+    } else {
+        onDevice.value = null;
+        built.value = [{ do: 'open', url: address.value.trim() }];
+    }
+
     void openOn(built.value);
 }
 
@@ -426,7 +462,13 @@ async function undo() {
 }
 
 function finish() {
-    emit('done', built.value, name.value.trim() || 'New check', size.value);
+    emit(
+        'done',
+        built.value,
+        name.value.trim() || 'New check',
+        size.value,
+        onDevice.value,
+    );
     open.value = false;
 }
 
@@ -450,6 +492,23 @@ const shownAddress = computed(() => {
         return { secure: false, host: url, path: '' };
     }
 });
+
+// On a device: a tap, or expecting to see
+const shownModes = computed(() =>
+    onDevice.value
+        ? MODES.filter(
+              (one) => one.value === 'click' || one.value === 'see',
+          ).map((one) =>
+              one.value === 'click'
+                  ? {
+                        ...one,
+                        label: 'Tap',
+                        title: 'A tap on the screen taps it on the device',
+                    }
+                  : one,
+          )
+        : MODES,
+);
 
 const MODES = [
     {
@@ -545,9 +604,16 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                 class="-mt-2 text-xs"
                 :class="{ 'sr-only': started }"
             >
-                Click what a customer would click. Each click is done in the
-                browser and becomes a step, and the page goes on as it would for
-                them.
+                <template v-if="onDevice || startIn === 'device'"
+                    >Tap what a customer would tap. Each tap is done on the
+                    device and becomes a step, and the app goes on as it would
+                    for them.</template
+                >
+                <template v-else
+                    >Click what a customer would click. Each click is done in
+                    the browser and becomes a step, and the page goes on as it
+                    would for them.</template
+                >
             </DialogDescription>
 
             <!-- Where it starts -->
@@ -565,7 +631,40 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                         data-test="build-name"
                     />
                 </label>
-                <label class="block space-y-1.5 text-sm">
+                <div v-if="devices" class="space-y-1.5 text-sm">
+                    <span class="block font-medium">Where it is done</span>
+                    <SegmentTabs
+                        v-model="startIn"
+                        :options="[
+                            {
+                                value: 'page',
+                                label: 'In a browser',
+                                icon: Globe,
+                                test: 'build-in-browser',
+                            },
+                            {
+                                value: 'device',
+                                label: 'On an Android device',
+                                icon: TabletSmartphone,
+                                test: 'build-on-device',
+                            },
+                        ]"
+                        label="Where it is done"
+                    />
+                </div>
+                <label
+                    v-if="startIn === 'device'"
+                    class="block space-y-1.5 text-sm"
+                >
+                    <span class="font-medium">The app it starts in</span>
+                    <Input
+                        v-model="app"
+                        placeholder="Its package, e.g. com.example.app -- or empty to start where the device is"
+                        class="font-mono text-xs"
+                        data-test="build-app"
+                    />
+                </label>
+                <label v-else class="block space-y-1.5 text-sm">
                     <span class="font-medium">The page it starts on</span>
                     <div class="relative">
                         <Globe
@@ -579,7 +678,7 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                         />
                     </div>
                 </label>
-                <div class="space-y-1.5 text-sm">
+                <div v-if="startIn === 'page'" class="space-y-1.5 text-sm">
                     <span class="block font-medium"
                         >The screen it is done on</span
                     >
@@ -593,11 +692,14 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                     type="submit"
                     class="w-full"
                     :disabled="
+                        startIn === 'page' &&
                         !/^(https?:\/\/[^/\s]+|data:text\/html)/i.test(address)
                     "
                     data-test="build-open"
                 >
-                    Open it
+                    {{
+                        startIn === 'device' ? 'Start on the device' : 'Open it'
+                    }}
                 </Button>
             </form>
 
@@ -606,7 +708,7 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                 <div class="flex flex-wrap items-center gap-2">
                     <SegmentTabs
                         v-model="mode"
-                        :options="MODES"
+                        :options="shownModes"
                         label="A click on the page"
                     />
                     <div class="bg-border hidden h-6 w-px sm:block" />
@@ -640,7 +742,9 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="start">
                                         <DropdownMenuItem
-                                            v-for="key in KEYS"
+                                            v-for="key in onDevice
+                                                ? DEVICE_KEYS
+                                                : KEYS"
                                             :key="key"
                                             @select="
                                                 attempt({ do: 'press', key })
@@ -653,7 +757,24 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                             </span>
                         </Tip>
                     </div>
-                    <Tip text="Go back to the page before">
+                    <Tip v-if="onDevice" text="Scroll a screen down">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            :disabled="!!doing || !pageId"
+                            data-test="build-scroll"
+                            @click="attempt({ do: 'scroll' })"
+                        >
+                            <MoveDown /> Scroll
+                        </Button>
+                    </Tip>
+                    <Tip
+                        :text="
+                            onDevice
+                                ? 'Go back, as the device’s back button does'
+                                : 'Go back to the page before'
+                        "
+                    >
                         <Button
                             variant="outline"
                             size="sm"
@@ -708,6 +829,7 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                         </span>
                     </Tip>
                     <Tip
+                        v-if="!onDevice"
                         text="Expect the page's address to have some words in it"
                     >
                         <span class="inline-flex">
@@ -764,7 +886,9 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                     <Button
                         variant="ghost"
                         size="sm"
-                        :disabled="!!doing || built.length <= 1"
+                        :disabled="
+                            !!doing || built.length <= (onDevice ? 0 : 1)
+                        "
                         data-test="build-undo"
                         @click="undo"
                     >
@@ -886,6 +1010,31 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                         class="bg-muted/50 flex items-center gap-2 border-b px-2 py-1.5"
                     >
                         <div
+                            v-if="onDevice"
+                            class="bg-background flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 text-xs"
+                            data-test="build-where"
+                        >
+                            <TabletSmartphone
+                                class="text-muted-foreground size-3 shrink-0"
+                            />
+                            <span class="truncate"
+                                ><span class="font-medium">{{
+                                    page?.device?.model ?? 'Android device'
+                                }}</span
+                                ><span
+                                    v-if="page?.title"
+                                    class="text-muted-foreground"
+                                >
+                                    · {{ page.title }}</span
+                                ></span
+                            >
+                            <Loader2
+                                v-if="doing"
+                                class="text-muted-foreground ml-auto size-3 shrink-0 animate-spin"
+                            />
+                        </div>
+                        <div
+                            v-else
                             class="bg-background flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 text-xs"
                             data-test="build-where"
                         >
@@ -911,6 +1060,7 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                             />
                         </div>
                         <SegmentTabs
+                            v-if="!onDevice"
                             :model-value="size"
                             :options="SCREEN_ICONS"
                             label="Screen"

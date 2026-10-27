@@ -473,6 +473,39 @@ const show = (check: string, at: number) =>
                         Kept from {{ check.refused.join(', ') }}: not on the
                         public internet.
                     </p>
+                    <!-- Done on a device: which, and what it logged meanwhile -->
+                    <p
+                        v-if="check.device"
+                        class="text-muted-foreground text-xs"
+                        data-test="check-run-device"
+                    >
+                        On {{ check.device.model ?? check.device.serial
+                        }}{{
+                            check.device.android
+                                ? `, Android ${check.device.android}`
+                                : ''
+                        }}
+                    </p>
+                    <FoldSection
+                        v-if="check.device_log?.crash || check.device_log?.app"
+                        :title="
+                            check.device_log.crash
+                                ? 'The device’s log: it crashed'
+                                : 'The app’s log'
+                        "
+                        boxed
+                        class="text-xs"
+                        data-test="check-run-device-log"
+                    >
+                        <pre
+                            v-if="check.device_log.crash"
+                            class="mb-2 overflow-x-auto rounded bg-red-500/5 px-2 py-1 font-mono text-[11px] leading-snug break-all whitespace-pre-wrap text-red-700 dark:text-red-300"
+                            >{{ check.device_log.crash }}</pre>
+                        <pre
+                            v-if="check.device_log.app"
+                            class="bg-muted overflow-x-auto rounded px-2 py-1 font-mono text-[11px] leading-snug break-all whitespace-pre-wrap"
+                            >{{ check.device_log.app }}</pre>
+                    </FoldSection>
                 </div>
             </li>
         </ul>

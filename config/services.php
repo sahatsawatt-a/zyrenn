@@ -109,6 +109,18 @@ return [
         'url' => env('ARDUINO_URL'),
     ],
 
+    'media' => [
+        // The video service (docker/media): ffmpeg reading Drive videos, drawing their frames and making
+        // the video editor's edits, private on the compose network
+        'url' => env('MEDIA_URL', 'http://media:3000'),
+    ],
+
+    'android' => [
+        // The Android devices' service (docker/android, from docker-compose.android.yml): adb for the phones and
+        // tablets on this machine's USB or Wi-Fi, which device checks are done on; empty means there are none
+        'url' => env('ANDROID_URL'),
+    ],
+
     'tts' => [
         // Text-to-speech (docker/tts, from docker-compose.tts.yml): Thai, English and both, in copied voices
         // or Kokoro's own; empty turns speech off

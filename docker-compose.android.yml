@@ -1,0 +1,53 @@
+# Optional overlay: the Android devices' service (docker/android), which does device checks on the
+# phones and tablets plugged into this machine by USB, or paired over Wi-Fi. NOT loaded by default --
+# opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.android.yml
+#   ANDROID_URL=http://android:3000     # without it there are no devices
+#
+# Then `docker compose up -d --no-deps android`.
+#
+# It owns the machine's one adb server, so nothing else may start its own while it runs: other tools
+# use this one -- on the machine with ADB_SERVER_SOCKET=tcp:127.0.0.1:5037, from another container on
+# the compose network with ADB_SERVER_SOCKET=tcp:android:5037.
+#
+# Privileged, as adb is to reach USB devices plugged in after it started; only the app asks it, and only
+# for its admins (App\Support\Device\Devices).
+services:
+    android:
+        build: ./docker/android
+        image: zyrenn-android:local
+        pull_policy: never
+        restart: unless-stopped
+        privileged: true
+        working_dir: /srv
+        environment:
+            # The app as the service reaches it, for an app a step installs from the Drive
+            APP_ORIGIN: 'http://web:8080'
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/android:/srv:ro
+            - /dev/bus/usb:/dev/bus/usb
+            # adb's key: a device allows it once and knows it again after a restart
+            - android-keys:/root/.android
+        tmpfs:
+            # An app being installed and a film being made: gone on a restart
+            - /tmp:size=1g,mode=1777
+        command: node /srv/server.mjs
+        expose:
+            - '3000'
+        ports:
+            # The adb server, for the machine's own tools: never beyond it
+            - '127.0.0.1:5037:5037'
+        mem_limit: 768m
+        cpus: 2
+        pids_limit: 256
+        healthcheck:
+            test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 15s
+
+volumes:
+    android-keys:

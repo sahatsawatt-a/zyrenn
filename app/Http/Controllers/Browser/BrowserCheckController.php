@@ -17,6 +17,9 @@ use App\Support\Browser\Limits;
 use App\Support\Browser\LivePages;
 use App\Support\Browser\SuiteRun;
 use App\Support\Browser\SuiteVersions;
+use App\Support\Device\Android;
+use App\Support\Device\DeviceCheck;
+use App\Support\Device\Devices;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -51,7 +54,21 @@ class BrowserCheckController extends Controller
             'newSuite' => self::ownerRoute($owner, 'checks.suites.store'),
             'speeds' => BrowserCheck::SPEEDS,
             'limits' => $this->limits($user),
+            // Whether checks can be done on this machine's Android devices, by them
+            'devices' => Android::there() && Devices::allowed($user),
         ]);
+    }
+
+    /** The Android devices there are, for choosing one a check is done on. */
+    public function devices(Request $request): JsonResponse
+    {
+        Devices::mustBeAllowed($request->user());
+
+        try {
+            return response()->json(['devices' => Devices::all()]);
+        } catch (RuntimeException $problem) {
+            return response()->json(['message' => $problem->getMessage()], 502);
+        }
     }
 
     /**
@@ -174,9 +191,21 @@ class BrowserCheckController extends Controller
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:200'],
             'size' => ['nullable', Rule::in(BrowserCheck::SIZES)],
+            'device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
             ...BrowserCheck::stepRules('steps', complete: false),
         ]);
         $steps = $validated['steps'];
+
+        // A device's screen as it is now: its steps are not done again to get there
+        if (isset($validated['device'])) {
+            Devices::mustBeAllowed($request->user());
+
+            try {
+                return response()->json(DeviceCheck::look($validated['device']));
+            } catch (RuntimeException $problem) {
+                return response()->json(['message' => $problem->getMessage()], 502);
+            }
+        }
 
         if ($steps[0]['do'] !== 'open') {
             throw ValidationException::withMessages(['steps' => 'Start the check with "Open a page", so there is a page to pick from.']);
@@ -207,11 +236,12 @@ class BrowserCheckController extends Controller
         $validated = $request->validate([
             'title' => ['nullable', 'string', 'max:200'],
             'size' => ['nullable', Rule::in(BrowserCheck::SIZES)],
+            'device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
             ...BrowserCheck::stepRules('steps', complete: false),
         ]);
 
         try {
-            return response()->json(LivePages::open($request->user(), $suite, $validated['steps'], $validated['size'] ?? 'desktop', title: (string) ($validated['title'] ?? '')));
+            return response()->json(LivePages::open($request->user(), $suite, $validated['steps'], $validated['size'] ?? 'desktop', title: (string) ($validated['title'] ?? ''), device: $validated['device'] ?? null));
         } catch (RuntimeException $problem) {
             return response()->json(['message' => $problem->getMessage()], 502);
         }
@@ -272,6 +302,10 @@ class BrowserCheckController extends Controller
 
                 if ($missing !== null) {
                     throw ValidationException::withMessages(['checks' => "Before it can run -- {$missing}."]);
+                }
+
+                if (isset($check['device']) && ! Devices::allowed($request->user())) {
+                    throw ValidationException::withMessages(['checks' => '"'.(trim($check['title']) ?: 'Untitled check').'" is done on an Android device: only the app\'s admins can run it.']);
                 }
             }
         }

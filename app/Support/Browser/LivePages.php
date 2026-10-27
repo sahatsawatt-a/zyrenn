@@ -4,6 +4,8 @@ namespace App\Support\Browser;
 
 use App\Models\Browser\BrowserSuite;
 use App\Models\User;
+use App\Support\Device\DeviceCheck;
+use App\Support\Device\Devices;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 use RuntimeException;
@@ -13,9 +15,11 @@ use RuntimeException;
  * step -- from the Build by clicking dialog, or by an AI client over MCP.
  * Each belongs to whoever opened it, for one suite (and, over MCP, perhaps
  * one of its checks, which a step that works can be added to). A person has
- * one at a time: opening another closes the one they left open.
+ * one at a time: opening another closes the one they left open. A device
+ * check is built the same way on its Android device, held for them while
+ * they do (App\Support\Device\DeviceCheck).
  *
- * @phpstan-type Known array{user: int, suite: int, check: string|null}
+ * @phpstan-type Known array{user: int, suite: int, check: string|null, device?: bool}
  */
 final class LivePages
 {
@@ -24,6 +28,7 @@ final class LivePages
     /**
      * Opens a page and does `steps` on it, which start with opening one.
      * `$check` names the check (by id) that steps done on it may be added to.
+     * Given a `$device`, holds that device instead, and does them there.
      *
      * @param  list<array<string, mixed>>  $steps
      * @return array<string, mixed> its id, what the steps did, and what is on the page
@@ -31,25 +36,30 @@ final class LivePages
      * @throws ValidationException when the steps cannot lead anywhere
      * @throws RuntimeException when the browser cannot open it
      */
-    public static function open(User $by, BrowserSuite $suite, array $steps, string $size = 'desktop', ?string $check = null, string $title = ''): array
+    public static function open(User $by, BrowserSuite $suite, array $steps, string $size = 'desktop', ?string $check = null, string $title = '', ?string $device = null): array
     {
-        if ($steps === [] || $steps[0]['do'] !== 'open') {
+        if ($device !== null) {
+            Devices::mustBeAllowed($by);
+        }
+
+        if ($device === null && ($steps === [] || $steps[0]['do'] !== 'open')) {
             throw ValidationException::withMessages(['steps' => 'Start with "Open a page", so there is a page to build on.']);
         }
 
-        if (($missing = BrowserCheck::unready(['title' => $title, 'steps' => $steps])) !== null) {
+        if (($missing = BrowserCheck::unready(['title' => $title, 'steps' => $steps, 'device' => $device])) !== null) {
             throw ValidationException::withMessages(['steps' => "To get to the page -- {$missing}."]);
         }
 
         $theirs = self::theirs($by);
 
         if (is_string($before = Cache::pull($theirs))) {
-            BrowserCheck::closeLive($before);
-            Cache::forget(self::key($before));
+            self::closeAt($before);
         }
 
-        $page = BrowserCheck::openLive($steps, $suite->valuesFor($steps), $size);
-        self::remember($page['id'], ['user' => $by->id, 'suite' => $suite->id, 'check' => $check]);
+        $page = $device !== null
+            ? DeviceCheck::openLive($device, $steps, $suite->valuesFor($steps))
+            : BrowserCheck::openLive($steps, $suite->valuesFor($steps), $size);
+        self::remember($page['id'], ['user' => $by->id, 'suite' => $suite->id, 'check' => $check, ...($device !== null ? ['device' => true] : [])]);
         Cache::put($theirs, $page['id'], now()->addMinutes(self::KEPT_MINUTES));
 
         return $page;
@@ -67,7 +77,9 @@ final class LivePages
     public static function step(User $by, string $id, array $step, bool $keep = false): array
     {
         [$known, $suite] = self::theirsCalled($by, $id);
-        $page = BrowserCheck::stepLive($id, $step, $suite->valuesFor([$step]));
+        $page = ($known['device'] ?? false)
+            ? DeviceCheck::stepLive($id, $step, $suite->valuesFor([$step]))
+            : BrowserCheck::stepLive($id, $step, $suite->valuesFor([$step]));
         self::remember($id, $known);
 
         if ($keep && $page['step']['ok'] && $known['check'] !== null) {
@@ -86,9 +98,29 @@ final class LivePages
     public static function close(User $by, string $id): void
     {
         self::theirsCalled($by, $id);
-        BrowserCheck::closeLive($id);
-        Cache::forget(self::key($id));
+        self::closeAt($id);
         Cache::forget(self::theirs($by));
+    }
+
+    /** Whether it is a device being built on, rather than a page. */
+    public static function onDevice(User $by, string $id): bool
+    {
+        return self::theirsCalled($by, $id)[0]['device'] ?? false;
+    }
+
+    /** Closes the page, or lets the device go, whoever it was for. */
+    private static function closeAt(string $id): void
+    {
+        /** @var Known|null $known */
+        $known = Cache::get(self::key($id));
+
+        if ($known['device'] ?? false) {
+            DeviceCheck::closeLive($id);
+        } else {
+            BrowserCheck::closeLive($id);
+        }
+
+        Cache::forget(self::key($id));
     }
 
     /** The suite a page of theirs is built for. */

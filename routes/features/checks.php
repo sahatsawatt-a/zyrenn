@@ -24,6 +24,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('checks/suites/{suite}/live', [BrowserCheckController::class, 'openLive'])->middleware('throttle:20,1')->name('checks.suites.live');
     Route::post('checks/live/{live}/step', [BrowserCheckController::class, 'stepLive'])->middleware('throttle:120,1')->name('checks.live.step');
     Route::post('checks/live/{live}/close', [BrowserCheckController::class, 'closeLive'])->name('checks.live.close');
+    // The Android devices a check can be done on, for the app's admins
+    Route::get('checks/devices', [BrowserCheckController::class, 'devices'])->name('checks.devices');
     Route::post('checks/suites/{suite}/runs', [BrowserCheckController::class, 'startRun'])->middleware('throttle:20,1')->name('checks.runs.store');
     Route::get('checks/runs/{browserRun}', [BrowserCheckController::class, 'showRun'])->name('checks.runs.show');
     Route::post('checks/runs/{browserRun}/stop', [BrowserCheckController::class, 'stopRun'])->name('checks.runs.stop');

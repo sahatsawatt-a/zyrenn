@@ -21,7 +21,12 @@ export type StepKind =
     | 'down'
     | 'move'
     | 'up'
-    | 'drag';
+    | 'drag'
+    // A device check's own: open an app, install one, clear its data, set the device
+    | 'launch'
+    | 'install'
+    | 'clear'
+    | 'set';
 
 export type Step = {
     // Its own lasting id, so its history follows it through edits
@@ -72,8 +77,8 @@ export type Motion = 'straight' | 'curve' | 'path';
 
 export type StepField = 'url' | 'target' | 'text' | 'key' | 'file';
 
-/** What a step is for: doing something on the page, or checking it. */
-export type StepGroup = 'do' | 'expect' | 'other';
+/** What a step is for: doing something on the page, or checking it -- or, on a device, to the device. */
+export type StepGroup = 'do' | 'expect' | 'other' | 'device';
 
 export const KINDS: Record<
     StepKind,
@@ -84,6 +89,8 @@ export const KINDS: Record<
         group: StepGroup;
         // What its second box asks for
         textLabel?: string;
+        // Its first box's hint on a device, where there is a screen, not a page
+        onDevice?: string;
     }
 > = {
     open: {
@@ -97,6 +104,7 @@ export const KINDS: Record<
         fields: ['target'],
         placeholder: 'A button, a link, or words on the page',
         group: 'do',
+        onDevice: 'A button, or words on the screen',
     },
     hover: {
         label: 'Point at',
@@ -110,6 +118,7 @@ export const KINDS: Record<
         placeholder: "A field's label or placeholder",
         group: 'do',
         textLabel: 'What to type',
+        onDevice: "A field's label or hint",
     },
     choose: {
         label: 'Choose from a list',
@@ -131,6 +140,7 @@ export const KINDS: Record<
         fields: ['target'],
         placeholder: 'What to scroll to, or leave empty for a screen down',
         group: 'do',
+        onDevice: 'What to scroll to, or leave empty for a screen down',
     },
     drag: {
         label: 'Drag',
@@ -156,6 +166,7 @@ export const KINDS: Record<
         fields: ['target'],
         placeholder: 'Words that should be on the page',
         group: 'expect',
+        onDevice: 'Words that should be on the screen',
     },
     gone: {
         label: 'Expect not to see',
@@ -171,13 +182,81 @@ export const KINDS: Record<
         textLabel: 'Part of the address',
     },
     shot: { label: 'Take a picture', fields: [], group: 'other' },
+    launch: {
+        label: 'Open an app',
+        fields: ['text'],
+        placeholder: 'Its package, e.g. com.example.app',
+        group: 'device',
+        textLabel: "The app's package",
+    },
+    install: { label: 'Install an app', fields: ['file'], group: 'device' },
+    clear: {
+        label: "Clear an app's data",
+        fields: ['text'],
+        placeholder: 'Its package, e.g. com.example.app',
+        group: 'device',
+        textLabel: "The app's package",
+    },
+    set: {
+        label: 'Set the device',
+        fields: ['target', 'text'],
+        group: 'device',
+    },
 };
 
 export const GROUPS: Record<StepGroup, string> = {
+    device: 'The device',
     do: 'Do on the page',
     expect: 'Expect',
     other: 'Other',
 };
+
+/** The steps a device does (DeviceCheck::KINDS): its own, and the browser's that make sense on a screen. */
+export const DEVICE_KINDS: StepKind[] = [
+    'launch',
+    'install',
+    'clear',
+    'set',
+    'click',
+    'type',
+    'scroll',
+    'back',
+    'press',
+    'see',
+    'gone',
+    'shot',
+];
+
+/** What a "set" step sets, and what each may be set to (DeviceCheck::SETTINGS). */
+export const SETTINGS: Record<
+    string,
+    { label: string; to: Record<string, string> }
+> = {
+    airplane: { label: 'Airplane mode', to: { on: 'On', off: 'Off' } },
+    wifi: { label: 'Wi-Fi', to: { on: 'On', off: 'Off' } },
+    rotation: {
+        label: 'Screen turned',
+        to: { portrait: 'Portrait', landscape: 'Landscape', auto: 'By itself' },
+    },
+    width: {
+        label: 'Screen width',
+        to: { phone: "A phone's width", reset: 'Its own width' },
+    },
+    touches: { label: 'Taps shown', to: { on: 'On', off: 'Off' } },
+};
+
+/** The keys a device can press. */
+export const DEVICE_KEYS = [
+    'Enter',
+    'Back',
+    'Home',
+    'Tab',
+    'Escape',
+    'Backspace',
+    'Space',
+    'ArrowDown',
+    'ArrowUp',
+];
 
 export const KEYS = [
     'Enter',
@@ -208,6 +287,24 @@ export type Check = {
     as?: string;
     // Starts signed out, in a suite that signs in
     fresh?: boolean;
+    // Done on an Android device, by its serial or model ("any": the one plugged in)
+    device?: string;
+    // The tag the app logs its own lines under, kept with each run
+    log_tag?: string;
+};
+
+/** An Android device on the server's machine, as its devices' service sees it. */
+export type Device = {
+    serial: string;
+    ready: boolean;
+    via: 'usb' | 'wifi';
+    model: string | null;
+    maker?: string | null;
+    android?: string | null;
+    screen?: { width: number; height: number } | null;
+    battery?: number | null;
+    // Why it cannot be used yet
+    problem?: string;
 };
 
 /** One step of a run's log: when, where it ended up, and what it met. */
@@ -317,6 +414,13 @@ export type CheckResult = {
     sign_in?: string;
     // Not run: the sign-in it starts from failed
     not_run?: boolean;
+    // Done on a device: which, and what it logged -- its crashes, the app's own lines
+    device?: {
+        serial: string;
+        model: string | null;
+        android?: string | null;
+    } | null;
+    device_log?: { crash: string; app: string } | null;
 };
 
 export type RunState = 'waiting' | 'running' | 'passed' | 'failed' | 'stopped';
@@ -472,6 +576,8 @@ export type Look = {
     below: number;
     shot: string | null;
     size: { width: number; height: number };
+    // On a device: which
+    device?: { serial: string; model: string | null; android?: string | null };
 };
 
 /** A page's address, short: its host and path, or "a page of its own". */
@@ -610,8 +716,40 @@ export function say(step: Step): string {
                 (first) => first.toUpperCase(),
             );
         }
+        case 'launch':
+            return `Open the app "${step.text ?? ''}"`;
+        case 'install':
+            return `Install "${step.text || 'an app'}"`;
+        case 'clear':
+            return `Clear the data of "${step.text ?? ''}"`;
+        case 'set':
+            return setting(step.target ?? '', step.text ?? '');
         default:
             return 'Take a picture';
+    }
+}
+
+/** A device's setting in words (BrowserCheck::setting). */
+function setting(what: string, to: string): string {
+    switch (what) {
+        case 'airplane':
+            return `Turn airplane mode ${to}`;
+        case 'wifi':
+            return `Turn Wi-Fi ${to}`;
+        case 'touches':
+            return `Turn showing taps ${to}`;
+        case 'rotation':
+            return to === 'auto'
+                ? 'Let the screen turn by itself'
+                : `Turn the screen to ${to}`;
+        case 'width':
+            return to === 'phone'
+                ? "Make the screen a phone's width"
+                : to === 'reset'
+                  ? "Put the screen's width back"
+                  : `Make the screen ${to} points wide`;
+        default:
+            return 'Set the device';
     }
 }
 

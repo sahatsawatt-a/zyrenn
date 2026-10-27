@@ -7,6 +7,7 @@ use App\Models\Drive\DriveFolder;
 use App\Models\Owner;
 use App\Models\User;
 use App\Support\Chrome\Chrome;
+use App\Support\Device\DeviceCheck;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use RuntimeException;
@@ -20,7 +21,9 @@ use RuntimeException;
  */
 class BrowserCheck
 {
-    public const KINDS = ['open', 'click', 'hover', 'type', 'choose', 'upload', 'press', 'back', 'scroll', 'see', 'gone', 'address', 'shot', 'down', 'move', 'up', 'drag'];
+    public const KINDS = ['open', 'click', 'hover', 'type', 'choose', 'upload', 'press', 'back', 'scroll', 'see', 'gone', 'address', 'shot', 'down', 'move', 'up', 'drag',
+        // A device check's own (App\Support\Device\DeviceCheck): open an app, install one, clear its data, set the device
+        'launch', 'install', 'clear', 'set'];
 
     /**
      * What a press, move or drag may say beyond its thing, kept only when
@@ -72,7 +75,7 @@ class BrowserCheck
             "{$prefix}.*.do" => ['required', Rule::in(self::KINDS)],
             "{$prefix}.*.id" => ['nullable', 'string', 'regex:'.self::STEP_ID],
             "{$prefix}.*.url" => [...$needed('open'), 'nullable', 'string', 'max:4000', ...($complete ? ['regex:#^(https?://|data:text/html)#i'] : [])],
-            "{$prefix}.*.target" => [...$needed('click,hover,type,choose,upload,see,gone,down,drag'), 'nullable', 'string', 'max:200'],
+            "{$prefix}.*.target" => [...$needed('click,hover,type,choose,upload,see,gone,down,drag,set'), 'nullable', 'string', 'max:200'],
             // Where in the thing it is pressed, or a move ends: fractions of its box, "0.5,0.5" its middle
             "{$prefix}.*.at" => ['nullable', 'string', 'regex:'.self::POINT],
             // A thing a drag is dropped on, by what it says
@@ -97,9 +100,10 @@ class BrowserCheck
             // A mouse, a pen or a finger
             "{$prefix}.*.pointer" => ['nullable', Rule::in(['mouse', 'pen', 'touch'])],
             // What is typed, the option chosen from a list, the file's name, or what the address has in it
-            "{$prefix}.*.text" => [...$needed('choose,address'), 'nullable', 'string', 'max:2000'],
-            // The Drive file a step adds to the page, by its ref_id
-            "{$prefix}.*.file" => [...$needed('upload'), 'nullable', 'string', 'max:40'],
+            // -- or, on a device, the app opened or cleared (its package) and what a setting is set to
+            "{$prefix}.*.text" => [...$needed('choose,address,launch,clear,set'), 'nullable', 'string', 'max:2000'],
+            // The Drive file a step adds to the page, or installs on a device, by its ref_id
+            "{$prefix}.*.file" => [...$needed('upload,install'), 'nullable', 'string', 'max:40'],
             // The frame of the page it is in -- a card form, an embedded sign-up
             "{$prefix}.*.frame" => ['nullable', 'string', 'max:1000'],
             "{$prefix}.*.key" => [...$needed('press'), 'nullable', 'string', 'regex:/^[A-Za-z0-9+]{1,30}$/'],
@@ -118,15 +122,24 @@ class BrowserCheck
 
     /**
      * What is missing from a check before it can run, in words, or null when
-     * nothing is: "Signing up, step 2: say what to click".
+     * nothing is: "Signing up, step 2: say what to click". A check naming a
+     * `device` is done on it, and has only the steps a device does.
      *
-     * @param  array{title: string, steps: list<array<string, mixed>>}  $check
+     * @param  array{title: string, steps: list<array<string, mixed>>, device?: string|null}  $check
      */
     public static function unready(array $check): ?string
     {
+        $onDevice = ($check['device'] ?? null) !== null;
+
         foreach ($check['steps'] as $at => $step) {
             $kept = self::only($step);
             $missing = match (true) {
+                $onDevice && ! in_array($kept['do'], DeviceCheck::KINDS, true) => 'a device cannot "'.self::KIND_SAID[$kept['do']].'": that is done in a browser',
+                ! $onDevice && in_array($kept['do'], ['launch', 'install', 'clear', 'set'], true) => '"'.self::KIND_SAID[$kept['do']].'" is done on a device: make it a device check',
+                in_array($kept['do'], ['launch', 'clear'], true) && ! preg_match('/^[\w.]+(\/[\w.$]+)?$/', trim($kept['text'])) => 'say which app, by its package: "com.example.app"',
+                $kept['do'] === 'install' && trim($kept['file']) === '' => 'choose the app to install, an .apk in the Drive',
+                $kept['do'] === 'set' && ! isset(DeviceCheck::SETTINGS[$kept['target']]) => 'say what to set: '.implode(', ', array_keys(DeviceCheck::SETTINGS)),
+                $kept['do'] === 'set' && ! in_array($kept['text'], DeviceCheck::SETTINGS[$kept['target']], true) && ! ($kept['target'] === 'width' && ctype_digit($kept['text'])) => 'say what to set it to: '.implode(', ', DeviceCheck::SETTINGS[$kept['target']]),
                 $kept['do'] === 'open' && ! preg_match('#^(https?://[^/\s]+|data:text/html)#i', $kept['url']) => 'give the whole address of the page, starting https://',
                 in_array($kept['do'], ['click', 'hover', 'see', 'gone'], true) && trim($kept['target']) === '' => match ($kept['do']) {
                     'click' => 'say what to click',
@@ -137,7 +150,7 @@ class BrowserCheck
                 $kept['do'] === 'upload' && trim($kept['target']) === '' => 'say which file field to add it to',
                 $kept['do'] === 'upload' && trim($kept['file']) === '' => 'choose the file to add from the Drive',
                 $kept['do'] === 'address' && trim($kept['text']) === '' => 'say what the address should have in it',
-                $kept['do'] === 'type' && trim($kept['target']) === '' => 'say which field to type into',
+                $kept['do'] === 'type' && trim($kept['target']) === '' && ! $onDevice => 'say which field to type into',
                 $kept['do'] === 'choose' && trim($kept['target']) === '' => 'say which list to choose from',
                 $kept['do'] === 'choose' && trim($kept['text']) === '' => 'say what to choose',
                 $kept['do'] === 'down' && trim($kept['target']) === '' => 'say what to press down on',
@@ -189,6 +202,10 @@ class BrowserCheck
 
         return match ($step['do']) {
             'open' => 'Open '.self::address((string) ($step['url'] ?? '')),
+            'launch' => 'Open the app "'.($step['text'] ?? '').'"',
+            'install' => 'Install "'.Str::limit((string) (($step['text'] ?? '') ?: 'an app'), 40).'"',
+            'clear' => 'Clear the data of "'.($step['text'] ?? '').'"',
+            'set' => self::setting((string) ($step['target'] ?? ''), (string) ($step['text'] ?? '')),
             'click' => "Click {$which}\"{$target}\"",
             'hover' => "Point at {$which}\"{$target}\"",
             'upload' => 'Add "'.Str::limit((string) ($step['text'] ?? 'a file'), 40)."\" to \"{$target}\"",
@@ -216,6 +233,32 @@ class BrowserCheck
                 default => "draw across {$which}\"{$target}\"",
             }).self::holding($step),
             default => 'Take a picture',
+        };
+    }
+
+    /** What each kind of step is called, in a few words. */
+    private const KIND_SAID = [
+        'open' => 'Open a page', 'click' => 'Click', 'hover' => 'Point at', 'type' => 'Type', 'choose' => 'Choose',
+        'upload' => 'Add a file', 'press' => 'Press a key', 'back' => 'Go back', 'scroll' => 'Scroll', 'see' => 'Expect to see',
+        'gone' => 'Expect gone', 'address' => 'Expect the address', 'shot' => 'Take a picture', 'down' => 'Press down',
+        'move' => 'Move', 'up' => 'Let go', 'drag' => 'Drag', 'launch' => 'Open an app', 'install' => 'Install an app',
+        'clear' => 'Clear an app\'s data', 'set' => 'Set the device',
+    ];
+
+    /** A device's setting in words: "Turn airplane mode on", "Make the screen a phone's width". */
+    private static function setting(string $what, string $to): string
+    {
+        return match ($what) {
+            'airplane' => "Turn airplane mode {$to}",
+            'wifi' => "Turn Wi-Fi {$to}",
+            'touches' => "Turn showing taps {$to}",
+            'rotation' => $to === 'auto' ? 'Let the screen turn by itself' : "Turn the screen to {$to}",
+            'width' => match ($to) {
+                'phone' => 'Make the screen a phone\'s width',
+                'reset' => 'Put the screen\'s width back',
+                default => "Make the screen {$to} points wide",
+            },
+            default => 'Set the device',
         };
     }
 
@@ -512,8 +555,10 @@ class BrowserCheck
         $uses = match ($step['do']) {
             'open' => ['url'],
             'click', 'hover', 'see', 'gone', 'scroll', 'down', 'move', 'drag' => ['target'],
-            'type', 'choose' => ['target', 'text'],
+            'type', 'choose', 'set' => ['target', 'text'],
             'upload' => ['target', 'text', 'file'],
+            'launch', 'clear' => ['text'],
+            'install' => ['text', 'file'],
             'address' => ['text'],
             'press' => ['key'],
             default => [],
@@ -582,9 +627,10 @@ class BrowserCheck
      */
     public static function filled(array $step, array $values): array
     {
-        // A file to add goes as itself: kept under "file:<ref_id>" (SuiteFiles)
-        if (($step['do'] ?? null) === 'upload' && is_string($step['file'] ?? null)) {
-            $file = json_decode($values["file:{$step['file']}"] ?? 'null', true);
+        // A file to add goes as itself: kept under "file:<ref_id>" (SuiteFiles);
+        // an app to install as where the device fetches it, "apk:<ref_id>"
+        if (in_array($step['do'] ?? null, ['upload', 'install'], true) && is_string($step['file'] ?? null)) {
+            $file = json_decode($values[($step['do'] === 'install' ? 'apk:' : 'file:').$step['file']] ?? 'null', true);
             $step['file'] = is_array($file) ? $file : null;
         }
 
@@ -606,12 +652,12 @@ class BrowserCheck
     }
 
     /**
-     * What the browser is sent: what the step uses, and what it says.
+     * What the browser (or a device) is sent: what the step uses, and what it says.
      *
      * @param  array<string, mixed>  $step
      * @return array<string, string>
      */
-    private static function tidy(array $step): array
+    public static function tidy(array $step): array
     {
         // Its id is the suite's to follow it by: the browser has no use for it
         $kept = array_diff_key(self::only($step), ['id' => true]);

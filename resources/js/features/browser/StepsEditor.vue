@@ -12,7 +12,7 @@ import {
     Plus,
     Trash2,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -37,7 +37,16 @@ import type { DriveFile } from '@/lib/drive';
 import { KIND_ICONS, KIND_TONE } from './icons';
 import PickDialog from './PickDialog.vue';
 import PointerFields from './PointerFields.vue';
-import { GROUPS, KEYS, KINDS, lingers, say } from './steps';
+import {
+    DEVICE_KEYS,
+    DEVICE_KINDS,
+    GROUPS,
+    KEYS,
+    KINDS,
+    SETTINGS,
+    lingers,
+    say,
+} from './steps';
 import type { Look, Step, StepGroup, StepKind, Thing } from './steps';
 import Tip from '@/components/common/Tip.vue';
 
@@ -110,17 +119,35 @@ const props = defineProps<{
     // How long a step waits for the site, as its suite says, and the most one may
     stepLimit?: number;
     stepMost?: number;
+    // Done on an Android device: only the steps a device does
+    device?: boolean;
 }>();
 const emit = defineEmits<{ change: [] }>();
 
-// The kinds, as the menus offer them: what is done, then what is expected
-const GROUPED = (Object.keys(GROUPS) as StepGroup[]).map((group) => ({
-    group,
-    label: GROUPS[group],
-    kinds: (Object.keys(KINDS) as StepKind[]).filter(
-        (kind) => KINDS[kind].group === group,
-    ),
-}));
+// The kinds, as the menus offer them: what is done, then what is expected --
+// on a device, what it does (its own first)
+const GROUPED = computed(() =>
+    (Object.keys(GROUPS) as StepGroup[])
+        .map((group) => ({
+            group,
+            label:
+                props.device && group === 'do'
+                    ? 'Do on the screen'
+                    : GROUPS[group],
+            kinds: (Object.keys(KINDS) as StepKind[]).filter(
+                (kind) =>
+                    KINDS[kind].group === group &&
+                    (props.device
+                        ? DEVICE_KINDS.includes(kind)
+                        : KINDS[kind].group !== 'device'),
+            ),
+        }))
+        .filter((one) => one.kinds.length > 0),
+);
+
+const placeholderOf = (step: Step) =>
+    (props.device ? KINDS[step.do].onDevice : undefined) ??
+    KINDS[step.do].placeholder;
 
 // Those being changed: open, the rest said in a line. A step not yet
 // written in full starts open.
@@ -163,12 +190,21 @@ function setKind(step: Step, kind: StepKind) {
         step.key ??= 'Enter';
     }
 
+    if (kind === 'set' && !SETTINGS[step.target ?? '']) {
+        step.target = 'airplane';
+        step.text = 'on';
+    }
+
     emit('change');
 }
 
 function add(kind: StepKind) {
     const step: Step =
-        kind === 'press' ? { do: 'press', key: 'Enter' } : { do: kind };
+        kind === 'press'
+            ? { do: 'press', key: 'Enter' }
+            : kind === 'set'
+              ? { do: 'set', target: 'airplane', text: 'on' }
+              : { do: kind };
     props.steps.push(step);
     opened.value = new Set([...opened.value, step]);
     emit('change');
@@ -244,9 +280,18 @@ function wrote(step: Step) {
     emit('change');
 }
 
-// A page to pick from needs a page opened first
+// A page to pick from needs a page opened first; a device's screen is there already
 const canPick = (at: number) =>
-    !props.readonly && !!props.look && at > 0 && props.steps[0].do === 'open';
+    !props.readonly &&
+    !!props.look &&
+    (props.device || (at > 0 && props.steps[0].do === 'open'));
+
+/** A setting chosen: set to the first it may be set to. */
+function setWhat(step: Step, what: string) {
+    step.target = what;
+    step.text = Object.keys(SETTINGS[what].to)[0];
+    emit('change');
+}
 
 // ------------------------------------------------------------ A file from the Drive
 const filing = ref<Step | null>(null);
@@ -411,19 +456,29 @@ function filed(file: DriveFile) {
                         @update:model-value="emit('change')"
                     />
                     <div
-                        v-if="KINDS[step.do].fields.includes('target')"
+                        v-if="
+                            KINDS[step.do].fields.includes('target') &&
+                            step.do !== 'set'
+                        "
                         class="flex min-w-0 flex-1 gap-1"
                     >
                         <Input
                             v-model="step.target"
                             :readonly="readonly"
-                            :placeholder="KINDS[step.do].placeholder"
+                            :placeholder="placeholderOf(step)"
                             aria-label="What it is about"
                             class="h-8"
                             data-test="step-target"
                             @update:model-value="wrote(step)"
                         />
-                        <Tip v-if="canPick(at)" text="Pick it from the page">
+                        <Tip
+                            v-if="canPick(at)"
+                            :text="
+                                device
+                                    ? 'Pick it from the screen'
+                                    : 'Pick it from the page'
+                            "
+                        >
                             <Button
                                 variant="outline"
                                 size="sm"
@@ -440,13 +495,17 @@ function filed(file: DriveFile) {
                         v-if="
                             step.do === 'type' ||
                             step.do === 'choose' ||
-                            step.do === 'address'
+                            step.do === 'address' ||
+                            step.do === 'launch' ||
+                            step.do === 'clear'
                         "
                         v-model="step.text"
                         :readonly="readonly"
                         :placeholder="
-                            step.do === 'address'
-                                ? KINDS.address.placeholder
+                            step.do === 'address' ||
+                            step.do === 'launch' ||
+                            step.do === 'clear'
+                                ? KINDS[step.do].placeholder
                                 : KINDS[step.do].textLabel
                         "
                         :aria-label="KINDS[step.do].textLabel"
@@ -468,8 +527,62 @@ function filed(file: DriveFile) {
                             emit('change');
                         "
                     />
+                    <!-- A device's setting, and what it is set to -->
+                    <template v-if="step.do === 'set'">
+                        <Select
+                            :model-value="step.target ?? 'airplane'"
+                            :disabled="readonly"
+                            @update:model-value="
+                                setWhat(step, $event as string)
+                            "
+                        >
+                            <SelectTrigger
+                                class="w-full sm:w-44"
+                                size="sm"
+                                aria-label="What to set"
+                                data-test="step-setting"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="(one, what) in SETTINGS"
+                                    :key="what"
+                                    :value="what"
+                                    >{{ one.label }}</SelectItem
+                                >
+                            </SelectContent>
+                        </Select>
+                        <Select
+                            :model-value="step.text ?? ''"
+                            :disabled="readonly"
+                            @update:model-value="
+                                step.text = $event as string;
+                                emit('change');
+                            "
+                        >
+                            <SelectTrigger
+                                class="w-full sm:w-40"
+                                size="sm"
+                                aria-label="What to set it to"
+                                data-test="step-setting-to"
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem
+                                    v-for="(label, to) in SETTINGS[
+                                        step.target ?? 'airplane'
+                                    ]?.to ?? {}"
+                                    :key="to"
+                                    :value="to"
+                                    >{{ label }}</SelectItem
+                                >
+                            </SelectContent>
+                        </Select>
+                    </template>
                     <Button
-                        v-if="step.do === 'upload'"
+                        v-if="step.do === 'upload' || step.do === 'install'"
                         variant="outline"
                         size="sm"
                         class="h-8 min-w-0 shrink justify-start sm:max-w-56"
@@ -479,7 +592,10 @@ function filed(file: DriveFile) {
                     >
                         <HardDrive />
                         <span class="truncate">{{
-                            step.text || 'Choose a file from the Drive'
+                            step.text ||
+                            (step.do === 'install'
+                                ? 'Choose the .apk from the Drive'
+                                : 'Choose a file from the Drive')
                         }}</span>
                     </Button>
                     <Select
@@ -501,7 +617,7 @@ function filed(file: DriveFile) {
                         </SelectTrigger>
                         <SelectContent>
                             <SelectItem
-                                v-for="key in KEYS"
+                                v-for="key in device ? DEVICE_KEYS : KEYS"
                                 :key="key"
                                 :value="key"
                                 >{{ key }}</SelectItem
@@ -514,10 +630,14 @@ function filed(file: DriveFile) {
                     >
                         {{
                             step.do === 'back'
-                                ? 'Goes back to the page before, as the browser’s back button does.'
+                                ? device
+                                    ? 'Goes back, as the device’s back button does.'
+                                    : 'Goes back to the page before, as the browser’s back button does.'
                                 : step.do === 'up'
                                   ? 'Lets go of what was pressed and held, with any keys held.'
-                                  : 'A picture of the page as it is now, kept with the run.'
+                                  : device
+                                    ? 'A picture of the screen as it is now, kept with the run.'
+                                    : 'A picture of the page as it is now, kept with the run.'
                         }}
                     </p>
                 </div>
@@ -707,8 +827,16 @@ function filed(file: DriveFile) {
     <DriveFileDialog
         v-model:open="fileOpen"
         kind="any"
-        title="A file to add to the page"
-        description="From the Drive, newest first. Each run adds it as a customer would."
+        :title="
+            filing?.do === 'install'
+                ? 'The app to install'
+                : 'A file to add to the page'
+        "
+        :description="
+            filing?.do === 'install'
+                ? 'An .apk from the Drive, newest first. Each run installs it on the device.'
+                : 'From the Drive, newest first. Each run adds it as a customer would.'
+        "
         @pick="filed"
     />
 </template>

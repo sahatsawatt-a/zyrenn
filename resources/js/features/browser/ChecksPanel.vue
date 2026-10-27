@@ -25,6 +25,7 @@ import {
     SlidersHorizontal,
     Smartphone,
     Tablet,
+    TabletSmartphone,
     Trash2,
 } from '@lucide/vue';
 import { echoIsConfigured } from '@laravel/echo-vue';
@@ -59,6 +60,7 @@ import {
 } from '@/actions/App/Http/Controllers/Browser/BrowserCheckController';
 import BuildDialog from './BuildDialog.vue';
 import CheckRunView from './CheckRunView.vue';
+import DeviceChoice from './DeviceChoice.vue';
 import { ask } from './http';
 import RunBars from './RunBars.vue';
 import RunOptionsDialog from './RunOptionsDialog.vue';
@@ -101,6 +103,8 @@ const props = defineProps<{
     newSuite: string;
     speeds: Record<Exclude<Speed, 'custom'>, Pace>;
     limits: Limits;
+    // Whether checks can be done on the server's Android devices, by them
+    devices?: boolean;
 }>();
 
 // ------------------------------------------------------------ Which suite
@@ -356,6 +360,32 @@ function removeCheck(at: number) {
 }
 
 const SIZE_ICONS = { desktop: Monitor, tablet: Tablet, phone: Smartphone };
+const iconOf = (check: Check) =>
+    check.device ? TabletSmartphone : SIZE_ICONS[check.size ?? 'desktop'];
+
+// Where a check is done: on a screen size in the browser, or on a device
+const DEVICE = 'device';
+
+function doneOn(check: Check, where: string) {
+    if (where === DEVICE) {
+        check.device ??= 'any';
+
+        // A new check's empty first page has no use on a device
+        if (
+            check.steps.length === 1 &&
+            check.steps[0].do === 'open' &&
+            !/^https?:\/\/[^/\s]+/.test(check.steps[0].url ?? '')
+        ) {
+            check.steps = [{ do: 'launch', text: '' }];
+        }
+    } else {
+        delete check.device;
+        delete check.log_tag;
+        check.size = where as Size;
+    }
+
+    changed();
+}
 
 // ------------------------------------------------------------ Built by clicking
 // The check being built on, or null for a new one
@@ -367,14 +397,25 @@ function build(check: Check | null) {
     buildOpen.value = true;
 }
 
-function built(steps: Step[], title: string, size: Size) {
+function built(
+    steps: Step[],
+    title: string,
+    size: Size,
+    device: string | null,
+) {
     if (building.value) {
         building.value.steps = steps;
         building.value.title ||= title;
         building.value.size = size;
     } else {
         const id = newId();
-        suite.value!.checks.push({ id, title, size, steps });
+        suite.value!.checks.push({
+            id,
+            title,
+            size,
+            steps,
+            ...(device ? { device } : {}),
+        });
         openChecks.value = new Set([...openChecks.value, id]);
     }
 
@@ -384,19 +425,40 @@ function built(steps: Step[], title: string, size: Size) {
 
 // The page some steps lead to, and what is on it: for picking a step's
 // thing, and for building a check by clicking
-const lookSteps = (steps: Step[], title = '', size: Size = 'desktop') =>
+// -- on a device, its screen as it is now
+const lookSteps = (
+    steps: Step[],
+    title = '',
+    size: Size = 'desktop',
+    device: string | null = null,
+) =>
     ask<Look>(
         { url: suite.value!.urls.look, method: 'post' },
-        { title, steps, size },
+        {
+            title,
+            steps: steps.length ? steps : [{ do: 'shot' }],
+            size,
+            ...(device ? { device } : {}),
+        },
     );
 const lookAt = (check: Check, upto: number) =>
-    lookSteps(check.steps.slice(0, upto), check.title, check.size);
+    lookSteps(
+        check.steps.slice(0, upto),
+        check.title,
+        check.size,
+        check.device ?? null,
+    );
 
-// A page kept open in the browser while a check is built on it
-const openPage = (steps: Step[], size: Size) =>
+// A page kept open in the browser while a check is built on it, or a device held
+const openPage = (steps: Step[], size: Size, device: string | null) =>
     ask<LivePage>(
         { url: suite.value!.urls.live, method: 'post' },
-        { title: building.value?.title ?? '', steps, size },
+        {
+            title: building.value?.title ?? '',
+            steps,
+            size,
+            ...(device ? { device } : {}),
+        },
     );
 const stepPage = (id: string, step: Step) =>
     ask<LiveStep>(stepLive(id), { step });
@@ -1208,11 +1270,7 @@ if (opening) {
                                             class="text-muted-foreground flex items-center gap-1.5 text-xs"
                                         >
                                             <component
-                                                :is="
-                                                    SIZE_ICONS[
-                                                        check.size ?? 'desktop'
-                                                    ]
-                                                "
+                                                :is="iconOf(check)"
                                                 class="size-3"
                                             />
                                             {{ check.steps.length }}
@@ -1368,16 +1426,17 @@ if (opening) {
                                         />
                                         <Select
                                             :model-value="
-                                                check.size ?? 'desktop'
+                                                check.device
+                                                    ? DEVICE
+                                                    : (check.size ?? 'desktop')
                                             "
                                             :disabled="!canChange"
                                             @update:model-value="
-                                                check.size = $event as Size;
-                                                changed();
+                                                doneOn(check, String($event))
                                             "
                                         >
                                             <SelectTrigger
-                                                class="w-32 shrink-0"
+                                                class="w-40 shrink-0"
                                                 size="sm"
                                                 aria-label="The screen it is done on"
                                                 data-test="check-size"
@@ -1393,11 +1452,28 @@ if (opening) {
                                                     :value="value"
                                                     >{{ label }}</SelectItem
                                                 >
+                                                <SelectItem
+                                                    v-if="
+                                                        devices || check.device
+                                                    "
+                                                    :value="DEVICE"
+                                                    data-test="check-on-device"
+                                                    >Android device</SelectItem
+                                                >
                                             </SelectContent>
                                         </Select>
+                                        <DeviceChoice
+                                            v-if="check.device && devices"
+                                            :check="check"
+                                            :readonly="!canChange"
+                                            @change="changed"
+                                        />
                                         <!-- Whom it starts signed in as, in a suite that signs in -->
                                         <p
-                                            v-if="signsInAs(check)"
+                                            v-if="
+                                                !check.device &&
+                                                signsInAs(check)
+                                            "
                                             class="text-muted-foreground flex h-8 items-center text-xs"
                                             data-test="check-signs-in"
                                         >
@@ -1405,7 +1481,10 @@ if (opening) {
                                             {{ signsInAs(check) }}
                                         </p>
                                         <Select
-                                            v-else-if="suite.sign_ins.length"
+                                            v-else-if="
+                                                !check.device &&
+                                                suite.sign_ins.length
+                                            "
                                             :model-value="startsAs(check)"
                                             :disabled="!canChange"
                                             @update:model-value="
@@ -1446,6 +1525,7 @@ if (opening) {
                                             )
                                         "
                                         :step-most="limits.most.step"
+                                        :device="!!check.device"
                                         @change="changed"
                                     />
                                 </div>
@@ -1599,6 +1679,8 @@ if (opening) {
             :title="building?.title ?? ''"
             :steps="building?.steps ?? []"
             :size="building?.size ?? 'desktop'"
+            :device="building?.device ?? null"
+            :devices="devices"
             :open-page="openPage"
             :step-page="stepPage"
             :close-page="closePage"

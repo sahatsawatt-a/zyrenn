@@ -38,6 +38,12 @@ use App\Mcp\Tools\Designs\GetDesign;
 use App\Mcp\Tools\Designs\ListDesignFolders;
 use App\Mcp\Tools\Designs\ListDesigns;
 use App\Mcp\Tools\Designs\UpdateDesign;
+use App\Mcp\Tools\Devices\CloseDevice;
+use App\Mcp\Tools\Devices\ConnectDevice;
+use App\Mcp\Tools\Devices\DoDeviceStep;
+use App\Mcp\Tools\Devices\ListDevices;
+use App\Mcp\Tools\Devices\LookAtScreen;
+use App\Mcp\Tools\Devices\OpenDevice;
 use App\Mcp\Tools\Drive\DeleteFile;
 use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\ListDrive;
@@ -175,6 +181,12 @@ final class Toolset
         OpenBrowserPage::class,
         DoBrowserStep::class,
         CloseBrowserPage::class,
+        ListDevices::class,
+        ConnectDevice::class,
+        LookAtScreen::class,
+        OpenDevice::class,
+        DoDeviceStep::class,
+        CloseDevice::class,
         ListWorkflows::class,
         GetWorkflow::class,
         ListWorkflowFolders::class,

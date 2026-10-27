@@ -9,6 +9,9 @@ use App\Models\Drive\DriveFolder;
 use App\Models\Project;
 use App\Models\Ticket\Ticket;
 use App\Models\User;
+use App\Support\Device\Android;
+use App\Support\Device\DeviceCheck;
+use App\Support\Device\Devices;
 use App\Support\Folders;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
@@ -115,7 +118,7 @@ final class SuiteRun
                 // Set first, so a slow run is never started twice for one time
                 $suite->forceFill(['next_run_at' => $suite->nextRunAfter(CarbonImmutable::now())])->save();
 
-                if (BrowserCheck::unready(['title' => '', 'steps' => array_merge(...array_column($suite->checks, 'steps'))]) !== null) {
+                if (collect($suite->checks)->contains(fn (array $check) => BrowserCheck::unready($check) !== null)) {
                     return;
                 }
 
@@ -154,6 +157,11 @@ final class SuiteRun
                 BrowserCheck::stop($run->ref_id);
             } catch (ConnectionException|RuntimeException $problem) {
                 report($problem);
+            }
+
+            // Or the device doing it
+            if (Android::there()) {
+                rescue(fn () => DeviceCheck::stop($run->ref_id));
             }
         }
 
@@ -275,7 +283,8 @@ final class SuiteRun
         // Every check in one browser, filmed as one: asked for once, each
         // check's part of the answer then kept as its own -- once everyone
         // in it could be signed in
-        $film = ($settings['one_film'] ?? false) && $failed === [] && $checks !== []
+        // -- in the browser alone: a check on a device is filmed by the device
+        $film = ($settings['one_film'] ?? false) && $failed === [] && $checks !== [] && ! collect($checks)->contains(fn (array $check) => isset($check['device']))
             // One browser for the whole film, so one microphone: the first check's that has one
             ? self::film(array_map(fn (array $check, ?string $as) => [...$check, 'as' => $as], $checks, $whom), $settings, $values, $run->ref_id, $states, $limits,
                 $suite->microphoneFor(collect($checks)->pluck('microphone')->filter()->first()))
@@ -286,6 +295,8 @@ final class SuiteRun
             // Its sign-in failed: said once, on the sign-in, not as every check failing at its first step
             $notRun = $whom[$at] !== null && isset($failed[$whom[$at]]) ? "Not run: signing in as \"{$whom[$at]}\" failed." : null;
             $notRun ??= $failed !== [] && ($settings['one_film'] ?? false) ? 'Not filmed: a sign-in failed first.' : null;
+            // A device is the machine's own: only for its admins, and what they set to run
+            $notRun ??= isset($check['device']) && ! Devices::allowedFor($by, $suite) ? 'Not run: only the app\'s admins can run checks on an Android device.' : null;
 
             if ($notRun !== null) {
                 $results[] = ['id' => $check['id'], 'title' => trim($check['title']) ?: 'Untitled check', 'ok' => false, 'steps' => [], 'planned' => count($check['steps']),
@@ -305,10 +316,12 @@ final class SuiteRun
             $check['title'] = trim($check['title']) ?: 'Untitled check';
 
             try {
-                $answer = $film === null
-                    ? BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
-                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null))
-                    : self::chapter($film, $at);
+                $answer = match (true) {
+                    $film !== null => self::chapter($film, $at),
+                    isset($check['device']) => DeviceCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['device'], $run->ref_id, $limits, $check['log_tag'] ?? null),
+                    default => BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
+                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null)),
+                };
                 // Where in the one film it begins, for its player to go to
                 $filmAt = $film !== null && isset($film['starts'][$at]) ? (int) $film['starts'][$at] : null;
                 $halted = $answer['halted'] && count($answer['steps']) < count($check['steps']);
@@ -353,6 +366,8 @@ final class SuiteRun
                     })),
                     ...($filmAt !== null ? ['film_at' => $filmAt] : []),
                     ...($halted ? ['stopped' => true] : []),
+                    // The device it was done on, and what it logged meanwhile
+                    ...(isset($check['device']) ? ['device' => $answer['device'] ?? null, 'device_log' => $answer['device_log'] ?? null] : []),
                 ];
                 $stopped = $halted;
             } catch (Throwable $problem) {
@@ -369,7 +384,7 @@ final class SuiteRun
                         $problem instanceof RuntimeException => $problem->getMessage(),
                         // Given up on, rather than not there: the site was slow to answer
                         $problem instanceof ConnectionException && str_contains($problem->getMessage(), 'timed out') => 'It took longer than the browser was given: the site was slow to answer.',
-                        default => 'The browser could not be reached.',
+                        default => isset($check['device']) ? 'The devices\' service could not be reached.' : 'The browser could not be reached.',
                     },
                 ];
                 report($problem);

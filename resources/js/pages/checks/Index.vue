@@ -23,6 +23,7 @@ defineProps<{
     newSuite: string;
     speeds: Record<Exclude<Speed, 'custom'>, Pace>;
     limits: Limits;
+    devices?: boolean;
 }>();
 </script>
 
@@ -44,6 +45,7 @@ defineProps<{
             :new-suite="newSuite"
             :speeds="speeds"
             :limits="limits"
+            :devices="devices"
         />
     </div>
 </template>

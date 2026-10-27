@@ -13,9 +13,13 @@ import {
     MoveDown,
     MousePointer2,
     MousePointerClick,
+    Package,
     Paperclip,
+    Rocket,
+    Settings2,
     Spline,
     TextCursorInput,
+    Trash2,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import type { StepKind } from './steps';
@@ -40,6 +44,10 @@ export const KIND_ICONS: Record<StepKind, Component> = {
     move: Spline,
     up: Hand,
     drag: Move,
+    launch: Rocket,
+    install: Package,
+    clear: Trash2,
+    set: Settings2,
 };
 
 // Checking steps stand out from doing ones
@@ -61,4 +69,8 @@ export const KIND_TONE: Record<StepKind, string> = {
     move: 'text-violet-600 bg-violet-500/10',
     up: 'text-violet-600 bg-violet-500/10',
     drag: 'text-violet-600 bg-violet-500/10',
+    launch: 'text-sky-600 bg-sky-500/10',
+    install: 'text-sky-600 bg-sky-500/10',
+    clear: 'text-sky-600 bg-sky-500/10',
+    set: 'text-sky-600 bg-sky-500/10',
 };
