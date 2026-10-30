@@ -277,7 +277,8 @@ const expand = () => {
 // to show yet (empty or broken), a click goes to the source instead. The
 // preview's mousedown is cancelled: otherwise the browser drops the caret into
 // the source, and the editor reveals it before the click lands.
-const onPreviewClick = () => {
+const onPreviewClick = (event: MouseEvent) => {
+    if (props.kind.pick?.(event)) return;
     if (svg.value && !error.value) expand();
     else if (!isEditing.value) startEditing();
 };

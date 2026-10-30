@@ -1,6 +1,7 @@
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import { VueNodeViewRenderer } from '@tiptap/vue-3';
 import type { VueNodeViewRendererOptions } from '@tiptap/vue-3';
+import { Fragment } from '@tiptap/pm/model';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { createLowlight } from 'lowlight';
 
@@ -84,6 +85,52 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
         class: 'custom-code-block',
     },
 }).extend({
+    // A block as it is drawn on the page -- its toolbar, its drawing, its
+    // controls, its text -- read back as the block it is, however the page
+    // comes to be read: pasted or dropped from a note on screen, or the
+    // editor reading its own page again. Its kind is on its wrapper, its
+    // text in its code (or, for one that keeps its text out of sight, on
+    // the wrapper too); the rest is left out. Without, the toolbar's words
+    // came back as paragraphs and the block as plain code (2026-10-25).
+    parseHTML() {
+        return [
+            {
+                tag: '[data-code-block][data-code-source]',
+                priority: 60,
+                preserveWhitespace: 'full',
+                getAttrs: (element) => ({
+                    language: element.getAttribute('data-code-block'),
+                }),
+                getContent: (element, schema) => {
+                    const source = (element as HTMLElement).getAttribute(
+                        'data-code-source',
+                    );
+
+                    return source
+                        ? Fragment.from(schema.text(source))
+                        : Fragment.empty;
+                },
+            },
+            {
+                tag: '[data-code-block]',
+                priority: 60,
+                preserveWhitespace: 'full',
+                getAttrs: (element) => ({
+                    language: element.getAttribute('data-code-block'),
+                }),
+                contentElement: (element) =>
+                    (element as HTMLElement).querySelector<HTMLElement>(
+                        '[data-node-view-content]',
+                    ) ??
+                    (element as HTMLElement).querySelector<HTMLElement>(
+                        'code',
+                    ) ??
+                    document.createElement('code'),
+            },
+            ...(this.parent?.() ?? []),
+        ];
+    },
+
     addNodeView() {
         const EMBEDS = [
             'mermaid',
@@ -112,19 +159,37 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
         ): (typeof EMBEDS)[number] | 'code' =>
             EMBEDS.find((kind) => kind === node.attrs.language) ?? 'code';
 
-        // The view is picked once per node, so returning false when a block
-        // changes kind makes ProseMirror rebuild it with the other component
-        const update: VueNodeViewRendererOptions['update'] = ({
-            oldNode,
-            newNode,
-            updateProps,
-        }) => {
-            if (kindOf(oldNode) !== kindOf(newNode)) return false;
-            updateProps();
-            return true;
+        // What a block's wrapper says of it, for it to be read back as itself
+        // (parseHTML): its kind, and its text where that is not on the page
+        const mark = (
+            dom: Element | null | undefined,
+            node: ProseMirrorNode,
+        ) => {
+            if (!(dom instanceof HTMLElement)) return;
+            dom.setAttribute('data-code-block', node.attrs.language ?? '');
+
+            if (OUT_OF_SIGHT.has(kindOf(node))) {
+                dom.setAttribute('data-code-source', node.textContent);
+            }
         };
 
         return (props) => {
+            let dom: Element | null = null;
+
+            // The view is picked once per node, so returning false when a
+            // block changes kind makes ProseMirror rebuild it with the other
+            // component
+            const update: VueNodeViewRendererOptions['update'] = ({
+                oldNode,
+                newNode,
+                updateProps,
+            }) => {
+                if (kindOf(oldNode) !== kindOf(newNode)) return false;
+                updateProps();
+                mark(dom, newNode);
+                return true;
+            };
+
             const views = {
                 mermaid: MermaidBlock,
                 circuit: CircuitBlock,
@@ -165,6 +230,9 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             if (OUT_OF_SIGHT.has(kindOf(props.node))) {
                 Object.defineProperty(view, 'contentDOM', { get: () => null });
             }
+
+            dom = (view as { dom?: Element }).dom ?? null;
+            mark(dom, props.node);
 
             return view;
         };

@@ -1,6 +1,7 @@
 // A circuit in a note: a ```circuit block drawn from its text with a board's
-// own symbols, a mistake in the text said with its line, an example picked
-// over what was written only after a yes, and the drawing kept as a picture.
+// own symbols, a mistake in the text said with its line, a part's value set
+// by clicking it, an example picked over what was written only after a yes,
+// and the drawing kept as a picture.
 import { readFile } from 'node:fs/promises';
 import { SHOTS, makeNote, runBoard } from './harness.mjs';
 
@@ -22,7 +23,7 @@ R1 -- Q7.b`;
 await runBoard(
     '/notes',
     async (board) => {
-        const { page, check } = board;
+        const { page, check, soon } = board;
         const base = new URL(page.url()).origin;
         const ref = await makeNote(
             board,
@@ -90,6 +91,43 @@ await runBoard(
         await page.evaluate(() =>
             document.documentElement.classList.remove('dark'),
         );
+
+        // --- a part's value, set by clicking the part where it is drawn
+        await drawn.locator('[data-part="R2"]').click();
+        await page.locator('[data-test="circuit-value"]').waitFor();
+        check(
+            'a click on a part opens its value there',
+            (await page
+                .locator('[data-test="circuit-value-input"]')
+                .inputValue()) === '4.7 kΩ',
+        );
+        await page.locator('[data-test="circuit-value-up"]').click();
+        await soon(
+            'a step up is the next value resistors come in, written into the text',
+            async () =>
+                (await drawn.locator('code').textContent()).includes(
+                    'R2: 5.6 kΩ',
+                ) &&
+                (
+                    await drawn
+                        .locator('.circuit-svg svg text')
+                        .allTextContents()
+                ).includes('5.6 kΩ'),
+            () => drawn.locator('code').textContent(),
+        );
+        await page.locator('[data-test="circuit-value-input"]').fill('2k2');
+        await page.keyboard.press('Enter');
+        await soon(
+            'and one typed as it is written',
+            async () =>
+                (
+                    await drawn
+                        .locator('[data-test="circuit-part-R2"]')
+                        .innerText()
+                ).includes('2.2 kΩ'),
+            () => drawn.locator('[data-test="circuit-parts"]').innerText(),
+        );
+        await page.keyboard.press('Escape');
 
         // --- an example over what was written: asked first, in the app
         await drawn.locator('.diagram-type-select').click();

@@ -24,4 +24,9 @@ export type DiagramKind = {
     image: (source: string, type: 'png' | 'svg') => Promise<Blob>;
     // Drawn in the theme's own colours, so drawn again when the theme flips
     themed: boolean;
+    /**
+     * A click on the drawing the kind takes for itself -- a circuit's part,
+     * to set its value -- rather than opening it full size. True if taken.
+     */
+    pick?: (event: MouseEvent) => boolean;
 };

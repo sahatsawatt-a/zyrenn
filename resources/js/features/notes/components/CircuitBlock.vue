@@ -28,19 +28,150 @@
                 Values
             </button>
         </template>
+
+        <!-- Each part's value, to set: the same as a click on it -->
+        <template v-if="values.length" #controls>
+            <div
+                class="circuit-controls"
+                contenteditable="false"
+                data-test="circuit-parts"
+            >
+                <button
+                    v-for="part in values"
+                    :key="part.name"
+                    type="button"
+                    class="circuit-chip"
+                    :class="{ 'is-tried': part.name in tried }"
+                    :aria-label="`Set ${part.name}, ${part.label.toLowerCase()}: ${valueText(part.value, part.unit)}`"
+                    :data-test="`circuit-part-${part.name}`"
+                    @click="choose(part.name, $event.currentTarget as Element)"
+                >
+                    <span class="font-semibold">{{ part.name }}</span>
+                    {{ valueText(part.value, part.unit) }}
+                </button>
+                <button
+                    v-if="Object.keys(tried).length && !editable"
+                    type="button"
+                    class="circuit-reset"
+                    data-test="circuit-reset"
+                    @click="reset"
+                >
+                    Back to as written
+                </button>
+                <!-- A part's value, set where it is: stepped, typed or slid -->
+                <Popover
+                    :open="!!chosen"
+                    @update:open="(open) => !open && close()"
+                >
+                    <PopoverAnchor v-if="anchor" :reference="anchor" />
+                    <PopoverContent
+                        v-if="chosen"
+                        class="w-72 space-y-3 p-3"
+                        :side-offset="6"
+                        data-test="circuit-value"
+                        @open-auto-focus.prevent
+                    >
+                        <p class="text-sm">
+                            <span class="font-semibold">{{ chosen.name }}</span>
+                            <span class="text-muted-foreground">
+                                · {{ chosen.label }}</span
+                            >
+                        </p>
+                        <div class="flex items-center gap-1.5">
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                class="size-9 shrink-0"
+                                :aria-label="`Less: ${chosen.name} down a step`"
+                                data-test="circuit-value-down"
+                                @click="step(-1)"
+                            >
+                                <Minus />
+                            </Button>
+                            <Input
+                                :model-value="
+                                    typing ??
+                                    valueText(chosen.value, chosen.unit)
+                                "
+                                class="h-9 min-w-0 flex-1 text-center text-base font-medium"
+                                :aria-label="`${chosen.name}'s value`"
+                                data-test="circuit-value-input"
+                                @update:model-value="typing = String($event)"
+                                @keydown.enter.prevent="typed"
+                                @blur="typed"
+                            />
+                            <Button
+                                variant="outline"
+                                size="icon"
+                                class="size-9 shrink-0"
+                                :aria-label="`More: ${chosen.name} up a step`"
+                                data-test="circuit-value-up"
+                                @click="step(1)"
+                            >
+                                <Plus />
+                            </Button>
+                        </div>
+                        <RangeField
+                            :model-value="stepAt"
+                            :min="0"
+                            :max="steps.length - 1"
+                            :step="1"
+                            :label="`${chosen.name}'s value`"
+                            :format="false"
+                            data-test="circuit-value-slider"
+                            @update:model-value="slide"
+                            @change="slid"
+                        />
+                        <!-- What it comes to, once the values are shown -->
+                        <p
+                            v-if="showing && chosenNote"
+                            class="text-primary text-sm"
+                            data-test="circuit-value-worked"
+                        >
+                            {{ chosenNote }}
+                        </p>
+                        <p
+                            v-else-if="!editable"
+                            class="text-muted-foreground text-xs"
+                        >
+                            Yours to try: the note keeps its own.
+                        </p>
+                    </PopoverContent>
+                </Popover>
+            </div>
+        </template>
     </DiagramBlock>
 </template>
 
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
 import { nodeViewProps } from '@tiptap/vue-3';
+import { Minus, Plus } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import RangeField from '@/components/common/RangeField.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Popover,
+    PopoverAnchor,
+    PopoverContent,
+} from '@/components/ui/popover';
 import {
     circuitExamples,
     exampleFor,
 } from '@/features/boards/circuit/examples';
 import { parseCircuit } from '@/features/boards/circuit/parse';
+import {
+    partValues,
+    steppedValue,
+    typedValue,
+    valueSteps,
+    valueText,
+    withValue,
+} from '@/features/boards/circuit/partValues';
 import { renderCircuit } from '@/features/boards/circuit/render';
+import { solveCircuit } from '@/features/boards/circuit/solve';
+import { noteFor } from '@/features/boards/circuit/values';
 import type { DiagramKind } from '@/features/notes/lib/diagramKind';
 import { buildCircuit } from '@/features/circuits/buildCircuit';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
@@ -49,8 +180,12 @@ import DiagramBlock from './DiagramBlock.vue';
 
 // A circuit in a note, drawn from a few lines of text with the symbols and
 // wires a board uses (features/boards/circuit). The block itself is
-// DiagramBlock, as it is for Mermaid.
+// DiagramBlock, as it is for Mermaid. A part's value is set where it is
+// drawn: a click on it, or on its chip under the drawing.
 const props = defineProps(nodeViewProps);
+
+// A note's circuit is drawn larger than a board's, to be read at a glance
+const NOTE_SCALE = 1.4;
 
 // ---------------------------------------------------------------- its values
 // The circuit worked out -- the voltage on each wire, the current through
@@ -81,10 +216,178 @@ const asked = computed(() => {
 const offered = computed(
     () => asked.value.shown || asked.value.hidden || asked.value.driven,
 );
-const chosen = ref<boolean | null>(null);
-const showing = computed(() => chosen.value ?? asked.value.shown);
+const chosenShowing = ref<boolean | null>(null);
+const showing = computed(() => chosenShowing.value ?? asked.value.shown);
 // Counted up for the drawing to be made again
 const turn = ref(0);
+
+const toggle = () => {
+    chosenShowing.value = !showing.value;
+    turn.value += 1;
+};
+
+// ------------------------------------------------------- setting a value
+// Where the note can be changed, a value set is written into its text; where
+// it can't, it is the reader's own to try -- the drawing and what it comes
+// to follow it -- and is not kept. A slider being slid is tried as it goes,
+// and written once let go.
+const editable = computed(() => props.editor.isEditable);
+const tried = ref<Record<string, number>>({});
+
+const triedOn = (source: string) =>
+    Object.entries(tried.value).reduce((text, [name, value]) => {
+        const part = partValues(text).find((each) => each.name === name);
+
+        return part ? withValue(text, name, value, part.unit) : text;
+    }, source);
+
+const shownSource = computed(() => triedOn(props.node.textContent));
+const values = computed(() => partValues(shownSource.value));
+
+const write = (text: string) => {
+    const pos = props.getPos();
+
+    if (typeof pos !== 'number' || text === props.node.textContent) {
+        return;
+    }
+
+    const { tr, schema } = props.editor.state;
+    tr.replaceWith(
+        pos + 1,
+        pos + 1 + props.node.content.size,
+        schema.text(text),
+    );
+    props.editor.view.dispatch(tr);
+};
+
+const set = (name: string, value: number, keep = true) => {
+    const part = values.value.find((each) => each.name === name);
+
+    if (!part || !(value > 0)) {
+        return;
+    }
+
+    const rest = { ...tried.value };
+    delete rest[name];
+
+    if (editable.value && keep) {
+        tried.value = rest;
+        write(withValue(props.node.textContent, name, value, part.unit));
+    } else {
+        tried.value = { ...rest, [name]: value };
+    }
+
+    turn.value += 1;
+};
+
+const reset = () => {
+    tried.value = {};
+    turn.value += 1;
+};
+
+// The part whose value is open, and what it is anchored to: its chip, or
+// the part on the drawing -- found again by its name each time, for each
+// value set draws the drawing again
+type Anchor =
+    | Element
+    | { getBoundingClientRect: () => DOMRect; contextElement?: Element };
+const chosenName = ref<string | null>(null);
+const anchor = ref<Anchor | null>(null);
+const typing = ref<string | null>(null);
+const chosen = computed(
+    () => values.value.find((each) => each.name === chosenName.value) ?? null,
+);
+
+const choose = (name: string, at: Anchor) => {
+    chosenName.value = name;
+    anchor.value = at;
+    typing.value = null;
+};
+
+const close = () => {
+    chosenName.value = null;
+    typing.value = null;
+};
+
+const steps = computed(() =>
+    chosen.value ? valueSteps(chosen.value.unit, chosen.value.value) : [1],
+);
+const stepAt = computed(() => {
+    const value = chosen.value?.value ?? 1;
+
+    return steps.value.reduce(
+        (best, each, at) =>
+            Math.abs(Math.log(each / value)) <
+            Math.abs(Math.log(steps.value[best] / value))
+                ? at
+                : best,
+        0,
+    );
+});
+
+const step = (by: 1 | -1) => {
+    if (chosen.value) {
+        typing.value = null;
+        set(
+            chosen.value.name,
+            steppedValue(chosen.value.value, chosen.value.unit, by),
+        );
+    }
+};
+
+const slide = (at: number) =>
+    chosen.value && set(chosen.value.name, steps.value[at], false);
+const slid = (at: number) =>
+    chosen.value && set(chosen.value.name, steps.value[at]);
+
+// Typed as a value is written: "4.7k", "330", "9V"
+const typed = () => {
+    const value = typing.value === null ? null : typedValue(typing.value);
+
+    if (chosen.value && value !== null) {
+        set(chosen.value.name, value);
+    }
+
+    typing.value = null;
+};
+
+// What flows through the part open, and what is across it
+const chosenNote = computed(() => {
+    const read = parseCircuit(shownSource.value);
+
+    if (!chosen.value || !read.ok) {
+        return '';
+    }
+
+    const solved = solveCircuit(read.circuit);
+    const answer = solved.ok ? solved.parts.get(chosen.value.name) : undefined;
+    const part = read.circuit.parts.find(
+        (each) => each.name === chosen.value?.name,
+    );
+
+    if (!answer) {
+        return '';
+    }
+
+    // Said in words here, where there is room: what each number is
+    const source = !!part?.symbol.source;
+    const [current, across] = noteFor(answer, source).split(' · ');
+
+    if (
+        !current ||
+        answer.state === 'off' ||
+        Math.abs(answer.current) < 1e-12
+    ) {
+        return noteFor(answer, source);
+    }
+
+    return [
+        `${current} ${source ? 'flows out of it' : 'through it'}`,
+        across ? `${across} across it` : '',
+    ]
+        .filter(Boolean)
+        .join(', ');
+});
 
 // The circuit built on a breadboard, as a new circuit to wire and run --
 // called after the note it was in
@@ -95,15 +398,10 @@ const toBreadboard = () => {
 
     building.value = true;
     buildCircuit(
-        textOnBreadboard(props.node.textContent),
+        textOnBreadboard(shownSource.value),
         note ? `${note} on a breadboard` : 'Circuit from a note',
         () => (building.value = false),
     );
-};
-
-const toggle = () => {
-    chosen.value = !showing.value;
-    turn.value += 1;
 };
 
 const circuitKind: DiagramKind = {
@@ -113,11 +411,33 @@ const circuitKind: DiagramKind = {
     empty: 'Empty circuit — pick an example above or click to write one.',
     groups: [{ name: 'Examples', templates: circuitExamples }],
     detect: exampleFor,
-    // Drawn in the note's own text colour, so it follows light and dark
-    render: async (source) => renderCircuit(source, { values: showing.value }),
+    // Drawn in the note's own text colour, so it follows light and dark;
+    // only the parts with a number to set are left to be clicked
+    render: async (source) => {
+        const tryOn = triedOn(source);
+        const drawn = renderCircuit(tryOn, {
+            values: showing.value,
+            pickable: true,
+            scale: NOTE_SCALE,
+        });
+
+        if (!drawn.ok) {
+            return drawn;
+        }
+
+        const settable = new Set(partValues(tryOn).map((part) => part.name));
+
+        return {
+            ok: true,
+            svg: drawn.svg.replace(
+                /<rect data-part="([^"]*)"[^>]*\/>/g,
+                (rect, name: string) => (settable.has(name) ? rect : ''),
+            ),
+        };
+    },
     image: async (source, type) => {
         // A file stands on its own: dark ink, white paper
-        const drawn = renderCircuit(source, {
+        const drawn = renderCircuit(triedOn(source), {
             ink: '#0f172a',
             paper: '#ffffff',
             values: showing.value,
@@ -132,6 +452,28 @@ const circuitKind: DiagramKind = {
             : svgToPng(drawn.svg, drawn.width, drawn.height);
     },
     themed: false,
+    // A click on a part with a number opens its value there
+    pick: (event) => {
+        const hit = (event.target as Element | null)?.closest?.('[data-part]');
+        const name = hit?.getAttribute('data-part');
+
+        if (!hit || !name || !values.value.some((each) => each.name === name)) {
+            return false;
+        }
+
+        const block = hit.closest('.diagram-block') ?? hit;
+
+        choose(name, {
+            getBoundingClientRect: () =>
+                (
+                    block.querySelector(`[data-part="${CSS.escape(name)}"]`) ??
+                    block
+                ).getBoundingClientRect(),
+            contextElement: block,
+        });
+
+        return true;
+    },
 };
 </script>
 
@@ -140,5 +482,57 @@ const circuitKind: DiagramKind = {
     color: var(--primary);
     border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
     background: color-mix(in oklab, var(--primary) 8%, var(--background));
+}
+
+/* A part that can be set shows it is there to click */
+:deep(.circuit-picks rect) {
+    cursor: pointer;
+}
+:deep(.circuit-picks rect:hover) {
+    fill: color-mix(in oklab, var(--primary) 12%, transparent);
+}
+
+.circuit-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.625rem 1rem 0.75rem;
+    border-top: 1px solid var(--border);
+    user-select: none;
+}
+
+.circuit-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    padding: 0.25rem 0.625rem;
+    font-size: 0.8125rem;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+.circuit-chip:hover {
+    background-color: var(--muted);
+}
+.circuit-chip.is-tried {
+    color: var(--primary);
+    border-color: color-mix(in oklab, var(--primary) 45%, var(--border));
+}
+
+.circuit-reset {
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+    cursor: pointer;
+}
+.circuit-reset:hover {
+    color: var(--foreground);
+}
+
+@media print {
+    .circuit-controls {
+        display: none;
+    }
 }
 </style>
