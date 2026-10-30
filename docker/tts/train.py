@@ -107,6 +107,18 @@ def main():
                 os._exit(0)
 
     T.EMA = Keeper
+
+    # The data read in this process, not by workers: each worker was a fork of it, and a run carried on from a
+    # save had two (F5 makes a second loader to skip the batches done), 1.1 GB between them -- the save then came
+    # near the container's 6 GB. An update waits 3.5 s on the GPU; reading its clips here costs next to nothing
+    real_loader = T.DataLoader
+
+    def loader(*args, **kwargs):
+        if kwargs.get("num_workers") == 0:
+            kwargs["persistent_workers"] = False
+        return real_loader(*args, **kwargs)
+
+    T.DataLoader = loader
     mel = dict(n_fft=1024, hop_length=256, win_length=1024, n_mel_channels=100, target_sample_rate=24000, mel_spec_type="vocos")
     vocab_map, vocab_size = get_tokenizer(VOCAB, "custom")
     model = CFM(transformer=DiT(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_layers=4, text_mask_padding=False,
@@ -166,7 +178,7 @@ def main():
     os.symlink(data, target)
     dataset = load_dataset(name, "custom", mel_spec_kwargs=mel)
     say(state="training", started=time.time())
-    trainer.train(dataset, num_workers=1, resumable_with_seed=666)
+    trainer.train(dataset, num_workers=0, resumable_with_seed=666)
     say(state="paused")
 
 
