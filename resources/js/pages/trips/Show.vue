@@ -370,19 +370,30 @@ watch(map, (made) => {
 
 // With nothing unsaved here, their copy is loaded quietly; with changes of
 // our own, the next save finds theirs and asks which to keep
-usePresence(() => `trips.${props.trip.ref_id}`, {
-    changed: (change: { change: 'saved' | 'deleted'; revision: number }) => {
-        if (change.change === 'deleted') {
-            toast.info('Someone deleted this trip.');
-            router.visit(index());
-        } else if (plan.canCatchUp(change.revision)) {
-            router.reload({
-                only: ['trip'],
-                onSuccess: () => plan.catchUp(props.trip),
-            });
-        }
+const theirs = () =>
+    router.reload({
+        only: ['trip'],
+        onSuccess: () => plan.catchUp(props.trip),
+    });
+
+usePresence(
+    () => `trips.${props.trip.ref_id}`,
+    {
+        changed: (change: {
+            change: 'saved' | 'deleted';
+            revision: number;
+        }) => {
+            if (change.change === 'deleted') {
+                toast.info('Someone deleted this trip.');
+                router.visit(index());
+            } else if (plan.canCatchUp(change.revision)) {
+                theirs();
+            }
+        },
     },
-});
+    // Back after a break: theirs, if it is newer and nothing waits here
+    theirs,
+);
 
 const conflictOpen = computed({
     get: () => plan.conflict.value !== null,

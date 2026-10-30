@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/vue3';
 import { echo, echoIsConfigured } from '@laravel/echo-vue';
 import { useDebounceFn } from '@vueuse/core';
 import { onBeforeUnmount } from 'vue';
+import { useSocketState } from './useSocketState';
 
 // What a space's lists are of, as the server says when one changes (Listed::KINDS)
 export type ListKind =
@@ -73,6 +74,8 @@ export function useSpaceChanges(
     };
 
     echo().private(channel).listen('.listed.changed', heard);
+    // Back after a break (a hidden tab lets the socket go): whatever changed meanwhile
+    useSocketState(() => void again());
 
     // Only this page stops listening: the user's channel carries their chats too
     onBeforeUnmount(() => {

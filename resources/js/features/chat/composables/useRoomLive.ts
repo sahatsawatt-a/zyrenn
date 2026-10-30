@@ -14,11 +14,14 @@ export function useRoomLive(
     {
         heard,
         moved,
+        missed,
     }: {
         // A message someone else wrote
         heard: (message: Message) => void;
         // Someone else moved a customer's chat, took it or tagged it -- or a workflow did
         moved: () => void;
+        // Back after a break in live updates: what was said meanwhile, asked for again
+        missed: () => void;
     },
 ) {
     // Read as it arrives, while the page is open. Sent at once and kept alive past
@@ -45,15 +48,19 @@ export function useRoomLive(
         }
     }
 
-    const presence = usePresence(() => `chats.${room().ref_id}`, {
-        'chat.message': (event: { message: Message }) => {
-            heard(event.message);
-            void readUpTo(event.message.id);
-            // What a customer sends opens their chat again
-            moved();
+    const presence = usePresence(
+        () => `chats.${room().ref_id}`,
+        {
+            'chat.message': (event: { message: Message }) => {
+                heard(event.message);
+                void readUpTo(event.message.id);
+                // What a customer sends opens their chat again
+                moved();
+            },
+            'chat.room': () => moved(),
         },
-        'chat.room': () => moved(),
-    });
+        missed,
+    );
 
     // Nobody else is in one's own room
     const others =

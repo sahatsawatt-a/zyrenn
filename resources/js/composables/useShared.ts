@@ -5,6 +5,7 @@ import { toast } from 'vue-sonner';
 import * as Y from 'yjs';
 import { appWasUpdated, holdAppUpdate } from '@/lib/appUpdates';
 import { colourFor } from '@/lib/live';
+import { restWhenHidden } from '@/lib/restWhenHidden';
 
 /**
  * Whether notes and boards are edited live here, through the collaboration
@@ -94,6 +95,15 @@ export function useShared(name: string) {
                 });
             }
         },
+    });
+
+    // Let go while the tab is hidden, so the server can put the document
+    // away; Yjs merges whatever changed meanwhile when it connects again.
+    // Not while changes made here still wait to reach it
+    const stopResting = restWhenHidden({
+        rest: () => provider.disconnect(),
+        wake: () => void provider.connect(),
+        busy: () => unsynced.value > 0,
     });
 
     // Zyrenn updated while changes made here wait to reach the server (offline):
@@ -197,6 +207,7 @@ export function useShared(name: string) {
 
     onBeforeUnmount(() => {
         removeBefore();
+        stopResting();
         provider.destroy();
         document.destroy();
     });

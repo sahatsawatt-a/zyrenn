@@ -7,7 +7,8 @@ import AuthLayout from './layouts/AuthLayout.vue';
 import SettingsLayout from './layouts/settings/Layout.vue';
 import { watchForUpdates } from './lib/appUpdates';
 import { initializeFlashToast } from './lib/flashToast';
-import { configureEcho } from '@laravel/echo-vue';
+import { configureEcho, echo } from '@laravel/echo-vue';
+import { restWhenHidden } from './lib/restWhenHidden';
 import { followSystemParts } from './features/designs/system/edited';
 
 // The socket rides the page's own origin: nginx carries /app/ through to Reverb
@@ -26,6 +27,19 @@ if (typeof window !== 'undefined') {
         wssPort: Number(window.location.port || 443),
         forceTLS: window.location.protocol === 'https:',
         enabledTransports: ['ws', 'wss'],
+    });
+
+    // Let go while the tab is hidden (lib/restWhenHidden). Its channels
+    // stay, and are joined again when it connects
+    const pusher = () =>
+        (
+            echo().connector as {
+                pusher: { connect: () => void; disconnect: () => void };
+            }
+        ).pusher;
+    restWhenHidden({
+        rest: () => pusher().disconnect(),
+        wake: () => pusher().connect(),
     });
 
     // A newer build out: reloaded at a quiet moment (lib/appUpdates)

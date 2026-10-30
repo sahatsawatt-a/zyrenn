@@ -2,15 +2,20 @@ import { usePage } from '@inertiajs/vue3';
 import { echo, echoIsConfigured } from '@laravel/echo-vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import type { Member } from '@/lib/live';
+import { useSocketState } from './useSocketState';
 
 /**
  * Being on a note's, board's or table's presence channel while its page is
  * open: who else is there, and what they change, as `on` hears it. The
  * channel follows `name`, so a page that swaps what it shows swaps channels.
+ * `missed`: what to ask for again when the socket is back after a break --
+ * a hidden tab lets it go (lib/restWhenHidden) -- since what was said
+ * meanwhile is gone.
  */
 export function usePresence(
     name: () => string,
     on: Record<string, (payload: any) => void> = {},
+    missed: () => void = () => {},
 ) {
     const page = usePage();
     const members = ref<Member[]>([]);
@@ -71,6 +76,7 @@ export function usePresence(
         }
     };
 
+    useSocketState(missed);
     watch(name, join, { immediate: true });
     onBeforeUnmount(leave);
 

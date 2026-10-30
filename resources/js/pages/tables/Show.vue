@@ -142,39 +142,43 @@ const deleteTable = () => {
 };
 
 // Everyone with the table open sees each other's changes as they are saved
-const { others } = usePresence(() => `tables.${props.table.ref_id}`, {
-    changed: (change: TableChange) => {
-        switch (change.change) {
-            case 'row':
-                upsertRow(change.row);
-                break;
-            case 'rows.deleted':
-                removeRows(change.ids);
-                break;
-            case 'table':
-                title.value = change.title;
-
-                if (change.density !== store.density.value) {
-                    heard = change.density;
-                    store.density.value = change.density;
-                }
-
-                break;
-            case 'reload':
-                reload();
-                break;
-            case 'deleted':
-                // One's own delete is heard here too: the server says where to go
-                if (deletingHere) {
+const { others } = usePresence(
+    () => `tables.${props.table.ref_id}`,
+    {
+        changed: (change: TableChange) => {
+            switch (change.change) {
+                case 'row':
+                    upsertRow(change.row);
                     break;
-                }
+                case 'rows.deleted':
+                    removeRows(change.ids);
+                    break;
+                case 'table':
+                    title.value = change.title;
 
-                toast.info('Someone deleted this table.');
-                router.visit(index());
-                break;
-        }
+                    if (change.density !== store.density.value) {
+                        heard = change.density;
+                        store.density.value = change.density;
+                    }
+
+                    break;
+                case 'reload':
+                    reload();
+                    break;
+                case 'deleted':
+                    // One's own delete is heard here too: the server says where to go
+                    if (deletingHere) {
+                        break;
+                    }
+
+                    toast.info('Someone deleted this table.');
+                    router.visit(index());
+                    break;
+            }
+        },
     },
-});
+    reload,
+);
 
 // A project's viewers read the rows; every control in the table is switched off
 const editable = canChange();

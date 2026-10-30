@@ -1,6 +1,7 @@
-import { usePage } from '@inertiajs/vue3';
+import { router, usePage } from '@inertiajs/vue3';
 import { echo, echoIsConfigured } from '@laravel/echo-vue';
 import { onBeforeUnmount, ref, watch } from 'vue';
+import { useSocketState } from './useSocketState';
 
 // One count for the whole app: the sidebar shows it, a room's page sets it as it reads
 const unread = ref(0);
@@ -63,6 +64,14 @@ export function useUnreadChats() {
             });
 
         onBeforeUnmount(() => echo().leave(channel));
+
+        // Back after a break (a hidden tab lets the socket go): the count, and
+        // the lists of chats, asked for again
+        useSocketState(() => {
+            router.reload({ only: ['unreadChats'] });
+            inboxChanges.value++;
+            chatChanges.value++;
+        });
     }
 
     return unread;

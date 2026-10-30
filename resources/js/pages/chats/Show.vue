@@ -100,6 +100,10 @@ const shown = computed(() =>
 const { others } = useRoomLive(() => props.room, {
     heard: add,
     moved: deskMoved,
+    missed: () => {
+        reloadMessages();
+        deskMoved();
+    },
 });
 const { broken, roomFace, faceOf } = useFaces(() => props.room, list);
 

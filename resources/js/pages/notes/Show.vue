@@ -71,21 +71,25 @@ watch(
     { immediate: true },
 );
 
-const { others } = usePresence(() => `notes.${props.note.ref_id}`, {
-    // A trip or table its values read changed: ask for them again
-    'values.changed': () => refreshValues(),
-    // Deleted by someone else: close it rather than edit into nothing. One's
-    // own delete is heard here too -- the request doesn't say which socket
-    // sent it -- and goes where the server sends it, back to its folder
-    deleted: () => {
-        if (deletingHere) {
-            return;
-        }
+const { others } = usePresence(
+    () => `notes.${props.note.ref_id}`,
+    {
+        // A trip or table its values read changed: ask for them again
+        'values.changed': () => refreshValues(),
+        // Deleted by someone else: close it rather than edit into nothing. One's
+        // own delete is heard here too -- the request doesn't say which socket
+        // sent it -- and goes where the server sends it, back to its folder
+        deleted: () => {
+            if (deletingHere) {
+                return;
+            }
 
-        toast.info('Someone deleted this note.');
-        router.visit(index());
+            toast.info('Someone deleted this note.');
+            router.visit(index());
+        },
     },
-});
+    refreshValues,
+);
 
 const editorRef = useTemplateRef('editorRef');
 const titleInput = useTemplateRef('titleInput');
