@@ -16,6 +16,7 @@ use App\Support\Workflow\Choices;
 use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\Health;
+use App\Support\Workflow\Layout;
 use App\Support\Workflow\Listeners;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
@@ -186,6 +187,26 @@ class WorkflowController extends Controller
             'problems' => References::allProblems($workflow),
             ...$this->publishing($workflow),
         ]);
+    }
+
+    /**
+     * Where each step goes, laid out left to right (Layout), for the steps
+     * the editor holds -- saved or not. Nothing is kept: the editor moves
+     * them, and saves that as any move.
+     */
+    public function arrange(Request $request, Workflow $workflow): JsonResponse
+    {
+        Gate::authorize('update', $workflow);
+
+        $validated = $request->validate(['definition' => ['required', 'array']]);
+
+        try {
+            $arranged = Layout::arrange(Definition::normalize($validated['definition']));
+        } catch (DefinitionInvalid $e) {
+            return response()->json(['message' => $e->getMessage(), 'errors' => ['definition' => $e->errors]], 422);
+        }
+
+        return response()->json(['positions' => collect($arranged['nodes'])->pluck('position', 'id')]);
     }
 
     /**

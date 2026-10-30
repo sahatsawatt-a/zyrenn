@@ -11,7 +11,8 @@ use InvalidArgumentException;
  * key renamed is renamed in node("…") everywhere), added (set up with their
  * kind's defaults, placed beside the step they follow, joined to it), and
  * joins undone or made. In that order, so a step added may follow one just
- * renamed, and be joined at once.
+ * renamed, and be joined at once; added in place of one taken away, it is
+ * put where that one was.
  * What comes out is checked as any save is (Definition::normalize).
  *
  * @phpstan-import-type Shape from Definition
@@ -19,11 +20,6 @@ use InvalidArgumentException;
 final class DraftEdits
 {
     private const KEY = '/^[a-z][a-z0-9_]{0,39}$/';
-
-    /** How far apart steps are placed, across and down. */
-    private const ACROSS = 320;
-
-    private const DOWN = 160;
 
     /**
      * @param  Shape  $draft
@@ -41,8 +37,12 @@ final class DraftEdits
             return ($nodes[$key] ?? throw new InvalidArgumentException("There is no step \"{$key}\". get-workflow lists them."))['id'];
         };
 
+        // Where steps taken away were: a step added in place of one goes there
+        $freed = [];
+
         foreach ($edits['remove'] ?? [] as $key) {
             $id = $idOf((string) $key);
+            $freed[$key] = $nodes[$key]['position'];
             unset($nodes[$key]);
             $edges = array_values(array_filter($edges, fn (array $edge) => $edge['source'] !== $id && $edge['target'] !== $id));
         }
@@ -89,6 +89,14 @@ final class DraftEdits
             }
 
             $after = isset($step['after']) ? ($nodes[(string) $step['after']] ?? throw new InvalidArgumentException("There is no step \"{$step['after']}\" to follow.")) : null;
+            // The one of the same key, else -- following nothing -- the first left
+            $instead = array_key_exists($key, $freed) ? $key : ($after === null ? array_key_first($freed) : null);
+            $position = self::placeFor(array_values($nodes), $after);
+
+            if ($instead !== null) {
+                $position = $freed[$instead];
+                unset($freed[$instead]);
+            }
 
             $nodes[$key] = [
                 'id' => Str::lower(Str::random(8)),
@@ -96,7 +104,7 @@ final class DraftEdits
                 'type' => $type['type'],
                 'nodeVersion' => $type['version'],
                 'label' => (string) ($step['label'] ?? $type['label']),
-                'position' => self::placeFor(array_values($nodes), $after),
+                'position' => $position,
                 'config' => [...self::defaults($type), ...self::settings($step['settings'] ?? [])],
                 'onError' => ($step['on_error'] ?? 'stop') === 'continue' ? 'continue' : 'stop',
             ];
@@ -222,11 +230,11 @@ final class DraftEdits
     private static function placeFor(array $nodes, ?array $after): array
     {
         if ($after !== null) {
-            $x = $after['position']['x'] + self::ACROSS;
+            $x = $after['position']['x'] + Layout::ACROSS;
             $y = $after['position']['y'];
 
-            while (collect($nodes)->contains(fn (array $node) => abs($node['position']['x'] - $x) < self::ACROSS / 2 && abs($node['position']['y'] - $y) < self::DOWN / 2)) {
-                $y += self::DOWN;
+            while (collect($nodes)->contains(fn (array $node) => abs($node['position']['x'] - $x) < Layout::ACROSS / 2 && abs($node['position']['y'] - $y) < Layout::DOWN / 2)) {
+                $y += Layout::DOWN;
             }
 
             return ['x' => (float) $x, 'y' => (float) $y];
@@ -236,7 +244,7 @@ final class DraftEdits
             return ['x' => 0.0, 'y' => 0.0];
         }
 
-        return ['x' => (float) (max(array_map(fn (array $node) => $node['position']['x'], $nodes)) + self::ACROSS), 'y' => 0.0];
+        return ['x' => (float) (max(array_map(fn (array $node) => $node['position']['x'], $nodes)) + Layout::ACROSS), 'y' => 0.0];
     }
 
     /**

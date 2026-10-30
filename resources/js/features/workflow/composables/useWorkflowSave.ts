@@ -1,6 +1,6 @@
 import { watch } from 'vue';
 import type { Ref } from 'vue';
-import { useRevisionedSave } from '@/composables/useRevisionedSave';
+import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
 import type {
     Definition,
     Problem,
@@ -100,6 +100,9 @@ export function useWorkflowSave({
             };
         },
         apply: (copy) => applyCopy(copy),
+        held: () => sameness({ title: title.value, definition: definition() }),
+        heldIn: (copy) =>
+            sameness({ title: copy.title, definition: copy.definition }),
     });
 
     watch(title, saving.changed);

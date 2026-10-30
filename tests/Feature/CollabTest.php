@@ -274,6 +274,38 @@ class CollabTest extends TestCase
         $this->assertSame('Map', $board->title);
     }
 
+    public function test_a_board_kept_again_unchanged_is_not_an_edit()
+    {
+        $editor = User::factory()->create();
+        $items = [['id' => 'a', 'kind' => 'sticky', 'text' => 'Hello', 'x' => 0, 'y' => 0, 'width' => 100, 'height' => 100]];
+        $board = Board::factory()->create(['title' => 'Map', 'content' => ['items' => $items]]);
+        $board->versions()->delete();
+        $this->travel(1)->hour();
+        $before = $board->fresh()->updated_at;
+
+        $keep = fn (array $items) => $this->putJson(route('collab.update', "boards.{$board->ref_id}"), [
+            'state' => 'c3RhdGU=',
+            'items' => $items,
+            'title' => 'Map',
+            'updated_by' => $editor->id,
+        ], $this->internal())->assertNoContent();
+
+        // The same items, their keys in another order, as an open board stores them
+        $keep(array_map(fn (array $item) => array_reverse($item, true), $items));
+
+        $board->refresh();
+        $this->assertSame('c3RhdGU=', $board->ydoc);
+        $this->assertTrue($before->equalTo($board->updated_at));
+        $this->assertNull($board->updated_by);
+        $this->assertSame(0, $board->versions()->count());
+
+        $items[0]['text'] = 'Bye';
+        $keep($items);
+
+        $this->assertSame($editor->id, $board->fresh()->updated_by);
+        $this->assertSame(1, $board->versions()->count());
+    }
+
     public function test_a_change_made_elsewhere_reaches_whoever_has_it_open()
     {
         $note = Note::factory()->create(['title' => 'Plan']);

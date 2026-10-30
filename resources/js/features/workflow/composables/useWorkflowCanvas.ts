@@ -92,6 +92,17 @@ export function useWorkflowCanvas({
         addEdges(copy.edges.filter((edge) => !held.has(edge.id)).map(toEdge));
     }
 
+    // Steps put where they are given, by id: tidied up, or that undone
+    function moveTo(positions: Record<string, { x: number; y: number }>) {
+        for (const [id, position] of Object.entries(positions)) {
+            const node = findNode(id);
+
+            if (node) {
+                node.position = { ...position };
+            }
+        }
+    }
+
     const keys = () => new Set(nodes.value.map((node) => node.data!.step.key));
 
     const nodeOf = (id: string | null | undefined) =>
@@ -231,6 +242,7 @@ export function useWorkflowCanvas({
         edges,
         definition,
         replaceSteps,
+        moveTo,
         keys,
         nodeOf,
         joinedOf,

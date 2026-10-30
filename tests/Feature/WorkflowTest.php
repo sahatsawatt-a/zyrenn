@@ -9,6 +9,7 @@ use App\Models\Workflow\WorkflowFolder;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Workflow\NodeTypes;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Inertia\Testing\AssertableInertia as Assert;
 use LogicException;
 use Tests\TestCase;
@@ -170,6 +171,35 @@ class WorkflowTest extends TestCase
 
         $this->assertSame(2, $workflow->versions()->count());
         $this->assertSame('Bye', $workflow->fresh()->publishedVersion->definition['nodes'][1]['config']['message']);
+    }
+
+    public function test_saving_the_same_again_or_only_moving_steps_leaves_nothing_to_publish()
+    {
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->create();
+        $this->save($user, $workflow, ['definition' => $this->finished()])->assertOk();
+        $this->actingAs($user)->postJson(route('workflows.publish', $workflow), ['revision' => $workflow->fresh()->revision])->assertOk();
+        $revision = $workflow->fresh()->revision;
+
+        // Kept with its keys in another order, as jsonb does; an open editor
+        // then sending the same: no new revision
+        $kept = $workflow->fresh()->definition;
+        $shuffled = [...$kept, 'nodes' => array_map(fn (array $node) => array_reverse($node, true), $kept['nodes'])];
+        DB::table('workflows')->where('id', $workflow->id)->update(['definition' => json_encode(array_reverse($shuffled, true))]);
+        $this->save($user, $workflow, ['definition' => $kept])
+            ->assertOk()
+            ->assertJsonPath('revision', $revision)
+            ->assertJsonPath('unpublished_changes', false);
+
+        // A step moved is saved, but there is nothing new to publish
+        $moved = $kept;
+        $moved['nodes'][1]['position'] = ['x' => 900, 'y' => 40];
+        $this->save($user, $workflow, ['definition' => $moved])
+            ->assertJsonPath('revision', $revision + 1)
+            ->assertJsonPath('unpublished_changes', false);
+
+        $this->save($user, $workflow, ['definition' => $this->finished('Bye')])
+            ->assertJsonPath('unpublished_changes', true);
     }
 
     public function test_publishing_is_refused_while_something_stands_in_the_way()

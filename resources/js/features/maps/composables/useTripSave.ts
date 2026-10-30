@@ -1,6 +1,6 @@
 import { watch } from 'vue';
 import type { Ref } from 'vue';
-import { useRevisionedSave } from '@/composables/useRevisionedSave';
+import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
 import { saveTrip, StaleSave } from '@/lib/maps';
 import type { TripContent } from '@/features/maps/lib/trip';
 import { copy } from '@/features/maps/lib/trip';
@@ -59,6 +59,9 @@ export function useTripSave({
             Object.assign(trip, copy(saved.content) as TripContent);
         },
         applied: onApplied,
+        held: () => sameness({ title: title.value, content: trip }),
+        heldIn: (saved) =>
+            sameness({ title: saved.title, content: saved.content }),
     });
 
     watch([title, () => trip], saving.changed, { deep: true });

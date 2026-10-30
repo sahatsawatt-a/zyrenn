@@ -10,6 +10,7 @@ use App\Models\Workflow\WorkflowRun;
 use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\DraftEdits;
+use App\Support\Workflow\Layout;
 use App\Support\Workflow\References;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
@@ -200,6 +201,7 @@ abstract class WorkflowTool extends FiledTool
                 'way' => $schema->string()->max(40),
                 'to' => $schema->string()->max(40)->required(),
             ]))->description('Joins to undo.'),
+            'arrange' => $schema->boolean()->description('Lay every step out anew, left to right: the trigger first, a column per step along the way, the steps a step leads to stacked in the order of its ways out. Done anyway when steps are added, taken away or joined and they sat as the app laid them out -- not when someone placed them by hand.'),
         ];
     }
 
@@ -219,11 +221,14 @@ abstract class WorkflowTool extends FiledTool
             'join.*' => ['array'],
             'unjoin' => ['nullable', 'array', 'max:200'],
             'unjoin.*' => ['array'],
+            'arrange' => ['nullable', 'boolean'],
         ];
     }
 
     /**
-     * The draft with the changes asked for, checked as any save is.
+     * The draft with the changes asked for, checked as any save is -- laid
+     * out anew when asked, or when its shape changed and the app had laid
+     * it out (Layout).
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
@@ -235,8 +240,13 @@ abstract class WorkflowTool extends FiledTool
         /** @var array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>} $edits */
         $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join']));
 
+        $draft = $workflow->draft();
+        $reshaped = array_filter(array_intersect_key($edits, array_flip(['remove', 'add', 'unjoin', 'join']))) !== [];
+
         try {
-            return Definition::normalize(DraftEdits::apply($workflow->draft(), $edits));
+            $edited = Definition::normalize(DraftEdits::apply($draft, $edits));
+
+            return ($validated['arrange'] ?? false) || ($reshaped && Layout::isArranged($draft)) ? Layout::arrange($edited) : $edited;
         } catch (DefinitionInvalid $e) {
             throw new InvalidArgumentException(implode(' ', $e->errors));
         }

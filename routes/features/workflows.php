@@ -16,6 +16,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('workflows', WorkflowController::class)->only(['show', 'update', 'destroy']);
     Route::post('workflows/{workflow}/publish', [WorkflowController::class, 'publish'])->name('workflows.publish');
+    Route::post('workflows/{workflow}/arrange', [WorkflowController::class, 'arrange'])->name('workflows.arrange');
     Route::patch('workflows/{workflow}/enabled', [WorkflowController::class, 'enable'])->name('workflows.enable');
 
     // A step's HTML as its test data fills it, beside its settings

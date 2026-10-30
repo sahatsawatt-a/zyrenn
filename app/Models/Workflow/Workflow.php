@@ -9,6 +9,7 @@ use App\Models\Concerns\KeepsRevisions;
 use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Models\User;
+use App\Support\Json;
 use App\Support\Live\Live;
 use App\Support\Workflow\Definition;
 use Database\Factories\Workflow\WorkflowFactory;
@@ -17,6 +18,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -145,11 +147,26 @@ class Workflow extends Model
     }
 
     /**
-     * Whether the draft has changed since it was last published.
+     * Whether the draft differs from what was last published -- in what it
+     * does, not in where its steps sit on the canvas.
      */
     public function hasUnpublishedChanges(): bool
     {
-        return $this->publishedVersion?->revision !== $this->revision;
+        $published = $this->publishedVersion;
+
+        if ($published === null) {
+            return true;
+        }
+
+        $working = fn (?array $definition) => array_map(
+            fn (array $node) => Arr::except($node, 'position'),
+            $definition['nodes'] ?? [],
+        );
+
+        return $published->revision !== $this->revision
+            && ! (Json::same($working($published->definition), $working($this->definition))
+                && Json::same($published->definition['edges'] ?? [], $this->definition['edges'] ?? [])
+                && Json::same($published->definition['settings'] ?? [], $this->definition['settings'] ?? []));
     }
 
     /**

@@ -41,7 +41,8 @@ import type {
 } from '@/features/workflow/types';
 import { owned } from '@/lib/projects';
 import { index as projectIndex } from '@/routes/projects/workflows';
-import { index as ownIndex, show } from '@/routes/workflows';
+import { arrange, index as ownIndex, show } from '@/routes/workflows';
+import { xsrfToken } from '@/lib/utils';
 import Tip from '@/components/common/Tip.vue';
 
 // A workflow's draft on a canvas: steps from the palette, joined by dragging
@@ -240,6 +241,42 @@ function nodesChanged(changes: NodeChange[]) {
     ) {
         nextFrom.value = null;
     }
+}
+
+// ---- tidying up ----
+
+// Every step laid out anew, left to right, as the server lays out what MCP
+// builds (Layout) -- kept as any move is, and put back by Undo
+async function tidy() {
+    const response = await fetch(arrange(props.workflow.ref_id).url, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            Accept: 'application/json',
+            'X-Requested-With': 'XMLHttpRequest',
+            'X-XSRF-TOKEN': xsrfToken(),
+        },
+        body: JSON.stringify({ definition: graph.definition() }),
+    }).catch(() => null);
+
+    if (!response?.ok) {
+        toast.error('It could not be tidied up.');
+
+        return;
+    }
+
+    const { positions } = (await response.json()) as {
+        positions: Record<string, { x: number; y: number }>;
+    };
+    const before = Object.fromEntries(
+        nodes.value.map((node) => [node.id, { ...node.position }]),
+    );
+
+    graph.moveTo(positions);
+    void nextTick(() => fitView({ padding: 0.2, duration: 400 }));
+    toast('Tidied up', {
+        action: { label: 'Undo', onClick: () => graph.moveTo(before) },
+    });
 }
 
 // ---- what stands in the way of publishing ----
@@ -612,6 +649,7 @@ function takeTheirs() {
                         @nodes-change="nodesChanged"
                         @next="palette.addAfter"
                         @add-step="palette.showPalette(true)"
+                        @tidy="tidy"
                         @drop="palette.drop"
                         @unlink="graph.unlink"
                     />

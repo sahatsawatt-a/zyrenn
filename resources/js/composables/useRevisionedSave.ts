@@ -13,6 +13,34 @@ import { holdAppUpdate } from '@/lib/appUpdates';
 
 export type SaveStatus = 'saved' | 'saving' | 'unsaved' | 'error' | 'conflict';
 
+/**
+ * A value written out the same whatever order its keys are in, with an empty
+ * list and an empty object alike (PHP gives either): for telling whether two
+ * copies hold the same.
+ */
+export function sameness(value: unknown): string {
+    const sorted = (one: unknown): unknown => {
+        if (Array.isArray(one)) {
+            return one.length ? one.map(sorted) : {};
+        }
+
+        if (one && typeof one === 'object') {
+            return Object.fromEntries(
+                Object.keys(one)
+                    .sort()
+                    .map((key) => [
+                        key,
+                        sorted((one as Record<string, unknown>)[key]),
+                    ]),
+            );
+        }
+
+        return one;
+    };
+
+    return JSON.stringify(sorted(value)) ?? '';
+}
+
 /** What one save came to: saved, refused for an older copy, or failed. */
 export type SaveOutcome<Saved, Copy> =
     | { saved: Saved }
@@ -29,6 +57,8 @@ export function useRevisionedSave<
     saved = () => {},
     apply,
     applied = () => {},
+    held,
+    heldIn,
 }: {
     firstRevision: number;
     editable: boolean;
@@ -43,6 +73,14 @@ export function useRevisionedSave<
     apply: (copy: Copy) => void | Promise<void>;
     /** Once a saved copy has replaced this page's and the page has caught up. */
     applied?: () => void;
+    /**
+     * What the page holds, as sameness() writes it: a change that comes back
+     * to what was last saved or loaded is not sent, and nothing is saved
+     * just for being open.
+     */
+    held?: () => string;
+    /** The same of a saved copy, as the server gave it. */
+    heldIn?: (copy: Copy) => string;
 }) {
     const status = ref<SaveStatus>('saved');
     const revision = ref(firstRevision);
@@ -53,6 +91,8 @@ export function useRevisionedSave<
     let changedSince = false;
     // Set while a saved copy replaces this one: that isn't an edit
     let applying = false;
+    // What was last saved or loaded, when the page can say what it holds
+    let kept = held?.();
 
     const flush = (keepalive = false): Promise<void> | null => {
         clearTimeout(timer);
@@ -67,6 +107,14 @@ export function useRevisionedSave<
             return inFlight;
         }
 
+        const sending = held?.();
+
+        if (sending !== undefined && sending === kept) {
+            status.value = 'saved';
+
+            return null;
+        }
+
         status.value = 'saving';
         changedSince = false;
         inFlight = send(revision.value, keepalive)
@@ -79,6 +127,7 @@ export function useRevisionedSave<
                     status.value = 'error';
                 } else {
                     revision.value = outcome.saved.revision;
+                    kept = sending;
                     saved(outcome.saved);
                     status.value = changedSince ? 'unsaved' : 'saved';
                 }
@@ -119,6 +168,7 @@ export function useRevisionedSave<
     const replaceWith = async (copy: Copy) => {
         applying = true;
         await apply(copy);
+        kept = heldIn?.(copy) ?? held?.();
         revision.value = copy.revision;
         status.value = 'saved';
         // What the copy changed is told of after this tick, and an editor
@@ -147,6 +197,8 @@ export function useRevisionedSave<
 
         revision.value = conflict.value.revision;
         conflict.value = null;
+        // Theirs is what is kept now, so this copy goes even if it is the last saved here
+        kept = undefined;
         status.value = 'unsaved';
         void flush();
     };

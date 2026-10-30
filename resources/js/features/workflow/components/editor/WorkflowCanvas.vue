@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Minus, Plus, Target, Unlink } from '@lucide/vue';
+import { BroomSparkles, Minus, Plus, Target, Unlink } from '@lucide/vue';
 import { Background } from '@vue-flow/background';
 import { ControlButton, Controls } from '@vue-flow/controls';
 import { MarkerType, VueFlow, useVueFlow } from '@vue-flow/core';
@@ -45,6 +45,8 @@ const emit = defineEmits<{
     // A step's "+": the next step goes after that way out of it
     next: [id: string, way: string];
     addStep: [];
+    // Every step laid out anew, left to right
+    tidy: [];
     drop: [event: DragEvent];
     unlink: [];
 }>();
@@ -157,6 +159,19 @@ defineExpose({ el });
         >
             <Unlink /> Remove connection
         </Button>
+
+        <Tip v-if="editable && nodes.length > 1" text="Tidy up" side="left">
+            <Button
+                size="icon-sm"
+                variant="outline"
+                class="bg-background/90 absolute top-3 right-12 z-10"
+                aria-label="Tidy up"
+                data-tidy
+                @click="emit('tidy')"
+            >
+                <BroomSparkles />
+            </Button>
+        </Tip>
 
         <Tip text="Fit the workflow in view" side="left">
             <Button

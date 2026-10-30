@@ -2,6 +2,7 @@
 
 namespace App\Models\Concerns;
 
+use App\Support\Json;
 use App\Support\Live\Live;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 
@@ -30,7 +31,19 @@ trait KeepsRevisions
     public static function bootKeepsRevisions(): void
     {
         static::saving(function (self $model) {
-            if ($model->exists && $model->isDirty($model->revisedBy())) {
+            if (! $model->exists) {
+                return;
+            }
+
+            // The same again, its keys perhaps in another order (jsonb keeps
+            // its own), isn't a change: nobody else is told of a new revision
+            foreach ($model->revisedBy() as $column) {
+                if ($model->isDirty($column) && Json::same($model->getOriginal($column), $model->getAttribute($column))) {
+                    $model->syncOriginalAttribute($column);
+                }
+            }
+
+            if ($model->isDirty($model->revisedBy())) {
                 $model->revision++;
             }
         });

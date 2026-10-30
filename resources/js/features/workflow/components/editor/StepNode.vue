@@ -48,6 +48,8 @@ const ring = computed(() => (props.status && RINGS[props.status]) || '');
 const type = computed(() => props.data.type);
 const tone = computed(() => toneOf(type.value));
 const icon = computed(() => iconOf(type.value));
+// Each way out past the first makes the step taller (30px each, and 16):
+// Tidy up lines steps up by their middles from that (Layout::heightOf)
 const outputs = computed(() => outputsOf(props.data.step, type.value));
 
 // A Switch's ways are called what it names them

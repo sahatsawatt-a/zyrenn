@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Board\Board;
 use App\Models\Note\Note;
+use App\Support\Json;
 use App\Support\Live\Collab;
 use App\Support\Note\NoteBlocks;
 use Illuminate\Http\JsonResponse;
@@ -94,10 +95,15 @@ class CollabController extends Controller
         }
 
         if ($thing instanceof Board) {
-            $thing->content = array_filter([
+            $content = array_filter([
                 'items' => $validated['items'],
                 'deck' => array_key_exists('deck', $validated) ? $validated['deck'] : ($thing->content['deck'] ?? null),
             ], fn ($value) => $value !== null);
+
+            // The same again, in jsonb's order or the editor's, is no change
+            if (! Json::same($thing->content, $content)) {
+                $thing->content = $content;
+            }
         }
 
         if ($thing->isDirty(['title', 'content', 'is_wide']) && $validated['updated_by'] !== null) {
