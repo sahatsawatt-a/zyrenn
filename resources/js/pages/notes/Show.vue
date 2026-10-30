@@ -15,6 +15,7 @@ import {
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
 import NoteToolbar from '@/features/notes/components/NoteToolbar.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { fetchExport } from '@/lib/exporting';
 import { formatRelativeTime, xsrfToken } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
@@ -105,6 +106,17 @@ const isWide = ref(props.note.is_wide);
 // The PDF printer (?print=, see NotePdf) reads the note as the app keeps it:
 // joining the live document, it could print before that had arrived.
 const printing = document.documentElement.dataset.printStyle !== undefined;
+
+// Opened again where it was read to; a print opens at its start
+if (!printing) {
+    useReadingPlace(
+        () => props.note.ref_id,
+        () =>
+            (editorRef.value?.$el as HTMLElement | undefined)?.querySelector?.(
+                '.ProseMirror',
+            ) ?? null,
+    );
+}
 const shared =
     sharingIsOn() && !printing ? useShared(`notes.${props.note.ref_id}`) : null;
 // The title is written into the shared map only once the saved one has

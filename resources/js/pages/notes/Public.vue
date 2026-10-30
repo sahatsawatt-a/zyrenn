@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3';
 import type { Content } from '@tiptap/vue-3';
-import { onBeforeUnmount } from 'vue';
+import { onBeforeUnmount, useTemplateRef } from 'vue';
 import AppLogoIcon from '@/components/app/AppLogoIcon.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { publicNote } from '@/features/notes/lib/publicNote';
 import { home } from '@/routes';
 
@@ -24,6 +25,16 @@ const props = defineProps<{
 
 // Set before the note is drawn: its blocks look here as they are made
 publicNote.value = props.token;
+
+// Opened again where this reader read it to
+const editorRef = useTemplateRef('editorRef');
+useReadingPlace(
+    () => `shared:${props.token}`,
+    () =>
+        (editorRef.value?.$el as HTMLElement | undefined)?.querySelector?.(
+            '.ProseMirror',
+        ) ?? null,
+);
 onBeforeUnmount(() => (publicNote.value = null));
 
 const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
@@ -68,6 +79,7 @@ const editedOn = new Date(props.note.updated_at).toLocaleDateString(undefined, {
         </div>
 
         <TiptapEditor
+            ref="editorRef"
             :content="note.content"
             :wide="note.is_wide"
             :editable="false"

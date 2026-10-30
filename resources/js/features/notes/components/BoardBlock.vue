@@ -144,6 +144,22 @@ const shownFrame = computed(() =>
     reference.value.frame === WHOLE_BOARD ? null : reference.value.frame,
 );
 
+// A frame shown takes the note's whole width, at its own shape -- with the
+// room BoardView keeps round it and for its title -- rather than a strip of
+// fixed height it is shrunk into. A whole board keeps that strip.
+const stageShape = computed(() => {
+    const frame = frames.value.find(
+        (item: Item) => item.id === shownFrame.value,
+    );
+
+    return frame && frame.width > 0 && frame.height > 0
+        ? {
+              height: 'auto',
+              aspectRatio: `${frame.width + 32} / ${frame.height + 34 + 32}`,
+          }
+        : {};
+});
+
 const link = computed(() =>
     reference.value.ref ? show.url(reference.value.ref) : '',
 );
@@ -186,7 +202,7 @@ const link = computed(() =>
         </div>
 
         <!-- The board itself, drawn the way its own page draws it -->
-        <div class="board-stage" contenteditable="false">
+        <div class="board-stage" contenteditable="false" :style="stageShape">
             <p v-if="problem" class="board-message">{{ problem }}</p>
             <p v-else-if="loading" class="board-message">Loading…</p>
             <p v-else-if="!reference.ref" class="board-message">
@@ -235,6 +251,8 @@ const link = computed(() =>
 
 .board-stage {
     height: 22rem;
+    min-height: 12rem;
+    max-height: 80vh;
 }
 
 .board-message {
