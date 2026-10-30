@@ -292,6 +292,41 @@ class WorkflowGithubTest extends TestCase
         $send($own)->assertForbidden();
     }
 
+    public function test_a_connection_with_no_token_starts_runs_on_what_github_sends_and_only_acting_on_github_needs_one()
+    {
+        Http::preventStrayRequests();
+        $user = User::factory()->create();
+
+        // Saved with nothing but a name: its webhook secret is its own, as with any
+        $this->actingAs($user)->post(route('connections.store'), ['name' => 'Repo events', 'service' => 'github'])->assertSessionHasNoErrors();
+        $github = Connection::where('service', 'github')->sole();
+        $this->actingAs($user)->getJson(route('connections.test', $github))
+            ->assertOk()->assertJsonPath('ok', true)->assertJsonPath('message', fn (string $said) => str_contains($said, 'No token'));
+
+        $nodes = [
+            $this->node('heard', 'trigger.github', ['connection' => $github->ref_id, 'on' => 'issues', 'actions' => 'opened', 'repo' => '']),
+            $this->node('said', 'data.set', ['fields' => [['name' => 'number', 'value' => '{{ trigger.issue.number }}']]]),
+        ];
+        $workflow = Workflow::factory()->for($user)->steps($nodes, [$this->edge('heard', 'said')])->create();
+        $this->actingAs($user)->postJson(route('workflows.publish', $workflow), ['revision' => $workflow->revision])->assertOk();
+        $this->actingAs($user)->patchJson(route('workflows.enable', $workflow), ['enabled' => true])->assertOk();
+
+        $body = (string) json_encode(['action' => 'opened', 'issue' => ['number' => 7, 'title' => 'Slow'], 'repository' => ['full_name' => 'zyrenn/app'], 'sender' => ['login' => 'bo']]);
+        $this->call('POST', route('hooks.github', $github->ref_id), [], [], [], [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_GITHUB_EVENT' => 'issues',
+            'HTTP_X_GITHUB_DELIVERY' => 'd-1',
+            'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, GithubCall::webhookSecret($github)),
+        ], $body)->assertOk();
+        $this->work();
+
+        $this->assertSame(['number' => 7], $this->step(WorkflowRun::sole(), 'said')->output);
+
+        // A step that acts on GitHub says what it lacks, and asks nothing of GitHub
+        $run = $this->runChain($user, [$this->node('one', 'github.issue', ['connection' => $github->ref_id, 'repo' => 'zyrenn/app', 'number' => '7'])]);
+        $this->assertStringContainsString('has no token', (string) ($this->step($run, 'one')->error['message'] ?? ''));
+    }
+
     public function test_the_pull_requests_template_tells_discord_of_one_opened_approved_and_merged_into_main()
     {
         Http::fake(['https://discord.com/api/webhooks/*' => Http::response(['id' => '991', 'channel_id' => '55', 'timestamp' => '2026-10-26T05:00:00+00:00'])]);

@@ -929,7 +929,7 @@ final class NodeTypes
                 'inputs' => [],
                 'outputs' => [self::OUT],
                 'config' => [
-                    ['name' => 'connection', 'label' => 'GitHub', 'type' => 'connection', 'required' => true, 'services' => ['github'], 'help' => 'One with a webhook secret. Its webhook address, shown on the connection, is set on the repository in GitHub, with the same secret.'],
+                    ['name' => 'connection', 'label' => 'GitHub', 'type' => 'connection', 'required' => true, 'services' => ['github'], 'help' => 'Its webhook address and secret, shown on the connection, are set on the repository in GitHub. No token is needed for this.'],
                     [
                         'name' => 'on',
                         'label' => 'When',

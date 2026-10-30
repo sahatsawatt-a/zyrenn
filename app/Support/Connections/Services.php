@@ -705,13 +705,13 @@ final class Services
         $services[self::GITHUB] = [
             'label' => 'GitHub',
             'group' => self::HTTP,
-            'hint' => 'Repositories on GitHub, for workflows to work their issues, pull requests, files, Actions and releases -- and to start on what happens in them. Make a fine-grained token at github.com/settings/personal-access-tokens, for the repositories it may touch, with the permissions the steps need (Issues, Pull requests, Contents, Actions: read and write). For a workflow to start on what happens, the webhook address and its secret are shown once this is saved, to be given to GitHub.',
+            'hint' => 'Repositories on GitHub, for workflows to start on what happens in them -- and to work their issues, pull requests, files, Actions and releases. To start on what happens, nothing more is needed: the webhook address and its secret are shown once this is saved, to be given to GitHub. To act on GitHub, add a fine-grained token made at github.com/settings/personal-access-tokens, for the repositories it may touch, with the permissions the steps need (Issues, Pull requests, Contents, Actions: read and write).',
             'testable' => true,
             'settings' => [
                 ['name' => 'repo', 'label' => 'Usual repository', 'type' => 'text', 'required' => false, 'placeholder' => 'owner/name', 'help' => 'Where a step works when it names no repository of its own.'],
             ],
             'secrets' => [
-                ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => true, 'placeholder' => 'github_pat_…'],
+                ['name' => 'token', 'label' => 'Token', 'type' => 'secret', 'required' => false, 'placeholder' => 'github_pat_…', 'help' => 'Only for steps that act on GitHub. A workflow that only starts on what happens there needs none.'],
                 ['name' => 'webhook_secret', 'label' => 'Webhook secret', 'type' => 'secret', 'required' => false, 'help' => 'Left empty, the connection makes one, shown with its webhook address to be given to GitHub. Fill it only to use one of your own, given to GitHub as the webhook\'s Secret too.'],
             ],
         ];

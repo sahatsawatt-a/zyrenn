@@ -384,14 +384,19 @@ class ConnectionCheck
     }
 
     /**
-     * Who the token is, and how many calls it has left this hour.
+     * Who the token is, and how many calls it has left this hour -- or, with
+     * none, that it only hears what GitHub sends.
      *
      * @return array{ok: bool, message: string}
      */
     private function github(Connection $connection): array
     {
+        if (blank($connection->secret('token'))) {
+            return ['ok' => true, 'message' => 'No token: it starts workflows on what GitHub sends, and steps that act on GitHub need one.'];
+        }
+
         try {
-            $response = Http::timeout(10)->acceptJson()->withToken($connection->secret('token') ?? '')
+            $response = Http::timeout(10)->acceptJson()->withToken($connection->secret('token'))
                 ->withHeaders(['X-GitHub-Api-Version' => '2022-11-28'])->withUserAgent(RemoteDownload::userAgent())
                 ->get(GithubCall::API.'/user');
         } catch (ConnectionException) {
