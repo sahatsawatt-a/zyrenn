@@ -1,5 +1,5 @@
 import { computed, ref, shallowRef, watch } from 'vue';
-import { useRevisionedSave } from '@/composables/useRevisionedSave';
+import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
 import type { Built, Components } from '../engine/build';
 import { PLA_DENSITY } from '../engine/build';
 import { evaluateDesign } from '../lang/evaluate';
@@ -386,6 +386,9 @@ export function useDesign(
             prism: `prism 0, 0; ${s}, 0; 0, ${s} height ${s / 2}`,
             // A spool, from the side: wide, narrow, wide again
             revolve: `revolve 0, 0; ${s / 2}, 0; ${s / 4}, ${s / 2}; ${s / 2}, ${s}; 0, ${s}`,
+            // A hook: up, over and down again
+            tube: `tube 0, 0, 0; 0, 0, ${s / 2}; ${s / 4}, 0, ${(s * 3) / 4}; ${s / 2}, 0, ${s / 2} thick ${s / 20}`,
+            coil: `coil ${s / 2}, ${s}, 5 thick ${s / 20}`,
         }[kind];
         const name = freeName(source.value, kind);
         source.value = addPart(
@@ -581,6 +584,7 @@ export function useDesign(
             title.value = copy.title;
             source.value = copy.source;
         },
+        held: () => sameness({ title: title.value, source: source.value }),
     });
 
     watch([title, source], saving.changed);

@@ -25,7 +25,10 @@ cut from them; so cut the inside of a case before adding posts inside it.
 Shapes: box W, D, H [round R] (upright edges rounded) · cylinder DIAMETER, H [hole d] [sides N] ·
 cone D1, D2, H · sphere D · prism x, y; x, y; x, y height H · revolve OUT, UP; OUT, UP; ... [sides N]
 (an outline seen from the side, each point how far from the middle and how high, spun round into a
-turned shape: a knob, a vase, a resistor's body) · text "WORDS" size S depth T (Latin letters). "at" is where the middle of the part's base goes; "turn" is degrees about x, y, z; "repeat"
+turned shape: a knob, a vase, a resistor's body) · tube x, y, z; x, y, z; ... thick D [sides N] (a
+round wire or rod along a smooth curve through its points, in order: a bent lead, a cable, a hook,
+a handle) · coil DIAMETER, H, TURNS thick D [sides N] (a wire wound round the upright middle line,
+DIAMETER across its outside: a spring) · text "WORDS" size S depth T (Latin letters). "at" is where the middle of the part's base goes; "turn" is degrees about x, y, z; "repeat"
 makes N copies centred on the part, D apart (up to three, one per side); "mirror x" adds a copy
 mirrored across x = 0. Numbers can be formulas of sizes: w - 2 * wall, min(a, b), sqrt(2), pi.
 "// ..." is a comment; "color: #2563eb" colours the whole design, "color #2563eb" after a part that part.

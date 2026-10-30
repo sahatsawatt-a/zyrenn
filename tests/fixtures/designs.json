@@ -811,6 +811,96 @@
             "problems": [
                 3
             ]
+        },
+        {
+            "title": "a tube runs through its points, x, y, z, and a coil winds round its middle, narrowing to its top if it says; both say how thick",
+            "source": "lead: tube 0, 0, 0; 0, 0, 4; 3, 0, 6 thick 0.5 sides 12 color #fbbf24\nspring: coil 6, 10, 5 thick 0.6\nshort: tube 1, 2, 3 thick 1\nflat: tube 0, 0; 1, 1 thick 1\nbare: coil 6, 10, 5\nlet thick = 2\nrod: tube 0, 0, 0; 10, 0, 0 thick thick\ncone: coil 6.6, 2.6, 4 thick 0.5 top 4",
+            "sizes": [
+                {
+                    "name": "thick",
+                    "value": "2"
+                }
+            ],
+            "parts": [
+                {
+                    "name": "lead",
+                    "hole": false,
+                    "shape": "tube",
+                    "points": [
+                        [
+                            "0",
+                            "0",
+                            "0"
+                        ],
+                        [
+                            "0",
+                            "0",
+                            "4"
+                        ],
+                        [
+                            "3",
+                            "0",
+                            "6"
+                        ]
+                    ],
+                    "args": [],
+                    "options": {
+                        "thick": "0.5",
+                        "sides": "12"
+                    },
+                    "color": "#fbbf24"
+                },
+                {
+                    "name": "spring",
+                    "shape": "coil",
+                    "args": [
+                        "6",
+                        "10",
+                        "5"
+                    ],
+                    "options": {
+                        "thick": "0.6"
+                    }
+                },
+                {
+                    "name": "short",
+                    "shape": "tube"
+                },
+                {
+                    "name": "flat",
+                    "shape": "tube"
+                },
+                {
+                    "name": "bare",
+                    "shape": "coil",
+                    "options": {}
+                },
+                {
+                    "name": "rod",
+                    "shape": "tube",
+                    "options": {
+                        "thick": "thick"
+                    }
+                },
+                {
+                    "name": "cone",
+                    "shape": "coil",
+                    "args": [
+                        "6.6",
+                        "2.6",
+                        "4"
+                    ],
+                    "options": {
+                        "thick": "0.5",
+                        "top": "4"
+                    }
+                }
+            ],
+            "problems": [
+                3,
+                4,
+                5
+            ]
         }
     ]
 }

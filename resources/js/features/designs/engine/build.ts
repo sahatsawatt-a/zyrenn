@@ -18,6 +18,7 @@ import type { Part, Shape } from '../lang/evaluate';
 import { UNITS, parseDesign } from '../lang/parse';
 import type { Problem } from '../lang/parse';
 import { loadManifold } from './manifold';
+import { helix, sweep, through } from './sweep';
 import { textOutlines } from './text';
 import { systemDesigns } from '../system';
 import { systemPartsLoaded } from '../system/edited';
@@ -637,6 +638,56 @@ async function shapeOf(
             }
 
             return Manifold.revolve(outline, shape.sides || undefined);
+        }
+        case 'tube':
+        case 'coil': {
+            // A straight wire bent along its curve (engine/sweep)
+            const radius = shape.thick / 2;
+            const along = sweep(
+                shape.kind === 'tube'
+                    ? through(shape.points)
+                    : helix(
+                          (shape.diameter - shape.thick) / 2,
+                          (shape.top - shape.thick) / 2,
+                          radius,
+                          shape.height - radius,
+                          shape.turns,
+                      ),
+            );
+
+            if (along.sharpest * radius > 1) {
+                throw new Error(
+                    'it bends round tighter than it is thick: give its turns more room',
+                );
+            }
+
+            // Slices close enough that each turns 4° at most where it bends most
+            const slices = Math.min(
+                4000,
+                Math.max(
+                    1,
+                    Math.ceil(
+                        (along.length * along.sharpest) / ((4 * Math.PI) / 180),
+                    ),
+                ),
+            );
+            const round = keep(
+                CrossSection.circle(
+                    radius,
+                    shape.sides ||
+                        // Enough that the preview draws no edge along it (25°)
+                        Math.max(16, wasm.getCircularSegments(radius)),
+                ),
+            );
+
+            return keep(Manifold.extrude(round, along.length, slices)).warp(
+                (point) => {
+                    const [x, y, z] = along.place(point[0], point[1], point[2]);
+                    point[0] = x;
+                    point[1] = y;
+                    point[2] = z;
+                },
+            );
         }
         case 'text': {
             const outlines = await textOutlines(shape.text, shape.size);

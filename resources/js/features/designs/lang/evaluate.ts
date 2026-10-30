@@ -39,6 +39,26 @@ export type Shape =
     | { kind: 'prism'; points: [number, number][]; height: number }
     /** An outline seen from the side, [out, up], spun round the z axis. */
     | { kind: 'revolve'; points: [number, number][]; sides: number }
+    /** A round wire along a smooth curve through its points, x, y, z. */
+    | {
+          kind: 'tube';
+          points: [number, number, number][];
+          thick: number;
+          sides: number;
+      }
+    /**
+     * A wire wound round the z axis: across its outside, its height, how
+     * many turns; across its outside at the top, where it narrows.
+     */
+    | {
+          kind: 'coil';
+          diameter: number;
+          height: number;
+          turns: number;
+          thick: number;
+          top: number;
+          sides: number;
+      }
     | { kind: 'text'; text: string; size: number; depth: number }
     /** Another design, used whole. */
     | { kind: 'component'; ref: string };
@@ -207,6 +227,13 @@ export function evaluateDesign(
                 continue;
             }
 
+            const coiled = coilProblem(shape);
+
+            if (coiled) {
+                wrong(coiled);
+                continue;
+            }
+
             if (repeat.some((r) => r.count < 1)) {
                 wrong('it repeats fewer than once');
                 continue;
@@ -289,6 +316,23 @@ function shapeOf(
                 points: line.points.map(([x, y]) => [n(x), n(y)]),
                 sides: Math.round(option('sides', ROUND_SIDES)),
             };
+        case 'tube':
+            return {
+                kind,
+                points: line.points.map(([x, y, z]) => [n(x), n(y), n(z)]),
+                thick: option('thick', 0),
+                sides: Math.round(option('sides', ROUND_SIDES)),
+            };
+        case 'coil':
+            return {
+                kind,
+                diameter: n(a),
+                height: n(b),
+                turns: n(c),
+                thick: option('thick', 0),
+                top: option('top', n(a)),
+                sides: Math.round(option('sides', ROUND_SIDES)),
+            };
         case 'text':
             return {
                 kind,
@@ -299,6 +343,29 @@ function shapeOf(
         case 'component':
             return { kind, ref: line.ref ?? '' };
     }
+}
+
+/** What keeps a coil's wire from lying clear of itself, or null. */
+function coilProblem(shape: Shape): string | null {
+    if (shape.kind !== 'coil') {
+        return null;
+    }
+
+    if (shape.thick * 2 > Math.min(shape.diameter, shape.top)) {
+        return 'its wire is too thick to wind that small: wider, or a thinner wire';
+    }
+
+    // From one turn to the next: up, and in or out where it narrows
+    const apart = Math.hypot(
+        (shape.height - shape.thick) / shape.turns,
+        Math.abs(shape.diameter - shape.top) / 2 / shape.turns,
+    );
+
+    if (apart <= shape.thick) {
+        return 'its turns would lie on each other: taller, fewer turns or a thinner wire';
+    }
+
+    return null;
 }
 
 /** The sizes of a shape that must be more than nothing, by name. */
@@ -326,6 +393,16 @@ function sizesOf(shape: Shape): [string, number][] {
             return [['height', shape.height]];
         case 'revolve':
             return [];
+        case 'tube':
+            return [['thickness', shape.thick]];
+        case 'coil':
+            return [
+                ['diameter', shape.diameter],
+                ['height', shape.height],
+                ['turns', shape.turns],
+                ['thickness', shape.thick],
+                ['top diameter', shape.top],
+            ];
         case 'text':
             return [
                 ['size', shape.size],

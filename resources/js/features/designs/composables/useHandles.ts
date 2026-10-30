@@ -74,8 +74,22 @@ function stretched(
         case 'prism':
             return { options: { height: size(shape.height, sz) } };
         case 'revolve':
-            // Its outline is its size: changed point by point
+        case 'tube':
+            // Its outline, or the points it passes through, are its size:
+            // changed point by point
             return {};
+        case 'coil':
+            return {
+                args: [
+                    size(shape.diameter, across),
+                    size(shape.height, sz),
+                    null,
+                ],
+                // A narrowing one narrows as much again
+                ...(shape.top !== shape.diameter
+                    ? { options: { top: size(shape.top, across) } }
+                    : {}),
+            };
         case 'component':
             // Another design is used as it is made: moved and turned only
             return {};

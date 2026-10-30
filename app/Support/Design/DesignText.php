@@ -13,13 +13,13 @@ use App\Support\Formula\FormulaError;
  * themselves are worked out only in the page, which builds the shapes.
  *
  * @phpstan-type Size array{line: int, name: string, value: string, from: string|null, to: string|null, step: string|null}
- * @phpstan-type Part array{line: int, name: string, hole: bool, shape: string, args: list<string>, options: array<string, string>, text: string|null, points: list<array{string, string}>, at: list<string>|null, turn: list<string>|null, repeat: list<array{count: string, every: string, along: string}>, mirror: list<string>, color: string|null, ref: string|null, ghost: bool, wrap: bool}
+ * @phpstan-type Part array{line: int, name: string, hole: bool, shape: string, args: list<string>, options: array<string, string>, text: string|null, points: list<list<string>>, at: list<string>|null, turn: list<string>|null, repeat: list<array{count: string, every: string, along: string}>, mirror: list<string>, color: string|null, ref: string|null, ghost: bool, wrap: bool}
  * @phpstan-type Problem array{line: int, message: string}
  * @phpstan-type Read array{sizes: list<Size>, parts: list<Part>, settings: array{units: string, color: string|null}, problems: list<Problem>}
  */
 final class DesignText
 {
-    public const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'prism', 'revolve', 'text', 'component'];
+    public const SHAPES = ['box', 'cylinder', 'cone', 'sphere', 'prism', 'revolve', 'tube', 'coil', 'text', 'component'];
 
     /** How a design is named in another, used whole: its ref_id. */
     // A colour, #rrggbb -- and two more digits, #rrggbbaa, for how solid it is
@@ -37,6 +37,8 @@ final class DesignText
         'sphere' => ['diameter'],
         'prism' => [],
         'revolve' => [],
+        'tube' => [],
+        'coil' => ['diameter', 'height', 'turns'],
         'text' => [],
         'component' => [],
     ];
@@ -48,13 +50,15 @@ final class DesignText
         'sphere' => [],
         'prism' => ['height'],
         'revolve' => ['sides'],
+        'tube' => ['thick', 'sides'],
+        'coil' => ['thick', 'top', 'sides'],
         'text' => ['size', 'depth'],
         'component' => [],
     ];
 
     /**
      * Words a size can't be called. A shape's options (round, sides, size,
-     * depth, height) can: right after the option's own word, one is its value.
+     * depth, height, thick, top) can: right after the option's own word, one is its value.
      */
     public const KEYWORDS = ['let', 'from', 'to', 'step', 'hole', 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'ghost', 'wrap', ...self::SHAPES];
 
@@ -239,6 +243,25 @@ final class DesignText
                 if (count($part['points']) < 3) {
                     $problem("{$name}: a {$shape} needs three points at least");
                 }
+            } elseif ($shape === 'tube') {
+                // The points its middle passes through, in order
+                foreach (self::list($first, ';') as $at) {
+                    $xyz = self::list($at);
+
+                    if (count($xyz) !== 3) {
+                        $problem("{$name}: each point of a tube is \"x, y, z\", points apart by ;");
+                    }
+
+                    foreach ($xyz as $formula) {
+                        $check($formula, "{$name}'s point");
+                    }
+
+                    $part['points'][] = [$xyz[0] ?? '', $xyz[1] ?? '', $xyz[2] ?? ''];
+                }
+
+                if (count($part['points']) < 2) {
+                    $problem("{$name}: a tube needs two points at least");
+                }
             } else {
                 $part['args'] = self::list($first);
                 $wanted = self::SHAPE_ARGS[$shape];
@@ -312,6 +335,10 @@ final class DesignText
 
             if ($shape === 'prism' && ! isset($part['options']['height'])) {
                 $problem("{$name}: a prism needs its height, \"height 3\"");
+            }
+
+            if (($shape === 'tube' || $shape === 'coil') && ! isset($part['options']['thick'])) {
+                $problem("{$name}: a {$shape} needs how thick it is across, \"thick 0.5\"");
             }
 
             if (count($part['repeat']) > 3) {

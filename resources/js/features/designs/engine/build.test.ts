@@ -268,3 +268,81 @@ describe('components', () => {
         expect(built.volume).toBeCloseTo(2, 3);
     });
 });
+
+describe('a tube or a coil: a round wire bent along its curve', () => {
+    const near = (value: number, wanted: number, within: number) => {
+        expect(value).toBeGreaterThan(wanted * (1 - within));
+        expect(value).toBeLessThan(wanted * (1 + within));
+    };
+
+    it('a straight one is a rod from point to point', async () => {
+        const built = await build(
+            'rod: tube 0, 0, 0; 10, 0, 0 thick 2 sides 64',
+        );
+
+        expect(built.problems).toEqual([]);
+        near(built.volume, Math.PI * 10, 0.01);
+        expect(built.box?.min[0]).toBeCloseTo(0);
+        expect(built.box?.max[0]).toBeCloseTo(10);
+        expect(built.box?.max[1]).toBeCloseTo(1, 1);
+    });
+
+    it('through points on a round, it follows the round, not straight lines between them', async () => {
+        // A quarter of a round 10 across the middle of the wire, by seven points
+        const points = Array.from({ length: 7 }, (_, n) => {
+            const angle = (n / 6) * (Math.PI / 2);
+
+            return `${(10 * Math.cos(angle)).toFixed(4)}, ${(10 * Math.sin(angle)).toFixed(4)}, 0`;
+        }).join('; ');
+        const built = await build(`arc: tube ${points} thick 1 sides 48`);
+
+        expect(built.problems).toEqual([]);
+        near(built.volume, Math.PI * 0.25 * ((Math.PI * 10) / 2), 0.02);
+        // Out as far as the round goes, not cut short across its corners
+        expect(built.box?.max[0]).toBeCloseTo(10.5, 1);
+        expect(built.box?.max[1]).toBeCloseTo(10.5, 1);
+    });
+
+    it('a coil winds round its middle, as wide and as tall as it says', async () => {
+        const built = await build('spring: coil 6, 10, 5 thick 0.6 sides 24');
+        const helix = Math.hypot(2 * Math.PI * 2.7 * 5, 9.4);
+
+        expect(built.problems).toEqual([]);
+        near(built.volume, Math.PI * 0.09 * helix, 0.02);
+        expect(built.box?.min[2]).toBeCloseTo(0, 1);
+        expect(built.box?.max[2]).toBeCloseTo(10, 1);
+        expect(built.box?.max[0]).toBeCloseTo(3, 1);
+    });
+
+    it('a coil may narrow to its top, its turns nesting inside each other', async () => {
+        const built = await build(
+            'spring: coil 6.5, 2.7, 4 thick 0.5 top 3.9 sides 24',
+        );
+
+        expect(built.problems).toEqual([]);
+        expect(built.box?.max[0]).toBeCloseTo(3.25, 1);
+        expect(built.box?.max[2]).toBeCloseTo(2.7, 1);
+        // Too flat to clear itself even nested, it is said
+        const flat = evaluateDesign(
+            parseDesign('s: coil 6.5, 1, 4 thick 0.5 top 6'),
+        );
+
+        expect(flat.problems[0].message).toContain('lie on each other');
+    });
+
+    it('one that would run into itself is said, not drawn', async () => {
+        const tight = await build(
+            'kink: tube 0, 0, 0; 1, 0, 0; 1, 0.1, 0 thick 2',
+        );
+        const small = evaluateDesign(parseDesign('s: coil 2, 10, 5 thick 1.2'));
+        const squashed = evaluateDesign(
+            parseDesign('s: coil 6, 3, 5 thick 0.6'),
+        );
+        const same = await build('same: tube 1, 1, 1; 1, 1, 1 thick 1');
+
+        expect(tight.problems[0].message).toContain('tighter than it is thick');
+        expect(small.problems[0].message).toContain('too thick to wind');
+        expect(squashed.problems[0].message).toContain('lie on each other');
+        expect(same.problems[0].message).toContain('are the same');
+    });
+});

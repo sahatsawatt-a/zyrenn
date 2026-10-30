@@ -19,6 +19,14 @@
 // flat in front of a cylinder lies on its round side.
 //     plus_mark: text "+" size 4 depth 0.1 at 0, -7.2, 40 turn 90, 0, 0 wrap
 //
+// A tube is a round wire or rod along a smooth curve through its points,
+// x, y, z each; a coil one wound round its upright middle line, its
+// diameter across the outside, its height, how many turns -- and, for one
+// that narrows as it rises, its diameter at the top:
+//     lead: tube 0, 0, 0; 0, 0, 4; 3, 0, 6 thick 0.5
+//     spring: coil 6, 10, 5 thick 0.6
+//     cone_spring: coil 6.6, 2.6, 4 thick 0.5 top 4
+//
 // Read by hand, like a plot's formulas: nothing written is ever run as code.
 // App\Support\Design\DesignText reads the same lines for MCP, and both are
 // tested on tests/fixtures/designs.json.
@@ -33,6 +41,8 @@ export const SHAPES = [
     'sphere',
     'prism',
     'revolve',
+    'tube',
+    'coil',
     'text',
     'component',
 ] as const;
@@ -57,6 +67,8 @@ export const SHAPE_ARGS: Record<ShapeName, string[]> = {
     sphere: ['diameter'],
     prism: [],
     revolve: [],
+    tube: [],
+    coil: ['diameter', 'height', 'turns'],
     text: [],
     component: [],
 };
@@ -69,13 +81,15 @@ export const SHAPE_OPTIONS: Record<ShapeName, string[]> = {
     sphere: [],
     prism: ['height'],
     revolve: ['sides'],
+    tube: ['thick', 'sides'],
+    coil: ['thick', 'top', 'sides'],
     text: ['size', 'depth'],
     component: [],
 };
 
 /**
  * Words a size can't be called, since a line reads by them. A shape's
- * options (round, sides, size, depth, height) can name sizes: right after
+ * options (round, sides, size, depth, height, thick, top) can name sizes: right after
  * the option's own word, one is its value ("size size").
  */
 export const KEYWORDS = [
@@ -96,7 +110,16 @@ export const KEYWORDS = [
 ];
 
 /** Every word a line may be cut at, a shape's options too: for colouring. */
-export const WORDS = [...KEYWORDS, 'round', 'sides', 'size', 'depth', 'height'];
+export const WORDS = [
+    ...KEYWORDS,
+    'round',
+    'sides',
+    'size',
+    'depth',
+    'height',
+    'thick',
+    'top',
+];
 
 /** Lines that set something for the whole design rather than add a part. */
 export const SETTINGS = ['units', 'color'] as const;
@@ -124,8 +147,11 @@ export type PartLine = {
     options: Record<string, string>;
     /** A text's words. */
     text: string | null;
-    /** A prism's corners, or a revolve's outline, each [x, y] as written. */
-    points: [string, string][];
+    /**
+     * A prism's corners, or a revolve's outline, each [x, y] as written; a
+     * tube's points, each [x, y, z].
+     */
+    points: string[][];
     at: [string, string, string] | null;
     turn: [string, string, string] | null;
     repeat: { count: string; every: string; along: Axis }[];
@@ -504,6 +530,25 @@ export function parseDesign(source: string): DesignText {
             if (part.points.length < 3) {
                 problem(`${name}: a ${kind} needs three points at least`);
             }
+        } else if (kind === 'tube') {
+            // The points its middle passes through, in order
+            part.points = list(first, ';').map((at) => {
+                const xyz = list(at);
+
+                if (xyz.length !== 3) {
+                    problem(
+                        `${name}: each point of a tube is "x, y, z", points apart by ;`,
+                    );
+                }
+
+                xyz.forEach((formula) => check(formula, `${name}'s point`));
+
+                return [xyz[0] ?? '', xyz[1] ?? '', xyz[2] ?? ''];
+            });
+
+            if (part.points.length < 2) {
+                problem(`${name}: a tube needs two points at least`);
+            }
         } else {
             part.args = list(first);
             const wanted = SHAPE_ARGS[kind];
@@ -586,6 +631,15 @@ export function parseDesign(source: string): DesignText {
 
         if (kind === 'prism' && part.options.height === undefined) {
             problem(`${name}: a prism needs its height, "height 3"`);
+        }
+
+        if (
+            (kind === 'tube' || kind === 'coil') &&
+            part.options.thick === undefined
+        ) {
+            problem(
+                `${name}: a ${kind} needs how thick it is across, "thick 0.5"`,
+            );
         }
 
         if (part.repeat.length > 3) {

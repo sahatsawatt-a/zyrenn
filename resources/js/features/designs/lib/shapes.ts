@@ -4,8 +4,10 @@ import {
     Circle,
     Cone,
     Cylinder,
+    LineSquiggle,
     Package,
     Pentagon,
+    Spline,
     Type,
 } from '@lucide/vue';
 import type { Component } from 'vue';
@@ -24,6 +26,8 @@ export const SHAPE_PALETTE: {
     { kind: 'sphere', label: 'Sphere', icon: Circle },
     { kind: 'prism', label: 'Prism', icon: Pentagon },
     { kind: 'revolve', label: 'Revolve', icon: Amphora },
+    { kind: 'tube', label: 'Tube', icon: Spline },
+    { kind: 'coil', label: 'Coil', icon: LineSquiggle },
     { kind: 'text', label: 'Text', icon: Type },
 ];
 

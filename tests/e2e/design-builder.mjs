@@ -106,6 +106,27 @@ const failedDesk = await runBoard(
             sourceOf(ref).includes('\ncylinder: cylinder 20, 20 at '),
         );
 
+        // A tube: the points it runs through, x, y, z each, and how thick
+        await byTest('palette-tube').click();
+        await byTest('part-row-tube').waitFor();
+        check(
+            'a tube from the palette shows its points, x, y, z, and its thickness',
+            (await page.getByText('Point 1 x').count()) === 1 &&
+                (await field('part-option-thick').inputValue()) === '1',
+        );
+        await page.getByRole('button', { name: 'A point' }).click();
+        await until(() =>
+            sourceOf(ref).includes(
+                '\ntube: tube 0, 0, 0; 0, 0, 10; 5, 0, 15; 10, 0, 10; 15, 0, 5 thick 1 at ',
+            ),
+        );
+        await byTest('palette-coil').click();
+        await byTest('part-row-coil').waitFor();
+        await soon(
+            'built, a tube and a coil have nothing wrong with them',
+            async () => (await byTest('design-problems').count()) === 0,
+        );
+
         // ----------------------------------------------- A part's fields
         await byTest('part-row-post').locator('button').first().click();
         await soon(
