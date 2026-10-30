@@ -1,0 +1,97 @@
+{
+    "id": "bb_l298n",
+    "order": 14,
+    "label": "L298N motor driver",
+    "hint": "L298N motor driver",
+    "use": "Drives two DC motors forwards, backwards and at any speed, from a separate motor supply. Its IN pins take the Arduino's pins, and its ENA and ENB pins take PWM.",
+    "schematic": "l298n",
+    "ratings": [
+        {
+            "label": "Motor supply",
+            "value": "5 to 35 V (12 V terminal)"
+        },
+        {
+            "label": "Logic",
+            "value": "5 V, from its own regulator when the 5 V jumper is on"
+        },
+        {
+            "label": "Current",
+            "value": "2 A per motor at most"
+        },
+        {
+            "label": "Drop",
+            "value": "about 2 V lost in the driver at full current"
+        },
+        {
+            "label": "Motors",
+            "value": "2 DC motors, or 1 stepper"
+        }
+    ],
+    "limits": {
+        "current": "2A",
+        "voltage": "35V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["l298n", "motor driver", "h-bridge"],
+    "width": 200,
+    "height": 200,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "OUT1",
+            "x": 0,
+            "y": 60,
+            "side": "left"
+        },
+        {
+            "name": "OUT2",
+            "x": 0,
+            "y": 120,
+            "side": "left"
+        },
+        {
+            "name": "12V",
+            "x": 40,
+            "y": 200,
+            "side": "bottom",
+            "aliases": ["VS", "VIN"]
+        },
+        {
+            "name": "GND",
+            "x": 60,
+            "y": 200,
+            "side": "bottom"
+        },
+        {
+            "name": "5V",
+            "x": 80,
+            "y": 200,
+            "side": "bottom"
+        },
+        {
+            "name": "ENA",
+            "x": 120,
+            "y": 200,
+            "side": "bottom",
+            "aliases": ["EN", "ENABLE"]
+        },
+        {
+            "name": "IN1",
+            "x": 140,
+            "y": 200,
+            "side": "bottom"
+        },
+        {
+            "name": "IN2",
+            "x": 160,
+            "y": 200,
+            "side": "bottom"
+        }
+    ],
+    "sim": "driver",
+    "tint": "#dc2626"
+}

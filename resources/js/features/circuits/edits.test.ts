@@ -21,11 +21,12 @@ const changed = (designs: Record<string, string>, art = {}) => {
             ]),
         ),
         art,
+        data: {},
     };
 };
 
 afterEach(() => {
-    edited.value = { version: '', designs: {}, art: {} };
+    edited.value = { version: '', designs: {}, art: {}, data: {} };
 });
 
 describe('a part as an admin changed it', () => {
@@ -55,7 +56,7 @@ describe('a part as an admin changed it', () => {
         // Yellow, violet: 4.7k
         expect(model).toContain('band_1: box 1, 2.1, 2.1 color #facc15');
         expect(model).toContain('band_2: box 1, 2.1, 2.1 color #7c3aed');
-        expect(model.split('\n')[0]).toContain('4.7k');
+        expect(model.split('\n')[0]).toContain('4.7 kΩ');
         expect(model).toContain('body: box 6, 2, 2 color #e8d3a8');
     });
 

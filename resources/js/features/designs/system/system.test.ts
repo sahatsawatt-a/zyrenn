@@ -4,10 +4,11 @@ import { evaluateDesign } from '../lang/evaluate';
 import { parseDesign } from '../lang/parse';
 import { MODELLED } from '@/features/circuits/models';
 import { SYSTEM_DESIGNS, aboutOf } from '.';
-import USES from './uses.json';
+import { RECORDS_BY_ID } from '@/features/circuits/catalogue';
 
 describe("the system's own designs", () => {
-    const uses: Record<string, { use?: string; option?: string }> = USES;
+    const uses: Record<string, { use?: string; option?: string }> =
+        RECORDS_BY_ID;
     // A part's others: those of the same name before the comma
     const familyOf = (name: string) =>
         Object.keys(SYSTEM_DESIGNS).filter(

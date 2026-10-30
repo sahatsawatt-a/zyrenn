@@ -9,7 +9,8 @@ import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { connectorRoutes } from '@/features/boards/model/routing';
 import { readCircuit } from '@/features/boards/circuit/netlist';
-import { bandsOf, BAND_COLOURS, GOLD, ohmsOf } from './bands';
+import { bandsOf, ohmsOf } from './bands';
+import { PAINT } from './markings';
 
 const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
     ...makeItem('symbol', x, y, { symbol }),
@@ -203,52 +204,14 @@ describe("a resistor's bands", () => {
         expect(ohmsOf('220')).toBe(220);
         expect(ohmsOf('4k7')).toBe(4700);
         expect(ohmsOf('10 kΩ')).toBe(10000);
-        expect(bandsOf(220)).toEqual([
-            BAND_COLOURS[2],
-            BAND_COLOURS[2],
-            BAND_COLOURS[1],
-            GOLD,
-        ]);
-        expect(bandsOf(10000)).toEqual([
-            BAND_COLOURS[1],
-            BAND_COLOURS[0],
-            BAND_COLOURS[3],
-            GOLD,
-        ]);
-        expect(bandsOf(4.7)).toEqual([
-            BAND_COLOURS[4],
-            BAND_COLOURS[7],
-            GOLD,
-            GOLD,
-        ]);
-    });
-});
+        const paint = (...colours: (keyof typeof PAINT)[]) =>
+            colours.map((colour) => PAINT[colour]);
 
-// The server knows these parts by the same list (App\Support\Board\Symbols),
-// kept beside them as parts.json: what each is called, its size and its pins.
-// WRITE_PARTS=1 writes it out again after a part is changed
-describe('the list the server reads', () => {
-    it('is the parts as they are drawn here', async () => {
-        const { BREADBOARD_PARTS } = await import('./parts');
-        const listed = BREADBOARD_PARTS.map(({ art: _art, ...each }) => each);
-        const env = (
-            globalThis as { process?: { env: Record<string, string> } }
-        ).process?.env;
-
-        if (env?.WRITE_PARTS) {
-            // Node's own, which the app's types don't know: only ever run here
-            const fs = (await import(/* @vite-ignore */ `node:${'fs'}`)) as {
-                writeFileSync: (path: URL, text: string) => void;
-            };
-            fs.writeFileSync(
-                new URL('./parts.json', import.meta.url),
-                `${JSON.stringify(listed, null, 1)}\n`,
-            );
-        }
-
-        const { default: saved } = await import('./parts.json');
-
-        expect(saved).toEqual(JSON.parse(JSON.stringify(listed)));
+        expect(bandsOf(220)).toEqual(paint('red', 'red', 'brown', 'gold'));
+        expect(bandsOf(10000)).toEqual(
+            paint('brown', 'black', 'orange', 'gold'),
+        );
+        expect(bandsOf(4.7)).toEqual(paint('yellow', 'violet', 'gold', 'gold'));
     });
 });
 
@@ -363,7 +326,24 @@ describe('a breadboard, run', () => {
         expect(on.parts.get(motor.id)?.speed).toBeGreaterThan(1.5);
         // (5 - 1.4) / 1025 is about 3.5 mA from the pin
         expect(on.pins[0].current).toBeCloseTo(0.0035, 3);
-        expect(on.warnings).toEqual([]);
+        // Nothing across the motor to take its coil's kick when switched off
+        expect(on.warnings).toEqual([
+            expect.stringMatching(/M1 has no diode across it/),
+        ]);
+        expect(on.fixes[0]).toMatchObject({
+            name: 'M1',
+            fix: expect.stringMatching(/1N4001 diode across M1/),
+        });
+
+        // With one, its stripe to the + side: nothing to say
+        const d1 = part('bb_diode', 1200, 200, 'D1\n1N4001');
+        const guarded = [
+            ...items,
+            d1,
+            wire(d1, 'k', motor, '1'),
+            wire(d1, 'a', motor, '2'),
+        ];
+        expect(runBench(guarded, still([['U1.D9', 5]])).warnings).toEqual([]);
 
         const off = runBench(items, still([['U1.D9', 0]]));
         expect(off.parts.get(q1.id)?.state).toBe('off');

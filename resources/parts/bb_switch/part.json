@@ -1,0 +1,57 @@
+{
+    "id": "bb_switch",
+    "order": 12,
+    "label": "Slide switch",
+    "hint": "Slide switch",
+    "use": "Stays where it is slid: turns a circuit's power on and off, or chooses between two modes.",
+    "schematic": "switch",
+    "ratings": [
+        {
+            "label": "Rating",
+            "value": "50 V DC, 0.5 A"
+        },
+        {
+            "label": "Type",
+            "value": "SS12D00: single pole, two ways (SPDT)"
+        },
+        {
+            "label": "Contact resistance",
+            "value": "30 mΩ at most"
+        }
+    ],
+    "limits": {
+        "current": "0.5A",
+        "voltage": "50V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "SW",
+    "aliases": ["slide switch", "spdt", "toggle switch"],
+    "width": 40,
+    "height": 40,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 0,
+            "y": 40,
+            "side": "bottom"
+        },
+        {
+            "name": "c",
+            "x": 20,
+            "y": 40,
+            "side": "bottom"
+        },
+        {
+            "name": "2",
+            "x": 40,
+            "y": 40,
+            "side": "bottom"
+        }
+    ],
+    "sim": "switch",
+    "tint": "#d4d4d8"
+}

@@ -1,0 +1,14 @@
+{
+    "id": "system:coin_holder",
+    "use": "Holds one CR2032 coin cell, + face up under a metal clip, and brings it out on a red (+) and a black (−) wire.",
+    "ratings": [
+        {
+            "label": "Holds",
+            "value": "1 × CR2032 (3 V)"
+        },
+        {
+            "label": "Leads",
+            "value": "red +, black −, stripped and tinned"
+        }
+    ]
+}

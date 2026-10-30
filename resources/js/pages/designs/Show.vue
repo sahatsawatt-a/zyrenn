@@ -80,7 +80,7 @@ import { SHAPE_PALETTE } from '@/features/designs/lib/shapes';
 import type { BasicShape } from '@/features/designs/lang/parse';
 import { driveFileLink, uploadToDrive } from '@/lib/drive';
 import { canChange, owned } from '@/lib/projects';
-import { page as partsStore } from '@/routes/admin/models';
+import { index as partsPage } from '@/routes/parts';
 import { symbolOf } from '@/features/boards/circuit/symbols';
 import { filledNames } from '@/features/circuits/edits';
 import { index as ownIndex, show } from '@/routes/designs';
@@ -121,6 +121,8 @@ const systemPart = computed(() => {
             ? `3D model of the ${symbolOf(part)?.label ?? part}`
             : `${name.slice(7).replace(/_/g, ' ')} design`,
         fills: part ? filledNames(part) : [],
+        // Its page among the parts: the part it is the 3D model of, or itself
+        key: part ?? name,
     };
 });
 
@@ -403,19 +405,30 @@ const download = async (format: ExportFormat) => {
 
 // ---- someone else saved ----
 
-usePresence(() => `designs.${props.design.ref_id}`, {
-    changed: (change: { change: 'saved' | 'deleted'; revision: number }) => {
-        if (change.change === 'deleted') {
-            toast.info('Someone deleted this design.');
-            router.visit(index());
-        } else if (plan.canCatchUp(change.revision)) {
-            router.reload({
-                only: ['design'],
-                onSuccess: () => plan.catchUp(props.design),
-            });
-        }
+const theirs = () =>
+    router.reload({
+        only: ['design'],
+        onSuccess: () => plan.catchUp(props.design),
+    });
+
+usePresence(
+    () => `designs.${props.design.ref_id}`,
+    {
+        changed: (change: {
+            change: 'saved' | 'deleted';
+            revision: number;
+        }) => {
+            if (change.change === 'deleted') {
+                toast.info('Someone deleted this design.');
+                router.visit(index());
+            } else if (plan.canCatchUp(change.revision)) {
+                theirs();
+            }
+        },
     },
-});
+    // Back after a break: theirs, if it is newer and nothing waits here
+    theirs,
+);
 
 const conflictOpen = computed({
     get: () => plan.conflict.value !== null,
@@ -690,8 +703,11 @@ const conflictOpen = computed({
                     Parts named {{ systemPart.fills.join(', ') }} take their
                     colours from the part's value.
                 </template>
-                <Link :href="partsStore()" class="font-medium underline">
-                    Parts store
+                <Link
+                    :href="partsPage(systemPart.key)"
+                    class="font-medium underline"
+                >
+                    Its page in Parts
                 </Link>
             </p>
             <div class="flex items-center gap-2">
@@ -800,11 +816,12 @@ const conflictOpen = computed({
                 :class="{ 'pointer-events-none opacity-50': previewing }"
                 :inert="previewing"
             >
-                <!-- A shape to add, and the text behind Code -->
-                <div class="flex items-center gap-1.5">
+                <!-- A shape to add, and the text behind Code: either goes onto
+                     a line of its own where they don't fit side by side -->
+                <div class="flex flex-wrap items-center gap-1.5">
                     <div
                         v-if="editable && !codeOpen"
-                        class="flex items-center gap-0.5 rounded-md border p-0.5"
+                        class="flex flex-wrap items-center gap-0.5 rounded-md border p-0.5"
                         role="group"
                         aria-label="Add a part"
                         data-test="design-palette"

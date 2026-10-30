@@ -1,0 +1,20 @@
+{
+    "id": "system:capacitor_5x7",
+    "schematic": "capacitor_polarized",
+    "use": "Stores charge to steady a supply: placed across + and − it smooths ripple and covers the dips when a motor or a radio suddenly draws more. It has a + and a − leg: the stripe marks −.",
+    "option": "5 × 7 mm, legs through the board: small values (10–100 µF), fits a breadboard.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "aluminium electrolytic, 5 × 7 mm"
+        },
+        {
+            "label": "Capacitance and voltage",
+            "value": "printed on its sleeve; keep below the voltage it says"
+        },
+        {
+            "label": "Polarity",
+            "value": "the stripe is −: in the wrong way round it bulges or bursts"
+        }
+    ]
+}

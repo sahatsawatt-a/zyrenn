@@ -1,0 +1,19 @@
+{
+    "id": "system:capacitor_8x10",
+    "schematic": "capacitor_polarized",
+    "option": "8 × 10 mm, legs through the board: larger values or higher voltages, say 220 µF across a motor's supply.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "aluminium electrolytic, 8 × 10 mm"
+        },
+        {
+            "label": "Capacitance and voltage",
+            "value": "printed on its sleeve; keep below the voltage it says"
+        },
+        {
+            "label": "Polarity",
+            "value": "the stripe is −"
+        }
+    ]
+}

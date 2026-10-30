@@ -1,0 +1,18 @@
+{
+    "id": "system:usb_b",
+    "use": "The square USB socket: uploads sketches and powers the board from a computer, as on the Uno.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "USB 2.0, type B"
+        },
+        {
+            "label": "Supply",
+            "value": "5 V, 0.5 A from a computer"
+        },
+        {
+            "label": "Data",
+            "value": "12 Mbit/s on the Uno"
+        }
+    ]
+}

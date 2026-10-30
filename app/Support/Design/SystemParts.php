@@ -6,6 +6,7 @@ use App\Models\Apps\ProjectType;
 use App\Models\AppSetting;
 use App\Models\Design\Design;
 use App\Models\Design\PartArt;
+use App\Models\Design\PartData;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Support\Facades\Cache;
@@ -79,22 +80,45 @@ final class SystemParts
     }
 
     /**
+     * A part's design, changed in place on the Parts page: the design that
+     * stands in for it -- made the first time, in the project -- given the
+     * text written.
+     */
+    public static function keepModel(User $admin, string $name, string $title, string $source): Design
+    {
+        $design = self::design($admin, $name, $title, $source);
+
+        if ($design->source !== $source) {
+            $design->source = $source;
+            $design->updated_by = $admin->id;
+            $design->save();
+        }
+
+        self::forget();
+
+        return $design;
+    }
+
+    /**
      * Everything changed, for a page to draw with: each design by the name
-     * it stands in for, each drawing by its part.
+     * it stands in for, each drawing by its part, and what each part is
+     * (its record's fields) by its part.
      *
-     * @return array{version: string, designs: array<string, array{title: string, source: string, revision: int}>, art: array<string, string>}
+     * @return array{version: string, designs: array<string, array{title: string, source: string, revision: int}>, art: array<string, string>, data: array<string, array<string, mixed>>}
      */
     public static function served(): array
     {
         return Cache::rememberForever(self::CACHED, function () {
             $designs = Design::query()->whereNotNull('system_name')->orderBy('system_name')->get(['system_name', 'title', 'source', 'revision', 'updated_at']);
             $art = PartArt::query()->orderBy('symbol')->get(['symbol', 'svg', 'updated_at']);
+            $data = PartData::query()->orderBy('part')->get(['part', 'data', 'updated_at']);
 
             return [
                 // Moves on with every change, so a page knows to fetch them
                 // again; none at all while nothing is changed
-                'version' => $designs->isEmpty() && $art->isEmpty() ? '' : substr(sha1($designs->toBase()->map(fn (Design $design) => $design->system_name.$design->revision.$design->updated_at)
+                'version' => $designs->isEmpty() && $art->isEmpty() && $data->isEmpty() ? '' : substr(sha1($designs->toBase()->map(fn (Design $design) => $design->system_name.$design->revision.$design->updated_at)
                     ->merge($art->map(fn (PartArt $one) => $one->symbol.$one->updated_at))
+                    ->merge($data->map(fn (PartData $one) => 'data:'.$one->part.$one->updated_at))
                     ->implode('|')), 0, 12),
                 'designs' => $designs->mapWithKeys(fn (Design $design) => [$design->system_name => [
                     'title' => $design->title,
@@ -102,6 +126,7 @@ final class SystemParts
                     'revision' => $design->revision,
                 ]])->all(),
                 'art' => $art->pluck('svg', 'symbol')->all(),
+                'data' => $data->mapWithKeys(fn (PartData $one) => [$one->part => $one->data])->all(),
             ];
         });
     }

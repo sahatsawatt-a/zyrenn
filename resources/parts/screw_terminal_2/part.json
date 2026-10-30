@@ -1,0 +1,19 @@
+{
+    "id": "system:screw_terminal_2",
+    "use": "Clamps a bare wire under a screw: for motor and power wires too thick, or too loaded, for jumper pins.",
+    "option": "2 ways: one pair, say a motor or a supply's + and −.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "5.08 mm"
+        },
+        {
+            "label": "Rating",
+            "value": "300 V, 10 A"
+        },
+        {
+            "label": "Wire",
+            "value": "0.5 to 2.5 mm² (26 to 12 AWG)"
+        }
+    ]
+}

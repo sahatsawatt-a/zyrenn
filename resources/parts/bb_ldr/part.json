@@ -1,0 +1,58 @@
+{
+    "id": "bb_ldr",
+    "order": 17,
+    "label": "Light sensor (LDR)",
+    "hint": "Light sensor (LDR)",
+    "use": "Its resistance falls as light grows. With a resistor it makes a voltage an analog pin reads: night lights, light-following robots.",
+    "schematic": "ldr",
+    "ratings": [
+        {
+            "label": "Lit",
+            "value": "10 to 20 kΩ at 10 lux"
+        },
+        {
+            "label": "Dark",
+            "value": "1 MΩ at least"
+        },
+        {
+            "label": "Power",
+            "value": "0.1 W at most"
+        },
+        {
+            "label": "Voltage",
+            "value": "150 V at most"
+        },
+        {
+            "label": "Type",
+            "value": "GL5528"
+        }
+    ],
+    "limits": {
+        "power": "0.1W"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "R",
+    "aliases": ["ldr", "photoresistor", "light dependent resistor"],
+    "width": 40,
+    "height": 40,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 0,
+            "y": 20,
+            "side": "left"
+        },
+        {
+            "name": "2",
+            "x": 40,
+            "y": 20,
+            "side": "right"
+        }
+    ],
+    "sim": "ldr",
+    "tint": "#e8d3a8"
+}

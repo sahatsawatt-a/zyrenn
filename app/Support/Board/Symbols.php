@@ -30,18 +30,12 @@ class Symbols
                 flags: JSON_THROW_ON_ERROR,
             );
 
-            // And the parts drawn as they look, for wiring on a breadboard
-            // (features/circuits/parts.ts, which keeps parts.json in step with it)
-            $breadboard = json_decode(
-                (string) file_get_contents(resource_path('js/features/circuits/parts.json')),
-                true,
-                flags: JSON_THROW_ON_ERROR,
-            );
-
             $symbols = array_column([
                 ...$library['symbols'],
                 ...array_map(fn (array $module) => self::module($module['id'], $module['left'], $module['right']), $library['modules']),
-                ...$breadboard,
+                // And the parts drawn as they look, for wiring on a breadboard:
+                // each part's own record (resources/parts), as the page reads it
+                ...Parts::all(),
             ], null, 'id');
         }
 

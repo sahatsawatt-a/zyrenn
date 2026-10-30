@@ -1,0 +1,60 @@
+{
+    "id": "bb_motor",
+    "order": 10,
+    "label": "DC motor",
+    "hint": "DC motor",
+    "use": "A small DC motor for wheels and fans. Drive it through a transistor or an L298N, never from a pin, and give it its own supply.",
+    "schematic": "motor",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 V rated, 1.5 to 6 V"
+        },
+        {
+            "label": "Current",
+            "value": "about 0.2 A running free, up to about 2 A stalled"
+        },
+        {
+            "label": "Speed",
+            "value": "about 8000 rpm at 3 V, no load"
+        },
+        {
+            "label": "Size",
+            "value": "130"
+        }
+    ],
+    "limits": {
+        "voltage": "6V"
+    },
+    "needs": {
+        "voltage": "1.5V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "M",
+    "aliases": ["toy motor"],
+    "unit": "Ω",
+    "value": "15",
+    "width": 120,
+    "height": 120,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 40,
+            "y": 120,
+            "side": "bottom"
+        },
+        {
+            "name": "2",
+            "x": 80,
+            "y": 120,
+            "side": "bottom"
+        }
+    ],
+    "sim": "motor",
+    "tint": "#a1a1aa",
+    "start": 5
+}

@@ -1,0 +1,126 @@
+{
+    "id": "bb_led",
+    "order": 9,
+    "label": "LED",
+    "hint": "LED",
+    "use": "A light: the long leg (+) towards the pin, the short leg (−) to ground, always with a resistor. Blink it, or dim it with PWM.",
+    "schematic": "led",
+    "ratings": [
+        {
+            "label": "Forward voltage",
+            "value": "about 2 V red, yellow and green; about 3 V blue and white"
+        },
+        {
+            "label": "Forward current",
+            "value": "20 mA as rated, 30 mA at most"
+        },
+        {
+            "label": "Reverse voltage",
+            "value": "5 V at most"
+        },
+        {
+            "label": "Size",
+            "value": "5 mm (T-1¾)"
+        }
+    ],
+    "limits": {
+        "current": "20mA"
+    },
+    "peaks": {
+        "current": "30mA"
+    },
+    "variants": {
+        "red": {
+            "colour": "#ef4444",
+            "drop": "1.8V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "1.8 to 2.2 V"
+                }
+            ]
+        },
+        "green": {
+            "colour": "#22c55e",
+            "drop": "2.1V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "2.0 to 2.4 V (a bright green: about 3 V)"
+                }
+            ]
+        },
+        "yellow": {
+            "colour": "#facc15",
+            "drop": "2V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "2.0 to 2.2 V"
+                }
+            ]
+        },
+        "blue": {
+            "colour": "#3b82f6",
+            "drop": "3V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "3.0 to 3.4 V"
+                }
+            ]
+        },
+        "white": {
+            "colour": "#f1f5f9",
+            "drop": "3V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "3.0 to 3.4 V"
+                }
+            ]
+        },
+        "orange": {
+            "colour": "#f97316",
+            "drop": "2V",
+            "ratings": [
+                {
+                    "label": "Forward voltage",
+                    "value": "1.9 to 2.2 V"
+                }
+            ]
+        }
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "D",
+    "aliases": [],
+    "value": "red",
+    "choices": ["red", "green", "yellow", "blue", "white", "orange"],
+    "marking": {
+        "kind": "colour"
+    },
+    "width": 60,
+    "height": 60,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "a",
+            "x": 20,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["1", "anode", "+"]
+        },
+        {
+            "name": "k",
+            "x": 40,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["2", "cathode", "-"]
+        }
+    ],
+    "sim": "led",
+    "tint": "#ef4444"
+}

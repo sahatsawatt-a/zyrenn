@@ -1,0 +1,104 @@
+{
+    "id": "bb_bulb",
+    "order": 9.5,
+    "label": "Bulb",
+    "hint": "Bulb (filament lamp)",
+    "use": "A small filament bulb in a holder: a coil of wire heated until it glows. Either way round, no resistor needed at its own volts. Cold, it draws about ten times its running current for a moment; past its volts it glows whiter, wears out sooner, and blows.",
+    "schematic": "lamp",
+    "ratings": [
+        {
+            "label": "Rated",
+            "value": "6 V, 0.1 A (0.6 W)"
+        },
+        {
+            "label": "Resistance",
+            "value": "60 Ω lit; about 6 Ω cold"
+        },
+        {
+            "label": "Over its volts",
+            "value": "a fifth over lasts about a ninth as long; about 1.6 times blows it"
+        },
+        {
+            "label": "Base",
+            "value": "E10 screw (MES), in a holder"
+        }
+    ],
+    "variants": {
+        "2.5V 0.3A": {
+            "ratings": [
+                {
+                    "label": "Rated",
+                    "value": "2.5 V, 0.3 A (0.75 W): a torch bulb"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "8.3 Ω lit; about 0.8 Ω cold"
+                }
+            ]
+        },
+        "3.5V 0.3A": {
+            "ratings": [
+                {
+                    "label": "Rated",
+                    "value": "3.5 V, 0.3 A (1.05 W)"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "11.7 Ω lit; about 1.2 Ω cold"
+                }
+            ]
+        },
+        "6V 0.1A": {
+            "ratings": [
+                {
+                    "label": "Rated",
+                    "value": "6 V, 0.1 A (0.6 W)"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "60 Ω lit; about 6 Ω cold"
+                }
+            ]
+        },
+        "12V 0.1A": {
+            "ratings": [
+                {
+                    "label": "Rated",
+                    "value": "12 V, 0.1 A (1.2 W)"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "120 Ω lit; about 12 Ω cold"
+                }
+            ]
+        }
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "LP",
+    "aliases": ["lamp", "light bulb", "filament lamp", "incandescent"],
+    "value": "6V 0.1A",
+    "choices": ["2.5V 0.3A", "3.5V 0.3A", "6V 0.1A", "12V 0.1A"],
+    "width": 60,
+    "height": 80,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 20,
+            "y": 80,
+            "side": "bottom"
+        },
+        {
+            "name": "2",
+            "x": 40,
+            "y": 80,
+            "side": "bottom"
+        }
+    ],
+    "sim": "lamp",
+    "tint": "#fde68a",
+    "start": 10
+}

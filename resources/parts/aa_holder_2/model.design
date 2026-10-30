@@ -1,0 +1,22 @@
+// AA cell holder, 2 cells
+// 2 cells in series, 3 V: laid head to tail, each the other way round from the one beside it, a strap joining one's − to the next one's +; the red lead from the first +, the black from the last −, out of the same end
+holder: box 32, 57.5, 13 round 1.5 color #27272a
+inside: hole box 29, 54, 12 at 0, 0, 2 color #18181b
+divider: box 0.8, 54, 5 at 0, 0, 2 repeat 1 every 14.5 along x color #27272a
+plates_up: component system:battery_plate at -7.25, 27, 9.5 turn 90, 0, 0 repeat 1 every 29 along x
+springs_up: component system:battery_spring at -7.25, -27, 9.5 turn -90, 0, 0 repeat 1 every 29 along x
+plates_down: component system:battery_plate at 7.25, -27, 9.5 turn -90, 0, 0 repeat 1 every 29 along x
+springs_down: component system:battery_spring at 7.25, 27, 9.5 turn 90, 0, 0 repeat 1 every 29 along x
+straps_back: box 15, 0.5, 3 at 0, -27.3, 3.5 repeat 1 every 29 along x color #a1a1aa
+// Its leads, soft wires out of the end and down onto the table, their ends stripped and tinned
+lead_plus: tube -7.25, 28, 4; -7.25, 33, 4; -8.45, 40, 2.6; -9.65, 47, 0.8; -9.65, 52, 0.7 thick 1.4 color #dc2626
+lead_plus_end: tube -9.65, 52, 0.7; -9.65, 56, 0.7 thick 0.8 color #d4d4d8
+lead_minus: tube 7.25, 28, 4; 7.25, 33, 4; 8.45, 40, 2.6; 9.65, 47, 0.8; 9.65, 52, 0.7 thick 1.4 color #111111
+lead_minus_end: tube 9.65, 52, 0.7; 9.65, 56, 0.7 thick 0.8 color #d4d4d8
+// Its type moulded on the end away from its leads
+type_mark: text "2 x AA  3V" size 3 depth 0.2 at 0, -28.75, 5 turn 90, 0, 0 color #71717a
+// Moulded into its floor at each end of every slot: + where the cell's button goes, − by the spring
+plus_marks_up: text "+" size 4 depth 0.3 at -7.25, 21, 2 repeat 1 every 29 along x color #3f3f46
+minus_marks_up: box 3, 0.7, 0.3 at -7.25, -21, 2 repeat 1 every 29 along x color #3f3f46
+plus_marks_down: text "+" size 4 depth 0.3 at 7.25, -21, 2 repeat 1 every 29 along x color #3f3f46
+minus_marks_down: box 3, 0.7, 0.3 at 7.25, 21, 2 repeat 1 every 29 along x color #3f3f46

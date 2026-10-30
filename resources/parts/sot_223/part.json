@@ -1,0 +1,18 @@
+{
+    "id": "system:sot_223",
+    "use": "A voltage regulator for the board's surface: turns the jack's 7–12 V into the steady 5 V the Uno runs on. Its tab carries the heat away.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "voltage regulator (NCP1117 on the Uno)"
+        },
+        {
+            "label": "Out",
+            "value": "5 V, up to 1 A"
+        },
+        {
+            "label": "In",
+            "value": "up to 20 V; it turns the rest to heat"
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "id": "system:screw_terminal_3",
+    "option": "3 ways: three wires, say a supply's +, ground and 5 V out, as on an L298N.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "5.08 mm"
+        },
+        {
+            "label": "Rating",
+            "value": "300 V, 10 A"
+        },
+        {
+            "label": "Wire",
+            "value": "0.5 to 2.5 mm² (26 to 12 AWG)"
+        }
+    ]
+}

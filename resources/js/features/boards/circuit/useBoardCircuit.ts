@@ -1,7 +1,7 @@
 import { useEventListener, useIntervalFn } from '@vueuse/core';
 import type Konva from 'konva';
 import type { Ref } from 'vue';
-import { computed, ref } from 'vue';
+import { computed, onScopeDispose, ref, watch } from 'vue';
 import type { useBoard } from '../canvas/useBoard';
 import type { Item, Tool } from '../model/items';
 import {
@@ -190,6 +190,12 @@ export function useBoardCircuit({
     const pinDrives = ref<PinDrives>(new Map());
     const pinPulses = ref(new Map<string, number>());
     const knobs = ref(new Map<string, number>());
+    // Time going by, for what charges: each capacitor's charge as last worked
+    // out, and the seconds since -- the bench steps from it, and is stepped
+    // again each frame while any capacitor is still changing
+    const clock = ref({ charges: new Map<string, number>(), step: 1 / 60 });
+    let ticked = performance.now();
+    let frame = 0;
     const bench = computed(() =>
         benched.value
             ? runBench(board.items.value, {
@@ -203,9 +209,27 @@ export function useBoardCircuit({
                       ),
                   ),
                   knobs: knobs.value,
+                  charges: clock.value.charges,
+                  step: clock.value.step,
               })
             : null,
     );
+
+    watch(bench, (now) => {
+        if (!now?.settling || frame) {
+            return;
+        }
+
+        frame = requestAnimationFrame((time) => {
+            frame = 0;
+            // No more than a tenth of a second at once: a tab left alone
+            // comes back where it was, not all at once
+            const step = Math.min(0.1, Math.max(0.001, (time - ticked) / 1000));
+            ticked = time;
+            clock.value = { charges: bench.value?.charges ?? new Map(), step };
+        });
+    });
+    onScopeDispose(() => cancelAnimationFrame(frame));
 
     /** An Arduino pin driven to so many volts, or (null) left as an input. */
     const drivePin = (key: string, drive: PinDrive) => {

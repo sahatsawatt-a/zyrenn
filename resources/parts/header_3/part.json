@@ -1,0 +1,19 @@
+{
+    "id": "system:header_3",
+    "use": "Male pins, 2.54 mm apart: plug a board into a breadboard, or push jumper wires and connectors onto them.",
+    "option": "3 pins: a servo's lead or a three-wire sensor (signal, +, ground).",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm (0.1 inch)"
+        },
+        {
+            "label": "Current",
+            "value": "3 A per pin"
+        },
+        {
+            "label": "Voltage",
+            "value": "250 V"
+        }
+    ]
+}

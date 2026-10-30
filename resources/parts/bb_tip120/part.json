@@ -1,0 +1,77 @@
+{
+    "id": "bb_tip120",
+    "order": 19,
+    "label": "TIP120 transistor",
+    "hint": "TIP120 transistor",
+    "use": "A strong switch for a pin: a Darlington pair that switches several amps, for a motor, a pump or a solenoid. Fit a diode across the motor.",
+    "schematic": "npn",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "TIP120: NPN Darlington"
+        },
+        {
+            "label": "Collector current",
+            "value": "5 A (8 A in short bursts)"
+        },
+        {
+            "label": "Collector to emitter",
+            "value": "60 V at most"
+        },
+        {
+            "label": "Gain (hFE)",
+            "value": "1000 at least"
+        },
+        {
+            "label": "Power",
+            "value": "2 W in open air, 65 W on a heatsink"
+        },
+        {
+            "label": "Drop when on",
+            "value": "about 2 V"
+        }
+    ],
+    "limits": {
+        "current": "5A",
+        "voltage": "60V",
+        "power": "2W"
+    },
+    "peaks": {
+        "current": "8A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "Q",
+    "aliases": ["tip120", "darlington"],
+    "value": "TIP120",
+    "width": 40,
+    "height": 100,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "b",
+            "x": 0,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["1", "base"]
+        },
+        {
+            "name": "c",
+            "x": 20,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["2", "collector"]
+        },
+        {
+            "name": "e",
+            "x": 40,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["3", "emitter"]
+        }
+    ],
+    "sim": "npn",
+    "tint": "#27272a"
+}

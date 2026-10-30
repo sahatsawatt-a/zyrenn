@@ -1,0 +1,15 @@
+// Coin cell holder, CR2032
+// A black plastic seat for one 20 mm coin cell, slid in from the front, + face up: a springy metal clip presses its top, a contact in the floor its −; the red lead from the clip, the black from the floor, out of the back. Its type is moulded round the side of its wall
+base: box 24, 22, 1.6 round 1 color #27272a
+wall: cylinder 23, 4.2 hole 20.6 sides 64 at 0, 0, 1.6 color #27272a
+mouth: hole box 14, 8, 6 at 0, -10, 1.7
+floor_contact: box 7, 5, 0.3 at 0, 0, 1.6 color #cbd5e1
+// The clip: up out of the back of the seat, then over onto the cell's + face
+clip_post: box 5, 0.4, 3.8 at 0, 11.2, 1.6 color #cbd5e1
+clip: box 5, 11.4, 0.3 at 0, 5.6, 5.1 color #cbd5e1
+type_mark: text "CR2032" size 2 depth 0.2 at -11.5, 0, 2.7 turn 90, 0, -90 color #71717a wrap
+// Its leads, soft wires out of the back and down onto the table, their ends stripped and tinned
+lead_plus: tube -1.5, 10.5, 3; -1.5, 15, 3; -2.7, 22, 1.6; -3.9, 29, 0.8; -3.9, 34, 0.7 thick 1.4 color #dc2626
+lead_plus_end: tube -3.9, 34, 0.7; -3.9, 38, 0.7 thick 0.8 color #d4d4d8
+lead_minus: tube 1.5, 10.5, 1; 1.5, 15, 1.2; 2.7, 22, 1.2; 3.9, 29, 0.8; 3.9, 34, 0.7 thick 1.4 color #111111
+lead_minus_end: tube 3.9, 34, 0.7; 3.9, 38, 0.7 thick 0.8 color #d4d4d8

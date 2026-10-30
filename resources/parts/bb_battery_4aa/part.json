@@ -1,0 +1,66 @@
+{
+    "id": "bb_battery_4aa",
+    "order": 5,
+    "label": "4 × AA battery pack",
+    "family": {
+        "id": "battery",
+        "name": "Battery",
+        "type": "4 × AA, 6 V"
+    },
+    "hint": "4 × AA battery pack, 6V",
+    "option": "4 cells, 6 V: a motor or servo supply, kept apart from the Arduino's 5 V.",
+    "schematic": "battery",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "6 V (4 × 1.5 V), falling to about 4 V when spent"
+        },
+        {
+            "label": "Cells",
+            "value": "4 × AA (IEC LR6, alkaline)"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 2500 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "up to about 1 A; less runs longer"
+        }
+    ],
+    "limits": {
+        "current": "1A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "BT",
+    "aliases": [],
+    "source": true,
+    "unit": "V",
+    "value": "6V",
+    "width": 160,
+    "height": 200,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "-",
+            "x": 0,
+            "y": 60,
+            "side": "left",
+            "aliases": ["1", "n"]
+        },
+        {
+            "name": "+",
+            "x": 0,
+            "y": 40,
+            "side": "left",
+            "aliases": ["2", "p"]
+        }
+    ],
+    "sim": "battery",
+    "tint": "#27272a",
+    "inside": "0.6Ω",
+    "capacity": "2500mAh"
+}

@@ -5,6 +5,8 @@
  * first. Nothing here touches the page, so the tests give it strips sampled
  * from real photos.
  */
+import { COLOURS, DIGIT, readColours } from '@/features/circuits/markings';
+import type { Colour } from '@/features/circuits/markings';
 
 export type Rgb = [number, number, number];
 export type Point = { x: number; y: number };
@@ -18,22 +20,10 @@ export type Pixels = {
     top?: number;
 };
 
-export const COLOURS = [
-    'black',
-    'brown',
-    'red',
-    'orange',
-    'yellow',
-    'green',
-    'blue',
-    'violet',
-    'gray',
-    'white',
-    'gold',
-    'silver',
-] as const;
-
-export type Colour = (typeof COLOURS)[number];
+// The colours a band can be, and what each means, are the app's own
+// (circuits/markings.ts): read here from a picture
+export { COLOURS, readColours };
+export type { Colour };
 
 /** What each colour looks like on a resistor in an ordinary photo, not the paint as mixed. */
 const LOOKS: Record<Colour, Rgb[]> = {
@@ -481,74 +471,6 @@ export const nameColour = (colour: Rgb, taught: Taught[] = []): Guess[] => {
 
 // ---- reading the colours ----------------------------------------------------------
 
-const DIGIT: Partial<Record<Colour, number>> = {
-    black: 0,
-    brown: 1,
-    red: 2,
-    orange: 3,
-    yellow: 4,
-    green: 5,
-    blue: 6,
-    violet: 7,
-    gray: 8,
-    white: 9,
-};
-
-const TIMES: Partial<Record<Colour, number>> = {
-    black: 1,
-    brown: 10,
-    red: 100,
-    orange: 1e3,
-    yellow: 1e4,
-    green: 1e5,
-    blue: 1e6,
-    violet: 1e7,
-    gold: 0.1,
-    silver: 0.01,
-};
-
-/** Within how many percent of its value: the tolerance band. */
-const WITHIN: Partial<Record<Colour, number>> = {
-    brown: 1,
-    red: 2,
-    green: 0.5,
-    blue: 0.25,
-    violet: 0.1,
-    gray: 0.05,
-    gold: 5,
-    silver: 10,
-};
-
-/** How much it changes with heat, in ppm/°C: a six-band resistor's last band. */
-const DRIFT: Partial<Record<Colour, number>> = {
-    black: 250,
-    brown: 100,
-    red: 50,
-    orange: 15,
-    yellow: 25,
-    blue: 10,
-    violet: 5,
-};
-
-// The values resistors are made in: E24's two figures, and E192's three (E96's among them)
-const E24 = [
-    10, 11, 12, 13, 15, 16, 18, 20, 22, 24, 27, 30, 33, 36, 39, 43, 47, 51, 56,
-    62, 68, 75, 82, 91,
-];
-const E192 = Array.from({ length: 192 }, (_, i) => {
-    const value = Math.round(100 * 10 ** (i / 192));
-
-    // The one value the series rounds its own way
-    return value === 919 ? 920 : value;
-});
-
-/** Whether figures like these are among the values resistors are made in. */
-const made = (figures: number[]): boolean =>
-    figures.length === 2
-        ? E24.includes(figures[0] * 10 + figures[1])
-        : E192.includes(figures[0] * 100 + figures[1] * 10 + figures[2]) ||
-          (figures[2] === 0 && E24.includes(figures[0] * 10 + figures[1]));
-
 export type Reading = {
     // The bands in the order they are read
     colours: Colour[];
@@ -561,53 +483,6 @@ export type Reading = {
     // Whether resistors are made in that value
     made: boolean;
     score: number;
-};
-
-/** How bands are laid out, by how many there are: figures, then the multiplier, then the rest. */
-const LAYOUTS: Record<
-    number,
-    { figures: number; within: boolean; drift: boolean }
-> = {
-    3: { figures: 2, within: false, drift: false },
-    4: { figures: 2, within: true, drift: false },
-    5: { figures: 3, within: true, drift: false },
-    6: { figures: 3, within: true, drift: true },
-};
-
-/** What these colours, in this order, read as -- or null if they can't be a resistor. */
-export const readColours = (
-    colours: Colour[],
-): Omit<Reading, 'reversed' | 'score'> | null => {
-    const layout = LAYOUTS[colours.length];
-
-    if (!layout) {
-        return null;
-    }
-
-    const figures = colours.slice(0, layout.figures).map((c) => DIGIT[c]);
-    const times = TIMES[colours[layout.figures]];
-    const within = layout.within ? WITHIN[colours[layout.figures + 1]] : 20;
-    const drift = layout.drift ? DRIFT[colours[layout.figures + 2]] : null;
-
-    if (
-        figures.some((f) => f === undefined) ||
-        times === undefined ||
-        within === undefined ||
-        drift === undefined
-    ) {
-        return null;
-    }
-
-    const digits = figures as number[];
-    const ohms = Number(digits.reduce((all, f) => all * 10 + f, 0) * times);
-
-    return {
-        colours,
-        ohms: Number(ohms.toPrecision(6)),
-        within,
-        drift: drift ?? null,
-        made: digits[0] !== 0 && made(digits),
-    };
 };
 
 // How much the reading's sense counts beside how sure each colour is
@@ -626,7 +501,8 @@ const MARGIN = 4;
 export const readBands = (found: Found, taught: Taught[] = []): Reading[] => {
     const { bands, start, end } = found;
 
-    if (!LAYOUTS[bands.length]) {
+    // Three to six bands: what a resistor has
+    if (bands.length < 3 || bands.length > 6) {
         return [];
     }
 

@@ -1,0 +1,69 @@
+{
+    "id": "bb_battery_cr2032",
+    "order": 7,
+    "label": "CR2032 coin cell",
+    "family": {
+        "id": "battery",
+        "name": "Battery",
+        "type": "CR2032 coin cell, 3 V"
+    },
+    "hint": "CR2032 coin cell in its holder, 3V",
+    "use": "A CR2032 coin cell in its holder: 3 V for a long time at a few milliamps -- an LED or a small sensor, not a motor or a 5 V Arduino.",
+    "schematic": "battery",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 V, falling to 2 V when spent"
+        },
+        {
+            "label": "Size",
+            "value": "CR2032: lithium, 20 mm across, 3.2 mm thick"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 225 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "0.2 mA as it is meant to run; 3 mA steady at most, 15 mA in short bursts"
+        }
+    ],
+    "limits": {
+        "current": "3mA"
+    },
+    "peaks": {
+        "current": "15mA"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "BT",
+    "aliases": ["coin cell", "cr2032", "button cell"],
+    "source": true,
+    "unit": "V",
+    "value": "3V",
+    "width": 120,
+    "height": 100,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "-",
+            "x": 0,
+            "y": 60,
+            "side": "left",
+            "aliases": ["1", "n"]
+        },
+        {
+            "name": "+",
+            "x": 0,
+            "y": 40,
+            "side": "left",
+            "aliases": ["2", "p"]
+        }
+    ],
+    "sim": "battery",
+    "tint": "#27272a",
+    "inside": "15Ω",
+    "capacity": "225mAh"
+}

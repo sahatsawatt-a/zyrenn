@@ -255,6 +255,9 @@ export type Item = {
     // The slide (a frame's id) it belongs to, wherever it sits: it moves
     // with that frame, and off it is not shown while presenting (slides.ts)
     slide?: string;
+    // A circuit part broken on the bench, kept until it is replaced: "part"
+    // for the whole of it (an LED burnt out), or an Arduino's dead pins
+    broken?: string[];
     // In a prototype: what tapping it does in Play -- another screen (a
     // frame's id), back, an overlay, show or hide, set, if... (model/links.ts)
     link?: Action | null;

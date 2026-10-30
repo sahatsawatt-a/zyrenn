@@ -1,0 +1,60 @@
+{
+    "id": "bb_diode",
+    "order": 20,
+    "label": "Diode (1N4001)",
+    "hint": "Diode",
+    "use": "Lets current through one way only: across a motor or relay coil to catch the kick when it switches off, or to guard against a battery put in backwards.",
+    "schematic": "diode",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "1N4001: rectifier"
+        },
+        {
+            "label": "Forward current",
+            "value": "1 A (30 A in a surge)"
+        },
+        {
+            "label": "Reverse voltage",
+            "value": "50 V at most"
+        },
+        {
+            "label": "Forward voltage",
+            "value": "about 0.7 V, 1.1 V at 1 A"
+        }
+    ],
+    "limits": {
+        "current": "1A"
+    },
+    "peaks": {
+        "current": "30A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "D",
+    "aliases": ["1n4001"],
+    "value": "1N4001",
+    "width": 80,
+    "height": 40,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "a",
+            "x": 0,
+            "y": 20,
+            "side": "left",
+            "aliases": ["1", "anode", "+"]
+        },
+        {
+            "name": "k",
+            "x": 80,
+            "y": 20,
+            "side": "right",
+            "aliases": ["2", "cathode", "-"]
+        }
+    ],
+    "sim": "diode",
+    "tint": "#27272a"
+}

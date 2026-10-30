@@ -1,0 +1,22 @@
+{
+    "id": "system:dip_28",
+    "use": "A chip with legs through the board, in a socket so it can be lifted out and swapped. The Uno's ATmega328P, the chip that runs your sketch.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ATmega328P, the Uno's brain"
+        },
+        {
+            "label": "Supply",
+            "value": "1.8 to 5.5 V; 5 V on the Uno"
+        },
+        {
+            "label": "Clock",
+            "value": "16 MHz on the Uno, 20 MHz at most"
+        },
+        {
+            "label": "Pin current",
+            "value": "20 mA each, 40 mA at most"
+        }
+    ]
+}

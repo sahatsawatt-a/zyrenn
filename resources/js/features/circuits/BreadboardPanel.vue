@@ -5,11 +5,13 @@ import {
     ChevronDown,
     CircuitBoard,
     Code,
+    Flame,
     Highlighter,
     LoaderCircle,
     PencilRuler,
     Play,
     Square,
+    Wrench,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
@@ -31,7 +33,9 @@ import { compileSketch, runSketch } from './arduino';
 import type { ArduinoRun } from './arduino';
 import type { GuideStep } from './guide';
 import { boardToolsOn } from './boardTools';
+import { partsBreak } from './breaking';
 import { netHoverOn } from './netHover';
+import type { Change } from './fixes';
 import type { Bench, PinDrive, PinDrives } from './simulate';
 import WiringGuide from './WiringGuide.vue';
 
@@ -58,7 +62,13 @@ const emit = defineEmits<{
     // The step of its wiring guide shown, to light up on the board
     guide: [step: GuideStep | null];
     relay: [];
+    // A fix's change made on the board
+    fix: [change: Change];
 }>();
+
+// What to do about each warning, under it
+const fixesOf = (warning: string) =>
+    props.bench.fixes.filter((fix) => fix.problem === warning);
 
 const view = ref<'run' | 'build'>('run');
 
@@ -385,6 +395,28 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         <Highlighter class="size-4" />
                     </Button>
                 </Tip>
+                <!-- Parts past what they survive broken, as real ones are,
+                     or only warned about -->
+                <Tip
+                    :text="
+                        partsBreak
+                            ? 'Parts break past what they survive, as real ones do: click to only warn'
+                            : 'Parts are only warned about: click to have them break as real ones do'
+                    "
+                >
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="size-8"
+                        :class="{ 'bg-primary/10 text-primary': partsBreak }"
+                        :aria-pressed="partsBreak"
+                        aria-label="Parts can break"
+                        data-test="breadboard-parts-break"
+                        @click="partsBreak = !partsBreak"
+                    >
+                        <Flame class="size-4" />
+                    </Button>
+                </Tip>
                 <!-- The rest of a board's tools, for whoever wants notes,
                      shapes and pens on a circuit too -->
                 <Tip
@@ -430,10 +462,33 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                     <li
                         v-for="warning in bench.warnings"
                         :key="warning"
-                        class="flex gap-1.5 rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300"
+                        class="space-y-1.5 rounded-md bg-red-50 p-2 text-xs text-red-700 dark:bg-red-950/50 dark:text-red-300"
                     >
-                        <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
-                        {{ warning }}
+                        <p class="flex gap-1.5">
+                            <AlertTriangle class="mt-0.5 size-3.5 shrink-0" />
+                            {{ warning }}
+                        </p>
+                        <div
+                            v-for="fix in fixesOf(warning)"
+                            :key="fix.fix"
+                            class="text-foreground/80 ml-5 space-y-1 border-l-2 border-red-200 pl-2 dark:border-red-900"
+                            data-test="breadboard-fix"
+                        >
+                            <p class="flex gap-1.5">
+                                <Wrench class="mt-0.5 size-3 shrink-0" />
+                                {{ fix.fix }}
+                            </p>
+                            <Button
+                                v-if="fix.change && editable"
+                                size="sm"
+                                variant="outline"
+                                class="bg-background h-7 text-xs"
+                                data-test="breadboard-fix-it"
+                                @click="emit('fix', fix.change)"
+                            >
+                                {{ fix.change.label }}
+                            </Button>
+                        </div>
                     </li>
                 </ul>
 

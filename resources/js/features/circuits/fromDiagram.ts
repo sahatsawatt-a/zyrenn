@@ -23,6 +23,9 @@ import {
     writtenValue,
 } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
+import { quantity } from '@/features/boards/circuit/solve';
+import { bulbRating } from './bulbs';
+import { choicesOf, PARTS } from './catalogue';
 import { diagramText } from './toDiagram';
 
 export type DiagramPart = { name: string; symbol: SymbolDef; value: string };
@@ -43,7 +46,12 @@ export type Built = {
     unpowered?: string[];
 };
 
-type As = { symbol: string; pins: Record<string, string> };
+type As = {
+    symbol: string;
+    pins: Record<string, string>;
+    // What it is written as there, when not as in the diagram
+    value?: string;
+};
 
 /** Volts from a written value: "9V", "4.5 V", "3v3". */
 const voltsOf = (value: string) => {
@@ -52,8 +60,36 @@ const voltsOf = (value: string) => {
     return typed ? Number(`${typed[1]}.${typed[2] ?? typed[3] ?? 0}`) : 9;
 };
 
+/**
+ * The bulb a diagram's lamp is: as rated, "6V 0.1A", or written in ohms as
+ * a lamp is worked out there, the one that many ohms lit.
+ */
+const bulbAs = (value: string): string => {
+    const ohms = quantity(value);
+    const choices = choicesOf(PARTS.bb_bulb) ?? [];
+
+    if (/\d\s*V\b/i.test(value)) {
+        return value;
+    }
+
+    if (ohms === null || !choices.length) {
+        return PARTS.bb_bulb?.value ?? '';
+    }
+
+    return choices.reduce((best, each) =>
+        Math.abs(Math.log(bulbRating(each).ohms / ohms)) <
+        Math.abs(Math.log(bulbRating(best).ohms / ohms))
+            ? each
+            : best,
+    );
+};
+
 const same = (...pins: string[]) =>
     Object.fromEntries(pins.map((pin) => [pin, pin]));
+
+/** The breadboard part a diagram's symbol with this value is built as, by id. */
+export const builtAs = (symbol: SymbolDef, value: string): string | null =>
+    breadboardPart({ name: '', symbol, value })?.symbol ?? null;
 
 /** What stands for a diagram's part on a breadboard, and its pins there. */
 const breadboardPart = (part: DiagramPart): As | null => {
@@ -75,6 +111,13 @@ const breadboardPart = (part: DiagramPart): As | null => {
             return { symbol: 'bb_diode', pins: same('a', 'k') };
         case 'potentiometer':
             return { symbol: 'bb_pot', pins: same('1', 'w', '2') };
+        case 'capacitor':
+            return { symbol: 'bb_capacitor_ceramic', pins: same('1', '2') };
+        case 'capacitor_polarized':
+            return {
+                symbol: 'bb_capacitor_electrolytic',
+                pins: same('+', '-'),
+            };
         case 'button':
             return { symbol: 'bb_button', pins: same('1', '2') };
         // On when slid over: its middle leg and the right one
@@ -82,6 +125,12 @@ const breadboardPart = (part: DiagramPart): As | null => {
             return { symbol: 'bb_switch', pins: { '1': 'c', '2': '2' } };
         case 'motor':
             return { symbol: 'bb_motor', pins: same('1', '2') };
+        case 'lamp':
+            return {
+                symbol: 'bb_bulb',
+                pins: same('1', '2'),
+                value: bulbAs(part.value),
+            };
         case 'servo':
             return { symbol: 'bb_servo', pins: same('GND', 'VCC', 'SIG') };
         case 'pir':
@@ -109,6 +158,16 @@ const breadboardPart = (part: DiagramPart): As | null => {
             };
         case 'battery':
         case 'vsource': {
+            // A coin cell by its code, CR2032, or so called -- the code's
+            // number is its size, not its volts
+            if (/\bcr\s*\d{4}\b|\bcoin\b|\bbutton cell\b/i.test(part.value)) {
+                return {
+                    symbol: 'bb_battery_cr2032',
+                    pins: same('-', '+'),
+                    value: '3V',
+                };
+            }
+
             const volts = voltsOf(part.value);
 
             return {
@@ -352,7 +411,10 @@ const lay = (
         const symbol = symbolOf(each.as.symbol)!;
         const words = withWords(
             each.part.name,
-            writtenValue(symbol, each.part.value || (symbol.value ?? '')),
+            writtenValue(
+                symbol,
+                each.as.value ?? (each.part.value || (symbol.value ?? '')),
+            ),
         );
         const wanted = Object.values(each.as.pins);
         // All its legs, those the diagram doesn't use too: each stands in a
@@ -630,7 +692,10 @@ const lay = (
             id: each.part.name.toLowerCase(),
             text: withWords(
                 each.part.name,
-                writtenValue(symbol, each.part.value || (symbol.value ?? '')),
+                writtenValue(
+                    symbol,
+                    each.as.value ?? (each.part.value || (symbol.value ?? '')),
+                ),
             ),
         };
     }

@@ -1,0 +1,2619 @@
+{
+    "id": "bb_half",
+    "order": 1,
+    "label": "Breadboard (half)",
+    "family": {
+        "id": "breadboard",
+        "name": "Breadboard",
+        "type": "Half, 30 columns"
+    },
+    "hint": "Breadboard (half)",
+    "use": "Builds a circuit without soldering: push parts and jumper wires into the holes. The five holes in each column are joined, and the long rails carry + and −.",
+    "option": "Half, 30 columns: a sensor, a few LEDs and buttons beside an Arduino.",
+    "schematic": "breadboard",
+    "ratings": [
+        {
+            "label": "Holes",
+            "value": "400: 30 columns of 10, and 2 rails along each edge"
+        },
+        {
+            "label": "Contacts",
+            "value": "each column's five holes joined; rails joined along their length"
+        },
+        {
+            "label": "Current",
+            "value": "1 A per contact at most"
+        },
+        {
+            "label": "Voltage",
+            "value": "36 V at most"
+        },
+        {
+            "label": "Takes",
+            "value": "legs and wires 0.3 to 0.8 mm across"
+        }
+    ],
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "",
+    "role": "breadboard",
+    "aliases": ["breadboard"],
+    "width": 660,
+    "height": 400,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "a1",
+            "x": 40,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b1",
+            "x": 40,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c1",
+            "x": 40,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d1",
+            "x": 40,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e1",
+            "x": 40,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f1",
+            "x": 40,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g1",
+            "x": 40,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h1",
+            "x": 40,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i1",
+            "x": 40,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j1",
+            "x": 40,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a2",
+            "x": 60,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b2",
+            "x": 60,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c2",
+            "x": 60,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d2",
+            "x": 60,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e2",
+            "x": 60,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f2",
+            "x": 60,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g2",
+            "x": 60,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h2",
+            "x": 60,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i2",
+            "x": 60,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j2",
+            "x": 60,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a3",
+            "x": 80,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b3",
+            "x": 80,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c3",
+            "x": 80,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d3",
+            "x": 80,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e3",
+            "x": 80,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f3",
+            "x": 80,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g3",
+            "x": 80,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h3",
+            "x": 80,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i3",
+            "x": 80,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j3",
+            "x": 80,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a4",
+            "x": 100,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b4",
+            "x": 100,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c4",
+            "x": 100,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d4",
+            "x": 100,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e4",
+            "x": 100,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f4",
+            "x": 100,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g4",
+            "x": 100,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h4",
+            "x": 100,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i4",
+            "x": 100,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j4",
+            "x": 100,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a5",
+            "x": 120,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b5",
+            "x": 120,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c5",
+            "x": 120,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d5",
+            "x": 120,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e5",
+            "x": 120,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f5",
+            "x": 120,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g5",
+            "x": 120,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h5",
+            "x": 120,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i5",
+            "x": 120,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j5",
+            "x": 120,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a6",
+            "x": 140,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b6",
+            "x": 140,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c6",
+            "x": 140,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d6",
+            "x": 140,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e6",
+            "x": 140,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f6",
+            "x": 140,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g6",
+            "x": 140,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h6",
+            "x": 140,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i6",
+            "x": 140,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j6",
+            "x": 140,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a7",
+            "x": 160,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b7",
+            "x": 160,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c7",
+            "x": 160,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d7",
+            "x": 160,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e7",
+            "x": 160,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f7",
+            "x": 160,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g7",
+            "x": 160,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h7",
+            "x": 160,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i7",
+            "x": 160,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j7",
+            "x": 160,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a8",
+            "x": 180,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b8",
+            "x": 180,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c8",
+            "x": 180,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d8",
+            "x": 180,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e8",
+            "x": 180,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f8",
+            "x": 180,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g8",
+            "x": 180,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h8",
+            "x": 180,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i8",
+            "x": 180,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j8",
+            "x": 180,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a9",
+            "x": 200,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b9",
+            "x": 200,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c9",
+            "x": 200,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d9",
+            "x": 200,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e9",
+            "x": 200,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f9",
+            "x": 200,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g9",
+            "x": 200,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h9",
+            "x": 200,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i9",
+            "x": 200,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j9",
+            "x": 200,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a10",
+            "x": 220,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b10",
+            "x": 220,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c10",
+            "x": 220,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d10",
+            "x": 220,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e10",
+            "x": 220,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f10",
+            "x": 220,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g10",
+            "x": 220,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h10",
+            "x": 220,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i10",
+            "x": 220,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j10",
+            "x": 220,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a11",
+            "x": 240,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b11",
+            "x": 240,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c11",
+            "x": 240,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d11",
+            "x": 240,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e11",
+            "x": 240,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f11",
+            "x": 240,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g11",
+            "x": 240,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h11",
+            "x": 240,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i11",
+            "x": 240,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j11",
+            "x": 240,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a12",
+            "x": 260,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b12",
+            "x": 260,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c12",
+            "x": 260,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d12",
+            "x": 260,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e12",
+            "x": 260,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f12",
+            "x": 260,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g12",
+            "x": 260,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h12",
+            "x": 260,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i12",
+            "x": 260,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j12",
+            "x": 260,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a13",
+            "x": 280,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b13",
+            "x": 280,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c13",
+            "x": 280,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d13",
+            "x": 280,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e13",
+            "x": 280,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f13",
+            "x": 280,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g13",
+            "x": 280,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h13",
+            "x": 280,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i13",
+            "x": 280,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j13",
+            "x": 280,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a14",
+            "x": 300,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b14",
+            "x": 300,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c14",
+            "x": 300,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d14",
+            "x": 300,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e14",
+            "x": 300,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f14",
+            "x": 300,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g14",
+            "x": 300,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h14",
+            "x": 300,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i14",
+            "x": 300,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j14",
+            "x": 300,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a15",
+            "x": 320,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b15",
+            "x": 320,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c15",
+            "x": 320,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d15",
+            "x": 320,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e15",
+            "x": 320,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f15",
+            "x": 320,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g15",
+            "x": 320,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h15",
+            "x": 320,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i15",
+            "x": 320,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j15",
+            "x": 320,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a16",
+            "x": 340,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b16",
+            "x": 340,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c16",
+            "x": 340,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d16",
+            "x": 340,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e16",
+            "x": 340,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f16",
+            "x": 340,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g16",
+            "x": 340,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h16",
+            "x": 340,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i16",
+            "x": 340,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j16",
+            "x": 340,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a17",
+            "x": 360,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b17",
+            "x": 360,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c17",
+            "x": 360,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d17",
+            "x": 360,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e17",
+            "x": 360,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f17",
+            "x": 360,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g17",
+            "x": 360,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h17",
+            "x": 360,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i17",
+            "x": 360,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j17",
+            "x": 360,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a18",
+            "x": 380,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b18",
+            "x": 380,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c18",
+            "x": 380,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d18",
+            "x": 380,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e18",
+            "x": 380,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f18",
+            "x": 380,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g18",
+            "x": 380,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h18",
+            "x": 380,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i18",
+            "x": 380,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j18",
+            "x": 380,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a19",
+            "x": 400,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b19",
+            "x": 400,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c19",
+            "x": 400,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d19",
+            "x": 400,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e19",
+            "x": 400,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f19",
+            "x": 400,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g19",
+            "x": 400,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h19",
+            "x": 400,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i19",
+            "x": 400,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j19",
+            "x": 400,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a20",
+            "x": 420,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b20",
+            "x": 420,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c20",
+            "x": 420,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d20",
+            "x": 420,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e20",
+            "x": 420,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f20",
+            "x": 420,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g20",
+            "x": 420,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h20",
+            "x": 420,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i20",
+            "x": 420,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j20",
+            "x": 420,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a21",
+            "x": 440,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b21",
+            "x": 440,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c21",
+            "x": 440,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d21",
+            "x": 440,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e21",
+            "x": 440,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f21",
+            "x": 440,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g21",
+            "x": 440,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h21",
+            "x": 440,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i21",
+            "x": 440,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j21",
+            "x": 440,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a22",
+            "x": 460,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b22",
+            "x": 460,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c22",
+            "x": 460,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d22",
+            "x": 460,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e22",
+            "x": 460,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f22",
+            "x": 460,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g22",
+            "x": 460,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h22",
+            "x": 460,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i22",
+            "x": 460,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j22",
+            "x": 460,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a23",
+            "x": 480,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b23",
+            "x": 480,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c23",
+            "x": 480,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d23",
+            "x": 480,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e23",
+            "x": 480,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f23",
+            "x": 480,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g23",
+            "x": 480,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h23",
+            "x": 480,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i23",
+            "x": 480,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j23",
+            "x": 480,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a24",
+            "x": 500,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b24",
+            "x": 500,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c24",
+            "x": 500,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d24",
+            "x": 500,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e24",
+            "x": 500,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f24",
+            "x": 500,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g24",
+            "x": 500,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h24",
+            "x": 500,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i24",
+            "x": 500,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j24",
+            "x": 500,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a25",
+            "x": 520,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b25",
+            "x": 520,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c25",
+            "x": 520,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d25",
+            "x": 520,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e25",
+            "x": 520,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f25",
+            "x": 520,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g25",
+            "x": 520,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h25",
+            "x": 520,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i25",
+            "x": 520,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j25",
+            "x": 520,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a26",
+            "x": 540,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b26",
+            "x": 540,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c26",
+            "x": 540,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d26",
+            "x": 540,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e26",
+            "x": 540,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f26",
+            "x": 540,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g26",
+            "x": 540,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h26",
+            "x": 540,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i26",
+            "x": 540,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j26",
+            "x": 540,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a27",
+            "x": 560,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b27",
+            "x": 560,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c27",
+            "x": 560,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d27",
+            "x": 560,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e27",
+            "x": 560,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f27",
+            "x": 560,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g27",
+            "x": 560,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h27",
+            "x": 560,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i27",
+            "x": 560,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j27",
+            "x": 560,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a28",
+            "x": 580,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b28",
+            "x": 580,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c28",
+            "x": 580,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d28",
+            "x": 580,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e28",
+            "x": 580,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f28",
+            "x": 580,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g28",
+            "x": 580,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h28",
+            "x": 580,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i28",
+            "x": 580,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j28",
+            "x": 580,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a29",
+            "x": 600,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b29",
+            "x": 600,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c29",
+            "x": 600,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d29",
+            "x": 600,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e29",
+            "x": 600,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f29",
+            "x": 600,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g29",
+            "x": 600,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h29",
+            "x": 600,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i29",
+            "x": 600,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j29",
+            "x": 600,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "a30",
+            "x": 620,
+            "y": 100,
+            "side": null
+        },
+        {
+            "name": "b30",
+            "x": 620,
+            "y": 120,
+            "side": null
+        },
+        {
+            "name": "c30",
+            "x": 620,
+            "y": 140,
+            "side": null
+        },
+        {
+            "name": "d30",
+            "x": 620,
+            "y": 160,
+            "side": null
+        },
+        {
+            "name": "e30",
+            "x": 620,
+            "y": 180,
+            "side": null
+        },
+        {
+            "name": "f30",
+            "x": 620,
+            "y": 220,
+            "side": null
+        },
+        {
+            "name": "g30",
+            "x": 620,
+            "y": 240,
+            "side": null
+        },
+        {
+            "name": "h30",
+            "x": 620,
+            "y": 260,
+            "side": null
+        },
+        {
+            "name": "i30",
+            "x": 620,
+            "y": 280,
+            "side": null
+        },
+        {
+            "name": "j30",
+            "x": 620,
+            "y": 300,
+            "side": null
+        },
+        {
+            "name": "tp1",
+            "x": 40,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp2",
+            "x": 60,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp3",
+            "x": 80,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp4",
+            "x": 100,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp5",
+            "x": 120,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp7",
+            "x": 160,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp8",
+            "x": 180,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp9",
+            "x": 200,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp10",
+            "x": 220,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp11",
+            "x": 240,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp13",
+            "x": 280,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp14",
+            "x": 300,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp15",
+            "x": 320,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp16",
+            "x": 340,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp17",
+            "x": 360,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp19",
+            "x": 400,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp20",
+            "x": 420,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp21",
+            "x": 440,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp22",
+            "x": 460,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp23",
+            "x": 480,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp25",
+            "x": 520,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp26",
+            "x": 540,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp27",
+            "x": 560,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp28",
+            "x": 580,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tp29",
+            "x": 600,
+            "y": 20,
+            "side": null
+        },
+        {
+            "name": "tn1",
+            "x": 40,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn2",
+            "x": 60,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn3",
+            "x": 80,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn4",
+            "x": 100,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn5",
+            "x": 120,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn7",
+            "x": 160,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn8",
+            "x": 180,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn9",
+            "x": 200,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn10",
+            "x": 220,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn11",
+            "x": 240,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn13",
+            "x": 280,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn14",
+            "x": 300,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn15",
+            "x": 320,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn16",
+            "x": 340,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn17",
+            "x": 360,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn19",
+            "x": 400,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn20",
+            "x": 420,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn21",
+            "x": 440,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn22",
+            "x": 460,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn23",
+            "x": 480,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn25",
+            "x": 520,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn26",
+            "x": 540,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn27",
+            "x": 560,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn28",
+            "x": 580,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "tn29",
+            "x": 600,
+            "y": 40,
+            "side": null
+        },
+        {
+            "name": "bn1",
+            "x": 40,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn2",
+            "x": 60,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn3",
+            "x": 80,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn4",
+            "x": 100,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn5",
+            "x": 120,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn7",
+            "x": 160,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn8",
+            "x": 180,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn9",
+            "x": 200,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn10",
+            "x": 220,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn11",
+            "x": 240,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn13",
+            "x": 280,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn14",
+            "x": 300,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn15",
+            "x": 320,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn16",
+            "x": 340,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn17",
+            "x": 360,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn19",
+            "x": 400,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn20",
+            "x": 420,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn21",
+            "x": 440,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn22",
+            "x": 460,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn23",
+            "x": 480,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn25",
+            "x": 520,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn26",
+            "x": 540,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn27",
+            "x": 560,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn28",
+            "x": 580,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bn29",
+            "x": 600,
+            "y": 360,
+            "side": null
+        },
+        {
+            "name": "bp1",
+            "x": 40,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp2",
+            "x": 60,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp3",
+            "x": 80,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp4",
+            "x": 100,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp5",
+            "x": 120,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp7",
+            "x": 160,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp8",
+            "x": 180,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp9",
+            "x": 200,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp10",
+            "x": 220,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp11",
+            "x": 240,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp13",
+            "x": 280,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp14",
+            "x": 300,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp15",
+            "x": 320,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp16",
+            "x": 340,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp17",
+            "x": 360,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp19",
+            "x": 400,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp20",
+            "x": 420,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp21",
+            "x": 440,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp22",
+            "x": 460,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp23",
+            "x": 480,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp25",
+            "x": 520,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp26",
+            "x": 540,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp27",
+            "x": 560,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp28",
+            "x": 580,
+            "y": 380,
+            "side": null
+        },
+        {
+            "name": "bp29",
+            "x": 600,
+            "y": 380,
+            "side": null
+        }
+    ],
+    "buses": [
+        ["a1", "b1", "c1", "d1", "e1"],
+        ["f1", "g1", "h1", "i1", "j1"],
+        ["a2", "b2", "c2", "d2", "e2"],
+        ["f2", "g2", "h2", "i2", "j2"],
+        ["a3", "b3", "c3", "d3", "e3"],
+        ["f3", "g3", "h3", "i3", "j3"],
+        ["a4", "b4", "c4", "d4", "e4"],
+        ["f4", "g4", "h4", "i4", "j4"],
+        ["a5", "b5", "c5", "d5", "e5"],
+        ["f5", "g5", "h5", "i5", "j5"],
+        ["a6", "b6", "c6", "d6", "e6"],
+        ["f6", "g6", "h6", "i6", "j6"],
+        ["a7", "b7", "c7", "d7", "e7"],
+        ["f7", "g7", "h7", "i7", "j7"],
+        ["a8", "b8", "c8", "d8", "e8"],
+        ["f8", "g8", "h8", "i8", "j8"],
+        ["a9", "b9", "c9", "d9", "e9"],
+        ["f9", "g9", "h9", "i9", "j9"],
+        ["a10", "b10", "c10", "d10", "e10"],
+        ["f10", "g10", "h10", "i10", "j10"],
+        ["a11", "b11", "c11", "d11", "e11"],
+        ["f11", "g11", "h11", "i11", "j11"],
+        ["a12", "b12", "c12", "d12", "e12"],
+        ["f12", "g12", "h12", "i12", "j12"],
+        ["a13", "b13", "c13", "d13", "e13"],
+        ["f13", "g13", "h13", "i13", "j13"],
+        ["a14", "b14", "c14", "d14", "e14"],
+        ["f14", "g14", "h14", "i14", "j14"],
+        ["a15", "b15", "c15", "d15", "e15"],
+        ["f15", "g15", "h15", "i15", "j15"],
+        ["a16", "b16", "c16", "d16", "e16"],
+        ["f16", "g16", "h16", "i16", "j16"],
+        ["a17", "b17", "c17", "d17", "e17"],
+        ["f17", "g17", "h17", "i17", "j17"],
+        ["a18", "b18", "c18", "d18", "e18"],
+        ["f18", "g18", "h18", "i18", "j18"],
+        ["a19", "b19", "c19", "d19", "e19"],
+        ["f19", "g19", "h19", "i19", "j19"],
+        ["a20", "b20", "c20", "d20", "e20"],
+        ["f20", "g20", "h20", "i20", "j20"],
+        ["a21", "b21", "c21", "d21", "e21"],
+        ["f21", "g21", "h21", "i21", "j21"],
+        ["a22", "b22", "c22", "d22", "e22"],
+        ["f22", "g22", "h22", "i22", "j22"],
+        ["a23", "b23", "c23", "d23", "e23"],
+        ["f23", "g23", "h23", "i23", "j23"],
+        ["a24", "b24", "c24", "d24", "e24"],
+        ["f24", "g24", "h24", "i24", "j24"],
+        ["a25", "b25", "c25", "d25", "e25"],
+        ["f25", "g25", "h25", "i25", "j25"],
+        ["a26", "b26", "c26", "d26", "e26"],
+        ["f26", "g26", "h26", "i26", "j26"],
+        ["a27", "b27", "c27", "d27", "e27"],
+        ["f27", "g27", "h27", "i27", "j27"],
+        ["a28", "b28", "c28", "d28", "e28"],
+        ["f28", "g28", "h28", "i28", "j28"],
+        ["a29", "b29", "c29", "d29", "e29"],
+        ["f29", "g29", "h29", "i29", "j29"],
+        ["a30", "b30", "c30", "d30", "e30"],
+        ["f30", "g30", "h30", "i30", "j30"],
+        [
+            "tp1",
+            "tp2",
+            "tp3",
+            "tp4",
+            "tp5",
+            "tp7",
+            "tp8",
+            "tp9",
+            "tp10",
+            "tp11",
+            "tp13",
+            "tp14",
+            "tp15",
+            "tp16",
+            "tp17",
+            "tp19",
+            "tp20",
+            "tp21",
+            "tp22",
+            "tp23",
+            "tp25",
+            "tp26",
+            "tp27",
+            "tp28",
+            "tp29"
+        ],
+        [
+            "tn1",
+            "tn2",
+            "tn3",
+            "tn4",
+            "tn5",
+            "tn7",
+            "tn8",
+            "tn9",
+            "tn10",
+            "tn11",
+            "tn13",
+            "tn14",
+            "tn15",
+            "tn16",
+            "tn17",
+            "tn19",
+            "tn20",
+            "tn21",
+            "tn22",
+            "tn23",
+            "tn25",
+            "tn26",
+            "tn27",
+            "tn28",
+            "tn29"
+        ],
+        [
+            "bn1",
+            "bn2",
+            "bn3",
+            "bn4",
+            "bn5",
+            "bn7",
+            "bn8",
+            "bn9",
+            "bn10",
+            "bn11",
+            "bn13",
+            "bn14",
+            "bn15",
+            "bn16",
+            "bn17",
+            "bn19",
+            "bn20",
+            "bn21",
+            "bn22",
+            "bn23",
+            "bn25",
+            "bn26",
+            "bn27",
+            "bn28",
+            "bn29"
+        ],
+        [
+            "bp1",
+            "bp2",
+            "bp3",
+            "bp4",
+            "bp5",
+            "bp7",
+            "bp8",
+            "bp9",
+            "bp10",
+            "bp11",
+            "bp13",
+            "bp14",
+            "bp15",
+            "bp16",
+            "bp17",
+            "bp19",
+            "bp20",
+            "bp21",
+            "bp22",
+            "bp23",
+            "bp25",
+            "bp26",
+            "bp27",
+            "bp28",
+            "bp29"
+        ]
+    ],
+    "tint": "#f1ece1"
+}

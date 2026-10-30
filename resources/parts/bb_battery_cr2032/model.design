@@ -1,0 +1,3 @@
+// A CR2032 coin cell in its holder, 3 V: red lead +, black lead −
+holder: component system:coin_holder
+cell: component system:cr2032_cell at 0, 0, 1.9

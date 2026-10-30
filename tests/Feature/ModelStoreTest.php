@@ -41,7 +41,6 @@ class ModelStoreTest extends TestCase
     {
         $someone = User::factory()->create();
 
-        $this->actingAs($someone)->get(route('admin.models.page'))->assertForbidden();
         $this->actingAs($someone)->post(route('admin.models.edit'), ['name' => 'system:aa_cell', 'title' => 'AA cell', 'source' => self::CELL])->assertForbidden();
         $this->actingAs($someone)->putJson(route('admin.models.art.save', 'bb_led'), ['svg' => self::LED])->assertForbidden();
         $this->actingAs($someone)->deleteJson(route('admin.models.art.reset', 'bb_led'))->assertForbidden();
@@ -50,17 +49,9 @@ class ModelStoreTest extends TestCase
         $this->assertSame(0, PartArt::query()->count());
     }
 
-    public function test_an_admin_sees_the_page_with_what_is_changed()
+    public function test_the_old_parts_store_address_opens_the_parts_page()
     {
-        $admin = $this->admin();
-        SystemParts::design($admin, 'model:bb_led', 'LED in 3D', "// LED\nbody: sphere 5\n");
-
-        $this->actingAs($admin)
-            ->get(route('admin.models.page'))
-            ->assertInertia(fn (Assert $page) => $page
-                ->component('admin/Models')
-                ->where('edited.designs.model:bb_led.by', $admin->name)
-                ->has('edited.art', 0));
+        $this->actingAs($this->admin())->get('/admin/models')->assertRedirect('/parts');
     }
 
     public function test_a_design_is_opened_in_the_builder_in_the_parts_store_project()

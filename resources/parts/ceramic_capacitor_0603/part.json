@@ -1,0 +1,20 @@
+{
+    "id": "system:ceramic_capacitor_0603",
+    "schematic": "capacitor",
+    "use": "A tiny capacitor with no + or −: 100 nF beside each chip's power pin keeps fast noise off it. Also used in filters and timing.",
+    "option": "Tan: the usual larger values, 100 nF to a few µF, for decoupling.",
+    "ratings": [
+        {
+            "label": "Usual value",
+            "value": "100 nF, 50 V (X7R): beside every chip's supply pin"
+        },
+        {
+            "label": "Size",
+            "value": "0603: 1.6 × 0.8 mm"
+        },
+        {
+            "label": "Polarity",
+            "value": "none: either way round"
+        }
+    ]
+}

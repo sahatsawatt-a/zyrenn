@@ -4,6 +4,7 @@ import { computed, inject, ref } from 'vue';
 import { Label, Tag, Text } from 'vue-konva';
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
+import { markedOf } from './catalogue';
 import type { PartReading } from './simulate';
 import { ZOOM } from './zoom';
 
@@ -59,6 +60,15 @@ const shown = computed(() => {
         );
     });
     const reading = item ? props.parts.get(item.id) : undefined;
+    // A battery's hours at this draw, as one would say them
+    const lasting = (hours: number) =>
+        hours < 1
+            ? `about ${Math.max(1, Math.round(hours * 60))} min`
+            : hours < 48
+              ? `about ${Math.round(hours)} h`
+              : hours < 24 * 60
+                ? `about ${Math.round(hours / 24)} days`
+                : 'months';
 
     if (!item || !reading) {
         return null;
@@ -74,9 +84,26 @@ const shown = computed(() => {
         ...(reading.speed !== undefined && Math.abs(reading.speed) > 0.02
             ? [`${Math.round((Math.abs(reading.speed) / 2) * 100)}% speed`]
             : []),
+        ...(reading.lasts !== undefined
+            ? [`lasts ${lasting(reading.lasts)}`]
+            : []),
     ];
 
-    return { item, text: words.join(' · ') };
+    // Under it, how its value is marked on it: bands, a code, print
+    const marked = markedOf(item.symbol, wordsOf(item).value);
+    const marking =
+        marked?.kind === 'bands'
+            ? `${wordsOf(item).value} · ${marked.colours.join(' ')}`
+            : marked?.kind === 'code'
+              ? `marked ${marked.code}`
+              : marked?.kind === 'printed'
+                ? `printed ${marked.text}`
+                : '';
+
+    return {
+        item,
+        text: [words.join(' · '), marking].filter(Boolean).join('\n'),
+    };
 });
 </script>
 

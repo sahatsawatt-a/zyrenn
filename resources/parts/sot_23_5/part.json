@@ -1,0 +1,18 @@
+{
+    "id": "system:sot_23_5",
+    "option": "5 legs: a small regulator, as the Uno's 3.3 V supply.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "voltage regulator (LP2985 on the Uno)"
+        },
+        {
+            "label": "Out",
+            "value": "3.3 V, up to 150 mA"
+        },
+        {
+            "label": "In",
+            "value": "up to 16 V"
+        }
+    ]
+}

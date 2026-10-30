@@ -1,0 +1,19 @@
+{
+    "id": "system:jumper_2",
+    "use": "Pins with a small removable cap (a shunt) over them: the cap joins two pins, setting how a board works without soldering.",
+    "option": "2 pins: on or off. An L298N's jumper turns its own 5 V regulator on.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm"
+        },
+        {
+            "label": "Current",
+            "value": "2 A"
+        },
+        {
+            "label": "Use",
+            "value": "joins two pins: a setting made by hand"
+        }
+    ]
+}

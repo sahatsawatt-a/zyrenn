@@ -1,0 +1,19 @@
+{
+    "id": "system:ferrite_0805",
+    "schematic": "inductor",
+    "use": "Passes steady current but soaks up fast noise: keeps the noise of one part of a board out of another's supply.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "ferrite bead: lets DC through, holds back fast noise"
+        },
+        {
+            "label": "Current",
+            "value": "about 0.5 A"
+        },
+        {
+            "label": "Size",
+            "value": "0805: 2.0 × 1.25 mm"
+        }
+    ]
+}

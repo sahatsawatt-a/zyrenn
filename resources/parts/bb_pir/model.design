@@ -1,0 +1,13 @@
+// An HC-SR501 PIR motion sensor: its white lens over the sensor, three pins below
+// 32.2 × 24.3 mm, as its datasheet draws it: the Fresnel lens on top; under the board the pins, the two knobs (sensitivity, time), the trigger jumper, the BISS0001 chip, its regulator and capacitor -- each of the system's own parts
+lens: sphere 23 at 0, 0, -7.3 color #f8fafc
+lens_cut: hole box 30, 30, 20 at 0, 0, -15.8
+lens_foot: box 23.5, 23.5, 3 round 1 at 0, 0, 1.2 color #f8fafc
+pcb: box 32.2, 24.3, 1.2 color #166534
+mount_holes: hole cylinder 2.2, 3 at 0, 0, -1 repeat 2 every 29 along x
+pins: component system:header_3 at 0, -10.4, 0 turn 180, 0, 0
+knobs: component system:trimmer_6mm at 8.6, -6.6, 0 turn 180, 0, 0 repeat 2 every 7.4 along x
+trigger_jumper: component system:jumper_3 at -11.5, -6.6, 0 turn 180, 0, 90
+chip: component system:soic_16 at -2, 3.5, 0 turn 180, 0, 0
+regulator: component system:sot_23 at 6, 8, 0 turn 180, 0, 0
+capacitor: component system:capacitor_5x7 at 11.5, 6, 0 turn 180, 0, 0

@@ -1,0 +1,79 @@
+{
+    "about": "Values as they are marked on parts, and back: read by resources/js/features/circuits/markings.test.ts and tests/Unit/MarkingsTest.php, which must agree.",
+    "bands": [
+        {
+            "amount": 220,
+            "count": 4,
+            "colours": ["red", "red", "brown", "gold"]
+        },
+        {
+            "amount": 4700,
+            "count": 4,
+            "colours": ["yellow", "violet", "red", "gold"]
+        },
+        {
+            "amount": 4.7,
+            "count": 4,
+            "colours": ["yellow", "violet", "gold", "gold"]
+        },
+        {
+            "amount": 1000000,
+            "count": 4,
+            "colours": ["brown", "black", "green", "gold"]
+        },
+        {
+            "amount": 10,
+            "count": 4,
+            "colours": ["brown", "black", "black", "gold"]
+        },
+        {
+            "amount": 4700,
+            "count": 5,
+            "colours": ["yellow", "violet", "black", "brown", "brown"]
+        },
+        {
+            "amount": 10000,
+            "count": 5,
+            "colours": ["brown", "black", "black", "red", "brown"]
+        }
+    ],
+    "codes": [
+        { "amount": 100000, "code": "104" },
+        { "amount": 4.7, "code": "4R7" },
+        { "amount": 22, "code": "220" },
+        { "amount": 1000, "code": "102" },
+        { "amount": 470000, "code": "474" }
+    ],
+    "amounts": [
+        { "written": "4.7k", "amount": 4700 },
+        { "written": "4k7", "amount": 4700 },
+        { "written": "100n", "amount": 1e-7 },
+        { "written": "10µF", "amount": 1e-5 },
+        { "written": "1M", "amount": 1000000 },
+        { "written": "22p", "amount": 2.2e-11 }
+    ],
+    "short": [
+        { "amount": 4700, "short": "4.7k" },
+        { "amount": 1e-7, "short": "100n" },
+        { "amount": 2.2e-11, "short": "22p" },
+        { "amount": 1000000, "short": "1M" },
+        { "amount": 0.00047, "short": "470µ" }
+    ],
+    "series": [
+        {
+            "series": "E12",
+            "from": 10,
+            "to": 100,
+            "values": [10, 12, 15, 18, 22, 27, 33, 39, 47, 56, 68, 82, 100]
+        },
+        {
+            "series": "E3",
+            "from": 1e-6,
+            "to": 1e-3,
+            "values": [
+                1e-6, 2.2e-6, 4.7e-6, 1e-5, 2.2e-5, 4.7e-5, 1e-4, 2.2e-4,
+                4.7e-4, 1e-3
+            ]
+        }
+    ]
+}

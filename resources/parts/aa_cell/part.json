@@ -1,0 +1,23 @@
+{
+    "id": "system:aa_cell",
+    "schematic": "battery",
+    "use": "A 1.5 V battery, the common AA size (IEC LR6 for alkaline). Two or more in a holder make 3 V, 6 V and so on.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "1.5 V, 1.0 V when spent"
+        },
+        {
+            "label": "Size",
+            "value": "AA (IEC LR6, alkaline), 14.5 × 50.5 mm"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 2500 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "up to about 1 A"
+        }
+    ]
+}

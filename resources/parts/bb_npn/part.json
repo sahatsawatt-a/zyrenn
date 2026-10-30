@@ -1,0 +1,73 @@
+{
+    "id": "bb_npn",
+    "order": 18,
+    "label": "NPN transistor (2N2222)",
+    "hint": "NPN transistor",
+    "use": "A small switch a pin works: a little current into its base, through a 1 kΩ resistor, switches up to about 600 mA through it. For a buzzer, a relay or an LED strip.",
+    "schematic": "npn",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "2N2222: NPN"
+        },
+        {
+            "label": "Collector current",
+            "value": "600 mA at most"
+        },
+        {
+            "label": "Collector to emitter",
+            "value": "40 V at most"
+        },
+        {
+            "label": "Gain (hFE)",
+            "value": "100 to 300"
+        },
+        {
+            "label": "Power",
+            "value": "0.625 W"
+        }
+    ],
+    "limits": {
+        "current": "0.6A",
+        "voltage": "40V",
+        "power": "0.625W"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "Q",
+    "aliases": ["2n2222"],
+    "value": "2N2222",
+    "width": 40,
+    "height": 60,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "e",
+            "x": 0,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["3", "emitter"]
+        },
+        {
+            "name": "b",
+            "x": 20,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["1", "base"]
+        },
+        {
+            "name": "c",
+            "x": 40,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["2", "collector"]
+        }
+    ],
+    "sim": "npn",
+    "tint": "#27272a",
+    "peaks": {
+        "current": "0.8A"
+    }
+}

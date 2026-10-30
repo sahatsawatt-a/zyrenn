@@ -1,0 +1,71 @@
+{
+    "id": "bb_capacitor_electrolytic",
+    "order": 8.6,
+    "label": "Electrolytic capacitor",
+    "hint": "Electrolytic capacitor",
+    "use": "Holds charge to steady a supply (across a motor's or a board's power) in large values. One way round only: its longer leg (+) to the higher side, the striped side (−) to ground.",
+    "schematic": "capacitor_polarized",
+    "ratings": [
+        {
+            "label": "Capacitance",
+            "value": "its value, printed on its sleeve"
+        },
+        {
+            "label": "Voltage",
+            "value": "25 V at most, printed beside it"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±20%"
+        },
+        {
+            "label": "Polarity",
+            "value": "the stripe is −; in backwards it bulges or bursts"
+        },
+        {
+            "label": "Size",
+            "value": "5 × 7 mm"
+        }
+    ],
+    "limits": {
+        "voltage": "25V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "C",
+    "aliases": ["electrolytic", "polarised capacitor"],
+    "unit": "F",
+    "value": "100u",
+    "values": {
+        "series": "E3",
+        "from": "1u",
+        "to": "1000u"
+    },
+    "marking": {
+        "kind": "printed",
+        "text": "{value} 25V"
+    },
+    "width": 60,
+    "height": 60,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "+",
+            "x": 20,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["1", "p"]
+        },
+        {
+            "name": "-",
+            "x": 40,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["2", "n"]
+        }
+    ],
+    "sim": "capacitor",
+    "tint": "#1e3a8a"
+}

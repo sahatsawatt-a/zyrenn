@@ -1,0 +1,6 @@
+{
+    "id": "system:arduino_uno",
+    "schematic": "arduino_uno",
+    "use": "A microcontroller board: it runs the sketch you upload over USB, reads buttons and sensors on its pins and switches LEDs, buzzers and relay modules. 14 digital pins (6 can dim with PWM), 6 analog inputs, 5 V logic, powered by USB or 7–12 V at its jack.",
+    "ratingsOf": "bb_uno"
+}

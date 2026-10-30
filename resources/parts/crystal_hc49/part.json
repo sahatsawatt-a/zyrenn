@@ -1,0 +1,19 @@
+{
+    "id": "system:crystal_hc49",
+    "schematic": "crystal",
+    "use": "Keeps a chip's clock exact. The Uno's 16 MHz crystal times its USB chip, so USB keeps in step.",
+    "ratings": [
+        {
+            "label": "Frequency",
+            "value": "16 MHz on the Uno"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±30 ppm"
+        },
+        {
+            "label": "Load",
+            "value": "about 20 pF, the two small capacitors beside it"
+        }
+    ]
+}

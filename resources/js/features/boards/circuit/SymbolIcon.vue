@@ -35,6 +35,16 @@ const box = computed(() => {
             stroke-linejoin="round"
             vector-effect="non-scaling-stroke"
         />
+        <path
+            v-if="symbol.mark"
+            :d="symbol.mark"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.4"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            vector-effect="non-scaling-stroke"
+        />
         <path v-if="symbol.fill" :d="symbol.fill" fill="currentColor" />
     </svg>
 </template>

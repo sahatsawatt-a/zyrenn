@@ -1,0 +1,6 @@
+// A {{said}} ceramic capacitor: its code, {{code}}, on its face
+// A disc capacitor 5 mm across in its orange glaze, standing on its legs, 2.54 mm apart into the board
+disc: cylinder 5, 2.4 sides 48 at 0, 1.2, 3.4 turn 90, 0, 0 color #e2a03f
+code: text "{{code}}" size 1.5 depth 0.05 at 0, -1.2, 3.4 turn 90, 0, 0 color #3f2a0d
+leg: tube -0.8, 0, 2; -0.8, 0, 0.9; -1.27, 0, 0.1; -1.27, 0, -6 thick 0.5 color #c0c4c8
+leg_2: tube 0.8, 0, 2; 0.8, 0, 0.9; 1.27, 0, 0.1; 1.27, 0, -6 thick 0.5 color #c0c4c8

@@ -4,14 +4,6 @@ import { toast } from 'vue-sonner';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import PickOrAdd from '@/components/common/PickOrAdd.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import { writtenValue } from '@/features/boards/circuit/symbols';
 import { edited, followSystemParts } from '@/features/designs/system/edited';
@@ -19,32 +11,31 @@ import { xsrfToken } from '@/lib/utils';
 import artRoutes from '@/routes/admin/models/art';
 import { artWords, filledArt, templateArt } from './edits';
 
-// A breadboard part's drawing changed by an admin: its SVG, written or
-// opened from a file, seen as the board will draw it -- over the holes, its
-// legs where its pins are -- for a value it may have. Kept, it is drawn so
-// everywhere, for everyone; "Back to built-in" puts the app's own back.
+// A breadboard part's drawing changed by an admin, in place on the Parts
+// page: its SVG, written or opened from a file, seen as the board will draw
+// it -- over the holes, its legs where its pins are -- for a value it may
+// have. Kept, it is drawn so everywhere, for everyone; "Back to built-in"
+// puts the app's own back.
 const props = defineProps<{
     symbol: SymbolDef;
     // Who changed it last, and when; null while it is as built
     changed: { updated_at: string | null; by: string | null } | null;
 }>();
-const open = defineModel<boolean>('open', { required: true });
-const emit = defineEmits<{ saved: [] }>();
+const emit = defineEmits<{ saved: []; close: [] }>();
 
 const text = ref('');
 const sample = ref('');
 const problem = ref('');
 const busy = ref(false);
 
+// Begun from the drawing as it is now, for each part opened
 watch(
-    open,
-    (now) => {
-        if (now) {
-            text.value =
-                edited.value.art[props.symbol.id] ?? templateArt(props.symbol);
-            sample.value = props.symbol.value ?? '';
-            problem.value = '';
-        }
+    () => props.symbol.id,
+    () => {
+        text.value =
+            edited.value.art[props.symbol.id] ?? templateArt(props.symbol);
+        sample.value = props.symbol.value ?? '';
+        problem.value = '';
     },
     { immediate: true },
 );
@@ -142,7 +133,7 @@ const send = async (method: 'PUT' | 'DELETE') => {
                 : `${props.symbol.label}: back to the built-in drawing.`,
         );
         emit('saved');
-        open.value = false;
+        emit('close');
     } finally {
         busy.value = false;
     }
@@ -150,145 +141,145 @@ const send = async (method: 'PUT' | 'DELETE') => {
 </script>
 
 <template>
-    <Dialog v-model:open="open">
-        <DialogContent class="sm:max-w-4xl" data-test="art-editor">
-            <DialogHeader>
-                <DialogTitle>Drawing of the {{ symbol.label }}</DialogTitle>
-                <DialogDescription>
-                    An SVG {{ width }} × {{ height }}: a hole is 20 across, and
-                    its legs go where the blue dots are.
-                    <template v-if="changed">
-                        Changed{{ changed.by ? ` by ${changed.by}` : '' }}.
-                    </template>
-                </DialogDescription>
-            </DialogHeader>
+    <section class="space-y-3" data-test="art-editor">
+        <header class="space-y-0.5">
+            <h3 class="text-sm font-medium">
+                Drawing of the {{ symbol.label }}
+            </h3>
+            <p class="text-muted-foreground text-xs">
+                An SVG {{ width }} × {{ height }}: a hole is 20 across, and its
+                legs go where the blue dots are.
+                <template v-if="changed">
+                    Changed{{ changed.by ? ` by ${changed.by}` : '' }}.
+                </template>
+            </p>
+        </header>
 
-            <div class="grid min-w-0 gap-3 md:grid-cols-2">
-                <div class="min-w-0 space-y-2">
-                    <CodeEditor
-                        v-model="text"
-                        language="html"
-                        label="Its SVG"
-                        :height="340"
-                        wrap
-                        data-test="art-source"
-                    />
-                    <p class="text-muted-foreground text-xs">
-                        Filled from its value:
-                        <code
-                            v-for="word in words"
-                            :key="word"
-                            class="bg-muted mr-1 rounded px-1"
-                            >{{ `\{\{${word}\}\}` }}</code
-                        >
-                    </p>
-                </div>
-
-                <div class="min-w-0 space-y-2">
-                    <div
-                        class="flex aspect-[4/3] items-center justify-center rounded-md border bg-[#f4f2ec] p-2"
-                        data-test="art-preview"
+        <div class="grid min-w-0 gap-3 md:grid-cols-2">
+            <div class="min-w-0 space-y-2">
+                <CodeEditor
+                    v-model="text"
+                    language="html"
+                    label="Its SVG"
+                    :height="340"
+                    wrap
+                    data-test="art-source"
+                />
+                <p class="text-muted-foreground text-xs">
+                    Filled from its value:
+                    <code
+                        v-for="word in words"
+                        :key="word"
+                        class="bg-muted mr-1 rounded px-1"
+                        >{{ `\{\{${word}\}\}` }}</code
                     >
-                        <svg
-                            :viewBox="box"
-                            class="h-full w-full"
-                            aria-label="As the board will draw it"
-                        >
-                            <rect
-                                v-for="(hole, at) in holes"
-                                :key="`h${at}`"
-                                :x="hole.x - 3.5"
-                                :y="hole.y - 3.5"
-                                width="7"
-                                height="7"
-                                rx="1"
-                                fill="#3f3f46"
-                                opacity="0.35"
-                            />
-                            <image
-                                v-if="read.url"
-                                :href="read.url"
-                                x="0"
-                                y="0"
-                                :width="width"
-                                :height="height"
-                            />
-                            <circle
-                                v-for="pin in symbol.pins"
-                                :key="pin.name"
-                                :cx="pin.x"
-                                :cy="pin.y"
-                                r="2.5"
-                                fill="#2563eb"
-                            />
-                        </svg>
-                    </div>
-                    <label
-                        v-if="choices.length"
-                        class="text-muted-foreground flex items-center gap-2 text-xs"
-                    >
-                        Seen as
-                        <PickOrAdd
-                            v-model="sample"
-                            :options="choices"
-                            :adding="false"
-                            :label="`${symbol.label} value`"
-                            class="h-8 max-w-40"
-                            data-test="art-sample"
-                        />
-                    </label>
-                    <p
-                        v-if="read.warning"
-                        class="text-xs text-amber-700 dark:text-amber-400"
-                        data-test="art-warning"
-                    >
-                        {{ read.warning }}
-                    </p>
-                    <p
-                        v-if="problem"
-                        class="text-destructive text-xs"
-                        data-test="art-problem"
-                    >
-                        {{ problem }}
-                    </p>
-                </div>
+                </p>
             </div>
 
-            <DialogFooter class="flex-wrap gap-2 sm:justify-between">
-                <div class="flex flex-wrap gap-2">
-                    <Button as="label" variant="outline" class="cursor-pointer">
-                        Open an .svg file
-                        <input
-                            type="file"
-                            accept=".svg,image/svg+xml"
-                            class="sr-only"
-                            data-test="art-file"
-                            @change="fromFile"
+            <div class="min-w-0 space-y-2">
+                <div
+                    class="flex aspect-[4/3] items-center justify-center rounded-md border bg-[#f4f2ec] p-2"
+                    data-test="art-preview"
+                >
+                    <svg
+                        :viewBox="box"
+                        class="h-full w-full"
+                        aria-label="As the board will draw it"
+                    >
+                        <rect
+                            v-for="(hole, at) in holes"
+                            :key="`h${at}`"
+                            :x="hole.x - 3.5"
+                            :y="hole.y - 3.5"
+                            width="7"
+                            height="7"
+                            rx="1"
+                            fill="#3f3f46"
+                            opacity="0.35"
                         />
-                    </Button>
-                    <Button
-                        v-if="changed"
-                        variant="outline"
-                        :disabled="busy"
-                        data-test="art-reset"
-                        @click="send('DELETE')"
-                    >
-                        Back to built-in
-                    </Button>
+                        <image
+                            v-if="read.url"
+                            :href="read.url"
+                            x="0"
+                            y="0"
+                            :width="width"
+                            :height="height"
+                        />
+                        <circle
+                            v-for="pin in symbol.pins"
+                            :key="pin.name"
+                            :cx="pin.x"
+                            :cy="pin.y"
+                            r="2.5"
+                            fill="#2563eb"
+                        />
+                    </svg>
                 </div>
-                <div class="flex gap-2">
-                    <Button variant="secondary" @click="open = false">
-                        Cancel
-                    </Button>
-                    <Button
-                        :disabled="busy || !read.url"
-                        data-test="art-save"
-                        @click="send('PUT')"
-                    >
-                        Save for everyone
-                    </Button>
-                </div>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+                <label
+                    v-if="choices.length"
+                    class="text-muted-foreground flex items-center gap-2 text-xs"
+                >
+                    Seen as
+                    <PickOrAdd
+                        v-model="sample"
+                        :options="choices"
+                        :adding="false"
+                        :label="`${symbol.label} value`"
+                        class="h-8 max-w-40"
+                        data-test="art-sample"
+                    />
+                </label>
+                <p
+                    v-if="read.warning"
+                    class="text-xs text-amber-700 dark:text-amber-400"
+                    data-test="art-warning"
+                >
+                    {{ read.warning }}
+                </p>
+                <p
+                    v-if="problem"
+                    class="text-destructive text-xs"
+                    data-test="art-problem"
+                >
+                    {{ problem }}
+                </p>
+            </div>
+        </div>
+
+        <footer class="flex flex-wrap justify-between gap-2">
+            <div class="flex flex-wrap gap-2">
+                <Button as="label" variant="outline" class="cursor-pointer">
+                    Open an .svg file
+                    <input
+                        type="file"
+                        accept=".svg,image/svg+xml"
+                        class="sr-only"
+                        data-test="art-file"
+                        @change="fromFile"
+                    />
+                </Button>
+                <Button
+                    v-if="changed"
+                    variant="outline"
+                    :disabled="busy"
+                    data-test="art-reset"
+                    @click="send('DELETE')"
+                >
+                    Back to built-in
+                </Button>
+            </div>
+            <div class="flex gap-2">
+                <Button variant="secondary" @click="emit('close')">
+                    Cancel
+                </Button>
+                <Button
+                    :disabled="busy || !read.url"
+                    data-test="art-save"
+                    @click="send('PUT')"
+                >
+                    Save for everyone
+                </Button>
+            </div>
+        </footer>
+    </section>
 </template>

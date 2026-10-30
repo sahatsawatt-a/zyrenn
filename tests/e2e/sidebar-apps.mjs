@@ -40,6 +40,18 @@ await runBoard(
             page.locator(`[data-sidebar="content"] [data-app="${key}"] a`);
 
         // One's own apps as they were, whatever this run switches
+        // Help & admin is an admin's: this account is one while the suite runs
+        const wasAdmin = tinker(
+            `echo App\\Models\\User::where('email', '${EMAIL}')->value('is_admin') ? 'true' : 'false';`,
+        );
+        tinker(
+            `App\\Models\\User::where('email', '${EMAIL}')->update(['is_admin' => true]); echo 'ok';`,
+        );
+        afterwards(() =>
+            tinker(
+                `App\\Models\\User::where('email', '${EMAIL}')->update(['is_admin' => ${wasAdmin}]); echo 'ok';`,
+            ),
+        );
         const own = tinker(
             `echo json_encode(App\\Models\\User::where('email', '${EMAIL}')->firstOrFail()->apps);`,
         );

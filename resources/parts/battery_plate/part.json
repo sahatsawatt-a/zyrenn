@@ -1,0 +1,14 @@
+{
+    "id": "system:battery_plate",
+    "use": "The flat metal contact inside a battery holder that a cell's + end presses on.",
+    "ratings": [
+        {
+            "label": "Metal",
+            "value": "nickel-plated steel"
+        },
+        {
+            "label": "Touches",
+            "value": "a cell's + end"
+        }
+    ]
+}

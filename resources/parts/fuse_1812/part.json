@@ -1,0 +1,19 @@
+{
+    "id": "system:fuse_1812",
+    "schematic": "fuse",
+    "use": "Opens when too much current flows and closes again once it cools. The Uno's protects your computer's USB port if something is shorted.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "resettable fuse (PTC)"
+        },
+        {
+            "label": "Trips at",
+            "value": "about 0.5 A, on the Uno's USB supply"
+        },
+        {
+            "label": "Resets",
+            "value": "by itself once cool"
+        }
+    ]
+}

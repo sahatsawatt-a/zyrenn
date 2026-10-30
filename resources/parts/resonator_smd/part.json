@@ -1,0 +1,15 @@
+{
+    "id": "system:resonator_smd",
+    "schematic": "crystal",
+    "use": "A cheaper clock part than a crystal, with its capacitors built in. The Uno's 16 MHz resonator times the ATmega328P.",
+    "ratings": [
+        {
+            "label": "Frequency",
+            "value": "16 MHz, the ATmega328P's clock"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±0.5%"
+        }
+    ]
+}

@@ -3,6 +3,12 @@
 // diodes and LEDs taken as a fixed drop once they conduct. It is the sum a
 // student does by hand with Ohm's and Kirchhoff's laws, done for the whole
 // circuit at once (nodal analysis), from the same text the drawing is made of.
+import {
+    RECORDS_BY_ID,
+    amountOf,
+    ordinaryLimits,
+    variantOf,
+} from '@/features/circuits/catalogue';
 import type { Net, Part } from './parse';
 
 /**
@@ -110,12 +116,18 @@ const ledDrop = (value: string): number => {
         return Number(said[1]);
     }
 
-    if (/blue|white|uv|violet/i.test(value)) return 3;
-    if (/green/i.test(value)) return 2.1;
-    if (/yellow|amber|orange/i.test(value)) return 2;
+    // A colour the LED's record has, with the volts it drops (resources/parts)
+    const drop = amountOf(variantOf('bb_led', value)?.drop);
+
+    if (drop !== null) {
+        return drop;
+    }
+
+    if (/uv|violet/i.test(value)) return 3;
+    if (/amber/i.test(value)) return 2;
     if (/infra|ir\b/i.test(value)) return 1.2;
 
-    return 1.8;
+    return amountOf(RECORDS_BY_ID.bb_led?.variants?.red?.drop) ?? 1.8;
 };
 
 /** How each kind of part behaves once the circuit has settled. */
@@ -155,15 +167,34 @@ const ratingOf = (
         said: number | null,
     ) => ({ limit: said ?? usual, unit, said: said !== null, kind });
 
+    // What an ordinary one of its kind is rated for: the part it is built
+    // as on a breadboard (resources/parts)
+    const usual = (
+        kind: string,
+        what: 'power' | 'current',
+        otherwise: number,
+    ) => amountOf(ordinaryLimits(kind)?.[what]) ?? otherwise;
+
     switch (part.symbol.id) {
         case 'resistor':
         case 'resistor_us':
+            return rated(
+                'W',
+                usual('resistor', 'power', 0.25),
+                'resistor',
+                power,
+            );
         case 'potentiometer':
-            return rated('W', 0.25, 'resistor', power);
+            return rated(
+                'W',
+                usual('potentiometer', 'power', 0.125),
+                'potentiometer',
+                power,
+            );
         case 'led':
-            return rated('A', 0.02, 'LED', current);
+            return rated('A', usual('led', 'current', 0.02), 'LED', current);
         case 'diode':
-            return rated('A', 1, 'diode', current);
+            return rated('A', usual('diode', 'current', 1), 'diode', current);
         case 'zener':
             return rated('W', 0.5, 'zener', power);
         default:

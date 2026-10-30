@@ -1,7 +1,10 @@
 // Circuits (#105), an app of their own: a new circuit starts with a
 // breadboard and an Uno, is drawn at /circuits/{ref} with no slides, its parts
 // first in the library; a resistor and an LED put in and wired to a pin run
-// on the bench, the pin set HIGH by hand driving the LED; a part picked shows
+// on the bench, the pin set HIGH by hand driving the LED; one too small for
+// it is said, with the resistor it needs, made with a click -- or, set to,
+// burns the LED out and kills the pin, kept until each is replaced, as a
+// bulb on far too many volts blows; a part picked shows
 // in 3D. The board's other tools are put away until "Board tools" is on (#108).
 // A plain board has no breadboard parts to offer.
 import {
@@ -149,6 +152,15 @@ await runBoard(
                     .map((text) => text.text())
                     .filter((text) => /mA!$|^Resetting$/.test(text)),
             );
+        // Parts set only to be warned about, first; this browser keeps it
+        const breaking = async (on) => {
+            const toggle = byTest('breadboard-parts-break');
+
+            if ((await toggle.getAttribute('aria-pressed')) !== String(on)) {
+                await toggle.click();
+            }
+        };
+        await breaking(false);
         update(`'update_items' => [['id' => 'r1', 'text' => "R1\\n10"]]`);
         await soon(
             'a resistor far too small: the pin is marked with what it is asked for, and the board resetting',
@@ -162,12 +174,100 @@ await runBoard(
             },
             tags,
         );
-        update(`'update_items' => [['id' => 'r1', 'text' => "R1\\n220"]]`);
+        // What to do about it said under the warning, worked out from the
+        // pin's 5 V and the LED's drop, and done with a click
+        const fixIt = byTest('breadboard-fix-it').first();
         await soon(
-            'put back, the marks go',
-            async () => !(await tags()).length,
+            'what to do is said under the warning: R1 made 220 Ω',
+            async () =>
+                (await fixIt.isVisible()) &&
+                (await fixIt.innerText()).trim() === 'Make R1 220 Ω',
+            () => byTest('breadboard-warnings').innerText(),
+        );
+        await fixIt.click();
+        await soon(
+            'done with a click: the marks go, and nothing is warned about',
+            async () =>
+                !(await tags()).length &&
+                (await byTest('breadboard-warnings').count()) === 0,
             tags,
         );
+        await soon(
+            'and the change is kept, as any edit is',
+            async () => (await boardKept(page, ref)).r1?.text === 'R1\n220 Ω',
+            async () => (await boardKept(page, ref)).r1?.text,
+        );
+
+        // --------------- Parts that break, as real ones do: kept broken
+        await breaking(true);
+        update(`'update_items' => [['id' => 'r1', 'text' => "R1\\n10"]]`);
+        const broken = async () => {
+            const kept = await boardKept(page, ref);
+
+            return JSON.stringify([kept.d1?.broken, kept.uno?.broken]);
+        };
+        await soon(
+            'set to break: the LED burns out and the pin dies, kept on each',
+            async () => (await broken()) === '[["part"],["D9"]]',
+            broken,
+        );
+        const marks = () =>
+            page.evaluate(() =>
+                window.Konva.stages[0]
+                    .find('Text')
+                    .map((text) => text.text())
+                    .filter((text) => /^(Burnt out|Dead)$/.test(text)),
+            );
+        await soon(
+            'and shown so on the board',
+            async () => (await marks()).length === 2,
+            marks,
+        );
+        // Put right in order: what broke them, then new ones
+        for (const label of ['Make R1 220 Ω', 'Replace D1', 'Replace U1']) {
+            const button = byTest('breadboard-fix-it')
+                .filter({ hasText: label })
+                .first();
+            await button.waitFor();
+            await button.click();
+        }
+        await soon(
+            'the cause put right and new ones put in: nothing warned about, nothing broken',
+            async () =>
+                (await byTest('breadboard-warnings').count()) === 0 &&
+                !(await marks()).length &&
+                (await broken()) === '[null,null]',
+            broken,
+        );
+
+        // ------------- A bulb on far too many volts blows, and is put right
+        update(
+            `'add_items' => [['id' => 'bt9', 'kind' => 'symbol', 'symbol' => 'bb_battery_9v', 'x' => 0, 'y' => 700, 'text' => "BT9\\n9V"], ['id' => 'lp9', 'kind' => 'symbol', 'symbol' => 'bb_bulb', 'x' => 200, 'y' => 700, 'text' => "LP9\\n2.5V 0.3A"], ${jumper('w8', 'bt9', '+', 'lp9', '1')}, ${jumper('w9', 'lp9', '2', 'bt9', '-')}]`,
+        );
+        const blown = async () =>
+            JSON.stringify((await boardKept(page, ref)).lp9?.broken ?? null);
+        await soon(
+            'a 2.5 V bulb on 9 V blows, kept so',
+            async () => (await blown()) === '["part"]',
+            blown,
+        );
+        for (const label of ['Make LP9 a 12V 0.1A bulb', 'Replace LP9']) {
+            const button = byTest('breadboard-fix-it')
+                .filter({ hasText: label })
+                .first();
+            await button.waitFor();
+            await button.click();
+        }
+        await soon(
+            'made a 12 V bulb and replaced: lit, nothing warned about',
+            async () =>
+                (await blown()) === 'null' &&
+                (await boardKept(page, ref)).lp9?.text === 'LP9\n12V 0.1A' &&
+                (await byTest('breadboard-warnings').count()) === 0,
+            async () =>
+                `${await blown()} ${(await boardKept(page, ref)).lp9?.text}`,
+        );
+        update(`'delete_items' => ['bt9', 'lp9', 'w8', 'w9']`);
 
         // -------------------- A part put off the bench: it grows round it
         const before = (await boardKept(page, ref)).bench;

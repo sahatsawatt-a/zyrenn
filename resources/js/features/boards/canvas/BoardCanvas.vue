@@ -31,6 +31,8 @@ import { boardToolsOn, circuitTool } from '@/features/circuits/boardTools';
 import { laidOutAgain } from '@/features/circuits/layOutAgain';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
+import type { Change } from '@/features/circuits/fixes';
+import { partsBreak } from '@/features/circuits/breaking';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
@@ -872,6 +874,59 @@ const keepSketch = (id: string, text: string) => {
     }
 };
 
+// A fix the bench worked out, made: each item it changes, as one step to undo
+const fixIt = (change: Change) => {
+    const found = change.edits.filter((edit) =>
+        board.byId.value.has(edit.item),
+    );
+
+    if (!found.length) {
+        return;
+    }
+
+    board.commit();
+
+    for (const edit of found) {
+        const item = board.byId.value.get(edit.item)!;
+        Object.assign(item, edit.patch);
+
+        // A new part in its place: nothing broken left to keep
+        if (item.broken && !item.broken.length) {
+            delete item.broken;
+        }
+    }
+
+    toast.success(`${change.label}: done.`, {
+        action: { label: 'Undo', onClick: () => board.undo() },
+    });
+};
+
+// What the bench pushed past what it survives, broken: kept on each part, so
+// it stays so -- after a reload, for everyone on the board -- until replaced
+watch([() => bench.value?.breaks, partsBreak], ([breaks]) => {
+    if (!partsBreak.value || !breaks?.length) {
+        return;
+    }
+
+    const fresh = breaks.filter(
+        (one) => !board.byId.value.get(one.item)?.broken?.includes(one.what),
+    );
+
+    if (!fresh.length) {
+        return;
+    }
+
+    board.commit();
+
+    for (const one of fresh) {
+        const item = board.byId.value.get(one.item);
+
+        if (item) {
+            item.broken = [...(item.broken ?? []), one.what];
+        }
+    }
+});
+
 const hasSchema = computed(() => board.items.value.some(isTable));
 
 const writingCircuit = ref(false);
@@ -1476,6 +1531,7 @@ defineExpose({ board, camera });
                 @guide="guideStep = $event"
                 @relay="layOutAgain"
                 @sketch="keepSketch"
+                @fix="fixIt"
             />
 
             <!-- What is selected, and everything about it, down the right -->

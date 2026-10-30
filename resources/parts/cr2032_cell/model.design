@@ -1,0 +1,9 @@
+// CR2032 coin cell
+// 3 V lithium, 20 mm across and 3.2 mm thick, its code saying so: CR, lithium and round; 20, mm across; 32, 3.2 mm thick. Its + face is the flat top, printed with what it is; the − face beneath is a little smaller, inside the groove round its edge
+let d = 20
+minus_face: cylinder d - 2.4, 0.4 sides 64 color #a1a1aa
+can: cylinder d, 2.8 sides 64 at 0, 0, 0.4 color #d4d4d8
+// Printed below where a holder's clip presses it
+plus_mark: text "+" size 3.4 depth 0.05 at -5.6, 1.6, 3.2 color #52525b
+code: text "CR2032" size 3 depth 0.05 at 0, -3.4, 3.2 color #52525b
+volts: text "3V" size 2.4 depth 0.05 at 0, -6.8, 3.2 color #52525b

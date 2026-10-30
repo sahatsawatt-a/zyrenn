@@ -202,6 +202,8 @@ abstract class BoardTool extends FiledTool
             "{$key}.*.from.along" => ['nullable', 'numeric', 'between:0,1'],
             "{$key}.*.to.along" => ['nullable', 'numeric', 'between:0,1'],
             "{$key}.*.variant" => ['nullable', 'string', 'max:32'],
+            "{$key}.*.broken" => ['nullable', 'array', 'max:40'],
+            "{$key}.*.broken.*" => ['string', 'max:16'],
             "{$key}.*.style" => ['nullable', 'string', 'max:40', function (string $attribute, mixed $value, \Closure $fail) {
                 if (is_string($value) && Styles::parse($value) === null) {
                     $fail('"'.$value.'" is not a style. Write it as style:colour -- styles '.implode(', ', Styles::styleIds()).'; colours '.implode(', ', Styles::colourNames()).'.');
@@ -465,6 +467,7 @@ abstract class BoardTool extends FiledTool
             'posterAt' => $schema->number()->description('For kind "video": the moment, in seconds, shown while it isn\'t playing.'),
             'notes' => $schema->string()->max(10000)->description('For kind "frame": speaker notes, shown to the presenter alone in present mode.'),
             'section' => $schema->string()->max(120)->description('For kind "frame": the part of the deck this slide begins -- what a footer\'s {section} says on it and the slides after it.'),
+            'broken' => $schema->array()->items($schema->string()->max(16))->max(40)->description('A circuit part broken on its bench, as get-circuit-bench says: "part" for the whole of it (an LED burnt out, a bulb blown, a transistor failed shorted), or an Arduino\'s dead pins ("D9"). It acts so until replaced: [] or null puts a new one in its place.'),
             'slide' => $schema->string()->max(64)->description('Not for a frame: the id of the frame (slide) this item belongs to -- a note beside a slide, what to say over it. It moves with that frame and stays beside it when the frames are arranged; sitting off the frame, it is not shown while presenting nor in the PDF. null takes it off.'),
             'bare' => $schema->boolean()->description('For kind "frame": true leaves the deck\'s header, footer and slide number off this slide -- a title slide. It is still counted.'),
             'build' => $schema->array()->items($schema->object([

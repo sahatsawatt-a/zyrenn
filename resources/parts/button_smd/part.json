@@ -1,0 +1,19 @@
+{
+    "id": "system:button_smd",
+    "schematic": "button",
+    "use": "A small push button soldered on a board's surface, connected only while pressed: a board's reset button, or a button on a finished board.",
+    "ratings": [
+        {
+            "label": "Rating",
+            "value": "12 V DC, 50 mA"
+        },
+        {
+            "label": "Life",
+            "value": "about 100,000 presses"
+        },
+        {
+            "label": "On the Uno",
+            "value": "its reset button"
+        }
+    ]
+}

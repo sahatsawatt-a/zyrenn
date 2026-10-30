@@ -1,0 +1,19 @@
+{
+    "id": "system:socket_header_6",
+    "use": "A row of sockets, 2.54 mm apart: jumper wires and a shield's pins push in. The Uno's pin rows.",
+    "option": "6 sockets: the Uno's analog inputs, A0–A5.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm"
+        },
+        {
+            "label": "Current",
+            "value": "3 A per contact"
+        },
+        {
+            "label": "Takes",
+            "value": "a 0.64 mm square pin or a jumper wire"
+        }
+    ]
+}

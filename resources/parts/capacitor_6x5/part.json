@@ -1,0 +1,19 @@
+{
+    "id": "system:capacitor_6x5",
+    "schematic": "capacitor_polarized",
+    "option": "6.3 × 5.4 mm, soldered on the board's surface: for printed boards, as the Uno's 47 µF supply capacitors.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "aluminium electrolytic for the board's surface, 6.3 × 5.4 mm"
+        },
+        {
+            "label": "On the Uno",
+            "value": "47 µF, 25 V, smoothing its supply"
+        },
+        {
+            "label": "Polarity",
+            "value": "the dark corner of its top is −"
+        }
+    ]
+}

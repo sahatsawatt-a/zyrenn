@@ -1,0 +1,7 @@
+// A 2N2222 in its TO-92 case: flat face to the front; emitter, base, collector left to right
+body: cylinder 4.8, 4.6 at 0, 0, 2 color #18181b
+flat: hole box 6, 2, 5 at 0, -2.4, 1.9 color #18181b
+label: text "2N2222" size 0.7 depth 0.05 at 0, -1.4, 4 turn 90, 0, 0 color #a1a1aa
+emitter: tube -1.27, 0, 2.2; -1.27, 0, 1.2; -1.9, 0, 0.5; -2.54, 0, -0.2; -2.54, 0, -6 thick 0.45 color #c0c4c8
+collector: tube 1.27, 0, 2.2; 1.27, 0, 1.2; 1.9, 0, 0.5; 2.54, 0, -0.2; 2.54, 0, -6 thick 0.45 color #c0c4c8
+base: cylinder 0.45, 8 sides 16 at 0, 0, -6 color #c0c4c8

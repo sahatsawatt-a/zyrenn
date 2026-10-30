@@ -1,0 +1,65 @@
+{
+    "id": "bb_resistor",
+    "order": 8,
+    "label": "Resistor",
+    "hint": "Resistor",
+    "use": "Limits current: with an LED so it doesn't burn out (220–330 Ω from 5 V), or holds a button's pin high or low (10 kΩ). Its colour bands give its value.",
+    "schematic": "resistor",
+    "ratings": [
+        {
+            "label": "Resistance",
+            "value": "its value, read from its bands"
+        },
+        {
+            "label": "Power",
+            "value": "0.25 W (a quarter watt)"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±5% (the gold band)"
+        },
+        {
+            "label": "Voltage",
+            "value": "250 V at most"
+        }
+    ],
+    "limits": {
+        "power": "0.25W"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "R",
+    "aliases": [],
+    "unit": "Ω",
+    "value": "220",
+    "values": {
+        "series": "E12",
+        "from": "10",
+        "to": "1M"
+    },
+    "marking": {
+        "kind": "bands",
+        "bands": 4
+    },
+    "width": 80,
+    "height": 40,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 0,
+            "y": 20,
+            "side": "left"
+        },
+        {
+            "name": "2",
+            "x": 80,
+            "y": 20,
+            "side": "right"
+        }
+    ],
+    "sim": "resistor",
+    "tint": "#e8d3a8"
+}

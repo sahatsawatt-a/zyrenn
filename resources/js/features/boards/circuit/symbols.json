@@ -706,6 +706,7 @@
         },
         {
             "id": "coil",
+            "unit": "Ω",
             "label": "Relay coil",
             "group": "Switching",
             "prefix": "K",
@@ -819,6 +820,7 @@
         },
         {
             "id": "lamp",
+            "unit": "Ω",
             "label": "Lamp",
             "group": "Loads & meters",
             "prefix": "H",
@@ -847,6 +849,7 @@
         },
         {
             "id": "motor",
+            "unit": "Ω",
             "label": "Motor",
             "group": "Loads & meters",
             "prefix": "M",
@@ -856,7 +859,8 @@
             "height": 40,
             "inset": 1,
             "labels": "split",
-            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0 M33,27 V13 L40,22 L47,13 V27",
+            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0",
+            "mark": "M33,27 V13 L40,22 L47,13 V27",
             "pins": [
                 {
                     "name": "1",
@@ -883,7 +887,8 @@
             "height": 40,
             "inset": 1,
             "labels": "split",
-            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0 M46.5,15.5 A8,8 0 1,0 46.5,24.5 V20.5 H41.5",
+            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0",
+            "mark": "M46.5,15.5 A8,8 0 1,0 46.5,24.5 V20.5 H41.5",
             "pins": [
                 {
                     "name": "1",
@@ -910,7 +915,8 @@
             "height": 40,
             "inset": 1,
             "labels": "split",
-            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0 M34,13 L40,27 L46,13",
+            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0",
+            "mark": "M34,13 L40,27 L46,13",
             "pins": [
                 {
                     "name": "1",
@@ -937,7 +943,8 @@
             "height": 40,
             "inset": 1,
             "labels": "split",
-            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0 M34,27 L40,13 L46,27 M36.5,22 H43.5",
+            "path": "M0,20 H24 M56,20 H80 M56,20 a16,16 0 1,0 -32,0 a16,16 0 1,0 32,0",
+            "mark": "M34,27 L40,13 L46,27 M36.5,22 H43.5",
             "pins": [
                 {
                     "name": "1",
@@ -2058,7 +2065,11 @@
             "id": "ldr",
             "label": "Light sensor (LDR)",
             "prefix": "R",
-            "aliases": ["photoresistor", "light sensor", "light dependent resistor"],
+            "aliases": [
+                "photoresistor",
+                "light sensor",
+                "light dependent resistor"
+            ],
             "hint": "LDR",
             "left": ["1"],
             "right": ["2"]

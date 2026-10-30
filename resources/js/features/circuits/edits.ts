@@ -7,6 +7,8 @@
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import { edited } from '@/features/designs/system/edited';
 import { bandsOf, ohmsOf } from './bands';
+import { markingWords } from './markings';
+import type { Marking } from './markings';
 import { ledColour } from './parts';
 
 /** What a part's value makes of it, by name. */
@@ -91,10 +93,16 @@ export const editedModel = (
     return lines.join('\n');
 };
 
-/** A drawing's words filled from a part's value. */
-export const filledArt = (svg: string, symbol: string, value: string) => {
+/** A drawing's words filled from a part's value (and how it is marked, `more`). */
+export const filledArt = (
+    svg: string,
+    symbol: string,
+    value: string,
+    more: Record<string, string> = {},
+) => {
     const words: Record<string, string> = {
         value,
+        ...more,
         ...FILLS[symbol]?.(value),
     };
 
@@ -109,7 +117,21 @@ export const filledArt = (svg: string, symbol: string, value: string) => {
 export const artOf = (symbol: SymbolDef, value: string): string => {
     const own = edited.value.art[symbol.id];
 
-    return own ? filledArt(own, symbol.id, value) : (symbol.art?.(value) ?? '');
+    // A part's own record says how its value is marked: its code, its print
+    const marked = symbol as SymbolDef & { marking?: Marking };
+
+    return own
+        ? filledArt(
+              own,
+              symbol.id,
+              value,
+              markingWords(
+                  marked.marking,
+                  symbol.unit,
+                  value || (symbol.value ?? ''),
+              ),
+          )
+        : (symbol.art?.(value) ?? '');
 };
 
 // A value each part is drawn at to find where its value shows: one whose

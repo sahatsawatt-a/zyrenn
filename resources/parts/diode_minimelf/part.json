@@ -1,0 +1,20 @@
+{
+    "id": "system:diode_minimelf",
+    "schematic": "diode",
+    "use": "Lets current through one way only: guards against a supply put in backwards, or stops one supply feeding another. The band marks its − (cathode) end.",
+    "option": "MiniMELF, a small glass body: small currents, for signals and light protection.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "small signal (LL4148)"
+        },
+        {
+            "label": "Current",
+            "value": "150 mA at most"
+        },
+        {
+            "label": "Reverse voltage",
+            "value": "100 V at most"
+        }
+    ]
+}

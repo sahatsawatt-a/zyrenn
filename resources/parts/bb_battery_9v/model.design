@@ -1,0 +1,9 @@
+// A 9 V battery, standing: its snaps on top, the smaller round one its +
+body: box 26.5, 17.5, 44 round 2 color #1f2937
+top: box 26.5, 17.5, 4.5 round 2 at 0, 0, 44 color #facc15
+plus: cylinder 5.8, 3 at -6.35, 0, 48.5 color #d4d4d8
+minus: cylinder 7.8, 3 sides 6 at 6.35, 0, 48.5 color #d4d4d8
+plus_mark: text "+" size 4 depth 0.1 at -6.35, -6.6, 48.5 color #1f2937
+minus_mark: box 2.6, 0.6, 0.1 at 6.35, -6.6, 48.5 color #1f2937
+label: text "9V" size 8 depth 0.1 at 0, -8.75, 22 turn 90, 0, 0 color #facc15
+code: text "PP3  6LR61" size 2.4 depth 0.1 at 0, -8.75, 15 turn 90, 0, 0 color #facc15

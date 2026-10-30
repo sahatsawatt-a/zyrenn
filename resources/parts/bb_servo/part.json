@@ -1,0 +1,69 @@
+{
+    "id": "bb_servo",
+    "order": 15,
+    "label": "Servo",
+    "hint": "Servo (SG90)",
+    "use": "Turns its arm to an angle you choose, 0–180°: steering, a gate, a pointer. Brown to ground, red to 5 V, orange to a digital pin.",
+    "schematic": "servo",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "4.8 to 6 V"
+        },
+        {
+            "label": "Current",
+            "value": "about 10 mA still, up to about 650 mA stalled"
+        },
+        {
+            "label": "Torque",
+            "value": "1.8 kg·cm at 4.8 V"
+        },
+        {
+            "label": "Turns",
+            "value": "0 to 180°"
+        },
+        {
+            "label": "Signal",
+            "value": "a pulse every 20 ms: 0.5 ms for 0°, 2.4 ms for 180°"
+        }
+    ],
+    "limits": {
+        "voltage": "6V"
+    },
+    "needs": {
+        "voltage": "4.8V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "M",
+    "aliases": ["sg90", "servo motor"],
+    "width": 120,
+    "height": 120,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "GND",
+            "x": 40,
+            "y": 120,
+            "side": "bottom"
+        },
+        {
+            "name": "VCC",
+            "x": 60,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["5V", "+"]
+        },
+        {
+            "name": "SIG",
+            "x": 80,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["PWM", "S"]
+        }
+    ],
+    "sim": "servo",
+    "tint": "#2563eb"
+}

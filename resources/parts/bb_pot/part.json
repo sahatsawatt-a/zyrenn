@@ -1,0 +1,68 @@
+{
+    "id": "bb_pot",
+    "order": 13,
+    "label": "Potentiometer",
+    "hint": "Potentiometer",
+    "use": "A knob that gives a voltage from 0 to 5 V as it turns: read it on an analog pin to set a brightness, a speed or a level.",
+    "schematic": "potentiometer",
+    "ratings": [
+        {
+            "label": "Resistance",
+            "value": "its value, end to end"
+        },
+        {
+            "label": "Power",
+            "value": "0.125 W"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±20%"
+        },
+        {
+            "label": "Turns",
+            "value": "about 300°"
+        }
+    ],
+    "limits": {
+        "power": "0.125W"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "RV",
+    "aliases": ["pot", "knob"],
+    "unit": "Ω",
+    "value": "10k",
+    "choices": ["1k", "5k", "10k", "50k", "100k"],
+    "marking": {
+        "kind": "printed",
+        "text": "B{SHORT}"
+    },
+    "width": 80,
+    "height": 80,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 20,
+            "y": 80,
+            "side": "bottom"
+        },
+        {
+            "name": "w",
+            "x": 40,
+            "y": 80,
+            "side": "bottom",
+            "aliases": ["wiper", "3"]
+        },
+        {
+            "name": "2",
+            "x": 60,
+            "y": 80,
+            "side": "bottom"
+        }
+    ],
+    "sim": "pot",
+    "tint": "#2563eb"
+}

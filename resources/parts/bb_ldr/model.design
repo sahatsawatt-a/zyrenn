@@ -1,0 +1,10 @@
+// A light sensor (an LDR): its track zigzags across the window light falls on
+// A GL5528, 5 mm across: a white ceramic disc, two silver comb electrodes and the orange cadmium sulphide track between them
+disc: cylinder 5.1, 2 sides 40 at 0, 0, 2 color #f5f0e6
+electrodes: box 0.6, 3.6, 0.1 at 0, 0, 4 repeat 2 every 3.2 along x color #d4d4d8
+fingers_left: box 2.3, 0.3, 0.1 at -0.6, 0, 4 repeat 3 every 1.08 along y color #d4d4d8
+fingers_right: box 2.3, 0.3, 0.1 at 0.6, 0, 4 repeat 2 every 1.08 along y color #d4d4d8
+track: box 2.9, 0.22, 0.12 at 0, 0, 4 repeat 4 every 0.54 along y color #c2410c
+coat: cylinder 4.8, 0.3 sides 40 at 0, 0, 4 color #fef3c766
+leg: tube -1.7, 0, 2.2; -1.7, 0, 1.2; -2.1, 0, 0.5; -2.54, 0, -0.2; -2.54, 0, -6 thick 0.5 color #c0c4c8
+leg_2: tube 1.7, 0, 2.2; 1.7, 0, 1.2; 2.1, 0, 0.5; 2.54, 0, -0.2; 2.54, 0, -6 thick 0.5 color #c0c4c8

@@ -40,5 +40,5 @@ export const symbolPicture = (
         )
         .join('');
 
-    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" preserveAspectRatio="xMidYMid meet" font-family="Arial, sans-serif"><path d="${symbol.path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${words}${pins}</svg>`;
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}" preserveAspectRatio="xMidYMid meet" font-family="Arial, sans-serif"><path d="${symbol.path}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>${symbol.mark ? `<path d="${symbol.mark}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : ''}${words}${pins}</svg>`;
 };

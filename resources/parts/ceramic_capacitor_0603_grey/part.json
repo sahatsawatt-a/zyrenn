@@ -1,0 +1,19 @@
+{
+    "id": "system:ceramic_capacitor_0603_grey",
+    "schematic": "capacitor",
+    "option": "Grey: small values, a few picofarads, as beside a crystal to make it ring at its frequency.",
+    "ratings": [
+        {
+            "label": "Usual value",
+            "value": "22 pF, 50 V (C0G): either side of a crystal"
+        },
+        {
+            "label": "Size",
+            "value": "0603: 1.6 × 0.8 mm"
+        },
+        {
+            "label": "Polarity",
+            "value": "none: either way round"
+        }
+    ]
+}

@@ -5,6 +5,7 @@ import {
     Clapperboard,
     Box,
     CircuitBoard,
+    Cpu,
     FlaskConical,
     HardDrive,
     Inbox,
@@ -35,6 +36,7 @@ import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as mediaIndex } from '@/routes/media';
 import { index as notesIndex } from '@/routes/notes';
+import { index as partsIndex } from '@/routes/parts';
 import { chat as projectChat, inbox as projectInbox } from '@/routes/projects';
 import { index as projectAgentsIndex } from '@/routes/projects/agents';
 import { index as projectBoardsIndex } from '@/routes/projects/boards';
@@ -160,6 +162,13 @@ export const APPS: Record<AppKey, App> = {
         icon: CircuitBoard,
         about: 'Breadboards wired and run: parts, jumpers, an Arduino and its sketch.',
         href: owned(circuitsIndex, projectCircuitsIndex),
+    },
+    parts: {
+        title: 'Parts',
+        icon: Cpu,
+        about: 'Every electronic part: what it is rated for, how it is drawn, how it looks in 3D.',
+        // The app's, not a space's: the same page from anywhere
+        href: () => partsIndex(),
     },
     workflows: {
         title: 'Workflows',

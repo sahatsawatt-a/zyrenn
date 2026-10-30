@@ -1,0 +1,19 @@
+// A breadboard of 30 columns: five holes down each, joined; two rails along each edge
+body: box 83.82, 54.6, 8.5 round 1 color #f4f2ec
+trench: hole box 77.82, 2.2, 1.2 at 0, 0, 7.4 color #dedbd2
+holes_ae: hole box 1, 1, 7 at 0.00, 7.62, 2 repeat 30 every 2.54 along x repeat 5 every 2.54 along y color #3f3f46
+holes_fj: hole box 1, 1, 7 at 0.00, -7.62, 2 repeat 30 every 2.54 along x repeat 5 every 2.54 along y color #3f3f46
+rail_top_1: hole box 1, 1, 7 at -6.35, 21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_top_2: hole box 1, 1, 7 at -3.81, 21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_top_3: hole box 1, 1, 7 at -1.27, 21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_top_4: hole box 1, 1, 7 at 1.27, 21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_top_5: hole box 1, 1, 7 at 3.81, 21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+stripe_top_plus: box 77.82, 0.5, 0.1 at 0, 24.80, 8.5 color #dc2626
+stripe_top_minus: box 77.82, 0.5, 0.1 at 0, 18.40, 8.5 color #2563eb
+rail_bottom_1: hole box 1, 1, 7 at -6.35, -21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_bottom_2: hole box 1, 1, 7 at -3.81, -21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_bottom_3: hole box 1, 1, 7 at -1.27, -21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_bottom_4: hole box 1, 1, 7 at 1.27, -21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+rail_bottom_5: hole box 1, 1, 7 at 3.81, -21.59, 2 repeat 5 every 15.24 along x repeat 2 every 2.54 along y color #3f3f46
+stripe_bottom_plus: box 77.82, 0.5, 0.1 at 0, -24.80, 8.5 color #dc2626
+stripe_bottom_minus: box 77.82, 0.5, 0.1 at 0, -18.40, 8.5 color #2563eb

@@ -1,0 +1,12 @@
+// A slide switch: its middle leg joined to one side or, slid over, the other
+// An SS12D00: a black base under a folded steel shell, the slot its slider runs in, slid to one end
+base: box 8.6, 3.6, 2.4 color #27272a
+shell: box 8.6, 3.6, 1 at 0, 0, 2.4 color #c0c4c8
+tabs: box 8.6, 0.25, 2 at 0, 0, 1.4 repeat 2 every 3.85 along y color #a1a1aa
+slot: hole box 4.4, 1.6, 1.6 at 0, 0, 2 color #18181b
+slot_floor: box 4.4, 1.6, 0.2 at 0, 0, 1.8 color #18181b
+slider: box 1.4, 1.4, 4.2 at -1.2, 0, 1.8 color #3f3f46
+slider_top: box 1.6, 1.6, 0.4 round 0.3 at -1.2, 0, 6 color #3f3f46
+leg: cylinder 0.6, 6 sides 16 at -2.54, 0, -6 color #c0c4c8
+common: cylinder 0.6, 6 sides 16 at 0, 0, -6 color #c0c4c8
+leg_2: cylinder 0.6, 6 sides 16 at 2.54, 0, -6 color #c0c4c8

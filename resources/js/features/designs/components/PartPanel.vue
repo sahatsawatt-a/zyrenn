@@ -15,6 +15,7 @@ import type { DesignPlan } from '../composables/useDesign';
 import { NAME, SETTINGS, SHAPE_ARGS, SHAPE_OPTIONS } from '../lang/parse';
 import type { Axis, PartLine } from '../lang/parse';
 import { show } from '@/routes/designs';
+import PartRatings from '@/features/circuits/PartRatings.vue';
 import FormulaField from './FormulaField.vue';
 import type { SizeChoice } from './FormulaField.vue';
 
@@ -76,6 +77,7 @@ const ARG_KEYS: Record<string, string[]> = {
     cylinder: ['diameter', 'height'],
     cone: ['bottom', 'top', 'height'],
     sphere: ['diameter'],
+    coil: ['diameter', 'height', 'turns'],
 };
 
 const argLabel = (label: string) =>
@@ -98,6 +100,8 @@ const OPTIONS: Record<string, { label: string; more?: boolean }> = {
     height: { label: 'Height' },
     size: { label: 'Letter size' },
     depth: { label: 'Depth' },
+    thick: { label: 'Thickness (diameter)' },
+    top: { label: 'Top diameter (narrowing)', more: true },
     sides: { label: 'Sides (0 for smooth)', more: true },
 };
 const optionsOf = (more: boolean) =>
@@ -164,25 +168,56 @@ const toggleMirror = (axis: Axis) =>
               );
     });
 
-// ---- a prism's corners, a text's words ----
+// ---- a prism's corners, a tube's points, a text's words ----
 
-const setCorner = (at: number, xy: 0 | 1, value: string) =>
+// A tube's points are x, y, z and two make one; a prism's and a revolve's
+// are two numbers each, and three make one
+const pointed = computed(() =>
+    ['prism', 'revolve', 'tube'].includes(part.value?.shape ?? ''),
+);
+const inTube = computed(() => part.value?.shape === 'tube');
+const fewestPoints = computed(() => (inTube.value ? 2 : 3));
+
+const setCorner = (at: number, xy: number, value: string) =>
     set((line) => {
         line.points[at][xy] = value || '0';
     });
 
+// One more past the last: a tube's on the way it was going, as far again;
+// otherwise, or where they are formulas, 5 further up its last number
 const addCorner = () =>
     set((line) => {
-        const [x, y] = line.points.at(-1) ?? ['0', '0'];
-        line.points.push([
-            x,
-            Number.isFinite(Number(y)) ? String(Number(y) + 5) : `${y} + 5`,
-        ]);
+        const last = [...(line.points.at(-1) ?? ['0', '0', '0'])];
+        const before = line.points.at(-2);
+        const numbers = [...last, ...(before ?? [])].every((each) =>
+            Number.isFinite(Number(each)),
+        );
+
+        if (inTube.value && before && numbers) {
+            line.points.push(
+                last.map((each, i) =>
+                    String(
+                        Math.round(
+                            (2 * Number(each) - Number(before[i])) * 1000,
+                        ) / 1000,
+                    ),
+                ),
+            );
+
+            return;
+        }
+
+        const further = last.length - 1;
+        const was = last[further];
+        last[further] = Number.isFinite(Number(was))
+            ? String(Number(was) + 5)
+            : `${was} + 5`;
+        line.points.push(last);
     });
 
 const removeCorner = (at: number) =>
     set((line) => {
-        if (line.points.length > 3) {
+        if (line.points.length > fewestPoints.value) {
             line.points.splice(at, 1);
         }
     });
@@ -308,6 +343,8 @@ const moreOpen = ref(false);
             <p class="text-muted-foreground text-xs md:text-[11px]">
                 Used as it is saved: to change it, change that design.
             </p>
+            <!-- One of the system's parts: what it is rated for -->
+            <PartRatings v-if="part.ref" :symbol="part.ref" />
         </section>
 
         <!-- Its size -->
@@ -353,11 +390,8 @@ const moreOpen = ref(false);
                 />
             </div>
 
-            <!-- A prism's corners, x, y each; a revolve's outline, out, up -->
-            <div
-                v-if="part.shape === 'prism' || part.shape === 'revolve'"
-                class="space-y-1.5"
-            >
+            <!-- A prism's corners, x, y each; a revolve's outline, out, up; a tube's points, x, y, z -->
+            <div v-if="pointed" class="space-y-1.5">
                 <div
                     v-for="(point, at) in part.points"
                     :key="at"
@@ -368,31 +402,34 @@ const moreOpen = ref(false);
                         :step="step"
                         class="flex-1"
                         :model-value="point[0]"
-                        :label="`Corner ${at + 1} x`"
+                        :label="`${inTube ? 'Point' : 'Corner'} ${at + 1} x`"
                         :sizes="sizes"
                         @update:model-value="setCorner(at, 0, $event)"
                     />
                     <FormulaField
+                        v-for="axis in inTube ? [1, 2] : [1]"
+                        :key="axis"
                         :plan="plan"
                         :step="step"
                         class="flex-1"
-                        :model-value="point[1]"
-                        :label="`y`"
+                        :model-value="point[axis] ?? '0'"
+                        :label="axis === 1 ? 'y' : 'z'"
                         :sizes="sizes"
-                        @update:model-value="setCorner(at, 1, $event)"
+                        @update:model-value="setCorner(at, axis, $event)"
                     />
                     <button
                         type="button"
                         class="panel-icon"
-                        :disabled="part.points.length <= 3"
-                        :aria-label="`Take corner ${at + 1} away`"
+                        :disabled="part.points.length <= fewestPoints"
+                        :aria-label="`Take ${inTube ? 'point' : 'corner'} ${at + 1} away`"
                         @click="removeCorner(at)"
                     >
                         <X class="size-3.5" />
                     </button>
                 </div>
                 <button type="button" class="panel-add" @click="addCorner">
-                    <Plus class="size-3.5" /> A corner
+                    <Plus class="size-3.5" />
+                    {{ inTube ? 'A point' : 'A corner' }}
                 </button>
             </div>
 
@@ -407,7 +444,10 @@ const moreOpen = ref(false);
                     :hint="`${part.name}_${word}`"
                     :sizes="sizes"
                     :value="shapeValue(word)"
-                    :optional="word !== 'height' || part.shape !== 'prism'"
+                    :optional="
+                        !(word === 'height' && part.shape === 'prism') &&
+                        word !== 'thick'
+                    "
                     placeholder="0"
                     :data-test="`part-option-${word}`"
                     @update:model-value="setOption(word, $event)"

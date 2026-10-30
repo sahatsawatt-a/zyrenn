@@ -1,0 +1,20 @@
+{
+    "id": "system:smd_led",
+    "schematic": "led",
+    "use": "A light for the board's surface, lit when current flows from its + (anode) to its − (cathode). It needs a resistor in series.",
+    "option": "0805 red: a power or warning light. Lights from about 1.8 V.",
+    "ratings": [
+        {
+            "label": "Forward voltage",
+            "value": "about 2 V"
+        },
+        {
+            "label": "Current",
+            "value": "20 mA at most; on the Uno through 1 kΩ, about 3 mA"
+        },
+        {
+            "label": "Size",
+            "value": "0805: 2.0 × 1.25 mm"
+        }
+    ]
+}

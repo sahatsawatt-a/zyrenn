@@ -1,0 +1,8 @@
+// A 6 mm push button: across the gap, its two legs on each side joined inside
+body: box 6, 6, 3.5 at 0, 0, 0 color #27272a
+plates: box 6.2, 6.2, 0.3 at 0, 0, 3.5 color #a1a1aa
+plunger: cylinder 3.5, 1.5 at 0, 0, 3.8 color #3f3f46
+leg: tube -2.4, -2.54, 0.6; -3.2, -2.54, 0.6; -3.81, -2.54, 0; -3.81, -2.54, -0.6; -3.81, -2.54, -6 thick 0.6 color #c0c4c8
+leg_2: tube 2.4, -2.54, 0.6; 3.2, -2.54, 0.6; 3.81, -2.54, 0; 3.81, -2.54, -0.6; 3.81, -2.54, -6 thick 0.6 color #c0c4c8
+leg_3: tube -2.4, 2.54, 0.6; -3.2, 2.54, 0.6; -3.81, 2.54, 0; -3.81, 2.54, -0.6; -3.81, 2.54, -6 thick 0.6 color #c0c4c8
+leg_4: tube 2.4, 2.54, 0.6; 3.2, 2.54, 0.6; 3.81, 2.54, 0; 3.81, 2.54, -0.6; 3.81, 2.54, -6 thick 0.6 color #c0c4c8

@@ -1,0 +1,67 @@
+{
+    "id": "bb_battery_2aa",
+    "order": 4,
+    "label": "2 × AA battery pack",
+    "family": {
+        "id": "battery",
+        "name": "Battery",
+        "type": "2 × AA, 3 V"
+    },
+    "hint": "2 × AA battery pack, 3V",
+    "use": "AA cells in a holder with leads: power for a project away from USB.",
+    "option": "2 cells, 3 V: LEDs and 3 V parts.",
+    "schematic": "battery",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 V (2 × 1.5 V), falling to about 2 V when spent"
+        },
+        {
+            "label": "Cells",
+            "value": "2 × AA (IEC LR6, alkaline)"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 2500 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "up to about 1 A; less runs longer"
+        }
+    ],
+    "limits": {
+        "current": "1A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "BT",
+    "aliases": [],
+    "source": true,
+    "unit": "V",
+    "value": "3V",
+    "width": 160,
+    "height": 120,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "-",
+            "x": 0,
+            "y": 60,
+            "side": "left",
+            "aliases": ["1", "n"]
+        },
+        {
+            "name": "+",
+            "x": 0,
+            "y": 40,
+            "side": "left",
+            "aliases": ["2", "p"]
+        }
+    ],
+    "sim": "battery",
+    "tint": "#27272a",
+    "inside": "0.3Ω",
+    "capacity": "2500mAh"
+}

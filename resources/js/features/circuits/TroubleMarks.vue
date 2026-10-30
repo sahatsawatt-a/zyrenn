@@ -50,7 +50,12 @@ const marked = computed(() =>
                     return {
                         ...each,
                         colour: COLOURS[each.level][0],
-                        tint: COLOURS[each.level][1],
+                        // A broken part shows what happened to it itself:
+                        // the ring only, not a tint over it
+                        tint:
+                            item.broken?.includes('part') && !each.pin
+                                ? 'rgba(0,0,0,0)'
+                                : COLOURS[each.level][1],
                         // On its pin, or round the whole part
                         x: pin ? pin.x * across : item.width / 2,
                         y: pin ? pin.y * down : item.height / 2,

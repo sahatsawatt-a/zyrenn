@@ -1,0 +1,66 @@
+{
+    "id": "bb_battery_9v",
+    "order": 6,
+    "label": "9 V battery",
+    "family": {
+        "id": "battery",
+        "name": "Battery",
+        "type": "9 V (PP3)"
+    },
+    "hint": "9 V battery (PP3, 6LR61)",
+    "use": "A 9 V battery (the PP3 size, IEC 6LR61) to run an Arduino from its VIN pin or jack away from USB. It is small and drains fast: no good for motors.",
+    "schematic": "battery",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "9 V, falling to about 6 V when spent"
+        },
+        {
+            "label": "Size",
+            "value": "PP3 (IEC 6LR61, alkaline)"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 550 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "up to about 0.5 A; best under 100 mA"
+        }
+    ],
+    "limits": {
+        "current": "0.5A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "BT",
+    "aliases": ["9v battery", "pp3", "6lr61"],
+    "source": true,
+    "unit": "V",
+    "value": "9V",
+    "width": 120,
+    "height": 200,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "-",
+            "x": 0,
+            "y": 60,
+            "side": "left",
+            "aliases": ["1", "n"]
+        },
+        {
+            "name": "+",
+            "x": 0,
+            "y": 40,
+            "side": "left",
+            "aliases": ["2", "p"]
+        }
+    ],
+    "sim": "battery",
+    "tint": "#27272a",
+    "inside": "1.7Ω",
+    "capacity": "550mAh"
+}

@@ -1,0 +1,23 @@
+{
+    "id": "system:smd_led_rgb",
+    "schematic": "led",
+    "option": "5050 RGB: a red, a green and a blue light in one, each with its own leg. Dim each one with PWM to mix any colour.",
+    "ratings": [
+        {
+            "label": "Chips",
+            "value": "red, green and blue in one"
+        },
+        {
+            "label": "Forward voltage",
+            "value": "about 2 V red, 3 V green and blue"
+        },
+        {
+            "label": "Current",
+            "value": "20 mA each at most"
+        },
+        {
+            "label": "Size",
+            "value": "5050: 5 × 5 mm"
+        }
+    ]
+}

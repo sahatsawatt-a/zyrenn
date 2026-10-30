@@ -1,0 +1,23 @@
+{
+    "id": "system:diode_smb",
+    "schematic": "diode",
+    "option": "SMB, a larger flat case: an amp or more, for a supply's power path.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "rectifier (M7, a 1N4007 for the surface)"
+        },
+        {
+            "label": "Current",
+            "value": "1 A"
+        },
+        {
+            "label": "Reverse voltage",
+            "value": "1000 V at most"
+        },
+        {
+            "label": "On the Uno",
+            "value": "stops a supply wired the wrong way round"
+        }
+    ]
+}

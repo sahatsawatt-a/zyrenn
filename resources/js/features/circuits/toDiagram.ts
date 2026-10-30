@@ -8,6 +8,8 @@ import type { Reading } from '@/features/boards/circuit/netlist';
 import { symbolOf } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
+import { bulbRating } from './bulbs';
+import { shortOf } from './markings';
 
 type Back = { symbol: string; pin: (pin: string) => string | null };
 
@@ -24,8 +26,14 @@ const symbolFor = (part: SymbolDef): Back | null => {
             return { symbol: 'diode', pin: same };
         case 'bb_pot':
             return { symbol: 'potentiometer', pin: same };
+        case 'bb_capacitor_ceramic':
+            return { symbol: 'capacitor', pin: same };
+        case 'bb_capacitor_electrolytic':
+            return { symbol: 'capacitor_polarized', pin: same };
         case 'bb_motor':
             return { symbol: 'motor', pin: same };
+        case 'bb_bulb':
+            return { symbol: 'lamp', pin: same };
         case 'bb_l298n':
             return { symbol: 'l298n', pin: same };
         case 'bb_servo':
@@ -95,13 +103,16 @@ export const diagramOf = (items: Item[]): Reading => {
                 {
                     ...part,
                     symbol: symbolOf(back.symbol)!,
-                    // The TIP120 says so; an Uno is its symbol, not a value
+                    // The TIP120 says so; an Uno is its symbol, not a value;
+                    // a bulb is worked out there as its ohms lit
                     value:
                         part.symbol.id === 'bb_tip120'
                             ? 'TIP120'
                             : back.symbol === 'arduino_uno'
                               ? ''
-                              : part.value,
+                              : part.symbol.id === 'bb_bulb'
+                                ? shortOf(bulbRating(part.value).ohms)
+                                : part.value,
                 },
             ];
         }),

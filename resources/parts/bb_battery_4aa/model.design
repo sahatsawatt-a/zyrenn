@@ -1,0 +1,4 @@
+// A holder of 4 AA cells, 6 V: red lead +, black lead −
+holder: component system:aa_holder_4
+cells: component system:aa_cell at -7.25, -25.25, 9.5 turn -90, 0, 0 repeat 2 every 29 along x
+cells_reversed: component system:aa_cell at 7.25, 25.25, 9.5 turn 90, 180, 0 repeat 2 every 29 along x

@@ -1,6 +1,7 @@
 // The system's parts as its admins changed them (#107; SystemParts.php): a
 // design that stands in for one kept here ("system:aa_cell"), a breadboard
-// part's 3D model ("model:bb_resistor") or its drawing (by the part). Each
+// part's 3D model ("model:bb_resistor"), its drawing (by the part), or what
+// a part is -- fields of its record, such as its ratings (by the part). Each
 // page fetches them once, and again when the version every page is given
 // (the systemParts prop) moves on; until then it draws what is built in.
 import { shallowRef } from 'vue';
@@ -11,9 +12,16 @@ export type Edited = {
     designs: Components;
     // A breadboard part's drawing, as its SVG, by the part
     art: Record<string, string>;
+    // What a part is, the fields of its record changed, each whole, by the part
+    data: Record<string, Record<string, unknown>>;
 };
 
-export const edited = shallowRef<Edited>({ version: '', designs: {}, art: {} });
+export const edited = shallowRef<Edited>({
+    version: '',
+    designs: {},
+    art: {},
+    data: {},
+});
 
 let wanted = '';
 let loading: Promise<void> = Promise.resolve();
@@ -31,7 +39,7 @@ export const followSystemParts = (version: unknown) => {
     // None changed (any more): all as built
     if (!version) {
         wanted = '';
-        edited.value = { version: '', designs: {}, art: {} };
+        edited.value = { version: '', designs: {}, art: {}, data: {} };
 
         return;
     }
@@ -43,7 +51,7 @@ export const followSystemParts = (version: unknown) => {
         .then((answer) => (answer.ok ? answer.json() : null))
         .then((got: Edited | null) => {
             if (got) {
-                edited.value = got;
+                edited.value = { ...got, data: got.data ?? {} };
             }
         })
         // Not had: what is built in is drawn, as before any were changed

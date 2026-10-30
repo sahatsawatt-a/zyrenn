@@ -92,6 +92,113 @@ V1.+ -- R1 -- D1 -- V1.-`;
         expect(bench.warnings).toEqual([]);
     });
 
+    it('takes a battery called by its code, CR2032, as a coin cell: 3 V, not 2032', () => {
+        const source = `V1: battery CR2032
+R1: 100
+D1: led red
+V1.+ -- R1 -- D1 -- V1.-`;
+        const { items, left } = built(source);
+
+        expect(left).toEqual([]);
+        expect(items.map((item) => item.symbol)).toContain('bb_battery_cr2032');
+
+        const bench = runBench(items, {
+            pins: new Map(),
+            pressed: new Set(),
+            knobs: new Map(),
+        });
+
+        expect(bench.ok).toBe(true);
+        expect(bench.parts.get('d1')?.glow ?? 0).toBeGreaterThan(0.2);
+    });
+
+    it('holds each part to what its record says it is rated for', () => {
+        const still = {
+            pins: new Map(),
+            pressed: new Set<string>(),
+            knobs: new Map(),
+        };
+        // A quarter-watt resistor straight across 9 V: 783 mW, hot (9 V sags
+        // across the battery's own 1.7 Ω)
+        const hot = runBench(
+            built(`V1: battery 9V
+R1: 100
+V1.+ -- R1 -- V1.-`).items,
+            still,
+        );
+        // A coin cell asked for 26 mA (its own 15 Ω in line): past the most it
+        // gives at all
+        const drained = runBench(
+            built(`V1: battery CR2032
+R1: 100
+V1.+ -- R1 -- V1.-`).items,
+            still,
+        );
+
+        expect(hot.warnings).toContain(
+            'R1 turns 783 mW to heat: more than the 250 mW it is rated for, so it runs hot. A part rated for more, or less current through it, keeps it cool.',
+        );
+        expect(hot.parts.get('r1')?.trouble?.[0].level).toBe('caution');
+        expect(drained.warnings).toContain(
+            'V1 is asked for 26.1 mA: more than the 15 mA it is made to give at all. Its voltage sags and it runs flat soon.',
+        );
+        expect(drained.parts.get('v1')?.trouble?.[0].level).toBe('danger');
+
+        // A resistor said to be a 1 W one is held to that
+        const big = runBench(
+            built(`V1: battery 9V
+R1: 100 1W
+V1.+ -- R1 -- V1.-`).items,
+            still,
+        );
+
+        expect(big.warnings).toEqual([]);
+
+        // A blue LED takes about 3 V before it lets any through: a 3 V coin
+        // cell lights none, and that is said rather than a loop left open
+        const blue = runBench(
+            built(`V1: battery CR2032
+R1: 100
+D1: led blue
+V1.+ -- R1 -- D1 -- V1.-`).items,
+            still,
+        );
+
+        expect(blue.warnings).toEqual([
+            'Nothing flows from V1: its 3 V is no more than D1, a blue LED, takes (about 3 V) before it lets any through. Give it a battery of more volts.',
+        ]);
+    });
+
+    it('builds capacitors as they look, and says an electrolytic put in backwards', () => {
+        const still = {
+            pins: new Map(),
+            pressed: new Set<string>(),
+            knobs: new Map(),
+        };
+        const right = built(`V1: battery 9V
+C1: 100nF
+C2: capacitor_polarized 100uF
+V1.+ -- C1 -- V1.-
+V1.+ -- C2.+
+C2.- -- V1.-`);
+        const wrong = built(`V1: battery 9V
+C2: capacitor_polarized 100uF
+V1.- -- C2.+
+C2.- -- V1.+`);
+
+        expect(right.left).toEqual([]);
+        expect(right.items.map((item) => item.symbol)).toEqual(
+            expect.arrayContaining([
+                'bb_capacitor_ceramic',
+                'bb_capacitor_electrolytic',
+            ]),
+        );
+        expect(runBench(right.items, still).warnings).toEqual([]);
+        expect(runBench(wrong.items, still).warnings).toEqual([
+            expect.stringContaining('C2 is in backwards'),
+        ]);
+    });
+
     it('shares a strip between legs that are joined, as a person would', () => {
         const { items } = built(BLINK);
         const wires = items.filter((item) => item.kind === 'arrow');
@@ -154,10 +261,10 @@ U1.GND -- gnd`;
     it('says which parts have nothing to stand for them', () => {
         const { left } = built(`V1: battery 9V
 R1: 1k
-C1: 100n
-V1.+ -- R1 -- C1 -- V1.-`);
+L1: inductor 10mH
+V1.+ -- R1 -- L1 -- V1.-`);
 
-        expect(left).toEqual(['C1']);
+        expect(left).toEqual(['L1']);
     });
 
     it('builds a circuit drawn on a board, as it is drawn there', () => {

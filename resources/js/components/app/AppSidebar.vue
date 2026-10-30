@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
-    Box,
     BookOpen,
     FolderGit2,
     LayoutTemplate,
@@ -30,7 +29,6 @@ import { dashboard, guide } from '@/routes';
 import { inboxChanges, useUnreadChats } from '@/composables/useUnreadChats';
 import { page as codeAdminPage } from '@/routes/admin/code';
 import { index as projectTypesPage } from '@/routes/admin/project-types';
-import { page as modelsPage } from '@/routes/admin/models';
 import { page as serverPage } from '@/routes/admin/server';
 import { page as testRunsPage } from '@/routes/admin/test-runs';
 import { edit as appsSettings } from '@/routes/apps';
@@ -106,7 +104,6 @@ const adminNavItems = computed<NavItem[]>(() =>
                   href: projectTypesPage(),
                   icon: LayoutTemplate,
               },
-              { title: 'Parts store', href: modelsPage(), icon: Box },
               { title: 'Server', href: serverPage(), icon: Server },
           ]
         : [],

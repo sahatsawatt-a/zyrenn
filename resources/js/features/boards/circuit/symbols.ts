@@ -3,7 +3,7 @@
 // is read by the canvas, by the drawing a note makes from text, and by the
 // server (App\Support\Board\Symbols), so a part is the same part everywhere.
 import type { Item, Side } from '@/features/boards/model/items';
-import { BREADBOARD_PARTS } from '@/features/circuits/parts';
+import { BREADBOARD_PARTS } from '@/features/circuits/catalogue';
 import library from './symbols.json';
 
 /** Where a symbol's name and value are written, as it is drawn unturned. */
@@ -65,6 +65,9 @@ export type SymbolDef = {
     inset: number;
     labels: LabelPlace;
     path: string;
+    // Letters inside it -- a motor's M, a meter's V -- drawn the right way
+    // up however the part is turned, about the middle of its box
+    mark?: string;
     // The parts drawn solid: an arrowhead, a junction's dot
     fill?: string;
     pins: PinDef[];
@@ -86,6 +89,7 @@ export type SymbolDef = {
     sim?:
         | 'resistor'
         | 'led'
+        | 'lamp'
         | 'motor'
         | 'battery'
         | 'button'
@@ -97,6 +101,7 @@ export type SymbolDef = {
         | 'pot'
         | 'npn'
         | 'diode'
+        | 'capacitor'
         | 'arduino';
 };
 

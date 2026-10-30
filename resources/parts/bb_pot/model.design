@@ -1,0 +1,8 @@
+// A 10 kΩ potentiometer: its knob turns the wiper (the middle leg) along the track
+body: box 9.5, 9.5, 5 round 0.6 at 0, 0, 0 color #1d4ed8
+shaft: cylinder 6, 4 at 0, 0, 5 color #e2e8f0
+knob: cylinder 8, 6 at 0, 0, 9 sides 24 color #18181b
+mark: box 0.8, 3, 0.2 at 0, 2, 15 color #f8fafc
+leg: cylinder 0.8, 6 sides 16 at -2.54, -3, -6 color #c0c4c8
+wiper: cylinder 0.8, 6 sides 16 at 0, -3, -6 color #c0c4c8
+leg_2: cylinder 0.8, 6 sides 16 at 2.54, -3, -6 color #c0c4c8

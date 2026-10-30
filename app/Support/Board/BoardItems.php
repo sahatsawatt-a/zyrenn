@@ -323,6 +323,18 @@ class BoardItems
                 }
             }
 
+            // A circuit part broken on the bench: "part", or an Arduino's dead
+            // pins; null or [] puts a new one in its place
+            if (array_key_exists('broken', $spec)) {
+                $broken = array_values(array_filter((array) ($spec['broken'] ?? []), fn (mixed $what) => is_string($what) && $what !== ''));
+
+                if ($broken !== [] && $kind === self::SYMBOL) {
+                    $item['broken'] = $broken;
+                } else {
+                    unset($item['broken']);
+                }
+            }
+
             // In a prototype: what it does in Play (BoardActions) -- the tap,
             // the other triggers, a screen's own after so many seconds -- and
             // how it takes part: kept in place, hidden at first, typed into,
@@ -1003,6 +1015,10 @@ class BoardItems
 
             if (is_string($item['slide'] ?? null) && $item['slide'] !== '') {
                 $spec['slide'] = $item['slide'];
+            }
+
+            if (is_array($item['broken'] ?? null) && $item['broken'] !== []) {
+                $spec['broken'] = array_values($item['broken']);
             }
 
             foreach (self::STOPS as $stops) {

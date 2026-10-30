@@ -1,0 +1,18 @@
+{
+    "id": "system:dpak",
+    "use": "A voltage regulator in a case that sheds its heat into the board: turns a higher supply into a steady 5 V, as on an L298N board.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "voltage regulator (78M05 on the L298N)"
+        },
+        {
+            "label": "Out",
+            "value": "5 V, up to 0.5 A"
+        },
+        {
+            "label": "In",
+            "value": "7 to 35 V"
+        }
+    ]
+}

@@ -1,0 +1,14 @@
+{
+    "id": "system:battery_spring",
+    "use": "The coiled metal contact inside a battery holder that a cell's − end presses on: it pushes the cell tight against the plate.",
+    "ratings": [
+        {
+            "label": "Metal",
+            "value": "nickel-plated steel wire, 0.5 mm"
+        },
+        {
+            "label": "Touches",
+            "value": "a cell's − end, pressing the cell tight"
+        }
+    ]
+}

@@ -13,8 +13,9 @@
 //     node --import ./collab/ts-loader.mjs collab/breadboard.mjs < question.json
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
-import { hasBench, runBench } from '@/features/circuits/simulate';
+import { benchAfter, hasBench, runBench } from '@/features/circuits/simulate';
 import { diagramText } from '@/features/circuits/toDiagram';
+import { edited } from '@/features/designs/system/edited';
 
 let input = '';
 
@@ -68,7 +69,12 @@ const bench = (items, question) => {
                     String(asked).toLowerCase(),
         )?.id ?? String(asked);
 
-    const ran = runBench(items, {
+    // So many seconds after it is switched on, what charges stepped through
+    // them; without, as it stands once settled
+    const after = Number(question.after);
+    const run = (state) =>
+        after > 0 ? benchAfter(items, state, after) : runBench(items, state);
+    const ran = run({
         pins: new Map(
             Object.entries(question.pins ?? {}).map(([pin, asked]) => [
                 pin,
@@ -102,11 +108,39 @@ const bench = (items, question) => {
         }),
         pins: ran.pins.map(rounded),
         warnings: ran.warnings,
+        // Pushed past what they survive: the page breaks them
+        breaks: (ran.breaks ?? []).map(({ name, what }) => ({
+            part: name,
+            ...(what === 'part' ? {} : { pin: what }),
+        })),
+        // What to do about each, and the change it is as update_items would
+        // send it: a wire's ends by item and pin
+        fixes: ran.fixes.map((fix) => ({
+            ...fix,
+            change: fix.change && {
+                label: fix.change.label,
+                edits: fix.change.edits.map(({ item, patch }) => ({
+                    item,
+                    patch: Object.fromEntries(
+                        Object.entries(patch).map(([key, value]) => [
+                            key,
+                            (key === 'from' || key === 'to') && value
+                                ? { item: value.item, pin: value.pin }
+                                : value,
+                        ]),
+                    ),
+                })),
+            },
+        })),
     };
 };
 
 const answer = () => {
     const question = JSON.parse(input);
+
+    // What the app's admins changed of the parts -- their ratings and limits --
+    // as every page has them (edited.ts), sent with the question
+    edited.value = { ...edited.value, data: question.parts ?? {} };
 
     switch (question.op) {
         case 'build': {

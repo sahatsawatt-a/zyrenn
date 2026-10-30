@@ -1,0 +1,2 @@
+// Toy DC motor, size 130
+dc_motor_130: component system:dc_motor_130

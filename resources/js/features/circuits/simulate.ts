@@ -17,11 +17,42 @@
 // glows, that motor turns, this pin is asked for more than it can give.
 import { readCircuit } from '@/features/boards/circuit/netlist';
 import type { Net } from '@/features/boards/circuit/parse';
-import { solveCircuit } from '@/features/boards/circuit/solve';
+import {
+    quantity,
+    solveCircuit,
+    written,
+} from '@/features/boards/circuit/solve';
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
 import { ohmsOf } from './bands';
+import {
+    BULB_BLOWS,
+    BULB_DARK,
+    BULB_HOT,
+    BULB_WARM,
+    bulbFor,
+    bulbGlow,
+    bulbLife,
+    bulbOhms,
+    bulbRating,
+    coldOhms,
+} from './bulbs';
+import { amountOf, limitsFor, recordOf, variantOf } from './catalogue';
+import type { Limits } from './catalogue';
+import {
+    WATTS,
+    batteriesBy,
+    said,
+    short,
+    quarterTurned,
+    swappedWires,
+    turnedRound,
+    valueAtLeast,
+    withValue,
+    asOther,
+} from './fixes';
+import type { Change, Fix } from './fixes';
 
 /**
  * What drives each Arduino pin, by "U1.D9": its volts as an output, null as
@@ -39,6 +70,15 @@ export type BenchState = {
     pressed: Set<string>;
     // How far each potentiometer is turned, 0 to 1, by item id
     knobs: Map<string, number>;
+    // Time going by: each capacitor's charge, in volts from its first leg to
+    // its second, by item id, as it was \`step\` seconds ago. Without a step
+    // the circuit is worked out as it stands once settled, every capacitor
+    // charged and passing nothing
+    charges?: Map<string, number>;
+    step?: number;
+    // Each motor as it starts, not yet turning: worked out to see what its
+    // surge does to the rest (steadyBench)
+    starting?: boolean;
 };
 
 /**
@@ -56,7 +96,8 @@ export type PartReading = {
     current: number;
     // What is wrong with it, shown on the board where it is
     trouble?: Trouble[];
-    // An LED: how brightly it glows, 0 to 1
+    // An LED: how brightly it glows, 0 to 1. A bulb: its light against its
+    // rating's, more than 1 over its volts
     glow?: number;
     // A motor: how fast it turns against its full speed, signed by direction
     speed?: number;
@@ -66,6 +107,8 @@ export type PartReading = {
     angle?: number;
     // A motor driver: which way it drives its motor, or that it lets it go
     mode?: 'forward' | 'backward' | 'brake' | 'coasting';
+    // A battery: how many hours it would last at this draw
+    lasts?: number;
 };
 
 export type Bench = {
@@ -84,6 +127,35 @@ export type Bench = {
     // Volts on each part's pin, by "U1.D2", for an Arduino's inputs to read
     volts: Map<string, number>;
     warnings: string[];
+    // How to put right what the warnings say: in words, and a change to make
+    fixes: Fix[];
+    // With time going by: each capacitor's charge now, by item id, and
+    // whether any is still changing -- worth working out again in a moment
+    charges?: Map<string, number>;
+    settling?: boolean;
+    // What this run pushes past what it survives: the page breaks them, kept
+    // on the item (\`broken\`) until each is replaced
+    breaks?: Break[];
+};
+
+/** A part, or one pin of an Arduino, past what it survives. */
+export type Break = { item: string; name: string; what: string };
+
+/**
+ * Whether a capacitor is still charging: by how fast, not by how much a step,
+ * which would stop a slow one short of full at the page's sixty a second.
+ * 2 mV a second: a 10 s one is left within 20 mV.
+ */
+const charging = (now: number, was: number, step: number) =>
+    Math.abs(now - was) / step > 0.002;
+
+/** What a motor's start does to a part, for a moment (steadyBench). */
+type Surge = {
+    item: string;
+    name: string;
+    tag: string;
+    text: string;
+    fix?: string;
 };
 
 /** What a pin of an Arduino puts out through, roughly: why a real one sags. */
@@ -98,9 +170,9 @@ const TRANSISTORS: Record<string, { gain: number; drop: number }> = {
     bb_npn: { gain: 100, drop: 0.7 },
     bb_tip120: { gain: 1000, drop: 1.4 },
 };
-/** An LED as bright as it gets, and as much as it takes. */
+/** An LED as bright as it gets, and as much as it takes (its record's peak). */
 const LED_FULL = 0.015;
-const LED_MOST = 0.03;
+const ledMost = () => amountOf(recordOf('bb_led')?.peaks?.current) ?? 0.03;
 /** A battery asked for more than this is shorted, near enough. */
 const SHORTED = 2;
 
@@ -125,6 +197,218 @@ export const hasBench = (items: Item[]): boolean =>
  * go -- while what the pin was asked for, and the warning, still stand.
  */
 const steadyBench = (items: Item[], state: BenchState): Bench => {
+    const bench = runningBench(items, state);
+
+    return bench.ok
+        ? withBroken(items, state, withStarts(items, state, bench))
+        : bench;
+};
+
+// What each kind of part does when it breaks, said of it
+const BROKE: Record<string, [tag: string, said: (name: string) => string]> = {
+    led: [
+        'Burnt out',
+        (name) =>
+            `${name} has burnt out: more current went through it than it can take. It stays dark, passing nothing, until it is replaced.`,
+    ],
+    diode: [
+        'Burnt out',
+        (name) =>
+            `${name} has burnt out: more current went through it than it can take. It passes nothing until it is replaced.`,
+    ],
+    resistor: [
+        'Burnt out',
+        (name) =>
+            `${name} has burnt out: it got far hotter than it can take, and broke inside. Nothing goes through it until it is replaced.`,
+    ],
+    capacitor: [
+        'Burst',
+        (name) =>
+            `${name} has burst: put in backwards, it swelled and split open. It holds nothing until it is replaced.`,
+    ],
+    lamp: [
+        'Blown',
+        (name) =>
+            `${name} has blown: with far more volts across it than it is made for, its filament melted through. It stays dark, passing nothing, until it is replaced.`,
+    ],
+    npn: [
+        'Shorted',
+        (name) =>
+            `${name} has failed shorted, as transistors mostly do: its collector and emitter are joined, so what it switches stays on, whatever its base does, until it is replaced.`,
+    ],
+};
+
+/**
+ * What is broken said, each with what broke it -- worked out as if it were
+ * whole, so the cause's fix comes first ("Make R1 220 Ω") -- and then the
+ * change that puts a new one in.
+ */
+const withBroken = (items: Item[], state: BenchState, bench: Bench): Bench => {
+    const broken = items.filter(
+        (item) => item.kind === 'symbol' && item.broken?.length,
+    );
+
+    if (!broken.length) {
+        return bench;
+    }
+
+    const asWhole = runningBench(
+        items.map((item) =>
+            item.broken?.length ? { ...item, broken: [] } : item,
+        ),
+        state,
+    );
+    const parts = new Map(bench.parts);
+    const warnings: string[] = [];
+    const fixes: Fix[] = [];
+
+    for (const item of broken) {
+        const name = wordsOf(item).name;
+        const sim = symbolOf(item.symbol)?.sim ?? '';
+        const replace = {
+            label: `Replace ${name}`,
+            edits: [{ item: item.id, patch: { broken: [] } }],
+        };
+        const said = (item.broken ?? []).map((what) =>
+            what === 'part'
+                ? {
+                      tag: BROKE[sim]?.[0] ?? 'Broken',
+                      pin: undefined,
+                      text:
+                          BROKE[sim]?.[1](name) ??
+                          `${name} is broken, and does nothing until it is replaced.`,
+                  }
+                : {
+                      tag: 'Dead',
+                      pin: what,
+                      text: `${name} pin ${what} is dead: it was asked for more than the 40 mA a pin can give, and gave out. It drives and reads nothing now: use another pin, or put in a new board.`,
+                  },
+        );
+
+        for (const { tag, pin, text } of said) {
+            const now = parts.get(item.id) ?? { voltage: 0, current: 0 };
+
+            parts.set(item.id, {
+                ...now,
+                trouble: [
+                    ...(now.trouble ?? []),
+                    { level: 'danger', tag, ...(pin ? { pin } : {}) },
+                ],
+            });
+            warnings.push(text);
+            // What broke it, as it would be whole: its own fixes, and those
+            // said of what it was on
+            const about = pin ? `${name} pin ${pin} ` : `${name} `;
+            const causes = asWhole.fixes.filter(
+                (fix) =>
+                    !bench.warnings.includes(fix.problem) &&
+                    (pin
+                        ? fix.problem.startsWith(about)
+                        : fix.name === name || fix.problem.startsWith(about)),
+            );
+
+            for (const cause of causes) {
+                fixes.push({ ...cause, problem: text });
+            }
+
+            fixes.push({
+                item: item.id,
+                name,
+                problem: text,
+                fix: causes.length
+                    ? `Then put in a new ${pin ? 'board' : name}: with what broke it put right, it won't break again.`
+                    : `Put in a new ${pin ? 'board' : name}.`,
+                change: {
+                    ...replace,
+                    label: pin ? `Replace ${name}` : replace.label,
+                },
+            });
+        }
+    }
+
+    return {
+        ...bench,
+        parts,
+        warnings: [...warnings, ...bench.warnings],
+        fixes: [...fixes, ...bench.fixes].filter(
+            (fix, at, all) =>
+                all.findIndex(
+                    (each) =>
+                        each.problem === fix.problem && each.fix === fix.fix,
+                ) === at,
+        ),
+    };
+};
+
+/**
+ * A motor, starting, draws several times what it does turning, and a bulb
+ * switched on, cold, about ten times what it does lit (each's record's
+ * \`start\`): what that surge does to the rest -- a transistor past the most it
+ * survives, the board's 5V pin -- worked out with every motor stood still
+ * and every bulb cold, and said as being for a moment. Not what is said
+ * already as it runs.
+ */
+const withStarts = (items: Item[], state: BenchState, bench: Bench): Bench => {
+    const turning = items.some(
+        (item) =>
+            ['motor', 'lamp'].includes(symbolOf(item.symbol)?.sim ?? '') &&
+            Math.abs(bench.parts.get(item.id)?.current ?? 0) > 0.005,
+    );
+
+    if (!turning) {
+        return bench;
+    }
+
+    const start = benchOnce(items, { ...state, starting: true });
+    const surges = (start.ok ? (start.surges ?? []) : []).filter(
+        (surge) =>
+            !bench.parts
+                .get(surge.item)
+                ?.trouble?.some((each) => each.level === 'danger'),
+    );
+
+    if (!surges.length) {
+        return bench;
+    }
+
+    const parts = new Map(bench.parts);
+
+    for (const surge of surges) {
+        const now = parts.get(surge.item) ?? { voltage: 0, current: 0 };
+
+        parts.set(surge.item, {
+            ...now,
+            trouble: [
+                ...(now.trouble ?? []),
+                { level: 'caution', tag: surge.tag },
+            ],
+        });
+    }
+
+    return {
+        ...bench,
+        parts,
+        warnings: [...bench.warnings, ...surges.map((surge) => surge.text)],
+        fixes: [
+            ...bench.fixes,
+            ...surges.flatMap((surge) =>
+                surge.fix
+                    ? [
+                          {
+                              item: surge.item,
+                              name: surge.name,
+                              problem: surge.text,
+                              fix: surge.fix,
+                          },
+                      ]
+                    : [],
+            ),
+        ],
+    };
+};
+
+/** As it runs: an overloaded board's pins let go while it resets. */
+const runningBench = (items: Item[], state: BenchState): Bench => {
     const first = benchOnce(items, state);
     const resetting = items.filter((item) =>
         first.parts
@@ -177,7 +461,14 @@ const steadyBench = (items: Item[], state: BenchState): Bench => {
         }
     }
 
-    return { ...then, parts, pins: first.pins, warnings: first.warnings };
+    return {
+        ...then,
+        parts,
+        pins: first.pins,
+        warnings: first.warnings,
+        fixes: first.fixes,
+        breaks: first.breaks,
+    };
 };
 
 /**
@@ -256,6 +547,18 @@ export const runBench = (items: Item[], state: BenchState): Bench => {
             ...(some('speed')
                 ? { speed: mean((bench) => read(bench)?.speed) }
                 : {}),
+            // What it holds over its mean draw
+            ...(some('lasts')
+                ? {
+                      lasts:
+                          1 /
+                          mean((bench) => {
+                              const lasts = read(bench)?.lasts;
+
+                              return lasts ? 1 / lasts : 0;
+                          }),
+                  }
+                : {}),
             ...(read(heaviest)?.state ? { state: read(heaviest)!.state } : {}),
             ...(trouble.length ? { trouble } : {}),
         });
@@ -287,11 +590,81 @@ export const runBench = (items: Item[], state: BenchState): Bench => {
             ]),
         ),
         warnings: [...new Set(ways.flatMap(({ bench }) => bench.warnings))],
+        // Whatever breaks in any way it runs for a while
+        breaks: ways
+            .filter(({ weight }) => weight > 0.01)
+            .flatMap(({ bench }) => bench.breaks ?? [])
+            .filter(
+                (one, at, all) =>
+                    all.findIndex(
+                        (each) =>
+                            each.item === one.item && each.what === one.what,
+                    ) === at,
+            ),
+        // Charged as each way would, on average: it follows the pulses' mean
+        ...(state.step
+            ? (() => {
+                  const charges = new Map(
+                      [...(heaviest.charges?.keys() ?? [])].map((id) => [
+                          id,
+                          mean((bench) => bench.charges?.get(id)),
+                      ]),
+                  );
+
+                  return {
+                      charges,
+                      settling: [...charges].some(([id, volts]) =>
+                          charging(
+                              volts,
+                              state.charges?.get(id) ?? 0,
+                              state.step!,
+                          ),
+                      ),
+                  };
+              })()
+            : {}),
+        // Each warning's fixes once, as its first way of running said them
+        fixes: ways
+            .flatMap(({ bench }) => bench.fixes)
+            .filter(
+                (fix, at, all) =>
+                    all.findIndex(
+                        (each) =>
+                            each.problem === fix.problem &&
+                            each.fix === fix.fix,
+                    ) === at,
+            ),
     };
 };
 
+/**
+ * The circuit so many seconds after it is switched on, every capacitor flat
+ * to begin with: stepped through the time as the page does as it runs, for
+ * those who can't watch it (MCP's get-circuit-bench "after").
+ */
+export const benchAfter = (
+    items: Item[],
+    state: BenchState,
+    seconds: number,
+): Bench => {
+    const steps = 200;
+    const step = Math.max(seconds, 1e-6) / steps;
+    let charges = new Map<string, number>();
+    let bench = runBench(items, { ...state, charges, step });
+
+    for (let at = 1; at < steps && bench.ok; at++) {
+        charges = bench.charges ?? charges;
+        bench = runBench(items, { ...state, charges, step });
+    }
+
+    return bench;
+};
+
 /** What is built, worked out once as it stands. */
-const benchOnce = (items: Item[], state: BenchState): Bench => {
+const benchOnce = (
+    items: Item[],
+    state: BenchState,
+): Bench & { surges?: Surge[] } => {
     const reading = readCircuit(items);
     const nets: Net[] = reading.nets.map((net) => ({
         name: net.name,
@@ -334,9 +707,13 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
     const warnings: string[] = reading.problems.filter((text) =>
         text.includes('shorted'),
     );
+    // What of a part is broken on the bench: "part", or an Arduino's pins
+    const brokenOf = (part: { item: Item }) => new Set(part.item.broken ?? []);
+    const whole = (part: { item: Item }) => !brokenOf(part).has('part');
+    const breaks: Break[] = [];
     // How each transistor is taken to be, until it settles
     const transistors = reading.parts.filter(
-        (part) => part.symbol.sim === 'npn',
+        (part) => part.symbol.sim === 'npn' && whole(part),
     );
     const conducting = new Map<string, 'off' | 'on' | number>(
         transistors.map((part) => [part.name, 'off']),
@@ -361,6 +738,34 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                 ) && net.pins.some((pin) => pin.part !== name),
         );
 
+    // Each bulb's filament, its resistance as hot as it was last worked out:
+    // cold as it is switched on, else taken as lit to begin with
+    const lamps = reading.parts.filter(
+        (part) => part.symbol.sim === 'lamp' && whole(part),
+    );
+    const lampOhms = new Map(
+        lamps.map((part) => {
+            const rating = bulbRating(part.value);
+
+            return [part.name, state.starting ? coldOhms(rating) : rating.ohms];
+        }),
+    );
+
+    // A net inside a part, between the pieces it is worked out as: made once,
+    // and emptied with the rest each time it is built
+    const insides = new Map<string, Net>();
+    const inner = (name: string): Net => {
+        let net = insides.get(name);
+
+        if (!net) {
+            net = { name, named: false, kind: 'wire', pins: [] };
+            nets.push(net);
+            insides.set(name, net);
+        }
+
+        return net;
+    };
+
     const build = () => {
         pieces.length = 0;
         nets.forEach((net) => (net.pins = []));
@@ -372,21 +777,108 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
             const on = (pin: string) => netOf(name, pin);
 
             switch (part.symbol.sim) {
+                // Burnt out, each of these passes nothing
                 case 'resistor':
-                    add(name, 'resistor', value || '220', [on('1'), on('2')]);
+                    if (whole(part)) {
+                        add(name, 'resistor', value || '220', [
+                            on('1'),
+                            on('2'),
+                        ]);
+                    }
                     break;
                 case 'led':
-                    add(name, 'led', value || 'red', [on('a'), on('k')]);
+                    if (whole(part)) {
+                        add(name, 'led', value || 'red', [on('a'), on('k')]);
+                    }
                     break;
                 case 'diode':
-                    add(name, 'diode', '0.7V', [on('a'), on('k')]);
+                    if (whole(part)) {
+                        add(name, 'diode', '0.7V', [on('a'), on('k')]);
+                    }
                     break;
-                case 'motor':
-                    add(name, 'motor', value || '15', [on('1'), on('2')]);
+                // A bulb's filament, as hot as what is across it makes it
+                case 'lamp':
+                    if (whole(part)) {
+                        add(
+                            name,
+                            'resistor',
+                            String(
+                                lampOhms.get(name) ?? bulbRating(value).ohms,
+                            ),
+                            [on('1'), on('2')],
+                        );
+                    }
                     break;
-                case 'battery':
-                    add(name, 'battery', value || '3V', [on('-'), on('+')]);
+                // Once charged, a capacitor passes nothing on DC: what leaks
+                // through it is all, enough to read the volts across it.
+                // With time going by it is its charge a moment ago, behind
+                // what lets that change over the step -- step ÷ C, the way
+                // a capacitor is stepped through time (backward Euler)
+                case 'capacitor': {
+                    const [first, second] = part.symbol.pins.map((pin) =>
+                        on(pin.name),
+                    );
+                    const farads = quantity(value || '100n');
+
+                    add(name, 'resistor', '1000000000', [first, second]);
+
+                    // Burst, it holds nothing
+                    if (state.step && farads && whole(part)) {
+                        const inside = inner(`${name}~`);
+                        const charge = state.charges?.get(item.id) ?? 0;
+
+                        add(
+                            `${name}_charge`,
+                            'battery',
+                            `${charge.toFixed(6)}V`,
+                            [inside, first],
+                        );
+                        add(
+                            `${name}_step`,
+                            'resistor',
+                            String(Math.max(0.001, state.step / farads)),
+                            [inside, second],
+                        );
+                    }
+
                     break;
+                }
+                // Turning, a motor's coil pushes back on what drives it, and
+                // it draws its running current: taken as its value in ohms.
+                // Starting, nothing pushes back yet: so many times as much
+                case 'motor': {
+                    const ohms = quantity(value || '15') ?? 15;
+                    const start = recordOf(part.symbol.id)?.start ?? 1;
+
+                    add(
+                        name,
+                        'motor',
+                        String(state.starting ? ohms / start : ohms),
+                        [on('1'), on('2')],
+                    );
+                    break;
+                }
+                // A battery's volts sag across its own resistance as it is
+                // asked for more
+                case 'battery': {
+                    const inside = quantity(
+                        recordOf(part.symbol.id)?.inside ?? '',
+                    );
+
+                    if (inside) {
+                        const between = inner(`${name}~`);
+
+                        add(name, 'battery', value || '3V', [on('-'), between]);
+                        add(`${name}_inside`, 'resistor', String(inside), [
+                            between,
+                            on('+'),
+                        ]);
+                    } else {
+                        add(name, 'battery', value || '3V', [on('-'), on('+')]);
+                    }
+
+                    break;
+                }
                 case 'button':
                     add(
                         name,
@@ -507,6 +999,16 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         TRANSISTORS[part.symbol.id] ?? TRANSISTORS.bb_npn;
                     const now = conducting.get(name);
 
+                    // Failed, as they mostly do, shorted: its collector and
+                    // emitter joined whatever its base does
+                    if (!whole(part)) {
+                        add(`${name}_ce`, 'resistor', '0.5', [
+                            on('c'),
+                            on('e'),
+                        ]);
+                        break;
+                    }
+
                     add(`${name}_be`, 'diode', `${kind.drop}V`, [
                         on('b'),
                         on('e'),
@@ -563,6 +1065,7 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         const drive = state.pins.get(`${name}.${pin.name}`);
 
                         if (
+                            brokenOf(part).has(pin.name) ||
                             drive === undefined ||
                             drive === null ||
                             !where.has(`${name}.${pin.name}`)
@@ -603,14 +1106,33 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
 
     let solved = null as ReturnType<typeof solveCircuit> | null;
 
-    for (let round = 0; round < 8; round++) {
+    // A bulb's filament takes a few more rounds to settle as hot as it runs
+    for (let round = 0; round < (lamps.length ? 16 : 8); round++) {
         build();
-        solved = solveCircuit({
-            parts: pieces,
-            nets: nets.filter((net) => net.pins.length),
-        });
+        // Nothing left to work out -- what it had broken -- is nothing flowing
+        solved = pieces.length
+            ? solveCircuit({
+                  parts: pieces,
+                  nets: nets.filter((net) => net.pins.length),
+              })
+            : {
+                  ok: true,
+                  nets: new Map(),
+                  parts: new Map(),
+                  ground: {
+                      name: 'ground',
+                      named: false,
+                      kind: 'ground',
+                      pins: [],
+                  },
+                  notes: [],
+                  warnings: [],
+              };
 
-        if (!solved.ok || (!transistors.length && !drivers.length)) {
+        if (
+            !solved.ok ||
+            (!transistors.length && !drivers.length && !lamps.length)
+        ) {
             break;
         }
 
@@ -666,6 +1188,21 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
             }
         }
 
+        // Each bulb as hot as the volts across it now make it: cold
+        // whatever it is given as it is switched on
+        for (const part of state.starting ? [] : lamps) {
+            const now = lampOhms.get(part.name)!;
+            const next = bulbOhms(
+                bulbRating(part.value),
+                answered.parts.get(part.name)?.voltage ?? 0,
+            );
+
+            if (Math.abs(next - now) > now * 0.001) {
+                lampOhms.set(part.name, next);
+                changed = true;
+            }
+        }
+
         if (!changed) {
             break;
         }
@@ -694,12 +1231,308 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
             pins: [],
             volts,
             warnings,
+            fixes: [],
         };
     }
 
     const result = solved;
     const answer = (name: string) => result.parts.get(name);
     const at = (net: Net) => result.nets.get(net) ?? 0;
+    const charges = new Map<string, number>();
+    let settling = false;
+    const surges: Surge[] = [];
+    // What starts, said once: "M1 starts", "M1 and M2 start", "LP1 comes on"
+    const namedAs = (sim: string, one: string, more: string) => {
+        const named = reading.parts
+            .filter((each) => each.symbol.sim === sim)
+            .map((each) => each.name);
+
+        return named.length
+            ? [`${named.join(' and ')} ${named.length > 1 ? more : one}`]
+            : [];
+    };
+    const starting = [
+        ...namedAs('motor', 'starts', 'start'),
+        ...namedAs('lamp', 'comes on', 'come on'),
+    ];
+    const starts = starting.join(' and ');
+    // Why, for those of them there are
+    const surging = [
+        ...(reading.parts.some((each) => each.symbol.sim === 'motor')
+            ? [
+                  'A motor draws several times its running current until it turns.',
+              ]
+            : []),
+        ...(lamps.length
+            ? [
+                  'A bulb, cold, draws about ten times its running current until its filament heats up, in a few hundredths of a second.',
+              ]
+            : []),
+    ].join(' ');
+
+    // ---- how to put right what is wrong ----
+    /** A pin asked for too much: what is on it, and how to drive that instead. */
+    const pinAdvice = (uno: Row, pin: string, current: number) => {
+        const net = netOf(uno.name, pin);
+        const on = reading.parts.filter((each) =>
+            each.symbol.pins.some((one) => netOf(each.name, one.name) === net),
+        );
+        // On the pin, or behind the resistor on it
+        const led =
+            on.find((each) => each.symbol.sim === 'led') ??
+            reading.parts.find(
+                (each) =>
+                    each.symbol.sim === 'led' &&
+                    on.some(
+                        (one) =>
+                            one.symbol.sim === 'resistor' &&
+                            sharesNet(one, ['1', '2'], each, ['a', 'k']),
+                    ),
+            );
+        const load = on.find((each) =>
+            ['motor', 'servo', 'driver', 'lamp'].includes(
+                each.symbol.sim ?? '',
+            ),
+        );
+
+        if (load && load.symbol.sim === 'lamp') {
+            advise(
+                uno,
+                `Drive ${load.name} through a transistor: pin ${pin} to a 1 kΩ resistor to the transistor's base; ${load.name} between + and its collector; its emitter to GND. A bulb draws far more than a pin gives.`,
+            );
+        } else if (load && load.symbol.sim === 'motor') {
+            advise(
+                uno,
+                `Drive ${load.name} through a transistor: pin ${pin} to a 1 kΩ resistor to the transistor's base; ${load.name} between + and its collector; its emitter to GND; and a diode across ${load.name}, its stripe to +.`,
+            );
+        } else if (led) {
+            ledAdvice(led, current, 5);
+        }
+    };
+
+    const fixes: Fix[] = [];
+    type Row = (typeof reading.parts)[number];
+    /** A fix for the warning just said: in words, and the change it is when it is one. */
+    const advise = (part: Row, fix: string, change?: Change | null) =>
+        fixes.push({
+            item: part.item.id,
+            name: part.name,
+            problem: warnings[warnings.length - 1],
+            fix,
+            ...(change ? { change } : {}),
+        });
+    const changing = (
+        part: Row,
+        label: string,
+        patch: Partial<Item> | null,
+    ): Change | null =>
+        patch ? { label, edits: [{ item: part.item.id, patch }] } : null;
+    /** Whether a fix said already changes this part: then another to it would undo it. */
+    const changed = (part: Row) =>
+        fixes.some((fix) =>
+            fix.change?.edits.some((edit) => edit.item === part.item.id),
+        );
+    /**
+     * A part of two legs turned round: by its wires when both legs are wired,
+     * where it stands when both are in holes -- not when one is each.
+     */
+    const roundAgain = (part: Row): Change | null => {
+        const label = `Turn ${part.name} round`;
+        const wires = swappedWires(items, part.item);
+        const legs = new Set(
+            items.flatMap((item) =>
+                [item.from, item.to]
+                    .filter((end) => end?.item === part.item.id)
+                    .map((end) => end?.pin),
+            ),
+        );
+
+        if (legs.size === 0) {
+            return changing(part, label, turnedRound(part.item));
+        }
+
+        return legs.size === 2 && wires.length ? { label, edits: wires } : null;
+    };
+    /** The volts what drives the circuit gives: its biggest battery, or an Uno's 5 V. */
+    const supply = () =>
+        Math.max(
+            0,
+            ...reading.parts
+                .filter((each) => each.symbol.sim === 'battery')
+                .map((each) => amountOf(each.value) ?? 0),
+            reading.parts.some((each) => each.symbol.sim === 'arduino') ? 5 : 0,
+        );
+    const sharesNet = (
+        one: Row,
+        pinsOfOne: string[],
+        other: Row,
+        pinsOfOther: string[],
+    ) =>
+        pinsOfOne.some((a) =>
+            pinsOfOther.some(
+                (b) => netOf(one.name, a) === netOf(other.name, b),
+            ),
+        );
+    /**
+     * An LED let through too much: its resistor made as big as gives about
+     * 15 mA, from the volts across it now -- or, with none in line, one to
+     * put in, from what drives it.
+     */
+    const ledAdvice = (led: Row, current: number, from = supply()) => {
+        const drop = amountOf(variantOf('bb_led', led.value)?.drop) ?? 1.8;
+        const target = LED_FULL;
+        const resistor = reading.parts.find(
+            (each) =>
+                each.symbol.sim === 'resistor' &&
+                sharesNet(each, ['1', '2'], led, ['a', 'k']) &&
+                Math.abs(Math.abs(answer(each.name)?.current ?? 0) - current) <
+                    current * 0.1,
+        );
+
+        if (resistor) {
+            // Fed by a pin, the pin's volts sag under so much: what it would
+            // drop with the LED's current, from what the pin gives
+            const fed = reading.parts
+                .filter((each) => each.symbol.sim === 'arduino')
+                .flatMap((each) =>
+                    each.symbol.pins.flatMap((pin) => {
+                        const drive = state.pins.get(
+                            `${each.name}.${pin.name}`,
+                        );
+
+                        return typeof drive === 'number' &&
+                            where.has(`${each.name}.${pin.name}`) &&
+                            sharesNet(resistor, ['1', '2'], each, [pin.name])
+                            ? [drive]
+                            : [];
+                    }),
+                );
+            const across = fed.length
+                ? Math.max(0, Math.max(...fed) - drop - target * PIN_OHMS)
+                : Math.abs(answer(resistor.name)?.voltage ?? 0);
+            const pick = valueAtLeast('bb_resistor', across / target);
+
+            if (pick) {
+                const ohms = said(pick, 'Ω');
+
+                advise(
+                    led,
+                    `Make ${resistor.name} ${ohms} in place of ${resistor.value}: about ${Math.round((across / pick) * 1000)} mA then flows through ${led.name}, bright and safe.`,
+                    changing(
+                        resistor,
+                        `Make ${resistor.name} ${ohms}`,
+                        withValue(resistor.item, short(pick)),
+                    ),
+                );
+
+                return;
+            }
+        }
+
+        const pick = valueAtLeast(
+            'bb_resistor',
+            Math.max(0, from - drop) / target,
+        );
+
+        if (pick) {
+            advise(
+                led,
+                `Put a ${said(pick, 'Ω')} resistor in line with ${led.name}, between it and + (or the pin): about ${Math.round((Math.max(0, from - drop) / pick) * 1000)} mA then flows, bright and safe.`,
+            );
+        }
+    };
+
+    /**
+     * A bulb given too many volts or too few: one made for what it is given;
+     * and given too many through a resistor, that resistor made as big as
+     * takes the rest.
+     */
+    const lampAdvice = (lamp: Row, across: number) => {
+        const rating = bulbRating(lamp.value);
+        const current = Math.abs(answer(lamp.name)?.current ?? 0);
+        const resistor =
+            across > rating.volts
+                ? reading.parts.find(
+                      (each) =>
+                          each.symbol.sim === 'resistor' &&
+                          whole(each) &&
+                          sharesNet(each, ['1', '2'], lamp, ['1', '2']) &&
+                          Math.abs(
+                              Math.abs(answer(each.name)?.current ?? 0) -
+                                  current,
+                          ) <
+                              current * 0.1,
+                  )
+                : undefined;
+        const pick =
+            resistor && current
+                ? valueAtLeast(
+                      'bb_resistor',
+                      Math.abs(answer(resistor.name)?.voltage ?? 0) / current +
+                          (across - rating.volts) / rating.amps,
+                  )
+                : null;
+
+        if (resistor && pick) {
+            const heat = rating.amps ** 2 * pick;
+            const watts = WATTS.find(([each]) => each >= heat * 1.5);
+            const value =
+                watts && watts[0] > 0.25
+                    ? `${short(pick)} ${watts[1]}`
+                    : short(pick);
+            const ohms = `${said(pick, 'Ω')}${value.includes('W') ? ` ${watts![1].replace('W', ' W')}` : ''}`;
+
+            advise(
+                lamp,
+                `Make ${resistor.name} ${ohms} in place of ${resistor.value}: it takes what is over the ${written(rating.volts, 'V')} ${lamp.name} is made for.`,
+                changing(
+                    resistor,
+                    `Make ${resistor.name} ${ohms}`,
+                    withValue(resistor.item, value),
+                ),
+            );
+        }
+
+        const better = bulbFor(across);
+        const light = better ? bulbGlow(bulbRating(better), across) : 0;
+
+        if (better && bulbRating(better).volts !== rating.volts) {
+            advise(
+                lamp,
+                light > 0.8
+                    ? `Use a ${better} bulb in its place: made for ${written(bulbRating(better).volts, 'V')}, it lights fully on the ${written(across, 'V')} it is given.`
+                    : `Use a ${better} bulb in its place: made for ${written(bulbRating(better).volts, 'V')}, on the ${written(across, 'V')} it is given it glows at about ${Math.round(light * 100)}% of its full light, and lasts.`,
+                changing(
+                    lamp,
+                    `Make ${lamp.name} a ${better} bulb`,
+                    withValue(lamp.item, better),
+                ),
+            );
+        }
+
+        // Kept, with a resistor in line taking what is over its volts
+        const keep =
+            !resistor && across > rating.volts
+                ? valueAtLeast(
+                      'bb_resistor',
+                      (across - rating.volts) / rating.amps,
+                  )
+                : null;
+
+        if (keep) {
+            const heat = rating.amps ** 2 * keep;
+            const watts = WATTS.find(([each]) => each >= heat * 1.5);
+            const rated =
+                watts && watts[0] > 0.25
+                    ? ` ${watts[1].replace('W', ' W')}`
+                    : '';
+
+            advise(
+                lamp,
+                `${better ? 'Or keep it, with' : 'Keep it, with'} a ${said(keep, 'Ω')}${rated} resistor in line with it: that takes the ${written(across - rating.volts, 'V')} over what it is made for.`,
+            );
+        }
+    };
 
     for (const [key, net] of where) {
         volts.set(key, at(net));
@@ -708,6 +1541,21 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
     for (const part of reading.parts) {
         const { name, item } = part;
         const got = answer(name);
+
+        // Broken: what is across it, and what a shorted one lets through;
+        // what broke it is said by withBroken
+        if (!whole(part)) {
+            const [first, second] = part.symbol.pins;
+            parts.set(item.id, {
+                voltage:
+                    first && second
+                        ? at(netOf(name, first.name)) -
+                          at(netOf(name, second.name))
+                        : 0,
+                current: Math.abs(answer(`${name}_ce`)?.current ?? 0),
+            });
+            continue;
+        }
 
         switch (part.symbol.sim) {
             case 'led': {
@@ -718,7 +1566,8 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                     glow: Math.max(0, Math.min(1, current / LED_FULL)),
                 });
 
-                if (current > LED_MOST) {
+                if (current > ledMost()) {
+                    breaks.push({ item: item.id, name, what: 'part' });
                     troubled(item.id, {
                         level: 'danger',
                         tag: `${Math.round(current * 1000)} mA!`,
@@ -726,11 +1575,72 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                     warnings.push(
                         `${name} would burn out: about ${Math.round(current * 1000)} mA flows through it, and an LED takes about 20 mA. A resistor in line with it holds the current back: a bigger one, if it has one already.`,
                     );
+                    ledAdvice(part, current);
                 } else if ((got?.voltage ?? 0) < -1) {
                     troubled(item.id, { level: 'caution', tag: 'Backwards' });
                     warnings.push(
                         `${name} is in backwards: turn it round, its longer leg to +.`,
                     );
+                    advise(
+                        part,
+                        `Turn ${name} round where it is, so its longer leg (+) goes where its shorter one is.`,
+                        roundAgain(part),
+                    );
+                }
+
+                break;
+            }
+            // Lit as hot as it runs; over its volts whiter and shorter-lived,
+            // and well over, blown
+            case 'lamp': {
+                const rating = bulbRating(part.value);
+                const voltage = got?.voltage ?? 0;
+                const across = Math.abs(voltage);
+                const over = across / rating.volts;
+                const is = written(across, 'V');
+                const made = written(rating.volts, 'V');
+                const life = bulbLife(rating, across);
+                const share =
+                    life < 0.01
+                        ? 'under 1%'
+                        : `about ${Math.round(life * 100)}%`;
+
+                parts.set(item.id, {
+                    voltage,
+                    current: got?.current ?? 0,
+                    glow: state.starting
+                        ? 0
+                        : Math.min(3, bulbGlow(rating, voltage)),
+                });
+
+                if (state.starting) {
+                    break;
+                }
+
+                if (over >= BULB_BLOWS) {
+                    breaks.push({ item: item.id, name, what: 'part' });
+                    troubled(item.id, { level: 'danger', tag: `${is}!` });
+                    warnings.push(
+                        `${name} would blow: ${is} across it is far more than the ${made} it is made for, and its filament melts through.`,
+                    );
+                    lampAdvice(part, across);
+                } else if (over > BULB_WARM) {
+                    troubled(item.id, {
+                        level: over > BULB_HOT ? 'danger' : 'caution',
+                        tag: `${is}!`,
+                    });
+                    warnings.push(
+                        over > BULB_HOT
+                            ? `${name} has ${is} across it: far more than the ${made} it is made for. It glows white-hot and soon burns out, lasting ${share} as long as it would.`
+                            : `${name} has ${is} across it: more than the ${made} it is made for. It glows whiter and wears out sooner, lasting ${share} as long as it would.`,
+                    );
+                    lampAdvice(part, across);
+                } else if (over > 0.05 && over < BULB_DARK) {
+                    troubled(item.id, { level: 'caution', tag: 'Too dim' });
+                    warnings.push(
+                        `${name} gets ${is} of the ${made} it is made for: too little to light it, its filament only warms.`,
+                    );
+                    lampAdvice(part, across);
                 }
 
                 break;
@@ -812,9 +1722,52 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                 });
                 break;
             }
+            case 'capacitor': {
+                const [first, second] = part.symbol.pins.map((pin) =>
+                    at(netOf(name, pin.name)),
+                );
+                const voltage = first - second;
+                const was = state.charges?.get(item.id) ?? 0;
+
+                parts.set(item.id, {
+                    voltage,
+                    current: answer(`${name}_step`)?.current ?? 0,
+                });
+
+                if (state.step) {
+                    charges.set(item.id, voltage);
+                    settling ||= charging(voltage, was, state.step);
+                }
+
+                // One that has a + leg, the wrong way round
+                if (part.symbol.pins[0].name === '+' && voltage < -1) {
+                    breaks.push({ item: item.id, name, what: 'part' });
+                    troubled(item.id, { level: 'danger', tag: 'Backwards' });
+                    warnings.push(
+                        `${name} is in backwards: its + leg (the longer) to the higher side, the striped side to ground. The wrong way round it bulges and can burst.`,
+                    );
+                    advise(
+                        part,
+                        `Turn ${name} round where it is: its + leg to the higher side, the stripe to ground.`,
+                        roundAgain(part),
+                    );
+                }
+
+                break;
+            }
             case 'battery': {
                 const current = Math.abs(got?.current ?? 0);
-                parts.set(item.id, { voltage: got?.voltage ?? 0, current });
+                // What it holds, at what it is asked for
+                const holds = quantity(
+                    recordOf(part.symbol.id)?.capacity ?? '',
+                );
+                parts.set(item.id, {
+                    voltage: at(netOf(name, '+')) - at(netOf(name, '-')),
+                    current,
+                    ...(holds && current > 1e-6
+                        ? { lasts: holds / current }
+                        : {}),
+                });
 
                 if (current > SHORTED) {
                     troubled(item.id, {
@@ -834,6 +1787,8 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
 
                     if (
                         !where.has(key) ||
+                        // Dead: said by withBroken
+                        brokenOf(part).has(pin.name) ||
                         // Wired to something else, not only to its own
                         // other name (SDA is A4)
                         !reading.nets.some(
@@ -865,7 +1820,15 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                                 answer(`${name}_5V_out`)?.current ?? 0,
                             );
 
-                            if (supply > 0.45) {
+                            if (state.starting && supply > 0.45) {
+                                surges.push({
+                                    item: item.id,
+                                    name,
+                                    tag: 'Resets',
+                                    text: `As ${starts}, for a moment ${name}'s 5V pin is asked for ${supply.toFixed(2)} A: more than the 0.5 A USB gives, so the board may reset each time.`,
+                                    fix: `Power the motors from a battery pack of their own, its − joined to ${name}'s GND.`,
+                                });
+                            } else if (supply > 0.45) {
                                 troubled(item.id, {
                                     level: 'danger',
                                     pin: '5V',
@@ -873,6 +1836,34 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                                 });
                                 warnings.push(
                                     `${name}'s 5V pin is asked for ${supply.toFixed(2)} A: from USB it gives about 0.5 A. Give the motors a battery of their own.`,
+                                );
+                                advise(
+                                    part,
+                                    `Power the motors from a battery pack of their own (4 × AA, 6 V), its − joined to ${name}'s GND, and take them off the 5V pin.`,
+                                );
+                            }
+                        }
+
+                        // Its 3.3 V comes from a small regulator of its own
+                        if (pin.name === '3V3') {
+                            const supply = Math.abs(
+                                answer(`${name}_3V3_out`)?.current ?? 0,
+                            );
+
+                            if (supply > 0.05) {
+                                const danger = supply > 0.15;
+
+                                troubled(item.id, {
+                                    level: danger ? 'danger' : 'caution',
+                                    pin: '3V3',
+                                    tag: `${Math.round(supply * 1000)} mA${danger ? '!' : ''}`,
+                                });
+                                warnings.push(
+                                    `${name}'s 3V3 pin is asked for ${Math.round(supply * 1000)} mA: it gives about 50 mA${danger ? ', and its regulator overheats past 150 mA' : ''}.`,
+                                );
+                                advise(
+                                    part,
+                                    `Take what needs more from the 5V pin, or a 3.3 V regulator of its own.`,
                                 );
                             }
                         }
@@ -887,7 +1878,67 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         current,
                     });
 
+                    // An input with only a button on it: while the button is
+                    // up nothing holds it, and it reads whatever it picks up.
+                    // A pin nothing has set yet is one, as on a board just
+                    // switched on
+                    if (driven === null) {
+                        const sims = new Set(
+                            netOf(name, pin.name).pins.map(
+                                (each) =>
+                                    reading.parts.find(
+                                        (row) => row.name === each.part,
+                                    )?.symbol.sim,
+                            ),
+                        );
+
+                        if (
+                            (sims.has('button') || sims.has('switch')) &&
+                            !sims.has('resistor') &&
+                            !sims.has('pot')
+                        ) {
+                            troubled(item.id, {
+                                level: 'caution',
+                                pin: pin.name,
+                                tag: 'Floating',
+                            });
+                            warnings.push(
+                                `${name} pin ${pin.name} floats while the button is up: nothing holds it high or low, so it reads at random.`,
+                            );
+                            advise(
+                                part,
+                                `In the sketch, pinMode(${pin.name.replace(/^D/, '')}, INPUT_PULLUP), with the button's other side to GND: it reads LOW when pressed. Or put a 10 kΩ resistor from pin ${pin.name} to GND.`,
+                            );
+                        }
+                    }
+
+                    // An input read as HIGH from 3 V and LOW below 1.5 V: in
+                    // between, it may read either. Only a digital pin: one of
+                    // the A pins may be read by analogRead, any volts at all
+                    const level = at(netOf(name, pin.name));
+
+                    if (
+                        (driven === null || driven === 'pullup') &&
+                        /^D\d+$/.test(pin.name) &&
+                        level > 1.5 &&
+                        level < 3
+                    ) {
+                        troubled(item.id, {
+                            level: 'caution',
+                            pin: pin.name,
+                            tag: written(level, 'V'),
+                        });
+                        warnings.push(
+                            `${name} pin ${pin.name} is at ${written(level, 'V')}: an input reads HIGH from 3 V and LOW below 1.5 V, and in between may read either.`,
+                        );
+                        advise(
+                            part,
+                            `Move it clear of the middle: change the resistors that set it (a divider's lower one smaller for LOW, larger for HIGH), or read it with analogRead on an A pin and compare it in the sketch.`,
+                        );
+                    }
+
                     if (current > PIN_MOST) {
+                        breaks.push({ item: item.id, name, what: pin.name });
                         troubled(item.id, {
                             level: 'danger',
                             pin: pin.name,
@@ -896,6 +1947,7 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         warnings.push(
                             `${name} pin ${pin.name} is asked for ${Math.round(current * 1000)} mA: a pin gives 20 mA safely and 40 mA at the most, and would be damaged. It can't give it: its voltage falls away and the board keeps resetting, so what it drives won't run. Drive this through a transistor.`,
                         );
+                        pinAdvice(part, pin.name, current);
                     } else if (current > PIN_SAFE) {
                         troubled(item.id, {
                             level: 'caution',
@@ -905,7 +1957,35 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                         warnings.push(
                             `${name} pin ${pin.name} gives ${Math.round(current * 1000)} mA, more than the 20 mA a pin should give for long.`,
                         );
+                        pinAdvice(part, pin.name, current);
                     }
+                }
+
+                // All its pins together: the chip passes 200 mA at the most
+                // through its supply pins, whatever each pin gives
+                // -- when more than one pin gives it: one alone is said above
+                const giving = arduinoPins.filter(
+                    (each) => each.part === name && each.current > 0.001,
+                );
+                const together = giving.reduce(
+                    (all, each) => all + each.current,
+                    0,
+                );
+
+                if (giving.length > 1 && together > 0.1) {
+                    const danger = together > 0.2;
+
+                    troubled(item.id, {
+                        level: danger ? 'danger' : 'caution',
+                        tag: `${Math.round(together * 1000)} mA in all${danger ? '!' : ''}`,
+                    });
+                    warnings.push(
+                        `${name}'s pins give ${Math.round(together * 1000)} mA together: the chip passes 200 mA at the most in all${danger ? ', and would be damaged' : ', and runs warm past 100 mA'}, however little each pin gives.`,
+                    );
+                    advise(
+                        part,
+                        `Drive the heaviest through transistors from their own supply, or give the LEDs bigger resistors: 5 mA is bright enough for a light that only says something is on.`,
+                    );
                 }
 
                 break;
@@ -916,6 +1996,167 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
                     current: got?.current ?? 0,
                 });
         }
+    }
+
+    // Each part held to what its record says it is rated for: the amps through
+    // it, the watts it turns to heat, the volts across it, read from the
+    // pieces it was worked out as (its name, or its name and a piece's).
+    // Well past its rating (a tenth: ratings are round numbers) it is a
+    // caution; past the most it survives (its peaks), a danger. An LED past its peak and a shorted battery have
+    // their own words above
+    for (const part of reading.parts) {
+        const record = recordOf(part.symbol.id);
+        // As rated, or as its value says it is: "220 1W"
+        const limits = limitsFor(part.symbol.id, part.value);
+        // A resistor burns at about four times what it is rated for
+        const watts = amountOf(limits?.power);
+        const peaks =
+            part.symbol.sim === 'resistor' && watts
+                ? { ...record?.peaks, power: `${watts * 4}W` }
+                : record?.peaks;
+
+        // A bulb is held to its volts above, by its value
+        if ((!limits && !peaks) || !whole(part) || part.symbol.sim === 'lamp') {
+            continue;
+        }
+
+        const pieces = [...result.parts]
+            .filter(
+                ([key]) => key === part.name || key.startsWith(`${part.name}_`),
+            )
+            .map(([, got]) => got);
+        const measured = {
+            current: Math.max(0, ...pieces.map((got) => Math.abs(got.current))),
+            power: pieces.reduce((all, got) => all + Math.abs(got.power), 0),
+            voltage: Math.max(0, ...pieces.map((got) => Math.abs(got.voltage))),
+        };
+        const battery = part.symbol.sim === 'battery';
+        const over = (limits: Limits | undefined, room: number) =>
+            (['current', 'power', 'voltage'] as const).find((what) => {
+                const most = amountOf(limits?.[what]);
+
+                return most !== null && measured[what] > most * room;
+            });
+        const peak = over(peaks, 1.001);
+        const what = peak ?? over(limits, 1.1);
+
+        // Starting: only what is past the most it survives, for a moment
+        if (state.starting) {
+            if (peak && !['motor', 'battery'].includes(part.symbol.sim ?? '')) {
+                const unit = { current: 'A', power: 'W', voltage: 'V' }[peak];
+                const is = written(measured[peak], unit);
+
+                surges.push({
+                    item: part.item.id,
+                    name: part.name,
+                    tag: `${is} at start`,
+                    text: `As ${starts}, for a moment ${part.name} ${peak === 'current' ? 'carries' : peak === 'power' ? 'turns to heat' : 'has across it'} ${is}: more than the ${written(amountOf(peaks?.[peak]) ?? 0, unit)} it is made to survive. ${surging}`,
+                    ...(part.symbol.id === 'bb_npn'
+                        ? {
+                              fix: `Use a TIP120 (5 A) in its place, minding its legs: base, collector, emitter from the left.`,
+                          }
+                        : {}),
+                });
+            }
+
+            continue;
+        }
+
+        if (
+            !what ||
+            (part.symbol.sim === 'led' && measured.current > ledMost()) ||
+            (battery && measured.current > SHORTED)
+        ) {
+            continue;
+        }
+
+        // Past what it survives, it breaks: these, of the parts rated so
+        if (
+            peak &&
+            ['resistor', 'diode', 'npn'].includes(part.symbol.sim ?? '')
+        ) {
+            breaks.push({ item: part.item.id, name: part.name, what: 'part' });
+        }
+
+        const unit = { current: 'A', power: 'W', voltage: 'V' }[what];
+        const is = written(measured[what], unit);
+        const most = (peak ? peaks : limits)?.[what] ?? '';
+        const rated = written(amountOf(most) ?? 0, unit);
+
+        troubled(part.item.id, {
+            level: peak ? 'danger' : 'caution',
+            tag: `${is}!`,
+        });
+        const advice = () => {
+            if (what === 'power' && part.symbol.sim === 'resistor') {
+                const watts = WATTS.find(
+                    ([each]) => each >= measured.power * 1.5,
+                );
+                const value = part.value.replace(/\s*\d+(\/\d+)?\s*m?W\b/i, '');
+
+                // Not when a fix before this changes it already: the LED's
+                // bigger resistor runs cool
+                if (watts && !changed(part)) {
+                    advise(
+                        part,
+                        `Use a ${watts[1].replace('W', ' W')} resistor of the same value in its place: it turns ${is} to heat and stays cool.`,
+                        changing(
+                            part,
+                            `Make ${part.name} a ${watts[1].replace('W', ' W')} one`,
+                            withValue(part.item, `${value} ${watts[1]}`),
+                        ),
+                    );
+                }
+            } else if (what === 'current' && battery) {
+                const better = batteriesBy(part.symbol.id).find(
+                    (each) =>
+                        each.amps >= measured.current * 1.1 &&
+                        each.volts >= (amountOf(part.value) ?? 0) * 0.99,
+                );
+
+                if (better) {
+                    advise(
+                        part,
+                        `Use a ${better.type} in its place: it gives up to ${written(better.amps, 'A')}.`,
+                        changing(
+                            part,
+                            `Make ${part.name} a ${better.type}`,
+                            asOther(part.item, better.id),
+                        ),
+                    );
+                }
+            } else if (what === 'current' && part.symbol.sim === 'led') {
+                ledAdvice(part, measured.current);
+            } else if (what === 'current' && part.symbol.id === 'bb_npn') {
+                advise(
+                    part,
+                    `Use a TIP120 (5 A) in its place, minding its legs: base, collector, emitter from the left.`,
+                );
+            } else if (
+                what === 'current' &&
+                ['button', 'switch'].includes(part.symbol.sim ?? '')
+            ) {
+                advise(
+                    part,
+                    `Let ${part.name} switch a transistor, and the transistor switch what draws the current.`,
+                );
+            } else if (what === 'voltage') {
+                advise(
+                    part,
+                    `Give ${part.name} at most ${rated}: a battery of fewer volts, or its own supply.`,
+                );
+            }
+        };
+        warnings.push(
+            what === 'power'
+                ? `${part.name} turns ${is} to heat: more than the ${rated} it is ${peak ? 'made to survive' : 'rated for'}, so it runs hot${peak ? ' and burns' : ''}. A part rated for more, or less current through it, keeps it cool.`
+                : what === 'voltage'
+                  ? `${part.name} has ${is} across it: more than the ${rated} it is ${peak ? 'made to survive' : 'rated for'}.`
+                  : battery
+                    ? `${part.name} is asked for ${is}: more than the ${rated} it is ${peak ? 'made to give at all' : 'rated to give steadily'}. Its voltage sags and it runs flat soon.`
+                    : `${part.name} carries ${is}: more than the ${rated} it is ${peak ? 'made to survive' : 'rated for'}.`,
+        );
+        advice();
     }
 
     // A part with one leg joined and another joined to nothing: on a
@@ -967,11 +2208,148 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
         }
     }
 
+    // ---- what is wired so it can't work as meant ----
+    const placed = (row: Row, pin: string) => where.has(`${row.name}.${pin}`);
+    // Stood in holes, no wire to it: where it stands is what joins it
+    const unwired = (row: Row) =>
+        !items.some(
+            (item) =>
+                item.from?.item === row.item.id ||
+                item.to?.item === row.item.id,
+        );
+
+    for (const row of reading.parts) {
+        const sim = row.symbol.sim ?? '';
+        const pins = row.symbol.pins.map((pin) => pin.name);
+
+        // A part the netlist found shorted, no wire to either leg: the strip
+        // it stands in joins them, and turned it stands across two
+        const shorted = `${row.name} is shorted: both its pins are on one net.`;
+
+        if (pins.length === 2 && warnings.includes(shorted) && unwired(row)) {
+            fixes.push({
+                item: row.item.id,
+                name: row.name,
+                problem: shorted,
+                fix: `Its legs are both in one strip. Turn ${row.name} a quarter round about its first leg, so its legs sit in two columns.`,
+                change:
+                    changing(
+                        row,
+                        `Turn ${row.name} a quarter round`,
+                        quarterTurned(row.item),
+                    ) ?? undefined,
+            });
+        }
+
+        // A push button whose two sides share a strip: always pressed
+        if (
+            sim === 'button' &&
+            unwired(row) &&
+            placed(row, '1') &&
+            placed(row, '2') &&
+            netOf(row.name, '1') === netOf(row.name, '2')
+        ) {
+            troubled(row.item.id, { level: 'caution', tag: 'Always on' });
+            warnings.push(
+                `${row.name} is always on: its two sides are in one strip, so pressing it changes nothing. Its legs that are joined inside go on one side of the trench, the others on the other.`,
+            );
+            advise(
+                row,
+                `Turn ${row.name} a quarter round, so it sits across the trench.`,
+                changing(
+                    row,
+                    `Turn ${row.name} a quarter round`,
+                    quarterTurned(row.item),
+                ),
+            );
+        }
+
+        // A motor switched by a transistor with no diode across it: its coil
+        // kicks back when switched off, through the transistor
+        if (sim === 'motor') {
+            const ends = [netOf(row.name, '1'), netOf(row.name, '2')];
+            const switched = reading.parts.some(
+                (each) =>
+                    each.symbol.sim === 'npn' &&
+                    ends.includes(netOf(each.name, 'c')),
+            );
+            const guarded = reading.parts.some(
+                (each) =>
+                    each.symbol.sim === 'diode' &&
+                    ends.includes(netOf(each.name, 'a')) &&
+                    ends.includes(netOf(each.name, 'k')),
+            );
+
+            if (switched && !guarded) {
+                troubled(row.item.id, { level: 'caution', tag: 'No diode' });
+                warnings.push(
+                    `${row.name} has no diode across it: when the transistor switches it off, its coil kicks back a spike of volts that can kill the transistor.`,
+                );
+                advise(
+                    row,
+                    `Put a 1N4001 diode across ${row.name}: its stripe to the + side, its other leg to the side the transistor switches.`,
+                );
+            }
+        }
+
+        // Too few volts to run on: a servo on 3 V
+        const needs = amountOf(recordOf(row.symbol.id)?.needs?.voltage);
+
+        if (needs !== null) {
+            const given = Math.max(
+                0,
+                ...[...result.parts]
+                    .filter(
+                        ([key]) =>
+                            key === row.name || key.startsWith(`${row.name}_`),
+                    )
+                    .map(([, got]) => Math.abs(got.voltage)),
+            );
+
+            if (given > 0.3 && given < needs * 0.95) {
+                troubled(row.item.id, {
+                    level: 'caution',
+                    tag: `${written(given, 'V')}`,
+                });
+                warnings.push(
+                    `${row.name} gets only ${written(given, 'V')}: it needs at least ${written(needs, 'V')} to run.`,
+                );
+                const battery = reading.parts.find(
+                    (each) => each.symbol.sim === 'battery',
+                );
+                const more = battery
+                    ? batteriesBy(battery.symbol.id).find(
+                          (each) => each.volts >= needs * 1.05,
+                      )
+                    : undefined;
+
+                if (battery && more) {
+                    advise(
+                        row,
+                        `Make ${battery.name} a ${more.type}: ${written(more.volts, 'V')} runs ${row.name}.`,
+                        changing(
+                            battery,
+                            `Make ${battery.name} a ${more.type}`,
+                            asOther(battery.item, more.id),
+                        ),
+                    );
+                } else {
+                    advise(
+                        row,
+                        `Give ${row.name} a supply of at least ${written(needs, 'V')}.`,
+                    );
+                }
+            }
+        }
+    }
+
     // A battery with something wired to it and nothing flowing: the loop
     // from its + round to its − isn't closed. Not where something is meant
     // to stop it -- a button let go, a transistor off, an Uno's pin
     const switched = reading.parts.some((row) =>
-        ['button', 'npn', 'arduino'].includes(row.symbol.sim ?? ''),
+        ['button', 'npn', 'arduino', 'capacitor'].includes(
+            row.symbol.sim ?? '',
+        ),
     );
 
     for (const row of switched ? [] : reading.parts) {
@@ -981,6 +2359,44 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
             !alone(row.name, '+') &&
             !warnings.some((text) => text.includes('is joined to nothing'))
         ) {
+            // An LED that needs as many volts as the battery gives -- a blue one
+            // on a 3 V coin cell -- lets nothing through: the loop is whole
+            const battery = amountOf(row.value) ?? Infinity;
+            const starved = reading.parts.find(
+                (each) =>
+                    each.symbol.sim === 'led' &&
+                    (amountOf(variantOf('bb_led', each.value)?.drop) ?? 0) >=
+                        battery - 0.05,
+            );
+
+            if (starved) {
+                troubled(row.item.id, {
+                    level: 'caution',
+                    tag: 'Too few volts',
+                });
+                warnings.push(
+                    `Nothing flows from ${row.name}: its ${row.value} is no more than ${starved.name}, a ${starved.value} LED, takes (about ${variantOf('bb_led', starved.value)?.drop?.replace('V', ' V')}) before it lets any through. Give it a battery of more volts.`,
+                );
+                const drop =
+                    amountOf(variantOf('bb_led', starved.value)?.drop) ?? 3;
+                const more = batteriesBy(row.symbol.id).find(
+                    (each) => each.volts >= drop + 1.2,
+                );
+
+                if (more) {
+                    advise(
+                        row,
+                        `Use a ${more.type} in its place: ${written(more.volts, 'V')} lights ${starved.name}, with its resistor.`,
+                        changing(
+                            row,
+                            `Make ${row.name} a ${more.type}`,
+                            asOther(row.item, more.id),
+                        ),
+                    );
+                }
+                continue;
+            }
+
             troubled(row.item.id, { level: 'caution', tag: 'Nothing flows' });
             warnings.push(
                 `Nothing flows from ${row.name}: the loop from its + round to its − isn't closed. Follow it round, part to part -- a leg one row off breaks it.`,
@@ -988,5 +2404,15 @@ const benchOnce = (items: Item[], state: BenchState): Bench => {
         }
     }
 
-    return { ok: true, parts, pins: arduinoPins, volts, warnings };
+    return {
+        ok: true,
+        parts,
+        pins: arduinoPins,
+        volts,
+        warnings,
+        fixes,
+        ...(state.step ? { charges, settling } : {}),
+        ...(surges.length ? { surges } : {}),
+        ...(breaks.length && !state.starting ? { breaks } : {}),
+    };
 };

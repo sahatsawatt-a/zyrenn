@@ -1,0 +1,18 @@
+{
+    "id": "system:header_6",
+    "option": "6 pins: a module's row of connections, as a USB-to-serial adapter's.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm (0.1 inch)"
+        },
+        {
+            "label": "Current",
+            "value": "3 A per pin"
+        },
+        {
+            "label": "Voltage",
+            "value": "250 V"
+        }
+    ]
+}

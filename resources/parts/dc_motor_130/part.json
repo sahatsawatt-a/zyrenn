@@ -1,0 +1,6 @@
+{
+    "id": "system:dc_motor_130",
+    "schematic": "motor",
+    "use": "A small motor for toy cars, fans and little robots: runs on 3–6 V, faster with more, and turns the other way when its wires are swapped. Too hungry for a pin: drive it through a transistor or an L298N.",
+    "ratingsOf": "bb_motor"
+}

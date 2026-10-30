@@ -1,0 +1,4 @@
+// Battery spring
+// The coiled spring an AA cell's − end presses on: one steel wire wound in a cone, four turns narrowing as it rises, on the tab it is fixed to the holder's wall by; standing out of the wall along +z
+tab: box 7, 6, 0.4 round 0.5 color #a1a1aa
+coil: coil 6.5, 2.7, 4 thick 0.5 top 3.9 at 0, 0, 0.35 color #cbd5e1

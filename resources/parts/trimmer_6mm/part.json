@@ -1,0 +1,19 @@
+{
+    "id": "system:trimmer_6mm",
+    "schematic": "potentiometer",
+    "use": "A small adjustable resistor turned with a screwdriver: set once and left, as a PIR sensor's sensitivity and time knobs.",
+    "ratings": [
+        {
+            "label": "Power",
+            "value": "0.1 W"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±20%"
+        },
+        {
+            "label": "Turns",
+            "value": "about 200°, by screwdriver"
+        }
+    ]
+}

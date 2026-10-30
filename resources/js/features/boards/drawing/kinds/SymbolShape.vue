@@ -4,6 +4,7 @@ import { useRafFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import {
     Circle,
+    Ellipse,
     Image as KonvaImage,
     Line,
     Path,
@@ -11,6 +12,7 @@ import {
     Shape,
 } from 'vue-konva';
 import { artImage, artTick } from '@/features/circuits/artImages';
+import { filamentColour } from '@/features/circuits/bulbs';
 import { ledColour } from '@/features/circuits/parts';
 import type { PartReading } from '@/features/circuits/simulate';
 import {
@@ -96,6 +98,121 @@ const LED_CHIP = { x: 36.5, y: 22 };
 const ledGlow = computed(() =>
     symbolOf(props.item.symbol)?.sim === 'led' ? (props.reading?.glow ?? 0) : 0,
 );
+// How bright it looks: an eye sees an LED's light about as the square root
+// of its current, so a tenth of a milliamp is dim and fading is seen
+const ledSeen = computed(() => Math.sqrt(ledGlow.value));
+
+/** A colour \`#rrggbb\` mixed toward another, so far (0 to 1). */
+const mixed = (from: string, to: string, far: number) => {
+    const [a, b] = [from, to].map((hex) =>
+        [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)),
+    );
+
+    return `#${a
+        .map((each, at) =>
+            Math.round(each + (b[at] - each) * far)
+                .toString(16)
+                .padStart(2, '0'),
+        )
+        .join('')}`;
+};
+/** A colour \`#rrggbb\` let through so much (0 to 1). */
+const faint = (hex: string, alpha: number) =>
+    `rgba(${[1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16)).join(',')},${alpha})`;
+
+// A bulb's glass and the coil of its filament as its picture draws them
+// (resources/parts/bb_bulb), on a 60 by 80 box
+const BULB_GLASS = 'M24,41 L24,36.8 A16,16 0 1 1 36,36.8 L36,41 Z';
+const BULB_COIL = [
+    25, 24.5, 26, 22.8, 27, 26, 28, 22.8, 29, 26, 30, 22.8, 31, 26, 32, 22.8,
+    33, 26, 34, 22.8, 35, 24.5,
+];
+const BULB_FILAMENT = { x: 30, y: 24.4 };
+
+// Lit, a bulb's filament is as hot as the volts across it make it -- dull
+// red, orange, then a warm white (bulbs.ts) -- lighting its glass from inside
+// and casting a warm pool round it; an eye sees its light about as the
+// square root of it, a little more over its volts
+const bulbLight = computed(() => {
+    const glow =
+        symbolOf(props.item.symbol)?.sim === 'lamp'
+            ? (props.reading?.glow ?? 0)
+            : 0;
+
+    if (glow <= 0.002) {
+        return null;
+    }
+
+    const heat = glow ** (1 / 3.4);
+    const colour = filamentColour(heat);
+
+    return {
+        seen: Math.min(1.25, Math.sqrt(glow)),
+        colour,
+        white: mixed(colour, '#ffffff', 0.7),
+        // What it casts: a filament's light is warm however hot it runs --
+        // amber from a dull one, a warm yellow from one lit -- and white
+        // would not show on a white bench
+        warm: mixed('#ff9a2e', '#ffd36b', Math.min(1, heat)),
+    };
+});
+
+// Broken on the bench (simulate.ts withBroken): an LED scorched dark from its
+// chip, a bulb's filament snapped, anything else charred where it got
+// hottest, smoke curling off it
+const broken = computed(() => !!props.item.broken?.includes('part'));
+const scorched = computed(
+    () =>
+        broken.value &&
+        !['led', 'lamp'].includes(symbolOf(props.item.symbol)?.sim ?? ''),
+);
+
+// The moment it goes: a flash, bright and gone in half a second
+const flash = ref(0);
+const flashing = useRafFn(
+    ({ delta }) => {
+        flash.value = Math.max(0, flash.value - delta / 500);
+
+        if (!flash.value) {
+            flashing.pause();
+        }
+    },
+    { immediate: false },
+);
+watch(broken, (now, was) => {
+    if (now && !was) {
+        flash.value = 1;
+        flashing.resume();
+    }
+});
+
+// Lit, an LED is its colour through and through: washed to white at its
+// chip, brightest again under the top of its dome where the lens gathers the
+// light, and casting a pool of its colour on the board round it
+const ledLight = computed(() => {
+    if (ledGlow.value <= 0.01) {
+        return null;
+    }
+
+    const body = ledColour(wordsOf(props.item).value);
+    // A white LED's light is white: its body's near-white would barely
+    // wash out the board round it
+    const pale =
+        [1, 3, 5].reduce(
+            (all, at) => all + parseInt(body.slice(at, at + 2), 16),
+            0,
+        ) >
+        3 * 225;
+    const colour = pale ? '#ffffff' : body;
+
+    return {
+        seen: ledSeen.value,
+        colour,
+        white: mixed(colour, '#ffffff', 0.9),
+        pale: mixed(colour, '#ffffff', 0.55),
+        deep: mixed(colour, '#000000', 0.12),
+    };
+});
 
 // A part drawn as it looks: its picture, made from its value
 const art = computed(() => {
@@ -205,6 +322,63 @@ const drawWords =
             fill: 'rgba(0,0,0,0)',
         }"
     />
+    <!-- A lit LED's light on the board round it, under the LED: mounted
+         from the start for that, and shown only while it is lit -->
+    <Circle
+        v-if="symbolOf(item.symbol)?.sim === 'led'"
+        :config="{
+            x: (item.width * 30) / 60,
+            y: (item.height * 22) / 60,
+            radius: item.width * (0.55 + (ledLight?.seen ?? 0) * 1.05),
+            fillRadialGradientStartPoint: { x: 0, y: 0 },
+            fillRadialGradientEndPoint: { x: 0, y: 0 },
+            fillRadialGradientStartRadius: 0,
+            fillRadialGradientEndRadius:
+                item.width * (0.55 + (ledLight?.seen ?? 0) * 1.05),
+            fillRadialGradientColorStops: ledLight
+                ? [
+                      0,
+                      faint(ledLight.colour, 0.55 * ledLight.seen),
+                      0.3,
+                      faint(ledLight.colour, 0.28 * ledLight.seen),
+                      0.65,
+                      faint(ledLight.colour, 0.08 * ledLight.seen),
+                      1,
+                      faint(ledLight.colour, 0),
+                  ]
+                : [0, 'rgba(0,0,0,0)', 1, 'rgba(0,0,0,0)'],
+            visible: !!ledLight,
+            listening: false,
+        }"
+    />
+    <!-- A lit bulb's warm light on the board round it, the same way -->
+    <Circle
+        v-if="symbolOf(item.symbol)?.sim === 'lamp'"
+        :config="{
+            x: (item.width * BULB_FILAMENT.x) / 60,
+            y: (item.height * BULB_FILAMENT.y) / 80,
+            radius: item.width * (0.6 + (bulbLight?.seen ?? 0) * 1.5),
+            fillRadialGradientStartPoint: { x: 0, y: 0 },
+            fillRadialGradientEndPoint: { x: 0, y: 0 },
+            fillRadialGradientStartRadius: 0,
+            fillRadialGradientEndRadius:
+                item.width * (0.6 + (bulbLight?.seen ?? 0) * 1.5),
+            fillRadialGradientColorStops: bulbLight
+                ? [
+                      0,
+                      faint(bulbLight.warm, 0.8 * Math.min(1, bulbLight.seen)),
+                      0.3,
+                      faint(bulbLight.warm, 0.45 * Math.min(1, bulbLight.seen)),
+                      0.65,
+                      faint(bulbLight.warm, 0.14 * Math.min(1, bulbLight.seen)),
+                      1,
+                      faint(bulbLight.warm, 0),
+                  ]
+                : [0, 'rgba(0,0,0,0)', 1, 'rgba(0,0,0,0)'],
+            visible: !!bulbLight,
+            listening: false,
+        }"
+    />
     <!-- Mounted from the start, so what is drawn over it stays over it:
          vue-konva puts a node mounted later on top, and the picture decodes late -->
     <KonvaImage
@@ -228,34 +402,307 @@ const drawWords =
             listening: false,
         }"
     />
-    <!-- An LED, run: its own epoxy lit from the chip -- white-hot there,
-         its colour out to the edge -- and a glow of that colour round its
-         dome and rim, not a disc over the board; brighter the more flows -->
-    <Path
-        v-if="ledGlow > 0.01"
+    <!-- An LED, run: its epoxy lit through from the chip -- white there, its
+         colour out to the rim -- glowing out round its dome; the top of the
+         dome brighter, where the lens gathers the light; and the chip itself
+         a white-hot point. Brighter the more flows -->
+    <template v-if="ledLight">
+        <Path
+            :config="{
+                data: LED_EPOXY,
+                scaleX: item.width / 60,
+                scaleY: item.height / 60,
+                fillRadialGradientStartPoint: LED_CHIP,
+                fillRadialGradientEndPoint: { x: 30, y: 20 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: 30,
+                fillRadialGradientColorStops: [
+                    0,
+                    ledLight.white,
+                    0.1 + ledLight.seen * 0.12,
+                    ledLight.pale,
+                    0.45 + ledLight.seen * 0.2,
+                    ledLight.colour,
+                    1,
+                    ledLight.deep,
+                ],
+                opacity: 0.3 + ledLight.seen * 0.65,
+                shadowColor: ledLight.colour,
+                shadowBlur: (item.width / 60) * (6 + ledLight.seen * 26),
+                shadowOpacity: 0.4 + ledLight.seen * 0.6,
+                listening: false,
+            }"
+        />
+        <Ellipse
+            :config="{
+                x: (item.width * 30) / 60,
+                y: (item.height * 11) / 60,
+                radiusX: (item.width * 11) / 60,
+                radiusY: (item.height * 7) / 60,
+                fillRadialGradientStartPoint: { x: 0, y: 0 },
+                fillRadialGradientEndPoint: { x: 0, y: 0 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: (item.width * 11) / 60,
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(255,255,255,0.9)',
+                    1,
+                    'rgba(255,255,255,0)',
+                ],
+                opacity: ledLight.seen * 0.7,
+                listening: false,
+            }"
+        />
+        <Circle
+            :config="{
+                x: (item.width * LED_CHIP.x) / 60,
+                y: (item.height * LED_CHIP.y) / 60,
+                radius: (item.width * (3 + ledLight.seen * 5)) / 60,
+                fillRadialGradientStartPoint: { x: 0, y: 0 },
+                fillRadialGradientEndPoint: { x: 0, y: 0 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius:
+                    (item.width * (3 + ledLight.seen * 5)) / 60,
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(255,255,255,1)',
+                    0.25,
+                    faint(ledLight.white, 0.9),
+                    0.6,
+                    faint(ledLight.pale, 0.45),
+                    1,
+                    faint(ledLight.colour, 0),
+                ],
+                opacity: 0.35 + ledLight.seen * 0.65,
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- A bulb, run: its glass lit from the filament, the filament the colour
+         of how hot it runs, and a bright core round it -->
+    <template v-if="bulbLight && !broken">
+        <Path
+            :config="{
+                data: BULB_GLASS,
+                scaleX: item.width / 60,
+                scaleY: item.height / 80,
+                fillRadialGradientStartPoint: BULB_FILAMENT,
+                fillRadialGradientEndPoint: BULB_FILAMENT,
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: 18,
+                fillRadialGradientColorStops: [
+                    0,
+                    bulbLight.white,
+                    0.35,
+                    faint(bulbLight.warm, 0.9),
+                    1,
+                    faint(bulbLight.warm, 0.45),
+                ],
+                opacity: 0.25 + Math.min(1, bulbLight.seen) * 0.75,
+                shadowColor: bulbLight.warm,
+                shadowBlur: (item.width / 60) * (8 + bulbLight.seen * 30),
+                shadowOpacity: Math.min(1, 0.3 + bulbLight.seen * 0.7),
+                listening: false,
+            }"
+        />
+        <Line
+            :config="{
+                points: BULB_COIL,
+                scaleX: item.width / 60,
+                scaleY: item.height / 80,
+                stroke:
+                    bulbLight.seen > 0.5 ? bulbLight.white : bulbLight.colour,
+                strokeWidth: 1.2,
+                lineJoin: 'round',
+                shadowColor: bulbLight.colour,
+                shadowBlur: 3 + bulbLight.seen * 8,
+                shadowOpacity: 1,
+                listening: false,
+            }"
+        />
+        <Circle
+            :config="{
+                x: (item.width * BULB_FILAMENT.x) / 60,
+                y: (item.height * BULB_FILAMENT.y) / 80,
+                radius: (item.width * (3 + bulbLight.seen * 8)) / 60,
+                fillRadialGradientStartPoint: { x: 0, y: 0 },
+                fillRadialGradientEndPoint: { x: 0, y: 0 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius:
+                    (item.width * (3 + bulbLight.seen * 8)) / 60,
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(255,255,255,1)',
+                    0.3,
+                    faint(bulbLight.white, 0.85),
+                    1,
+                    faint(bulbLight.colour, 0),
+                ],
+                opacity: Math.min(1, bulbLight.seen) * 0.9,
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- A bulb blown: its glass greyed inside where the filament boiled
+         off, the filament snapped, one end hanging -->
+    <template v-if="broken && symbolOf(item.symbol)?.sim === 'lamp'">
+        <Rect
+            :config="{
+                x: (item.width * 24.4) / 60,
+                y: (item.height * 21.6) / 80,
+                width: (item.width * 11.2) / 60,
+                height: (item.height * 5.2) / 80,
+                fill: '#eef3f6',
+                listening: false,
+            }"
+        />
+        <Path
+            :config="{
+                data: BULB_GLASS,
+                scaleX: item.width / 60,
+                scaleY: item.height / 80,
+                fillRadialGradientStartPoint: { x: 30, y: 18 },
+                fillRadialGradientEndPoint: { x: 30, y: 18 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: 18,
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(60,60,66,0.7)',
+                    0.55,
+                    'rgba(85,85,92,0.5)',
+                    1,
+                    'rgba(120,120,128,0.2)',
+                ],
+                listening: false,
+            }"
+        />
+        <Line
+            :config="{
+                points: [25, 24.5, 26, 22.8, 27, 26, 28, 22.8, 28.6, 24.6],
+                scaleX: item.width / 60,
+                scaleY: item.height / 80,
+                stroke: '#27272a',
+                strokeWidth: 0.9,
+                lineJoin: 'round',
+                listening: false,
+            }"
+        />
+        <Line
+            :config="{
+                points: [
+                    31, 29.5, 31.6, 26.5, 32, 22.8, 33, 26, 34, 22.8, 35, 24.5,
+                ],
+                scaleX: item.width / 60,
+                scaleY: item.height / 80,
+                stroke: '#27272a',
+                strokeWidth: 0.9,
+                lineJoin: 'round',
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- An LED burnt out: dark from its chip, the epoxy browned, a crack
+         through the chip -->
+    <template v-if="broken && symbolOf(item.symbol)?.sim === 'led'">
+        <Path
+            :config="{
+                data: LED_EPOXY,
+                scaleX: item.width / 60,
+                scaleY: item.height / 60,
+                fillRadialGradientStartPoint: LED_CHIP,
+                fillRadialGradientEndPoint: LED_CHIP,
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: 30,
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(12,8,6,0.95)',
+                    0.18,
+                    'rgba(40,22,12,0.75)',
+                    0.55,
+                    'rgba(70,40,20,0.35)',
+                    1,
+                    'rgba(70,40,20,0.15)',
+                ],
+                listening: false,
+            }"
+        />
+        <Line
+            :config="{
+                points: [33, 17, 36.5, 22, 34, 26, 38, 31],
+                scaleX: item.width / 60,
+                scaleY: item.height / 60,
+                stroke: 'rgba(0,0,0,0.85)',
+                strokeWidth: 1,
+                lineJoin: 'round',
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- Anything else broken: charred where it got hottest, smoke curling up
+         off it -->
+    <template v-if="scorched">
+        <Ellipse
+            :config="{
+                x: item.width / 2,
+                y: item.height / 2,
+                radiusX: item.width * 0.34,
+                radiusY: item.height * 0.3,
+                fillRadialGradientStartPoint: { x: 0, y: 0 },
+                fillRadialGradientEndPoint: { x: 0, y: 0 },
+                fillRadialGradientStartRadius: 0,
+                fillRadialGradientEndRadius: Math.max(
+                    item.width * 0.34,
+                    item.height * 0.3,
+                ),
+                fillRadialGradientColorStops: [
+                    0,
+                    'rgba(20,12,8,0.9)',
+                    0.45,
+                    'rgba(60,35,18,0.6)',
+                    1,
+                    'rgba(80,50,25,0)',
+                ],
+                listening: false,
+            }"
+        />
+        <Path
+            v-for="(wisp, at) in [-0.12, 0.08]"
+            :key="at"
+            :config="{
+                x: item.width * (0.5 + wisp),
+                y: item.height * 0.4,
+                data: 'M0,0 C-6,-8 6,-14 0,-22 C-6,-30 5,-36 1,-44',
+                scaleX: Math.max(0.6, item.width / 80),
+                scaleY: Math.max(0.6, item.width / 80),
+                stroke: 'rgba(100,100,100,0.45)',
+                strokeWidth: 3,
+                lineCap: 'round',
+                shadowColor: '#6b7280',
+                shadowBlur: 6,
+                listening: false,
+            }"
+        />
+    </template>
+    <!-- The moment it broke -->
+    <Circle
+        v-if="flash > 0"
         :config="{
-            data: LED_EPOXY,
-            scaleX: item.width / 60,
-            scaleY: item.height / 60,
-            fillRadialGradientStartPoint: LED_CHIP,
-            fillRadialGradientEndPoint: LED_CHIP,
+            x: item.width / 2,
+            y: item.height * 0.4,
+            radius: item.width * (0.3 + (1 - flash) * 0.9),
+            fillRadialGradientStartPoint: { x: 0, y: 0 },
+            fillRadialGradientEndPoint: { x: 0, y: 0 },
             fillRadialGradientStartRadius: 0,
-            fillRadialGradientEndRadius: 30,
+            fillRadialGradientEndRadius: item.width * (0.3 + (1 - flash) * 0.9),
             fillRadialGradientColorStops: [
                 0,
-                '#ffffff',
-                0.05 + ledGlow * 0.15,
-                '#ffffff',
-                0.3 + ledGlow * 0.3,
-                ledColour(wordsOf(item).value),
+                'rgba(255,255,255,1)',
+                0.3,
+                'rgba(255,220,120,0.9)',
                 1,
-                ledColour(wordsOf(item).value),
+                'rgba(255,140,40,0)',
             ],
-            // Still clear enough to see the frame inside it
-            opacity: 0.5 + ledGlow * 0.35,
-            shadowColor: ledColour(wordsOf(item).value),
-            shadowBlur: 6 + ledGlow * 26,
-            shadowOpacity: 1,
+            opacity: flash,
             listening: false,
         }"
     />
@@ -362,6 +809,25 @@ const drawWords =
             stroke: selected ? SELECTED : shown(item.stroke),
             // As heavy as a wire, at any zoom: the line is drawn in board
             // units, made up for whatever the part is scaled by
+            strokeWidth: 2 / symbolScale(item),
+            lineCap: 'round',
+            lineJoin: 'round',
+            listening: false,
+        }"
+    />
+    <!-- Its letters, turned back against the part's turn: always upright -->
+    <Path
+        v-if="symbolOf(item.symbol)?.mark"
+        :config="{
+            data: symbolOf(item.symbol)!.mark,
+            x: item.width / 2,
+            y: item.height / 2,
+            offsetX: symbolOf(item.symbol)!.width / 2,
+            offsetY: symbolOf(item.symbol)!.height / 2,
+            rotation: -item.rotation,
+            scaleX: item.width / symbolOf(item.symbol)!.width,
+            scaleY: item.height / symbolOf(item.symbol)!.height,
+            stroke: selected ? SELECTED : shown(item.stroke),
             strokeWidth: 2 / symbolScale(item),
             lineCap: 'round',
             lineJoin: 'round',

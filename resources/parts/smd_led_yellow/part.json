@@ -1,0 +1,19 @@
+{
+    "id": "system:smd_led_yellow",
+    "schematic": "led",
+    "option": "0805 yellow: the Uno's L (pin 13), TX and RX lights, blinking as data goes by. Lights from about 2 V.",
+    "ratings": [
+        {
+            "label": "Forward voltage",
+            "value": "about 2 V"
+        },
+        {
+            "label": "Current",
+            "value": "20 mA at most"
+        },
+        {
+            "label": "Size",
+            "value": "0805: 2.0 × 1.25 mm"
+        }
+    ]
+}

@@ -1,0 +1,281 @@
+{
+    "id": "bb_uno",
+    "order": 3,
+    "label": "Arduino Uno",
+    "hint": "Arduino Uno",
+    "use": "The Arduino Uno on the breadboard: runs your sketch, reads inputs and drives outputs on its pins. Its 5 V and GND pins power small parts.",
+    "schematic": "arduino_uno",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ATmega328P, 16 MHz, 32 KB flash, 2 KB RAM"
+        },
+        {
+            "label": "Logic",
+            "value": "5 V"
+        },
+        {
+            "label": "Supply",
+            "value": "7 to 12 V at the jack or VIN (6 to 20 V at most), or 5 V by USB"
+        },
+        {
+            "label": "Pin current",
+            "value": "20 mA each, 40 mA at most"
+        },
+        {
+            "label": "All pins together",
+            "value": "200 mA at most"
+        },
+        {
+            "label": "3.3 V pin",
+            "value": "50 mA at most"
+        },
+        {
+            "label": "Pins",
+            "value": "14 digital (6 with PWM), 6 analog in (10-bit)"
+        }
+    ],
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["arduino uno", "uno board"],
+    "module": true,
+    "width": 600,
+    "height": 420,
+    "labels": "none",
+    "pins": [
+        {
+            "name": "D7",
+            "x": 420,
+            "y": 20,
+            "side": "top",
+            "aliases": ["7"]
+        },
+        {
+            "name": "SCL",
+            "x": 208,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "SDA",
+            "x": 228,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "AREF",
+            "x": 248,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "GND3",
+            "x": 268,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "D13",
+            "x": 288,
+            "y": 20,
+            "side": "top",
+            "aliases": ["13"]
+        },
+        {
+            "name": "D12",
+            "x": 308,
+            "y": 20,
+            "side": "top",
+            "aliases": ["12"]
+        },
+        {
+            "name": "D11",
+            "x": 328,
+            "y": 20,
+            "side": "top",
+            "aliases": ["11"]
+        },
+        {
+            "name": "D10",
+            "x": 348,
+            "y": 20,
+            "side": "top",
+            "aliases": ["10"]
+        },
+        {
+            "name": "D9",
+            "x": 368,
+            "y": 20,
+            "side": "top",
+            "aliases": ["9"]
+        },
+        {
+            "name": "D8",
+            "x": 388,
+            "y": 20,
+            "side": "top",
+            "aliases": ["8"]
+        },
+        {
+            "name": "D6",
+            "x": 440,
+            "y": 20,
+            "side": "top",
+            "aliases": ["6"]
+        },
+        {
+            "name": "D5",
+            "x": 460,
+            "y": 20,
+            "side": "top",
+            "aliases": ["5"]
+        },
+        {
+            "name": "D4",
+            "x": 480,
+            "y": 20,
+            "side": "top",
+            "aliases": ["4"]
+        },
+        {
+            "name": "D3",
+            "x": 500,
+            "y": 20,
+            "side": "top",
+            "aliases": ["3"]
+        },
+        {
+            "name": "D2",
+            "x": 520,
+            "y": 20,
+            "side": "top",
+            "aliases": ["2"]
+        },
+        {
+            "name": "D1",
+            "x": 540,
+            "y": 20,
+            "side": "top",
+            "aliases": ["1", "tx"]
+        },
+        {
+            "name": "D0",
+            "x": 560,
+            "y": 20,
+            "side": "top",
+            "aliases": ["0", "rx"]
+        },
+        {
+            "name": "NC",
+            "x": 280,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "IOREF",
+            "x": 300,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "RESET",
+            "x": 320,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "3V3",
+            "x": 340,
+            "y": 400,
+            "side": "bottom",
+            "aliases": ["3.3v"]
+        },
+        {
+            "name": "5V",
+            "x": 360,
+            "y": 400,
+            "side": "bottom",
+            "aliases": ["5v", "vcc"]
+        },
+        {
+            "name": "GND1",
+            "x": 380,
+            "y": 400,
+            "side": "bottom",
+            "aliases": ["gnd"]
+        },
+        {
+            "name": "GND2",
+            "x": 400,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "VIN",
+            "x": 420,
+            "y": 400,
+            "side": "bottom",
+            "aliases": ["vin"]
+        },
+        {
+            "name": "A0",
+            "x": 460,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "A1",
+            "x": 480,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "A2",
+            "x": 500,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "A3",
+            "x": 520,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "A4",
+            "x": 540,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "A5",
+            "x": 560,
+            "y": 400,
+            "side": "bottom",
+            "aliases": []
+        }
+    ],
+    "buses": [
+        ["GND1", "GND2", "GND3"],
+        ["SDA", "A4"],
+        ["SCL", "A5"]
+    ],
+    "sim": "arduino",
+    "tint": "#00878f"
+}

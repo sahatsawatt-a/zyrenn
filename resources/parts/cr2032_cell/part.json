@@ -1,0 +1,23 @@
+{
+    "id": "system:cr2032_cell",
+    "schematic": "battery",
+    "use": "A 3 V lithium coin cell, 20 mm across and 3.2 mm thick -- its code says so: CR (lithium, round), 20 (mm across), 32 (3.2 mm thick). Lasts for years in a clock, a remote or a small sensor that draws little.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 V, 2 V when spent"
+        },
+        {
+            "label": "Size",
+            "value": "CR2032: lithium, 20 mm across, 3.2 mm thick"
+        },
+        {
+            "label": "Capacity",
+            "value": "about 225 mAh"
+        },
+        {
+            "label": "Current",
+            "value": "0.2 mA as meant; 3 mA steady at most, 15 mA in bursts"
+        }
+    ]
+}

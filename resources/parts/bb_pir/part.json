@@ -1,0 +1,70 @@
+{
+    "id": "bb_pir",
+    "order": 16,
+    "label": "PIR motion sensor",
+    "hint": "PIR motion sensor",
+    "use": "Senses a person moving, by their body heat: its OUT pin goes high for a while. Its two knobs set how far it sees and how long it stays on.",
+    "schematic": "pir",
+    "ratings": [
+        {
+            "label": "Supply",
+            "value": "4.5 to 20 V"
+        },
+        {
+            "label": "Current",
+            "value": "about 65 µA"
+        },
+        {
+            "label": "Output",
+            "value": "3.3 V while it sees motion"
+        },
+        {
+            "label": "Range",
+            "value": "up to about 7 m, 110°"
+        },
+        {
+            "label": "Hold",
+            "value": "5 s to 5 min, set by its time knob"
+        }
+    ],
+    "limits": {
+        "voltage": "20V"
+    },
+    "needs": {
+        "voltage": "4.5V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["pir", "motion sensor", "hc-sr501"],
+    "width": 80,
+    "height": 100,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 20,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["5V", "+"]
+        },
+        {
+            "name": "OUT",
+            "x": 40,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["SIG"]
+        },
+        {
+            "name": "GND",
+            "x": 60,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["-"]
+        }
+    ],
+    "sim": "pir",
+    "tint": "#15803d"
+}

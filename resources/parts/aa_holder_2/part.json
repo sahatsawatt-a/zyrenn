@@ -1,0 +1,15 @@
+{
+    "id": "system:aa_holder_2",
+    "use": "Holds AA cells end to end and brings them out on a red (+) and a black (−) wire: power for a project away from USB.",
+    "option": "2 cells, 3 V: LEDs, buzzers and 3 V chips. Too little for a 5 V Arduino.",
+    "ratings": [
+        {
+            "label": "Holds",
+            "value": "2 × AA in series: 3 V"
+        },
+        {
+            "label": "Leads",
+            "value": "red +, black −, stripped and tinned"
+        }
+    ]
+}

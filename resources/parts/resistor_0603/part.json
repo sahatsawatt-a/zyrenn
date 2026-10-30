@@ -1,0 +1,23 @@
+{
+    "id": "system:resistor_0603",
+    "schematic": "resistor",
+    "use": "A tiny resistor for the board's surface: limits current, as for an LED, or holds a pin high or low.",
+    "ratings": [
+        {
+            "label": "Power",
+            "value": "0.1 W"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±1% or ±5%"
+        },
+        {
+            "label": "Voltage",
+            "value": "50 V at most"
+        },
+        {
+            "label": "Size",
+            "value": "0603: 1.6 × 0.8 mm"
+        }
+    ]
+}

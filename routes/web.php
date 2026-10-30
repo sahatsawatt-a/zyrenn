@@ -41,7 +41,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     // How the app is served, for its admins: PHP-FPM's workers, and a slow
     // request seen holding up nothing else
-    Route::get('admin/models', [ModelStoreController::class, 'page'])->name('admin.models.page');
+    // The parts store is the Parts page now, for everyone
+    Route::redirect('admin/models', '/parts')->name('admin.models.page');
     // The system's parts changed by its admins: a design opened in the builder, a drawing saved
     Route::prefix('admin/models')->name('admin.models.')->group(function () {
         Route::post('designs', [ModelStoreController::class, 'edit'])->name('edit');
@@ -82,6 +83,7 @@ require __DIR__.'/features/maps.php';
 require __DIR__.'/features/designs.php';
 require __DIR__.'/features/cad.php';
 require __DIR__.'/features/circuits.php';
+require __DIR__.'/features/parts.php';
 require __DIR__.'/features/chats.php';
 require __DIR__.'/features/knowledge.php';
 require __DIR__.'/features/agents.php';

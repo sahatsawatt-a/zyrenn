@@ -1,0 +1,14 @@
+{
+    "id": "system:soic_16",
+    "use": "A 16-leg chip for the board's surface, as a USB-to-serial chip (CH340) or a shift register.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "BISS0001 on the PIR sensor: reads its sensor and holds its output"
+        },
+        {
+            "label": "Supply",
+            "value": "3 to 5 V"
+        }
+    ]
+}

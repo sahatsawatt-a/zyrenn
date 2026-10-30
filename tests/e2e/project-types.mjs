@@ -89,7 +89,34 @@ const failedDesk = await runBoard(
             .locator('li[data-app]')
             .first()
             .getAttribute('data-app');
-        await inEditor('trips').dragTo(first.locator('li[data-app]').first());
+        // Dragged by its events, not the pointer: the two may be a screen
+        // apart, the list longer than the window
+        await page.evaluate(() => {
+            const editor = document.querySelector(
+                '[data-test="groups-editor"]',
+            );
+            const source = editor.querySelector('li[data-app="trips"]');
+            const target = editor.querySelector(
+                'section[data-group] li[data-app]',
+            );
+            const box = target.getBoundingClientRect();
+            const data = new DataTransfer();
+            const fire = (element, type) =>
+                element.dispatchEvent(
+                    new DragEvent(type, {
+                        bubbles: true,
+                        cancelable: true,
+                        dataTransfer: data,
+                        clientX: box.left + 8,
+                        clientY: box.top + box.height / 2,
+                    }),
+                );
+            fire(source, 'dragstart');
+            fire(target, 'dragenter');
+            fire(target, 'dragover');
+            fire(target, 'drop');
+            fire(source, 'dragend');
+        });
         await soon(
             'an app dragged onto another goes in just before it',
             async () => {
@@ -97,7 +124,10 @@ const failedDesk = await runBoard(
                     .locator('li[data-app]')
                     .evaluateAll((rows) => rows.map((row) => row.dataset.app));
 
-                return apps.indexOf('trips') === apps.indexOf(firstApp) - 1;
+                return (
+                    apps.includes('trips') &&
+                    apps.indexOf('trips') === apps.indexOf(firstApp) - 1
+                );
             },
         );
         await soon(

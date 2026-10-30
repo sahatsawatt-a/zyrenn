@@ -1,0 +1,15 @@
+{
+    "id": "system:msop_8",
+    "schematic": "opamp",
+    "use": "A small 8-leg chip for the board's surface, often an op-amp. The Uno's watches the jack: when it has enough voltage, it turns USB power off so the jack powers the board.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "LMV358 op-amp on the Uno: picks USB or the jack for power"
+        },
+        {
+            "label": "Supply",
+            "value": "2.7 to 5.5 V"
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+{
+    "id": "system:qfn_32",
+    "use": "A flat chip with its pads underneath, no legs out. The Uno's ATmega16U2: it turns USB into the serial line your sketch uploads and prints over.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ATmega16U2: the Uno's USB to serial"
+        },
+        {
+            "label": "Supply",
+            "value": "2.7 to 5.5 V"
+        },
+        {
+            "label": "Clock",
+            "value": "16 MHz"
+        }
+    ]
+}

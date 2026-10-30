@@ -17,6 +17,7 @@ import {
     symbolBox,
     symbolLabels,
     symbolOf,
+    wordsOf,
 } from './symbols';
 
 export type Drawing = { svg: string; width: number; height: number };
@@ -41,6 +42,12 @@ export type DrawingOptions = {
     // is good for. A part's own line is in that colour when it starts "⚠"
     alarm?: string;
     danger?: string;
+    // Each part's body and words covered by a box of nothing, named by the
+    // part ("data-part"), for a click on it to be taken as choosing it
+    pickable?: boolean;
+    // Drawn this many times larger than a board would, its lines and words
+    // with it: what a note shows, to be read at a glance
+    scale?: number;
 };
 
 const escaped = (text: string) =>
@@ -74,6 +81,8 @@ export const drawCircuit = (
         caption = '',
         alarm = '',
         danger = 'var(--destructive, #dc2626)',
+        pickable = false,
+        scale: zoom = 1,
     } = options;
     // Said of a line in the colour of a warning
     const alarmed = ` fill="${escaped(danger)}"`;
@@ -93,6 +102,7 @@ export const drawCircuit = (
     const solids: string[] = [];
     const words: string[] = [];
     const boxes: { x: number; y: number; width: number; height: number }[] = [];
+    const picks: string[] = [];
 
     for (const item of shown) {
         if (isConnector(item)) {
@@ -174,6 +184,12 @@ export const drawCircuit = (
             );
         }
 
+        if (symbol.mark) {
+            shapes.push(
+                `<path d="${symbol.mark}" transform="${place} rotate(${number(-item.rotation)} ${symbol.width / 2} ${symbol.height / 2})"${weight}${stroke(item)}/>`,
+            );
+        }
+
         if (symbol.states) {
             shapes.push(
                 `<path d="${symbol.states[item.on ? 'on' : 'off']}" transform="${place}"${weight}${stroke(item)}/>`,
@@ -189,11 +205,26 @@ export const drawCircuit = (
         boxes.push(symbolBox(item));
 
         const note = notes?.get(item.id);
+        const covered = [symbolBox(item)];
 
         for (const label of symbolLabels(item, note ? [note] : [])) {
             boxes.push(labelBounds(label));
+            covered.push(labelBounds(label));
             (label.note ? worked : words).push(
                 `<text x="${number(label.x)}" y="${number(label.y + BASELINE[label.baseline])}" text-anchor="${ANCHOR[label.align]}"${label.name ? ' font-weight="600"' : ''}${label.note && label.text.startsWith(WARNED) ? alarmed : ''}>${escaped(label.text)}</text>`,
+            );
+        }
+
+        if (pickable && symbol.prefix) {
+            const left = Math.min(...covered.map((box) => box.x)) - 4;
+            const top = Math.min(...covered.map((box) => box.y)) - 4;
+            const right = Math.max(...covered.map((box) => box.x + box.width));
+            const bottom = Math.max(
+                ...covered.map((box) => box.y + box.height),
+            );
+
+            picks.push(
+                `<rect data-part="${escaped(wordsOf(item).name)}" x="${number(left)}" y="${number(top)}" width="${number(right - left + 4)}" height="${number(bottom - top + 4)}" rx="6"/>`,
             );
         }
 
@@ -264,7 +295,7 @@ export const drawCircuit = (
     );
 
     const svg = [
-        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${number(x)} ${number(y)} ${number(width)} ${number(height + footer)}" width="${number(width)}" height="${number(height + footer)}" font-family="Arial, Helvetica, sans-serif" font-size="${LABEL_SIZE}">`,
+        `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${number(x)} ${number(y)} ${number(width)} ${number(height + footer)}" width="${number(width * zoom)}" height="${number((height + footer) * zoom)}" font-family="Arial, Helvetica, sans-serif" font-size="${LABEL_SIZE}">`,
         paper
             ? `<rect x="${number(x)}" y="${number(y)}" width="${number(width)}" height="${number(height + footer)}" fill="${escaped(paper)}"/>`
             : '',
@@ -273,8 +304,11 @@ export const drawCircuit = (
         worked.length
             ? `<g fill="${escaped(accent)}" stroke="none">${worked.join('')}</g>`
             : '',
+        picks.length
+            ? `<g class="circuit-picks" fill="transparent" stroke="none">${picks.join('')}</g>`
+            : '',
         '</svg>',
     ].join('');
 
-    return { svg, width, height: height + footer };
+    return { svg, width: width * zoom, height: (height + footer) * zoom };
 };

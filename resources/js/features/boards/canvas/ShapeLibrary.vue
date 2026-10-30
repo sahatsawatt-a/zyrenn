@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { PARTS, headsFamily } from '@/features/circuits/catalogue';
 import {
     ArrowUpRight,
     ChevronRight,
@@ -183,11 +184,15 @@ const electrical = SYMBOL_GROUPS.map((group): Group => ({
     name: group.name,
     // Parts drawn as they look, for building on a breadboard, fold apart
     fold: group.name === 'Breadboard' ? 'Breadboard' : 'Electrical',
-    entries: group.symbols.map((symbol): Entry => ({
-        tool: `symbol:${symbol.id}`,
-        symbol,
-        label: symbol.label,
-    })),
+    // A family shown once, by its first -- one Battery, its type chosen
+    // once it is placed (PartSettings)
+    entries: group.symbols
+        .filter((symbol) => headsFamily(symbol.id))
+        .map((symbol): Entry => ({
+            tool: `symbol:${symbol.id}`,
+            symbol,
+            label: PARTS[symbol.id]?.family?.name ?? symbol.label,
+        })),
 }));
 
 const groups: Group[] = [

@@ -1,0 +1,13 @@
+// An L298N motor driver board: the chip under its heatsink, screw terminals for the motor and the supply
+// 43 × 43 mm: the heatsink and its fins, the motor terminals on the left, the supply terminal and the input pins along the front, its capacitors, regulator, 5 V jumper and power light -- each of the system's own parts
+pcb: box 43, 43, 1.6 color #b91c1c
+heatsink: box 23, 15, 3 at 4, 8, 1.6 color #111827
+fins: box 1.2, 15, 18 at 4, 8, 4.6 repeat 9 every 2.6 along x color #1f2937
+motor_terminals: component system:screw_terminal_2 at -17.2, 6, 1.6 turn 0, 0, -90 repeat 2 every 13 along y
+supply_terminal: component system:screw_terminal_3 at -8, -17.2, 1.6
+inputs: component system:header_6 at 10, -17.5, 1.6
+capacitors: component system:capacitor_8x10 at 9, -7, 1.6 repeat 2 every 10 along x
+regulator: component system:dpak at -8, -6, 1.6
+jumper_5v: component system:jumper_2 at -14, -10, 1.6
+power_led: component system:smd_led at 18.5, 12, 1.6
+label: text "L298N" size 3 depth 0.05 at 4, -14, 1.6 color #fef2f2

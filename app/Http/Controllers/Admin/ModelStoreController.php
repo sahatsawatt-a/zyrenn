@@ -11,42 +11,17 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
-use Inertia\Response;
 
 /**
- * The system's parts store, for its admins: the designs the app draws for
- * everyone -- the parts a circuit shows in 3D, the pieces they are made from
- * -- and the breadboard parts' drawings. Each is kept with the code
- * (resources/js/features/designs/system, features/circuits), so the page has
- * it already; one an admin changed is kept here and stands in for it
- * (SystemParts): a design in the builder, a drawing as its SVG.
+ * The system's parts as its admins change them, from the Parts page
+ * (PartController, which shows them): a breadboard part's drawing as its
+ * SVG, kept here, and every change served to the pages that draw them
+ * (SystemParts). A design opened in the builder stands in for one too.
  */
 class ModelStoreController extends Controller
 {
     /** An SVG drawing, at most: a part's picture, not a photograph. */
     private const MAX_SVG = 200_000;
-
-    public function page(): Response
-    {
-        Gate::authorize('admin');
-
-        return Inertia::render('admin/Models', [
-            // What has been changed, by whom and when: the rest is as built
-            'edited' => [
-                'designs' => Design::query()->whereNotNull('system_name')->with(['editor:id,name', 'creator:id,name'])->get()
-                    ->mapWithKeys(fn (Design $design) => [$design->system_name => [
-                        'ref_id' => $design->ref_id,
-                        'updated_at' => $design->updated_at?->toIso8601String(),
-                        'by' => ($design->editor ?? $design->creator)?->name,
-                    ]]),
-                'art' => PartArt::query()->with('editor:id,name')->get()
-                    ->mapWithKeys(fn (PartArt $art) => [$art->symbol => [
-                        'updated_at' => $art->updated_at?->toIso8601String(),
-                        'by' => $art->editor?->name,
-                    ]]),
-            ],
-        ]);
-    }
 
     /**
      * One of the system's designs opened in the builder: the design that

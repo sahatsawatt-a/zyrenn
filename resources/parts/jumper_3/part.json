@@ -1,0 +1,18 @@
+{
+    "id": "system:jumper_3",
+    "option": "3 pins: one way or the other, the cap over the middle pin and the left or the right one.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm"
+        },
+        {
+            "label": "Current",
+            "value": "2 A"
+        },
+        {
+            "label": "Use",
+            "value": "joins the middle pin to one side or the other"
+        }
+    ]
+}

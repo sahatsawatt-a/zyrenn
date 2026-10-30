@@ -7,6 +7,7 @@ use App\Mcp\Servers\UserServer;
 use App\Mcp\Tools\Boards\CircuitAsDiagram;
 use App\Mcp\Tools\Boards\CreateCircuit;
 use App\Mcp\Tools\Boards\GetCircuitBench;
+use App\Mcp\Tools\Boards\UpdateBoard;
 use App\Models\Board\Board;
 use App\Models\Project;
 use App\Models\User;
@@ -88,6 +89,55 @@ class McpCircuitTest extends TestCase
 
         $this->assertNotEmpty($bench['warnings']);
         $this->assertNotEmpty(collect($bench['parts'])->firstWhere('name', 'D1')['trouble'] ?? []);
+    }
+
+    public function test_the_bench_says_how_to_fix_it_and_the_change_it_says_fixes_it()
+    {
+        $user = User::factory()->create();
+        UserServer::actingAs($user)->tool(CreateCircuit::class, ['circuit' => str_replace('R1: 220', 'R1: 22', self::BLINK)])->assertOk();
+        $board = $user->circuits()->sole();
+
+        // (5 - 1.8) / 15 mA is 213 Ω: the next made is 220
+        $bench = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id, 'pins' => ['U1.D9' => 'high']]);
+        $fix = collect($bench['fixes'])->firstWhere('change');
+        $this->assertSame('Make R1 220 Ω', $fix['change']['label']);
+        $this->assertContains($fix['problem'], $bench['warnings']);
+
+        // Sent as it is to update-board: nothing left to say
+        UserServer::actingAs($user)->tool(UpdateBoard::class, [
+            'ref_id' => $board->ref_id,
+            'update_items' => array_map(fn (array $edit) => ['id' => $edit['item'], ...$edit['patch']], $fix['change']['edits']),
+        ])->assertOk();
+        $after = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id, 'pins' => ['U1.D9' => 'high']]);
+        $this->assertSame([], $after['warnings']);
+        $this->assertSame([], $after['fixes']);
+    }
+
+    public function test_what_breaks_is_said_kept_on_the_part_and_replaced()
+    {
+        $user = User::factory()->create();
+        UserServer::actingAs($user)->tool(CreateCircuit::class, ['circuit' => "U1: arduino uno\nD1: led red\nU1.D9 -- D1.a\nD1.k -- U1.GND"])->assertOk();
+        $board = $user->circuits()->sole();
+        $d1 = collect($board->content['items'])->first(fn (array $item) => str_starts_with($item['text'] ?? '', "D1\n"));
+
+        // Straight on a pin: the LED and the pin, past what they survive
+        $bench = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id, 'pins' => ['U1.D9' => 'high']]);
+        $this->assertEqualsCanonicalizing([['part' => 'D1'], ['part' => 'U1', 'pin' => 'D9']], $bench['breaks']);
+
+        // Kept broken, as the page keeps it: dark, said so, read back
+        UserServer::actingAs($user)->tool(UpdateBoard::class, ['ref_id' => $board->ref_id, 'update_items' => [['id' => $d1['id'], 'broken' => ['part']]]])->assertOk();
+        $this->assertSame(['part'], collect($board->fresh()->content['items'])->firstWhere('id', $d1['id'])['broken']);
+        $burnt = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id]);
+        $this->assertStringStartsWith('D1 has burnt out', $burnt['warnings'][0]);
+        $this->assertEquals(0, collect($burnt['parts'])->firstWhere('name', 'D1')['current']);
+        $replace = collect($burnt['fixes'])->first(fn (array $fix) => ($fix['change']['label'] ?? '') === 'Replace D1');
+
+        // Its Replace, sent as it is: a new one in its place
+        UserServer::actingAs($user)->tool(UpdateBoard::class, [
+            'ref_id' => $board->ref_id,
+            'update_items' => array_map(fn (array $edit) => ['id' => $edit['item'], ...$edit['patch']], $replace['change']['edits']),
+        ])->assertOk();
+        $this->assertArrayNotHasKey('broken', collect($board->fresh()->content['items'])->firstWhere('id', $d1['id']));
     }
 
     public function test_a_start_makes_the_app_s_own_and_a_project_s_viewer_cannot_make_one()

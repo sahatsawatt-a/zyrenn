@@ -1,0 +1,14 @@
+{
+    "id": "system:aa_holder_4",
+    "option": "4 cells, 6 V: small motors and servos, or an Uno's VIN pin at a pinch. Never its 5 V pin.",
+    "ratings": [
+        {
+            "label": "Holds",
+            "value": "4 × AA in series: 6 V"
+        },
+        {
+            "label": "Leads",
+            "value": "red +, black −, stripped and tinned"
+        }
+    ]
+}

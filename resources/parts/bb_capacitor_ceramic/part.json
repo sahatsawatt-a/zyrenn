@@ -1,0 +1,67 @@
+{
+    "id": "bb_capacitor_ceramic",
+    "order": 8.5,
+    "label": "Ceramic capacitor",
+    "hint": "Ceramic capacitor",
+    "use": "Smooths a supply beside a chip (100 nF), or sets a timing with a resistor. Either way round; its value is a three-figure code on its face: 104 is 100 nF.",
+    "schematic": "capacitor",
+    "ratings": [
+        {
+            "label": "Capacitance",
+            "value": "its value, read from its code: two figures, then how many noughts, in pF"
+        },
+        {
+            "label": "Voltage",
+            "value": "50 V at most"
+        },
+        {
+            "label": "Tolerance",
+            "value": "±10% (K) or ±20% (M), by the letter after its code"
+        },
+        {
+            "label": "Polarity",
+            "value": "none: either way round"
+        }
+    ],
+    "limits": {
+        "voltage": "50V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "C",
+    "aliases": ["ceramic", "disc capacitor"],
+    "unit": "F",
+    "value": "100n",
+    "values": {
+        "series": "E3",
+        "from": "10p",
+        "to": "1u"
+    },
+    "marking": {
+        "kind": "code",
+        "in": "p"
+    },
+    "width": 60,
+    "height": 60,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 20,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["a"]
+        },
+        {
+            "name": "2",
+            "x": 40,
+            "y": 60,
+            "side": "bottom",
+            "aliases": ["b"]
+        }
+    ],
+    "sim": "capacitor",
+    "tint": "#e2a03f"
+}

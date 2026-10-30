@@ -1,0 +1,71 @@
+{
+    "id": "bb_button",
+    "order": 11,
+    "label": "Push button",
+    "hint": "Push button",
+    "use": "Connects while pressed: an input to start, stop or choose. Use a resistor or the pin's INPUT_PULLUP so the pin isn't left floating.",
+    "schematic": "button",
+    "ratings": [
+        {
+            "label": "Rating",
+            "value": "12 V DC, 50 mA"
+        },
+        {
+            "label": "Contact resistance",
+            "value": "100 mΩ at most"
+        },
+        {
+            "label": "Life",
+            "value": "about 100,000 presses"
+        },
+        {
+            "label": "Size",
+            "value": "6 × 6 mm"
+        }
+    ],
+    "limits": {
+        "current": "50mA",
+        "voltage": "12V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "SW",
+    "aliases": ["tactile button"],
+    "width": 60,
+    "height": 40,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 0,
+            "y": 0,
+            "side": "top"
+        },
+        {
+            "name": "1b",
+            "x": 60,
+            "y": 0,
+            "side": "top"
+        },
+        {
+            "name": "2",
+            "x": 0,
+            "y": 40,
+            "side": "bottom"
+        },
+        {
+            "name": "2b",
+            "x": 60,
+            "y": 40,
+            "side": "bottom"
+        }
+    ],
+    "buses": [
+        ["1", "1b"],
+        ["2", "2b"]
+    ],
+    "sim": "button",
+    "tint": "#3f3f46"
+}

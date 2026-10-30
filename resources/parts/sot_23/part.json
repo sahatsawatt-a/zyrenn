@@ -1,0 +1,19 @@
+{
+    "id": "system:sot_23",
+    "use": "A tiny case for a transistor or a small regulator.",
+    "option": "3 legs: a transistor, as the Uno's, which switches its USB power off when the jack is in use.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "small transistor or regulator"
+        },
+        {
+            "label": "Current",
+            "value": "about 100 to 500 mA by type"
+        },
+        {
+            "label": "Voltage",
+            "value": "about 20 to 50 V by type"
+        }
+    ]
+}

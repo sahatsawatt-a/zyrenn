@@ -3,7 +3,7 @@ import { buildDesign } from '@/features/designs/engine/build';
 import type { MeshData } from '@/features/designs/engine/build';
 import { evaluateDesign } from '@/features/designs/lang/evaluate';
 import { parseDesign } from '@/features/designs/lang/parse';
-import { BREADBOARD_PARTS } from './parts';
+import { BREADBOARD_PARTS } from './catalogue';
 import { MODEL_COPIES, MODELLED, modelOf } from './models';
 
 const buildModel = async (source: string) =>

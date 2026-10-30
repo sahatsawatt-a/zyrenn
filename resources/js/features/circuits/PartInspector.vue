@@ -13,6 +13,7 @@ import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
 import { modelOf } from './models';
 import PartModel from './PartModel.vue';
+import PartRatings from './PartRatings.vue';
 
 // The part picked on a breadboard, in 3D: what it looks like in the hand,
 // turned with the pointer, and larger at a click.
@@ -65,6 +66,10 @@ const larger = ref(false);
                 <div class="aspect-[4/3] overflow-hidden rounded-md border">
                     <PartModel :key="item.id" :source="source" />
                 </div>
+                <PartRatings
+                    :symbol="item.symbol"
+                    :value="wordsOf(item).value"
+                />
             </DialogContent>
         </Dialog>
     </section>

@@ -8,6 +8,7 @@ use App\Mcp\Tools\Boards\CreateCircuit;
 use App\Mcp\Tools\Boards\DeleteBoard;
 use App\Mcp\Tools\Boards\GetBoard;
 use App\Mcp\Tools\Boards\GetCircuitBench;
+use App\Mcp\Tools\Boards\GetPart;
 use App\Mcp\Tools\Boards\ListBoardFolders;
 use App\Mcp\Tools\Boards\ListBoards;
 use App\Mcp\Tools\Boards\ListBoardVersions;
@@ -154,6 +155,7 @@ final class Toolset
         CreateCircuit::class,
         GetCircuitBench::class,
         CircuitAsDiagram::class,
+        GetPart::class,
         ListTables::class,
         ListTableFolders::class,
         GetTable::class,

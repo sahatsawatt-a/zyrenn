@@ -1,0 +1,18 @@
+{
+    "id": "system:dc_jack",
+    "use": "Power in from a wall adapter's round plug (5.5 × 2.1 mm, centre +). The Uno wants 7–12 V here.",
+    "ratings": [
+        {
+            "label": "Plug",
+            "value": "5.5 mm outside, 2.1 mm pin; the pin is +"
+        },
+        {
+            "label": "Rating",
+            "value": "about 30 V, 0.5 to 2 A by make"
+        },
+        {
+            "label": "On the Uno",
+            "value": "7 to 12 V"
+        }
+    ]
+}

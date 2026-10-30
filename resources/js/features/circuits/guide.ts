@@ -306,6 +306,7 @@ export const checkAgainst = (items: Item[], diagram: string): Checked => {
                         battery: 'battery',
                         vsource: 'battery',
                         motor: 'motor',
+                        lamp: 'lamp',
                         potentiometer: 'pot',
                         arduino_uno: 'arduino',
                     } as Record<string, string>

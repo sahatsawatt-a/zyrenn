@@ -2,6 +2,7 @@
 
 namespace App\Support\Board;
 
+use App\Support\Design\SystemParts;
 use Illuminate\Support\Facades\Process;
 use RuntimeException;
 use Throwable;
@@ -60,22 +61,26 @@ final class Breadboard
      * @param  array<string, string|int|float>  $pins  by "U1.D9": high, low, input, pullup, or volts
      * @param  list<string>  $pressed  push buttons held down, by name or id
      * @param  array<string, int|float>  $knobs  how far each potentiometer is turned, 0 to 1, by name or id
-     * @return array{parts: list<array<string, mixed>>, pins: list<array<string, mixed>>, warnings: list<string>}
+     * @param  float  $after  seconds after it is switched on, what charges stepped through them; 0 for as it stands once settled
+     * @return array{parts: list<array<string, mixed>>, pins: list<array<string, mixed>>, warnings: list<string>, fixes: list<array<string, mixed>>, breaks: list<array<string, mixed>>}
      *
      * @throws BoardItemProblem
      */
-    public static function bench(array $items, array $pins = [], array $pressed = [], array $knobs = []): array
+    public static function bench(array $items, array $pins = [], array $pressed = [], array $knobs = [], float $after = 0): array
     {
         $answer = self::ask([
             'op' => 'bench', 'items' => $items,
             // As objects, empty or not
             'pins' => (object) $pins, 'pressed' => $pressed, 'knobs' => (object) $knobs,
+            'after' => $after,
         ], 'The circuit cannot be run.');
 
         return [
             'parts' => array_values(array_filter((array) ($answer['parts'] ?? []), 'is_array')),
             'pins' => array_values(array_filter((array) ($answer['pins'] ?? []), 'is_array')),
             'warnings' => array_values(array_map('strval', (array) ($answer['warnings'] ?? []))),
+            'fixes' => array_values(array_filter((array) ($answer['fixes'] ?? []), 'is_array')),
+            'breaks' => array_values(array_filter((array) ($answer['breaks'] ?? []), 'is_array')),
         ];
     }
 
@@ -92,7 +97,9 @@ final class Breadboard
         try {
             $run = Process::path(base_path())
                 ->timeout(20)
-                ->input((string) json_encode($question))
+                // With what admins changed of the parts -- their ratings and
+                // limits -- as every page has them
+                ->input((string) json_encode([...$question, 'parts' => SystemParts::served()['data']]))
                 ->run(['node', '--import', './collab/ts-loader.mjs', 'collab/breadboard.mjs']);
         } catch (Throwable $problem) {
             report($problem);

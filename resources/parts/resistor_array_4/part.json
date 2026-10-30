@@ -1,0 +1,15 @@
+{
+    "id": "system:resistor_array_4",
+    "schematic": "resistor",
+    "use": "Four resistors of one value in one tiny case: saves space where several lines need the same resistor, as the Uno's LEDs and USB lines do.",
+    "ratings": [
+        {
+            "label": "Holds",
+            "value": "4 resistors, each 62.5 mW"
+        },
+        {
+            "label": "On the Uno",
+            "value": "1 kΩ each, for its LEDs and serial lines"
+        }
+    ]
+}
