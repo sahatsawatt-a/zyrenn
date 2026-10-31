@@ -83,8 +83,8 @@ class ExerciseController extends Controller
             'exercise' => [
                 ...$exercise->only(['ref_id', 'title', 'revision', 'updated_at']),
                 'settings' => $exercise->rules(),
-                // The questions as written, answers and all, only for those who write them
-                ...($editable ? ['intro' => $exercise->intro, 'questions' => $exercise->questions ?? []] : []),
+                // The questions as written, answers and all, and its public link, only for those who write them
+                ...($editable ? ['intro' => $exercise->intro, 'questions' => $exercise->questions ?? [], 'share_url' => $exercise->shareUrl()] : []),
             ],
             'doing' => fn () => Doing::of($exercise, $request->user(), $editable),
             'editable' => $editable,

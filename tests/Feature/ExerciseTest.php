@@ -8,7 +8,10 @@ use App\Models\Exercise\ExerciseFolder;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Exercise\Doing;
+use App\Support\Exercise\Guest;
 use App\Support\Exercise\Questions;
+use App\Support\Exercise\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -128,7 +131,7 @@ class ExerciseTest extends TestCase
 
         $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
         $exercise->refresh();
-        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false], $exercise->rules());
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false, 'shuffle_options' => false], $exercise->rules());
         $this->assertCount(3, $exercise->live());
         $this->assertSame(3, $exercise->total());
 
@@ -402,6 +405,187 @@ class ExerciseTest extends TestCase
         $this->assertStringContainsString('Whose law?', $students);
         $this->assertStringNotContainsString('Answers', $students);
         $this->assertStringNotContainsString('Georg Ohm', $students);
+    }
+
+    public function test_its_writers_share_it_by_a_link_and_switch_it_off_again()
+    {
+        $project = Project::factory()->create();
+        $editor = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project->members()->attach($editor, ['role' => Project::EDITOR]);
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $exercise = $this->exercise($project);
+
+        $this->actingAs($viewer)->postJson(route('exercises.share.store', $exercise))->assertForbidden();
+
+        $url = $this->actingAs($editor)->postJson(route('exercises.share.store', $exercise))->assertOk()->json('url');
+        $this->assertMatchesRegularExpression('#/shared/exercises/[A-Za-z0-9]{40}$#', $url);
+        // The same link while it stays shared, and on its page for them
+        $this->assertSame($url, $this->actingAs($editor)->postJson(route('exercises.share.store', $exercise))->json('url'));
+        $this->actingAs($editor)->get(route('exercises.show', $exercise))
+            ->assertInertia(fn (Assert $page) => $page->where('exercise.share_url', $url));
+        $this->actingAs($viewer)->get(route('exercises.show', $exercise))
+            ->assertInertia(fn (Assert $page) => $page->missing('exercise.share_url'));
+
+        $token = (string) $exercise->refresh()->share_token;
+        $this->actingAs($editor)->deleteJson(route('exercises.share.destroy', $exercise))->assertOk()->assertJsonPath('url', null);
+        $this->get(route('exercises.public', $token))->assertNotFound();
+
+        // On again, a new one
+        $again = $this->actingAs($editor)->postJson(route('exercises.share.store', $exercise))->json('url');
+        $this->assertNotSame($url, $again);
+    }
+
+    /** An exercise shared, and its token. */
+    private function shared(User|Project $owner, array $settings = []): array
+    {
+        $exercise = $this->exercise($owner, $settings);
+        $exercise->forceFill(['share_token' => Str::random(40)])->saveQuietly();
+
+        return [$exercise, (string) $exercise->share_token];
+    }
+
+    /** Named as a guest on the shared page, on a browser of their own: the cookie it keeps. */
+    private function guest(string $token, string $name): string
+    {
+        // A browser sends its cookies with its fetches
+        $this->withCredentials()->withCookie(Guest::COOKIE, '');
+        $named = $this->postJson(route('exercises.public.guest', $token), ['name' => $name])->assertOk()
+            ->assertJsonPath('who', ['name' => trim($name), 'guest' => true])
+            ->assertJsonPath('doing.attempt', null);
+
+        return (string) $named->getCookie(Guest::COOKIE)?->getValue();
+    }
+
+    public function test_a_guest_with_a_name_does_it_through_its_link_and_its_writers_see_them()
+    {
+        $owner = User::factory()->create();
+        [$exercise, $token] = $this->shared($owner, ['attempts' => 2]);
+
+        $this->get(route('exercises.public', $token))->assertOk()
+            ->assertHeader('X-Robots-Tag', 'noindex, nofollow')
+            ->assertInertia(fn (Assert $page) => $page->component('exercises/Shared')
+                ->where('who', null)
+                ->where('doing.key', null)
+                ->has('doing.questions', 3));
+
+        // Nothing kept before they say who they are
+        $this->postJson(route('exercises.public.attempts.store', $token))->assertUnauthorized();
+        $this->postJson(route('exercises.public.guest', $token), ['name' => str_repeat('a', 81)])->assertUnprocessable();
+
+        $cookie = $this->guest($token, '  Somsri  ');
+        $this->withCookie(Guest::COOKIE, $cookie);
+
+        $attempt = $this->postJson(route('exercises.public.attempts.store', $token))->assertOk()->json('attempt.id');
+        $answer = fn (string $question, mixed $given) => $this->putJson(route('exercises.public.attempts.answer', ['token' => $token, 'attempt' => $attempt, 'question' => $question]), ['answer' => $given]);
+        $answer('q-volts', '10')->assertOk()->assertJsonPath('right', true);
+        $answer('q-law', "Ohm's law")->assertOk()->assertJsonPath('right', true);
+        $this->postJson(route('exercises.public.attempts.finish', ['token' => $token, 'attempt' => $attempt]))->assertOk()
+            ->assertJsonPath('attempt.score', 2)
+            ->assertJsonPath('mine.best.percent', 66)
+            ->assertJsonPath('mine.left', 1);
+
+        $kept = ExerciseAttempt::query()->sole();
+        $this->assertNull($kept->user_id);
+        $this->assertSame('Somsri', $kept->guest_name);
+        $this->assertArrayNotHasKey('guest_key', $kept->toArray());
+
+        // Back on the same browser: still them, with their best
+        $this->get(route('exercises.public', $token))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('who.name', 'Somsri')->where('doing.mine.best.percent', 66));
+
+        $results = $this->actingAs($owner)->getJson(route('exercises.results', $exercise))->assertOk()
+            ->assertJsonPath('people.0.name', 'Somsri')
+            ->assertJsonPath('people.0.guest', true)
+            ->assertJsonPath('people.0.email', null)
+            ->assertJsonPath('people.0.best.percent', 66);
+        // Nor their secret, there or anywhere
+        $key = json_decode($cookie, true)['key'];
+        $this->assertSame(40, strlen($key));
+        $this->assertStringNotContainsString($key, (string) $results->getContent());
+    }
+
+    public function test_a_guest_cannot_touch_another_guests_try()
+    {
+        [$exercise, $token] = $this->shared(User::factory()->create());
+
+        $somsri = $this->guest($token, 'Somsri');
+        $this->withCookie(Guest::COOKIE, $somsri);
+        $hers = $this->postJson(route('exercises.public.attempts.store', $token))->assertOk()->json('attempt.id');
+
+        $this->withCookie(Guest::COOKIE, $this->guest($token, 'Somchai'));
+        $this->putJson(route('exercises.public.attempts.answer', ['token' => $token, 'attempt' => $hers, 'question' => 'q-led']), ['answer' => true])->assertNotFound();
+        $this->postJson(route('exercises.public.attempts.finish', ['token' => $token, 'attempt' => $hers]))->assertNotFound();
+        // Their own is another
+        $this->assertNotSame($hers, $this->postJson(route('exercises.public.attempts.store', $token))->assertOk()->json('attempt.id'));
+
+        // A cookie made up is nobody
+        $this->withCookie(Guest::COOKIE, (string) json_encode(['key' => 'short', 'name' => 'Somsri']));
+        $this->postJson(route('exercises.public.attempts.store', $token))->assertUnauthorized();
+
+        // Nor does another exercise's link reach it, even for her
+        [, $other] = $this->shared(User::factory()->create());
+        $this->withCookie(Guest::COOKIE, $somsri);
+        $this->postJson(route('exercises.public.attempts.finish', ['token' => $other, 'attempt' => $hers]))->assertNotFound();
+        $this->assertNull(ExerciseAttempt::query()->find((int) $hers)?->finished_at);
+        $this->assertSame(2, $exercise->attempts()->count());
+    }
+
+    public function test_someone_signed_in_does_it_through_its_link_as_themselves()
+    {
+        $owner = User::factory()->create();
+        $student = User::factory()->create(['name' => 'Nida']);
+        [$exercise, $token] = $this->shared($owner);
+
+        // Signing in comes back here
+        $this->get(route('exercises.public.sign-in', $token))->assertRedirect(route('login'));
+        $this->assertSame(route('exercises.public', $token), session('url.intended'));
+
+        $this->actingAs($student)->get(route('exercises.public', $token))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('who', ['name' => 'Nida', 'guest' => false]));
+        $this->actingAs($student)->postJson(route('exercises.public.guest', $token), ['name' => 'Someone else'])->assertUnprocessable();
+
+        $attempt = $this->actingAs($student)->postJson(route('exercises.public.attempts.store', $token))->assertOk()->json('attempt.id');
+        $this->actingAs($student)->putJson(route('exercises.public.attempts.answer', ['token' => $token, 'attempt' => $attempt, 'question' => 'q-led']), ['answer' => true])->assertOk();
+        $this->actingAs($student)->postJson(route('exercises.public.attempts.finish', ['token' => $token, 'attempt' => $attempt]))->assertOk()->assertJsonPath('attempt.score', 1);
+
+        $this->assertSame($student->id, ExerciseAttempt::query()->sole()->user_id);
+        $this->actingAs($owner)->getJson(route('exercises.results', $exercise))->assertOk()
+            ->assertJsonPath('people.0.name', 'Nida')
+            ->assertJsonPath('people.0.guest', false);
+    }
+
+    public function test_the_questions_and_each_ones_options_shuffle_apart_and_old_settings_keep_their_meaning()
+    {
+        // Kept before the options had a switch: "shuffle" was both
+        $this->assertTrue(Settings::of(['shuffle' => true])['shuffle_options']);
+        $this->assertFalse(Settings::of([])['shuffle_options']);
+        $this->assertFalse(Settings::of(['shuffle' => true, 'shuffle_options' => false])['shuffle_options']);
+
+        $user = User::factory()->create();
+        $exercise = (new Exercise(['title' => 'Order']))->ownedBy($user, $user);
+        $letters = range('A', 'L');
+        $exercise->questions = Questions::clean(array_map(fn (string $letter) => [
+            'id' => "q-{$letter}", 'kind' => 'choice', 'prompt' => $letter,
+            'options' => array_map(fn (string $option) => ['id' => "o-{$option}", 'text' => $option, 'right' => $option === 'A'], $letters),
+        ], $letters));
+        $order = fn () => array_column(Doing::of($exercise, null, false)['questions'], 'id');
+        $options = fn () => array_column(Doing::of($exercise, null, false)['questions'][0]['options'], 'id');
+        $kept = array_map(fn (string $letter) => "o-{$letter}", $letters);
+
+        $exercise->settings = ['shuffle' => true, 'shuffle_options' => false];
+        $this->assertNotSame(array_map(fn (string $letter) => "q-{$letter}", $letters), $order());
+        $this->assertSame($kept, $options());
+
+        $exercise->settings = ['shuffle' => false, 'shuffle_options' => true];
+        $this->assertSame(array_map(fn (string $letter) => "q-{$letter}", $letters), $order());
+        $this->assertNotSame($kept, $options());
+
+        // Saved from the editor, both are kept
+        $exercise->settings = [];
+        $exercise->save();
+        $this->actingAs($user)->patchJson(route('exercises.update', $exercise), ['settings' => ['shuffle_options' => true]])->assertOk();
+        $this->assertSame(['shuffle' => false, 'shuffle_options' => true], array_intersect_key($exercise->refresh()->rules(), array_flip(['shuffle', 'shuffle_options'])));
     }
 
     /** The Markdown of the one note in an export's zip. */

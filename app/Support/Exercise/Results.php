@@ -8,8 +8,9 @@ use Illuminate\Support\Str;
 
 /**
  * How everyone has done at an exercise, for its owners and editors: each
- * person's best and how many tries they handed in, and for each question
- * how many people had it right in their best try.
+ * person's best and how many tries they handed in -- members and guests
+ * through its shared link alike, a guest by the name they gave -- and for
+ * each question how many people had it right in their best try.
  */
 final class Results
 {
@@ -27,16 +28,23 @@ final class Results
         $people = [];
         $bests = [];
 
-        foreach ($done->groupBy('user_id') as $tries) {
+        // A person by their account, a guest by their browser's secret
+        foreach ($done->groupBy(fn (ExerciseAttempt $attempt) => $attempt->user_id !== null ? 'u'.$attempt->user_id : 'g'.$attempt->guest_key) as $whose => $tries) {
             /** @var ExerciseAttempt $best */
             $best = $tries->sortByDesc(fn (ExerciseAttempt $attempt) => [$attempt->percent, $attempt->id])->first();
             /** @var ExerciseAttempt $last */
             $last = $tries->sortByDesc('finished_at')->first();
             $bests[] = $best;
 
+            $guest = $best->user_id === null;
+
             $people[] = [
-                'name' => $best->user->name ?? 'Someone who has left',
+                // Their name as they last gave it
+                'name' => $guest ? ($last->guest_name ?: 'A guest') : ($best->user->name ?? 'Someone who has left'),
                 'email' => $best->user?->email,
+                'guest' => $guest,
+                // Tells two guests of one name apart, without giving away their secret
+                'key' => substr(hash('sha256', (string) $whose), 0, 12),
                 'attempts' => $tries->count(),
                 'best' => $best->shown(),
                 'last_at' => $last->finished_at?->toIso8601String(),

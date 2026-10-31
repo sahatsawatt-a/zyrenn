@@ -33,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property list<array<string, mixed>> $questions as Support\Exercise\Questions keeps them, right answers and all
  * @property array<string, mixed> $settings read through Settings::of()
  * @property int $revision
+ * @property string|null $share_token the secret in its public link, while anyone with it may do it
+ * @property Carbon|null $shared_at
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -67,7 +69,14 @@ class Exercise extends Model
             'questions' => 'array',
             'settings' => 'array',
             'revision' => 'integer',
+            'shared_at' => 'datetime',
         ];
+    }
+
+    /** Its public link, while it is shared. */
+    public function shareUrl(): ?string
+    {
+        return $this->share_token !== null ? route('exercises.public', $this->share_token) : null;
     }
 
     protected function revisedBy(): array
@@ -83,7 +92,7 @@ class Exercise extends Model
     /**
      * Its settings, each filled in with its default.
      *
-     * @return array{pass: int, attempts: int|null, reveal: string, shuffle: bool}
+     * @return array{pass: int, attempts: int|null, reveal: string, shuffle: bool, shuffle_options: bool}
      */
     public function rules(): array
     {

@@ -60,7 +60,7 @@ class McpExercisesTest extends TestCase
 
         $exercise->refresh();
         $this->assertSame(['Which part lights?', '3 A through 5 Ω?', 'An LED needs a resistor.'], array_column($exercise->questions, 'prompt'));
-        $this->assertSame(['pass' => 50, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false], $exercise->rules());
+        $this->assertSame(['pass' => 50, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false, 'shuffle_options' => false], $exercise->rules());
 
         UserServer::actingAs($user)->tool(UpdateExercise::class, ['ref_id' => $exercise->ref_id, 'delete' => [$part]])->assertOk();
         UserServer::actingAs($user)->tool(GetExercise::class, ['ref_id' => $exercise->ref_id])

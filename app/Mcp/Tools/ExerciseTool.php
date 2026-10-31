@@ -82,7 +82,8 @@ TEXT;
             'pass' => $schema->integer()->min(0)->max(100)->description('Percent of the points that passes; 70 unless set.'),
             'attempts' => $schema->integer()->min(1)->max(100)->description('Tries each person has; null for as many as they like (the default).'),
             'reveal' => $schema->string()->enum(Settings::REVEALS)->description('When right answers and "why" show: "each" as each is answered (default), "end" once handed in, "never".'),
-            'shuffle' => $schema->boolean()->description('Questions and options in a shuffled order for each try; off unless set.'),
+            'shuffle' => $schema->boolean()->description('The questions in a shuffled order for each try; off unless set.'),
+            'shuffle_options' => $schema->boolean()->description('Each choice question\'s options in a shuffled order for each try; follows "shuffle" unless set. Order and match questions are always shown shuffled.'),
         ])->description('Settings to change; the rest stay.');
     }
 

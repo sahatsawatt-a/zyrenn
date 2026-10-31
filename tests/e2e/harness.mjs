@@ -1404,6 +1404,35 @@ export async function makeNote({ page, afterwards }, title, markdown) {
 }
 
 /**
+ * An exercise of the test account's, made behind the scenes: `questions` as
+ * Questions::clean takes them, `settings` as Settings::of does. Taken away
+ * again, tries and all, when the suite is done. Answers with its ref_id.
+ */
+export function makeExercise(
+    { afterwards },
+    title,
+    questions,
+    { intro = "Use Ohm's law.", settings = {} } = {},
+) {
+    // As PHP reads a string in single quotes
+    const php = (value) => value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const ref = tinker(
+        `$u = App\\Models\\User::where('email', '${WHO.email}')->first();
+         $e = (new App\\Models\\Exercise\\Exercise(['title' => '${php(title)}', 'intro' => '${php(intro)}']))->ownedBy($u, $u);
+         $e->questions = App\\Support\\Exercise\\Questions::clean(json_decode('${php(JSON.stringify(questions))}', true));
+         $e->settings = json_decode('${php(JSON.stringify(settings))}', true);
+         $e->save(); echo $e->ref_id;`.replace(/\n\s*/g, ' '),
+    );
+    afterwards(() =>
+        tinker(
+            `App\\Models\\Exercise\\Exercise::where('ref_id', '${ref}')->first()?->delete(); echo 'ok';`,
+        ),
+    );
+
+    return ref;
+}
+
+/**
  * What a viewer's canvas shows, shrunk to 64 × 64: how many points are not
  * its background (read in a corner), how many are red, and a hash of the
  * whole, which changes when the model is turned.

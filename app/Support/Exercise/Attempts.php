@@ -5,11 +5,13 @@ namespace App\Support\Exercise;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseAttempt;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Doing an exercise: a try started (or the one left unfinished taken up
+ * Doing an exercise, as a person signed in or as a guest through its shared
+ * link: a try started (or the one left unfinished taken up
  * again, never more than it allows), each answer kept as it is given --
  * checked at once, and the right answer sent back, when answers show after
  * each question -- and the try handed in, every question marked and the
@@ -19,24 +21,45 @@ use Illuminate\Support\Facades\DB;
  */
 final class Attempts
 {
-    /** Their try still going, if they left one. */
-    public static function open(Exercise $exercise, User $user): ?ExerciseAttempt
+    /**
+     * Their tries at it: a person's by their account, a guest's by the
+     * secret their browser keeps.
+     *
+     * @return HasMany<ExerciseAttempt, Exercise>
+     */
+    public static function theirs(Exercise $exercise, User|Guest $who): HasMany
     {
-        return $exercise->attempts()->where('user_id', $user->id)->whereNull('finished_at')->latest('id')->first();
+        return $who instanceof User
+            ? $exercise->attempts()->where('user_id', $who->id)
+            : $exercise->attempts()->whereNull('user_id')->where('guest_key', $who->key);
+    }
+
+    /** Whether a try is theirs. */
+    public static function isTheirs(ExerciseAttempt $attempt, User|Guest $who): bool
+    {
+        return $who instanceof User
+            ? $attempt->user_id === $who->id
+            : $attempt->user_id === null && $attempt->guest_key !== null && hash_equals($attempt->guest_key, $who->key);
+    }
+
+    /** Their try still going, if they left one. */
+    public static function open(Exercise $exercise, User|Guest $who): ?ExerciseAttempt
+    {
+        return self::theirs($exercise, $who)->whereNull('finished_at')->latest('id')->first();
     }
 
     /** How many tries they have handed in. */
-    public static function used(Exercise $exercise, User $user): int
+    public static function used(Exercise $exercise, User|Guest $who): int
     {
-        return $exercise->attempts()->where('user_id', $user->id)->whereNotNull('finished_at')->count();
+        return self::theirs($exercise, $who)->whereNotNull('finished_at')->count();
     }
 
     /** How many more they may start; null for as many as they like. */
-    public static function left(Exercise $exercise, User $user): ?int
+    public static function left(Exercise $exercise, User|Guest $who): ?int
     {
         $allowed = $exercise->rules()['attempts'];
 
-        return $allowed === null ? null : max(0, $allowed - self::used($exercise, $user));
+        return $allowed === null ? null : max(0, $allowed - self::used($exercise, $who));
     }
 
     /**
@@ -44,32 +67,44 @@ final class Attempts
      * once it has, so starting it by answering moves nothing; another for
      * each try after.
      */
-    public static function seed(Exercise $exercise, User $user): int
+    public static function seed(Exercise $exercise, User|Guest $who): int
     {
-        return (crc32($exercise->id.':'.$user->id.':'.self::used($exercise, $user)) % 2_000_000_000) + 1;
+        $whose = $who instanceof User ? $who->id : 'guest:'.$who->key;
+
+        return (crc32($exercise->id.':'.$whose.':'.self::used($exercise, $who)) % 2_000_000_000) + 1;
     }
 
     /**
      * Their try: the one still going, or a new one if they have tries left.
      */
-    public static function start(Exercise $exercise, User $user): ExerciseAttempt
+    public static function start(Exercise $exercise, User|Guest $who): ExerciseAttempt
     {
-        return DB::transaction(function () use ($exercise, $user) {
-            // One at a time per person, even from two tabs at once
-            User::query()->whereKey($user->id)->lockForUpdate()->first();
+        return DB::transaction(function () use ($exercise, $who) {
+            // One at a time per person, even from two tabs at once; guests,
+            // who have no row of their own, wait on the exercise's
+            $who instanceof User
+                ? User::query()->whereKey($who->id)->lockForUpdate()->first()
+                : Exercise::query()->whereKey($exercise->id)->lockForUpdate()->first();
 
-            if ($open = self::open($exercise, $user)) {
+            if ($open = self::open($exercise, $who)) {
                 return $open;
             }
 
-            if (self::left($exercise, $user) === 0) {
+            if (self::left($exercise, $who) === 0) {
                 throw new ExerciseProblem('You have used every try this exercise allows.');
             }
 
             $attempt = new ExerciseAttempt;
             $attempt->exercise_id = $exercise->id;
-            $attempt->user_id = $user->id;
-            $attempt->seed = self::seed($exercise, $user);
+
+            if ($who instanceof User) {
+                $attempt->user_id = $who->id;
+            } else {
+                $attempt->guest_key = $who->key;
+                $attempt->guest_name = $who->name;
+            }
+
+            $attempt->seed = self::seed($exercise, $who);
             $attempt->total = $exercise->total();
             $attempt->started_at = Carbon::now();
             $attempt->save();

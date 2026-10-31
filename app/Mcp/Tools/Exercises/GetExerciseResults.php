@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('How everyone has done at an exercise, for those who may change it: each person\'s best score (percent, passed or not), how many tries they handed in and when last; and for each question how many people had it right in their best try -- the hard ones stand out. Example: {"ref_id": "k3x9m2p7qa", "project": "Mechatronics"}.')]
+#[Description('How everyone has done at an exercise, for those who may change it: each person\'s best score (percent, passed or not), how many tries they handed in and when last -- members, and guests who did it through its shared link by the name they gave ("guest": true); and for each question how many people had it right in their best try -- the hard ones stand out. Example: {"ref_id": "k3x9m2p7qa", "project": "Mechatronics"}.')]
 class GetExerciseResults extends ExerciseTool
 {
     protected function arguments(JsonSchema $schema): array

@@ -6,6 +6,7 @@ import * as attemptRoutes from '@/routes/exercises/attempts';
 import * as exerciseRoutes from '@/routes/exercises';
 import * as publicRoutes from '@/routes/notes/public/exercises';
 import * as projectExerciseRoutes from '@/routes/projects/exercises';
+import sharedRoutes from '@/routes/exercises/public';
 
 // An exercise as the server keeps it and sends it, and the calls that do
 // one and keep one (App\Http\Controllers\Exercise). The right answers are
@@ -30,7 +31,10 @@ export type Settings = {
     pass: number;
     attempts: number | null;
     reveal: Reveal;
+    // The questions' order, for each try
     shuffle: boolean;
+    // Each choice question's options (an order and pairs always are)
+    shuffle_options: boolean;
 };
 
 /** Words drawn as a note draws them: the document the server made of them. */
@@ -322,6 +326,42 @@ export const signedIn = (ref: string): Doer => ({
         ),
 });
 
+/** Who is doing an exercise through its shared link. */
+export type Who = { name: string; guest: boolean };
+
+/**
+ * Doing it through the exercise's own shared link: tries kept on the
+ * server, for whoever said who they are -- signed in, or a guest whose
+ * browser keeps them (a cookie the server set).
+ */
+export const throughShare = (token: string): Doer => ({
+    kept: true,
+    load: () => call<Doing>(sharedRoutes.doing.url(token)),
+    start: () => call(sharedRoutes.attempts.store.url(token), 'POST', {}),
+    answer: (attempt, question, answer) =>
+        call(
+            sharedRoutes.attempts.answer.url({
+                token,
+                attempt: attempt ?? 0,
+                question,
+            }),
+            'PUT',
+            { answer },
+        ),
+    finish: (attempt) =>
+        call(
+            sharedRoutes.attempts.finish.url({ token, attempt: attempt ?? 0 }),
+            'POST',
+            {},
+        ),
+});
+
+/** A guest's name given, kept on their browser: the exercise sent again for them. */
+export const nameGuest = (token: string, name: string) =>
+    call<{ who: Who; doing: Doing }>(sharedRoutes.guest.url(token), 'POST', {
+        name,
+    });
+
 /** Doing it through a note's public link: checked, nothing kept. */
 export const throughLink = (token: string, ref: string): Doer => {
     const at = { token, exercise: ref };
@@ -456,6 +496,10 @@ export type Results = {
     people: {
         name: string;
         email: string | null;
+        // Done through its shared link without signing in
+        guest: boolean;
+        // Tells two of one name apart
+        key: string;
         attempts: number;
         best: AttemptShown;
         last_at: string | null;

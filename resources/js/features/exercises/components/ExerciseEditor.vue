@@ -260,8 +260,9 @@ const textArea =
             />
         </label>
 
-        <!-- Settings, behind a click -->
-        <div class="rounded-lg border">
+        <!-- Settings, behind a click (min-w-0 here and on each question:
+             their one-line summaries would widen the page on a phone) -->
+        <div class="min-w-0 rounded-lg border">
             <button
                 type="button"
                 class="flex w-full items-center gap-2 px-3 py-2 text-left text-sm"
@@ -346,8 +347,18 @@ const textArea =
                     />
                 </div>
                 <label class="flex items-center gap-2 text-xs font-medium">
-                    <Switch v-model="plan.settings.shuffle" />
-                    Shuffle questions and options for each try
+                    <Switch
+                        v-model="plan.settings.shuffle"
+                        data-test="exercise-shuffle"
+                    />
+                    Shuffle the order of questions
+                </label>
+                <label class="flex items-center gap-2 text-xs font-medium">
+                    <Switch
+                        v-model="plan.settings.shuffle_options"
+                        data-test="exercise-shuffle-options"
+                    />
+                    Shuffle each question’s options
                 </label>
             </div>
         </div>
@@ -357,7 +368,7 @@ const textArea =
             <li
                 v-for="(question, at) in plan.questions"
                 :key="question.id"
-                class="rounded-lg border"
+                class="min-w-0 rounded-lg border"
                 :class="{ 'border-amber-500/60': drafts[question.id] }"
                 data-test="exercise-editor-question"
             >

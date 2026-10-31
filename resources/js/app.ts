@@ -65,6 +65,8 @@ void createInertiaApp({
                 name === 'designs/Render' ||
                 // A note read through its public link
                 name === 'notes/Public' ||
+                // An exercise done through its public link (in PublicLayout)
+                name === 'exercises/Shared' ||
                 name === 'boards/Presenter' ||
                 // A prototype played: the screen and its own bar, nothing else
                 name === 'prototypes/Play' ||

@@ -11,11 +11,15 @@ use Illuminate\Support\Carbon;
  * One person's try at an exercise: their answers by question id, what each
  * came to once checked, and, once they hand it in, their score. Kept for
  * them -- they see their own tries and their best -- and for the
- * exercise's owners and editors, who see everyone's.
+ * exercise's owners and editors, who see everyone's. Someone doing it
+ * through its shared link without signing in is a guest: the name they
+ * gave, and the secret their browser keeps (Support\Exercise\Guest).
  *
  * @property int $id
  * @property int $exercise_id
- * @property int $user_id
+ * @property int|null $user_id
+ * @property string|null $guest_name
+ * @property string|null $guest_key
  * @property array<string, mixed> $answers
  * @property array<string, array{right: bool, points: int}> $marks
  * @property int $seed
@@ -28,6 +32,13 @@ use Illuminate\Support\Carbon;
  */
 class ExerciseAttempt extends Model
 {
+    /**
+     * A guest's secret goes nowhere it is sent.
+     *
+     * @var list<string>
+     */
+    protected $hidden = ['guest_key'];
+
     /**
      * @var array<string, mixed>
      */

@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
-import { ClipboardCheck, PencilLine, Trash2, Users } from '@lucide/vue';
+import { ClipboardCheck, PencilLine, Share2, Trash2, Users } from '@lucide/vue';
 import { computed, ref, useTemplateRef, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
+import ShareLinkDialog from '@/components/common/ShareLinkDialog.vue';
 import type { Segment } from '@/components/common/SegmentTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -27,11 +28,13 @@ import type {
 } from '@/features/exercises/lib/exercises';
 import { owned } from '@/lib/projects';
 import { destroy, index as ownIndex, show } from '@/routes/exercises';
+import share from '@/routes/exercises/share';
 import { index as projectIndex } from '@/routes/projects/exercises';
 
 // An exercise's own page: done here by anyone who may see it; changed, and
 // everyone's results seen, by its owners and editors -- three tabs, the one
-// open kept in the address (?tab=edit) so a new exercise opens on its editor.
+// open kept in the address (?tab=edit) so a new exercise opens on its editor
+// -- and shared by them with anyone who has its link.
 type Tab = 'do' | 'edit' | 'results';
 
 const props = defineProps<{
@@ -44,6 +47,7 @@ const props = defineProps<{
         // Only for those who may change it
         intro?: string;
         questions?: Question[];
+        share_url?: string | null;
     };
     doing: Doing;
     editable: boolean;
@@ -98,7 +102,16 @@ const editor = useTemplateRef<InstanceType<typeof ExerciseEditor>>('editor');
 
 // What doing it looks like, made again after the editor saved
 let stale = false;
-const edited = () => (stale = true);
+const edited = () => {
+    // Saved after "Do it" was already open (the answer came back late): now
+    if (tab.value === 'do') {
+        router.reload({ only: ['doing', 'exercise'] });
+
+        return;
+    }
+
+    stale = true;
+};
 
 watch(tab, async (now, was) => {
     const url = new URL(window.location.href);
@@ -177,6 +190,11 @@ const conflictOpen = computed({
     set: () => {},
 });
 
+// ---- its public link ----
+
+const sharing = ref(false);
+const shareUrl = ref<string | null>(props.exercise.share_url ?? null);
+
 // ---- deleting it ----
 
 const deleting = ref(false);
@@ -202,6 +220,19 @@ const remove = () => router.delete(destroy.url(props.exercise.ref_id));
                 :options="tabs"
                 label="Exercise"
             />
+            <Button
+                v-if="editable"
+                variant="outline"
+                size="sm"
+                data-test="exercise-share"
+                @click="sharing = true"
+            >
+                <Share2 />
+                <!-- Its word only where there is room: a phone keeps one row -->
+                <span class="max-sm:sr-only">{{
+                    shareUrl ? 'Shared' : 'Share'
+                }}</span>
+            </Button>
             <Button
                 v-if="editable"
                 variant="ghost"
@@ -237,6 +268,18 @@ const remove = () => router.delete(destroy.url(props.exercise.ref_id));
         <ExerciseResults
             v-else-if="tab === 'results'"
             :ref-id="exercise.ref_id"
+        />
+
+        <ShareLinkDialog
+            v-if="editable"
+            v-model:open="sharing"
+            v-model:url="shareUrl"
+            title="Share to do"
+            description="Anyone with the link can do this exercise: signed in, or as a guest by the name they give. Each try is kept, and shows under Results. They can't change it or see anyone else's tries."
+            label="Anyone with the link can do it"
+            :on="share.store(exercise.ref_id)"
+            :off="share.destroy(exercise.ref_id)"
+            test="exercise-share"
         />
 
         <DeleteDialog

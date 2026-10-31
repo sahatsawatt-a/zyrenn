@@ -3,6 +3,7 @@
 use App\Http\Controllers\Exercise\ExerciseAttemptController;
 use App\Http\Controllers\Exercise\ExerciseController;
 use App\Http\Controllers\Exercise\ExerciseFolderController;
+use App\Http\Controllers\Exercise\ExerciseShareController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
 use Illuminate\Support\Facades\Route;
 
@@ -24,6 +25,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('doing', [ExerciseController::class, 'doing'])->name('doing');
         // How everyone did, for its owners and editors
         Route::get('results', [ExerciseController::class, 'results'])->name('results');
+        // Its public link, switched on and off by them
+        Route::post('share', [ExerciseShareController::class, 'store'])->name('share.store');
+        Route::delete('share', [ExerciseShareController::class, 'destroy'])->name('share.destroy');
 
         // A try: started, answered a question at a time, handed in
         Route::post('attempts', [ExerciseAttemptController::class, 'store'])->name('attempts.store');
@@ -39,4 +43,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
 Route::middleware('throttle:120,1')->group(function () {
     Route::get('shared/notes/{token}/exercises/{exercise}', [SharedExerciseController::class, 'show'])->name('notes.public.exercises.show');
     Route::post('shared/notes/{token}/exercises/{exercise}/check', [SharedExerciseController::class, 'check'])->name('notes.public.exercises.check');
+});
+
+// An exercise shared with anyone who has its link: done signed in, or as a
+// guest by a name kept on their browser, each try kept for its owners
+Route::middleware('throttle:120,1')->prefix('shared/exercises/{token}')->name('exercises.public')->group(function () {
+    Route::get('/', [ExerciseShareController::class, 'show']);
+    Route::get('doing', [ExerciseShareController::class, 'doing'])->name('.doing');
+    Route::post('guest', [ExerciseShareController::class, 'guest'])->name('.guest');
+    Route::get('sign-in', [ExerciseShareController::class, 'signIn'])->name('.sign-in');
+    Route::post('attempts', [ExerciseShareController::class, 'start'])->name('.attempts.store');
+    Route::put('attempts/{attempt}/answers/{question}', [ExerciseShareController::class, 'answer'])
+        ->whereNumber('attempt')->name('.attempts.answer');
+    Route::post('attempts/{attempt}/finish', [ExerciseShareController::class, 'finish'])
+        ->whereNumber('attempt')->name('.attempts.finish');
 });

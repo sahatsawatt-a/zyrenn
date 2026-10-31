@@ -5,7 +5,8 @@ import { loadResults } from '../lib/exercises';
 import type { Results } from '../lib/exercises';
 
 // How everyone has done, for the exercise's owners and editors: each
-// person's best and how many tries they handed in, and how many had each
+// person's best and how many tries they handed in -- a guest who did it
+// through its shared link by the name they gave -- and how many had each
 // question right in their best try -- the hard ones show at a glance.
 const props = defineProps<{ refId: string }>();
 
@@ -65,13 +66,21 @@ const passed = computed(
                 <ul class="divide-y rounded-lg border">
                     <li
                         v-for="person in results.people"
-                        :key="person.email ?? person.name"
+                        :key="person.key"
                         class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm"
                         data-test="exercise-result-person"
                     >
-                        <span class="min-w-0 flex-1 truncate font-medium">{{
-                            person.name
-                        }}</span>
+                        <span class="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span class="truncate font-medium">{{
+                                person.name
+                            }}</span>
+                            <span
+                                v-if="person.guest"
+                                class="bg-muted text-muted-foreground shrink-0 rounded-full px-2 py-0.5 text-xs"
+                                data-test="exercise-result-guest"
+                                >guest</span
+                            >
+                        </span>
                         <span class="tabular-nums"
                             >{{ person.best.percent }}%</span
                         >

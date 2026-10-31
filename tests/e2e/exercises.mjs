@@ -7,6 +7,7 @@
 // Then on a phone.
 import {
     SHOTS,
+    makeExercise,
     makeNote,
     open,
     runBoard,
@@ -17,7 +18,6 @@ import {
 } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
-const EMAIL = process.env.E2E_EMAIL ?? 'test@example.com';
 const TITLE = `Ohm ${RUN}`;
 
 /** Three questions, one point each. */
@@ -48,27 +48,6 @@ const OHM = [
     },
 ];
 
-/** An exercise of the test account's, answers after each. */
-const makeExercise = ({ afterwards }, title = TITLE, asked = OHM) => {
-    const questions = JSON.stringify(asked)
-        // As PHP reads a string in single quotes
-        .replace(/\\/g, '\\\\')
-        .replace(/'/g, "\\'");
-    const ref = tinker(
-        `$u = App\\Models\\User::where('email', '${EMAIL}')->first();
-         $e = (new App\\Models\\Exercise\\Exercise(['title' => '${title}', 'intro' => 'Use Ohm\\'s law.']))->ownedBy($u, $u);
-         $e->questions = App\\Support\\Exercise\\Questions::clean(json_decode('${questions}', true));
-         $e->save(); echo $e->ref_id;`.replace(/\n\s*/g, ' '),
-    );
-    afterwards(() =>
-        tinker(
-            `App\\Models\\Exercise\\Exercise::where('ref_id', '${ref}')->first()?->delete(); echo 'ok';`,
-        ),
-    );
-
-    return ref;
-};
-
 const questionsKept = (ref) =>
     Number(
         tinker(
@@ -83,7 +62,7 @@ const failedDesk = await runBoard(
         const base = new URL(page.url()).origin;
         const test = (id, within = page) =>
             within.locator(`[data-test="${id}"]`);
-        const ref = makeExercise(ctx);
+        const ref = makeExercise(ctx, TITLE, OHM);
 
         // ------------------------------------------------ On its own page
         await open(page, `${base}/exercises/${ref}`);
@@ -300,7 +279,7 @@ const failedPhone = await runBoard(
     async (ctx) => {
         const { page, check, soon } = ctx;
         const base = new URL(page.url()).origin;
-        const ref = makeExercise(ctx, `${TITLE} phone`);
+        const ref = makeExercise(ctx, `${TITLE} phone`, OHM);
 
         await open(page, `${base}/exercises/${ref}`);
         const runner = page.locator('[data-test="exercise-runner"]');
