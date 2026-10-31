@@ -81,10 +81,16 @@ async function browser() {
     // --disable-dev-shm-usage: Docker's 64M /dev/shm crashes Chrome mid-render.
     // WebRTC kept to the proxy: a browser check's page has no way round it.
     launching = chromium.launch({
+        // Full Chromium in its new headless mode, not the headless shell:
+        // the shell ignores --unsafely-treat-insecure-origin-as-secure
+        channel: 'chromium',
         args: [
             '--no-sandbox',
             '--disable-dev-shm-usage',
             '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+            // The app on this network (an admin's local checks): a secure
+            // page as at its https address, so all of it works there
+            '--unsafely-treat-insecure-origin-as-secure=http://web.:8080',
         ],
     });
 

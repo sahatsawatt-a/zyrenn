@@ -287,6 +287,9 @@ const OWN_ARGS = [
     '--no-sandbox',
     '--disable-dev-shm-usage',
     '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
+    // The app on this network, for a check an admin let onto it: a secure
+    // page as at its https address -- its microphone, crypto.randomUUID
+    '--unsafely-treat-insecure-origin-as-secure=http://web.:8080',
 ];
 
 // The most a microphone's recording may be: a few minutes of speech
@@ -519,8 +522,49 @@ async function publicProxy(refused, local = false) {
         client.on('error', () => onward.destroy());
     });
 
-    // A plain ws:// upgrade the browser sends without a tunnel
-    server.on('upgrade', (request, client) => client.destroy());
+    // A plain ws:// upgrade the browser sends without a tunnel: refused,
+    // unless let onto this network -- a page at http://web.:8080 keeps its
+    // live updates, passed on to the address it asks for as it was sent
+    server.on('upgrade', (request, client, head) => {
+        let target;
+
+        try {
+            target = new URL(request.url);
+        } catch {
+            return client.destroy();
+        }
+
+        if (!local || !['http:', 'ws:'].includes(target.protocol)) {
+            return client.destroy();
+        }
+
+        const onward = net.connect(
+            {
+                host: target.hostname.replace(/^\[|\]$/g, ''),
+                port: Number(target.port) || 80,
+                lookup,
+                autoSelectFamily: false,
+            },
+            () => {
+                const lines = [
+                    `${request.method} ${target.pathname}${target.search} HTTP/1.1`,
+                ];
+
+                for (let at = 0; at < request.rawHeaders.length; at += 2) {
+                    lines.push(
+                        `${request.rawHeaders[at]}: ${request.rawHeaders[at + 1]}`,
+                    );
+                }
+
+                onward.write(`${lines.join('\r\n')}\r\n\r\n`);
+                onward.write(head);
+                onward.pipe(client);
+                client.pipe(onward);
+            },
+        );
+        onward.on('error', () => client.destroy());
+        client.on('error', () => onward.destroy());
+    });
 
     await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 
@@ -2813,6 +2857,8 @@ async function checkWith(browser, body) {
             own = await browser
                 .browserType()
                 .launch({
+                    // Full Chromium, as the shared browser (server.mjs)
+                    channel: 'chromium',
                     args: [
                         ...OWN_ARGS,
                         ...(microphone
