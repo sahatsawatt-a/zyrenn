@@ -4,13 +4,18 @@ namespace App\Http\Controllers\Drive;
 
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
+use App\Jobs\MakeThumbnail;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Models\Owner;
 use App\Support\Drive\PublicFiles;
+use App\Support\Drive\Thumbnails;
 use App\Support\Folders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -45,24 +50,94 @@ class DriveFileController extends Controller
             // As large as wanted on the machine's own network; capped by the public address
             'files.*' => ['required', 'file', ...DriveFile::sizeRule($request)],
             'folder' => ['nullable', 'string', Folders::rule(DriveFolder::class, $owner)],
+            // A file of the same name in the folder: kept beside it with a
+            // number (keep), or given these bytes in its place (replace)
+            'on_same' => ['nullable', 'in:keep,replace'],
         ]);
 
         $folder = $request->filled('folder')
             ? $owner->driveFolders()->where('ref_id', $request->string('folder'))->first()
             : null;
+        $onSame = $request->input('on_same');
 
-        $files = collect($request->file('files'))
-            ->map(fn ($upload) => DriveFile::store($upload, $owner, $folder, $request->user()));
+        $files = collect($request->file('files'))->map(function (UploadedFile $upload) use ($owner, $folder, $onSame, $request) {
+            $same = $onSame === null ? null : $this->sameIn($owner, $folder, $upload->getClientOriginalName());
+
+            if ($same !== null && $onSame === 'replace') {
+                Gate::authorize('update', $same);
+
+                return $same->replaceWith($upload);
+            }
+
+            $name = $same !== null
+                ? DriveFile::freeName($owner, $folder?->id, pathinfo($same->name, PATHINFO_FILENAME), (string) pathinfo($same->name, PATHINFO_EXTENSION))
+                : null;
+
+            return DriveFile::store($upload, $owner, $folder, $request->user(), $name);
+        });
 
         if ($request->expectsJson()) {
             return response()->json([
-                'files' => $files->map(fn (DriveFile $file) => $file->card()),
+                'files' => $files->map(fn (DriveFile $file) => [
+                    ...$file->card(),
+                    // The same bytes already in the Drive, under another name or folder
+                    'same_as' => ($twin = $file->twin()) ? ['ref_id' => $twin->ref_id, 'name' => $twin->name, 'folder' => $twin->folder?->name] : null,
+                ]),
             ], 201);
         }
 
         Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice('Uploaded :count file.|Uploaded :count files.', $files->count())]);
 
         return back();
+    }
+
+    /**
+     * Which of the files about to go up are in the folder already, by name
+     * (any case) and size: asked before sending them, so a big file already
+     * there is not sent again.
+     */
+    public function check(Request $request): JsonResponse
+    {
+        $owner = $this->owner($request, 'contribute');
+        $request->validate([
+            'folder' => ['nullable', 'string', Folders::rule(DriveFolder::class, $owner)],
+            'files' => ['required', 'array', 'max:1000'],
+            'files.*.name' => ['required', 'string', 'max:255'],
+            'files.*.size' => ['required', 'integer', 'min:0'],
+        ]);
+        $folder = $request->filled('folder')
+            ? $owner->driveFolders()->where('ref_id', $request->string('folder'))->first()
+            : null;
+        $asked = [];
+
+        foreach ($request->array('files') as $one) {
+            if (is_array($one) && is_string($one['name'] ?? null) && is_numeric($one['size'] ?? null)) {
+                $asked[] = ['name' => mb_strtolower($one['name']), 'size' => (int) $one['size']];
+            }
+        }
+
+        $there = $owner->driveFiles()
+            ->where('folder_id', $folder?->id)
+            ->whereIn(DB::raw('lower(name)'), array_column($asked, 'name'))
+            ->get(['id', 'ref_id', 'name', 'size']);
+
+        return response()->json([
+            'same' => collect($asked)
+                ->map(fn (array $one) => $there->first(fn (DriveFile $file) => mb_strtolower($file->name) === $one['name'] && (int) $file->size === $one['size']))
+                ->filter()
+                ->map(fn (DriveFile $file) => ['ref_id' => $file->ref_id, 'name' => $file->name, 'size' => (int) $file->size])
+                ->values(),
+        ]);
+    }
+
+    /** The file named so in the folder, any case, if there is one. */
+    private function sameIn(Owner $owner, ?DriveFolder $folder, string $name): ?DriveFile
+    {
+        return $owner->driveFiles()
+            ->where('folder_id', $folder?->id)
+            ->whereRaw('lower(name) = ?', [mb_strtolower($name)])
+            ->oldest('id')
+            ->first();
     }
 
     /**
@@ -75,6 +150,37 @@ class DriveFileController extends Controller
         Gate::authorize('view', $file);
 
         return $this->send($request, $file, watched: true);
+    }
+
+    /**
+     * A picture's small copy for the grid (Thumbnails), or the picture itself
+     * while it is being made (MakeThumbnail), and when it is small already or
+     * of a kind that is shown as it is. Never made here: a page's request
+     * stays quick however many large photos a folder holds.
+     */
+    public function thumb(Request $request, DriveFile $file): BinaryFileResponse
+    {
+        Gate::authorize('view', $file);
+        abort_unless($file->kind === 'image', 404);
+        $small = Thumbnails::kept($file);
+
+        if ($small === null) {
+            if (Thumbnails::wanted($file)) {
+                MakeThumbnail::dispatch($file->id);
+            }
+
+            return $this->send($request, $file);
+        }
+
+        $response = response()->file($small, [
+            'Content-Type' => 'image/webp',
+            'Cache-Control' => 'private, no-cache',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+        $response->setEtag(md5($small));
+        $response->isNotModified($request);
+
+        return $response;
     }
 
     /**

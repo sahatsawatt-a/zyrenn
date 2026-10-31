@@ -26,6 +26,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('throttle:10,1')
                 ->name('zip');
 
+            // Before the resource: "check" is no file
+            Route::post('files/check', [DriveFileController::class, 'check'])->middleware('throttle:120,1')->name('files.check');
             Route::resource('files', DriveFileController::class)->only(['store']);
             Route::resource('folders', DriveFolderController::class)->only(['store']);
             Route::post('photo-edits', [PhotoEditController::class, 'store'])->name('photo-edits.store');
@@ -45,6 +47,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('files/{file}/frames', [MediaEditController::class, 'frames'])->middleware('throttle:120,1')->name('files.frames');
         Route::get('files/{file}/wave', [MediaEditController::class, 'wave'])->middleware('throttle:120,1')->name('files.wave');
         Route::get('files/{file}/poster', [MediaEditController::class, 'poster'])->name('files.poster');
+        Route::get('files/{file}/thumb', [DriveFileController::class, 'thumb'])->name('files.thumb');
         Route::get('media-edits/{render}', [MediaEditController::class, 'show'])->name('media-edits.show');
         // A recording's words (#76)
         Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');

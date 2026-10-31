@@ -143,6 +143,51 @@ const failedDesk = await runBoard(
         await queue.locator('[data-test="upload-queue-close"]').click();
         await queue.waitFor({ state: 'detached' });
 
+        // ----------------------------------------- the same file again
+        await choose(page, [file('one.txt'), file('six.txt')]);
+        const same = page.locator('[data-test="upload-same"]');
+        await same.waitFor();
+        check(
+            'a file already in the folder, same name and size, is asked about first',
+            (await same.innerText()).includes(`${RUN}-one.txt`) &&
+                !(await same.innerText()).includes(`${RUN}-six.txt`),
+            await same.innerText(),
+        );
+        await page.locator('[data-test="upload-same-keep"]').click();
+        await soon(
+            'kept both: the new one lands beside it, said to be the same',
+            async () =>
+                (await statesOf()) === 'done,done' &&
+                (
+                    await rows
+                        .first()
+                        .locator('[data-test="upload-status"]')
+                        .innerText()
+                ).includes(`the same as ${RUN}-one.txt`),
+            async () => `${await statesOf()} ${await rows.first().innerText()}`,
+        );
+        await soon(
+            'under a name with a number',
+            async () =>
+                (await page
+                    .locator(
+                        `[title="${RUN}-one 2.txt"]:not([data-test="upload-name"])`,
+                    )
+                    .count()) === 1,
+        );
+        await queue.locator('[data-test="upload-queue-close"]').click();
+        await queue.waitFor({ state: 'detached' });
+
+        await choose(page, [file('two.txt')]);
+        await same.waitFor();
+        await page.locator('[data-test="upload-same-skip"]').click();
+        await same.waitFor({ state: 'detached' });
+        check(
+            'skipped, it does not go up at all',
+            (await queue.count()) === 0 && kept() === 7,
+            `${await queue.count()} ${kept()}`,
+        );
+
         // ------------------------------------ more while it runs, and away
         await choose(page, [file('held.txt')]);
         await soon(
@@ -186,7 +231,7 @@ const failedDesk = await runBoard(
             async () => (await statesOf()) === 'done,done',
             statesOf,
         );
-        check('so the folder has seven', kept() === 7, `${kept()}`);
+        check('so the folder has nine', kept() === 9, `${kept()}`);
         // The file turned away on purpose is the page's one error
         b.problems.splice(
             0,

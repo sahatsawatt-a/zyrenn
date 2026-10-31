@@ -6,17 +6,28 @@ const pending = new Map<
     { land: () => void; fail: (why: string) => void }
 >();
 
+// What the folder holds already, as the server would say
+let already: { ref_id: string; name: string; size: number }[] = [];
+const sentWith = new Map<string, unknown>();
+
+vi.mock('vue-sonner', () => ({ toast: { info: vi.fn() } }));
+
 vi.mock('@/lib/drive', () => {
     class UploadStopped extends Error {}
 
     return {
         UploadStopped,
+        sameInDrive: async () => already,
         uploadToDrive: (
             file: File,
             onProgress: (fraction: number) => void,
-            where: { request?: (request: { abort: () => void }) => void },
+            where: {
+                request?: (request: { abort: () => void }) => void;
+                onSame?: string | null;
+            },
         ) =>
             new Promise((resolve, reject) => {
+                sentWith.set(file.name, where.onSame ?? null);
                 where.request?.({
                     abort: () => reject(new UploadStopped()),
                 });
@@ -36,6 +47,7 @@ const {
     onUploaded,
     queueUploads,
     retryUpload,
+    sameAsk,
     uploads,
     uploadsLeft,
 } = await import('./uploads');
@@ -54,11 +66,13 @@ describe('the Drive upload queue', () => {
         }
 
         pending.clear();
+        sentWith.clear();
+        already = [];
         await settle();
     });
 
     it(`sends ${AT_ONCE} at a time, the rest when those land`, async () => {
-        queueUploads(files('a', 'b', 'c'), to);
+        await queueUploads(files('a', 'b', 'c'), to);
 
         expect(states()).toEqual(['a:sending', 'b:sending', 'c:waiting']);
         expect(uploadsLeft.value).toBe(3);
@@ -70,14 +84,14 @@ describe('the Drive upload queue', () => {
     });
 
     it('takes more while it runs', async () => {
-        queueUploads(files('a', 'b'), to);
-        queueUploads(files('c'), to);
+        await queueUploads(files('a', 'b'), to);
+        await queueUploads(files('c'), to);
 
         expect(states()).toEqual(['a:sending', 'b:sending', 'c:waiting']);
     });
 
     it('a failed one says why, and is tried again on its own', async () => {
-        queueUploads(files('a', 'b'), to);
+        await queueUploads(files('a', 'b'), to);
         pending.get('a')!.fail('a is too large or not allowed.');
         pending.get('b')!.land();
         await settle();
@@ -95,7 +109,7 @@ describe('the Drive upload queue', () => {
     });
 
     it('stopping one takes it off and starts the next', async () => {
-        queueUploads(files('a', 'b', 'c'), to);
+        await queueUploads(files('a', 'b', 'c'), to);
         cancelUpload(uploads.value[0].id);
         await settle();
 
@@ -105,7 +119,7 @@ describe('the Drive upload queue', () => {
     it('tells the page as each lands, and clears what is finished', async () => {
         const heard: string[] = [];
         const stop = onUploaded((upload) => heard.push(upload.file.name));
-        queueUploads(files('a', 'b'), to);
+        await queueUploads(files('a', 'b'), to);
         pending.get('b')!.land();
         await settle();
         stop();
@@ -114,5 +128,40 @@ describe('the Drive upload queue', () => {
 
         clearUploads();
         expect(states()).toEqual(['a:sending']);
+    });
+
+    it('asks once about files already in the folder, and does as answered', async () => {
+        already = [{ ref_id: 'r1', name: 'b', size: 10 }];
+
+        // Skipped: the rest go up
+        const skipping = queueUploads(files('a', 'b'), to);
+        await settle();
+        expect(sameAsk.value?.names).toEqual(['b']);
+        sameAsk.value!.answer('skip');
+        await skipping;
+        expect(sameAsk.value).toBeNull();
+        expect(states()).toEqual(['a:sending']);
+
+        // Replaced: that one says so, the others don't
+        cancelUpload(uploads.value[0].id);
+        const replacing = queueUploads(files('b', 'c'), to);
+        await settle();
+        sameAsk.value!.answer('replace');
+        await replacing;
+        expect([sentWith.get('b'), sentWith.get('c')]).toEqual([
+            'replace',
+            null,
+        ]);
+
+        // Stopped there: nothing goes up
+        while (uploads.value.length) {
+            cancelUpload(uploads.value[0].id);
+        }
+
+        const cancelled = queueUploads(files('b'), to);
+        await settle();
+        sameAsk.value!.answer('cancel');
+        await cancelled;
+        expect(states()).toEqual([]);
     });
 });

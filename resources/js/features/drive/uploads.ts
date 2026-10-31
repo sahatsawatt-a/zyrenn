@@ -1,6 +1,7 @@
-import { computed, reactive } from 'vue';
+import { computed, reactive, shallowRef } from 'vue';
+import { toast } from 'vue-sonner';
 import type { DriveFile } from '@/lib/drive';
-import { UploadStopped, uploadToDrive } from '@/lib/drive';
+import { UploadStopped, sameInDrive, uploadToDrive } from '@/lib/drive';
 
 /**
  * Files on their way into a Drive, one request each, a few at a time: many
@@ -20,6 +21,8 @@ export interface Upload {
     // That folder's name, or "Drive", for the list to say
     where: string;
     state: UploadState;
+    // One of the same name already in the folder: kept beside it, or replaced
+    onSame: SameChoice | null;
     // How much of it has gone, 0 to 1
     sent: number;
     error: string | null;
@@ -68,17 +71,66 @@ export const uploadsSent = computed(() => {
     );
 });
 
-/** Files into a Drive's folder, behind those already waiting. */
-export function queueUploads(
+export type SameChoice = 'keep' | 'replace';
+
+/** Files about to go up that are in the folder already, waiting for a choice. */
+export interface SameAsk {
+    names: string[];
+    where: string;
+    answer: (choice: SameChoice | 'skip' | 'cancel') => void;
+}
+
+/** The question open now, if any (UploadQueue shows it). */
+export const sameAsk = shallowRef<SameAsk | null>(null);
+
+/**
+ * Files into a Drive's folder, behind those already waiting. Any the folder
+ * holds already -- the same name and size -- are asked about first, once for
+ * them all: skipped, kept beside the one there, or put in its place.
+ */
+export async function queueUploads(
     files: File[],
     to: { url: string; folder: string | null; where: string },
-): void {
+): Promise<void> {
+    const same = await sameInDrive(to.url, to.folder, files);
+    const isSame = (file: File) =>
+        same.some(
+            (one) =>
+                one.name.toLowerCase() === file.name.toLowerCase() &&
+                one.size === file.size,
+        );
+    let choice: SameChoice | null = null;
+
+    if (same.length) {
+        const answer = await new Promise<SameChoice | 'skip' | 'cancel'>(
+            (answer) =>
+                (sameAsk.value = {
+                    names: same.map((one) => one.name),
+                    where: to.where,
+                    answer,
+                }),
+        );
+        sameAsk.value = null;
+
+        if (answer === 'cancel') {
+            return;
+        }
+
+        if (answer === 'skip') {
+            files = files.filter((file) => !isSame(file));
+            toast.info(`Skipped ${same.length} already in ${to.where}.`);
+        } else {
+            choice = answer;
+        }
+    }
+
     for (const file of files) {
         queue.push({
             id: next++,
             file,
             ...to,
             state: 'waiting',
+            onSame: choice && isSame(file) ? choice : null,
             sent: 0,
             error: null,
             stored: null,
@@ -175,6 +227,7 @@ async function send(shown: Upload): Promise<void> {
             {
                 url: shown.url,
                 folder: shown.folder,
+                onSame: shown.onSame,
                 request: (request) => requests.set(shown.id, request),
             },
         );

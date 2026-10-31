@@ -13,10 +13,19 @@ import { computed, ref } from 'vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     cancelUpload,
     cancelUploads,
     clearUploads,
     retryUpload,
+    sameAsk,
     uploads,
     uploadsLeft,
     uploadsSent,
@@ -50,6 +59,15 @@ const heading = computed(() => {
     return `${done.value} ${done.value === 1 ? 'file' : 'files'} uploaded`;
 });
 
+// Files already in the folder: named, a few of them
+const sameShown = computed(() => {
+    const names = sameAsk.value?.names ?? [];
+
+    return names.length > 4
+        ? [...names.slice(0, 3), `and ${names.length - 3} more`]
+        : names;
+});
+
 const status = (upload: Upload) => {
     switch (upload.state) {
         case 'waiting':
@@ -57,7 +75,9 @@ const status = (upload: Upload) => {
         case 'sending':
             return `${Math.round(upload.sent * 100)}% of ${formatBytes(upload.file.size)}`;
         case 'done':
-            return `In ${upload.where}`;
+            return upload.stored?.same_as
+                ? `In ${upload.where} · the same as ${upload.stored.same_as.name}${upload.stored.same_as.folder ? ` in ${upload.stored.same_as.folder}` : ''}`
+                : `In ${upload.where}`;
         default:
             return upload.error ?? 'Couldn’t upload it.';
     }
@@ -65,6 +85,52 @@ const status = (upload: Upload) => {
 </script>
 
 <template>
+    <Dialog
+        :open="sameAsk !== null"
+        @update:open="(open) => !open && sameAsk?.answer('cancel')"
+    >
+        <DialogContent class="sm:max-w-md" data-test="upload-same">
+            <DialogHeader>
+                <DialogTitle>
+                    {{
+                        sameAsk?.names.length === 1
+                            ? 'This file is already in'
+                            : `${sameAsk?.names.length} files are already in`
+                    }}
+                    {{ sameAsk?.where }}
+                </DialogTitle>
+                <DialogDescription>
+                    The same name and size. Replacing keeps where they are
+                    shown: notes and boards show the new one.
+                </DialogDescription>
+            </DialogHeader>
+            <ul class="text-muted-foreground space-y-0.5 text-sm">
+                <li v-for="name in sameShown" :key="name" class="truncate">
+                    {{ name }}
+                </li>
+            </ul>
+            <DialogFooter class="gap-2">
+                <Button
+                    variant="secondary"
+                    data-test="upload-same-skip"
+                    @click="sameAsk?.answer('skip')"
+                    >Skip</Button
+                >
+                <Button
+                    variant="secondary"
+                    data-test="upload-same-keep"
+                    @click="sameAsk?.answer('keep')"
+                    >Keep both</Button
+                >
+                <Button
+                    data-test="upload-same-replace"
+                    @click="sameAsk?.answer('replace')"
+                    >Replace</Button
+                >
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
     <section
         v-if="uploads.length"
         class="bg-background fixed right-4 bottom-4 z-50 w-80 overflow-hidden rounded-lg border shadow-lg max-sm:inset-x-2 max-sm:bottom-2 max-sm:w-auto print:hidden"

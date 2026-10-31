@@ -10,6 +10,8 @@
  *   POST /wave     {video, from, to, width, height}: a picture of its sound between two times
  *   POST /render   {id, videos, music?, edit}: the edit made, answered as the MP4 itself
  *   POST /playable {id, video, keep_size?}: a copy every browser plays (H.264), answered as the MP4 itself
+ *   POST /poster   {video, width?}: a frame from near its start as a JPEG, read from the app without
+ *                  fetching the whole video (posters wait for each other, not for renders)
  *   GET  /render/<id>: how far a render or a copy is, 0 to 1
  *
  * A video is {key, url}. One render or copy at a time: the next waits its turn.
@@ -253,6 +255,8 @@ async function frames(path, times, width) {
 /** How far each render is, by its id. */
 const progress = new Map();
 let turn = Promise.resolve();
+// Posters one at a time too, but apart: a long render never holds up a list
+let posterTurn = Promise.resolve();
 
 async function render(body, res) {
     const id = String(body?.id ?? '');
@@ -448,6 +452,80 @@ async function playable(body, res) {
 }
 
 /**
+ * A frame from near a video's start, as JPEG bytes: a second in, or a quarter
+ * of the way for a shorter one. ffmpeg reads it from the app by HTTP range
+ * requests -- only the frames it needs -- rather than the whole video being
+ * fetched into the cache first, which for a 4 GB film is 4 GB for one frame.
+ */
+async function poster(body, res) {
+    const video = body?.video;
+
+    if (!video || typeof video.url !== 'string' || !video.url.startsWith('/')) {
+        throw Object.assign(new Error('A poster needs its video.'), {
+            status: 422,
+        });
+    }
+
+    const url = `${ORIGIN}${video.url}`;
+    const width = Math.min(1280, Math.max(64, Number(body.width) || 480));
+    const mine = posterTurn.then(async () => {
+        const duration = Number(
+            String(
+                await run('ffprobe', [
+                    '-v',
+                    'error',
+                    '-show_entries',
+                    'format=duration',
+                    '-of',
+                    'csv=p=0',
+                    url,
+                ]).catch(() => '0'),
+            ).trim(),
+        );
+        const at = Math.min(1, Math.max(0, (duration || 0) / 4));
+
+        return run(
+            'ffmpeg',
+            [
+                '-hide_banner',
+                '-loglevel',
+                'error',
+                '-ss',
+                String(at),
+                '-i',
+                url,
+                '-frames:v',
+                '1',
+                '-vf',
+                `scale='min(${width},iw)':-2`,
+                '-q:v',
+                '4',
+                '-f',
+                'image2',
+                '-c:v',
+                'mjpeg',
+                'pipe:1',
+            ],
+            true,
+        );
+    });
+    posterTurn = mine.catch(() => {});
+    const jpeg = await mine;
+
+    if (!jpeg?.length) {
+        throw Object.assign(new Error('No frame could be drawn.'), {
+            status: 422,
+        });
+    }
+
+    res.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': jpeg.length,
+    });
+    res.end(jpeg);
+}
+
+/**
  * Runs `make` once the one before it is done -- one ffmpeg at a time -- its
  * state kept by `id` for a while after, failed or not.
  */
@@ -526,9 +604,14 @@ http.createServer(async (req, res) => {
 
         if (
             req.method !== 'POST' ||
-            !['/probe', '/frames', '/wave', '/render', '/playable'].includes(
-                path,
-            )
+            ![
+                '/probe',
+                '/frames',
+                '/wave',
+                '/render',
+                '/playable',
+                '/poster',
+            ].includes(path)
         ) {
             return answer(res, 404, {
                 error: `no route for ${req.method} ${path}`,
@@ -560,6 +643,8 @@ http.createServer(async (req, res) => {
                 });
             case '/playable':
                 return await playable(body, res);
+            case '/poster':
+                return await poster(body, res);
             default:
                 return await render(body, res);
         }

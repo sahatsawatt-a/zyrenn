@@ -28,7 +28,7 @@ import type { DriveFile } from '@/lib/drive';
 import { transcribe } from '@/lib/drive';
 import { canChange } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
-import { poster, show } from '@/routes/drive/files';
+import { poster, show, thumb } from '@/routes/drive/files';
 import Tip from '@/components/common/Tip.vue';
 
 // A file in the Drive grid. Drag handlers bound on it fall through to the card.
@@ -177,9 +177,10 @@ const icon = computed(
                         <Play class="size-5 fill-current" />
                     </span>
                 </div>
+                <!-- Its small copy, made once, not the photo itself -->
                 <img
                     v-else-if="file.is_image"
-                    :src="file.url"
+                    :src="thumb.url(file.ref_id)"
                     :alt="file.name"
                     loading="lazy"
                     class="size-full object-cover transition-transform group-hover:scale-[1.02]"

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Drive;
 
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
+use App\Jobs\MakeVideoPoster;
 use App\Models\Drive\DriveFile;
 use App\Support\Drive\MediaEdit;
 use App\Support\Drive\MediaRenders;
@@ -90,15 +91,26 @@ class MediaEditController extends Controller
     }
 
     /**
-     * A video's small picture, for a list of them: made once on the server,
-     * so a list of many videos never loads each one to show it.
+     * A video's small picture, for a list of them: made once, by a queued job
+     * (MakeVideoPoster), so a list of many videos never loads each one to
+     * show it. Until it is made, a plain frame stands in -- this request never
+     * waits on the media service, which fetches the video back through the app.
      */
     public function poster(DriveFile $file): HttpResponse
     {
         Gate::authorize('view', $file);
         abort_unless($file->kind === 'video', 404);
-        $jpeg = rescue(fn () => Media::poster($file), report: false);
-        abort_if(! is_string($jpeg), 404);
+        $jpeg = Media::poster($file);
+
+        if ($jpeg === null) {
+            MakeVideoPoster::dispatch($file->id);
+
+            return response(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 9"><rect width="16" height="9" fill="#18181b"/></svg>',
+                200,
+                ['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'no-store'],
+            );
+        }
 
         return response($jpeg, 200, ['Content-Type' => 'image/jpeg', 'Cache-Control' => 'private, max-age=86400']);
     }

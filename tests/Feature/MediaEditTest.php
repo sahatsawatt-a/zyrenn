@@ -67,6 +67,7 @@ class MediaEditTest extends TestCase
                 $path === '/probe' => Http::response($this->probes[explode('-', $request->data()['video']['key'])[0]]),
                 $path === '/frames' => Http::response(['frames' => array_map(fn () => 'data:image/jpeg;base64,/9j/4AAQ', $request->data()['times'])]),
                 $path === '/wave' => Http::response(['wave' => 'data:image/png;base64,iVBORw0KGgo=']),
+                $path === '/poster' => Http::response("\xFF\xD8\xFF poster", 200, ['Content-Type' => 'image/jpeg']),
                 $path === '/render' => Http::response('made bytes', 200, ['Content-Type' => $made === 'audio' ? 'audio/mp4' : 'video/mp4', 'X-Kind' => $made, 'X-Duration' => '5', 'X-Width' => '720', 'X-Height' => '1280']),
                 default => Http::response(['state' => 'unknown', 'done' => 0]),
             };
@@ -258,12 +259,16 @@ class MediaEditTest extends TestCase
         $this->get(route('projects.media.index', ['project' => $this->project, 'kind' => 'audio']))
             ->assertInertia(fn (Assert $page) => $page->has('files', 1)->where('files.0.name', 'Voice.m4a'));
 
-        // A video's small picture: made once, and the same again
+        // A video's small picture: a plain frame at once while a worker makes
+        // it (here at once) -- the page's request never waits on the service --
+        // by one ask that reads only its start, then kept
         $clip = DriveFile::query()->where('name', 'Clip.mp4')->sole();
         $this->mediaAnswers();
+        $this->get(route('drive.files.poster', $clip))->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->get(route('drive.files.poster', $clip))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('drive.files.poster', $clip))->assertOk();
-        Http::assertSentCount(2);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/poster') && str_contains((string) $request['video']['url'], 'signature='));
 
         // In the sidebar: one's own space and General have it on
         $this->assertFalse(Apps::REGISTRY['media']);

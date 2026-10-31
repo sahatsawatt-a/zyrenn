@@ -48,26 +48,40 @@ final class Media
 
     /**
      * A small picture of a video, to know it by in a list: a frame from near
-     * its start, as JPEG bytes -- made once, and kept as long as its bytes
-     * are the same. Null when none can be drawn.
+     * its start, as JPEG bytes, if it has been made (makePoster). Never asks
+     * the service: a page's request waiting on it, while the service fetches
+     * the video back through the app, can hold every PHP worker at once.
      */
     public static function poster(DriveFile $file): ?string
     {
-        $path = 'media-posters/'.self::key($file).'.jpg';
         $disk = Storage::disk('local');
+        $path = self::posterPath($file);
 
-        if (! $disk->exists($path)) {
-            $at = min(1.0, max(0.0, (float) self::probe($file)['duration'] / 4));
-            $frame = self::frames($file, [$at], 480)[0] ?? null;
+        return $disk->exists($path) ? $disk->get($path) : null;
+    }
 
-            if (! is_string($frame)) {
-                return null;
-            }
+    /**
+     * Makes `$file`'s poster and keeps it, from a queued job (MakeVideoPoster),
+     * never a page's request. The service reads only the start of the video.
+     *
+     * @throws RuntimeException when none could be drawn
+     */
+    public static function makePoster(DriveFile $file): void
+    {
+        $response = Http::timeout(300)->connectTimeout(10)
+            ->post(self::url('/poster'), ['video' => self::video($file), 'width' => 480]);
 
-            $disk->put($path, (string) base64_decode(substr($frame, strpos($frame, ',') + 1)));
+        if (! $response->successful() || $response->body() === '') {
+            throw new RuntimeException('The media service drew no poster: '.$response->status());
         }
 
-        return $disk->get($path);
+        Storage::disk('local')->put(self::posterPath($file), $response->body());
+    }
+
+    /** Where `$file`'s poster is kept: by its bytes, so new ones get a new one. */
+    private static function posterPath(DriveFile $file): string
+    {
+        return 'media-posters/'.self::key($file).'.jpg';
     }
 
     /**

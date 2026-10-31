@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Drive\PictureLooks;
 use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\PublicFiles;
+use App\Support\Drive\Thumbnails;
 use App\Support\Drive\VideoMp4;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -43,6 +44,7 @@ use Illuminate\Support\Str;
  * @property string|null $mime
  * @property string|null $ext
  * @property int $size
+ * @property string|null $sha256
  * @property string $kind
  * @property int|null $source_id
  * @property int|null $edits_count
@@ -50,7 +52,7 @@ use Illuminate\Support\Str;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'folder_id', 'path', 'mime', 'ext', 'size', 'kind', 'source_id', 'edit'])]
+#[Fillable(['name', 'folder_id', 'path', 'mime', 'ext', 'size', 'sha256', 'kind', 'source_id', 'edit'])]
 class DriveFile extends Model
 {
     /** @use HasFactory<DriveFileFactory> */
@@ -139,6 +141,7 @@ class DriveFile extends Model
         static::deleted(function (DriveFile $file) {
             Storage::disk(self::DISK)->delete($file->path);
             PlayableCopy::forget($file);
+            Thumbnails::forget($file);
         });
     }
 
@@ -205,25 +208,79 @@ class DriveFile extends Model
     /**
      * Store an upload in the owner's Drive, as uploaded by $by.
      */
-    public static function store(UploadedFile $upload, Owner $owner, ?DriveFolder $folder = null, ?User $by = null): self
+    public static function store(UploadedFile $upload, Owner $owner, ?DriveFolder $folder = null, ?User $by = null, ?string $name = null): self
     {
         $ext = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: 'bin');
         $mime = $upload->getMimeType() ?: $upload->getClientMimeType();
+        // Read before it is moved: its bytes known again, under any name
+        $sha256 = hash_file('sha256', (string) $upload->getRealPath()) ?: null;
         $path = $upload->storeAs($owner->driveDirectory(), Str::random(32).'.'.$ext, self::DISK);
 
         $file = new self([
             'folder_id' => $folder?->id,
-            'name' => $upload->getClientOriginalName(),
+            'name' => $name ?? $upload->getClientOriginalName(),
             'path' => $path,
             'mime' => $mime,
             'ext' => $ext,
             'size' => $upload->getSize(),
+            'sha256' => $sha256,
             'kind' => self::kindFor($mime, $ext),
         ]);
         $file->created_by = $by?->id;
         $owner->driveFiles()->save($file);
 
         return $file;
+    }
+
+    /**
+     * Another file of the same owner with the same bytes, if there is one:
+     * the oldest, for "the same as …".
+     */
+    public function twin(): ?self
+    {
+        if ($this->sha256 === null) {
+            return null;
+        }
+
+        return self::query()
+            ->where('sha256', $this->sha256)
+            ->where('user_id', $this->user_id)
+            ->where('project_id', $this->project_id)
+            ->whereKeyNot($this->id)
+            ->oldest('id')
+            ->first();
+    }
+
+    /**
+     * New bytes for this file, from `$upload`: kept under its name, in its
+     * folder, by its link, so every note and board showing it shows them.
+     * What was made of the old bytes (a transcript) goes with them.
+     */
+    public function replaceWith(UploadedFile $upload): self
+    {
+        $ext = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: 'bin');
+        $mime = $upload->getMimeType() ?: $upload->getClientMimeType();
+        $sha256 = hash_file('sha256', (string) $upload->getRealPath()) ?: null;
+        $old = $this->path;
+        $directory = dirname($old) === '.' ? '' : dirname($old);
+        $path = $upload->storeAs($directory, Str::random(32).'.'.$ext, self::DISK);
+
+        $this->transcript()->delete();
+        Thumbnails::forget($this);
+        $this->forceFill([
+            'path' => $path,
+            'mime' => $mime,
+            'ext' => $ext,
+            'size' => $upload->getSize(),
+            'sha256' => $sha256,
+            'kind' => self::kindFor($mime, $ext),
+        ])->save();
+
+        // The old bytes let go of a while later: someone may be part way
+        // through fetching them
+        dispatch(fn () => Storage::disk(self::DISK)->delete($old))->delay(now()->addMinutes(10));
+
+        return $this;
     }
 
     /**

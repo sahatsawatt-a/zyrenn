@@ -39,6 +39,8 @@ export type DriveFile = {
     // is almost the same picture (PictureLooks::SAME)
     alike?: number;
     same?: boolean;
+    // Only in an upload's answer: the same bytes already in the Drive
+    same_as?: { ref_id: string; name: string; folder: string | null } | null;
     // Only in the Drive's own listing: a recording's transcript, how far it has got
     transcript?: { state: TranscriptState; progress: number } | null;
 };
@@ -111,6 +113,8 @@ export function uploadToDrive(
         url?: string;
         folder?: string | null;
         request?: (request: XMLHttpRequest) => void;
+        // A file of the same name in the folder: kept beside it, or replaced
+        onSame?: 'keep' | 'replace' | null;
     } = {},
 ): Promise<DriveFile> {
     const body = new FormData();
@@ -118,6 +122,10 @@ export function uploadToDrive(
 
     if (where.folder) {
         body.append('folder', where.folder);
+    }
+
+    if (where.onSame) {
+        body.append('on_same', where.onSame);
     }
 
     return new Promise((resolve, reject) => {
@@ -157,6 +165,35 @@ export function uploadToDrive(
         where.request?.(request);
         request.send(body);
     });
+}
+
+/**
+ * Which of `files` are in the folder already, by name and size: asked before
+ * they go up, at the Drive's upload address `url` and "/check". None when it
+ * can't be told, so the files go up as they would have.
+ */
+export async function sameInDrive(
+    url: string,
+    folder: string | null,
+    files: File[],
+): Promise<{ ref_id: string; name: string; size: number }[]> {
+    try {
+        const response = await fetch(`${url}/check`, {
+            method: 'POST',
+            headers: { ...jsonHeaders(), 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                folder,
+                files: files.map((file) => ({
+                    name: file.name,
+                    size: file.size,
+                })),
+            }),
+        });
+
+        return response.ok ? ((await response.json()).same ?? []) : [];
+    } catch {
+        return [];
+    }
 }
 
 /** An upload stopped on purpose, which is no failure to show. */
