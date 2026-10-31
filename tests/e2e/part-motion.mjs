@@ -5,7 +5,7 @@
 // the 3D (`data-motion`), as a person sees it move. With its room's lights
 // put out, what shines is seen in the dark: how bright the 3D is, as a
 // person sees it.
-import { open, removeAt, runBoard, tinker } from './harness.mjs';
+import { open, quiet, removeAt, runBoard, tinker } from './harness.mjs';
 
 const WHO = process.env.E2E_EMAIL ?? 'test@example.com';
 const as = `App\\Mcp\\Servers\\UserServer::actingAs(App\\Models\\User::where('email', '${WHO}')->first())`;
@@ -117,6 +117,24 @@ await runBoard(
             () => brightness(view),
         );
 
+        // A display counts, its segments lit a digit at a time
+        await open(page, `${base}/parts/system:display_5161as`);
+        await view.locator('canvas').waitFor();
+        const lit = () =>
+            view.locator('[data-motion]').getAttribute('data-motion');
+        check('a display shown still is dark', !(await lit()).includes('1.00'));
+        await view.locator('[data-test="part-model-play"]').click();
+        const first = await soon(
+            'shown working, it lights some of its segments',
+            async () => ((await lit()).includes('1.00') ? await lit() : null),
+        );
+        await soon('and others in turn: it counts', async () => {
+            const now = await lit();
+
+            return now.includes('1.00') && now !== first;
+        });
+        await view.locator('[data-test="part-model-play"]').click();
+
         await open(page, `${base}/parts/bb_pot`);
         await view.locator('canvas').waitFor();
         check(
@@ -186,6 +204,9 @@ await runBoard(
             async () => (await along(picked)) === 0,
             () => along(picked),
         );
+
+        // 3D pages opened one after another: a socket cut off as one opens
+        quiet(ctx);
     },
     { canvas: false },
 );

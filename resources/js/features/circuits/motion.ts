@@ -18,8 +18,15 @@ export type Motion = {
     slide?: Point;
     // Turns a second at full speed
     spin?: { axis: Axis; about: Point; rate: number };
-    // "heat": a filament's colour, from dull red to white as it is driven
-    glow?: { colour?: string; at: Point; reach: number };
+    // "heat": a filament's colour, from dull red to white as it is driven;
+    // `light: false` for one of many small ones (a display's segments),
+    // that glows without a light of its own
+    glow?: { colour?: string; at: Point; reach: number; light?: boolean };
+    // Shown working as a sequence rather than a sweep: each character a
+    // step of `beat` seconds (0.8 unless said), "1" lit and "0" dark (or
+    // "0"-"9" as far along) -- a display counting, a bar graph filling
+    steps?: string;
+    beat?: number;
     live?: 'knob' | 'glow' | 'pressed' | 'on' | 'angle' | 'speed';
 };
 
@@ -84,6 +91,15 @@ const smooth = (x: number) => x * x * (3 - 2 * x);
  * dimming, a button pressed and let go, a switch slid over and back.
  */
 export const shownAt = (motion: Motion, t: number): number => {
+    if (motion.steps) {
+        const step =
+            motion.steps[
+                Math.floor(t / (motion.beat ?? 0.8)) % motion.steps.length
+            ];
+
+        return step === '1' ? 1 : Number(step) / 9 || 0;
+    }
+
     switch (motion.live) {
         case 'pressed': {
             const at = t % 1.5;
@@ -161,7 +177,7 @@ export const poseAt = (
     }
 
     if (motion.glow) {
-        const { colour, at, reach } = motion.glow;
+        const { colour, at, reach, light } = motion.glow;
 
         return {
             glow: {
@@ -177,6 +193,8 @@ export const poseAt = (
                         : colour,
                 at,
                 reach,
+                ...(light === false ? { light } : {}),
+                ...(colour === 'heat' ? { hot: true } : {}),
             },
         };
     }

@@ -19,5 +19,117 @@
             "label": "Body",
             "value": "25.4 × 10.2 mm, 8 mm tall"
         }
+    ],
+    "motion": [
+        {
+            "parts": ["bar_glow_0"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [-11.43, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "01111111111111111111",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_1"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [-8.89, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00111111111111111110",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_2"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [-6.35, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00011111111111111100",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_3"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [-3.81, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00001111111111111000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_4"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [-1.27, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000111111111110000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_5"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [1.27, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000011111111100000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_6"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [3.81, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000001111111000000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_7"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [6.35, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000000111110000000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_8"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [8.89, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000000011100000000",
+            "beat": 0.22
+        },
+        {
+            "parts": ["bar_glow_9"],
+            "glow": {
+                "colour": "#ff3b30",
+                "at": [11.43, 0, 8.3],
+                "reach": 5,
+                "light": false
+            },
+            "steps": "00000000001000000000",
+            "beat": 0.22
+        }
     ]
 }

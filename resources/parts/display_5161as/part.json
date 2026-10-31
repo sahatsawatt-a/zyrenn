@@ -19,5 +19,95 @@
             "label": "Pins",
             "value": "ten: five along the top, five along the bottom, 15.24 mm apart"
         }
+    ],
+    "motion": [
+        {
+            "parts": ["segment_a"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [0.5, 6.3, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1011011111",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_b"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [3.6, 3.15, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1111100111",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_c"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [2.5, -3.15, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1101111111",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_d"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [-1.7, -6.3, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1011011011",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_e"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [-4.8, -3.15, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1010001010",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_f"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [-3.7, 3.15, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "1000111011",
+            "beat": 0.9
+        },
+        {
+            "parts": ["segment_g"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [-0.6, 0, 8.1],
+                "reach": 6,
+                "light": false
+            },
+            "steps": "0011111011",
+            "beat": 0.9
+        },
+        {
+            "parts": ["dot"],
+            "glow": {
+                "colour": "#ff2d1a",
+                "at": [3.39, -6.3, 8.1],
+                "reach": 4,
+                "light": false
+            },
+            "steps": "0101010101",
+            "beat": 0.9
+        }
     ]
 }

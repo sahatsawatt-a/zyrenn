@@ -19,6 +19,10 @@ export type Pose = {
         // Where the light comes from, and how far it reaches, in mm
         at: Point;
         reach: number;
+        // False: it glows without a light of its own (one of many small ones)
+        light?: boolean;
+        // White hot, as a filament is: brighter than a coloured glow
+        hot?: boolean;
     };
 };
 
@@ -60,19 +64,36 @@ export const moverOf = (
                 part.userData.shines = true;
             }
         });
-        light = new PointLight('#ffffff', 0, glow.reach * 4, 1);
-        light.position.set(...glow.at);
-        // Its shadows, drawn only while the room is dark (useModelStage)
-        light.castShadow = true;
-        light.shadow.mapSize.set(512, 512);
-        light.shadow.camera.near = 0.3;
-        light.shadow.bias = -0.002;
-        light.shadow.radius = 3;
-        inner.add(light);
+        if (glow.light !== false) {
+            light = new PointLight('#ffffff', 0, glow.reach * 4, 1);
+            light.position.set(...glow.at);
+            // Its shadows, drawn only while the room is dark (useModelStage)
+            light.castShadow = true;
+            light.shadow.mapSize.set(512, 512);
+            light.shadow.camera.near = 0.3;
+            light.shadow.bias = -0.002;
+            light.shadow.radius = 3;
+            inner.add(light);
+        }
     }
 
     return { outer, inner, light, lit };
 };
+
+/**
+ * How much less a coloured glow shines in the dark for being pale: white
+ * glares far more than red at the same strength, so a white screen would
+ * be a haze where a red LED is a glow.
+ */
+const paler = (colour: Color) =>
+    Math.min(
+        1,
+        0.3 /
+            Math.max(
+                0.05,
+                0.2126 * colour.r + 0.7152 * colour.g + 0.0722 * colour.b,
+            ),
+    );
 
 /**
  * Where it is now, and how brightly it shines. In a dark room (`dark`) as
@@ -108,15 +129,26 @@ export const pose = (mover: Mover, now: Pose, dark = false) => {
     );
 
     // A filament white hot, the glass round it lit softly by it; a coloured
-    // body (an LED's epoxy) in its colour, not washed out to white
-    const bright = glow.colour ? (dark ? 3 : 4) : dark ? 3 : 1.4;
+    // body (an LED's epoxy, a display's segment) in its colour, not washed
+    // out to white
+    const bright = glow.hot ? (dark ? 3 : 4) : dark ? 3 * paler(colour) : 1.4;
     const round = dark ? 0.7 : 0.9;
 
     for (const material of mover.lit) {
         material.userData.opacity ??= material.opacity;
         const clear = 1 - material.userData.opacity;
-        const around = !!glow.colour && clear > 0;
-        material.emissive.set(glow.colour ?? material.color);
+        const around = !!glow.hot && clear > 0;
+        // A pale diffuser (a display's segment) takes the colour it is lit
+        // with, as it does, rather than glowing white over it
+        material.userData.color ??= material.color.clone();
+
+        if (glow.colour && !glow.hot && !around) {
+            material.color
+                .copy(material.userData.color)
+                .lerp(colour, Math.min(amount, 1) * 0.85);
+        }
+
+        material.emissive.set(glow.colour ?? material.userData.color);
         material.emissiveIntensity =
             Math.min(amount, 1.6) * (around ? round : bright);
         // Lit, a clear body is filled with its light, not seen through

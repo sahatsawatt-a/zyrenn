@@ -23,5 +23,18 @@
             "label": "Size",
             "value": "27.3 × 27.8 mm, four pins along its top"
         }
+    ],
+    "motion": [
+        {
+            "parts": ["oled_*"],
+            "glow": {
+                "colour": "#d6e6ff",
+                "at": [0, -0.4, 4],
+                "reach": 18,
+                "light": false
+            },
+            "steps": "0011111111111111",
+            "beat": 0.4
+        }
     ]
 }
