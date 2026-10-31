@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Events\AppUpdated;
 use App\Http\Controllers\Admin\ServerController;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Sleep;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
@@ -40,6 +42,18 @@ class ServerAdminTest extends TestCase
                 ->where('pool.workers', null));
 
         $this->actingAs($admin)->getJson(route('admin.server.workers'))->assertOk()->assertJsonPath('served_by', PHP_SAPI);
+    }
+
+    public function test_the_update_notice_is_shown_to_the_admin_who_asks_alone()
+    {
+        Event::fake([AppUpdated::class]);
+        $admin = User::factory()->create(['is_admin' => true]);
+
+        $this->actingAs(User::factory()->create())->postJson(route('admin.server.update-notice'))->assertForbidden();
+        $this->actingAs($admin)->postJson(route('admin.server.update-notice'))->assertOk();
+
+        Event::assertDispatched(AppUpdated::class, fn (AppUpdated $event) => $event->only === $admin->id && str_starts_with($event->build, 'preview-'));
+        Event::assertDispatchedTimes(AppUpdated::class, 1);
     }
 
     public function test_a_slow_request_takes_as_long_as_asked_and_no_longer_than_the_most()

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Events\AppUpdated;
 use App\Http\Controllers\Controller;
 use App\Support\Drive\PublicFiles;
 use Illuminate\Http\JsonResponse;
@@ -77,6 +78,20 @@ class ServerController extends Controller
         Sleep::for($seconds)->seconds();
 
         return response()->json(['worker' => getmypid(), 'took' => (int) round((microtime(true) - $began) * 1000)]);
+    }
+
+    /**
+     * The notice an update brings ("Zyrenn was updated", then a reload at a
+     * quiet moment), told to the admin who asks and nobody else: to see it,
+     * or for a check to film it, without reloading anyone's pages.
+     */
+    public function updateNotice(Request $request): JsonResponse
+    {
+        Gate::authorize('admin');
+
+        broadcast(new AppUpdated('preview-'.now()->getTimestamp(), $request->user()->id));
+
+        return response()->json(['told' => $request->user()->id]);
     }
 
     /** A request with nothing to do: answered at once, by whichever worker is free. */

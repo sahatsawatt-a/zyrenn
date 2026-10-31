@@ -55,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('workers', [ServerController::class, 'workers'])->name('workers');
         Route::get('slow', [ServerController::class, 'slow'])->middleware('throttle:60,1')->name('slow');
         Route::get('quick', [ServerController::class, 'quick'])->name('quick');
+        // The notice an update brings, shown to the admin who asks alone
+        Route::post('update-notice', [ServerController::class, 'updateNotice'])->middleware('throttle:10,1')->name('update-notice');
         // Large files kept off the public address
         Route::put('public-files', [ServerController::class, 'publicFiles'])->name('public-files');
     });

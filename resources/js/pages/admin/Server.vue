@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, useForm } from '@inertiajs/vue3';
 import { useIntervalFn } from '@vueuse/core';
-import { LoaderCircle, Play, Server } from '@lucide/vue';
+import { BellRing, LoaderCircle, Play, Server } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import InputError from '@/components/common/InputError.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
@@ -15,6 +15,7 @@ import {
     publicFiles as publicFilesRoute,
     quick,
     slow,
+    updateNotice,
     workers,
 } from '@/routes/admin/server';
 
@@ -45,6 +46,13 @@ const props = defineProps<{
     };
     publicAddress: string | null;
 }>();
+
+// The notice an update brings, shown here to this admin alone
+const noticeAsked = ref(false);
+const showUpdateNotice = async () => {
+    await ask(updateNotice(), {});
+    noticeAsked.value = true;
+};
 
 // Large files kept off the public address, as an admin sets it
 const files = useForm({ ...props.publicFiles });
@@ -204,6 +212,28 @@ const quickAnswer = computed(() =>
                 </li>
             </ul>
             <InputError :message="failed" />
+        </section>
+
+        <!-- The notice an update brings, to see it without reloading anyone's pages -->
+        <section
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+        >
+            <div>
+                <p class="text-sm font-medium">Update notice</p>
+                <p class="text-muted-foreground text-xs">
+                    What open pages show after an update, and how they reload at
+                    a quiet moment -- shown to you alone.
+                    <span v-if="noticeAsked">Sent.</span>
+                </p>
+            </div>
+            <Button
+                type="button"
+                variant="outline"
+                data-test="server-update-notice"
+                @click="showUpdateNotice"
+            >
+                <BellRing /> Show the update notice to me
+            </Button>
         </section>
 
         <!-- Large files kept off the tunnel, which has a monthly allowance -->
