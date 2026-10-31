@@ -78,7 +78,10 @@ registerHooks({
         const loaded = next(url, context);
 
         if (url.endsWith('.ts') && loaded.source) {
-            const code = loaded.source.toString();
+            const code =
+                typeof loaded.source === 'string'
+                    ? loaded.source
+                    : new TextDecoder().decode(loaded.source);
 
             if (code.includes('import.meta.glob')) {
                 return { ...loaded, source: globbed(code, fileURLToPath(url)) };

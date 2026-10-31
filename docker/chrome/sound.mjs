@@ -73,7 +73,9 @@ export async function listen(dir, name) {
 
     const file = join(dir, `${sink}.pcm`);
     const out = createWriteStream(file);
-    const reader = spawn('cat', [pipe], { stdio: ['ignore', 'pipe', 'ignore'] });
+    const reader = spawn('cat', [pipe], {
+        stdio: ['ignore', 'pipe', 'ignore'],
+    });
     // When the first of it came: what lines it up with the film
     let from = null;
     reader.stdout.once('data', () => (from = Date.now()));

@@ -326,7 +326,20 @@ async function asWav(given, dir) {
     try {
         await run(
             ffmpeg,
-            ['-y', '-loglevel', 'error', '-i', from, '-ac', '1', '-ar', '48000', '-c:a', 'pcm_s16le', wav],
+            [
+                '-y',
+                '-loglevel',
+                'error',
+                '-i',
+                from,
+                '-ac',
+                '1',
+                '-ar',
+                '48000',
+                '-c:a',
+                'pcm_s16le',
+                wav,
+            ],
             { timeout: 60_000 },
         );
     } catch {
@@ -2934,7 +2947,10 @@ async function checkWith(browser, body) {
                             : []),
                     ],
                     ...(sound
-                        ? { ignoreDefaultArgs: ['--mute-audio'], env: sound.env }
+                        ? {
+                              ignoreDefaultArgs: ['--mute-audio'],
+                              env: sound.env,
+                          }
                         : {}),
                 })
                 .catch((error) => {
