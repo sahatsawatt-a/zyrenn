@@ -9,8 +9,8 @@ import {
     Upload,
     X,
 } from '@lucide/vue';
-import { useFileDialog } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { useDebounceFn, useFileDialog } from '@vueuse/core';
+import { computed, onBeforeUnmount, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import FileCard from '@/features/drive/components/FileCard.vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
@@ -25,6 +25,7 @@ import Section from '@/components/common/Section.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import { Button } from '@/components/ui/button';
 import { useFileDrop } from '@/features/drive/composables/useFileDrop';
+import { onUploaded, queueUploads } from '@/features/drive/uploads';
 import type { FolderItem } from '@/composables/useFolderDialogs';
 import { useFolderPage } from '@/composables/useFolderPage';
 import type { FolderRef } from '@/composables/useFolderPage';
@@ -145,7 +146,6 @@ const {
     rename,
     move,
     remove,
-    firstError,
     folderHref,
     folderItem,
     parent,
@@ -175,25 +175,30 @@ const fileItem = (file: DriveFile): FolderItem<'file' | 'folder'> => ({
 });
 
 // ------------------------------------------------------------------ Upload
-const progress = ref<number | null>(null);
-
+// Each file in turn, through the queue in the page's corner, into the folder
+// open now -- more can be added while they go
 const upload = (list: File[]) => {
     if (!list.length) {
         return;
     }
 
-    router.post(
-        storeFile.url(),
-        { files: list, folder: props.folder?.ref_id ?? null },
-        {
-            forceFormData: true,
-            preserveScroll: true,
-            onProgress: (event) => (progress.value = event?.percentage ?? null),
-            onError: firstError,
-            onFinish: () => (progress.value = null),
-        },
-    );
+    queueUploads(list, {
+        url: storeFile.url(),
+        folder: props.folder?.ref_id ?? null,
+        where: props.folder?.name ?? 'Drive',
+    });
 };
+
+// The list again as they land, a run of them asked for once
+const showLanded = useDebounceFn(
+    () =>
+        router.reload({
+            only: ['folder', 'breadcrumbs', 'folders', 'files', 'allFolders'],
+        }),
+    400,
+    { maxWait: 2000 },
+);
+onBeforeUnmount(onUploaded(() => void showLanded()));
 
 const fileDialog = useFileDialog({ multiple: true, reset: true });
 fileDialog.onChange((list) => upload(Array.from(list ?? [])));
@@ -287,11 +292,7 @@ const openFile = (file: DriveFile) => {
                 <FolderPlus />
                 New folder
             </Button>
-            <Button
-                v-if="editable"
-                :disabled="progress !== null"
-                @click="fileDialog.open()"
-            >
+            <Button v-if="editable" @click="fileDialog.open()">
                 <Upload />
                 Upload
             </Button>
@@ -315,17 +316,6 @@ const openFile = (file: DriveFile) => {
             {{ files.length + folders.length === 1 ? 'result' : 'results' }} for
             “{{ props.filters.q }}” across all folders
         </p>
-
-        <!-- Upload progress -->
-        <div
-            v-if="progress !== null"
-            class="bg-muted h-1.5 overflow-hidden rounded-full"
-        >
-            <div
-                class="bg-primary h-full transition-[width]"
-                :style="{ width: `${progress}%` }"
-            ></div>
-        </div>
 
         <MoveUpTarget
             v-if="folder && dragging && !isSearching"

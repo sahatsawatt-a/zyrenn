@@ -93,18 +93,29 @@ const jsonHeaders = () => ({
  * Upload one file into the root of the Drive of wherever the page is: the
  * project's, so everyone in it can see the picture, or the user's own.
  * `onProgress` hears how much of it has gone, from 0 to 1 -- a video can take
- * a while, and fetch() can't say.
+ * a while, and fetch() can't say. The upload queue (features/drive/uploads)
+ * says where instead -- the Drive and folder a file was dropped in -- and
+ * holds on to the request, to stop it.
  */
 export function uploadToDrive(
     file: File,
     onProgress?: (fraction: number) => void,
+    where: {
+        url?: string;
+        folder?: string | null;
+        request?: (request: XMLHttpRequest) => void;
+    } = {},
 ): Promise<DriveFile> {
     const body = new FormData();
     body.append('files[]', file);
 
+    if (where.folder) {
+        body.append('folder', where.folder);
+    }
+
     return new Promise((resolve, reject) => {
         const request = new XMLHttpRequest();
-        request.open('POST', owned(store, projectStore).url());
+        request.open('POST', where.url ?? owned(store, projectStore).url());
 
         for (const [name, value] of Object.entries(jsonHeaders())) {
             request.setRequestHeader(name, value);
@@ -125,18 +136,41 @@ export function uploadToDrive(
 
             reject(
                 new Error(
-                    request.status === 413 || request.status === 422
-                        ? `${file.name} is too large or not allowed.`
-                        : `Couldn’t upload ${file.name}.`,
+                    refusal(request) ??
+                        (request.status === 413 || request.status === 422
+                            ? `${file.name} is too large or not allowed.`
+                            : `Couldn’t upload ${file.name}.`),
                 ),
             );
         };
         request.onerror = () =>
             reject(new Error(`Couldn’t upload ${file.name}.`));
+        request.onabort = () => reject(new UploadStopped());
 
+        where.request?.(request);
         request.send(body);
     });
 }
+
+/** An upload stopped on purpose, which is no failure to show. */
+export class UploadStopped extends Error {
+    constructor() {
+        super('Stopped.');
+    }
+}
+
+/** Why the server turned a file away, in its own words, when it says. */
+const refusal = (request: XMLHttpRequest): string | null => {
+    try {
+        const answer = JSON.parse(request.responseText) as {
+            errors?: Record<string, string[]>;
+        };
+
+        return Object.values(answer.errors ?? {})[0]?.[0] ?? null;
+    } catch {
+        return null;
+    }
+};
 
 /**
  * A link that opens a Drive file without signing in, for half an hour --
