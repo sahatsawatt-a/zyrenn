@@ -4,46 +4,44 @@ namespace App\Mcp\Tools\Notes;
 
 use App\Mcp\Tools\NoteTool;
 use App\Models\Note\Note;
-use App\Support\Live\Collab;
-use App\Support\Note\NoteBlockProblem;
-use App\Support\Note\NoteBlocks;
-use App\Support\Note\PageLinks;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
-use Illuminate\Validation\Rule;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 
 #[Description(<<<'TEXT'
-Change part of a note by its blocks' ids (from get-note), sending only what changes. Changes are
-made in order, and if one can't be made, none are:
+Change part of a note, sending only what changes. Read the ids first with get-note: the outline, or
+"find" for a block holding some words. Changes are made in order, and if one can't be made, none are.
+Cheapest first:
 
-- {"op": "replace", "block": id, "markdown": "..."}: the block becomes this; it keeps its id
-- {"op": "insert_after" or "insert_before", "block": id, "markdown": "..."}
-- {"op": "append" or "prepend", "markdown": "..."}: at the end or start of the note
-- {"op": "delete", "block": id}
-- {"op": "move", "block": id, "after" or "before": id}
+- a few words: {"op": "replace_text", "block": id, "find": "Friday", "with": "Monday"}. "find" must
+  be in the block exactly once, and "with" is plain words
+- a table's row or cell: by the table's id, a row by its first cell's words or its number (1 is the
+  first row, the header if there is one), a column by its header's words or its number:
+  {"op": "replace_row", "block": id, "row": "Tea", "markdown": "| Tea | 45 |"}
+  {"op": "insert_row", "block": id, "after": "Tea", "markdown": "| Cake | 90 |"} (no after/before: at the end)
+  {"op": "delete_row", "block": id, "row": 3}
+  {"op": "replace_cell", "block": id, "row": "Tea", "column": "Price", "markdown": "45"}
+- a block: {"op": "replace", "block": id, "markdown": "..."} (it keeps its id)
+- new blocks: {"op": "insert_after" or "insert_before", "block": id, "markdown": "..."}, or
+  {"op": "append" or "prepend", "markdown": "..."} at the end or start of the note
+- {"op": "delete", "block": id}; {"op": "move", "block": id, "after" or "before": id}
 
-Markdown given in place of, or beside, a list item becomes list items ("- one"). If someone has the
-note open, the change reaches them live and whatever they are typing elsewhere in it is kept.
-Answers with the ids of the blocks made or changed.
+"block" can be a list item's id too: insert_after an item adds items there ("- one\n- two"), and
+replace changes just that item. If someone has the note open, the change reaches them live and
+what they are typing elsewhere is kept. With "base" (the "version" get-note gave, best, or an
+updated_at), nothing is written if the note changed since: the answer says what changed, and the
+version to send to write anyway. Answers with the ids of the blocks made or changed.
 TEXT)]
 class EditNote extends NoteTool
 {
-    private const OPS = ['replace', 'insert_before', 'insert_after', 'append', 'prepend', 'delete', 'move'];
-
     protected function arguments(JsonSchema $schema): array
     {
         return [
             'ref_id' => $this->refIdArgument($schema),
-            'changes' => $schema->array()->max(100)->items($schema->object([
-                'op' => $schema->string()->enum(self::OPS)->required(),
-                'block' => $schema->string()->max(32)->description('The block\'s id.'),
-                'markdown' => $schema->string()->description('The new content, as Markdown.'),
-                'after' => $schema->string()->max(32)->description('For move: the block it goes after.'),
-                'before' => $schema->string()->max(32)->description('For move: the block it goes before.'),
-            ]))->description('The changes, made in order.')->required(),
+            'changes' => $this->changesArgument($schema)->required(),
+            'base' => $this->sinceArgument($schema, 'The note as you read it: if it changed since, nothing is written and what changed is answered instead.'),
         ];
     }
 
@@ -54,12 +52,8 @@ class EditNote extends NoteTool
 
         $validated = $request->validate([
             'ref_id' => ['required', 'string', 'max:16'],
-            'changes' => ['required', 'array', 'min:1', 'max:100'],
-            'changes.*.op' => ['required', Rule::in(self::OPS)],
-            'changes.*.block' => ['nullable', 'string', 'max:32'],
-            'changes.*.markdown' => ['nullable', 'string', 'max:200000'],
-            'changes.*.after' => ['nullable', 'string', 'max:32'],
-            'changes.*.before' => ['nullable', 'string', 'max:32'],
+            ...$this->changesRules('changes'),
+            'base' => ['nullable', 'string', 'max:40'],
         ]);
 
         /** @var Note|null $note */
@@ -69,37 +63,8 @@ class EditNote extends NoteTool
             return $this->notFound($validated['ref_id']);
         }
 
-        // The ids are checked against the note as everyone has it now
-        Collab::flush($note);
-        $note->refresh();
+        $plan = $this->planEdit($note, array_values($validated['changes']), $validated['base'] ?? null, $owner);
 
-        try {
-            $done = NoteBlocks::apply($note->content, array_values($validated['changes']));
-        } catch (NoteBlockProblem $problem) {
-            return Response::error($problem->getMessage());
-        }
-
-        // [[Title]] in what was written is pointed at the page of that name
-        // here: a note that is open is changed in its live copy, which
-        // nothing on the server reads the links of
-        [$done['edits']] = PageLinks::resolve($done['edits'], $owner);
-        [$done['doc'], $unlinked] = PageLinks::resolve($done['doc'], $owner);
-
-        // Open somewhere: made in the live copy, block by block, which the app is then handed
-        $live = Collab::apply($note, $done['edits'], $user);
-
-        if ($live === null) {
-            $note->content = $done['doc'];
-            $note->save();
-        } else {
-            $note->refresh();
-        }
-
-        return Response::structured($this->answer($note, array_filter([
-            'changed' => $done['changed'],
-            // Deleted by someone, live, in the moment between reading and changing
-            'not_found' => $live['missing'] ?? null,
-            ...($unlinked === [] ? [] : PageLinks::report($done['doc'])),
-        ])));
+        return $plan instanceof Response ? $plan : Response::structured($this->writeEdit($note, $plan, $user));
     }
 }

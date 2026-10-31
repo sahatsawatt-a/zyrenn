@@ -1,6 +1,13 @@
 <script setup lang="ts" generic="T extends ListItem">
 import { Form, Head } from '@inertiajs/vue3';
-import { Download, FolderPlus, Plus, SearchX } from '@lucide/vue';
+import {
+    ArrowDown,
+    ArrowUp,
+    Download,
+    FolderPlus,
+    Plus,
+    SearchX,
+} from '@lucide/vue';
 import { useLocalStorage } from '@vueuse/core';
 import type { Component } from 'vue';
 import { computed, ref } from 'vue';
@@ -16,14 +23,16 @@ import NameDialog from '@/components/common/NameDialog.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import Section from '@/components/common/Section.vue';
 import { Button } from '@/components/ui/button';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { FolderItem } from '@/composables/useFolderDialogs';
 import { useFolderPage } from '@/composables/useFolderPage';
 import type { FolderRef } from '@/composables/useFolderPage';
 import { useListFilters } from '@/composables/useListFilters';
+import { useOwnOrder } from '@/composables/useOwnOrder';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import type { ListKind } from '@/composables/useSpaceChanges';
 import { deliver, fetchExport } from '@/lib/exporting';
-import { canChange, owned } from '@/lib/projects';
+import { canChange, currentProject, owned } from '@/lib/projects';
 import type { OwnRoute, ProjectRoute } from '@/lib/projects';
 import Tip from '@/components/common/Tip.vue';
 
@@ -90,6 +99,13 @@ const props = defineProps<{
         label: string;
         own: OwnRoute<'get'>;
         project: ProjectRoute<'get'>;
+    };
+    // A kind kept in an order someone sets (notes): whether this folder is,
+    // and where the order is kept
+    order?: { ordered: boolean } | null;
+    orderRoutes?: {
+        own: { url: () => string };
+        project: { url: (project: string) => string };
     };
 }>();
 
@@ -184,6 +200,7 @@ const {
 });
 
 const sortOptions = [
+    ...(props.order ? [{ value: 'order', label: 'Own order' }] : []),
     { value: 'edited', label: 'Last edited' },
     { value: 'created', label: 'Date created' },
     { value: 'title', label: 'Title A–Z' },
@@ -230,6 +247,43 @@ const {
     },
     folderRoutes,
 });
+
+// ------------------------------------- Their own order (notes, #117)
+const ordering = computed(
+    () =>
+        !!props.order &&
+        props.filters.sort === 'order' &&
+        !isSearching.value &&
+        editable.value,
+);
+// The project the page is in, or the user's own, asked each time (as owned())
+const orderAt = props.orderRoutes
+    ? {
+          url: () => {
+              const project = currentProject()?.ref_id;
+
+              return project
+                  ? props.orderRoutes!.project.url(project)
+                  : props.orderRoutes!.own.url();
+          },
+      }
+    : null;
+const {
+    shown,
+    dropProps: placeProps,
+    step,
+    sideOf,
+} = useOwnOrder({
+    items: () => props.items,
+    on: () => ordering.value && !!orderAt,
+    url: () => orderAt?.url() ?? '',
+    folder: () => props.folder?.ref_id ?? null,
+    dragging: () => dragging.value,
+    kind: props.kind,
+});
+// Numbered while shown in its own order
+const placeOf = (at: number) =>
+    props.filters.sort === 'order' && !isSearching.value ? at + 1 : null;
 
 const asItem = (item: T): FolderItem => ({
     kind: props.kind,
@@ -348,9 +402,14 @@ const plural = computed(() => props.rootLabel.toLowerCase());
                 "
             >
                 <ItemCard
-                    v-for="item in items"
+                    v-for="(item, at) in shown"
                     :key="item.ref_id"
-                    v-bind="dragProps(asItem(item))"
+                    v-bind="{
+                        ...dragProps(asItem(item)),
+                        ...placeProps(item, view),
+                    }"
+                    :place="placeOf(at)"
+                    :drop-side="sideOf(item)"
                     :layout="view"
                     :href="routes.show.url(item.ref_id)"
                     :icon="icon"
@@ -371,6 +430,23 @@ const plural = computed(() => props.rootLabel.toLowerCase());
                 >
                     <template v-if="$slots.meta" #default>
                         <slot name="meta" :item="item" />
+                    </template>
+                    <!-- Without dragging (a phone): a place at a time -->
+                    <template v-if="ordering" #actions>
+                        <DropdownMenuItem
+                            :disabled="at === 0"
+                            data-test="order-earlier"
+                            @select="step(item, -1)"
+                        >
+                            <ArrowUp /> Earlier
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            :disabled="at === shown.length - 1"
+                            data-test="order-later"
+                            @select="step(item, 1)"
+                        >
+                            <ArrowDown /> Later
+                        </DropdownMenuItem>
                     </template>
                 </ItemCard>
             </div>

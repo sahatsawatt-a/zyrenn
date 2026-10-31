@@ -57,9 +57,12 @@ use App\Mcp\Tools\Media\GetMediaEdit;
 use App\Mcp\Tools\Notes\CreateNote;
 use App\Mcp\Tools\Notes\DeleteNote;
 use App\Mcp\Tools\Notes\EditNote;
+use App\Mcp\Tools\Notes\EditNotes;
 use App\Mcp\Tools\Notes\GetNote;
 use App\Mcp\Tools\Notes\ListFolders;
 use App\Mcp\Tools\Notes\ListNotes;
+use App\Mcp\Tools\Notes\ListNoteVersions;
+use App\Mcp\Tools\Notes\SetNoteOrder;
 use App\Mcp\Tools\Notes\UpdateNote;
 use App\Mcp\Tools\Places\DeletePlace;
 use App\Mcp\Tools\Places\ListPlaces;
@@ -140,6 +143,9 @@ final class Toolset
         CreateNote::class,
         UpdateNote::class,
         EditNote::class,
+        EditNotes::class,
+        ListNoteVersions::class,
+        SetNoteOrder::class,
         DeleteNote::class,
         ListBoards::class,
         ListBoardFolders::class,

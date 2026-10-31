@@ -28,6 +28,8 @@ type Version = {
     label: string | null;
     // Why it was kept, when a save took a lot away
     reason?: string | null;
+    // Who saved it, how and how much it changed -- a note's
+    saved?: string | null;
     created_at: string;
 };
 
@@ -240,6 +242,12 @@ async function restoreVersion(version: Version): Promise<void> {
                         </div>
                         <div class="text-muted-foreground text-xs">
                             {{ formatRelativeTime(version.created_at) }}
+                            <span
+                                v-if="version.saved"
+                                :data-test="`${thing}-version-saved`"
+                            >
+                                · {{ version.saved }}
+                            </span>
                         </div>
                     </div>
                     <Tip :text="version.pinned ? 'Unpin' : 'Pin'">

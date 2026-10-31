@@ -161,6 +161,36 @@ class PageLinks
     }
 
     /**
+     * Links written before the page they name was there, connected now that
+     * it is: when a note is made or renamed, the same owner's notes holding a
+     * [[link]] that points nowhere yet are pointed at it (#116), with no one
+     * saving them again.
+     */
+    public static function connectWaiting(Note $page): void
+    {
+        $owner = $page->owner();
+
+        if (trim($page->title) === '') {
+            return;
+        }
+
+        $owner->notes()->whereKeyNot($page->getKey())
+            ->whereLike('content', '%'.self::NODE.'%')
+            ->each(function (Note $note) use ($owner) {
+                if (self::missing($note->content) === []) {
+                    return;
+                }
+
+                [$content] = self::resolve($note->content ?? [], $owner);
+
+                if ($content !== $note->content) {
+                    $note->content = $content;
+                    $note->save();
+                }
+            });
+    }
+
+    /**
      * What to tell a client that wrote links nothing was found for.
      *
      * @param  array<array-key, mixed>|null  $tree
@@ -172,7 +202,7 @@ class PageLinks
 
         return $names === [] ? [] : [
             'unlinked' => $names,
-            'unlinked_note' => 'No page of the same owner has these titles, so each [[link]] is kept as written and points nowhere yet. Check the title (list-notes, list-boards, list-tables, list-trips), or make the page and save the note again.',
+            'unlinked_note' => 'No page of the same owner has these titles yet, so each [[link]] is kept as written and points nowhere. A note made or renamed to one of them later is linked to by itself; for a board, table or trip, make it and save this note again. Or check the title (list-notes, list-boards, list-tables, list-trips).',
         ];
     }
 

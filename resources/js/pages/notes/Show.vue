@@ -13,6 +13,8 @@ import {
     watchEffect,
 } from 'vue';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
+import NoteSequence from '@/features/notes/components/NoteSequence.vue';
+import type { Sequence } from '@/features/notes/components/NoteSequence.vue';
 import NoteToolbar from '@/features/notes/components/NoteToolbar.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
@@ -50,6 +52,8 @@ const props = defineProps<{
     breadcrumbs: { ref_id: string; name: string }[];
     // Where it can be moved: only sent when the toolbar asks, to move it
     allFolders?: FolderPath[];
+    // Its place among its folder's notes, when they are kept in order
+    sequence?: Sequence | null;
 }>();
 
 // A project's viewers read the note; nothing they do is saved
@@ -484,6 +488,7 @@ const statusLabel = computed(() => {
             class="mx-auto w-full px-1 pt-4 sm:px-10 sm:pt-6 print:max-w-none print:px-0 print:pt-0"
             :class="isWide ? 'max-w-none' : 'max-w-[800px]'"
         >
+            <NoteSequence v-if="sequence" :sequence="sequence" at="top" />
             <input
                 ref="titleInput"
                 v-model="title"
@@ -525,6 +530,12 @@ const statusLabel = computed(() => {
             class="mx-auto w-full px-10 pb-16 print:hidden"
             :class="isWide ? 'max-w-none' : 'max-w-[800px]'"
         >
+            <NoteSequence
+                v-if="sequence"
+                :sequence="sequence"
+                at="bottom"
+                class="mb-8"
+            />
             <NoteBacklinks :page="note.ref_id" />
         </div>
     </div>

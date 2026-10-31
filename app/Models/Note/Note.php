@@ -11,7 +11,9 @@ use App\Support\Live\Collab;
 use App\Support\Live\Live;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Note\NoteBlocks;
+use App\Support\Note\NoteOrder;
 use App\Support\Note\PageLinks;
+use Carbon\CarbonInterface;
 use Database\Factories\Note\NoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Context;
 
 /**
  * @property int $id
@@ -30,6 +33,8 @@ use Illuminate\Support\Carbon;
  * @property string|null $plain_text
  * @property string|null $ydoc the collaboration server's shared state, base64
  * @property bool $is_wide
+ * @property int|null $position its place in its folder, when the folder is kept in order (NoteOrder)
+ * @property string|null $saved_via how what it says was last saved (NoteVersion::VIAS)
  * @property string|null $share_token the secret in its public link, while anyone with it may read it
  * @property Carbon|null $shared_at
  * @property Carbon|null $created_at
@@ -86,6 +91,17 @@ class Note extends Model
             if ($note->isDirty('content')) {
                 $note->plain_text = $note->content ? TiptapMarkdown::toMarkdown($note->content) : null;
             }
+
+            // Made in, or moved into, a folder kept in order: last in it (#117);
+            // out of the order of the folder it left
+            if (! $note->exists || $note->isDirty('folder_id')) {
+                $note->position = NoteOrder::placeFor($note);
+            }
+
+            // How what it says was saved, for the version kept of it (NoteVersion::VIAS)
+            if ($note->isDirty(['title', 'content'])) {
+                $note->saved_via = Context::getHidden(NoteVersion::VIA_CONTEXT) ?? 'app';
+            }
         });
 
         static::saved(function (Note $note) {
@@ -100,6 +116,11 @@ class Note extends Model
             // What it links to, for the pages linked to to know of
             if ($note->wasChanged('content') || $note->wasRecentlyCreated) {
                 PageLinks::sync($note);
+            }
+
+            // Links that were waiting for a page of its name
+            if ($note->wasRecentlyCreated || $note->wasChanged('title')) {
+                PageLinks::connectWaiting($note);
             }
 
             // History, however the words were saved: typed alone on its page,
@@ -199,14 +220,21 @@ class Note extends Model
      * Snapshot the note as it is now. Unpinned snapshots beyond the newest
      * NoteVersion::KEEP_UNPINNED are pruned; pinned ones never are.
      */
-    public function snapshot(bool $pinned = false, ?string $label = null): NoteVersion
+    public function snapshot(bool $pinned = false, ?string $label = null, ?string $via = null, ?CarbonInterface $at = null): NoteVersion
     {
+        $last = $this->versions()->first();
+
         $version = $this->versions()->make([
             'title' => $this->title,
             'content' => $this->content,
             'pinned_at' => $pinned ? now() : null,
             'label' => $pinned ? $label : null,
+            // Who saved what it holds, how, and how much of it that changed
+            'user_id' => $this->updated_by,
+            'via' => $via ?? $this->saved_via,
+            'blocks' => NoteBlocks::changeCount(NoteBlocks::changes($last?->content, $this->content)),
         ]);
+        $version->created_at = Carbon::instance($at ?? now());
         $version->save();
 
         $stale = $this->versions()->whereNull('pinned_at')->skip(NoteVersion::KEEP_UNPINNED)->take(PHP_INT_MAX)->pluck('id');
@@ -219,6 +247,23 @@ class Note extends Model
      * Snapshot the note unless it was snapshotted a moment ago, so autosave
      * leaves one version per stretch of editing rather than one per keystroke.
      */
+    /**
+     * A version holding the note exactly as it is now, for an MCP session
+     * to ask later what changed since: the newest, when it says the same,
+     * or one kept now.
+     */
+    public function versionNow(): NoteVersion
+    {
+        $last = $this->versions()->first();
+
+        if ($last && $last->title === $this->title && NoteBlocks::same($last->content, $this->content)) {
+            return $last;
+        }
+
+        // As it was saved: asked for "since" that time, this is where it starts
+        return $this->snapshot(at: $this->updated_at);
+    }
+
     public function snapshotIfDue(): void
     {
         $last = $this->versions()->first();

@@ -9,6 +9,7 @@ use App\Support\Live\Collab;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Note\NoteBlockProblem;
 use App\Support\Note\NoteBlocks;
+use App\Support\Note\NoteOrder;
 use App\Support\Note\PageLinks;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -19,13 +20,22 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Description(<<<'TEXT'
-Get a note. Each of its blocks -- a paragraph, heading, list, table, code block, picture -- has an id.
+Read a note, or the part you need. Cheapest first:
 
-Without "section" or "blocks": its outline, each block's id, kind and first words, and when the note
-is short, all of it as Markdown too. With "section" (a heading's text) or "blocks" (ids from the
-outline): just those blocks as Markdown, each under its id; a list also gives each item's id.
+- changed since you read it? {"since": "<version>"}: one line ("unchanged") when nothing did, else
+  only the blocks changed, added, removed or moved, by id, and each save since (who, how)
+- where are some words? {"find": "PromptPay"}: the blocks holding them, ids and kinds only ("in" the
+  list or table they are part of, "row" in a table)
+- one part: {"section": "Payments"} (a heading and what follows it, up to the next as big) or
+  {"blocks": [ids]}, as Markdown under each id; add "only_ids": true for the ids and kinds alone
+- the whole note: no arguments. Its outline (each block's id, kind and first words), and when it is
+  short, all of it as Markdown
 
-To change part of a note, read the blocks you need and use edit-note: it sends only what changes.
+Every answer has "version": the note exactly as you read it. In a folder kept in order
+(set-note-order), "sequence" gives its place, the total, and the previous and next notes. Keep it: it is the exact anchor for
+"since", and "base" on edit-note and update-note (an updated_at works too, less exactly). To change
+part of a note, use edit-note with the ids from here; it sends only what changes. A list gives each
+item's id too.
 
 A live value is written {{ formula }} -- {{ trip("Shanghai").total_cost }}, {{ sum(table("Budget").thb) }},
 {{ text(trip("Shanghai").day(5).date, "D j M") }} -- and shown as what it comes to now, among the same
@@ -42,6 +52,9 @@ class GetNote extends NoteTool
             'ref_id' => $this->refIdArgument($schema),
             'section' => $schema->string()->max(255)->description('A heading\'s text: that heading and what follows it, up to the next heading as big.'),
             'blocks' => $schema->array()->max(100)->items($schema->string()->max(32))->description('Block ids from the outline, to read just those.'),
+            'since' => $this->sinceArgument($schema, 'Only what changed since then.'),
+            'find' => $schema->string()->max(200)->description('Words to look for (any case): the blocks holding them, as ids and kinds.'),
+            'only_ids' => $schema->boolean()->description('With "section" or "blocks": the ids, kinds and first words, without the Markdown.'),
         ];
     }
 
@@ -54,6 +67,9 @@ class GetNote extends NoteTool
             'section' => ['nullable', 'string', 'max:255'],
             'blocks' => ['nullable', 'array', 'max:100'],
             'blocks.*' => ['string', 'max:32'],
+            'since' => ['nullable', 'string', 'max:40'],
+            'find' => ['nullable', 'string', 'max:200'],
+            'only_ids' => ['nullable', 'boolean'],
         ]);
 
         /** @var Note|null $note */
@@ -67,16 +83,36 @@ class GetNote extends NoteTool
         Collab::flush($note);
         $note->refresh();
 
+        if (filled($validated['since'] ?? null)) {
+            $base = $this->versionSince($note, $validated['since']);
+
+            return is_string($base)
+                ? Response::error($base)
+                : Response::structured([...$this->summary($note), ...$this->changesSince($note, $base)]);
+        }
+
+        // What "since" asks from next time, and where it sits among its folder's notes
+        $version = ['version' => $note->versionNow()->ref_id, ...array_filter(['sequence' => NoteOrder::around($note)])];
+
         // Each [[link]] written as its page is called now
         $content = PageLinks::named($note->content, $owner);
 
+        if (filled($validated['find'] ?? null)) {
+            return Response::structured([...$this->summary($note), ...$version, 'found' => NoteBlocks::found($content, $validated['find'])]);
+        }
+
+        // Markdown, or with only_ids just which blocks they are
+        $shown = fn (array $blocks) => ($validated['only_ids'] ?? false)
+            ? NoteBlocks::outline(['type' => 'doc', 'content' => $blocks])
+            : NoteBlocks::present(array_values($blocks));
+
         try {
             if (filled($validated['section'] ?? null)) {
-                return Response::structured([...$this->summary($note), 'blocks' => NoteBlocks::present(NoteBlocks::section($content, $validated['section'])), ...$this->values($note)]);
+                return Response::structured([...$this->summary($note), ...$version, 'blocks' => $shown(NoteBlocks::section($content, $validated['section'])), ...$this->values($note)]);
             }
 
             if (filled($validated['blocks'] ?? null)) {
-                return Response::structured([...$this->summary($note), 'blocks' => NoteBlocks::present(NoteBlocks::find($content, $validated['blocks'])), ...$this->values($note)]);
+                return Response::structured([...$this->summary($note), ...$version, 'blocks' => $shown(NoteBlocks::find($content, $validated['blocks'])), ...$this->values($note)]);
             }
         } catch (NoteBlockProblem $problem) {
             return Response::error($problem->getMessage());
@@ -86,6 +122,7 @@ class GetNote extends NoteTool
 
         return Response::structured([
             ...$this->summary($note),
+            ...$version,
             'outline' => NoteBlocks::outline($content),
             ...$this->linkedFrom($note, $request),
             ...(mb_strlen($markdown) <= self::WHOLE_UP_TO

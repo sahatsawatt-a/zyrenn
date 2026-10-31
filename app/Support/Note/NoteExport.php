@@ -88,7 +88,7 @@ class NoteExport
      * answer with where the zip is: a temporary file the caller sends and
      * deletes.
      *
-     * @param  list<array{note: Note, folder: string}>  $notes
+     * @param  list<array{note: Note, folder: string, number?: string|int|null}>  $notes  number: its place in a folder kept in order, put before its name
      * @return array{path: string, unpictured: int}
      */
     public static function zip(array $notes, User $user, ?string $sessionCookie): array
@@ -109,10 +109,12 @@ class NoteExport
         // Every note's file named before any is written, so each can link to the others
         $named = [];
 
-        foreach ($notes as ['note' => $note, 'folder' => $folder]) {
+        foreach ($notes as $one) {
+            ['note' => $note, 'folder' => $folder] = $one;
             $folder = trim($folder, '/');
             $prefix = $folder === '' ? '' : $folder.'/';
-            $file = $prefix.$export->unique($prefix, self::fileName($note->title), '.md').'.md';
+            $base = (isset($one['number']) ? $one['number'].'-' : '').self::fileName($note->title);
+            $file = $prefix.$export->unique($prefix, $base, '.md').'.md';
 
             $export->files[$note->ref_id] = $file;
             $named[] = [$note, $prefix, $file];

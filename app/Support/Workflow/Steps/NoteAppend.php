@@ -2,10 +2,12 @@
 
 namespace App\Support\Workflow\Steps;
 
+use App\Models\Note\NoteVersion;
 use App\Support\Live\Collab;
 use App\Support\Note\NoteBlockProblem;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\PageLinks;
+use Illuminate\Support\Facades\Context;
 
 /**
  * Add to a note: Markdown put at its end -- or its start -- the note found
@@ -39,6 +41,8 @@ final class NoteAppend implements Step
 
         [$done['edits']] = PageLinks::resolve($done['edits'], $owner);
         [$done['doc']] = PageLinks::resolve($done['doc'], $owner);
+
+        Context::addHidden(NoteVersion::VIA_CONTEXT, 'workflow');
 
         if (Collab::apply($note, $done['edits'], $step->actor()) === null) {
             $note->content = $done['doc'];

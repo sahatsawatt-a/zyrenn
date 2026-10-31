@@ -45,6 +45,24 @@ trait BrowsesFolders
     private static array $edited = ['today' => 0, 'week' => 7, 'month' => 30];
 
     /**
+     * Whether these things can be kept in an order someone sets (notes): the
+     * list then offers "Own order".
+     */
+    protected static function orderable(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether a folder of them is kept in such an order: it then lists that
+     * way, unless the person looking chose another.
+     */
+    protected static function orderedHere(Owner $owner, ?Folder $folder): bool
+    {
+        return false;
+    }
+
+    /**
      * The kind of folder these things are kept in.
      *
      * @return class-string<Folder>
@@ -65,21 +83,26 @@ trait BrowsesFolders
     protected function browse(Request $request, string $page, string $key, HasMany $items, array $searchIn, Closure $describe): Response
     {
         $owner = $items->getParent();
+        // Their own order, where this kind has one: by place, the rest after
+        $orderable = static::orderable();
+        $sorts = [...self::$sorts, ...($orderable ? ['order' => ['position', 'asc']] : [])];
 
         $filters = $request->validate([
             'folder' => ['nullable', 'string'],
             'q' => ['nullable', 'string', 'max:255'],
-            'sort' => ['nullable', Rule::in(array_keys(self::$sorts))],
+            'sort' => ['nullable', Rule::in(array_keys($sorts))],
             'edited' => ['nullable', Rule::in(array_keys(self::$edited))],
         ]);
 
         $folder = Folders::open(static::folderModel(), $owner, $filters['folder'] ?? null);
         $query = trim($filters['q'] ?? '');
         $searching = $query !== '';
-        // Each folder stays in the order this person last put it in
-        $sort = ListSorts::settle($request->user(), static::folderModel(), $owner, $folder, $filters['sort'] ?? null, array_keys(self::$sorts), 'edited');
+        $ordered = $orderable && static::orderedHere($owner, $folder);
+        // Each folder stays in the order this person last put it in; one kept
+        // in order shows it, unless they chose otherwise
+        $sort = ListSorts::settle($request->user(), static::folderModel(), $owner, $folder, $filters['sort'] ?? null, array_keys($sorts), $ordered ? 'order' : 'edited');
         $edited = $filters['edited'] ?? null;
-        [$column, $direction] = self::$sorts[$sort];
+        [$column, $direction] = $sorts[$sort];
 
         $allFolders = Folders::all(static::folderModel(), $owner);
         $paths = static::folderModel()::pathsById($allFolders);
@@ -106,7 +129,13 @@ trait BrowsesFolders
             $items->with('editor:id,name');
         }
 
-        $found = $items->orderBy($column, $direction)->orderByDesc('id')->get()
+        if ($sort === 'order') {
+            $items->orderByRaw('position is null')->orderBy('position')->orderByDesc('updated_at');
+        } else {
+            $items->orderBy($column, $direction);
+        }
+
+        $found = $items->orderByDesc('id')->get()
             ->map(fn ($thing) => [
                 'ref_id' => $thing->getAttribute('ref_id'),
                 'title' => $thing->getAttribute('title'),
@@ -124,6 +153,8 @@ trait BrowsesFolders
             'folders' => Folders::listed($allFolders, $folder, $query, $paths, hide: $edited !== null),
             $key => $found,
             'filters' => ['q' => $query, 'sort' => $sort, 'edited' => $edited],
+            // Can be put in an order of its own, and is
+            'order' => $orderable ? ['ordered' => $ordered] : null,
             'allFolders' => fn () => static::folderModel()::paths($allFolders),
         ]);
     }

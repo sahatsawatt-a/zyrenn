@@ -28,6 +28,10 @@ defineProps<{
     // Who changed it last, in a project
     by?: string | null;
     dragging: boolean;
+    // Its place, in a folder shown in its own order
+    place?: number | null;
+    // Where something dragged onto it would go
+    dropSide?: 'before' | 'after' | null;
 }>();
 
 defineEmits<{ rename: []; move: []; remove: [] }>();
@@ -43,6 +47,24 @@ defineEmits<{ rename: []; move: []; remove: [] }>();
             { 'opacity-50': dragging },
         ]"
     >
+        <!-- Where what is dragged will go -->
+        <span
+            v-if="dropSide"
+            class="bg-primary pointer-events-none absolute z-10 rounded-full"
+            :class="
+                layout === 'grid'
+                    ? [
+                          'inset-y-2 w-1',
+                          dropSide === 'before' ? '-left-2' : '-right-2',
+                      ]
+                    : [
+                          'inset-x-2 h-0.5',
+                          dropSide === 'before' ? '-top-px' : '-bottom-px',
+                      ]
+            "
+            data-test="order-drop"
+            aria-hidden="true"
+        />
         <Link
             :href="href"
             class="flex min-w-0 flex-1"
@@ -72,12 +94,20 @@ defineEmits<{ rename: []; move: []; remove: [] }>();
             </div>
 
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-                <Highlight
-                    :text="title || 'Untitled'"
-                    :query="query"
-                    class="truncate font-medium"
-                    :class="{ 'text-muted-foreground': !title }"
-                />
+                <span class="flex min-w-0 items-baseline gap-1.5">
+                    <span
+                        v-if="place"
+                        class="text-muted-foreground shrink-0 text-sm tabular-nums"
+                        data-test="order-place"
+                        >{{ place }}.</span
+                    >
+                    <Highlight
+                        :text="title || 'Untitled'"
+                        :query="query"
+                        class="truncate font-medium"
+                        :class="{ 'text-muted-foreground': !title }"
+                    />
+                </span>
                 <span
                     v-if="searching"
                     class="text-muted-foreground truncate text-xs"
@@ -119,6 +149,10 @@ defineEmits<{ rename: []; move: []; remove: [] }>();
             @rename="$emit('rename')"
             @move="$emit('move')"
             @remove="$emit('remove')"
-        />
+        >
+            <template v-if="$slots.actions" #default>
+                <slot name="actions" />
+            </template>
+        </ItemActions>
     </div>
 </template>

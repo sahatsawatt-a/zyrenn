@@ -5,8 +5,11 @@ namespace App\Support\Live;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Board\Board;
 use App\Models\Note\Note;
+use App\Models\Note\NoteVersion;
 use App\Models\User;
 use App\Support\Note\NoteBlocks;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Http;
 use Throwable;
 
@@ -138,6 +141,20 @@ final class Collab
     }
 
     /**
+     * How the store the server is about to make of this document was made,
+     * when the app asked for it (apply()); taken once.
+     */
+    public static function viaOf(Note|Board $thing): ?string
+    {
+        return Cache::pull(self::viaKey($thing));
+    }
+
+    private static function viaKey(Note|Board $thing): string
+    {
+        return 'collab.via.'.self::documentName($thing);
+    }
+
+    /**
      * Makes changes by block or item in the live copy, when there is one:
      * only what they name changes, so whoever is typing elsewhere in it carries
      * on. The server hands the result to the app before it answers.
@@ -154,6 +171,12 @@ final class Collab
         // Nothing the app being served would drop goes into the live copy (#65)
         if ($thing instanceof Note) {
             NoteBlocks::refuseUnserved($edits);
+        }
+
+        // The server keeps the result in a request of its own, before it
+        // answers: that request is told how it was made (NoteVersion::$via)
+        if (($via = Context::getHidden(NoteVersion::VIA_CONTEXT)) !== null) {
+            Cache::put(self::viaKey($thing), $via, now()->addSeconds(30));
         }
 
         $answer = self::ask('apply', $thing, ['edits' => $edits, 'by' => $by?->id]);

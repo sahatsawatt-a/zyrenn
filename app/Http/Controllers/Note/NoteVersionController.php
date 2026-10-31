@@ -7,6 +7,7 @@ use App\Models\Note\Note;
 use App\Models\Note\NoteVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 
 class NoteVersionController extends Controller
@@ -19,7 +20,7 @@ class NoteVersionController extends Controller
         Gate::authorize('view', $note);
 
         return response()->json([
-            'versions' => $note->versions->map(fn (NoteVersion $version) => $this->present($version))->values(),
+            'versions' => $note->versions->load('user:id,name')->map(fn (NoteVersion $version) => $this->present($version))->values(),
         ]);
     }
 
@@ -86,6 +87,8 @@ class NoteVersionController extends Controller
         Gate::authorize('update', $note);
 
         $note->snapshot();
+        // Put back, as the version kept of it next says
+        Context::addHidden(NoteVersion::VIA_CONTEXT, 'restore');
         $note->fill(['title' => $version->title, 'content' => $version->content])->save();
 
         return response()->json(['updated_at' => $note->updated_at]);
@@ -101,6 +104,8 @@ class NoteVersionController extends Controller
             'title' => $version->title,
             'pinned' => $version->pinned_at !== null,
             'label' => $version->label,
+            // Who saved it, how, and how much it changed
+            'saved' => $version->savedWords(),
             'created_at' => $version->created_at,
         ];
     }

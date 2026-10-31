@@ -3,6 +3,9 @@
 namespace App\Mcp\Tools\Concerns;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 use Laravel\Mcp\ResponseFactory;
@@ -20,6 +23,17 @@ trait ListsThings
             'folder' => $this->folderArgument($schema, "Only {$this->plural()} directly in this folder."),
             'limit' => $schema->integer()->min(1)->max(100)->default(25)->description("Maximum number of {$this->plural()} to return."),
         ];
+    }
+
+    /**
+     * Most recently edited first; a kind with an order of its own lists a
+     * folder in it.
+     *
+     * @param  Builder<covariant Model>|HasMany<covariant Model, covariant Model>  $query
+     */
+    protected function listOrder(Builder|HasMany $query, bool $inFolder): void
+    {
+        $query->latest('updated_at');
     }
 
     public function handle(Request $request): Response|ResponseFactory
@@ -49,7 +63,7 @@ trait ListsThings
                 }
             }))
             ->with('project:id,ref_id')
-            ->latest('updated_at')
+            ->tap(fn ($query) => $this->listOrder($query, $inFolder))
             ->limit($validated['limit'] ?? 25)
             ->get()
             ->map(fn ($thing) => $this->summary($thing, $paths))

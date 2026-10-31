@@ -203,6 +203,63 @@ class CollabTest extends TestCase
         $this->assertSame($content, $note->versions()->sole()->content);
     }
 
+    public function test_opening_a_note_written_elsewhere_is_not_an_edit()
+    {
+        $reader = User::factory()->create();
+        // As MCP writes it: no defaults, no empty paragraph at the end
+        $written = ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'attrs' => ['id' => 'p1'], 'content' => [['type' => 'text', 'marks' => [['type' => 'bold']], 'text' => 'Stack'], ['type' => 'text', 'marks' => [['type' => 'link', 'attrs' => ['href' => 'https://laravel.com']]], 'text' => 'docs']]],
+            ['type' => 'orderedList', 'attrs' => ['id' => 'l1'], 'content' => [
+                ['type' => 'listItem', 'attrs' => ['id' => 'i1'], 'content' => [['type' => 'paragraph', 'attrs' => ['id' => 'p2'], 'content' => [['type' => 'text', 'text' => 'Laravel']]]]],
+            ]],
+            ['type' => 'table', 'attrs' => ['id' => 't1'], 'content' => [
+                ['type' => 'tableRow', 'content' => [['type' => 'tableCell', 'content' => [['type' => 'paragraph', 'attrs' => ['id' => 'p3'], 'content' => [['type' => 'text', 'text' => 'Why']]]]]]],
+            ]],
+        ]];
+        // As the editor hands it back, untouched
+        $opened = ['type' => 'doc', 'content' => [
+            ['type' => 'paragraph', 'attrs' => ['id' => 'p1', 'pdfHidden' => false], 'content' => [['type' => 'text', 'text' => 'Stack', 'marks' => [['type' => 'bold', 'attrs' => []]]], ['type' => 'text', 'text' => 'docs', 'marks' => [['type' => 'link', 'attrs' => ['href' => 'https://laravel.com', 'target' => '_blank', 'rel' => 'noopener noreferrer nofollow', 'class' => null, 'title' => null]]]]]],
+            ['type' => 'orderedList', 'attrs' => ['id' => 'l1', 'start' => 1, 'pdfHidden' => false], 'content' => [
+                ['type' => 'listItem', 'attrs' => ['id' => 'i1', 'pdfHidden' => false], 'content' => [['type' => 'paragraph', 'attrs' => ['id' => 'p2', 'pdfHidden' => false], 'content' => [['type' => 'text', 'text' => 'Laravel']]]]],
+            ]],
+            ['type' => 'table', 'attrs' => ['id' => 't1', 'pdfHidden' => false], 'content' => [
+                ['type' => 'tableRow', 'content' => [['type' => 'tableCell', 'attrs' => ['colspan' => 1, 'rowspan' => 1, 'colwidth' => null], 'content' => [['type' => 'paragraph', 'attrs' => ['id' => 'p3', 'pdfHidden' => false], 'content' => [['type' => 'text', 'text' => 'Why']]]]]]],
+            ]],
+            ['type' => 'paragraph', 'attrs' => ['id' => 'p4', 'pdfHidden' => false]],
+        ]];
+        $note = Note::factory()->create(['title' => 'Plan', 'content' => $written]);
+        $note->versions()->delete();
+        $this->travel(1)->hour();
+
+        $keep = fn (array $content) => $this->putJson(route('collab.update', "notes.{$note->ref_id}"), [
+            'state' => 'c3RhdGU=',
+            'content' => $content,
+            'title' => 'Plan',
+            'is_wide' => false,
+            'updated_by' => $reader->id,
+        ], $this->internal())->assertNoContent();
+
+        $before = $note->updated_at;
+        $keep($opened);
+
+        // Reopened from the new state, but as written, unchanged, by nobody new
+        $note->refresh();
+        $this->assertSame('c3RhdGU=', $note->ydoc);
+        $this->assertSame($written, $note->content);
+        $this->assertTrue($before->equalTo($note->updated_at));
+        $this->assertNull($note->updated_by);
+        $this->assertSame(0, $note->versions()->count());
+
+        // Left out of the PDF is a change, though: kept, and by whom
+        $opened['content'][0]['attrs']['pdfHidden'] = true;
+        $keep($opened);
+
+        $note->refresh();
+        $this->assertSame($opened, $note->content);
+        $this->assertSame($reader->id, $note->updated_by);
+        $this->assertSame(1, $note->versions()->count());
+    }
+
     public function test_a_note_that_loses_every_block_of_a_kind_is_kept_as_it_was_first()
     {
         $words = fn (string $text) => ['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => $text]]];

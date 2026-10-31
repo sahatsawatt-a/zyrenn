@@ -4,12 +4,18 @@ namespace App\Http\Controllers\Note;
 
 use App\Http\Controllers\Concerns\BrowsesFolders;
 use App\Http\Controllers\Controller;
+use App\Models\Folder;
 use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
+use App\Models\Note\NoteVersion;
+use App\Models\Owner;
 use App\Support\Folders;
+use App\Support\Live\Listed;
+use App\Support\Note\NoteOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -17,6 +23,16 @@ use Inertia\Response;
 class NoteController extends Controller
 {
     use BrowsesFolders;
+
+    protected static function orderable(): bool
+    {
+        return true;
+    }
+
+    protected static function orderedHere(Owner $owner, ?Folder $folder): bool
+    {
+        return NoteOrder::isOrdered($owner, $folder?->getKey());
+    }
 
     /**
      * Browse a folder of the user's or the project's notes (the top level when
@@ -55,6 +71,32 @@ class NoteController extends Controller
     }
 
     /**
+     * Put a folder's notes in an order to read them in, the first first
+     * (#117); those not named come after. No notes takes the order away.
+     */
+    public function order(Request $request): JsonResponse|RedirectResponse
+    {
+        $owner = $this->owner($request, 'contribute');
+
+        $validated = $request->validate([
+            'folder' => ['nullable', 'string', self::ownFolder($owner)],
+            'notes' => ['present', 'array', 'max:2000'],
+            'notes.*' => ['string', 'max:16'],
+        ]);
+
+        $folder = self::folderId($validated['folder'] ?? null);
+        $ids = NoteOrder::in($owner, $folder)->whereIn('ref_id', $validated['notes'])->pluck('id', 'ref_id');
+        NoteOrder::set($owner, $folder, array_values(array_filter(array_map(fn (string $ref) => $ids[$ref] ?? null, $validated['notes']))));
+
+        // Whoever has the folder open sees the new order
+        if ($first = NoteOrder::in($owner, $folder)->first()) {
+            Listed::changed($first);
+        }
+
+        return $request->expectsJson() ? response()->json(['ordered' => $ids->isNotEmpty()]) : back();
+    }
+
+    /**
      * Show the note editor.
      */
     public function show(Note $note): Response
@@ -70,6 +112,8 @@ class NoteController extends Controller
                 'share_url' => $note->shareUrl(),
             ],
             'breadcrumbs' => self::crumbs($note->folder),
+            // Its place among its folder's notes, when they are kept in order
+            'sequence' => NoteOrder::around($note),
             // Where it can be moved, for its menu: only asked for when moving
             'allFolders' => Inertia::optional(fn () => NoteFolder::paths(Folders::all(NoteFolder::class, $note->owner()))),
         ]);
@@ -100,6 +144,7 @@ class NoteController extends Controller
         }
 
         // A change to the words is kept in the note's history (Note::booted)
+        Context::addHidden(NoteVersion::VIA_CONTEXT, 'editor');
         $note->fill($validated)->save();
 
         // The editor autosaves with fetch; the notes list moves notes through Inertia

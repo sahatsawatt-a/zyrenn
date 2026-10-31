@@ -13,7 +13,8 @@ use Laravel\Mcp\ResponseFactory;
 use Laravel\Mcp\Server\Attributes\Description;
 
 #[Description(<<<'TEXT'
-Create a note. Content is Markdown: headings, lists, "- [ ]" to-dos, > quotes, GFM tables, ```code,
+Create a note, its whole body as Markdown in one call: {"title": "Menu", "markdown": "# Drinks\n\n- Tea"}.
+Later changes go through edit-note, which sends only what changes. Content is Markdown: headings, lists, "- [ ]" to-dos, > quotes, GFM tables, ```code,
 $…$ inline math and $$ … $$ math blocks (LaTeX), ":::callout 💡 … :::" callouts, ":::reveal Answer …
 :::" for something kept out of sight until it is clicked, and "<!-- pagebreak -->" on a line of its
 own to start a new page in the PDF. Images go in as ![alt](url) on their own line -- upload the picture
@@ -23,7 +24,9 @@ line of its own (youtube.com/watch?v=…, youtu.be/…, /shorts/…; "&t=90s" to
 
 Links: [[Title]] links to another page of the same owner by its title -- no address needed;
 [[Title|shown words]] shows other words, and [[board:Title]], [[table:Title]] or [[trip:Title]] link a
-page that is not a note.
+page that is not a note. A [[Title]] for a note not made yet connects by itself when a note of that
+title is made or renamed, so notes linking to each other can be made in any order; one for a board,
+table or trip connects when the note is next saved.
 
 Fences a note draws, each a ``` block of lines:
 - ```mermaid: a diagram.

@@ -4,12 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Models\Board\Board;
 use App\Models\Note\Note;
+use App\Models\Note\NoteVersion;
 use App\Support\Json;
 use App\Support\Live\Collab;
 use App\Support\Note\NoteBlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Context;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
@@ -89,8 +91,15 @@ class CollabController extends Controller
         $thing->title = (string) $validated['title'];
 
         if ($thing instanceof Note) {
+            // Typed in the note's page, unless the app asked for it (MCP, a workflow)
+            Context::addHidden(NoteVersion::VIA_CONTEXT, Collab::viaOf($thing) ?? 'editor');
             $this->keepBeforeLosing($thing, $validated['content']);
-            $thing->content = $validated['content'];
+
+            // Only what the editor fills in on opening it: it says the same
+            if (! NoteBlocks::same($thing->content, $validated['content'])) {
+                $thing->content = $validated['content'];
+            }
+
             $thing->is_wide = $validated['is_wide'];
         }
 
@@ -110,6 +119,8 @@ class CollabController extends Controller
             $thing->updated_by = $validated['updated_by'];
         }
 
+        // Nothing anyone reads changed, only the state it reopens from: not an edit
+        $thing->timestamps = $thing->isDirty(['title', 'content', 'is_wide']);
         $thing->save();
 
         return response()->noContent();

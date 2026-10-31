@@ -87,6 +87,21 @@ class NoteVersionTest extends TestCase
         $this->assertSame('New', $note->versions()->first()->title);
     }
 
+    public function test_the_history_says_who_saved_each_version_how_and_how_much_it_changed()
+    {
+        $user = User::factory()->create(['name' => 'Ada']);
+        $note = Note::factory()->for($user)->create();
+        $note->versions()->create(['title' => 'A', 'content' => $this->doc('one'), 'user_id' => $user->id, 'via' => 'mcp', 'blocks' => 2]);
+        $this->travel(1)->minutes();
+        $note->versions()->create(['title' => 'A', 'content' => $this->doc('one'), 'user_id' => $user->id, 'via' => 'editor', 'blocks' => 0]);
+        $this->travel(1)->minutes();
+        $note->versions()->create(['title' => 'A', 'content' => $this->doc('one')]);
+
+        $saved = $this->actingAs($user)->getJson(route('notes.versions.index', $note))->assertOk()->json('versions.*.saved');
+
+        $this->assertEqualsCanonicalizing(['Ada, over MCP · 2 blocks changed', 'Ada, in the editor · nothing changed', null], $saved);
+    }
+
     public function test_other_users_cannot_touch_versions()
     {
         $note = Note::factory()->create();

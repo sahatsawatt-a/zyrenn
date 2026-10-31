@@ -14,6 +14,7 @@ defineProps<{
     folders: (FolderRef & { path?: string })[];
     notes: ListItem[];
     filters: { q: string; sort: string; edited: string | null };
+    order: { ordered: boolean } | null;
     allFolders: { ref_id: string; path: string }[];
 }>();
 </script>
@@ -36,6 +37,8 @@ defineProps<{
         :items="notes"
         :filters="filters"
         :all-folders="allFolders"
+        :order="order"
+        :order-routes="{ own: routes.order, project: projectRoutes.order }"
         :exports="{
             label: 'Export as Markdown',
             own: routes.exportMethod,
