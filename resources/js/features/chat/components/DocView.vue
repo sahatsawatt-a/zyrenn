@@ -157,6 +157,17 @@ const block = (node: JSONContent, full = false): VNode | null => {
             return h('pre', { class: 'chat-doc-pre' }, [h('code', text(node))]);
         case 'horizontalRule':
             return h('hr', { class: 'chat-doc-rule' });
+        // A table, scrolled sideways rather than widening a phone's page
+        case 'table':
+            return h('div', { class: 'chat-doc-table' }, [
+                h('table', [h('tbody', inner())]),
+            ]);
+        case 'tableRow':
+            return h('tr', inner());
+        case 'tableHeader':
+            return h('th', inner());
+        case 'tableCell':
+            return h('td', inner());
         default:
             // Anything a chat doesn't draw: its words, if it has any
             return text(node) ? h('p', text(node)) : null;
@@ -245,5 +256,32 @@ export default defineComponent({
 .chat-doc-rule {
     border: 0;
     border-top: 1px solid color-mix(in oklab, currentColor 25%, transparent);
+}
+
+.chat-doc-table {
+    max-width: 100%;
+    overflow-x: auto;
+}
+
+.chat-doc-table table {
+    border-collapse: collapse;
+    font-size: 0.95em;
+}
+
+.chat-doc-table th,
+.chat-doc-table td {
+    border: 1px solid color-mix(in oklab, currentColor 20%, transparent);
+    padding: 0.3em 0.6em;
+    text-align: left;
+    vertical-align: top;
+}
+
+.chat-doc-table th {
+    font-weight: 600;
+    background: color-mix(in oklab, currentColor 6%, transparent);
+}
+
+.chat-doc-table p {
+    margin: 0;
 }
 </style>
