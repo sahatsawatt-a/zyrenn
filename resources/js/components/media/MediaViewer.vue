@@ -277,17 +277,24 @@ const onPointerMove = (event: PointerEvent) => {
     }
 };
 
+// Whether the press just let go of dragged the picture about
+let dragged = false;
+
 const onPointerUp = (event: PointerEvent) => {
-    // A click (not a drag) outside the image or diagram closes the viewer.
-    // The content ignores pointer events so a drag can start anywhere, so
-    // hit-test against its box instead of the event target.
-    const moved =
-        drag &&
+    dragged =
+        !!drag &&
         Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) >
             4;
     drag = null;
+};
 
-    if (moved || event.target !== stage.value) {
+// A click (not a drag) outside the image or diagram closes the viewer -- on
+// the click itself, not as the finger lifts: closed any sooner, a phone's
+// click comes after and lands on whatever was behind it. The content ignores
+// pointer events so a drag can start anywhere, so hit-test against its box
+// instead of the event target.
+const onStageClick = (event: MouseEvent) => {
+    if (dragged || event.target !== stage.value) {
         return;
     }
 
@@ -363,7 +370,7 @@ useEventListener(
         <div
             v-if="isOpen && current"
             v-show="!editing"
-            class="fixed inset-0 z-[100] flex flex-col bg-black/90 text-white backdrop-blur-sm"
+            class="fixed inset-0 z-[100] flex touch-none flex-col overscroll-contain bg-black/90 text-white backdrop-blur-sm"
             role="dialog"
             aria-modal="true"
             :aria-label="title || 'Preview'"
@@ -376,6 +383,29 @@ useEventListener(
                         {{ index + 1 }} / {{ items.length }}
                     </span>
                 </p>
+
+                <!-- On a phone a video's sides are double-tapped to skip: its
+                     previous and next wait up here instead -->
+                <template v-if="playing && items.length > 1">
+                    <button
+                        type="button"
+                        class="viewer-btn sm:hidden!"
+                        aria-label="Previous"
+                        data-test="viewer-previous-top"
+                        @click="step(-1)"
+                    >
+                        <ChevronLeft class="size-4" />
+                    </button>
+                    <button
+                        type="button"
+                        class="viewer-btn sm:hidden!"
+                        aria-label="Next"
+                        data-test="viewer-next-top"
+                        @click="step(1)"
+                    >
+                        <ChevronRight class="size-4" />
+                    </button>
+                </template>
 
                 <template v-if="!playing">
                     <Tip text="Zoom out (−)">
@@ -529,6 +559,7 @@ useEventListener(
                 @pointerdown="onPointerDown"
                 @pointermove="onPointerMove"
                 @pointerup="onPointerUp"
+                @click="onStageClick"
                 @dblclick="onDoubleClick"
             >
                 <!-- Pan only moves (translate never resamples); zoom sets the real size -->
@@ -546,6 +577,7 @@ useEventListener(
                         :src="current.src"
                         :title="current.title"
                         :start-at="current.start"
+                        :making="current.making"
                         autoplay
                         class="block max-h-[calc(100vh-7rem)] w-fit max-w-[92vw] shadow-2xl"
                         data-test="viewer-video"
@@ -596,6 +628,7 @@ useEventListener(
                         <button
                             type="button"
                             class="viewer-btn absolute left-4 size-10!"
+                            :class="{ 'max-sm:hidden!': playing }"
                             aria-label="Previous (←)"
                             @pointerdown.stop
                             @click="step(-1)"
@@ -607,6 +640,7 @@ useEventListener(
                         <button
                             type="button"
                             class="viewer-btn absolute right-4 size-10!"
+                            :class="{ 'max-sm:hidden!': playing }"
                             aria-label="Next (→)"
                             @pointerdown.stop
                             @click="step(1)"

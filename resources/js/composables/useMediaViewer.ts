@@ -9,8 +9,15 @@ export type ViewerItem =
           alt?: string;
           edit?: (picture: EditedPicture) => void;
       }
-    // Played, not zoomed; `start` picks up where a smaller player left off
-    | { type: 'video'; src: string; title?: string; start?: number }
+    // Played, not zoomed; `start` picks up where a smaller player left off;
+    // `making`: a copy every browser plays is still being made of it
+    | {
+          type: 'video';
+          src: string;
+          title?: string;
+          start?: number;
+          making?: boolean;
+      }
     // Turned and zoomed by its own controls; its name says its format
     | { type: 'model'; src: string; title: string }
     // Already-rendered markup, e.g. a Mermaid diagram, with a way to keep it

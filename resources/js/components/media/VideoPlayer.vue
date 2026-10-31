@@ -49,6 +49,8 @@ const props = withDefaults(
         startAt?: number;
         // How the picture fills the player
         fit?: 'contain' | 'cover';
+        // A copy that plays everywhere is still being made of it
+        making?: boolean;
     }>(),
     { chapters: () => [], fit: 'contain' },
 );
@@ -84,6 +86,13 @@ const full = ref(false);
 const fullTip = computed(() => (full.value && root.value) || undefined);
 const started = ref(false);
 const narrow = ref(false);
+// Why nothing can be seen: the browser can't play the file at all, or plays
+// only its sound -- an iPhone's HEVC video in a browser without HEVC
+const problem = ref<'error' | 'no-picture' | null>(null);
+const hevcPlays = () =>
+    !!document
+        .createElement('video')
+        .canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"');
 
 const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
 const SKIP = 10;
@@ -175,6 +184,7 @@ function onMeta(event: Event) {
     if (!v) return;
 
     length.value = Number.isFinite(v.duration) ? v.duration : 0;
+    problem.value = v.videoWidth ? null : 'no-picture';
     v.volume = remembered('volume', 1);
     v.muted = remembered('muted', 0) === 1;
     v.playbackRate = remembered('rate', 1);
@@ -223,8 +233,14 @@ watch(
         started.value = false;
         now.value = 0;
         length.value = 0;
+        problem.value = null;
     },
 );
+
+function onError(event: Event) {
+    problem.value = 'error';
+    emit('error', event);
+}
 
 // ------------------------------------------------------------ Controls in view
 // Shown when paused, for a moment after the pointer moves, and while one of
@@ -236,6 +252,12 @@ function wake() {
     lively.value = true;
     clearTimeout(resting);
     resting = setTimeout(() => (lively.value = false), 2500);
+}
+
+// Only a mouse leaving puts them away: a finger lifted "leaves" too, before
+// its tap is a click -- which would then fall through to the picture
+function onLeave(event: PointerEvent) {
+    if (event.pointerType === 'mouse') lively.value = false;
 }
 
 const shown = computed(
@@ -333,15 +355,29 @@ async function toggleFull() {
         return;
     }
 
-    if (el.requestFullscreen) {
-        await el.requestFullscreen().catch(() => {});
-    } else {
-        // An iPhone: only the video itself goes fullscreen, with its own controls
+    const own = () =>
         (
             video.value as HTMLVideoElement & {
                 webkitEnterFullscreen?: () => void;
             }
         )?.webkitEnterFullscreen?.();
+
+    if (document.fullscreenEnabled && el.requestFullscreen) {
+        await el.requestFullscreen().catch(own);
+
+        // A phone held upright turns a wide video on its side to fill the
+        // screen; a desktop has no lock, and says so
+        const v = video.value;
+        const orientation = screen.orientation as ScreenOrientation & {
+            lock?: (to: string) => Promise<void>;
+        };
+
+        if (document.fullscreenElement && v && v.videoWidth > v.videoHeight) {
+            await orientation.lock?.('landscape').catch(() => {});
+        }
+    } else {
+        // An iPhone: only the video itself goes fullscreen, with its own controls
+        own();
     }
 }
 
@@ -355,8 +391,11 @@ async function togglePip() {
     }
 }
 
-const onFullChange = () =>
-    (full.value = document.fullscreenElement === root.value);
+function onFullChange() {
+    full.value = document.fullscreenElement === root.value;
+
+    if (!document.fullscreenElement) screen.orientation?.unlock?.();
+}
 
 // ------------------------------------------------------------ Keys
 function onKey(event: KeyboardEvent) {
@@ -432,10 +471,14 @@ function onKey(event: KeyboardEvent) {
 // tap on either side skips back or on
 const burst = ref<{ side: 'back' | 'on'; key: number } | null>(null);
 let lastTap = 0;
+// What last pressed the picture: a double click carries no pointer type,
+// and a finger's double tap -- a skip -- is sent as one too
+let lastPointer = 'mouse';
 let tapTimer: ReturnType<typeof setTimeout> | undefined;
 
 function onPictureUp(event: PointerEvent) {
     root.value?.focus({ preventScroll: true });
+    lastPointer = event.pointerType;
 
     if (event.pointerType !== 'touch') {
         clearTimeout(tapTimer);
@@ -473,10 +516,11 @@ function onPictureUp(event: PointerEvent) {
     }, 300);
 }
 
-function onPictureDouble(event: MouseEvent) {
-    clearTimeout(tapTimer);
+function onPictureDouble() {
+    if (lastPointer === 'touch') return;
 
-    if ((event as PointerEvent).pointerType !== 'touch') void toggleFull();
+    clearTimeout(tapTimer);
+    void toggleFull();
 }
 
 // ------------------------------------------------------------ Size
@@ -490,7 +534,11 @@ onMounted(() => {
 
     if (root.value) watcher.observe(root.value);
 
-    if (props.autoplay) void nextTick(play);
+    // One that starts itself has been asked for: its keys work at once
+    if (props.autoplay) {
+        root.value?.focus({ preventScroll: true });
+        void nextTick(play);
+    }
 });
 
 onBeforeUnmount(() => {
@@ -522,15 +570,19 @@ defineExpose({
     <div
         ref="root"
         v-bind="outer"
-        class="vp group/vp relative overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-sky-400"
-        :class="{ 'vp-full': full, 'cursor-none': full && !shown }"
+        class="vp group/vp relative touch-manipulation overflow-hidden bg-black text-white outline-none select-none focus-visible:ring-2 focus-visible:ring-sky-400"
+        :class="{
+            'vp-full': full,
+            'cursor-none': full && !shown,
+            'min-w-[min(26rem,92vw)]': problem,
+        }"
         tabindex="0"
         role="region"
         aria-label="Video"
         data-video-player
         @keydown="onKey"
         @pointermove="wake"
-        @pointerleave="lively = false"
+        @pointerleave="onLeave"
         @dragstart.prevent
     >
         <video
@@ -569,8 +621,41 @@ defineExpose({
             @canplay="waiting = false"
             @volumechange="onVolume"
             @ratechange="onRate"
-            @error="emit('error', $event)"
+            @error="onError"
         />
+
+        <!-- Nothing to see: said, with the file to take elsewhere -->
+        <div
+            v-if="problem"
+            class="pointer-events-none absolute inset-x-0 top-0 bottom-14 flex flex-col items-center justify-center gap-1 px-6 text-center text-sm"
+            data-test="vp-problem"
+        >
+            <p class="font-medium">
+                {{
+                    problem === 'error'
+                        ? 'This video can’t be played in this browser'
+                        : 'This browser can’t show this video’s picture'
+                }}
+            </p>
+            <p class="text-xs text-white/70">
+                <template v-if="making"
+                    >A copy that plays here is being made. Open it again in a
+                    little while.</template
+                >
+                <template v-else-if="!hevcPlays()"
+                    >It may be HEVC (H.265), as iPhones record. Safari or a
+                    phone plays it, or download it.</template
+                >
+                <template v-else>Download it to play it elsewhere.</template>
+            </p>
+            <a
+                :href="src"
+                download
+                class="pointer-events-auto mt-2 rounded-md bg-white/15 px-3 py-1.5 text-xs font-medium hover:bg-white/25"
+                data-test="vp-download"
+                >Download</a
+            >
+        </div>
 
         <!-- Waiting for the picture -->
         <div
@@ -582,7 +667,7 @@ defineExpose({
 
         <!-- Before it starts, and once it ends: one big button -->
         <button
-            v-if="!playing && !scrubbing && (!started || ended)"
+            v-if="!playing && !scrubbing && !problem && (!started || ended)"
             type="button"
             class="absolute top-1/2 left-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
             :aria-label="ended ? 'Play again' : 'Play'"
@@ -614,7 +699,7 @@ defineExpose({
         <div
             class="vp-controls absolute inset-x-0 bottom-0 px-3 pt-8 pb-2 transition-opacity duration-200 print:hidden"
             :class="shown ? 'opacity-100' : 'pointer-events-none opacity-0'"
-            @pointerdown.stop
+            @pointerdown.stop="wake"
             @mousedown.stop
         >
             <!-- Timeline -->
@@ -713,7 +798,8 @@ defineExpose({
                         <Play v-else class="size-5 fill-current" />
                     </button>
                 </Tip>
-                <template v-if="!narrow">
+                <!-- Full screen has room for them, a phone held upright too -->
+                <template v-if="!narrow || full">
                     <Tip :text="`Back ${SKIP} s (j)`" :to="fullTip">
                         <button
                             type="button"
@@ -878,13 +964,23 @@ defineExpose({
     color: rgb(255 255 255 / 0.92);
     cursor: pointer;
 }
-.vp-btn:hover {
-    color: white;
-    background-color: rgb(255 255 255 / 0.12);
+/* Only under a mouse: a finger's last tap would keep it lit */
+@media (hover: hover) {
+    .vp-btn:hover {
+        color: white;
+        background-color: rgb(255 255 255 / 0.12);
+    }
 }
 .vp-btn:focus-visible {
     outline: 2px solid rgb(56 189 248);
     outline-offset: 1px;
+}
+/* A finger needs more room than a pointer */
+@media (pointer: coarse) {
+    .vp-btn {
+        min-width: 2.5rem;
+        height: 2.5rem;
+    }
 }
 
 /* Fullscreen: the picture as large as the screen lets it be */

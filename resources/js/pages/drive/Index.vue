@@ -231,7 +231,12 @@ const media = computed(() =>
 
 const viewed = (item: DriveFile): ViewerItem =>
     item.is_video
-        ? { type: 'video', src: item.url, title: item.name }
+        ? {
+              type: 'video',
+              src: item.url,
+              title: item.name,
+              making: item.play === 'making',
+          }
         : item.kind === 'model'
           ? { type: 'model', src: item.url, title: item.name }
           : {

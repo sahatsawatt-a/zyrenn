@@ -408,6 +408,9 @@ await runBoard(
             '.tiptap [data-video-player] [data-test="vp-bar"]',
         );
         await page.locator('.tiptap [data-video-player]').hover();
+        // (once it knows how long it is, after the reload: until then the
+        // timeline has nowhere to go to)
+        await until(() => inNote.evaluate((video) => video.duration > 0));
         const line = await timeline.boundingBox();
         const lineY = line.y + line.height / 2;
         await page.mouse.move(line.x + line.width * 0.15, lineY);
