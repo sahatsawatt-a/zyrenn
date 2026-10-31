@@ -5,7 +5,6 @@ import {
     defaultCircuit,
 } from '@/features/boards/circuit/examples';
 import { defaultPlot, plotExamples } from '@/features/notes/plot/examples';
-import { QUIZ_EXAMPLE } from '@/features/notes/quiz/quiz';
 import {
     defaultTiming,
     timingExamples,
@@ -623,42 +622,21 @@ export const commandItems: SlashCommandItem[] = [
         },
     },
     {
-        title: 'Quiz',
-        description: 'Questions to answer, marked as they are, with a score.',
-        icon: '✅',
-        keywords: [
-            'quiz',
-            'test',
-            'questions',
-            'check yourself',
-            'exam',
-            'lesson',
-        ],
-        command: ({ editor, range }) => {
-            editor
-                .chain()
-                .focus()
-                .deleteRange(range)
-                .insertContent({
-                    type: 'codeBlock',
-                    attrs: { language: 'quiz' },
-                    content: [{ type: 'text', text: QUIZ_EXAMPLE }],
-                })
-                .run();
-        },
-    },
-    {
         title: 'Exercise',
         description:
             'One from Exercises, done here: checked, scored, each try kept.',
         icon: '📝',
+        // A quiz is an exercise now: /quiz finds it
         keywords: [
             'exercise',
             'exercises',
+            'quiz',
             'homework',
             'assignment',
             'questions',
             'test',
+            'exam',
+            'check yourself',
             'lesson',
         ],
         // Chosen or made in the block itself (see ExerciseBlock)

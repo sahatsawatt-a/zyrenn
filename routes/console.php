@@ -6,6 +6,8 @@ use App\Jobs\ReadKnowledge;
 use App\Models\Design\Design;
 use App\Models\Drive\DriveFile;
 use App\Models\Knowledge\KnowledgeBase;
+use App\Models\Note\Note;
+use App\Models\Project;
 use App\Models\User;
 use App\Support\Browser\SuiteRun;
 use App\Support\Design\DesignRender;
@@ -13,6 +15,7 @@ use App\Support\Dino\Dino;
 use App\Support\Drive\PictureLooks;
 use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\VideoMp4;
+use App\Support\Exercise\FromQuiz;
 use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
 use App\Support\Media\Media;
@@ -375,3 +378,51 @@ Artisan::command('voices:nightly', function () {
     }
 })->purpose('Start the voices due to learn tonight');
 Schedule::command('voices:nightly')->everyMinute()->withoutOverlapping();
+
+// Quizzes in notes made exercises of the Exercises app, each in its note's
+// place as an ```exercise block (FromQuiz): by the note's own hands -- its
+// writer, or for a project's note the one who made it while still able to
+// change it, else an owner. Only the projects and people named are looked at.
+Artisan::command('notes:quizzes-to-exercises {--project=* : A project\'s notes, by ref_id} {--user=* : A person\'s own notes, by email} {--note= : One note of those, by ref_id} {--dry : Only say what would be}', function () {
+    $projects = Project::query()->whereIn('ref_id', (array) $this->option('project'))->pluck('id');
+    $users = User::query()->whereIn('email', (array) $this->option('user'))->pluck('id');
+
+    if ($projects->isEmpty() && $users->isEmpty()) {
+        $this->error('Name the projects (--project) or people (--user) whose notes to look at.');
+
+        return 1;
+    }
+
+    $notes = Note::query()
+        ->where(fn ($whose) => $whose->whereIn('project_id', $projects)->orWhereIn('user_id', $users))
+        ->when($this->option('note'), fn ($notes, $ref) => $notes->where('ref_id', $ref))
+        ->with(['project', 'user'])
+        ->orderBy('id');
+    $made = 0;
+
+    foreach ($notes->lazyById() as $note) {
+        $writer = $note->created_by ? User::find($note->created_by) : null;
+        $by = $note->project === null
+            ? $note->user
+            : (in_array($writer ? $note->project->roleOf($writer) : null, [Project::OWNER, Project::EDITOR], true)
+                ? $writer
+                : $note->project->members()->wherePivot('role', Project::OWNER)->first());
+
+        if ($by === null) {
+            $this->error("{$note->ref_id}  {$note->title}: no one to make it as");
+
+            continue;
+        }
+
+        try {
+            foreach (FromQuiz::note($note, $by, (bool) $this->option('dry')) as $one) {
+                $made++;
+                $this->line("{$note->ref_id}  {$note->title}  →  {$one['title']} ({$one['questions']} questions)".($one['ref_id'] ? "  {$one['ref_id']}" : ''));
+            }
+        } catch (Throwable $e) {
+            $this->error("{$note->ref_id}  {$note->title}: {$e->getMessage()}");
+        }
+    }
+
+    $this->info(($this->option('dry') ? 'Would make ' : 'Made ').$made.' exercises.');
+})->purpose('Make the quizzes in named projects\' and people\'s notes exercises, each put in its note in the quiz\'s place');

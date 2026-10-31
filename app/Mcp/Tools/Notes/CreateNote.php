@@ -60,9 +60,8 @@ Fences a note draws, each a ``` block of lines:
 - ```part: a part from the Parts page -- its 3D, shown working (a knob turned, a bulb lit, a servo
   swung), and what it is rated for: "part: bb_servo", and "value: 10k" for one of its kinds. Its key
   is the Parts page address's last part (/parts/bb_led, /parts/system:display_5161as).
-- ```quiz: "title: " and "pass: 3" (how many right to pass; all unless said), then each question:
-  "? " asks it, "+ " is a right option and "- " a wrong one, or "= " the answer to a written question,
-  and "> " says why, shown once it is answered. Each reader's best score is kept.
+- Questions to answer (a quiz, "check yourself") are an exercise: make one with create-exercise and
+  put its fence below in the note. An older ```quiz fence still shows, but write new ones as exercises.
 - ```exercise: one of the Exercises app's (create-exercise), done in the note and checked by the app,
   each try kept: "ref: <ref_id>", and "title: <its title>" for whoever reads the Markdown.
 TEXT)]
