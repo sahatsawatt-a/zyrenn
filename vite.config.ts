@@ -165,6 +165,10 @@ export default defineConfig({
                 '**/.cursor/**',
                 '**/.junie/**',
                 '**/vendor/**',
+                // What the app keeps -- Drive files, test runs' fake disks,
+                // films -- is no source: a page there (a test's .html) would
+                // reload every open page, a browser suite's mid-run
+                '**/storage/**',
             ],
         },
     },
