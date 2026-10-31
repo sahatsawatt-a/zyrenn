@@ -8,8 +8,10 @@ use Normalizer;
  * Whether an answer to a question is right, on the server, where the right
  * answers are: one option, several (all of them and no others), true or
  * false, a number within the question's tolerance, words matched without
- * minding case, spaces or punctuation (Thai or English), an order, pairs.
- * A question is worth its points when it is wholly right, nothing when not.
+ * minding case, spaces or punctuation (Thai or English), an order, pairs;
+ * and a written answer, right when the doer says they had it once they have
+ * seen the model answer. A question is worth its points when it is wholly
+ * right, nothing when not.
  */
 final class Marking
 {
@@ -39,6 +41,10 @@ final class Marking
             'match' => is_array($answer) && ! array_is_list($answer) && self::strings($answer)
                 && array_diff(array_keys($answer), array_column($question['pairs'], 'id')) === []
                 && array_diff(array_values($answer), array_column($question['pairs'], 'rid')) === [],
+            // What they wrote, and once they have seen the model answer, whether they had it
+            'written' => is_array($answer) && array_diff(array_keys($answer), ['text', 'had']) === []
+                && is_string($answer['text'] ?? null) && mb_strlen($answer['text']) <= 5000
+                && (! array_key_exists('had', $answer) || is_bool($answer['had'])),
             default => false,
         };
     }
@@ -61,6 +67,7 @@ final class Marking
             'text' => in_array(self::normal($answer), array_map(self::normal(...), $question['accepted']), true),
             'order' => array_values($answer) === Questions::rightAnswer($question),
             'match' => self::pairedRight($answer, Questions::rightAnswer($question)),
+            'written' => ($answer['had'] ?? null) === true,
             default => false,
         };
     }

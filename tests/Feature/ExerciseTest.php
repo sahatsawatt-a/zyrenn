@@ -190,6 +190,109 @@ class ExerciseTest extends TestCase
         }
     }
 
+    /** An exercise of one written question, its model answer marked by whoever does it. */
+    private function writtenExercise(User|Project $owner, array $settings = []): Exercise
+    {
+        $exercise = (new Exercise(['title' => 'A lift']))->ownedBy($owner, $owner instanceof User ? $owner : User::factory()->create());
+        $exercise->questions = Questions::clean([
+            ['id' => 'q-lift', 'kind' => 'written', 'prompt' => 'Sense, think, act in a lift?', 'answer' => 'Sense: the floor buttons. Think: its controller. Act: the motor.', 'why' => 'Every machine does all three.'],
+        ]);
+        $exercise->settings = $settings;
+        $exercise->save();
+
+        return $exercise;
+    }
+
+    public function test_a_written_answer_gets_the_model_answer_then_is_marked_by_the_doer()
+    {
+        $project = Project::factory()->create();
+        $user = User::factory()->create();
+        $project->members()->attach($user, ['role' => Project::VIEWER]);
+        $exercise = $this->writtenExercise($project);
+
+        // Nothing of the model answer before they have written theirs
+        $doing = (string) json_encode($this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()->json());
+        $this->assertStringNotContainsString('floor buttons', $doing);
+
+        $attempt = $this->start($user, $exercise);
+
+        // Written: the model answer back, and asked whether they had it -- not yet marked
+        $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'Buttons, a controller, a motor'])->assertOk()
+            ->assertJsonPath('asks', 'had')
+            ->assertJsonPath('model.content.0.content.0.text', 'Sense: the floor buttons. Think: its controller. Act: the motor.')
+            ->assertJsonMissingPath('right');
+
+        // Taken up again, the page still has it to judge by
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
+            ->assertJsonPath('attempt.models.q-lift.content.0.content.0.text', 'Sense: the floor buttons. Think: its controller. Act: the motor.')
+            ->assertJsonPath('attempt.marks', []);
+
+        // Said: marked, with why; what they wrote before seeing the answer stands
+        $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'Sense: the floor buttons...', 'had' => true])->assertOk()
+            ->assertJsonPath('right', true)
+            ->assertJsonPath('points', 1)
+            ->assertJsonPath('solution.why.content.0.content.0.text', 'Every machine does all three.');
+        $this->assertSame(['text' => 'Buttons, a controller, a motor', 'had' => true], ExerciseAttempt::query()->sole()->answers['q-lift']);
+
+        // Said is said
+        $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'Buttons', 'had' => false])->assertStatus(422);
+        $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'Buttons'])->assertStatus(422);
+        $this->answer($user, $exercise, $attempt, 'q-lift', 'Buttons')->assertStatus(422);
+
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk()
+            ->assertJsonPath('attempt.score', 1)
+            ->assertJsonPath('attempt.passed', true);
+    }
+
+    public function test_a_written_answer_shows_its_model_answer_even_when_answers_show_at_the_end_or_never()
+    {
+        $user = User::factory()->create();
+
+        foreach (['end', 'never'] as $reveal) {
+            $exercise = $this->writtenExercise($user, ['reveal' => $reveal]);
+            $attempt = $this->start($user, $exercise);
+
+            $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'No idea'])->assertOk()
+                ->assertJsonPath('asks', 'had')
+                ->assertJsonPath('model.content.0.content.0.text', 'Sense: the floor buttons. Think: its controller. Act: the motor.');
+            // Said, kept, and nothing more until the end -- nor a second say
+            $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'No idea', 'had' => false])->assertOk()->assertExactJson(['kept' => true]);
+            $this->answer($user, $exercise, $attempt, 'q-lift', ['text' => 'No idea', 'had' => true])->assertStatus(422);
+
+            $finished = $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk()
+                ->assertJsonPath('marks.q-lift.right', false)
+                ->assertJsonPath('attempt.score', 0);
+
+            $reveal === 'end'
+                ? $finished->assertJsonPath('marks.q-lift.solution.words', 'Sense: the floor buttons. Think: its controller. Act: the motor.')
+                : $finished->assertJsonMissingPath('marks.q-lift.solution');
+        }
+    }
+
+    public function test_a_written_answer_through_a_shared_note_is_checked_in_two_steps()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->writtenExercise($user);
+        $token = Str::random(40);
+        Note::factory()->for($user)->create([
+            'share_token' => $token,
+            'content' => ['type' => 'doc', 'content' => [
+                ['type' => 'codeBlock', 'attrs' => ['language' => 'exercise'], 'content' => [['type' => 'text', 'text' => "ref: {$exercise->ref_id}"]]],
+            ]],
+        ]);
+        $check = fn (array $answers, bool $finished) => $this->postJson(route('notes.public.exercises.check', ['token' => $token, 'exercise' => $exercise]), ['answers' => $answers, 'finished' => $finished])->assertOk();
+
+        $this->assertStringNotContainsString('floor buttons', (string) $this->getJson(route('notes.public.exercises.show', ['token' => $token, 'exercise' => $exercise]))->getContent());
+
+        $check(['q-lift' => ['text' => 'Buttons']], false)
+            ->assertJsonPath('marks.q-lift.asks', 'had')
+            ->assertJsonPath('marks.q-lift.model.content.0.content.0.text', 'Sense: the floor buttons. Think: its controller. Act: the motor.');
+        $check(['q-lift' => ['text' => 'Buttons', 'had' => true]], false)->assertJsonPath('marks.q-lift.right', true);
+        $check(['q-lift' => ['text' => 'Buttons', 'had' => true]], true)->assertJsonPath('attempt.score', 1);
+
+        $this->assertSame(0, ExerciseAttempt::query()->count());
+    }
+
     public function test_tries_are_limited_and_each_is_the_makers_own()
     {
         $user = User::factory()->create();

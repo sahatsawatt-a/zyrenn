@@ -10,7 +10,9 @@ import * as projectExerciseRoutes from '@/routes/projects/exercises';
 // An exercise as the server keeps it and sends it, and the calls that do
 // one and keep one (App\Http\Controllers\Exercise). The right answers are
 // the server's: a page doing an exercise is sent each one with its mark,
-// once it has been answered (App\Support\Exercise\Attempts).
+// once it has been answered (App\Support\Exercise\Attempts). A written
+// question's model answer comes once the doer has written theirs, before
+// any mark, as they mark it themselves.
 
 export type QuestionKind =
     | 'choice'
@@ -19,7 +21,8 @@ export type QuestionKind =
     | 'number'
     | 'text'
     | 'order'
-    | 'match';
+    | 'match'
+    | 'written';
 
 export type Reveal = 'each' | 'end' | 'never';
 
@@ -49,10 +52,21 @@ export type ShownQuestion = {
     rights?: Choice[];
 };
 
-/** An answer, as each kind takes it. */
-export type Answer = string | string[] | boolean | Record<string, string>;
+/** A written answer: what they wrote, then whether they had it. */
+export type Written = { text: string; had?: boolean };
 
-export type Solution = { right: Answer; words: string; why: Doc };
+/** An answer, as each kind takes it. */
+export type Answer =
+    | string
+    | string[]
+    | boolean
+    | Record<string, string>
+    | Written;
+
+export type Solution = { right: Answer; words: string; why: Doc; model?: Doc };
+
+/** A written answer seen, not yet marked: the model answer to judge it by. */
+export type Asked = { asks: 'had'; model: Doc };
 
 /** What an answer came to; with the right answer when it may be shown. */
 export type Mark = {
@@ -89,6 +103,8 @@ export type Doing = {
         id: number;
         answers: Record<string, Answer>;
         marks: Record<string, Mark>;
+        // Written ones' model answers, already sent
+        models: Record<string, Doc>;
     } | null;
     mine: Mine | null;
     // Every answer, for paper: only for those who may change it
@@ -116,7 +132,8 @@ export type Question = {
     hint: string;
     why: string;
     options?: Option[];
-    answer?: boolean | number;
+    // True or false, a number, or a written question's model answer
+    answer?: boolean | number | string;
     tolerance?: number;
     tolerance_kind?: 'amount' | 'percent';
     unit?: string;
@@ -145,6 +162,11 @@ export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
     },
     { value: 'order', label: 'Order', about: 'Put them in the right order.' },
     { value: 'match', label: 'Match', about: 'Pair each with its other.' },
+    {
+        value: 'written',
+        label: 'Written, checked by the doer',
+        about: 'They see the model answer and say whether they had it.',
+    },
 ];
 
 /** An id for something new, as the server keeps them. */
@@ -202,6 +224,8 @@ export function blankQuestion(kind: QuestionKind): Question {
                     right: '',
                 })),
             };
+        case 'written':
+            return { ...base, answer: '' };
     }
 }
 
@@ -267,7 +291,7 @@ export type Doer = {
         question: string,
         answer: Answer,
         all: Record<string, Answer>,
-    ) => Promise<Mark | { kept: true }>;
+    ) => Promise<Mark | { kept: true } | Asked>;
     finish: (
         attempt: number | null,
         all: Record<string, Answer>,
@@ -303,7 +327,7 @@ export const throughLink = (token: string, ref: string): Doer => {
     const at = { token, exercise: ref };
     const check = (answers: Record<string, Answer>, finished: boolean) =>
         call<{
-            marks: Record<string, Mark | { kept: true }>;
+            marks: Record<string, Mark | { kept: true } | Asked>;
             attempt?: AttemptShown;
         }>(publicRoutes.check.url(at), 'POST', { answers, finished });
 

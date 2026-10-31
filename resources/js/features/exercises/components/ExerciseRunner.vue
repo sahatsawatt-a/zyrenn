@@ -7,11 +7,13 @@ import { Button } from '@/components/ui/button';
 import DocView from '@/features/chat/components/DocView.vue';
 import type {
     Answer,
+    Doc,
     Doer,
     Doing,
     Finished,
     Mark,
     ShownQuestion,
+    Written,
 } from '../lib/exercises';
 import QuestionAnswer from './QuestionAnswer.vue';
 
@@ -20,7 +22,9 @@ import QuestionAnswer from './QuestionAnswer.vue';
 // but checked on the server, which sends each right answer back only with
 // its mark. With answers shown as each is answered, a question is checked
 // and kept at once, and the try handed in once all are; otherwise answers
-// are kept as they change and the try is handed in at the end. A try is
+// are kept as they change and the try is handed in at the end. A written
+// answer is checked whatever the exercise shows: its model answer comes
+// back, the doer says whether they had it, and that stays said. A try is
 // started by the first answer. Through a public link nothing is kept.
 const props = withDefaults(
     defineProps<{
@@ -49,6 +53,10 @@ const answers = reactive<Record<string, Answer>>({
 const marks = reactive<Record<string, Mark>>({
     ...props.doing.attempt?.marks,
 });
+// Written questions' model answers, as the server sent them
+const models = reactive<Record<string, Doc>>({
+    ...props.doing.attempt?.models,
+});
 const result = ref<Finished | null>(null);
 const busy = ref(false);
 const hints = reactive<Record<string, boolean>>({});
@@ -60,6 +68,7 @@ watch(
         attemptId.value = doing.attempt?.id ?? null;
         replace(answers, doing.attempt?.answers ?? {});
         replace(marks, doing.attempt?.marks ?? {});
+        replace(models, doing.attempt?.models ?? {});
         result.value = null;
     },
 );
@@ -86,10 +95,23 @@ const markOf = (question: ShownQuestion): Mark | undefined =>
     (result.value?.marks[question.id] as Mark | undefined) ??
     marks[question.id];
 
+/** A written answer they have said they had, or not: said, whatever the exercise shows. */
+const said = (question: ShownQuestion) =>
+    question.kind === 'written' &&
+    question.id in models &&
+    typeof (answers[question.id] as Written | undefined)?.had === 'boolean';
+
+/** A written question's model answer: sent once checked, or with its mark at the end. */
+const modelOf = (question: ShownQuestion): Doc | undefined =>
+    question.id in models
+        ? models[question.id]
+        : markOf(question)?.solution?.model;
+
 const locked = (question: ShownQuestion) =>
     busy.value ||
     finished.value ||
     spent.value ||
+    said(question) ||
     (each.value && marks[question.id] !== undefined);
 
 // ---- the score ----
@@ -149,8 +171,17 @@ async function check(question: ShownQuestion) {
 
         if ('right' in mark) {
             marks[question.id] = mark;
+        } else if ('asks' in mark) {
+            models[question.id] = mark.model;
         }
     } catch (thrown) {
+        // Not said after all: they may say again
+        if (question.kind === 'written' && question.id in models) {
+            answers[question.id] = {
+                text: (answer as Written).text,
+            };
+        }
+
         fail(thrown);
     } finally {
         busy.value = false;
@@ -195,7 +226,9 @@ const keep = (question: ShownQuestion) => {
 const answer = (question: ShownQuestion, given: Answer) => {
     answers[question.id] = given;
 
-    if (!each.value) {
+    // A written answer goes only when checked: kept as it is typed, its
+    // model answer would come back before they had written it
+    if (!each.value && question.kind !== 'written') {
         keep(question);
     }
 };
@@ -224,7 +257,11 @@ async function handIn() {
         if (props.doer.kept && !each.value) {
             await Promise.all(
                 props.doing.questions
-                    .filter((q) => answers[q.id] !== undefined)
+                    // Written ones went when checked
+                    .filter(
+                        (q) =>
+                            answers[q.id] !== undefined && q.kind !== 'written',
+                    )
                     .map((q) =>
                         props.doer.answer(
                             attempt,
@@ -372,6 +409,7 @@ const when = (iso: string | null) =>
                     :locked="locked(question)"
                     :checks="each"
                     :busy="busy"
+                    :model="modelOf(question)"
                     @answer="answer(question, $event)"
                     @check="check(question)"
                 />

@@ -53,7 +53,13 @@ defineProps<{ doing: Doing }>();
             <p><b>Answers</b></p>
             <ol>
                 <li v-for="question in doing.questions" :key="question.id">
-                    <b>{{ doing.key[question.id]?.words }}</b>
+                    <!-- A model answer is Markdown of its own -->
+                    <DocView
+                        v-if="doing.key[question.id]?.model"
+                        :doc="doing.key[question.id]!.model!"
+                        full
+                    />
+                    <b v-else>{{ doing.key[question.id]?.words }}</b>
                     <DocView
                         v-if="doing.key[question.id]?.why"
                         :doc="doing.key[question.id]!.why!"

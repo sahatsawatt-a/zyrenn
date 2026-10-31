@@ -32,6 +32,7 @@ A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas
   truefalse "answer": true
   number    "answer": 4.7, "tolerance": 5, "tolerance_kind": "percent" (or "amount"), "unit": "kΩ"
   text      "accepted": ["Ohm's law", "กฎของโอห์ม"]  (case, spaces and punctuation don't count)
+  written   "answer": "model answer, Markdown"   the doer writes theirs, sees this, says if they had it
   order     "items": ["first", "second", "third"]   written in the right order; shown shuffled
   match     "pairs": [{"left": "LED", "right": "Light"}, ...]   right-hand side shown shuffled
 TEXT;

@@ -52,7 +52,11 @@ final class Portable
 
             foreach ($questions as $at => $question) {
                 $why = trim($question['why'] ?? '');
-                $lines[] = ($at + 1).'. **'.str_replace('*', '\*', Questions::answerWords($question)).'**'.($why !== '' ? ' -- '.self::indented($why, 3) : '');
+                // A model answer is Markdown of its own, perhaps several lines: as written, not bold
+                $answer = $question['kind'] === 'written'
+                    ? self::indented($question['answer'], 3)
+                    : '**'.str_replace('*', '\*', Questions::answerWords($question)).'**';
+                $lines[] = ($at + 1).'. '.$answer.($why !== '' ? ' -- '.self::indented($why, 3) : '');
             }
         }
 

@@ -2,8 +2,9 @@
 // right answer and a wrong one, each marked with why, the right answer shown
 // beside the wrong one -- and handed in, scored against its pass mark; a
 // question added in its editor and kept; then shown in a note by a
-// ```exercise fence and done there, and put in a note with /exercise. Then
-// on a phone.
+// ```exercise fence and done there, and put in a note with /exercise; a
+// written question, checked against its model answer by whoever does it.
+// Then on a phone.
 import {
     SHOTS,
     makeNote,
@@ -19,34 +20,37 @@ const RUN = Date.now().toString().slice(-6);
 const EMAIL = process.env.E2E_EMAIL ?? 'test@example.com';
 const TITLE = `Ohm ${RUN}`;
 
-/** An exercise of the test account's: three questions, answers after each. */
-const makeExercise = ({ afterwards }, title = TITLE) => {
-    const questions = JSON.stringify([
-        {
-            id: 'q-law',
-            kind: 'choice',
-            prompt: 'What does $V = I \\times R$ give?',
-            options: [
-                { id: 'o-volts', text: 'The voltage across it', right: true },
-                { id: 'o-power', text: 'The power it gives off' },
-            ],
-            why: 'V is the voltage: current times resistance.',
-        },
-        {
-            id: 'q-volts',
-            kind: 'number',
-            prompt: '2 A through 5 Ω: how many volts?',
-            answer: 10,
-            unit: 'V',
-            why: 'Two times five is ten.',
-        },
-        {
-            id: 'q-led',
-            kind: 'truefalse',
-            prompt: 'An LED wants a resistor in series.',
-            answer: true,
-        },
-    ])
+/** Three questions, one point each. */
+const OHM = [
+    {
+        id: 'q-law',
+        kind: 'choice',
+        prompt: 'What does $V = I \\times R$ give?',
+        options: [
+            { id: 'o-volts', text: 'The voltage across it', right: true },
+            { id: 'o-power', text: 'The power it gives off' },
+        ],
+        why: 'V is the voltage: current times resistance.',
+    },
+    {
+        id: 'q-volts',
+        kind: 'number',
+        prompt: '2 A through 5 Ω: how many volts?',
+        answer: 10,
+        unit: 'V',
+        why: 'Two times five is ten.',
+    },
+    {
+        id: 'q-led',
+        kind: 'truefalse',
+        prompt: 'An LED wants a resistor in series.',
+        answer: true,
+    },
+];
+
+/** An exercise of the test account's, answers after each. */
+const makeExercise = ({ afterwards }, title = TITLE, asked = OHM) => {
+    const questions = JSON.stringify(asked)
         // As PHP reads a string in single quotes
         .replace(/\\/g, '\\\\')
         .replace(/'/g, "\\'");
@@ -242,6 +246,49 @@ const failedDesk = await runBoard(
                 ),
             () => shared.innerText(),
         );
+
+        // ------------------------------------------------ A written question
+        const written = makeExercise(ctx, `${TITLE} written`, [
+            {
+                id: 'q-lift',
+                kind: 'written',
+                prompt: 'In a lift, what senses, what thinks, what acts?',
+                answer: 'Sense: the floor buttons. Think: its controller. Act: the motor.',
+            },
+        ]);
+        await open(page, `${base}/exercises/${written}`);
+        const lift = test('exercise-runner').locator('[data-question="1"]');
+        await test('exercise-written', lift).fill(
+            'The buttons, a controller and the motor',
+        );
+        check(
+            'a written question gives nothing of its answer before it is checked',
+            !/floor buttons/.test(await lift.innerText()),
+        );
+        await test('exercise-check', lift).click();
+        await soon(
+            'checked, its model answer is shown and they are asked',
+            async () =>
+                /floor buttons/.test(
+                    await test('exercise-model', lift).innerText(),
+                ) && (await test('exercise-had', lift).isEnabled()),
+            () => lift.innerText(),
+        );
+        await test('exercise-had', lift).click();
+        await soon(
+            'and "I had it" counts it right',
+            async () =>
+                /1 of 1 point/.test(
+                    await test('exercise-score', page).innerText(),
+                ) && (await test('exercise-passed', page).count()) === 1,
+            () => test('exercise-score', page).innerText(),
+        );
+        check(
+            'said, it is said',
+            (await test('exercise-had-not', lift).isDisabled()) &&
+                !(await test('exercise-written', lift).isEditable()),
+        );
+        await page.screenshot({ path: `${SHOTS}/exercise-written.png` });
     },
     { canvas: false },
 );

@@ -113,6 +113,52 @@ class ExerciseMarkingTest extends TestCase
         $this->assertStringNotContainsString('right', (string) json_encode(Questions::shown($choice, 1, true)));
     }
 
+    public function test_a_written_answer_is_right_only_when_the_doer_says_they_had_it()
+    {
+        $question = $this->one(['kind' => 'written', 'prompt' => 'Sense, think, act in a lift?', 'answer' => "Sense: the floor buttons.\n\nThink: its controller. Act: the motor."]);
+
+        $this->assertTrue(Marking::right($question, ['text' => 'buttons, a controller, a motor', 'had' => true]));
+        $this->assertFalse(Marking::right($question, ['text' => 'buttons, a controller, a motor', 'had' => false]));
+        // Written but not yet said: not right, though an answer it takes
+        $this->assertFalse(Marking::right($question, ['text' => 'buttons']));
+        $this->assertTrue(Marking::fits($question, ['text' => 'buttons']));
+
+        foreach ([
+            'words alone' => 'buttons',
+            'had not a truth' => ['text' => 'buttons', 'had' => 'yes'],
+            'something else besides' => ['text' => 'buttons', 'had' => true, 'right' => true],
+            'too long' => ['text' => str_repeat('a', 5001), 'had' => true],
+            'nothing written' => ['had' => true],
+        ] as $why => $given) {
+            $this->assertFalse(Marking::fits($question, $given), $why);
+        }
+
+        // The model answer goes out only as a solution, never with the question
+        $shown = (string) json_encode(Questions::shown($question, 1, true));
+        $this->assertStringNotContainsString('floor buttons', $shown);
+        $this->assertStringNotContainsString('"answer"', $shown);
+        $this->assertStringContainsString('floor buttons', (string) json_encode(Questions::solution($question)['model'] ?? null));
+    }
+
+    public function test_a_written_question_without_its_model_answer_is_a_draft()
+    {
+        $given = [['kind' => 'written', 'prompt' => 'Sense, think, act?', 'answer' => '  ', 'why' => 'See lesson 1.']];
+
+        try {
+            Questions::clean($given);
+            $this->fail('A written question with no model answer was kept.');
+        } catch (ExerciseProblem $problem) {
+            $this->assertStringContainsString('no model answer', $problem->getMessage());
+        }
+
+        $kept = Questions::clean($given, drafts: true)[0];
+        $this->assertSame('written', $kept['kind']);
+        $this->assertSame('', $kept['answer']);
+        $this->assertSame('See lesson 1.', $kept['why']);
+        $this->assertStringContainsString('no model answer', $kept['draft']);
+        $this->assertSame([], Questions::live([$kept]));
+    }
+
     public function test_a_question_written_wrong_is_refused_by_its_number_or_kept_as_a_draft()
     {
         $wrong = [

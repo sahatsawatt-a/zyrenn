@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * checked at once, and the right answer sent back, when answers show after
  * each question -- and the try handed in, every question marked and the
  * score kept. The right answers reach the page only with a mark, and only
- * when the exercise shows them.
+ * when the exercise shows them -- but for a written answer's model answer,
+ * sent once they have written theirs, as they mark it themselves.
  */
 final class Attempts
 {
@@ -97,6 +98,10 @@ final class Attempts
             throw new ExerciseProblem('That isn\'t an answer this question takes.');
         }
 
+        if ($question['kind'] === 'written') {
+            return self::written($attempt, $exercise, $question, $answer);
+        }
+
         $rules = $exercise->rules();
         $marks = $attempt->marks ?? [];
 
@@ -117,6 +122,61 @@ final class Attempts
         $attempt->save();
 
         return self::feedback($question, $mark, 'each');
+    }
+
+    /**
+     * A written answer, in two steps. First what they wrote, kept, and the
+     * model answer sent back whatever the exercise shows, as they can't judge
+     * theirs without it; then whether they had it, kept with the words they
+     * wrote before they saw it, and marked when answers show after each
+     * question. Once they have said, it stays said.
+     *
+     * @param  array<string, mixed>  $question
+     * @param  array{text: string, had?: bool}  $answer
+     * @return array<string, mixed>
+     */
+    private static function written(ExerciseAttempt $attempt, Exercise $exercise, array $question, array $answer): array
+    {
+        $id = $question['id'];
+        $kept = ($attempt->answers ?? [])[$id] ?? null;
+        $kept = is_array($kept) && is_string($kept['text'] ?? null) ? $kept : null;
+
+        if (isset($kept['had']) || isset(($attempt->marks ?? [])[$id])) {
+            throw new ExerciseProblem('That question has been answered.');
+        }
+
+        $answer = ['text' => $kept['text'] ?? $answer['text'], ...(isset($answer['had']) ? ['had' => $answer['had']] : [])];
+        $attempt->answers = [...($attempt->answers ?? []), $id => $answer];
+
+        if (! isset($answer['had'])) {
+            $attempt->save();
+
+            return self::asks($question);
+        }
+
+        if ($exercise->rules()['reveal'] !== 'each') {
+            $attempt->save();
+
+            return ['kept' => true];
+        }
+
+        $mark = Marking::mark($question, $answer);
+        $attempt->marks = [...($attempt->marks ?? []), $id => $mark];
+        $attempt->save();
+
+        return self::feedback($question, $mark, 'each');
+    }
+
+    /**
+     * A written answer seen by the server, not yet marked: the model answer,
+     * and that they are to say whether they had it.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{asks: string, model: array<string, mixed>|null}
+     */
+    private static function asks(array $question): array
+    {
+        return ['asks' => 'had', 'model' => Questions::modelAnswer($question)];
     }
 
     /**
@@ -176,23 +236,30 @@ final class Attempts
     }
 
     /**
-     * What the page is told of a try still going: its answers, and what each
-     * marked one came to.
+     * What the page is told of a try still going: its answers, what each
+     * marked one came to, and the model answer of each written one they
+     * have already been sent it for.
      *
-     * @return array{id: int, answers: object, marks: object}
+     * @return array{id: int, answers: object, marks: object, models: object}
      */
     public static function going(ExerciseAttempt $attempt, Exercise $exercise): array
     {
+        $answers = $attempt->answers ?? [];
         $marks = $attempt->marks ?? [];
         $byId = [];
+        $models = [];
 
         foreach ($exercise->live() as $question) {
             if (isset($marks[$question['id']])) {
                 $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal']);
             }
+
+            if ($question['kind'] === 'written' && is_array($answers[$question['id']] ?? null)) {
+                $models[$question['id']] = Questions::modelAnswer($question);
+            }
         }
 
-        return ['id' => $attempt->id, 'answers' => (object) ($attempt->answers ?? []), 'marks' => (object) $byId];
+        return ['id' => $attempt->id, 'answers' => (object) $answers, 'marks' => (object) $byId, 'models' => (object) $models];
     }
 
     /**
@@ -213,6 +280,13 @@ final class Attempts
             $given = $answers[$question['id']] ?? null;
 
             if (! $finished && $given === null) {
+                continue;
+            }
+
+            // Written, not yet said whether they had it: the model answer to judge by
+            if (! $finished && $question['kind'] === 'written' && Marking::fits($question, $given) && ! isset($given['had'])) {
+                $marks[$question['id']] = self::asks($question);
+
                 continue;
             }
 

@@ -16,9 +16,9 @@ import type { Question } from '../lib/exercises';
 
 // One question as its writer changes it, each kind with its own fields: the
 // options and which are right, true or false, a number with its tolerance
-// and unit, the answers taken, an order, pairs. What it asks and why come
-// first; points and a hint wait behind "More". Changed in place: the editor
-// saves the whole a moment later.
+// and unit, the answers taken, an order, pairs, a model answer. What it asks
+// and why come first; points and a hint wait behind "More". Changed in
+// place: the editor saves the whole a moment later.
 const props = defineProps<{ question: Question }>();
 
 const more = ref(props.question.points !== 1 || props.question.hint !== '');
@@ -255,6 +255,35 @@ const addAccepted = () => props.question.accepted?.push('');
                 <Plus /> Another answer
             </Button>
         </div>
+
+        <!-- Written: a model answer the doer checks theirs against -->
+        <label
+            v-else-if="question.kind === 'written'"
+            class="grid gap-1 text-xs font-medium"
+        >
+            <span
+                >Model answer
+                <span class="text-muted-foreground font-normal"
+                    >· shown once they check theirs, whatever the setting for
+                    answers, and they say whether they had it</span
+                ></span
+            >
+            <textarea
+                :value="
+                    typeof question.answer === 'string' ? question.answer : ''
+                "
+                rows="3"
+                maxlength="5000"
+                :class="textArea"
+                placeholder="What a good answer says. Markdown: **bold**, $V = IR$"
+                data-test="question-model"
+                @input="
+                    question.answer = (
+                        $event.target as HTMLTextAreaElement
+                    ).value
+                "
+            />
+        </label>
 
         <!-- An order: written in the right one, shown shuffled -->
         <div v-else-if="question.kind === 'order'" class="grid gap-1.5">

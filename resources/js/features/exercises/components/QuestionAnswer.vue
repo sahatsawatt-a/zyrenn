@@ -11,13 +11,22 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import DocView from '@/features/chat/components/DocView.vue';
-import type { Answer, Choice, Mark, ShownQuestion } from '../lib/exercises';
+import type {
+    Answer,
+    Choice,
+    Doc,
+    Mark,
+    ShownQuestion,
+    Written,
+} from '../lib/exercises';
 
 // One question's answer, as its kind takes it: an option, several, true or
 // false, a number, words, an order put right with arrows, pairs chosen from
-// a list -- each big enough for a thumb. "Check" hands it to the server when
-// answers show as each is answered; otherwise what is chosen is kept as it
-// changes. Once marked, the right answer the server sent back shows on it.
+// a list, a written answer -- each big enough for a thumb. "Check" hands it
+// to the server when answers show as each is answered; otherwise what is
+// chosen is kept as it changes. Once marked, the right answer the server
+// sent back shows on it. A written answer is always checked: the model
+// answer comes back, and the doer says whether they had it.
 const props = defineProps<{
     question: ShownQuestion;
     answer: Answer | undefined;
@@ -27,6 +36,8 @@ const props = defineProps<{
     // isn't one click
     checks: boolean;
     busy: boolean;
+    // A written question's model answer, once the server has sent it
+    model?: Doc;
 }>();
 
 const emit = defineEmits<{
@@ -115,6 +126,31 @@ const typed = computed({
     set: (value: string | number) => emit('answer', String(value)),
 });
 
+// ---- written, then marked by the doer ----
+
+const written = computed<Written | null>(() =>
+    props.answer &&
+    typeof props.answer === 'object' &&
+    !Array.isArray(props.answer) &&
+    typeof props.answer.text === 'string'
+        ? (props.answer as Written)
+        : null,
+);
+
+const writing = computed({
+    get: () => written.value?.text ?? '',
+    set: (text: string) => emit('answer', { text }),
+});
+
+const say = (had: boolean) => {
+    if (props.locked) return;
+    emit('answer', { text: writing.value, had });
+    emit('check');
+};
+
+const textArea =
+    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';
+
 // ---- an order ----
 
 const order = computed<Choice[]>(() => {
@@ -182,6 +218,8 @@ const ready = computed(() => {
         case 'number':
         case 'text':
             return typeof answer === 'string' && answer.trim() !== '';
+        case 'written':
+            return writing.value.trim() !== '';
         case 'order':
             return true;
         case 'match':
@@ -193,11 +231,12 @@ const ready = computed(() => {
     }
 });
 
-const checkable = computed(
-    () =>
-        props.checks &&
-        !props.locked &&
-        !['choice', 'truefalse'].includes(props.question.kind),
+const checkable = computed(() =>
+    props.question.kind === 'written'
+        ? !props.locked && !props.model
+        : props.checks &&
+          !props.locked &&
+          !['choice', 'truefalse'].includes(props.question.kind),
 );
 
 const check = () => {
@@ -310,6 +349,53 @@ const check = () => {
             <span v-if="question.unit" class="text-muted-foreground text-sm">{{
                 question.unit
             }}</span>
+        </div>
+
+        <!-- Written: checked, the model answer shown, then marked by the doer -->
+        <div v-else-if="question.kind === 'written'" class="grid gap-2">
+            <textarea
+                v-model="writing"
+                rows="3"
+                maxlength="5000"
+                :class="textArea"
+                placeholder="Your answer"
+                :readonly="locked || !!model"
+                aria-label="Your answer"
+                data-test="exercise-written"
+            />
+            <template v-if="model">
+                <div class="ex-why" data-test="exercise-model">
+                    <b>Answer</b>
+                    <DocView :doc="model" full />
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-muted-foreground text-sm"
+                        >Did you have it?</span
+                    >
+                    <Button
+                        size="sm"
+                        :variant="written?.had === true ? 'default' : 'outline'"
+                        :aria-pressed="written?.had === true"
+                        :disabled="locked"
+                        data-test="exercise-had"
+                        @click="say(true)"
+                    >
+                        <Check /> I had it
+                    </Button>
+                    <Button
+                        size="sm"
+                        :variant="
+                            written?.had === false ? 'default' : 'outline'
+                        "
+                        :aria-pressed="written?.had === false"
+                        :disabled="locked"
+                        data-test="exercise-had-not"
+                        @click="say(false)"
+                    >
+                        <X /> I didn’t
+                    </Button>
+                </div>
+            </template>
         </div>
 
         <!-- An order, put right with arrows -->

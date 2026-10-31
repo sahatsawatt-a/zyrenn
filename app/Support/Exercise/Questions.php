@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  */
 final class Questions
 {
-    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match'];
+    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match', 'written'];
 
     /** The most an exercise holds, and a question offers. */
     public const MAX = 200;
@@ -128,6 +128,7 @@ final class Questions
                 'text' => ['accepted' => array_values(array_map(fn ($one) => self::words($one, 500), array_slice(is_array($question['accepted'] ?? null) ? $question['accepted'] : [], 0, 20)))],
                 'order' => ['items' => $list('items', ['id', 'text'])],
                 'match' => ['pairs' => $list('pairs', ['id', 'left', 'right', 'rid'])],
+                'written' => ['answer' => self::words($question['answer'] ?? '', 5000)],
             },
             'draft' => $lacks,
         ];
@@ -176,7 +177,25 @@ final class Questions
             'text' => [...$kept, 'accepted' => self::accepted($question, $say)],
             'order' => [...$kept, 'items' => self::items($question['items'] ?? null, $say)],
             'match' => [...$kept, 'pairs' => self::pairs($question['pairs'] ?? null, $say)],
+            'written' => [...$kept, 'answer' => self::model($question['answer'] ?? null, $say)],
         };
+    }
+
+    /**
+     * A written question's model answer, Markdown: what the doer checks
+     * theirs against.
+     *
+     * @param  callable(string): never  $say
+     */
+    private static function model(mixed $answer, callable $say): string
+    {
+        $model = self::words($answer, 5000);
+
+        if ($model === '') {
+            $say('it has no model answer: give it an "answer" to check against.');
+        }
+
+        return $model;
     }
 
     /**
@@ -441,10 +460,11 @@ final class Questions
 
     /**
      * The right answer, as an answer is given (Marking reads the same), and
-     * in words; and why -- what someone is sent once they have answered.
+     * in words; and why -- what someone is sent once they have answered. A
+     * written question's model answer comes drawn too, being Markdown.
      *
      * @param  array<string, mixed>  $question
-     * @return array{right: mixed, words: string, why: array<string, mixed>|null}
+     * @return array{right: mixed, words: string, why: array<string, mixed>|null, model?: array<string, mixed>|null}
      */
     public static function solution(array $question): array
     {
@@ -452,7 +472,20 @@ final class Questions
             'right' => self::rightAnswer($question),
             'words' => self::answerWords($question),
             'why' => self::doc($question['why'] ?? ''),
+            ...($question['kind'] === 'written' ? ['model' => self::modelAnswer($question)] : []),
         ];
+    }
+
+    /**
+     * A written question's model answer drawn, as the doer is sent it once
+     * they have written theirs.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array<string, mixed>|null
+     */
+    public static function modelAnswer(array $question): ?array
+    {
+        return self::doc((string) ($question['answer'] ?? ''));
     }
 
     /**
@@ -470,6 +503,7 @@ final class Questions
             'text' => $question['accepted'][0] ?? '',
             'order' => array_column($question['items'], 'id'),
             'match' => array_column($question['pairs'], 'rid', 'id'),
+            'written' => ['text' => $question['answer'], 'had' => true],
             default => null,
         };
     }
@@ -492,6 +526,7 @@ final class Questions
             'text' => implode(' / ', $question['accepted']),
             'order' => implode(', ', array_map(fn (array $item, int|string $at) => ((int) $at + 1).'. '.$item['text'], $question['items'], array_keys($question['items']))),
             'match' => implode('; ', array_map(fn (array $pair) => $pair['left'].' → '.$pair['right'], $question['pairs'])),
+            'written' => $question['answer'],
             default => '',
         };
     }
