@@ -252,7 +252,23 @@ export async function asMp4(webm, timeout = 120_000, cuts = [], sound = null) {
                           // The recording runs on past the closing frame
                           '-shortest',
                       ]
-                    : ['-vf', picture, '-an']),
+                    : cuts.length
+                      ? ['-vf', picture, '-an']
+                      : // A video of someone's own (a WebM put in the Drive)
+                        // keeps whatever it says; a film recorded here has
+                        // no sound, and "?" asks for none then
+                        [
+                            '-vf',
+                            picture,
+                            '-map',
+                            '0:v:0',
+                            '-map',
+                            '0:a?',
+                            '-c:a',
+                            'aac',
+                            '-b:a',
+                            '160k',
+                        ]),
                 '-c:v',
                 'libx264',
                 '-preset',
