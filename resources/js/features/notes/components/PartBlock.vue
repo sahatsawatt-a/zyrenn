@@ -79,20 +79,25 @@ const part = computed(() => {
 
     const breadboard = BREADBOARD_PARTS.find((each) => each.id === key);
     const value = kept.value?.value || breadboard?.value || '';
+    // The system's own parts are found by their folder's name too, without
+    // "system:" -- as a lesson writes "part: display_5161as"
+    const system = key.startsWith('system:') ? key : `system:${key}`;
     const source = MODELLED.includes(key)
         ? modelOf(key, value)
-        : (systemDesigns()[key]?.source ?? SYSTEM_DESIGNS[key]?.source);
+        : (systemDesigns()[system]?.source ?? SYSTEM_DESIGNS[system]?.source);
 
     if (!source) {
         return null;
     }
 
+    const found = MODELLED.includes(key) ? key : system;
+
     return {
-        key,
+        key: found,
         value,
-        title: choices.value.find((each) => each.key === key)?.title ?? key,
+        title: choices.value.find((each) => each.key === found)?.title ?? key,
         source,
-        motion: recordOf(key)?.motion,
+        motion: recordOf(found)?.motion,
     };
 });
 

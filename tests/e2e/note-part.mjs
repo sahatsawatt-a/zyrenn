@@ -31,7 +31,7 @@ const failedDesk = await runBoard(
         const ref = await makeNote(
             ctx,
             `Part ${RUN}`,
-            'A bulb, warming up.\n\n```part\npart: bb_bulb\nvalue: 6V 0.1A\n```\n',
+            'A bulb, warming up.\n\n```part\npart: bb_bulb\nvalue: 6V 0.1A\n```\n\nA display.\n\n```part\npart: display_5161as\n```\n',
         );
         await open(page, `${base}/notes/${ref}`);
         await page.waitForSelector('.ProseMirror');
@@ -51,12 +51,20 @@ const failedDesk = await runBoard(
         );
         check(
             'with its ratings and the way to its Parts page',
-            (await byTest('part-ratings').count()) === 1 &&
+            (await byTest('part-ratings').count()) === 2 &&
                 (
                     await byTest('part-ratings-page')
                         .first()
                         .getAttribute('href')
                 ).includes('bb_bulb'),
+        );
+
+        check(
+            'a system part is found by its folder name, without "system:"',
+            (await byTest('part-block-missing').count()) === 0 &&
+                (await byTest('part-block-title').nth(1).innerText()).length >
+                    2,
+            await byTest('part-block-title').allInnerTexts(),
         );
 
         // ------------------------------------------------- /part
@@ -68,7 +76,7 @@ const failedDesk = await runBoard(
         await byTest('part-block-pick-bb_servo').click();
         await soon(
             '/part, searched and picked, puts the part in the note',
-            async () => (await byTest('part-block-title').count()) === 2,
+            async () => (await byTest('part-block-title').count()) === 3,
         );
         await saved(page);
         const markdown = await until(async () => {
