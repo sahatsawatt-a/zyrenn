@@ -21,7 +21,7 @@ use RuntimeException;
  */
 class BrowserCheck
 {
-    public const KINDS = ['open', 'click', 'hover', 'type', 'choose', 'upload', 'press', 'back', 'scroll', 'see', 'gone', 'address', 'shot', 'down', 'move', 'up', 'drag',
+    public const KINDS = ['open', 'click', 'hover', 'type', 'paste', 'choose', 'upload', 'press', 'back', 'scroll', 'see', 'gone', 'address', 'shot', 'down', 'move', 'up', 'drag',
         // A device check's own (App\Support\Device\DeviceCheck): open an app, install one, clear its data, set the device
         'launch', 'install', 'clear', 'set'];
 
@@ -99,9 +99,9 @@ class BrowserCheck
             "{$prefix}.*.clicks" => ['nullable', 'integer', 'between:1,2'],
             // A mouse, a pen or a finger
             "{$prefix}.*.pointer" => ['nullable', Rule::in(['mouse', 'pen', 'touch'])],
-            // What is typed, the option chosen from a list, the file's name, or what the address has in it
+            // What is typed or pasted, the option chosen from a list, the file's name, or what the address has in it
             // -- or, on a device, the app opened or cleared (its package) and what a setting is set to
-            "{$prefix}.*.text" => [...$needed('choose,address,launch,clear,set'), 'nullable', 'string', 'max:2000'],
+            "{$prefix}.*.text" => [...$needed('paste,choose,address,launch,clear,set'), 'nullable', 'string', 'max:2000'],
             // The Drive file a step adds to the page, or installs on a device, by its ref_id
             "{$prefix}.*.file" => [...$needed('upload,install'), 'nullable', 'string', 'max:40'],
             // The frame of the page it is in -- a card form, an embedded sign-up
@@ -151,6 +151,7 @@ class BrowserCheck
                 $kept['do'] === 'upload' && trim($kept['file']) === '' => 'choose the file to add from the Drive',
                 $kept['do'] === 'address' && trim($kept['text']) === '' => 'say what the address should have in it',
                 $kept['do'] === 'type' && trim($kept['target']) === '' && ! $onDevice => 'say which field to type into',
+                $kept['do'] === 'paste' && trim($kept['text']) === '' => 'say what to paste',
                 $kept['do'] === 'choose' && trim($kept['target']) === '' => 'say which list to choose from',
                 $kept['do'] === 'choose' && trim($kept['text']) === '' => 'say what to choose',
                 $kept['do'] === 'down' && trim($kept['target']) === '' => 'say what to press down on',
@@ -214,6 +215,8 @@ class BrowserCheck
             'gone' => "Expect not to see \"{$target}\"",
             'address' => 'Expect the address to have "'.Str::limit((string) ($step['text'] ?? ''), 60).'"',
             'type' => 'Type "'.Str::limit((string) ($step['text'] ?? ''), 40)."\" into \"{$target}\"",
+            // Into what has the caret when it names nothing
+            'paste' => 'Paste "'.Str::limit((string) ($step['text'] ?? ''), 40).'"'.($target === '' ? '' : " into {$which}\"{$target}\""),
             'choose' => 'Choose "'.Str::limit((string) ($step['text'] ?? ''), 40)."\" in \"{$target}\"",
             'press' => 'Press '.($step['key'] ?? 'Enter'),
             'see' => "Expect to see {$which}\"{$target}\"",
@@ -238,7 +241,7 @@ class BrowserCheck
 
     /** What each kind of step is called, in a few words. */
     private const KIND_SAID = [
-        'open' => 'Open a page', 'click' => 'Click', 'hover' => 'Point at', 'type' => 'Type', 'choose' => 'Choose',
+        'open' => 'Open a page', 'click' => 'Click', 'hover' => 'Point at', 'type' => 'Type', 'paste' => 'Paste', 'choose' => 'Choose',
         'upload' => 'Add a file', 'press' => 'Press a key', 'back' => 'Go back', 'scroll' => 'Scroll', 'see' => 'Expect to see',
         'gone' => 'Expect gone', 'address' => 'Expect the address', 'shot' => 'Take a picture', 'down' => 'Press down',
         'move' => 'Move', 'up' => 'Let go', 'drag' => 'Drag', 'launch' => 'Open an app', 'install' => 'Install an app',
@@ -402,7 +405,8 @@ class BrowserCheck
      */
     private static function allowance(array $steps, array $pace, bool $captions, array $limits = Limits::DEFAULT): int
     {
-        $typed = array_sum(array_map(fn (array $step) => mb_strlen($step['text'] ?? ''), $steps));
+        // What is pasted arrives at once, not key by key
+        $typed = array_sum(array_map(fn (array $step) => $step['do'] === 'paste' ? 0 : mb_strlen($step['text'] ?? ''), $steps));
         $held = $captions ? array_sum(array_map(fn (array $step) => match (true) {
             isset($step['wait']) => (int) ((float) $step['wait'] * 1000),
             isset($step['note']) => self::noteHold($step['note']),
@@ -559,7 +563,7 @@ class BrowserCheck
         $uses = match ($step['do']) {
             'open' => ['url'],
             'click', 'hover', 'see', 'gone', 'scroll', 'down', 'move', 'drag' => ['target'],
-            'type', 'choose', 'set' => ['target', 'text'],
+            'type', 'paste', 'choose', 'set' => ['target', 'text'],
             'upload' => ['target', 'text', 'file'],
             'launch', 'clear' => ['text'],
             'install' => ['text', 'file'],
@@ -587,11 +591,11 @@ class BrowserCheck
             }
         }
 
-        if (in_array($kept['do'], ['click', 'hover', 'type', 'choose', 'upload', 'see', 'gone', 'scroll', 'down', 'move', 'drag'], true) && is_string($step['frame'] ?? null) && $step['frame'] !== '') {
+        if (in_array($kept['do'], ['click', 'hover', 'type', 'paste', 'choose', 'upload', 'see', 'gone', 'scroll', 'down', 'move', 'drag'], true) && is_string($step['frame'] ?? null) && $step['frame'] !== '') {
             $kept['frame'] = $step['frame'];
         }
 
-        if (in_array($kept['do'], ['click', 'hover', 'type', 'choose', 'upload', 'see', 'scroll', 'down', 'move', 'drag'], true)) {
+        if (in_array($kept['do'], ['click', 'hover', 'type', 'paste', 'choose', 'upload', 'see', 'scroll', 'down', 'move', 'drag'], true)) {
             if (is_string($step['selector'] ?? null) && $step['selector'] !== '') {
                 $kept['selector'] = $step['selector'];
             }

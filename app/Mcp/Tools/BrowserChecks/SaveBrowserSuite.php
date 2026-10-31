@@ -18,6 +18,7 @@ real browser, in order:
   {"do": "open", "url": "https://..."}            open a page (a check starts with one)
   {"do": "click", "target": "Log in"}              a button, link, tick box or words, by what it says
   {"do": "type", "target": "Email", "text": "..."} into a field, by its label or placeholder
+  {"do": "paste", "text": "https://..."}          paste as the clipboard would, where the caret is; a "target" is clicked first
   {"do": "choose", "target": "Sort by", "text": "Price"} an option of a list (look-at-page lists them)
   {"do": "hover", "target": "Products"}           hold the pointer over it: a menu that opens on its own
   {"do": "upload", "target": "Photo", "file": "<Drive ref_id>", "text": "cat.jpg"} add a file from the Drive

@@ -5,11 +5,7 @@
 // with a finger, a path in the pad's own box, and a card dropped on a column.
 // The page is a pad of its own (a data: URL) that says what it was given, so
 // nothing reaches the internet; each "see" checks what it says.
-import { runBoard, tinker, until } from './harness.mjs';
-
-const RUN = Date.now();
-const email = process.env.E2E_EMAIL ?? 'test@example.com';
-const user = `App\\Models\\User::where('email', '${email}')->first()`;
+import { runBoard, serverCheck } from './harness.mjs';
 
 // A pad keeping each stroke of more than a few points, and what drew it; a
 // stroke under way when Escape is pressed is taken back. A card dropped on
@@ -44,7 +40,7 @@ pad.addEventListener('pointerup', () => {
 card.addEventListener('pointerdown', () => { carrying = true; });
 addEventListener('pointerup', (e) => { if (carrying && document.elementFromPoint(e.clientX, e.clientY)?.id === 'done') drop = 'dropped on Done'; carrying = false; say(); });
 </script></body>`,
-).replace(/'/g, '%27'); // (in a PHP string below)
+).replace(/'/g, '%27'); // (in a PHP string)
 
 const on = { target: 'the pad', selector: '#pad' };
 const STEPS = [
@@ -105,47 +101,11 @@ const STEPS = [
 
 await runBoard(
     '/checks',
-    async ({ check, afterwards }) => {
-        const php = (value) =>
-            JSON.stringify(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-
-        const ref = tinker(
-            `$u = ${user};
-             $s = (new App\\Models\\Browser\\BrowserSuite(['title' => 'Draw ${RUN}', 'checks' => []]))->ownedBy($u, $u);
-             $s->take(['checks' => [['title' => 'Draw', 'steps' => json_decode('${php(STEPS)}', true)]]])->save();
-             echo $s->ref_id;`.replace(/\n\s*/g, ' '),
-        );
-
-        afterwards(() =>
-            tinker(
-                `App\\Models\\Browser\\BrowserSuite::where('ref_id', '${ref}')->first()?->delete(); echo 'ok';`,
-            ),
-        );
-
-        const run = tinker(
-            `$s = App\\Models\\Browser\\BrowserSuite::where('ref_id', '${ref}')->first(); $r = App\\Support\\Browser\\SuiteRun::start($s, $s->creator, App\\Support\\Browser\\SuiteRun::settings('quick')); App\\Jobs\\RunBrowserChecks::dispatch($r->id); echo $r->ref_id;`,
-        );
-        const state = () =>
-            tinker(
-                `echo App\\Models\\Browser\\BrowserRun::where('ref_id', '${run}')->value('state');`,
-            );
-        await until(async () => ['passed', 'failed'].includes(state()), {
-            timeout: 90000,
-            every: 1000,
-        });
-
-        // Which step, if any, did not go as it should
-        const failed = tinker(
-            `$r = App\\Models\\Browser\\BrowserRun::where('ref_id', '${run}')->first(); foreach ($r->results as $c) foreach ($c['steps'] ?? [] as $i => $st) if (! ($st['ok'] ?? false)) { echo ($i + 1).': '.($st['say'] ?? '').' -- '.($st['error'] ?? ''); break 2; }`,
-        );
-        const done = Number(
-            tinker(
-                `echo collect(App\\Models\\Browser\\BrowserRun::where('ref_id', '${run}')->first()->results[0]['steps'] ?? [])->where('ok', true)->count();`,
-            ),
-        );
-        check(
+    async (board) => {
+        const { state, failed, done } = await serverCheck(board, 'Draw', STEPS);
+        board.check(
             `every step went through${failed ? ` (failed at ${failed})` : ''}`,
-            state() === 'passed' && done === STEPS.length,
+            state === 'passed' && done === STEPS.length,
             `${done} of ${STEPS.length}`,
         );
     },

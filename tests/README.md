@@ -64,6 +64,9 @@ Everything below is in `tests/e2e/harness.mjs`.
   those asked, and a lane waits rather than crowd it. With no room for
   `E2E_ROOM_WAIT` seconds (default 120), a run stops and says why.
   `E2E_FORCE=1` starts a suite run on its own anyway.
+- **Film a run when you need to see it.** `E2E_VIDEO=1 node tests/e2e/<suite>.mjs`
+  records each page the suite opens and, when it is done, leaves an MP4 in
+  `E2E_SHOTS` (default `/tmp/zyrenn-e2e`)`/<suite>/`, printed as `VIDEO <path>`.
 - **See where the time goes.** `E2E_TIMES=1 node tests/e2e/run.mjs <suite>`
   prints the slowest stretches. Run a new or changed suite three times before
   calling it done: a wait that is too short shows up as one failure in three.

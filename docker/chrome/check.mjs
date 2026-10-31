@@ -42,6 +42,7 @@ export const KINDS = [
     'click',
     'hover',
     'type',
+    'paste',
     'choose',
     'upload',
     'press',
@@ -1907,6 +1908,61 @@ async function act(page, step, pace) {
             }
             break;
         }
+        case 'paste': {
+            // As the clipboard would: a paste event carrying the text as
+            // text/plain, at the thing named -- clicked first, as a person
+            // would, words in an editor as much as a field -- or else at
+            // whatever has the caret. A page that does nothing with it gets
+            // the text put in, as a browser's own paste does.
+            let at;
+
+            if (step.target) {
+                at = await find();
+                if (watched) await glideTo(at, pace.glide);
+                await at.click({ timeout: stepMax() });
+            } else {
+                at = (step.frame ? page.frameLocator(step.frame) : page)
+                    .locator(':root')
+                    .first();
+            }
+
+            await at.evaluate(
+                (element, [text, named]) => {
+                    const doc = element.ownerDocument;
+                    let focused = doc.activeElement;
+
+                    while (focused?.shadowRoot?.activeElement) {
+                        focused = focused.shadowRoot.activeElement;
+                    }
+
+                    const focusedHere =
+                        focused && focused !== doc.body ? focused : null;
+                    // The deeper of the two, when one holds the other: a
+                    // paragraph in the editor that has the caret, or the
+                    // field inside the box that was clicked
+                    const to = !named
+                        ? (focusedHere ?? doc.body)
+                        : focusedHere && element.contains(focusedHere)
+                          ? focusedHere
+                          : element;
+                    const data = new DataTransfer();
+                    data.setData('text/plain', text);
+                    const event = new ClipboardEvent('paste', {
+                        clipboardData: data,
+                        bubbles: true,
+                        cancelable: true,
+                        composed: true,
+                    });
+
+                    if (to.dispatchEvent(event) && focusedHere) {
+                        doc.execCommand('insertText', false, text);
+                    }
+                },
+                [step.text ?? '', Boolean(step.target)],
+                { timeout: stepMax() },
+            );
+            break;
+        }
         case 'choose': {
             const thing = await find(true);
             if (watched) await glideTo(thing, pace.glide);
@@ -2476,9 +2532,15 @@ async function stepWith(
         await act(page, step, pace);
 
         if (
-            ['click', 'hover', 'choose', 'upload', 'press', 'back'].includes(
-                step.do,
-            )
+            [
+                'click',
+                'hover',
+                'paste',
+                'choose',
+                'upload',
+                'press',
+                'back',
+            ].includes(step.do)
         ) {
             await waitingOn(() => opened.settled());
         }

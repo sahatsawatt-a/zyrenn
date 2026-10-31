@@ -9,12 +9,14 @@
 //     HEADED=1 FULL=1 SLOWMO=600 node tests/e2e/inbox.mjs # full screen, slow enough to watch, a
 //                                                # cursor drawn, and up for LINGER (5) seconds at the end
 //     HEADED=1 FULL=1 SLOWMO=800 READ=2 node ... # and each check written on the page, held 2s to read
+//     E2E_VIDEO=1 node tests/e2e/board.mjs # filmed: an MP4 in E2E_SHOTS/<suite>/, said as "VIDEO <path>"
 import { execFileSync } from 'node:child_process';
 import {
     existsSync,
     mkdirSync,
     readFileSync,
     readdirSync,
+    rmSync,
     writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -446,6 +448,69 @@ const READ = FULL ? Number(process.env.READ ?? 0) : 0;
 const showCheck = (page, label, passed) =>
     caption(page, label, passed ? 'ok' : 'failed');
 
+// E2E_VIDEO=1: each page the suite opens is filmed (Playwright's WebM), and
+// made into an MP4 in SHOTS/<suite>/ once the suite is done (filmsMade())
+const FILMED = process.env.E2E_VIDEO === '1';
+const SUITE = basename(process.argv[1] ?? 'suite', '.mjs');
+const films = [];
+
+/**
+ * The films of a filmed run (E2E_VIDEO=1) made into MP4s, once the browser's
+ * contexts are closed -- the first page's as <suite>.mp4, any after it
+ * numbered -- each said as a line "VIDEO <path>". Nothing when not filmed.
+ */
+async function filmsMade(browser) {
+    if (!FILMED) {
+        return;
+    }
+
+    // A film is only whole once its context is closed
+    await Promise.all(
+        browser.contexts().map((context) => context.close().catch(() => {})),
+    );
+
+    for (const [i, film] of films.splice(0).entries()) {
+        const webm = await film.path().catch(() => null);
+
+        if (!webm || !existsSync(webm)) {
+            continue;
+        }
+
+        const mp4 = `${SHOTS}/${SUITE}/${SUITE}${i ? `-${i + 1}` : ''}.mp4`;
+
+        try {
+            execFileSync(
+                'ffmpeg',
+                [
+                    '-loglevel',
+                    'error',
+                    '-y',
+                    '-i',
+                    webm,
+                    '-c:v',
+                    'libx264',
+                    '-pix_fmt',
+                    'yuv420p',
+                    '-movflags',
+                    '+faststart',
+                    '-threads',
+                    '4',
+                    mp4,
+                ],
+                { stdio: ['ignore', 'ignore', 'pipe'] },
+            );
+            rmSync(webm, { force: true });
+            console.log(`VIDEO ${mp4}`);
+        } catch (error) {
+            // The WebM is kept, and said, when it could not be made an MP4
+            console.log(`VIDEO ${webm}`);
+            console.error(
+                `the film could not be made an MP4: ${String(error.stderr ?? error.message).split('\n')[0]}`,
+            );
+        }
+    }
+}
+
 /** What Chrome is started with: maximized, for a full-screen run. */
 // Chrome asks before a page reaches this machine's own addresses (Local
 // Network Access) -- a page answered by page.route() counts as from outside --
@@ -548,7 +613,18 @@ async function signedIn(
     mkdirSync(KEPT, { recursive: true });
     const kept = `${KEPT}/session-${email}.json`;
     // A full-screen run takes the window's own size, which no pixel ratio can be set beside
-    const screen = FULL ? { viewport: null } : { viewport, deviceScaleFactor };
+    const screen = {
+        ...(FULL ? { viewport: null } : { viewport, deviceScaleFactor }),
+        // Filmed at the page's own size, or Playwright's when it has none
+        ...(FILMED
+            ? {
+                  recordVideo: {
+                      dir: `${SHOTS}/${SUITE}`,
+                      ...(FULL ? {} : { size: viewport }),
+                  },
+              }
+            : {}),
+    };
 
     // A fresh context's first page, signed in. Once in a while the page is
     // gone before it is up ("Target page, context or browser has been
@@ -568,11 +644,23 @@ async function signedIn(
         }
 
         try {
-            return await firstPage(context);
+            const opened = await firstPage(context);
+
+            // Only a page that opened: a try given up on leaves no film
+            if (FILMED && opened.page.video()) {
+                films.push(opened.page.video());
+            }
+
+            return opened;
         } catch (error) {
             const gone = /has been closed|Target closed/.test(error.message);
+            const unfinished = context.pages().map((page) => page.video());
 
             await context.close().catch(() => {});
+            // (its film, if filmed, no use to anyone)
+            await Promise.all(
+                unfinished.map((film) => film?.delete().catch(() => {})),
+            );
 
             if (!browser.isConnected()) {
                 throw new Error(
@@ -746,6 +834,7 @@ export async function openBoard(path = '/demo/konva', size = {}) {
             }
         }
 
+        await filmsMade(browser);
         await browser.close();
         console.log(results.join('\n'));
 
@@ -1223,6 +1312,52 @@ export const tinker = (php) =>
         .trim()
         .split('\n')
         .pop();
+
+/**
+ * A browser check run for real in the server's browser (docker/chrome):
+ * `steps` made a suite of the test account's -- with `values` its hidden
+ * ones -- run quick, and taken away again when the suite is done. Answers
+ * with how it ended, the first step that did not go through ("3: Click ...
+ * -- why"), and how many did.
+ */
+export async function serverCheck({ afterwards }, title, steps, values = []) {
+    const php = (value) =>
+        JSON.stringify(value).replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const ref = tinker(
+        `$u = App\\Models\\User::where('email', '${WHO.email}')->first();
+         $s = (new App\\Models\\Browser\\BrowserSuite(['title' => '${title} ${Date.now()}', 'checks' => []]))->ownedBy($u, $u);
+         $s->take(['checks' => [['title' => '${title}', 'steps' => json_decode('${php(steps)}', true)]], 'values' => json_decode('${php(values)}', true)])->save();
+         echo $s->ref_id;`.replace(/\n\s*/g, ' '),
+    );
+
+    afterwards(() =>
+        tinker(
+            `App\\Models\\Browser\\BrowserSuite::where('ref_id', '${ref}')->first()?->delete(); echo 'ok';`,
+        ),
+    );
+
+    const run = tinker(
+        `$s = App\\Models\\Browser\\BrowserSuite::where('ref_id', '${ref}')->first(); $r = App\\Support\\Browser\\SuiteRun::start($s, $s->creator, App\\Support\\Browser\\SuiteRun::settings('quick')); App\\Jobs\\RunBrowserChecks::dispatch($r->id); echo $r->ref_id;`,
+    );
+    const found = `App\\Models\\Browser\\BrowserRun::where('ref_id', '${run}')->first()`;
+    const state = () => tinker(`echo ${found}->state;`);
+    await until(async () => ['passed', 'failed'].includes(state()), {
+        timeout: 90000,
+        every: 1000,
+    });
+
+    return {
+        state: state(),
+        failed: tinker(
+            `foreach (${found}->results as $c) foreach ($c['steps'] ?? [] as $i => $st) if (! ($st['ok'] ?? false)) { echo ($i + 1).': '.($st['say'] ?? '').' -- '.($st['error'] ?? ''); break 2; }`,
+        ),
+        done: Number(
+            tinker(
+                `echo collect(${found}->results[0]['steps'] ?? [])->where('ok', true)->count();`,
+            ),
+        ),
+    };
+}
 
 /**
  * A note for the test account, made over the app's own MCP endpoint

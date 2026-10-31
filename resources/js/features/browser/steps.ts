@@ -9,6 +9,7 @@ export type StepKind =
     | 'click'
     | 'hover'
     | 'type'
+    | 'paste'
     | 'choose'
     | 'upload'
     | 'press'
@@ -119,6 +120,14 @@ export const KINDS: Record<
         group: 'do',
         textLabel: 'What to type',
         onDevice: "A field's label or hint",
+    },
+    // As the clipboard would: a page that reacts to a paste sees one
+    paste: {
+        label: 'Paste',
+        fields: ['target', 'text'],
+        placeholder: 'Where to click first, or leave empty for the caret',
+        group: 'do',
+        textLabel: 'What to paste',
     },
     choose: {
         label: 'Choose from a list',
@@ -676,6 +685,8 @@ export function say(step: Step): string {
             return `Expect the address to have "${step.text ?? ''}"`;
         case 'type':
             return `Type "${step.text ?? ''}" into "${step.target ?? ''}"`;
+        case 'paste':
+            return `Paste "${step.text ?? ''}"${step.target ? ` into ${which(step)}"${step.target}"` : ''}`;
         case 'choose':
             return `Choose "${step.text ?? ''}" in "${step.target ?? ''}"`;
         case 'press':

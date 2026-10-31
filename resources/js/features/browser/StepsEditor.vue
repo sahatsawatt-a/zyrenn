@@ -162,6 +162,11 @@ function unwritten(step: Step) {
         return false;
     }
 
+    // A paste with no target goes wherever the caret is
+    if (step.do === 'paste') {
+        return !step.text?.trim();
+    }
+
     return KINDS[step.do].fields.some((field) =>
         field === 'url'
             ? !/^(https?:\/\/[^/\s]+|data:text\/html)/i.test(step.url ?? '')
@@ -494,6 +499,7 @@ function filed(file: DriveFile) {
                     <Input
                         v-if="
                             step.do === 'type' ||
+                            step.do === 'paste' ||
                             step.do === 'choose' ||
                             step.do === 'address' ||
                             step.do === 'launch' ||
