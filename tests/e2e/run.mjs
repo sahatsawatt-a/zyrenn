@@ -23,6 +23,14 @@
 // named. The app serves up to 12 requests at a time (PHP-FPM, docker/php/
 // fpm.conf), and three lanes kept all 12 busy at moments: more lanes mostly
 // wait on it, and on the machine's memory.
+//
+// Each suite's Chrome runs on this desktop, so a suite starts only when there
+// is room in memory for it: what it took at its height last time (kept in
+// memory.json, as timings are), beside what the suites already going are
+// still to grow to, with a margin left for the rest of the machine
+// (harness.mjs memoryNow). As many lanes as there is room for, up to the
+// number asked; a lane with no room waits, and a run with no room at all
+// for E2E_ROOM_WAIT seconds stops, saying so.
 import { spawn } from 'node:child_process';
 import {
     existsSync,
@@ -36,7 +44,17 @@ import {
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { KEPT, tinker } from './harness.mjs';
+import {
+    KEPT,
+    keepNeed,
+    memoryOf,
+    memorySaid,
+    needOf,
+    readNeeds,
+    spareNow,
+    tinker,
+    waitForRoom,
+} from './harness.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const TIMINGS = join(KEPT, 'timings.json');
@@ -47,9 +65,8 @@ const LISTENER = join(KEPT, 'listener.json');
 const RUNS_KEPT = 20;
 const ALONE = ['workflow-workers', 'workflow-load'];
 // Suites that fail at full speed for a reason of the app's, run as slowly as
-// before until it is fixed. note-links: the "Show as" menu of a pasted link
-// closes at once when the paste comes quickly after the card before it.
-const STEADY = { 'note-links': 40 };
+// before until it is fixed (none now)
+const STEADY = {};
 // guide-shots takes the guide's pictures: it checks nothing, and is run by hand
 const NOT_SUITES = ['harness', 'run', 'guide-shots'];
 
@@ -126,8 +143,25 @@ async function runSuites(
         .map((name) => ({ name, took: timings[name] ?? Infinity }))
         .sort((a, b) => b.took - a.took)
         .map(({ name }) => name);
-    const used = Math.min(lanes, queue.length);
+    const needs = readNeeds();
     const shown = headed || watch;
+
+    // Room for the first, or no run at all
+    if (queue.length && !(await waitForRoom(needOf(queue[0], needs)))) {
+        console.error(
+            `Not started: no room in memory for ${queue[0]} (about ${Math.round(needOf(queue[0], needs))} MB). ${memorySaid()}.`,
+        );
+
+        return queue.length;
+    }
+
+    // As many lanes as there is room for now, each taken as needing what a
+    // suite of this run needs at the middle
+    const middle = queue
+        .map((name) => needOf(name, needs))
+        .sort((a, b) => a - b)[Math.floor(queue.length / 2)];
+    const fit = Math.max(1, Math.floor(spareNow() / (middle || 1)));
+    const used = Math.min(lanes, queue.length, fit);
 
     if (used > 1) {
         const made = Array.from({ length: used - 1 }, (_, at) =>
@@ -209,6 +243,8 @@ async function runSuites(
                     E2E_EMAIL: owner,
                     E2E_MEMBER: member,
                     E2E_LIVE: '1',
+                    // Room for it seen to here
+                    E2E_ROOM: 'seen',
                     // A run the app asked for keeps its pictures, for the app to show
                     ...(from === 'app'
                         ? { E2E_SHOTS: join(RUNS, id, name) }
@@ -216,6 +252,13 @@ async function runSuites(
                 },
             });
             going.add(child);
+            // How much it takes, now and at its height, every second
+            const size = { now: 0, height: 0, need: needOf(name, needs) };
+            sizes.add(size);
+            const measuring = setInterval(() => {
+                size.now = memoryOf(child.pid);
+                size.height = Math.max(size.height, size.now);
+            }, 1000);
             let output = '';
             const take = (chunk) => {
                 output += chunk;
@@ -230,6 +273,8 @@ async function runSuites(
             child.stderr.on('data', take);
             child.on('close', (code) => {
                 going.delete(child);
+                clearInterval(measuring);
+                sizes.delete(size);
                 const took = Date.now() - started;
                 // A suite of its own making says only by how it exits
                 const passed =
@@ -238,6 +283,15 @@ async function runSuites(
                     output.match(/^problems: (.*)$/m)?.[1] ??
                     (run.stopped ? 'stopped' : `exited ${code}`);
                 finished.push({ name, passed, took, output });
+
+                // Its height kept for next time -- a failed run's only if higher
+                if (
+                    size.height > 0 &&
+                    (passed || size.height > (needs[name] ?? 0))
+                ) {
+                    keepNeed(name, size.height);
+                }
+
                 Object.assign(suite, {
                     state: passed ? 'passed' : 'failed',
                     took,
@@ -265,16 +319,69 @@ async function runSuites(
         });
     };
 
+    // What the suites going now are still to grow to, taken as needed already
+    const sizes = new Set();
+    const promised = () =>
+        [...sizes].reduce(
+            (sum, size) => sum + Math.max(0, size.need - size.now),
+            0,
+        );
+
+    /**
+     * Waits until there is room for `name` beside what is going. Answers
+     * false when nothing is going and there has been no room for
+     * E2E_ROOM_WAIT seconds: the run stops, rather than crowd the machine.
+     */
+    const roomFor = async (name, number) => {
+        const need = needOf(name, needs);
+        let since = Date.now();
+        let told = false;
+
+        while (spareNow() - promised() < need) {
+            if (going.size) {
+                since = Date.now();
+            } else if (
+                Date.now() - since >
+                Number(process.env.E2E_ROOM_WAIT ?? 120) * 1000
+            ) {
+                return false;
+            }
+
+            if (!told) {
+                console.log(
+                    `  lane ${number} waits for room for ${name} (about ${Math.round(need)} MB). ${memorySaid()}.`,
+                );
+                told = true;
+            }
+
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+        }
+
+        return true;
+    };
+
     const lane = async (number) => {
         while (queue.length) {
-            if (stopped()) {
+            if (stopped() || noRoom) {
                 run.stopped = true;
                 break;
             }
 
-            await runOne(queue.shift(), number);
+            const name = queue.shift();
+
+            if (!(await roomFor(name, number))) {
+                noRoom = true;
+                queue.unshift(name);
+                console.error(
+                    `Stopped: no room in memory for ${name}. ${memorySaid()}.`,
+                );
+                break;
+            }
+
+            await runOne(name, number);
         }
     };
+    let noRoom = false;
 
     // Asked between suites, and of the ones going now
     const watching = setInterval(() => {
@@ -288,7 +395,7 @@ async function runSuites(
     }, 500);
 
     console.log(
-        `${queue.length} suites, ${used} ${used === 1 ? 'lane' : 'lanes'}${shown ? ', headed' : ''}\n`,
+        `${queue.length} suites, ${used} ${used === 1 ? 'lane' : 'lanes'}${shown ? ', headed' : ''}${used < Math.min(lanes, queue.length) ? ' (as many as there is room for)' : ''}. ${memorySaid()}.\n`,
     );
     await Promise.all(Array.from({ length: used }, (_, at) => lane(at + 1)));
     clearInterval(watching);

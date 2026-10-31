@@ -1,7 +1,7 @@
 // The MCP settings page: pick a client, get the right snippet for it, with a
 // freshly made token filled in.
 import { chromium } from 'playwright-core';
-import { signIn, open, reopen } from './harness.mjs';
+import { signIn, open, reopen, roomForThisSuite } from './harness.mjs';
 
 const base = process.env.APP_URL ?? 'http://localhost:8001';
 const fail = [];
@@ -10,6 +10,7 @@ const check = (ok, what) => {
     if (!ok) fail.push(what);
 };
 
+await roomForThisSuite();
 const browser = await chromium.launch({
     channel: 'chrome',
     headless: process.env.HEADED !== '1',

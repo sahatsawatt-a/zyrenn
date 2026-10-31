@@ -56,6 +56,14 @@ Everything below is in `tests/e2e/harness.mjs`.
 - **Lanes share nothing.** Take accounts from `E2E_EMAIL` and `E2E_MEMBER`, name
   what you make after the run (`Date.now()`), and take it away again with
   `afterwards()`.
+- **Room in memory first.** A suite's Chrome runs on the desktop, beside
+  everything else there. A suite starts only when there is room for it: what
+  it took at its height last time (`memory.json` beside the timings, learned
+  as it runs; 900 MB until measured), with 3 GB or a fifth kept for the rest
+  of the machine. `run.mjs` runs as many lanes as there is room for, up to
+  those asked, and a lane waits rather than crowd it. With no room for
+  `E2E_ROOM_WAIT` seconds (default 120), a run stops and says why.
+  `E2E_FORCE=1` starts a suite run on its own anyway.
 - **See where the time goes.** `E2E_TIMES=1 node tests/e2e/run.mjs <suite>`
   prints the slowest stretches. Run a new or changed suite three times before
   calling it done: a wait that is too short shows up as one failure in three.

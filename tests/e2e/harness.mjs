@@ -10,8 +10,14 @@
 //                                                # cursor drawn, and up for LINGER (5) seconds at the end
 //     HEADED=1 FULL=1 SLOWMO=800 READ=2 node ... # and each check written on the page, held 2s to read
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import {
+    existsSync,
+    mkdirSync,
+    readFileSync,
+    readdirSync,
+    writeFileSync,
+} from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { caption, glideTo, typeInto } from '../../docker/chrome/pace.mjs';
@@ -71,6 +77,171 @@ export const KEPT =
         dirname(fileURLToPath(import.meta.url)),
         '../../storage/framework/testing/e2e',
     );
+
+// ---- room in memory ----
+//
+// A suite's Chrome runs on this desktop beside everything else on it: on a
+// machine already short, one more crashed the user's own Chrome (earlyoom
+// stops Chrome first at 10% left). So a suite starts only when there is room
+// for it, leaving the rest of the machine a margin; how much each suite
+// takes at its height is learned from its runs, as how long it takes is.
+
+const NEEDS = join(KEPT, 'memory.json');
+
+/** What a suite never measured is taken to need, in MB. */
+const FIRST_NEED = Number(process.env.E2E_SUITE_MB ?? 900);
+
+/**
+ * The machine's memory now, in MB: what can still be had, and swap. Null
+ * where there is no /proc to read it from.
+ */
+export function memoryNow() {
+    try {
+        const said = Object.fromEntries(
+            readFileSync('/proc/meminfo', 'utf8')
+                .split('\n')
+                .map((line) => /^(\w+):\s+(\d+)/.exec(line))
+                .filter(Boolean)
+                .map(([, key, kb]) => [key, Number(kb) / 1024]),
+        );
+        const swapFull =
+            said.SwapTotal > 0 && said.SwapFree < said.SwapTotal * 0.05;
+
+        return {
+            total: said.MemTotal,
+            available: said.MemAvailable,
+            swapFull,
+            // Left for everything else: 3 GB or a fifth, and a GB more when
+            // swap is full, as nothing can be pushed out to make room
+            keep: Math.max(3072, said.MemTotal * 0.2) + (swapFull ? 1024 : 0),
+        };
+    } catch {
+        return null;
+    }
+}
+
+/** What there is to spare now, in MB, after what the machine keeps. */
+export const spareNow = (now = memoryNow()) =>
+    now ? now.available - now.keep : Infinity;
+
+/** `now` in words: what is free, and what is kept for the rest. */
+export const memorySaid = (now = memoryNow()) =>
+    now
+        ? `${Math.round(now.available)} MB free of ${Math.round(now.total)}${now.swapFull ? ', swap full' : ''}; ${Math.round(now.keep)} MB is kept for the rest of the machine`
+        : 'memory unknown';
+
+/** Each suite's height in memory, in MB, as runs have measured it. */
+export function readNeeds() {
+    try {
+        return JSON.parse(readFileSync(NEEDS, 'utf8'));
+    } catch {
+        return {};
+    }
+}
+
+/** What `name` is taken to need: its measured height, or the first guess. */
+export const needOf = (name, needs = readNeeds()) => needs[name] ?? FIRST_NEED;
+
+/** Keeps `name`'s height in memory for next time, rounded up to 50 MB. */
+export function keepNeed(name, mb) {
+    const needs = readNeeds();
+    needs[name] = Math.ceil(mb / 50) * 50;
+    mkdirSync(KEPT, { recursive: true });
+    writeFileSync(NEEDS, `${JSON.stringify(needs, null, 4)}\n`);
+}
+
+/**
+ * What the process `pid` and all it started take now, in MB (their
+ * resident memory; shared pages counted for each, so it errs high).
+ */
+export function memoryOf(pid) {
+    const parentOf = new Map();
+    const rss = new Map();
+
+    for (const entry of readdirSync('/proc')) {
+        if (!/^\d+$/.test(entry)) {
+            continue;
+        }
+
+        try {
+            const status = readFileSync(`/proc/${entry}/status`, 'utf8');
+            parentOf.set(
+                Number(entry),
+                Number(/PPid:\s+(\d+)/.exec(status)?.[1]),
+            );
+            rss.set(
+                Number(entry),
+                Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] ?? 0),
+            );
+        } catch {
+            // Gone while being read
+        }
+    }
+
+    const ours = new Set([pid]);
+    let grew = true;
+
+    while (grew) {
+        grew = false;
+
+        for (const [child, parent] of parentOf) {
+            if (!ours.has(child) && ours.has(parent)) {
+                ours.add(child);
+                grew = true;
+            }
+        }
+    }
+
+    return [...ours].reduce((sum, one) => sum + (rss.get(one) ?? 0), 0) / 1024;
+}
+
+/**
+ * Waits until there is room for `mb` more, saying why while it waits, for
+ * up to E2E_ROOM_WAIT seconds (default 120). Answers whether there is.
+ */
+export async function waitForRoom(mb, { said = console.log } = {}) {
+    const until = Date.now() + Number(process.env.E2E_ROOM_WAIT ?? 120) * 1000;
+    let told = false;
+
+    while (spareNow() < mb) {
+        if (Date.now() > until) {
+            return false;
+        }
+
+        if (!told) {
+            said(
+                `Waiting for room in memory: this needs about ${Math.round(mb)} MB. ${memorySaid()}.`,
+            );
+            told = true;
+        }
+
+        await new Promise((resolve) => setTimeout(resolve, 3000));
+    }
+
+    return true;
+}
+
+/**
+ * A suite run on its own -- not by run.mjs, which sees to room itself --
+ * waits for room for its browser, or stops before starting one. The suite
+ * is the script being run. E2E_FORCE=1 starts it anyway.
+ */
+export async function roomForThisSuite() {
+    if (process.env.E2E_ROOM === 'seen' || process.env.E2E_FORCE === '1') {
+        return;
+    }
+
+    const name = basename(process.argv[1] ?? '', '.mjs');
+
+    if (!(await waitForRoom(needOf(name)))) {
+        console.error(
+            `Not started: no room in memory for ${name} (about ${Math.round(needOf(name))} MB). ${memorySaid()}. Close something, or E2E_FORCE=1 to start it anyway.`,
+        );
+        process.exit(3);
+    }
+
+    process.env.E2E_ROOM = 'seen';
+}
 
 /**
  * Asks `read` again and again until it answers something true, and answers
@@ -450,6 +621,8 @@ export async function openBoard(path = '/demo/konva', size = {}) {
     const results = [];
     const problems = [];
 
+    // Room for its browser first, on a machine with other things on it
+    await roomForThisSuite();
     const browser = await chromium.launch({
         channel: 'chrome',
         headless: process.env.HEADED !== '1',
