@@ -1,0 +1,23 @@
+{
+    "id": "system:display_5161as",
+    "schematic": "seg7",
+    "use": "One digit of seven bar-shaped LEDs (and a dot) that light to show 0 to 9. Common cathode: its two middle pins go to ground, each segment to its own pin through a resistor -- or to a CD4511.",
+    "ratings": [
+        {
+            "label": "Digit",
+            "value": "0.56 inch (14.2 mm) tall, red"
+        },
+        {
+            "label": "Segments",
+            "value": "about 1.8 V and 20 mA each, as rated"
+        },
+        {
+            "label": "Common",
+            "value": "cathode (pins 3 and 8, joined inside)"
+        },
+        {
+            "label": "Pins",
+            "value": "ten: five along the top, five along the bottom, 15.24 mm apart"
+        }
+    ]
+}

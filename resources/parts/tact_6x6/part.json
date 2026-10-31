@@ -1,0 +1,34 @@
+{
+    "id": "system:tact_6x6",
+    "schematic": "press",
+    "use": "The little square push button with four legs: closed only while held, so a logic input is HIGH (or LOW) just for the press. Its legs are joined in pairs inside; it bounces for a few milliseconds as it closes.",
+    "ratings": [
+        {
+            "label": "Switching",
+            "value": "50 mA at 12 V DC"
+        },
+        {
+            "label": "Press",
+            "value": "about 1.6 N (160 gf)"
+        },
+        {
+            "label": "Bounce",
+            "value": "up to about 5 ms"
+        },
+        {
+            "label": "Life",
+            "value": "100,000 presses"
+        },
+        {
+            "label": "Legs",
+            "value": "6.5 × 4.5 mm apart"
+        }
+    ],
+    "motion": [
+        {
+            "parts": ["plunger"],
+            "slide": [0, 0, -0.9],
+            "live": "pressed"
+        }
+    ]
+}

@@ -1,5 +1,6 @@
 {
     "id": "system:qfn_32",
+    "schematic": "chip",
     "use": "A flat chip with its pads underneath, no legs out. The Uno's ATmega16U2: it turns USB into the serial line your sketch uploads and prints over.",
     "ratings": [
         {

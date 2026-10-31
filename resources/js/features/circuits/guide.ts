@@ -82,6 +82,8 @@ export const legName = (sim: string | undefined, pin: string): string => {
             return pin === 'w' ? 'the middle leg (wiper)' : `leg ${pin}`;
         case 'motor':
             return `lead ${pin}`;
+        case 'ac':
+            return pin === 'l' ? 'the red lead' : 'the black lead';
         case 'arduino':
             return /^GND\d*$/.test(pin) ? 'GND' : pin;
         default:
@@ -307,8 +309,11 @@ export const checkAgainst = (items: Item[], diagram: string): Checked => {
                         vsource: 'battery',
                         motor: 'motor',
                         lamp: 'lamp',
+                        ac: 'ac',
+                        inductor: 'inductor',
                         potentiometer: 'pot',
                         arduino_uno: 'arduino',
+                        esp32: 'arduino',
                     } as Record<string, string>
                 )[part.symbol.id],
         ]),

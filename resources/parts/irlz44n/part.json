@@ -1,0 +1,23 @@
+{
+    "id": "system:irlz44n",
+    "schematic": "nmos",
+    "use": "A logic-level N-channel MOSFET: 5 V from a pin on its gate turns it fully on, for loads far past what a transistor's base current allows -- motors, LED strips, heaters on the ground side. Its gate takes no current once charged; a 10 kΩ from gate to ground keeps it off while the pin floats.",
+    "ratings": [
+        {
+            "label": "Drain",
+            "value": "55 V, 47 A at most (with a heatsink)"
+        },
+        {
+            "label": "On resistance",
+            "value": "0.025 Ω at 5 V on the gate"
+        },
+        {
+            "label": "Gate",
+            "value": "on from 1 to 2 V; ±16 V at most"
+        },
+        {
+            "label": "Case",
+            "value": "TO-220: gate, drain, source left to right; the tab is the drain"
+        }
+    ]
+}

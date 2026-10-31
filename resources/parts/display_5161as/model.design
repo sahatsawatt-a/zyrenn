@@ -1,0 +1,19 @@
+// 7-segment display, 0.56 inch
+// A 5161AS common-cathode digit, 12.6 × 19 mm and 8 mm tall: a light grey case with a black face, its seven frosted segments and the dot lit through windows in it, leaning as printed digits lean; its part number on the side, the black filling underneath, and five shouldered legs along the top edge and five along the bottom, 2.54 mm apart
+body: box 12.6, 19, 7.4 round 0.3 at 0, 0, 0 color #d9d8d4
+face: box 12.6, 19, 0.6 round 0.2 at 0, 0, 7.4 color #19191b
+// The windows: frosted white, a hair proud of the face
+segment_a: prism -2.50, 5.65; 3.30, 5.65; 4.01, 6.30; 3.53, 6.95; -2.27, 6.95; -2.99, 6.30 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_g: prism -3.61, -0.65; 2.19, -0.65; 2.90, 0.00; 2.41, 0.65; -3.39, 0.65; -4.10, 0.00 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_d: prism -4.73, -6.95; 1.07, -6.95; 1.79, -6.30; 1.30, -5.65; -4.50, -5.65; -5.21, -6.30 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_b: prism 2.60, 1.15; 3.15, 0.55; 3.90, 1.15; 4.61, 5.15; 4.06, 5.75; 3.31, 5.15 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_c: prism 1.49, -5.15; 2.04, -5.75; 2.79, -5.15; 3.50, -1.15; 2.95, -0.55; 2.20, -1.15 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_f: prism -4.70, 1.15; -4.15, 0.55; -3.40, 1.15; -2.69, 5.15; -3.24, 5.75; -3.99, 5.15 height 0.08 at 0, 0, 8 color #ebe9e4
+segment_e: prism -5.81, -5.15; -5.26, -5.75; -4.51, -5.15; -3.80, -1.15; -4.35, -0.55; -5.10, -1.15 height 0.08 at 0, 0, 8 color #ebe9e4
+dot: cylinder 1.3, 0.08 sides 20 at 3.39, -6.30, 8 color #ebe9e4
+// Its number printed on the side by its pin 1, the black filling it is sealed with underneath
+part_number: text "5161AS" size 1.3 depth 0.04 at 0, -9.52, 3.2 turn 90, 0, 0 color #3f3f46
+filling: box 11.4, 17.8, 0.1 at 0, 0, -0.05 color #141416
+// Legs: wide at the shoulder that stands it off the board, then thin
+shoulders: box 0.9, 0.35, 1 at 0, -7.62, -1 repeat 5 every 2.54 along x mirror y color #c8c8cc
+legs: box 0.5, 0.3, 5 at 0, -7.62, -5 repeat 5 every 2.54 along x mirror y color #c8c8cc

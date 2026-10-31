@@ -1,0 +1,23 @@
+{
+    "id": "system:relay_srd05",
+    "schematic": "coil",
+    "use": "A switch worked by a magnet: 5 V across its coil pulls its contact over, joining COM to NO; let go, COM goes back to NC. A small current switches mains lamps, pumps and motors, kept apart from the circuit that switches it. Its coil draws more than a pin gives: drive it through a transistor, with a diode across the coil.",
+    "ratings": [
+        {
+            "label": "Coil",
+            "value": "5 V DC, 70 Ω, 71 mA (0.36 W)"
+        },
+        {
+            "label": "Contacts",
+            "value": "10 A at 250 V AC, 10 A at 30 V DC; one changeover (COM, NO, NC)"
+        },
+        {
+            "label": "Switching",
+            "value": "about 10 ms to pull in, 5 ms to let go"
+        },
+        {
+            "label": "Size",
+            "value": "19 × 15.5 × 15.3 mm"
+        }
+    ]
+}

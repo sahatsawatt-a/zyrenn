@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc125",
+    "schematic": "buffer",
+    "use": "Four buffers: each output follows its input, driving harder than what drives it -- and, enabled by its own pin, lets go of the line, so several can share one wire.",
+    "ratings": [
+        {
+            "label": "Buffers",
+            "value": "four, three-state, each enabled by a LOW"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "6 mA at 4.5 V for a clean level; 35 mA at most"
+        },
+        {
+            "label": "Delay",
+            "value": "about 10 ns at 4.5 V"
+        }
+    ]
+}

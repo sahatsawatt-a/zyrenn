@@ -1,0 +1,10 @@
+// DC wall adapter 9 V 1 A
+// A plug-in power supply, 45 × 30 × 55 mm, its two round mains pins on its face (+y), its lead from below ending in a 5.5 × 2.1 mm barrel plug
+body: box 45, 30, 55 round 3 at 0, 0, 0 color #1c1c1e
+pins: cylinder 4.8, 19 sides 20 at 0, 15, 30 turn -90, 0, 0 repeat 2 every 19 along x color #c0c4c8
+label: text "9V 1A" size 5 depth 0.1 at 0, -15, 35 turn 90, 0, 0 color #d4d4d8
+polarity: text "+ centre" size 3 depth 0.1 at 0, -15, 26 turn 90, 0, 0 color #a1a1aa
+strain: cone 7, 4.5, 8 sides 20 at 0, -6, -8 color #1c1c1e
+lead: tube 0, -6, -8; 0, -8, -30; 14, -12, -48; 40, -12, -54; 62, -12, -50 thick 3.5 sides 12 color #18181b
+boot: cylinder 9, 16 sides 24 at 62, -12, -50 turn 0, 90, 0 color #1c1c1e
+barrel: cylinder 5.5, 9.5 hole 2.1 sides 24 at 78, -12, -50 turn 0, 90, 0 color #c0c4c8

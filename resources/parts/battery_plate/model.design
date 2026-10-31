@@ -1,4 +1,7 @@
 // Battery contact plate
-// The plate an AA cell's + end presses on: a nickel-plated square with a dimple pressed out of it, standing out of the holder's wall along +z
+// The plate an AA cell's + end presses on: a nickel-plated square stamped from strip, a dimple pressed out of its middle and a barb either side that locks it in the holder's wall slot; its solder tab running on down from the bottom edge, narrower, with a hole for the wire; standing out of the holder's wall along +z
 plate: box 6, 6, 0.4 round 0.5 color #cbd5e1
 dimple: revolve 0, 0; 1.6, 0; 1.4, 0.35; 0.9, 0.6; 0, 0.7 sides 24 at 0, 0, 0.4 color #e5e7eb
+barbs: prism 0, 0; 0.8, 0; 0, 1.6 height 0.4 at 3, 1.2, 0 mirror x color #cbd5e1
+tab: box 2.6, 3.6, 0.4 at 0, -4.6, 0 color #cbd5e1
+tab_hole: hole cylinder 1.1, 1 sides 16 at 0, -5.2, -0.3

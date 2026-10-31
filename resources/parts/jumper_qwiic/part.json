@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_qwiic",
+    "use": "A cable from a Qwiic or STEMMA QT sensor's small 4-way plug to four breadboard pins: its I²C bus and 3.3 V power, colour by colour, so a sensor of that family goes on any breadboard or Arduino.",
+    "option": "Qwiic to male pins: one plug of the Qwiic / STEMMA QT sensor family, four pins on the other end. Its colours say each wire.",
+    "ratings": [
+        {
+            "label": "Length",
+            "value": "150 mm"
+        },
+        {
+            "label": "Plug",
+            "value": "JST SH, 4-way, 1.0 mm pitch"
+        },
+        {
+            "label": "Wires",
+            "value": "28 AWG: black GND, red 3.3 V, blue SDA, yellow SCL"
+        },
+        {
+            "label": "Current",
+            "value": "about 1 A each"
+        },
+        {
+            "label": "Pins",
+            "value": "2.54 mm Dupont pins, 0.64 mm square"
+        }
+    ]
+}

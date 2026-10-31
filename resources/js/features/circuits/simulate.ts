@@ -26,6 +26,7 @@ import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
 import { ohmsOf } from './bands';
+import { boardOf, logicOf } from './boards';
 import {
     BULB_BLOWS,
     BULB_DARK,
@@ -38,7 +39,13 @@ import {
     bulbRating,
     coldOhms,
 } from './bulbs';
-import { amountOf, limitsFor, recordOf, variantOf } from './catalogue';
+import {
+    amountOf,
+    limitsFor,
+    recordOf,
+    toleranceOf,
+    variantOf,
+} from './catalogue';
 import type { Limits } from './catalogue';
 import {
     WATTS,
@@ -79,6 +86,19 @@ export type BenchState = {
     // Each motor as it starts, not yet turning: worked out to see what its
     // surge does to the rest (steadyBench)
     starting?: boolean;
+    // Resistors taken as so many times their value, by item id: somewhere
+    // within their tolerance (withTolerance)
+    nudged?: Map<string, number>;
+    // Worked out at the values as written only: no tolerance pass
+    exact?: boolean;
+    // On AC: the moment it is worked out at, in seconds, each inductor's
+    // current a step ago by item id, what each piece carried over the last
+    // cycle -- its rms current and mean heat, which ratings are of -- and
+    // each bulb's rms volts, which its filament is as hot as
+    time?: number;
+    currents?: Map<string, number>;
+    cycle?: Map<string, { rms: number; power: number }>;
+    warm?: Map<string, number>;
 };
 
 /**
@@ -109,6 +129,19 @@ export type PartReading = {
     mode?: 'forward' | 'backward' | 'brake' | 'coasting';
     // A battery: how many hours it would last at this draw
     lasts?: number;
+    // How far its current and voltage may be from these, its resistors
+    // anywhere within their tolerance: lowest and highest
+    spread?: { current: [number, number]; voltage: [number, number] };
+    // On AC, over a cycle, as a meter reads it: rms volts and amps, the
+    // highest volts either way, the mean (what is left once smoothed) and
+    // how far it swings (a smoothed supply's ripple)
+    ac?: {
+        rms: number;
+        current: number;
+        peak: number;
+        mean: number;
+        ripple: number;
+    };
 };
 
 export type Bench = {
@@ -133,6 +166,15 @@ export type Bench = {
     // whether any is still changing -- worth working out again in a moment
     charges?: Map<string, number>;
     settling?: boolean;
+    // Each inductor's current now, by item id; on AC, where the cycle got
+    // to, what each piece carried over it and each bulb's rms volts -- to
+    // carry on from -- and each part's volts through the cycle, for a scope
+    currents?: Map<string, number>;
+    time?: number;
+    cycle?: Map<string, { rms: number; power: number }>;
+    warm?: Map<string, number>;
+    waves?: Map<string, number[]>;
+    period?: number;
     // What this run pushes past what it survives: the page breaks them, kept
     // on the item (\`broken\`) until each is replaced
     breaks?: Break[];
@@ -140,6 +182,12 @@ export type Bench = {
 
 /** A part, or one pin of an Arduino, past what it survives. */
 export type Break = { item: string; name: string; what: string };
+
+/** An AC adapter's value, "9V 50Hz": its rms volts and how many times a second it swings. */
+export const acOf = (value: string) => ({
+    volts: Number(/(\d+(?:\.\d+)?)\s*V\b/i.exec(value)?.[1] ?? 9),
+    hertz: Number(/(\d+(?:\.\d+)?)\s*Hz\b/i.exec(value)?.[1] ?? 50),
+});
 
 /**
  * Whether a capacitor is still charging: by how fast, not by how much a step,
@@ -158,13 +206,7 @@ type Surge = {
     fix?: string;
 };
 
-/** What a pin of an Arduino puts out through, roughly: why a real one sags. */
-const PIN_OHMS = 25;
-/** An input's pull-up inside the chip, about. */
-const PULL_UP_OHMS = 35000;
-/** What one pin gives for as long as you like, and at the most. */
-const PIN_SAFE = 0.02;
-const PIN_MOST = 0.04;
+// A board's pins -- what they sag by, give and take -- are its profile's (boards.ts)
 /** The gain of each kind of transistor, and its base's drop. */
 const TRANSISTORS: Record<string, { gain: number; drop: number }> = {
     bb_npn: { gain: 100, drop: 0.7 },
@@ -243,7 +285,13 @@ const BROKE: Record<string, [tag: string, said: (name: string) => string]> = {
  * whole, so the cause's fix comes first ("Make R1 220 Ω") -- and then the
  * change that puts a new one in.
  */
-const withBroken = (items: Item[], state: BenchState, bench: Bench): Bench => {
+const withBroken = (
+    items: Item[],
+    state: BenchState,
+    bench: Bench,
+    // How it is worked out whole: as it runs on DC, by cycles on AC
+    whole: (items: Item[], state: BenchState) => Bench = runningBench,
+): Bench => {
     const broken = items.filter(
         (item) => item.kind === 'symbol' && item.broken?.length,
     );
@@ -252,7 +300,7 @@ const withBroken = (items: Item[], state: BenchState, bench: Bench): Bench => {
         return bench;
     }
 
-    const asWhole = runningBench(
+    const asWhole = whole(
         items.map((item) =>
             item.broken?.length ? { ...item, broken: [] } : item,
         ),
@@ -480,12 +528,284 @@ const runningBench = (items: Item[], state: BenchState): Bench => {
  * which a transistor would take for on.
  */
 export const runBench = (items: Item[], state: BenchState): Bench => {
+    // On AC, cycle by cycle: a cycle a frame on the page, else till settled
+    if (acIn(items)) {
+        return state.step
+            ? pageCycle(items, state)
+            : settledCycles(items, state);
+    }
+
+    const bench = averagedBench(items, state);
+
+    // Stepped through time, it is worked out a frame at a time: the page
+    // asks for the resistors' tolerance once it has settled (withTolerance)
+    return state.step || state.exact
+        ? bench
+        : withTolerance(items, state, bench);
+};
+
+/** The AC adapter on the board, if there is one: what makes it run on AC. */
+const acIn = (items: Item[]) =>
+    items.find(
+        (item) => item.kind === 'symbol' && symbolOf(item.symbol)?.sim === 'ac',
+    );
+
+/** Steps a cycle is worked out in: enough for its shape, few enough for a frame. */
+const STEPS_PER_CYCLE = 40;
+
+/**
+ * One cycle of an AC circuit, from where the last left off: worked out step
+ * by step through it, each capacitor and inductor carried from one step to
+ * the next, and read as a meter reads AC -- each part's mean, rms, peak and
+ * swing, its volts through the cycle for a scope -- and held to what heats
+ * it (its rms current and mean heat over the cycle before). What is wrong at
+ * any moment of it is said once, as it is at its worst.
+ */
+const cycleBench = (items: Item[], state: BenchState): Bench => {
+    const { hertz } = acOf(wordsOf(acIn(items)!).value);
+    const period = 1 / hertz;
+    const step = period / STEPS_PER_CYCLE;
+    const start = state.time ?? 0;
+    let charges = state.charges ?? new Map<string, number>();
+    let currents = state.currents ?? new Map<string, number>();
+    const runs: ReturnType<typeof benchOnce>[] = [];
+
+    for (let at = 1; at <= STEPS_PER_CYCLE; at++) {
+        const one = benchOnce(items, {
+            ...state,
+            step,
+            time: start + at * step,
+            charges,
+            currents,
+        });
+
+        if (!one.ok) {
+            return one;
+        }
+
+        runs.push(one);
+        charges = one.charges ?? charges;
+        currents = one.currents ?? currents;
+    }
+
+    const mean = (values: number[]) =>
+        values.reduce((all, each) => all + each, 0) / (values.length || 1);
+    const rms = (values: number[]) =>
+        Math.sqrt(mean(values.map((each) => each * each)));
+    // A sentence or tag the same but for its numbers, said at its worst
+    const shape = (text: string) => text.replace(/-?\d+(?:\.\d+)?/g, '#');
+    // Its first amount, not a name's number ("D1")
+    const size = (text: string) =>
+        Math.abs(Number(/(?:^|\s)(-?\d+(?:\.\d+)?)/.exec(text)?.[1] ?? 0));
+    const worst = new Map<string, { text: string; run: number }>();
+
+    runs.forEach((one, run) =>
+        one.warnings.forEach((text) => {
+            const was = worst.get(shape(text));
+
+            if (!was || size(text) > size(was.text)) {
+                worst.set(shape(text), { text, run });
+            }
+        }),
+    );
+
+    const ids = new Set(runs.flatMap((one) => [...one.parts.keys()]));
+    const parts = new Map<string, PartReading>();
+    const waves = new Map<string, number[]>();
+
+    for (const id of ids) {
+        const readings = runs
+            .map((one) => one.parts.get(id))
+            .filter((each): each is PartReading => !!each);
+        const volts = readings.map((each) => each.voltage);
+        const amps = readings.map((each) => each.current);
+        const last = readings[readings.length - 1];
+        const tags = new Map<string, Trouble>();
+
+        for (const trouble of readings.flatMap((each) => each.trouble ?? [])) {
+            const key = `${trouble.pin ?? ''}|${trouble.level}|${shape(trouble.tag)}`;
+            const was = tags.get(key);
+
+            if (!was || size(trouble.tag) > size(was.tag)) {
+                tags.set(key, trouble);
+            }
+        }
+
+        const some = (field: 'glow' | 'speed') =>
+            readings.some((each) => each[field] !== undefined)
+                ? { [field]: mean(readings.map((each) => each[field] ?? 0)) }
+                : {};
+
+        waves.set(id, volts);
+        parts.set(id, {
+            ...last,
+            voltage: mean(volts),
+            current: mean(amps),
+            ...some('glow'),
+            ...some('speed'),
+            ac: {
+                rms: rms(volts),
+                current: rms(amps),
+                peak: Math.max(0, ...volts.map(Math.abs)),
+                mean: mean(volts),
+                ripple: Math.max(...volts) - Math.min(...volts),
+            },
+            trouble: tags.size ? [...tags.values()] : undefined,
+        });
+    }
+
+    // What each piece carried over the cycle, and each bulb's rms volts:
+    // what the next cycle is held to and lit by
+    const pieces = new Set(
+        runs.flatMap((one) => [...(one.flows?.keys() ?? [])]),
+    );
+    const cycle = new Map(
+        [...pieces].map((key) => {
+            const flowed = runs.map(
+                (one) => one.flows?.get(key) ?? { current: 0, power: 0 },
+            );
+
+            return [
+                key,
+                {
+                    rms: rms(flowed.map((each) => each.current)),
+                    power: mean(flowed.map((each) => Math.abs(each.power))),
+                },
+            ];
+        }),
+    );
+    const warm = new Map(
+        items.flatMap((item) =>
+            symbolOf(item.symbol)?.sim === 'lamp' && parts.get(item.id)?.ac
+                ? [[wordsOf(item).name, parts.get(item.id)!.ac!.rms] as const]
+                : [],
+        ),
+    );
+    // Still changing: a capacitor or a coil not yet where the last cycle
+    // left it, a bulb not yet as hot, or the first cycle, held to nothing yet
+    const moved = (now: Map<string, number>, was?: Map<string, number>) =>
+        [...now].some(
+            ([key, value]) =>
+                Math.abs(value - (was?.get(key) ?? 0)) >
+                0.002 * Math.max(1, Math.abs(value)),
+        );
+    const settling =
+        !state.cycle ||
+        moved(charges, state.charges) ||
+        moved(currents, state.currents) ||
+        moved(warm, state.warm);
+    const texts = [...worst.values()].map((each) => each.text);
+    const last = runs[runs.length - 1];
+
+    return {
+        ok: true,
+        parts,
+        pins: last.pins.map((pin) => ({
+            ...pin,
+            current: mean(
+                runs.map(
+                    (one) =>
+                        one.pins.find(
+                            (each) =>
+                                each.part === pin.part && each.pin === pin.pin,
+                        )?.current ?? 0,
+                ),
+            ),
+        })),
+        volts: new Map(
+            [...last.volts.keys()].map((key) => [
+                key,
+                mean(runs.map((one) => one.volts.get(key) ?? 0)),
+            ]),
+        ),
+        warnings: texts,
+        fixes: [...worst.values()].flatMap(({ text, run }) =>
+            runs[run].fixes.filter((fix) => fix.problem === text),
+        ),
+        ...(() => {
+            const breaks = runs
+                .flatMap((one) => one.breaks ?? [])
+                .filter(
+                    (one, at, all) =>
+                        all.findIndex(
+                            (each) =>
+                                each.item === one.item &&
+                                each.what === one.what,
+                        ) === at,
+                );
+
+            return breaks.length ? { breaks } : {};
+        })(),
+        charges,
+        currents,
+        time: start + period,
+        cycle,
+        warm,
+        waves,
+        period,
+        settling,
+    };
+};
+
+/** Cycles run from switching on until nothing changes from one to the next. */
+const cyclesTillSettled = (
+    items: Item[],
+    state: BenchState,
+    most = 400,
+): Bench => {
+    let bench = cycleBench(items, { ...state, step: 1 });
+
+    for (let at = 1; at < most && bench.ok && bench.settling; at++) {
+        bench = cycleBench(items, {
+            ...state,
+            step: 1,
+            charges: bench.charges,
+            currents: bench.currents,
+            time: bench.time,
+            cycle: bench.cycle,
+            warm: bench.warm,
+        });
+    }
+
+    return bench;
+};
+
+/** Settled cycles, with what is broken said as on DC. */
+const settledCycles = (items: Item[], state: BenchState): Bench =>
+    withBroken(
+        items,
+        state,
+        cyclesTillSettled(items, state),
+        cyclesTillSettled,
+    );
+
+/** A cycle where the last left off, the page's, carried on from as it is. */
+const pageCycle = (items: Item[], state: BenchState): Bench => {
+    const bench = cycleBench(items, state);
+
+    return bench.settling
+        ? bench
+        : withBroken(items, state, bench, (whole, now) =>
+              cycleBench(whole, {
+                  ...now,
+                  charges: bench.charges,
+                  currents: bench.currents,
+                  cycle: bench.cycle,
+                  warm: bench.warm,
+                  time: bench.time,
+              }),
+          );
+};
+
+/** Worked out as `state` drives its pins, PWM as the mean of its ways. */
+const averagedBench = (items: Item[], state: BenchState): Bench => {
+    // A share of what its board gives HIGH: 5 V on an Uno, 3.3 on an ESP32
     const pulsed = [...state.pins]
         .filter(
             (entry): entry is [string, number] =>
                 typeof entry[1] === 'number' &&
                 entry[1] > 0.05 &&
-                entry[1] < 4.95,
+                entry[1] < logicOf(items, entry[0]) - 0.05,
         )
         // Each on and off of each: no more than eight ways
         .slice(0, 3);
@@ -500,9 +820,10 @@ export const runBench = (items: Item[], state: BenchState): Bench => {
 
         pulsed.forEach(([key, drive], at) => {
             const on = (way >> at) & 1;
-            const duty = drive / 5;
+            const high = logicOf(items, key);
+            const duty = drive / high;
 
-            pins.set(key, on ? 5 : 0);
+            pins.set(key, on ? high : 0);
             weight *= on ? duty : 1 - duty;
         });
 
@@ -647,6 +968,34 @@ export const benchAfter = (
     state: BenchState,
     seconds: number,
 ): Bench => {
+    // On AC, so many whole cycles
+    const source = acIn(items);
+
+    if (source) {
+        const cycles = Math.max(
+            1,
+            Math.min(
+                600,
+                Math.round(seconds * acOf(wordsOf(source).value).hertz),
+            ),
+        );
+        let bench = cycleBench(items, { ...state, step: 1 });
+
+        for (let at = 1; at < cycles && bench.ok; at++) {
+            bench = cycleBench(items, {
+                ...state,
+                step: 1,
+                charges: bench.charges,
+                currents: bench.currents,
+                time: bench.time,
+                cycle: bench.cycle,
+                warm: bench.warm,
+            });
+        }
+
+        return bench;
+    }
+
     const steps = 200;
     const step = Math.max(seconds, 1e-6) / steps;
     let charges = new Map<string, number>();
@@ -660,11 +1009,298 @@ export const benchAfter = (
     return bench;
 };
 
+/** Resistors held to their tolerance at once, and the edges worked out. */
+const TOLERANCE_MOST = 10;
+const EDGES_MOST = 8;
+
+/**
+ * Real resistors are only so near their value -- ±5% for the usual gold
+ * band, ±1% for a close one. Each is worked out a little off on its own, to
+ * see what every reading follows it by, and each part given its spread: what
+ * its resistors could make of it, all off the worst way. Where something
+ * moves, the circuit is worked out at that edge -- every resistor off the way
+ * that raises it, and the way that lowers it -- and what would harm
+ * something there, or leave an input reading either way, and doesn't as
+ * written, is said as a caution, with the resistor to blame and how to be
+ * clear of it. A part only past its rating at an edge is not: ratings
+ * leave room. Nothing breaks from it.
+ */
+export const withTolerance = (
+    items: Item[],
+    state: BenchState,
+    bench: Bench,
+): Bench => {
+    if (!bench.ok || state.exact || state.starting) {
+        return bench;
+    }
+
+    const resistors = items
+        .flatMap((item) => {
+            if (
+                item.kind !== 'symbol' ||
+                symbolOf(item.symbol)?.sim !== 'resistor' ||
+                item.broken?.length
+            ) {
+                return [];
+            }
+
+            const { name, value } = wordsOf(item);
+            const share = toleranceOf(item.symbol ?? '', value);
+            const ohms = quantity(value || '220');
+
+            return share && ohms
+                ? [{ item, name, value: value || '220', share, ohms }]
+                : [];
+        })
+        .slice(0, TOLERANCE_MOST);
+
+    if (!resistors.length) {
+        return bench;
+    }
+
+    const run = (nudged: Map<string, number>) =>
+        runBench(items, { ...state, exact: true, nudged });
+    // Each reading by what it is: a part's current or voltage, a pin's
+    // current, the volts on a pin
+    const readings = (one: Bench) => {
+        const read = new Map<string, number>();
+
+        for (const [id, part] of one.parts) {
+            read.set(`${id}|current`, part.current);
+            read.set(`${id}|voltage`, part.voltage);
+        }
+
+        for (const pin of one.pins) {
+            read.set(`pin|${pin.part}.${pin.pin}`, pin.current);
+        }
+
+        for (const [key, volts] of one.volts) {
+            read.set(`at|${key}`, volts);
+        }
+
+        return read;
+    };
+    const base = readings(bench);
+    // What each reading follows each resistor by, at the top of its tolerance
+    const follows = resistors.map((resistor) => {
+        const off = run(new Map([[resistor.item.id, 1 + resistor.share]]));
+        const read = off.ok ? readings(off) : base;
+
+        return new Map(
+            [...base].map(([key, was]) => [key, (read.get(key) ?? was) - was]),
+        );
+    });
+    const reach = (key: string) =>
+        follows.reduce((all, each) => all + Math.abs(each.get(key) ?? 0), 0);
+
+    const parts = new Map(bench.parts);
+
+    for (const [id, part] of bench.parts) {
+        const current = reach(`${id}|current`);
+        const voltage = reach(`${id}|voltage`);
+
+        if (
+            current > Math.abs(part.current) * 0.002 + 1e-7 ||
+            voltage > Math.abs(part.voltage) * 0.002 + 1e-5
+        ) {
+            parts.set(id, {
+                ...part,
+                spread: {
+                    current: [part.current - current, part.current + current],
+                    voltage: [part.voltage - voltage, part.voltage + voltage],
+                },
+            });
+        }
+    }
+
+    // The edges worth working out, each once: what moves most first
+    const moving = [...base.keys()]
+        .filter((key) => !key.endsWith('|voltage'))
+        .map((key) => ({
+            key,
+            by: reach(key) / (Math.abs(base.get(key) ?? 0) + 1e-6),
+        }))
+        .filter(({ by }) => by > 0.01)
+        .sort((a, b) => b.by - a.by);
+    const edges = new Map<string, { signs: number[]; key: string }>();
+
+    for (const { key } of moving) {
+        for (const way of [1, -1]) {
+            const signs = follows.map(
+                (each) => Math.sign(each.get(key) ?? 0) * way,
+            );
+            const id = signs.join(',');
+
+            if (signs.some(Boolean) && !edges.has(id)) {
+                edges.set(id, { signs, key });
+            }
+        }
+    }
+
+    const known = new Set(bench.warnings);
+    // What is said of each part and pin as written, worst first: an edge
+    // says only what is worse
+    const marked = new Map<string, 'danger' | 'caution'>();
+
+    for (const [id, part] of bench.parts) {
+        for (const each of part.trouble ?? []) {
+            const at = `${id}|${each.pin ?? ''}`;
+
+            if (marked.get(at) !== 'danger') {
+                marked.set(at, each.level);
+            }
+        }
+    }
+    const warnings: string[] = [];
+    const fixes: Fix[] = [];
+    const nudgedAt = (signs: number[], share?: number) =>
+        new Map(
+            resistors.flatMap((resistor, at) =>
+                signs[at]
+                    ? ([
+                          [
+                              resistor.item.id,
+                              1 + signs[at] * (share ?? resistor.share),
+                          ],
+                      ] as [string, number][])
+                    : [],
+            ),
+        );
+
+    for (const { signs, key } of [...edges.values()].slice(0, EDGES_MOST)) {
+        const edge = run(nudgedAt(signs));
+
+        if (!edge.ok) {
+            continue;
+        }
+
+        for (const [id, part] of edge.parts) {
+            for (const trouble of part.trouble ?? []) {
+                const at = `${id}|${trouble.pin ?? ''}`;
+                const item = items.find((each) => each.id === id);
+
+                // What harms something, or leaves an input reading either
+                // way: not a part merely past its rating at an edge
+                if (
+                    marked.get(at) === 'danger' ||
+                    (marked.get(at) === 'caution' &&
+                        trouble.level !== 'danger') ||
+                    !item ||
+                    (trouble.level !== 'danger' &&
+                        !(trouble.pin && /\d V$/.test(trouble.tag)))
+                ) {
+                    continue;
+                }
+
+                const name = wordsOf(item).name;
+                const text = edge.warnings.find(
+                    (warning) =>
+                        !known.has(warning) &&
+                        (trouble.pin
+                            ? warning.startsWith(
+                                  `${name} pin ${trouble.pin} `,
+                              ) ||
+                              warning.startsWith(`${name}'s ${trouble.pin} `)
+                            : warning.startsWith(`${name} `)),
+                );
+
+                if (!text) {
+                    continue;
+                }
+
+                marked.set(at, 'danger');
+                // To blame: the resistors off at this edge that move it most
+                const blame = resistors
+                    .map((resistor, index) => ({
+                        resistor,
+                        sign: signs[index],
+                        by: Math.abs(follows[index].get(key) ?? 0),
+                    }))
+                    .filter(({ sign }) => sign)
+                    .sort((a, b) => b.by - a.by)
+                    .slice(0, 2);
+                const how = blame
+                    .map(
+                        ({ resistor, sign }) =>
+                            `${resistor.name} is ${Math.round(resistor.share * 100)}% ${sign > 0 ? 'over' : 'under'} its ${said(resistor.ohms, 'Ω')} (${written(resistor.ohms * (1 + sign * resistor.share), 'Ω')})`,
+                    )
+                    .join(' and ');
+                const within = Math.round(blame[0].resistor.share * 100);
+                const problem = `If ${how}, as a ±${within}% resistor may be: ${text}`;
+
+                warnings.push(problem);
+                const now = parts.get(id) ?? { voltage: 0, current: 0 };
+                parts.set(id, {
+                    ...now,
+                    trouble: [
+                        ...(now.trouble ?? []),
+                        {
+                            level: 'caution',
+                            ...(trouble.pin ? { pin: trouble.pin } : {}),
+                            tag: `±${within}%: ${trouble.tag.replace(/!$/, '')}`,
+                        },
+                    ],
+                });
+
+                // What it says to do there, then a close one in its place
+                // when that is enough
+                for (const fix of edge.fixes.filter(
+                    (each) => each.problem === text,
+                )) {
+                    fixes.push({ ...fix, problem });
+                }
+
+                const first = blame[0].resistor;
+
+                if (first.share > 0.01) {
+                    const close = run(nudgedAt(signs, 0.01));
+                    const clear = !close.parts
+                        .get(id)
+                        ?.trouble?.some(
+                            (each) => (each.pin ?? '') === (trouble.pin ?? ''),
+                        );
+
+                    if (close.ok && clear) {
+                        fixes.push({
+                            item: first.item.id,
+                            name: first.name,
+                            problem,
+                            fix: `Use a ±1% resistor for ${first.name}: five bands, the last brown. Within 1% of its value, it stays clear of this.`,
+                            change: {
+                                label: `Make ${first.name} a 1% one`,
+                                edits: [
+                                    {
+                                        item: first.item.id,
+                                        patch: withValue(
+                                            first.item,
+                                            `${first.value.replace(/\s*±?\s*\d+(?:\.\d+)?\s*%/g, '')} 1%`,
+                                        ),
+                                    },
+                                ],
+                            },
+                        });
+                    }
+                }
+            }
+        }
+    }
+
+    return {
+        ...bench,
+        parts,
+        warnings: [...bench.warnings, ...warnings],
+        fixes: [...bench.fixes, ...fixes],
+    };
+};
+
 /** What is built, worked out once as it stands. */
 const benchOnce = (
     items: Item[],
     state: BenchState,
-): Bench & { surges?: Surge[] } => {
+): Bench & {
+    surges?: Surge[];
+    flows?: Map<string, { current: number; power: number }>;
+} => {
     const reading = readCircuit(items);
     const nets: Net[] = reading.nets.map((net) => ({
         name: net.name,
@@ -747,7 +1383,17 @@ const benchOnce = (
         lamps.map((part) => {
             const rating = bulbRating(part.value);
 
-            return [part.name, state.starting ? coldOhms(rating) : rating.ohms];
+            // On AC, as hot as its rms volts over the last cycle
+            const warm = state.warm?.get(part.name);
+
+            return [
+                part.name,
+                state.starting
+                    ? coldOhms(rating)
+                    : warm !== undefined
+                      ? bulbOhms(rating, warm)
+                      : rating.ohms,
+            ];
         }),
     );
 
@@ -780,10 +1426,18 @@ const benchOnce = (
                 // Burnt out, each of these passes nothing
                 case 'resistor':
                     if (whole(part)) {
-                        add(name, 'resistor', value || '220', [
-                            on('1'),
-                            on('2'),
-                        ]);
+                        const nudge = state.nudged?.get(item.id);
+
+                        add(
+                            name,
+                            'resistor',
+                            nudge
+                                ? String(
+                                      (quantity(value || '220') ?? 220) * nudge,
+                                  )
+                                : value || '220',
+                            [on('1'), on('2')],
+                        );
                     }
                     break;
                 case 'led':
@@ -796,6 +1450,71 @@ const benchOnce = (
                         add(name, 'diode', '0.7V', [on('a'), on('k')]);
                     }
                     break;
+                // An AC adapter: its volts at this moment, behind its
+                // transformer's windings. Not stepping, a cycle's middle: 0 V
+                case 'ac': {
+                    const { volts, hertz } = acOf(value);
+                    const now =
+                        state.time === undefined
+                            ? 0
+                            : volts *
+                              Math.SQRT2 *
+                              Math.sin(2 * Math.PI * hertz * state.time);
+                    const between = inner(`${name}~`);
+
+                    add(name, 'vsource', `${now.toFixed(6)}V`, [
+                        on('n'),
+                        between,
+                    ]);
+                    add(
+                        `${name}_inside`,
+                        'resistor',
+                        String(
+                            quantity(recordOf(part.symbol.id)?.inside ?? '') ??
+                                1.5,
+                        ),
+                        [between, on('l')],
+                    );
+                    break;
+                }
+                // An inductor: the wire it is wound of, and then -- steady --
+                // nothing more; stepped through time, what lets its current
+                // change over the step (step ÷ L, as a capacitor is stepped)
+                // beside the current it carried a step ago
+                case 'inductor': {
+                    const henries = quantity(value || '10m') ?? 0.01;
+                    const between = inner(`${name}~`);
+
+                    add(
+                        `${name}_wire`,
+                        'resistor',
+                        String(
+                            quantity(
+                                variantOf(part.symbol.id, value)?.dcr ?? '',
+                            ) ?? 1,
+                        ),
+                        [on('1'), between],
+                    );
+
+                    if (state.step) {
+                        add(
+                            name,
+                            'resistor',
+                            String(Math.max(0.001, henries / state.step)),
+                            [between, on('2')],
+                        );
+                        add(
+                            `${name}_was`,
+                            'isource',
+                            `${(state.currents?.get(item.id) ?? 0).toFixed(9)}A`,
+                            [between, on('2')],
+                        );
+                    } else {
+                        add(name, 'vsource', '0V', [between, on('2')]);
+                    }
+
+                    break;
+                }
                 // A bulb's filament, as hot as what is across it makes it
                 case 'lamp':
                     if (whole(part)) {
@@ -1029,14 +1748,13 @@ const benchOnce = (
                     break;
                 }
                 case 'arduino': {
-                    const ground = on('GND1');
+                    const board = boardOf(part.symbol.id);
+                    const ground = on(board.ground);
                     ground.kind = 'ground';
 
                     // Its own supply, from the USB lead: 5V and 3V3 pins
-                    for (const [pin, volts, ohms] of [
-                        ['5V', 5, 0.2],
-                        ['3V3', 3.3, 1],
-                    ] as const) {
+                    // (an ESP32's VIN and 3V3)
+                    for (const { pin, volts, ohms } of board.supplies) {
                         if (where.has(`${name}.${pin}`)) {
                             const inside: Net = {
                                 name: `${name}.${pin}~`,
@@ -1060,7 +1778,8 @@ const benchOnce = (
                         }
                     }
 
-                    // Each pin it drives, behind what a real pin sags by
+                    // Each pin it drives, behind what a real pin sags by --
+                    // not one that only reads, whatever it is set to
                     for (const pin of part.symbol.pins) {
                         const drive = state.pins.get(`${name}.${pin.name}`);
 
@@ -1068,6 +1787,7 @@ const benchOnce = (
                             brokenOf(part).has(pin.name) ||
                             drive === undefined ||
                             drive === null ||
+                            board.inputOnly.includes(pin.name) ||
                             !where.has(`${name}.${pin.name}`)
                         ) {
                             continue;
@@ -1080,19 +1800,23 @@ const benchOnce = (
                             pins: [],
                         };
                         nets.push(inside);
-                        // Pulled up, it is held at 5 V by its weak resistor
-                        // inside: a button to ground pulls it down
+                        // Pulled up, it is held at its logic volts by its
+                        // weak resistor inside: a button to ground pulls it down
                         add(
                             `${name}_${pin.name}_drive`,
                             'vsource',
-                            drive === 'pullup' ? '5V' : `${drive}V`,
+                            drive === 'pullup'
+                                ? `${board.logic}V`
+                                : `${drive}V`,
                             [ground, inside],
                         );
                         add(
                             `${name}_${pin.name}_pin`,
                             'resistor',
                             String(
-                                drive === 'pullup' ? PULL_UP_OHMS : PIN_OHMS,
+                                drive === 'pullup'
+                                    ? board.pullUp
+                                    : board.pinOhms,
                             ),
                             [inside, on(pin.name)],
                         );
@@ -1190,7 +1914,7 @@ const benchOnce = (
 
         // Each bulb as hot as the volts across it now make it: cold
         // whatever it is given as it is switched on
-        for (const part of state.starting ? [] : lamps) {
+        for (const part of state.starting || state.warm ? [] : lamps) {
             const now = lampOhms.get(part.name)!;
             const next = bulbOhms(
                 bulbRating(part.value),
@@ -1239,6 +1963,7 @@ const benchOnce = (
     const answer = (name: string) => result.parts.get(name);
     const at = (net: Net) => result.nets.get(net) ?? 0;
     const charges = new Map<string, number>();
+    const currents = new Map<string, number>();
     let settling = false;
     const surges: Surge[] = [];
     // What starts, said once: "M1 starts", "M1 and M2 start", "LP1 comes on"
@@ -1306,7 +2031,7 @@ const benchOnce = (
                 `Drive ${load.name} through a transistor: pin ${pin} to a 1 kΩ resistor to the transistor's base; ${load.name} between + and its collector; its emitter to GND; and a diode across ${load.name}, its stripe to +.`,
             );
         } else if (led) {
-            ledAdvice(led, current, 5);
+            ledAdvice(led, current, boardOf(uno.symbol.id).logic);
         }
     };
 
@@ -1403,12 +2128,12 @@ const benchOnce = (
                         return typeof drive === 'number' &&
                             where.has(`${each.name}.${pin.name}`) &&
                             sharesNet(resistor, ['1', '2'], each, [pin.name])
-                            ? [drive]
+                            ? [drive - target * boardOf(each.symbol.id).pinOhms]
                             : [];
                     }),
                 );
             const across = fed.length
-                ? Math.max(0, Math.max(...fed) - drop - target * PIN_OHMS)
+                ? Math.max(0, Math.max(...fed) - drop)
                 : Math.abs(answer(resistor.name)?.voltage ?? 0);
             const pick = valueAtLeast('bb_resistor', across / target);
 
@@ -1560,23 +2285,41 @@ const benchOnce = (
         switch (part.symbol.sim) {
             case 'led': {
                 const current = got?.current ?? 0;
+                const backwards = -(got?.voltage ?? 0);
+                // On AC, held to what heats it: its rms over the last cycle
+                const heats = state.cycle?.get(name)?.rms ?? current;
+
                 parts.set(item.id, {
                     voltage: got?.voltage ?? 0,
                     current,
                     glow: Math.max(0, Math.min(1, current / LED_FULL)),
                 });
 
-                if (current > ledMost()) {
+                if (heats > ledMost()) {
                     breaks.push({ item: item.id, name, what: 'part' });
                     troubled(item.id, {
                         level: 'danger',
-                        tag: `${Math.round(current * 1000)} mA!`,
+                        tag: `${Math.round(heats * 1000)} mA!`,
                     });
                     warnings.push(
-                        `${name} would burn out: about ${Math.round(current * 1000)} mA flows through it, and an LED takes about 20 mA. A resistor in line with it holds the current back: a bigger one, if it has one already.`,
+                        `${name} would burn out: about ${Math.round(heats * 1000)} mA flows through it, and an LED takes about 20 mA. A resistor in line with it holds the current back: a bigger one, if it has one already.`,
                     );
-                    ledAdvice(part, current);
-                } else if ((got?.voltage ?? 0) < -1) {
+                    ledAdvice(part, heats);
+                } else if (backwards > 5) {
+                    // More than 5 V backwards breaks down its junction: on
+                    // AC, every other half of each cycle
+                    troubled(item.id, { level: 'danger', tag: 'Reverse!' });
+                    warnings.push(
+                        `${name} has ${written(backwards, 'V')} across it backwards: an LED takes 5 V that way at most.`,
+                    );
+                    advise(
+                        part,
+                        state.time !== undefined
+                            ? `Put a diode (1N4148 or 1N4001) across ${name} the other way round, its stripe to ${name}'s long leg: it carries the other half of each cycle, and ${name} never has more than 0.7 V backwards.`
+                            : `Turn ${name} round where it is, so its longer leg (+) goes where its shorter one is.`,
+                        state.time !== undefined ? null : roundAgain(part),
+                    );
+                } else if (backwards > 1 && state.time === undefined) {
                     troubled(item.id, { level: 'caution', tag: 'Backwards' });
                     warnings.push(
                         `${name} is in backwards: turn it round, its longer leg to +.`,
@@ -1595,7 +2338,8 @@ const benchOnce = (
             case 'lamp': {
                 const rating = bulbRating(part.value);
                 const voltage = got?.voltage ?? 0;
-                const across = Math.abs(voltage);
+                // On AC its filament is as hot as its rms volts
+                const across = state.warm?.get(name) ?? Math.abs(voltage);
                 const over = across / rating.volts;
                 const is = written(across, 'V');
                 const made = written(rating.volts, 'V');
@@ -1610,7 +2354,7 @@ const benchOnce = (
                     current: got?.current ?? 0,
                     glow: state.starting
                         ? 0
-                        : Math.min(3, bulbGlow(rating, voltage)),
+                        : Math.min(3, bulbGlow(rating, across)),
                 });
 
                 if (state.starting) {
@@ -1722,6 +2466,24 @@ const benchOnce = (
                 });
                 break;
             }
+            case 'inductor': {
+                const current =
+                    (answer(name)?.current ?? 0) +
+                    (answer(`${name}_was`)?.current ?? 0);
+                const was = state.currents?.get(item.id) ?? 0;
+
+                parts.set(item.id, {
+                    voltage: at(netOf(name, '1')) - at(netOf(name, '2')),
+                    current,
+                });
+
+                if (state.step) {
+                    currents.set(item.id, current);
+                    settling ||= charging(current, was, state.step);
+                }
+
+                break;
+            }
             case 'capacitor': {
                 const [first, second] = part.symbol.pins.map((pin) =>
                     at(netOf(name, pin.name)),
@@ -1782,6 +2544,10 @@ const benchOnce = (
                 break;
             }
             case 'arduino': {
+                const board = boardOf(part.symbol.id);
+                const amps = (current: number) =>
+                    `${Math.round(current * 1000)} mA`;
+
                 for (const pin of part.symbol.pins) {
                     const key = `${name}.${pin.name}`;
 
@@ -1804,68 +2570,62 @@ const benchOnce = (
                         continue;
                     }
 
-                    const driven = state.pins.get(key) ?? null;
+                    const set = state.pins.get(key) ?? null;
+                    // One that only reads drives nothing, whatever it is set to
+                    const only = board.inputOnly.includes(pin.name);
+                    const driven = only ? null : set;
                     const drive = typeof driven === 'number' ? driven : null;
                     const current = Math.abs(
                         answer(`${name}_${pin.name}_pin`)?.current ?? 0,
                     );
 
-                    if (
-                        /^(GND\d|5V|3V3|VIN|NC|IOREF|RESET|AREF)$/.test(
-                            pin.name,
-                        )
-                    ) {
-                        if (pin.name === '5V') {
-                            const supply = Math.abs(
-                                answer(`${name}_5V_out`)?.current ?? 0,
+                    if (board.power.test(pin.name)) {
+                        const supply = board.supplies.find(
+                            (each) => each.pin === pin.name,
+                        );
+                        const given = Math.abs(
+                            answer(`${name}_${pin.name}_out`)?.current ?? 0,
+                        );
+
+                        // USB's: motors starting on it reset the board
+                        if (
+                            supply?.usb &&
+                            state.starting &&
+                            given > supply.most
+                        ) {
+                            surges.push({
+                                item: item.id,
+                                name,
+                                tag: 'Resets',
+                                text: `As ${starts}, for a moment ${name}'s ${pin.name} pin is asked for ${given.toFixed(2)} A: more than the 0.5 A USB gives, so the board may reset each time.`,
+                                fix: `Power the motors from a battery pack of their own, its − joined to ${name}'s GND.`,
+                            });
+                        } else if (supply?.usb && given > supply.gives) {
+                            troubled(item.id, {
+                                level: 'danger',
+                                pin: pin.name,
+                                tag: `${given.toFixed(2)} A!`,
+                            });
+                            warnings.push(
+                                `${name}'s ${pin.name} pin is asked for ${given.toFixed(2)} A: ${supply.said}. Give the motors a battery of their own.`,
                             );
+                            advise(part, supply.fix.replace('{name}', name));
+                        } else if (
+                            supply &&
+                            !supply.usb &&
+                            given > supply.gives
+                        ) {
+                            const danger = given > supply.most;
 
-                            if (state.starting && supply > 0.45) {
-                                surges.push({
-                                    item: item.id,
-                                    name,
-                                    tag: 'Resets',
-                                    text: `As ${starts}, for a moment ${name}'s 5V pin is asked for ${supply.toFixed(2)} A: more than the 0.5 A USB gives, so the board may reset each time.`,
-                                    fix: `Power the motors from a battery pack of their own, its − joined to ${name}'s GND.`,
-                                });
-                            } else if (supply > 0.45) {
-                                troubled(item.id, {
-                                    level: 'danger',
-                                    pin: '5V',
-                                    tag: `${supply.toFixed(2)} A!`,
-                                });
-                                warnings.push(
-                                    `${name}'s 5V pin is asked for ${supply.toFixed(2)} A: from USB it gives about 0.5 A. Give the motors a battery of their own.`,
-                                );
-                                advise(
-                                    part,
-                                    `Power the motors from a battery pack of their own (4 × AA, 6 V), its − joined to ${name}'s GND, and take them off the 5V pin.`,
-                                );
-                            }
-                        }
-
-                        // Its 3.3 V comes from a small regulator of its own
-                        if (pin.name === '3V3') {
-                            const supply = Math.abs(
-                                answer(`${name}_3V3_out`)?.current ?? 0,
+                            troubled(item.id, {
+                                level: danger ? 'danger' : 'caution',
+                                pin: pin.name,
+                                tag: `${amps(given)}${danger ? '!' : ''}`,
+                            });
+                            warnings.push(
+                                `${name}'s ${pin.name} pin is asked for ${amps(given)}: ${supply.said}${danger ? ', and its regulator overheats' : ''}.`,
                             );
-
-                            if (supply > 0.05) {
-                                const danger = supply > 0.15;
-
-                                troubled(item.id, {
-                                    level: danger ? 'danger' : 'caution',
-                                    pin: '3V3',
-                                    tag: `${Math.round(supply * 1000)} mA${danger ? '!' : ''}`,
-                                });
-                                warnings.push(
-                                    `${name}'s 3V3 pin is asked for ${Math.round(supply * 1000)} mA: it gives about 50 mA${danger ? ', and its regulator overheats past 150 mA' : ''}.`,
-                                );
-                                advise(
-                                    part,
-                                    `Take what needs more from the 5V pin, or a 3.3 V regulator of its own.`,
-                                );
-                            }
+                            advise(part, supply.fix);
                         }
 
                         continue;
@@ -1877,6 +2637,83 @@ const benchOnce = (
                         volts: drive,
                         current,
                     });
+
+                    const level = at(netOf(name, pin.name));
+
+                    // More than its pins take: a 5 V sensor on a 3.3 V board.
+                    // Brought down by two resistors, worked out for it
+                    if (level > board.tolerates + 0.05 && drive === null) {
+                        troubled(item.id, {
+                            level: 'danger',
+                            pin: pin.name,
+                            tag: `${written(level, 'V')}!`,
+                        });
+                        warnings.push(
+                            `${name} pin ${pin.name} has ${written(level, 'V')} on it: a ${board.logic} V board's pins take ${board.tolerates} V at most, and this harms it.`,
+                        );
+                        const top = 10000;
+                        const bottom = valueAtLeast(
+                            'bb_resistor',
+                            (top * board.logic) /
+                                Math.max(0.1, level - board.logic),
+                        );
+
+                        advise(
+                            part,
+                            bottom
+                                ? `Bring it down with two resistors: ${said(top, 'Ω')} from what drives it to pin ${pin.name}, and ${said(bottom, 'Ω')} from pin ${pin.name} to GND -- about ${written((level * bottom) / (top + bottom), 'V')} then. Or a level shifter.`
+                                : `Bring it down with a level shifter between them.`,
+                        );
+                    }
+
+                    // Set to drive, a pin that only reads: it can't
+                    if (only && typeof set === 'number') {
+                        troubled(item.id, {
+                            level: 'caution',
+                            pin: pin.name,
+                            tag: 'Input only',
+                        });
+                        warnings.push(
+                            `${name} pin ${pin.name} only reads: it can't drive anything, so what is on it gets nothing.`,
+                        );
+                        advise(
+                            part,
+                            `Drive it from a pin that can: GPIO 4, 5, 13, 16 to 19, 21 to 23, 25 to 27 or 32, 33.`,
+                        );
+                    } else if (only && set === 'pullup') {
+                        troubled(item.id, {
+                            level: 'caution',
+                            pin: pin.name,
+                            tag: 'No pull-up',
+                        });
+                        warnings.push(
+                            `${name} pin ${pin.name} has no pull-up inside: INPUT_PULLUP leaves it floating.`,
+                        );
+                        advise(
+                            part,
+                            `Put a 10 kΩ resistor from pin ${pin.name} to 3V3, or use a pin with a pull-up of its own.`,
+                        );
+                    }
+
+                    // Held HIGH as it starts, a strapping pin stops it starting
+                    if (
+                        board.notHighAtStart.includes(pin.name) &&
+                        drive === null &&
+                        level > board.high
+                    ) {
+                        troubled(item.id, {
+                            level: 'caution',
+                            pin: pin.name,
+                            tag: 'HIGH at start',
+                        });
+                        warnings.push(
+                            `${name} pin ${pin.name} is held HIGH: as the board starts that sets its flash to 1.8 V, and it won't boot.`,
+                        );
+                        advise(
+                            part,
+                            `Move what holds it HIGH to another pin, or let it be LOW as the board starts.`,
+                        );
+                    }
 
                     // An input with only a button on it: while the button is
                     // up nothing holds it, and it reads whatever it picks up.
@@ -1895,7 +2732,8 @@ const benchOnce = (
                         if (
                             (sims.has('button') || sims.has('switch')) &&
                             !sims.has('resistor') &&
-                            !sims.has('pot')
+                            !sims.has('pot') &&
+                            set !== 'pullup'
                         ) {
                             troubled(item.id, {
                                 level: 'caution',
@@ -1907,21 +2745,21 @@ const benchOnce = (
                             );
                             advise(
                                 part,
-                                `In the sketch, pinMode(${pin.name.replace(/^D/, '')}, INPUT_PULLUP), with the button's other side to GND: it reads LOW when pressed. Or put a 10 kΩ resistor from pin ${pin.name} to GND.`,
+                                only
+                                    ? `Put a 10 kΩ resistor from pin ${pin.name} to 3V3, with the button's other side to GND: it reads LOW when pressed. It has no pull-up of its own.`
+                                    : `In the sketch, pinMode(${board.number(pin.name)}, INPUT_PULLUP), with the button's other side to GND: it reads LOW when pressed. Or put a 10 kΩ resistor from pin ${pin.name} to GND.`,
                             );
                         }
                     }
 
-                    // An input read as HIGH from 3 V and LOW below 1.5 V: in
-                    // between, it may read either. Only a digital pin: one of
-                    // the A pins may be read by analogRead, any volts at all
-                    const level = at(netOf(name, pin.name));
-
+                    // An input reads HIGH from one level and LOW below
+                    // another: in between, it may read either. Not a pin
+                    // analogRead reads, where any volts at all are a reading
                     if (
                         (driven === null || driven === 'pullup') &&
-                        /^D\d+$/.test(pin.name) &&
-                        level > 1.5 &&
-                        level < 3
+                        !board.analog(pin.name) &&
+                        level > board.low &&
+                        level < board.high
                     ) {
                         troubled(item.id, {
                             level: 'caution',
@@ -1929,41 +2767,41 @@ const benchOnce = (
                             tag: written(level, 'V'),
                         });
                         warnings.push(
-                            `${name} pin ${pin.name} is at ${written(level, 'V')}: an input reads HIGH from 3 V and LOW below 1.5 V, and in between may read either.`,
+                            `${name} pin ${pin.name} is at ${written(level, 'V')}: an input reads HIGH from ${written(board.high, 'V')} and LOW below ${written(board.low, 'V')}, and in between may read either.`,
                         );
                         advise(
                             part,
-                            `Move it clear of the middle: change the resistors that set it (a divider's lower one smaller for LOW, larger for HIGH), or read it with analogRead on an A pin and compare it in the sketch.`,
+                            `Move it clear of the middle: change the resistors that set it (a divider's lower one smaller for LOW, larger for HIGH), or read it with analogRead on ${board.sketch ? 'an A pin' : 'a pin that reads volts'} and compare it in the sketch.`,
                         );
                     }
 
-                    if (current > PIN_MOST) {
+                    if (current > board.most) {
                         breaks.push({ item: item.id, name, what: pin.name });
                         troubled(item.id, {
                             level: 'danger',
                             pin: pin.name,
-                            tag: `${Math.round(current * 1000)} mA!`,
+                            tag: `${amps(current)}!`,
                         });
                         warnings.push(
-                            `${name} pin ${pin.name} is asked for ${Math.round(current * 1000)} mA: a pin gives 20 mA safely and 40 mA at the most, and would be damaged. It can't give it: its voltage falls away and the board keeps resetting, so what it drives won't run. Drive this through a transistor.`,
+                            `${name} pin ${pin.name} is asked for ${amps(current)}: a pin gives ${amps(board.safe)} safely and ${amps(board.most)} at the most, and would be damaged. It can't give it: its voltage falls away and the board keeps resetting, so what it drives won't run. Drive this through a transistor.`,
                         );
                         pinAdvice(part, pin.name, current);
-                    } else if (current > PIN_SAFE) {
+                    } else if (current > board.safe) {
                         troubled(item.id, {
                             level: 'caution',
                             pin: pin.name,
-                            tag: `${Math.round(current * 1000)} mA`,
+                            tag: amps(current),
                         });
                         warnings.push(
-                            `${name} pin ${pin.name} gives ${Math.round(current * 1000)} mA, more than the 20 mA a pin should give for long.`,
+                            `${name} pin ${pin.name} gives ${amps(current)}, more than the ${amps(board.safe)} a pin should give for long.`,
                         );
                         pinAdvice(part, pin.name, current);
                     }
                 }
 
-                // All its pins together: the chip passes 200 mA at the most
-                // through its supply pins, whatever each pin gives
-                // -- when more than one pin gives it: one alone is said above
+                // All its pins together: an Uno's chip passes 200 mA at the
+                // most through its supply pins, whatever each pin gives --
+                // when more than one pin gives it: one alone is said above
                 const giving = arduinoPins.filter(
                     (each) => each.part === name && each.current > 0.001,
                 );
@@ -1972,15 +2810,19 @@ const benchOnce = (
                     0,
                 );
 
-                if (giving.length > 1 && together > 0.1) {
-                    const danger = together > 0.2;
+                if (
+                    board.total &&
+                    giving.length > 1 &&
+                    together > board.total[0]
+                ) {
+                    const danger = together > board.total[1];
 
                     troubled(item.id, {
                         level: danger ? 'danger' : 'caution',
-                        tag: `${Math.round(together * 1000)} mA in all${danger ? '!' : ''}`,
+                        tag: `${amps(together)} in all${danger ? '!' : ''}`,
                     });
                     warnings.push(
-                        `${name}'s pins give ${Math.round(together * 1000)} mA together: the chip passes 200 mA at the most in all${danger ? ', and would be damaged' : ', and runs warm past 100 mA'}, however little each pin gives.`,
+                        `${name}'s pins give ${amps(together)} together: the chip passes ${amps(board.total[1])} at the most in all${danger ? ', and would be damaged' : `, and runs warm past ${amps(board.total[0])}`}, however little each pin gives.`,
                     );
                     advise(
                         part,
@@ -2025,11 +2867,37 @@ const benchOnce = (
                 ([key]) => key === part.name || key.startsWith(`${part.name}_`),
             )
             .map(([, got]) => got);
-        const measured = {
-            current: Math.max(0, ...pieces.map((got) => Math.abs(got.current))),
-            power: pieces.reduce((all, got) => all + Math.abs(got.power), 0),
-            voltage: Math.max(0, ...pieces.map((got) => Math.abs(got.voltage))),
-        };
+        // On AC, what heats it: its rms current and mean heat over the last
+        // cycle; its volts as they peak
+        const cycled = state.cycle
+            ? [...state.cycle].filter(
+                  ([key]) =>
+                      key === part.name || key.startsWith(`${part.name}_`),
+              )
+            : [];
+        const measured = cycled.length
+            ? {
+                  current: Math.max(0, ...cycled.map(([, got]) => got.rms)),
+                  power: cycled.reduce((all, [, got]) => all + got.power, 0),
+                  voltage: Math.max(
+                      0,
+                      ...pieces.map((got) => Math.abs(got.voltage)),
+                  ),
+              }
+            : {
+                  current: Math.max(
+                      0,
+                      ...pieces.map((got) => Math.abs(got.current)),
+                  ),
+                  power: pieces.reduce(
+                      (all, got) => all + Math.abs(got.power),
+                      0,
+                  ),
+                  voltage: Math.max(
+                      0,
+                      ...pieces.map((got) => Math.abs(got.voltage)),
+                  ),
+              };
         const battery = part.symbol.sim === 'battery';
         const over = (limits: Limits | undefined, room: number) =>
             (['current', 'power', 'voltage'] as const).find((what) => {
@@ -2411,8 +3279,19 @@ const benchOnce = (
         volts,
         warnings,
         fixes,
-        ...(state.step ? { charges, settling } : {}),
+        ...(state.step ? { charges, currents, settling } : {}),
         ...(surges.length ? { surges } : {}),
+        // What each piece carried, for a cycle to add up
+        ...(state.time !== undefined
+            ? {
+                  flows: new Map(
+                      [...result.parts].map(([key, got]) => [
+                          key,
+                          { current: got.current, power: got.power },
+                      ]),
+                  ),
+              }
+            : {}),
         ...(breaks.length && !state.starting ? { breaks } : {}),
     };
 };

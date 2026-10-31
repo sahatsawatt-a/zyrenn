@@ -67,5 +67,12 @@
         ["2", "2b"]
     ],
     "sim": "button",
-    "tint": "#3f3f46"
+    "tint": "#3f3f46",
+    "motion": [
+        {
+            "parts": ["plunger"],
+            "slide": [0, 0, -0.9],
+            "live": "pressed"
+        }
+    ]
 }

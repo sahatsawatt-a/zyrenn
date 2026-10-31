@@ -1,0 +1,23 @@
+{
+    "id": "system:bc557",
+    "schematic": "pnp",
+    "use": "A PNP transistor: on when its base is pulled below its emitter. On the + side of a load it switches the supply on, where an NPN switches the ground side; turned off by taking its base up to its emitter.",
+    "ratings": [
+        {
+            "label": "Collector",
+            "value": "−100 mA at most, −45 V at most"
+        },
+        {
+            "label": "Gain",
+            "value": "220 to 475 (BC557B)"
+        },
+        {
+            "label": "Power",
+            "value": "500 mW"
+        },
+        {
+            "label": "Case",
+            "value": "TO-92: collector, base, emitter left to right, flat face to the front"
+        }
+    ]
+}

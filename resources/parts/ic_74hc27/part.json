@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc27",
+    "schematic": "nor3",
+    "use": "Three NOR gates of three inputs each: an output is HIGH only while all three of its inputs are LOW.",
+    "ratings": [
+        {
+            "label": "Gates",
+            "value": "three, 3 inputs each"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "4 mA at 4.5 V for a clean level; 25 mA at most"
+        },
+        {
+            "label": "Delay",
+            "value": "about 11 ns at 4.5 V"
+        }
+    ]
+}

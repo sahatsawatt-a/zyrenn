@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
-import { Cpu, Pencil } from '@lucide/vue';
+import { Cpu, Maximize2, Pencil } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import FoldSection from '@/components/common/FoldSection.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
@@ -35,6 +35,12 @@ import { artOf } from '@/features/circuits/edits';
 import MarkingChip from '@/features/circuits/MarkingChip.vue';
 import { MODELLED, builtModelOf, modelOf } from '@/features/circuits/models';
 import PartModel from '@/features/circuits/PartModel.vue';
+import PartModelDialog from '@/features/circuits/PartModelDialog.vue';
+import LightTint from '@/features/circuits/LightTint.vue';
+import { shines, tints } from '@/features/circuits/motion';
+import type { Tint } from '@/features/circuits/motion';
+import RoomLights from '@/features/circuits/RoomLights.vue';
+import SeeItWork from '@/features/circuits/SeeItWork.vue';
 import { symbolPicture } from '@/features/circuits/symbolPicture';
 import {
     SYSTEM_DESIGNS,
@@ -147,6 +153,17 @@ const byKey = computed(
     () => new Map(models.value.map((model) => [model.key, model])),
 );
 
+// A part's 3D that is the whole of it -- the DC motor's is the 130 motor,
+// the Uno's its board -- is that part, not another: listed once, as it is
+// wired; the 3D itself opened from what that part is made of
+const standsIn = (model: Model) => {
+    const of = recordOf(model.key)?.ratingsOf;
+    const part = of ? byKey.value.get(of) : undefined;
+
+    return !!part && part !== model && usesOf(part.source).includes(model.key);
+};
+const listed = computed(() => models.value.filter((model) => !standsIn(model)));
+
 // The same part in other sizes, colours or kinds, kept as one entry with
 // its options to choose from: a component by its title, "Name, option" --
 // "SMD LED, 0805 red" beside "SMD LED, 5050 RGB"; a breadboard part by the
@@ -170,7 +187,7 @@ const groups = computed(() =>
     GROUPS.map((name) => {
         const entries = new Map<string, Entry>();
 
-        for (const model of models.value.filter(
+        for (const model of listed.value.filter(
             (each) => each.group === name,
         )) {
             const id = familyOf(model);
@@ -267,7 +284,7 @@ const symbolGroups = computed(() =>
             .map((each) => ({
                 id: each.id,
                 label: each.label,
-                parts: models.value
+                parts: listed.value
                     .filter(
                         (one) =>
                             schematicOf(one.key)?.id ===
@@ -350,6 +367,16 @@ const model = computed(() => byKey.value.get(picked.value) ?? null);
 const entry = computed(() => entryOf(picked.value) ?? null);
 const record = computed(() => recordOf(picked.value) ?? null);
 const symbol = computed(() => symbolOf(picked.value) ?? null);
+// A few short kinds side by side as tabs; more, or longer -- the nine jumper
+// wires -- chosen from a list, so the one picked is always seen
+const kindsFit = computed(
+    () =>
+        (entry.value?.options.length ?? 0) <= 4 &&
+        (entry.value?.options ?? []).reduce(
+            (all, option) => all + option.label.length,
+            0,
+        ) <= 60,
+);
 
 // Its address follows it, to send or come back to
 watch(picked, (key) => {
@@ -359,6 +386,8 @@ watch(picked, (key) => {
         partsPage(key).url.replace(/%3A/gi, ':'),
     );
     editing.value = null;
+    playing.value = false;
+    lightsOut.value = false;
 });
 
 // An entry chosen: its first option, unless one of its own is shown already
@@ -441,6 +470,13 @@ const LIMIT_NAMES = {
 
 // Drawn at a value it comes in: the one chosen to see it at
 const drawnAt = ref('');
+// Its 3D as large as the window lets it be, and shown working -- in the
+// dark, if it shines, lit as soon as the lights go out
+const larger = ref(false);
+const playing = ref(false);
+const lightsOut = ref(false);
+const tint = ref<Tint>('warm');
+watch(lightsOut, (out) => out && (playing.value = true));
 watch(symbol, (now) => (drawnAt.value = now?.value ?? ''), { immediate: true });
 const drawingValues = computed(() =>
     (symbol.value?.choices ?? []).map((value) => ({
@@ -774,8 +810,29 @@ const pictureOf = (each: Parameters<typeof symbolPicture>[0]) =>
                         {{ entry?.title ?? model.title }}
                     </h2>
                     <!-- The same part in each size, colour or kind it comes in -->
+                    <Select
+                        v-if="entry && entry.options.length > 1 && !kindsFit"
+                        v-model="picked"
+                    >
+                        <SelectTrigger
+                            class="w-full sm:w-80"
+                            aria-label="Its kinds"
+                            data-test="part-kinds"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="option in entry.options"
+                                :key="option.key"
+                                :value="option.key"
+                                :data-test="`option-${option.key}`"
+                                >{{ option.label }}</SelectItem
+                            >
+                        </SelectContent>
+                    </Select>
                     <SegmentTabs
-                        v-if="entry && entry.options.length > 1"
+                        v-else-if="entry && entry.options.length > 1"
                         v-model="picked"
                         label="Its kinds"
                         :options="
@@ -925,14 +982,54 @@ const pictureOf = (each: Parameters<typeof symbolPicture>[0]) =>
                                 }"
                             >
                                 <div
-                                    class="aspect-[4/3] overflow-hidden rounded-lg border"
+                                    class="relative aspect-[4/3] overflow-hidden rounded-lg border"
                                     data-test="part-model-view"
                                 >
                                     <PartModel
                                         :key="`${model.key}-${drawnAt}`"
                                         :source="modelAt || model.source"
+                                        :motion="record?.motion"
+                                        :playing="playing"
+                                        :lights-out="lightsOut"
+                                        :tint="tint"
                                     />
+                                    <div
+                                        class="absolute top-2 right-2 flex gap-1"
+                                    >
+                                        <LightTint
+                                            v-if="tints(record?.motion)"
+                                            v-model="tint"
+                                        />
+                                        <RoomLights
+                                            v-if="shines(record?.motion)"
+                                            v-model="lightsOut"
+                                        />
+                                        <SeeItWork
+                                            v-if="record?.motion?.length"
+                                            v-model="playing"
+                                        />
+                                        <Button
+                                            variant="secondary"
+                                            size="icon-sm"
+                                            class="opacity-80 hover:opacity-100"
+                                            aria-label="See it larger"
+                                            data-test="part-model-larger"
+                                            @click="larger = true"
+                                        >
+                                            <Maximize2 />
+                                        </Button>
+                                    </div>
                                 </div>
+                                <PartModelDialog
+                                    v-model:open="larger"
+                                    v-model:playing="playing"
+                                    v-model:lights-out="lightsOut"
+                                    v-model:tint="tint"
+                                    :title="entry?.title ?? model.title"
+                                    :about="model.about"
+                                    :source="modelAt || model.source"
+                                    :motion="record?.motion"
+                                />
                                 <figcaption
                                     class="text-muted-foreground text-xs"
                                 >

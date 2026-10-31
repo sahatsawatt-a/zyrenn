@@ -1,0 +1,34 @@
+{
+    "id": "system:crank_generator",
+    "schematic": "generator",
+    "use": "A DC motor turned by hand works backwards, as a generator: crank it and its leads give a voltage, more the faster it turns, with + and − swapped when turned the other way. Lights a bulb or an LED, or charges a capacitor, by hand.",
+    "ratings": [
+        {
+            "label": "Output",
+            "value": "about 3 to 6 V DC at a steady crank; more cranked faster"
+        },
+        {
+            "label": "Current",
+            "value": "up to about 0.3 A"
+        },
+        {
+            "label": "Direction",
+            "value": "turned the other way, + and − swap"
+        },
+        {
+            "label": "Motor",
+            "value": "size 130, geared down by hand"
+        }
+    ],
+    "motion": [
+        {
+            "parts": ["hub", "arm", "handle", "cap"],
+            "spin": {
+                "axis": "z",
+                "about": [0, 0, 0],
+                "rate": 1
+            },
+            "live": "speed"
+        }
+    ]
+}

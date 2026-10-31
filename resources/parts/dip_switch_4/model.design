@@ -1,0 +1,14 @@
+// DIP switch, 4 ways
+// A 4-way DIP switch in its red block, 10.8 × 9.9 mm and 5 mm tall: four white levers in their slots, slid toward "ON" (+y) or away, numbered along the front; a leg each side of each switch, 2.54 mm apart, the rows 7.62 mm apart
+body: box 10.8, 9.9, 4.6 round 0.2 at 0, 0, 0.4 color #dc2626
+slots: hole box 1.5, 4.8, 0.8 at 0, 0, 4.2 repeat 4 every 2.54 along x color #7f1d1d
+lever_1: box 1.2, 1.9, 0.75 at -3.81, 1.35, 4.2 color #f5f5f4
+lever_2: box 1.2, 1.9, 0.75 at -1.27, -1.35, 4.2 color #f5f5f4
+lever_3: box 1.2, 1.9, 0.75 at 1.27, 1.35, 4.2 color #f5f5f4
+lever_4: box 1.2, 1.9, 0.75 at 3.81, -1.35, 4.2 color #f5f5f4
+on_mark: text "ON" size 1 depth 0.05 at -3.2, 4.1, 5 color #fef2f2
+number_1: text "1" size 0.9 depth 0.05 at -3.81, -4.1, 5 color #fef2f2
+number_2: text "2" size 0.9 depth 0.05 at -1.27, -4.1, 5 color #fef2f2
+number_3: text "3" size 0.9 depth 0.05 at 1.27, -4.1, 5 color #fef2f2
+number_4: text "4" size 0.9 depth 0.05 at 3.81, -4.1, 5 color #fef2f2
+legs: box 0.5, 0.25, 4 at 0, -3.81, -3.5 repeat 4 every 2.54 along x mirror y color #c8c8cc

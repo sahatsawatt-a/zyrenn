@@ -1,0 +1,23 @@
+{
+    "id": "system:irf9540n",
+    "schematic": "pmos",
+    "use": "A P-channel MOSFET: on when its gate is pulled well below its source, so it switches a load's + side. It needs its gate about 10 V below its source, more than a pin gives: drive it through an NPN, with a resistor holding the gate up at the source.",
+    "ratings": [
+        {
+            "label": "Drain",
+            "value": "−100 V, −23 A at most (with a heatsink)"
+        },
+        {
+            "label": "On resistance",
+            "value": "0.117 Ω with its gate 10 V below its source"
+        },
+        {
+            "label": "Gate",
+            "value": "on from −2 to −4 V; ±20 V at most"
+        },
+        {
+            "label": "Case",
+            "value": "TO-220: gate, drain, source left to right; the tab is the drain"
+        }
+    ]
+}

@@ -1,0 +1,27 @@
+{
+    "id": "system:lm358",
+    "schematic": "opamp",
+    "use": "Two op-amps in one through-hole chip, running from one supply of 3 to 32 V. Amplifies a sensor's small voltage, compares two voltages, or buffers one; its output reaches 0 V but stops about 1.5 V short of the supply.",
+    "ratings": [
+        {
+            "label": "Inside",
+            "value": "two op-amps"
+        },
+        {
+            "label": "Supply",
+            "value": "3 to 32 V single, or ±1.5 to ±16 V"
+        },
+        {
+            "label": "Output",
+            "value": "0 V to about 1.5 V below +; 20 mA"
+        },
+        {
+            "label": "Bandwidth",
+            "value": "1 MHz"
+        },
+        {
+            "label": "Case",
+            "value": "DIP-8, 7.62 mm across its legs; pin 1 by the notch"
+        }
+    ]
+}

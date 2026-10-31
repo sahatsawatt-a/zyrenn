@@ -1,0 +1,10 @@
+// OLED display, 0.96 inch
+// A 0.96 inch SSD1306 OLED on its 27.3 × 27.8 mm board: the glass panel with its black screen, the amber ribbon folded round its bottom edge, four mounting holes, and four pins along the top edge named GND VCC SCL SDA
+pcb: box 27.3, 27.8, 1.6 color #1d4ed8
+mounting_holes: hole cylinder 2, 1.6 sides 20 at 11.7, 11.9, 0 mirror x mirror y color #a1a1aa
+glass: box 26.7, 19.3, 1.5 at 0, -1.6, 1.6 color #374151
+screen: box 21.7, 10.9, 0.05 at 0, -0.4, 3.1 color #05070c
+ribbon: box 12, 2.2, 0.25 at 0, -12, 1.6 color #b45309
+pin_names: text "GND VCC SCL SDA" size 1 depth 0.04 at 0, 10.2, 1.6 color #f4f4f5
+pins_strip: box 10.16, 2.54, 2.5 at 0, 12.3, -2.5 color #18181b
+pins_pins: box 0.64, 0.64, 11.5 at 0, 12.3, -8.5 repeat 4 every 2.54 along x color #d4d4d8

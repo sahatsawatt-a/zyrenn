@@ -1,0 +1,5 @@
+// PTC polyfuse 0.5 A radial
+// A resettable fuse dipped in yellow, 7.4 mm wide and 3 mm thick: its two legs 5.1 mm apart, kinked to stand it above the board
+body: box 7.4, 3, 9 round 1.4 at 0, 0, 3 color #e5b42f
+code: text "X050" size 1.6 depth 0.05 at 0, -1.5, 7.5 turn 90, 0, 0 color #3f3f46
+legs: tube -2.55, 0, 3.5; -2.55, 0, 2; -2.55, -1, 0.6; -2.55, 0, -0.8; -2.55, 0, -6 thick 0.6 sides 10 mirror x color #c0c4c8

@@ -1,5 +1,6 @@
 {
     "id": "system:dip_28",
+    "schematic": "chip",
     "use": "A chip with legs through the board, in a socket so it can be lifted out and swapped. The Uno's ATmega328P, the chip that runs your sketch.",
     "ratings": [
         {

@@ -1,0 +1,31 @@
+{
+    "id": "system:jumper_dupont_ribbon",
+    "use": "Dupont jumpers sold joined as a flat ribbon, usually 40 of them in the colours brown to black four times over: peeled off one or several at a time. Wires kept together, in order, for a bus or a display.",
+    "option": "Ribbon: as many as you need peeled off together, their colours telling them apart. Comes male to male, male to female or female to female.",
+    "ratings": [
+        {
+            "label": "Wires",
+            "value": "40 in a ribbon, 1.27 mm apart, peeled off as needed"
+        },
+        {
+            "label": "Colours",
+            "value": "brown, red, orange, yellow, green, blue, purple, grey, white, black, repeated"
+        },
+        {
+            "label": "Length",
+            "value": "200 mm; also 100 and 300 mm"
+        },
+        {
+            "label": "Wire",
+            "value": "26–28 AWG stranded"
+        },
+        {
+            "label": "Current",
+            "value": "about 1 A each at most"
+        },
+        {
+            "label": "Ends",
+            "value": "2.54 mm pitch Dupont pins or sockets"
+        }
+    ]
+}

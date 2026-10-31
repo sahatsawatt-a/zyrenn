@@ -1,4 +1,6 @@
 <script setup lang="ts" generic="T extends string">
+import { useResizeObserver, useScroll } from '@vueuse/core';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -17,13 +19,86 @@ export type Segment<T extends string> = {
     test?: string;
 };
 
-defineProps<{ modelValue: T; options: Segment<T>[]; label?: string }>();
+const props = defineProps<{
+    modelValue: T;
+    options: Segment<T>[];
+    label?: string;
+}>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
+
+// Wider than its room, it scrolls sideways: by a mouse wheel too, faded at
+// an end with more past it, and the one on kept in sight
+const list = ref<HTMLElement | null>(null);
+const wide = ref(false);
+const { x, arrivedState } = useScroll(list);
+const more = computed(() => ({
+    'more-before': wide.value && !arrivedState.left,
+    'more-after': wide.value && !arrivedState.right,
+}));
+
+useResizeObserver(list, () => {
+    wide.value =
+        !!list.value && list.value.scrollWidth > list.value.clientWidth + 1;
+});
+
+const wheel = (event: WheelEvent) => {
+    const el = list.value;
+
+    if (
+        !el ||
+        !wide.value ||
+        Math.abs(event.deltaX) >= Math.abs(event.deltaY)
+    ) {
+        return;
+    }
+
+    const room = el.scrollWidth - el.clientWidth;
+
+    // At its end, the page goes on scrolling
+    if (
+        (event.deltaY < 0 && el.scrollLeft <= 0) ||
+        (event.deltaY > 0 && el.scrollLeft >= room - 1)
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+    x.value = Math.min(room, Math.max(0, el.scrollLeft + event.deltaY));
+};
+
+const showOn = async () => {
+    await nextTick();
+    const el = list.value;
+    const on = el?.querySelector<HTMLElement>('[aria-selected="true"]');
+
+    if (!el || !on) {
+        return;
+    }
+
+    const fade = 24;
+    const left = on.offsetLeft - el.offsetLeft;
+
+    if (left - fade < el.scrollLeft) {
+        el.scrollLeft = Math.max(0, left - fade);
+    } else if (left + on.offsetWidth + fade > el.scrollLeft + el.clientWidth) {
+        el.scrollLeft = left + on.offsetWidth + fade - el.clientWidth;
+    }
+};
+
+onMounted(showOn);
+watch(() => [props.modelValue, props.options.length], showOn);
 </script>
 
 <template>
-    <div class="segment-tabs" role="tablist" :aria-label="label">
+    <div
+        ref="list"
+        class="segment-tabs"
+        :class="more"
+        role="tablist"
+        :aria-label="label"
+        @wheel="wheel"
+    >
         <Tip v-for="option in options" :key="option.value" :text="option.title">
             <button
                 type="button"
@@ -61,6 +136,22 @@ const emit = defineEmits<{ 'update:modelValue': [value: T] }>();
     gap: 2px;
     background-color: var(--muted);
     border-radius: var(--radius-md);
+    --fade: 24px;
+}
+.segment-tabs.more-before {
+    mask-image: linear-gradient(to right, transparent, #000 var(--fade));
+}
+.segment-tabs.more-after {
+    mask-image: linear-gradient(to left, transparent, #000 var(--fade));
+}
+.segment-tabs.more-before.more-after {
+    mask-image: linear-gradient(
+        to right,
+        transparent,
+        #000 var(--fade),
+        #000 calc(100% - var(--fade)),
+        transparent
+    );
 }
 .segment-tabs button {
     display: inline-flex;

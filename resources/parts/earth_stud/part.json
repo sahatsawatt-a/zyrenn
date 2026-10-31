@@ -1,0 +1,23 @@
+{
+    "id": "system:earth_stud",
+    "schematic": "ground",
+    "use": "Where a mains appliance's green-and-yellow earth wire is bolted to its metal case, marked ⏚: if a live wire touches the case, the current runs to earth and the fuse blows, rather than through whoever touches it. A circuit's ground symbol names the point everything else is measured from, the way this joins the case to earth.",
+    "ratings": [
+        {
+            "label": "Stud",
+            "value": "M4 threaded, pressed into the case"
+        },
+        {
+            "label": "Lug",
+            "value": "ring lug for 1.5 to 2.5 mm² wire, crimped"
+        },
+        {
+            "label": "Wire",
+            "value": "green and yellow: earth, by colour, everywhere"
+        },
+        {
+            "label": "Marking",
+            "value": "⏚, the earth symbol, beside it"
+        }
+    ]
+}

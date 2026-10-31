@@ -1,0 +1,9 @@
+// Relay 5 V SRD-05VDC-SL-C
+// A sealed 5 V relay, the blue cube on relay boards, 19 × 15.5 × 15.3 mm: COM by the coil's two pins at one end (-x), NO and NC at the other
+case: box 19, 15.5, 15.3 round 0.4 color #1e4fd0
+top: text "SONGLE" size 2.2 depth 0.05 at 0, 4, 15.3 color #e5e7eb
+model: text "SRD-05VDC-SL-C" size 1.5 depth 0.05 at 0, 0.5, 15.3 color #e5e7eb
+rating: text "10A 250VAC" size 1.5 depth 0.05 at 0, -2.5, 15.3 color #e5e7eb
+com: box 1.2, 0.5, 3.5 at -8, 0, -3.5 color #c0c4c8
+coil_pins: box 0.8, 0.5, 3.5 at -6, 6, -3.5 mirror y color #c0c4c8
+contacts: box 1.2, 0.5, 3.5 at 6.1, 6, -3.5 mirror y color #c0c4c8

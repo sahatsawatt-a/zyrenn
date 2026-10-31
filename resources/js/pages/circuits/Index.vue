@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
+import { useLocalStorage } from '@vueuse/core';
 import {
     CircuitBoard,
     Cpu,
@@ -9,7 +10,7 @@ import {
     Plus,
     SquareDashed,
 } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import type { Component } from 'vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
@@ -71,8 +72,15 @@ const drawing = (circuit: Circuit) => {
         : null;
 };
 
+// Empty first: a breadboard or a board only when it is wanted
 const STARTS: { key: Start; title: string; about: string; icon: Component }[] =
     [
+        {
+            key: 'empty',
+            title: 'Empty',
+            about: 'Nothing yet: add parts yourself, a breadboard or a board if they need one.',
+            icon: SquareDashed,
+        },
         {
             key: 'uno',
             title: 'Breadboard and Uno',
@@ -84,12 +92,6 @@ const STARTS: { key: Start; title: string; about: string; icon: Component }[] =
             title: 'Breadboard',
             about: 'A half breadboard alone.',
             icon: Grid3x3,
-        },
-        {
-            key: 'empty',
-            title: 'Empty',
-            about: 'Nothing yet: add parts yourself.',
-            icon: SquareDashed,
         },
         {
             key: 'diagram',
@@ -110,7 +112,16 @@ const unbuilt = computed(() =>
 
 const starting = ref(false);
 const making = ref(false);
-const fresh = ref<{ title: string; start: Start }>({ title: '', start: 'uno' });
+// What it starts with: empty, unless this browser chose otherwise last time
+const lastStart = useLocalStorage<Start>('circuits.start', 'empty');
+const fresh = ref<{ title: string; start: Start }>({
+    title: '',
+    start: lastStart.value,
+});
+watch(
+    () => fresh.value.start,
+    (start) => (lastStart.value = start),
+);
 
 const make = () => {
     making.value = true;

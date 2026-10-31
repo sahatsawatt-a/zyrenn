@@ -1,5 +1,5 @@
-// Circuits (#105), an app of their own: a new circuit starts with a
-// breadboard and an Uno, is drawn at /circuits/{ref} with no slides, its parts
+// Circuits (#105), an app of their own: a new circuit starts empty, or
+// with a breadboard and an Uno when asked, is drawn at /circuits/{ref} with no slides, its parts
 // first in the library; a resistor and an LED put in and wired to a pin run
 // on the bench, the pin set HIGH by hand driving the LED; one too small for
 // it is said, with the resistor it needs, made with a click -- or, set to,
@@ -32,11 +32,13 @@ await runBoard(
         await byTest('circuit-new').first().click();
         await byTest('circuit-new-dialog').waitFor();
         check(
-            'it starts with a breadboard and an Uno unless told otherwise',
+            'it starts empty unless told otherwise: a breadboard and a board only when wanted',
             (await page
-                .locator('[data-start="uno"]')
+                .locator('[data-start="empty"]')
                 .getAttribute('aria-checked')) === 'true',
         );
+        // This one wants both
+        await page.locator('[data-start="uno"]').click();
         await page.getByLabel('Title').fill(TITLE);
         await byTest('circuit-new-make').click();
         await page.waitForURL(/\/circuits\/[A-Za-z0-9]+$/);

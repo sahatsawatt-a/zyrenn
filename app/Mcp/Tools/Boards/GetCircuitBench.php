@@ -19,9 +19,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 Run a circuit on its bench, as the Circuits app does: what is built on its breadboard worked out
 with its Arduino's pins driven as you say, its buttons held and its knobs turned. Nothing is kept.
 
-"pins": an Arduino pin by part and pin, "U1.D9", to "high" (5 V), "low" (0 V), "input" (driving
-nothing), "pullup" (an input pulled up to 5 V), or volts from 0 to 5 -- a share of 5 V is PWM, as
-analogWrite gives: 2.5 is half the time on. Pins left out are inputs. "pressed": push buttons held
+"pins": a board's pin by part and pin, "U1.D9", to "high" (5 V on an Uno; 3.3 V on an ESP32, whose
+pins are "U2.GPIO4" or "U2.4"), "low" (0 V), "input" (driving nothing), "pullup" (an input pulled up
+inside), or volts -- a share of what it gives HIGH is PWM, as analogWrite gives: 2.5 on an Uno is
+half the time on. Pins left out are inputs. An ESP32's GPIO 34 to 39 only read, and more than 3.6 V
+on any of its pins (a 5 V sensor) is warned about with the resistors to bring it down. "pressed": push buttons held
 down, by name ("SW1") or item id. "knobs": how far each potentiometer is turned, 0 to 1. "after":
 seconds since it was switched on, every capacitor flat to begin with -- how far each has charged,
 and what that does (an LED fading out behind one); left out, as it stands once all is settled.
@@ -35,6 +37,19 @@ for; and "warnings", said as to someone wiring it -- a motor's start, when it dr
 its running current for a moment, and a bulb's, cold, ten times, among them. A bulb ("6V 0.1A") is a
 filament: its resistance grows as it heats, it glows dull red to warm white with its volts, and over
 them it wears out sooner, then blows.
+
+On AC -- an AC adapter ("9V 50Hz", the safe low voltage from a transformer; never the mains) --
+it is worked out step by step through each cycle until it settles, and each part read as a meter on
+AC reads it, in "ac": "rms" volts, "current" (rms amps), "peak" volts, "mean" volts (what is left
+once smoothed) and "ripple" (how far it swings). Parts are held to their rms current and mean heat;
+an LED with more than 5 V across it backwards is said, with the diode that guards it. "after" counts
+whole cycles. Inductors ("10m", 10 mH) hold back AC by their reactance, 2πfL.
+
+Resistors are only so near their value: ±5% (the gold band) unless their value says "1%". Each
+reading carries its "spread" (lowest and highest current and voltage, its resistors anywhere within
+that), and what could harm something, or leave an input reading either way, at the edge of their
+tolerance is said too ("If R1 is 5% under its 104 Ω (98.8 Ω), as a ±5% resistor may be: ..."), with
+a 1% resistor offered when that is enough.
 
 "fixes": what to do about a warning ("problem", word for word), worked out from the circuit and its
 parts' records -- "Make R1 560 Ω in place of 100" rather than "a bigger resistor". One that is a

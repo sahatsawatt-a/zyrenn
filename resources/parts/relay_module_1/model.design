@@ -1,0 +1,15 @@
+// Relay module, 1 channel
+// A 1-channel 5 V relay module, 50 × 26 mm: the blue SRD-05VDC-SL-C relay, its three-way screw terminal at the +x edge (NO, COM, NC), the driver transistor, the diode and two lights, and three pins at the -x edge (VCC, GND, IN)
+pcb: box 50, 26, 1.6 color #1e3a8a
+mounting_holes: hole cylinder 3, 1.6 sides 24 at 22, 10, 0 mirror x mirror y color #a1a1aa
+relay: box 19.1, 15.5, 15.3 round 0.4 at 5, 0, 1.6 color #2563eb
+relay_maker: text "SONGLE" size 2 depth 0.05 at 5, 4.2, 16.9 color #f8fafc
+relay_name: text "SRD-05VDC-SL-C" size 1.15 depth 0.05 at 5, 0.8, 16.9 color #f8fafc
+relay_rating: text "10A 250VAC" size 1.15 depth 0.05 at 5, -2, 16.9 color #f8fafc
+terminal: component system:screw_terminal_3 at 20.8, 0, 1.6 turn 0, 0, 90
+terminal_names: text "NO COM NC" size 1 depth 0.04 at 15.2, -11.6, 1.6 color #f4f4f5
+transistor: component system:sot_23 at -12, 6, 1.6
+diode: component system:diode_minimelf at -12, 1.5, 1.6
+lights: component system:smd_led at -14, -7, 1.6 repeat 2 every 4 along x
+pins: component system:header_3 at -22.5, 0, 1.6 turn 0, 0, 90
+pin_names: text "VCC GND IN" size 1 depth 0.04 at -18.8, 0, 1.6 turn 0, 0, 90 color #f4f4f5

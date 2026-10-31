@@ -1,0 +1,11 @@
+// BME280 board
+// A purple GY-BME280 board, 15.5 × 11.5 mm: the BME280 itself, a 2.5 mm metal can with its air hole, two small parts beside it, two mounting holes, and six pins along its -y edge, named in white
+pcb: box 15.5, 11.5, 1.6 color #7e22ce
+mounting_holes: hole cylinder 2.2, 1.6 sides 24 at 5.6, 3.6, 0 mirror x color #a1a1aa
+sensor: box 2.5, 2.5, 0.93 at 0, 2.6, 1.6 color #cbd5e1
+air_hole: hole cylinder 0.4, 0.2 sides 16 at 0.6, 3.2, 2.4 color #52525b
+capacitor: component system:ceramic_capacitor_0603 at 2.6, 2.6, 1.6
+resistors: component system:resistor_0603 at -2.6, 2.6, 1.6 repeat 2 every 1.4 along y
+pins: component system:header_6 at 0, -4.5, 0 turn 180, 0, 0
+pin_names: text "VCC GND SCL SDA CSB SDO" size 0.75 depth 0.04 at 0, -2.4, 1.6 color #f4f4f5
+name: text "GY-BME280" size 0.9 depth 0.04 at 0, 0.4, 1.6 color #f4f4f5

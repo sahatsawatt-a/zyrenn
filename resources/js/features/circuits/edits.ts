@@ -14,13 +14,36 @@ import { ledColour } from './parts';
 /** What a part's value makes of it, by name. */
 export const FILLS: Record<string, (value: string) => Record<string, string>> =
     {
-        bb_resistor: (value) =>
-            Object.fromEntries(
-                bandsOf(ohmsOf(value || '220')).map((colour, at) => [
-                    `band_${at + 1}`,
-                    colour,
-                ]),
-            ),
+        // Two figures, how many noughts, how near (gold); a close one
+        // (±1%) three figures in its extra band, brown, on a blue body
+        bb_resistor: (value) => {
+            const close = /(^|\s)(0?\.\d+|1)\s*%/.test(value);
+            const [one, two, three, four, five] = bandsOf(
+                ohmsOf(value || '220'),
+                close ? 5 : 4,
+            );
+            const body = close ? '#7fa6d6' : '#e8d3a8';
+
+            return close
+                ? {
+                      band_1: one,
+                      band_2: two,
+                      band_extra: three,
+                      band_3: four,
+                      band_4: five,
+                      body,
+                  }
+                : {
+                      band_1: one,
+                      band_2: two,
+                      // Unseen on the body, a shade off it: told apart from
+                      // the body when a drawing is read back to its words
+                      band_extra: '#e8d3a9',
+                      band_3: three,
+                      band_4: four,
+                      body,
+                  };
+        },
         bb_led: (value) => {
             const colour = ledColour(value || 'red');
 

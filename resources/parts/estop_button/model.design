@@ -1,0 +1,9 @@
+// Emergency stop button
+// A 22 mm emergency stop: a 40 mm red mushroom head on its yellow ring, through the panel into its black body, the NC contact block under it with its two screws
+ring: cylinder 32, 3 sides 48 at 0, 0, 0 color #facc15
+collar: cylinder 26, 6 sides 48 at 0, 0, 3 color #18181b
+head: revolve 0.000, 0.000; 20.000, 0.000; 20.000, 4.000; 19.829, 5.044; 19.319, 6.071; 18.478, 7.061; 17.321, 8.000; 15.867, 8.870; 14.142, 9.657; 12.175, 10.347; 10.000, 10.928; 7.654, 11.391; 5.176, 11.727; 2.611, 11.932; 0.000, 12.000 sides 48 at 0, 0, 9 color #dc2626
+body: cylinder 22, 14 sides 40 at 0, 0, -14 color #27272a
+block: box 24, 14, 18 round 0.5 at 0, 0, -32 color #18181b
+contact: text "NC" size 4 depth 0.1 at 0, -7, -24 turn 90, 0, 0 color #e5e7eb
+screws: cylinder 4, 2 sides 20 at 0, -7, -26 turn 90, 0, 0 repeat 2 every 13 along x color #cbd5e1

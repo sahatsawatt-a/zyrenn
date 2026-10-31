@@ -1,0 +1,6 @@
+// DHT22 sensor
+// A DHT22 (AM2302) temperature and humidity sensor standing on its four legs, 15.1 × 7.7 mm and 25 mm tall: its white case with the grille on its front (-y) where the air gets in, the hole near its top to screw it down, its legs 2.54 mm apart
+body: box 15.1, 7.7, 25 round 0.5 at 0, 0, 0 color #f2f2ef
+grille: hole box 1.3, 1.6, 1.6 at 0, -3.85, 8.4 repeat 5 every 2.5 along x repeat 6 every 2.4 along z color #3f3f46
+screw_hole: hole cylinder 3, 7.7 sides 24 at 0, 3.85, 21.5 turn 90, 0, 0 color #d4d4d8
+legs: box 0.6, 0.3, 8 at 0, 0, -8 repeat 4 every 2.54 along x color #c8c8cc

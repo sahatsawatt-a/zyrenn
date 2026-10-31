@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_banana_alligator",
+    "use": "A meter's test lead with a clip instead of a probe: plugged into the meter's 4 mm socket and clipped onto the circuit, so both hands stay free while you measure. Also a bench supply's output lead.",
+    "option": "Banana to alligator: from a meter or a bench supply's 4 mm sockets to the circuit. Sold as a red and black pair.",
+    "ratings": [
+        {
+            "label": "Length",
+            "value": "1 m"
+        },
+        {
+            "label": "Wire",
+            "value": "18 AWG silicone, stays soft"
+        },
+        {
+            "label": "Current",
+            "value": "10 A"
+        },
+        {
+            "label": "Voltage",
+            "value": "CAT II 300 V for meter use"
+        },
+        {
+            "label": "Ends",
+            "value": "a shrouded 4 mm banana plug; an insulated alligator clip"
+        }
+    ]
+}

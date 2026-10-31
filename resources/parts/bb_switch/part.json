@@ -53,5 +53,12 @@
         }
     ],
     "sim": "switch",
-    "tint": "#d4d4d8"
+    "tint": "#d4d4d8",
+    "motion": [
+        {
+            "parts": ["slider", "slider_top"],
+            "slide": [2.4, 0, 0],
+            "live": "on"
+        }
+    ]
 }

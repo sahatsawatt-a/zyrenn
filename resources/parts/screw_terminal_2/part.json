@@ -1,5 +1,6 @@
 {
     "id": "system:screw_terminal_2",
+    "schematic": "terminal",
     "use": "Clamps a bare wire under a screw: for motor and power wires too thick, or too loaded, for jumper pins.",
     "option": "2 ways: one pair, say a motor or a supply's + and −.",
     "ratings": [

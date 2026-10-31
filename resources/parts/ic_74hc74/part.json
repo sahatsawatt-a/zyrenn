@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc74",
+    "schematic": "dff",
+    "use": "Two D flip-flops: on each rising edge of its clock, Q takes what D is, and holds it until the next. A bit of memory; chained, a counter or a divider.",
+    "ratings": [
+        {
+            "label": "Flip-flops",
+            "value": "two, rising-edge, with set and reset"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "4 mA at 4.5 V for a clean level; 25 mA at most"
+        },
+        {
+            "label": "Clock",
+            "value": "up to about 25 MHz at 4.5 V"
+        }
+    ]
+}

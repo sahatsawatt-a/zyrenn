@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_dupont_mf",
+    "use": "A jumper with a Dupont end each way: a 2.54 mm pin pushed into a breadboard or a female header, or a socket that fits over a board's pins. The quick way to wire a breadboard to an Arduino, a sensor module or another board.",
+    "option": "Male to female: a socket that goes over a module's pins, a pin into the breadboard. The usual way to wire a sensor module in.",
+    "ratings": [
+        {
+            "label": "Length",
+            "value": "200 mm; also 100 and 300 mm"
+        },
+        {
+            "label": "Wire",
+            "value": "26–28 AWG stranded; cheap ones copper-clad aluminium"
+        },
+        {
+            "label": "Current",
+            "value": "about 1 A at most, less on cheap aluminium ones"
+        },
+        {
+            "label": "Resistance",
+            "value": "about 0.1 Ω end to end, its contacts most of it"
+        },
+        {
+            "label": "Ends",
+            "value": "2.54 mm (0.1\") pitch: a 0.64 mm square pin, or a socket for one, in a 2.54 × 2.54 × 14 mm housing"
+        }
+    ]
+}

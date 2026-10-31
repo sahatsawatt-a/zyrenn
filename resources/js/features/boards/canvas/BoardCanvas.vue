@@ -820,6 +820,7 @@ const {
     bench,
     pinDrives,
     knobs,
+    pressed,
     drivePin,
     drivePins,
     turnKnob,
@@ -1610,7 +1611,16 @@ defineExpose({ board, camera });
                     </template>
                     <!-- A breadboard part picked: what it looks like, in 3D -->
                     <template v-else-if="partPicked" #top>
-                        <PartInspector v-if="partPicked" :item="partPicked" />
+                        <PartInspector
+                            v-if="partPicked"
+                            :item="partPicked"
+                            :live="{
+                                reading: bench?.parts.get(partPicked.id),
+                                knob: knobs.get(partPicked.id),
+                                pressed: pressed.has(partPicked.id),
+                                on: !!partPicked.on,
+                            }"
+                        />
                     </template>
                 </InspectorPanel>
             </div>

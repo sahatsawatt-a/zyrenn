@@ -30,6 +30,7 @@ import {
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
 import { compileSketch, runSketch } from './arduino';
+import { boardOf, logicOf } from './boards';
 import type { ArduinoRun } from './arduino';
 import type { GuideStep } from './guide';
 import { boardToolsOn } from './boardTools';
@@ -37,6 +38,7 @@ import { partsBreak } from './breaking';
 import { netHoverOn } from './netHover';
 import type { Change } from './fixes';
 import type { Bench, PinDrive, PinDrives } from './simulate';
+import ScopeView from './ScopeView.vue';
 import WiringGuide from './WiringGuide.vue';
 
 // What a circuit built on a breadboard is doing, and the hands on it: each
@@ -99,18 +101,30 @@ const pinsOf = (uno: Item) => {
 };
 
 type Hand = 'input' | 'low' | 'high';
+// HIGH is what its board gives: 5 V on an Uno, 3.3 V on an ESP32
 const handOf = (key: string): Hand => {
     const drive = props.drives.get(key);
 
-    return drive === 5 ? 'high' : drive === 0 ? 'low' : 'input';
+    return drive === logicOf(props.items, key)
+        ? 'high'
+        : drive === 0
+          ? 'low'
+          : 'input';
 };
 const HANDS = [
     { value: 'input' as const, label: 'Input' },
     { value: 'low' as const, label: 'LOW' },
     { value: 'high' as const, label: 'HIGH' },
 ];
+// A pin that only reads is only ever an input
+const handsFor = (uno: Item, pin: string) =>
+    boardOf(uno.symbol).inputOnly.includes(pin) ? HANDS.slice(0, 1) : HANDS;
 const setHand = (key: string, hand: Hand) =>
-    emit('drive', key, hand === 'high' ? 5 : hand === 'low' ? 0 : null);
+    emit(
+        'drive',
+        key,
+        hand === 'high' ? logicOf(props.items, key) : hand === 'low' ? 0 : null,
+    );
 
 const milliamps = (amps: number) =>
     amps < 0.0005 ? '' : `${Math.round(amps * 1000)} mA`;
@@ -492,6 +506,8 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                     </li>
                 </ul>
 
+                <ScopeView :items="items" :bench="bench" />
+
                 <section
                     v-for="uno in unos"
                     :key="uno.id"
@@ -500,9 +516,11 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                 >
                     <div class="flex items-center gap-2">
                         <span class="flex-1 text-xs font-medium">
-                            {{ wordsOf(uno).name }} · Arduino Uno
+                            {{ wordsOf(uno).name }} ·
+                            {{ boardOf(uno.symbol).label }}
                         </span>
                         <SegmentTabs
+                            v-if="boardOf(uno.symbol).sketch"
                             v-model="mode"
                             label="Its pins, set by"
                             :options="[
@@ -520,7 +538,9 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         />
                     </div>
 
-                    <template v-if="mode === 'hand'">
+                    <template
+                        v-if="mode === 'hand' || !boardOf(uno.symbol).sketch"
+                    >
                         <p
                             v-if="!pinsOf(uno).length"
                             class="text-muted-foreground text-xs"
@@ -534,13 +554,13 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                             class="flex items-center gap-2"
                             :data-test="`breadboard-pin-${pin.pin}`"
                         >
-                            <span class="w-9 font-mono text-xs">{{
+                            <span class="w-14 font-mono text-xs">{{
                                 pin.pin
                             }}</span>
                             <SegmentTabs
                                 :model-value="handOf(`${pin.part}.${pin.pin}`)"
                                 :label="`Pin ${pin.pin}`"
-                                :options="HANDS"
+                                :options="handsFor(uno, pin.pin)"
                                 @update:model-value="
                                     setHand(`${pin.part}.${pin.pin}`, $event)
                                 "

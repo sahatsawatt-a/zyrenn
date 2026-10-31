@@ -1,0 +1,11 @@
+// Jumper wire, Banana plug to alligator clip
+// A 1 m multimeter test lead in black, shown shortened: a shrouded 4 mm banana plug in its 10 mm grip one end (-x), an insulated alligator clip the other
+lead: tube -21, 0, 0; -6, 0, 4; 14, 0, 7; 32, 0, 5; 42, 0, 3.5 thick 3.6 sides 12 color #18181b
+plug_body: cylinder 10, 40 at -60, 0, 0 turn 0, 90, 0 color #18181b
+plug_shroud: cylinder 8, 14 at -74, 0, 0 turn 0, 90, 0 color #27272a
+plug_pin: cylinder 4, 16 at -90, 0, 0 turn 0, 90, 0 color #d4d4d8
+clip_boot: box 24, 8, 7 round 2.5 at 54, 0, 0 color #18181b
+clip_jaw: box 13, 6.5, 1.4 at 72, 0, 4.4 color #c9ccd1
+clip_jaw_2: box 13, 6.5, 1.4 at 72, 0, 0.8 color #c9ccd1
+clip_teeth: box 0.9, 6.5, 0.9 at 73, 0, 3.6 repeat 5 every 2 along x color #a1a1aa
+clip_teeth_2: box 0.9, 6.5, 0.9 at 73, 0, 2.1 repeat 5 every 2 along x color #a1a1aa

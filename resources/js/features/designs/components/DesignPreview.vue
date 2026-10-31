@@ -22,6 +22,8 @@ import type { Built, MeshData } from '../engine/build';
 import type { HandleChange, HandleMode } from '../composables/useHandles';
 import { useHandles } from '../composables/useHandles';
 import type { Part } from '../lang/evaluate';
+import type { Mover, Moving } from './moving';
+import { moverOf, pose } from './moving';
 import type { ViewName } from '@/components/model/views';
 
 // A design as it is built, on the same stage as a model from the Drive: the
@@ -47,6 +49,13 @@ const props = withDefaults(
         mode?: HandleMode;
         /** Millimetres a move or a size snaps to. */
         snap?: number;
+        /**
+         * Pieces built on their own that move or shine -- a pot's shaft, a
+         * bulb's filament -- posed as they are now (moving.ts).
+         */
+        moving?: Moving[];
+        /** Its room's lights out, to see what shines as in the dark. */
+        lightsOut?: boolean;
     }>(),
     {
         selected: null,
@@ -57,6 +66,8 @@ const props = withDefaults(
         editable: false,
         mode: 'move',
         snap: 1,
+        moving: () => [],
+        lightsOut: false,
     },
 );
 
@@ -133,18 +144,10 @@ const letGo = (object: Object3D | null) =>
 /** Framed again when the next build is drawn: something new is beside it. */
 let frameWhenBuilt = false;
 
-const draw = (rebuilt = false) => {
-    const built = props.built;
-
-    if (!built) {
-        return;
-    }
-
-    const group = new Group();
-
-    // A piece for each colour its parts asked for; the rest in the design's
+/** A design's pieces, a mesh for each colour, and its see-through parts over them. */
+const addPieces = (into: Group, built: Built) => {
     for (const piece of built.pieces) {
-        group.add(
+        into.add(
             new Mesh(
                 shaded(piece.mesh),
                 new MeshStandardMaterial({
@@ -156,10 +159,9 @@ const draw = (rebuilt = false) => {
         );
     }
 
-    // See-through parts, over what is inside them
     for (const clear of built.clears ?? []) {
         for (const piece of clear.pieces) {
-            group.add(
+            into.add(
                 new Mesh(
                     shaded(piece.mesh),
                     new MeshStandardMaterial({
@@ -171,6 +173,32 @@ const draw = (rebuilt = false) => {
             );
         }
     }
+};
+
+// The pieces that move, as last drawn: posed again without a rebuild
+let movers: Mover[] = [];
+
+const draw = (rebuilt = false) => {
+    const built = props.built;
+
+    if (!built) {
+        return;
+    }
+
+    const group = new Group();
+
+    // A piece for each colour its parts asked for; the rest in the design's;
+    // see-through parts over what is inside them
+    addPieces(group, built);
+
+    // What moves or shines, each on its own, as it is now
+    movers = props.moving.map((moving) => {
+        const mover = moverOf(moving, addPieces);
+        pose(mover, moving.pose, props.lightsOut);
+        group.add(mover.outer);
+
+        return mover;
+    });
 
     // Ghosts: what goes in it, seen through, in their own colours
     for (const ghost of built.ghosts) {
@@ -266,6 +294,39 @@ const draw = (rebuilt = false) => {
 watch(
     () => props.built,
     () => draw(true),
+);
+// Built again: drawn again; only moved: posed where it is
+watch(
+    () => props.moving.map((moving) => moving.built),
+    (now, before) => {
+        if (
+            now.length !== before.length ||
+            now.some((built, at) => built !== before[at])
+        ) {
+            draw();
+        }
+    },
+);
+watch(
+    () => props.moving.map((moving) => moving.pose),
+    (poses) => {
+        if (poses.length !== movers.length) {
+            return;
+        }
+
+        poses.forEach((now, at) => pose(movers[at], now, props.lightsOut));
+        stage.draw();
+    },
+);
+watch(
+    () => props.lightsOut,
+    (out) => {
+        stage.lit.value = !out;
+        props.moving.forEach(
+            (moving, at) => movers[at] && pose(movers[at], moving.pose, out),
+        );
+    },
+    { immediate: true },
 );
 watch(
     () => [props.selected, props.color, props.holes, props.editable],

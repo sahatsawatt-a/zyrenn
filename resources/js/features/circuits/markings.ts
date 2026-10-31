@@ -148,7 +148,14 @@ const PREFIX: Record<string, number> = {
 
 /** An amount from what is written: "4.7k", "4k7", "100n", "10µF", "1M". */
 export const readAmount = (written: string): number | null => {
-    const typed = written.replace(/\s|Ω|ohms?|F$|H$/gi, '');
+    // What it is rated for and how near it is, written after: "220 1/2W 1%"
+    const typed = written
+        .replace(
+            /\s+(?:\d+(?:\.\d+)?\s*\/\s*\d+|\d+(?:\.\d+)?\s*m?)\s*W\b/gi,
+            '',
+        )
+        .replace(/\s*±?\s*\d+(?:\.\d+)?\s*%/g, '')
+        .replace(/\s|Ω|ohms?|F$|H$/gi, '');
     const split = /^(\d+)([pnuµmkKMR])(\d+)$/.exec(typed);
 
     if (split) {

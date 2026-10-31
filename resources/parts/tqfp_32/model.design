@@ -1,0 +1,6 @@
+// TQFP-32 chip
+// A chip in its TQFP-32 case, 7 × 7 mm and 1 mm thick: eight gull-wing legs down each side, 0.8 mm apart, 9 mm across their tips, and the dot by pin 1
+body: box 7, 7, 1 round 0.15 at 0, 0, 0.1 color #1f1f23
+dot: hole cylinder 0.6, 0.1 at -2.6, -2.6, 1.05 color #3f3f46
+legs_x: box 0.37, 1.1, 0.15 at 0, -4, 0.1 repeat 8 every 0.8 along x mirror y color #d4d4d8
+legs_y: box 1.1, 0.37, 0.15 at -4, 0, 0.1 repeat 8 every 0.8 along y mirror x color #d4d4d8

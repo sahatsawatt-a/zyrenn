@@ -1,0 +1,27 @@
+{
+    "id": "system:zener_1n4733",
+    "schematic": "zener",
+    "use": "A diode made to be used backwards: it lets current through once 5.1 V is across it, and holds the voltage there. A simple reference, or a clamp that keeps a pin from going over 5 V; it needs a resistor in line to limit its current.",
+    "ratings": [
+        {
+            "label": "Zener voltage",
+            "value": "5.1 V at 49 mA (4.85 to 5.36 V)"
+        },
+        {
+            "label": "Power",
+            "value": "1 W at most"
+        },
+        {
+            "label": "Current",
+            "value": "178 mA at most"
+        },
+        {
+            "label": "Forward",
+            "value": "about 0.7 V, as any silicon diode"
+        },
+        {
+            "label": "Case",
+            "value": "DO-41 glass, 2.7 × 5.2 mm; the black band at the cathode"
+        }
+    ]
+}

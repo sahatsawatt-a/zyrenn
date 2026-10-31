@@ -1,0 +1,7 @@
+// Tactile switch, 6 × 6 mm
+// A through-hole push button, 6 × 6 mm and 5 mm tall: its black body under a metal cover, the round black plunger pressed from the top, and four legs 6.5 × 4.5 mm apart, joined in pairs inside
+body: box 6, 6, 3.4 at 0, 0, 0 color #1f1f22
+cover: box 6.2, 6.2, 0.3 at 0, 0, 3.4 color #c7c9cc
+cover_hole: hole cylinder 4, 0.3 sides 32 at 0, 0, 3.4 color #a1a1aa
+plunger: cylinder 3.5, 1.6 sides 32 at 0, 0, 3.4 color #18181b
+legs: box 0.7, 0.3, 4 at 3.25, 2.25, -3.7 mirror x mirror y color #c8c8cc

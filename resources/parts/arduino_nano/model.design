@@ -1,0 +1,16 @@
+// Arduino Nano
+// An Arduino Nano v3 clone, 43.2 × 18.5 mm: the ATmega328P turned on its corner in the middle, the mini-USB socket at the -x end, the reset button, the 16 MHz crystal, its four lights, the six ICSP pins at the +x end, fifteen pins down each long side 15.24 mm apart, and the CH340G USB chip underneath
+pcb: box 43.2, 18.5, 1.6 color #1e40af
+chip: component system:tqfp_32 at 3, 0, 1.6 turn 0, 0, 45
+usb: box 9.2, 7.7, 4 at -17.5, 0, 1.6 color #c0c4c8
+usb_mouth: hole box 2, 6.8, 2.6 at -21.3, 0, 2.3 color #27272a
+reset: component system:button_smd at -6.5, 0, 1.6 turn 0, 0, 90
+crystal: component system:resonator_smd at 10, 4.5, 1.6
+lights: component system:smd_led at 12.5, -4.2, 1.6 repeat 4 every 1.6 along x
+icsp: component system:header_3 at 19.6, 0, 1.6 turn 0, 0, 90 repeat 2 every 2.54 along x
+usb_chip: component system:soic_16 at -6, 0, 0 turn 180, 0, 0
+name: text "NANO V3" size 1.4 depth 0.04 at 3, -6.2, 1.6 color #f4f4f5
+left_strip: box 38.10, 2.54, 2.5 at 1, -7.62, -2.5 color #18181b
+left_pins: box 0.64, 0.64, 11.5 at 1, -7.62, -8.5 repeat 15 every 2.54 along x color #d4d4d8
+right_strip: box 38.10, 2.54, 2.5 at 1, 7.62, -2.5 color #18181b
+right_pins: box 0.64, 0.64, 11.5 at 1, 7.62, -8.5 repeat 15 every 2.54 along x color #d4d4d8

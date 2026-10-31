@@ -1,0 +1,27 @@
+{
+    "id": "system:dht22",
+    "schematic": "dht22",
+    "use": "A temperature and humidity sensor in a white grilled case, read over one data line (with a 10 kΩ pull-up) by a library. Slow: one reading every two seconds at most.",
+    "ratings": [
+        {
+            "label": "Temperature",
+            "value": "−40 to 80 °C, ±0.5 °C"
+        },
+        {
+            "label": "Humidity",
+            "value": "0 to 100 %, ±2 % (up to ±5 % at the ends)"
+        },
+        {
+            "label": "Supply",
+            "value": "3.3 to 6 V"
+        },
+        {
+            "label": "Reading",
+            "value": "every 2 s at most"
+        },
+        {
+            "label": "Pins",
+            "value": "four, 2.54 mm apart: VCC, DATA, (unused), GND"
+        }
+    ]
+}

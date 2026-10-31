@@ -1,0 +1,62 @@
+// HC-SR04 ultrasonic sensor
+// An HC-SR04, its 45 × 20 mm blue board on a bent four-pin header 2.54 mm apart: the two 16 mm aluminium cans facing forward (-y), the sender (T) and the hearer (R), 26 mm apart, each a rolled lip round a fine woven mesh set back in it; its crystal between them, the pins' names below, and its three chips and small parts on the back
+board: box 45, 1.6, 20 round 0.5 at 0, 0, 8 color #1d4ed8
+// Plated holes in its corners, to screw it down
+mount: hole cylinder 2, 3 sides 20 at 0, 1.5, 18 turn 90, 0, 0 repeat 2 every 41 along x repeat 2 every 15 along z
+mount_rings: cylinder 3.4, 1.7 hole 2 sides 24 at 0, 0.85, 18 turn 90, 0, 0 repeat 2 every 41 along x repeat 2 every 15 along z color #d6b25e
+// The cans: aluminium, a crimp line round them, a rolled lip at the front
+cans: cylinder 16, 11 sides 48 at 13, -0.8, 18 turn 90, 0, 0 mirror x color #c3c7cd
+crimp: cylinder 16.25, 0.5 sides 48 at 13, -3.2, 18 turn 90, 0, 0 mirror x color #8f949b
+lip: cylinder 16.5, 1.1 hole 13.8 sides 48 at 13, -11.4, 18 turn 90, 0, 0 mirror x color #d3d6db
+// Set back in each lip, the dark felt behind a woven wire mesh
+felt: cylinder 13.8, 0.2 sides 48 at 13, -11.6, 18 turn 90, 0, 0 mirror x color #26272b
+mesh_a0: box 4.6, 0.26, 0.26 at 13, -11.9, 11.59 mirror x color #9ca0a6
+mesh_b0: box 0.26, 0.26, 4.6 at 6.72, -12.1, 15.7 mirror x color #b4b8be
+mesh_a1: box 7.76, 0.26, 0.26 at 13, -11.9, 12.44 mirror x color #9ca0a6
+mesh_b1: box 0.26, 0.26, 7.76 at 7.57, -12.1, 14.12 mirror x color #b4b8be
+mesh_a2: box 9.69, 0.26, 0.26 at 13, -11.9, 13.29 mirror x color #9ca0a6
+mesh_b2: box 0.26, 0.26, 9.69 at 8.42, -12.1, 13.16 mirror x color #b4b8be
+mesh_a3: box 11.04, 0.26, 0.26 at 13, -11.9, 14.14 mirror x color #9ca0a6
+mesh_b3: box 0.26, 0.26, 11.04 at 9.27, -12.1, 12.48 mirror x color #b4b8be
+mesh_a4: box 12, 0.26, 0.26 at 13, -11.9, 14.99 mirror x color #9ca0a6
+mesh_b4: box 0.26, 0.26, 12 at 10.13, -12.1, 12 mirror x color #b4b8be
+mesh_a5: box 12.67, 0.26, 0.26 at 13, -11.9, 15.84 mirror x color #9ca0a6
+mesh_b5: box 0.26, 0.26, 12.67 at 10.97, -12.1, 11.66 mirror x color #b4b8be
+mesh_a6: box 13.09, 0.26, 0.26 at 13, -11.9, 16.7 mirror x color #9ca0a6
+mesh_b6: box 0.26, 0.26, 13.09 at 11.82, -12.1, 11.45 mirror x color #b4b8be
+mesh_a7: box 13.28, 0.26, 0.26 at 13, -11.9, 17.55 mirror x color #9ca0a6
+mesh_b7: box 0.26, 0.26, 13.28 at 12.67, -12.1, 11.36 mirror x color #b4b8be
+mesh_a8: box 13.26, 0.26, 0.26 at 13, -11.9, 18.39 mirror x color #9ca0a6
+mesh_b8: box 0.26, 0.26, 13.26 at 13.52, -12.1, 11.37 mirror x color #b4b8be
+mesh_a9: box 13.01, 0.26, 0.26 at 13, -11.9, 19.25 mirror x color #9ca0a6
+mesh_b9: box 0.26, 0.26, 13.01 at 14.38, -12.1, 11.49 mirror x color #b4b8be
+mesh_a10: box 12.54, 0.26, 0.26 at 13, -11.9, 20.09 mirror x color #9ca0a6
+mesh_b10: box 0.26, 0.26, 12.54 at 15.22, -12.1, 11.73 mirror x color #b4b8be
+mesh_a11: box 11.81, 0.26, 0.26 at 13, -11.9, 20.95 mirror x color #9ca0a6
+mesh_b11: box 0.26, 0.26, 11.81 at 16.07, -12.1, 12.1 mirror x color #b4b8be
+mesh_a12: box 10.76, 0.26, 0.26 at 13, -11.9, 21.8 mirror x color #9ca0a6
+mesh_b12: box 0.26, 0.26, 10.76 at 16.93, -12.1, 12.62 mirror x color #b4b8be
+mesh_a13: box 9.3, 0.26, 0.26 at 13, -11.9, 22.64 mirror x color #9ca0a6
+mesh_b13: box 0.26, 0.26, 9.3 at 17.77, -12.1, 13.35 mirror x color #b4b8be
+mesh_a14: box 7.18, 0.26, 0.26 at 13, -11.9, 23.5 mirror x color #9ca0a6
+mesh_b14: box 0.26, 0.26, 7.18 at 18.63, -12.1, 14.41 mirror x color #b4b8be
+mesh_a15: box 3.34, 0.26, 0.26 at 13, -11.9, 24.34 mirror x color #9ca0a6
+mesh_b15: box 0.26, 0.26, 3.34 at 19.47, -12.1, 16.33 mirror x color #b4b8be
+// On its front: the crystal lying between the cans, T and R, the pins' names
+crystal: box 11.05, 4.65, 3.5 round 2.2 at 0, -0.8, 24.6 turn 90, 0, 0 color #d8d4d1
+crystal_joints: cylinder 1.5, 0.6 sides 16 at 0, 0.8, 24.6 turn -90, 0, 0 repeat 2 every 5.08 along x color #cfd2d6
+sender: text "T" size 1.6 depth 0.04 at -3.4, -0.84, 19 turn 90, 0, 0 color #f4f4f5
+hearer: text "R" size 1.6 depth 0.04 at 3.4, -0.84, 19 turn 90, 0, 0 color #f4f4f5
+pin_names: text "Vcc Trig Echo Gnd" size 1.1 depth 0.04 at 0, -0.84, 12.2 turn 90, 0, 0 color #f4f4f5
+// On its back: its name, the driver (MAX232), the hearing amplifier (LM324), the controller and small parts
+name: text "HC-SR04" size 2.4 depth 0.04 at 0, 0.84, 24.2 turn 90, 0, 180 color #f4f4f5
+driver: component system:soic_16 at -12, 0.8, 18 turn -90, 0, 0
+amplifier: component system:soic_16 at 12, 0.8, 18 turn -90, 0, 0
+controller: component system:msop_8 at 0, 0.8, 19 turn -90, 0, 0
+resistors: component system:resistor_0603 at 0, 0.8, 14.5 turn -90, 0, 0 repeat 4 every 3 along x
+capacitors: component system:resistor_0603 at 0, 0.8, 22 turn -90, 0, 90 repeat 2 every 37 along x repeat 2 every 4 along z
+// The header: its plastic on the front, the pins bent through the board and soldered behind
+pins_strip: box 10.16, 2.54, 2.5 at 0, -2.07, 5.5 color #18181b
+pins: box 0.64, 0.64, 16.6 at 0, -2.07, -6 repeat 4 every 2.54 along x color #d4d4d8
+pins_bent: box 0.64, 3.9, 0.64 at 0, -0.4, 10 repeat 4 every 2.54 along x color #d4d4d8
+joints: cylinder 1.7, 0.7 sides 16 at 0, 0.8, 10.32 turn -90, 0, 0 repeat 4 every 2.54 along x color #cfd2d6

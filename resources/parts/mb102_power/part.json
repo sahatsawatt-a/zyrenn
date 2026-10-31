@@ -1,0 +1,23 @@
+{
+    "id": "system:mb102_power",
+    "schematic": "power",
+    "use": "Plugs into the end of a breadboard and puts a supply on its rails: 5 V or 3.3 V on each side, chosen by a jumper, from a 6.5 to 12 V adapter or USB. The supply symbol stands for where it joins.",
+    "ratings": [
+        {
+            "label": "Input",
+            "value": "6.5 to 12 V DC on its jack, or 5 V from USB"
+        },
+        {
+            "label": "Output",
+            "value": "5 V or 3.3 V on each rail, by its jumpers; about 700 mA"
+        },
+        {
+            "label": "Regulators",
+            "value": "two AMS1117: 5 V and 3.3 V"
+        },
+        {
+            "label": "Size",
+            "value": "53 × 33 mm; pins 2.54 mm apart, into the rails"
+        }
+    ]
+}

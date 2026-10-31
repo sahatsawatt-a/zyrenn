@@ -2,22 +2,25 @@
 import { Maximize2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
+import { recordOf } from './catalogue';
 import { modelOf } from './models';
+import LightTint from './LightTint.vue';
+import type { Live, Tint } from './motion';
+import { shines, tints } from './motion';
 import PartModel from './PartModel.vue';
+import PartModelDialog from './PartModelDialog.vue';
 import PartRatings from './PartRatings.vue';
+import RoomLights from './RoomLights.vue';
 
 // The part picked on a breadboard, in 3D: what it looks like in the hand,
-// turned with the pointer, and larger at a click.
-const props = defineProps<{ item: Item }>();
+// turned with the pointer, and larger at a click -- doing what it does on
+// the circuit: its knob where it is turned to, lit as the bench says, and
+// seen in the dark if it shines.
+const props = defineProps<{ item: Item; live?: Live }>();
+
+const motion = computed(() => recordOf(props.item.symbol ?? '')?.motion);
 
 const source = computed(() =>
     modelOf(props.item.symbol, wordsOf(props.item).value),
@@ -30,6 +33,8 @@ const about = computed(
         '',
 );
 const larger = ref(false);
+const lightsOut = ref(false);
+const tint = ref<Tint>('warm');
 // A viewer of its own for each part (the key), framed on that part: a stage
 // keeps its camera when what it shows changes
 </script>
@@ -53,24 +58,35 @@ const larger = ref(false);
                 <Maximize2 />
             </Button>
         </div>
-        <div class="aspect-[4/3] overflow-hidden rounded-md border">
-            <PartModel :key="item.id" :source="source" />
+        <div class="relative aspect-[4/3] overflow-hidden rounded-md border">
+            <PartModel
+                :key="item.id"
+                :source="source"
+                :motion="motion"
+                :live="live"
+                :lights-out="lightsOut"
+                :tint="tint"
+            />
+            <div
+                v-if="shines(motion)"
+                class="absolute top-2 right-2 flex gap-1"
+            >
+                <LightTint v-if="tints(motion)" v-model="tint" />
+                <RoomLights v-model="lightsOut" />
+            </div>
         </div>
 
-        <Dialog v-model:open="larger">
-            <DialogContent class="sm:max-w-3xl" data-test="part-model-dialog">
-                <DialogHeader>
-                    <DialogTitle>{{ wordsOf(item).name }}</DialogTitle>
-                    <DialogDescription>{{ about }}</DialogDescription>
-                </DialogHeader>
-                <div class="aspect-[4/3] overflow-hidden rounded-md border">
-                    <PartModel :key="item.id" :source="source" />
-                </div>
-                <PartRatings
-                    :symbol="item.symbol"
-                    :value="wordsOf(item).value"
-                />
-            </DialogContent>
-        </Dialog>
+        <PartModelDialog
+            v-model:open="larger"
+            v-model:lights-out="lightsOut"
+            v-model:tint="tint"
+            :title="wordsOf(item).name"
+            :about="about"
+            :source="source"
+            :motion="motion"
+            :live="live"
+        >
+            <PartRatings :symbol="item.symbol" :value="wordsOf(item).value" />
+        </PartModelDialog>
     </section>
 </template>

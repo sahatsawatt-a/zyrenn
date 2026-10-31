@@ -1,0 +1,6 @@
+// DS18B20 thermometer
+// A DS18B20 in its black TO-92 case, 4.6 mm across and 5 mm tall, standing 3 mm off the board on its three legs 1.27 mm apart: its flat face to the front (-y), its name printed on it
+body: prism 1.878, -1.310; 2.138, -0.821; 2.272, -0.285; 2.274, 0.269; 2.143, 0.806; 1.887, 1.297; 1.521, 1.712; 1.066, 2.027; 0.549, 2.223; 0.000, 2.290; -0.549, 2.223; -1.066, 2.027; -1.521, 1.712; -1.887, 1.297; -2.143, 0.806; -2.274, 0.269; -2.272, -0.285; -2.138, -0.821; -1.878, -1.310 height 5 at 0, 0, 3 color #1c1c1e
+maker: text "DALLAS" size 0.55 depth 0.03 at 0, -1.32, 6.4 turn 90, 0, 0 color #d4d4d8
+name: text "18B20" size 0.6 depth 0.03 at 0, -1.32, 5.3 turn 90, 0, 0 color #d4d4d8
+legs: box 0.45, 0.4, 16 at 0, -0.2, -13 repeat 3 every 1.27 along x color #c8c8cc

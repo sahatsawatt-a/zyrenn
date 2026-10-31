@@ -1,0 +1,27 @@
+{
+    "id": "system:arduino_nano",
+    "schematic": "arduino_nano",
+    "use": "The Uno's chip on a board small enough to push into a breadboard: the same sketches and pins, 5 V, with two more analog inputs (A6, A7, which only read). Powered and programmed over its USB.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ATmega328P, 16 MHz: 32 KB for sketches, 2 KB memory"
+        },
+        {
+            "label": "Pins",
+            "value": "5 V, 20 mA each, 40 mA at most"
+        },
+        {
+            "label": "Analog",
+            "value": "eight inputs, A0 to A7 (A6 and A7 read only)"
+        },
+        {
+            "label": "Supply",
+            "value": "5 V over USB, or 7 to 12 V on VIN"
+        },
+        {
+            "label": "Size",
+            "value": "18.5 × 43.2 mm, its rows 15.24 mm apart"
+        }
+    ]
+}

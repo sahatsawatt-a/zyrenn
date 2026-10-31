@@ -1,0 +1,23 @@
+{
+    "id": "system:dc_adapter_9v",
+    "schematic": "vsource",
+    "use": "A wall adapter: plugged into the mains, it gives a steady 9 V DC on its barrel plug, the same whatever it is asked for up to 1 A. Powers an Uno through its jack, or a project with no battery.",
+    "ratings": [
+        {
+            "label": "Output",
+            "value": "9 V DC, up to 1 A, held within ±5%"
+        },
+        {
+            "label": "Plug",
+            "value": "5.5 × 2.1 mm barrel, centre +"
+        },
+        {
+            "label": "Input",
+            "value": "100 to 240 V AC, 50/60 Hz"
+        },
+        {
+            "label": "Kind",
+            "value": "switch mode: light, and cool at its load"
+        }
+    ]
+}

@@ -1,0 +1,23 @@
+{
+    "id": "system:led_bar_10",
+    "schematic": "output",
+    "use": "Ten LEDs side by side in one block, each lit by its own pair of legs: the way to watch several logic outputs at once on a breadboard -- a counter counting, a register filling. Each needs its resistor.",
+    "ratings": [
+        {
+            "label": "Segments",
+            "value": "ten, red, each its own LED"
+        },
+        {
+            "label": "Each",
+            "value": "about 2 V and 20 mA as rated; 30 mA at most"
+        },
+        {
+            "label": "Pins",
+            "value": "twenty, ten down each side, 7.62 mm between the rows"
+        },
+        {
+            "label": "Body",
+            "value": "25.4 × 10.2 mm, 8 mm tall"
+        }
+    ]
+}

@@ -1,2 +1,15 @@
 // Toy DC motor, size 130
 dc_motor_130: component system:dc_motor_130
+// A brass pinion pressed on its shaft, as kits sell it: its teeth show it turning
+pinion_hub: cylinder 4.4, 3.4 sides 24 at 0, 0, 35.2 color #c9a23a
+pinion_0: box 1, 0.9, 3.4 at 2.55, 0.0, 35.2 turn 0, 0, 0 color #b8902f
+pinion_1: box 1, 0.9, 3.4 at 2.06, 1.5, 35.2 turn 0, 0, 36 color #b8902f
+pinion_2: box 1, 0.9, 3.4 at 0.79, 2.43, 35.2 turn 0, 0, 72 color #b8902f
+pinion_3: box 1, 0.9, 3.4 at -0.79, 2.43, 35.2 turn 0, 0, 108 color #b8902f
+pinion_4: box 1, 0.9, 3.4 at -2.06, 1.5, 35.2 turn 0, 0, 144 color #b8902f
+pinion_5: box 1, 0.9, 3.4 at -2.55, 0.0, 35.2 turn 0, 0, 180 color #b8902f
+pinion_6: box 1, 0.9, 3.4 at -2.06, -1.5, 35.2 turn 0, 0, 216 color #b8902f
+pinion_7: box 1, 0.9, 3.4 at -0.79, -2.43, 35.2 turn 0, 0, 252 color #b8902f
+pinion_8: box 1, 0.9, 3.4 at 0.79, -2.43, 35.2 turn 0, 0, 288 color #b8902f
+pinion_9: box 1, 0.9, 3.4 at 2.06, -1.5, 35.2 turn 0, 0, 324 color #b8902f
+pinion_mark: box 0.5, 1.6, 0.2 at 0, 1.3, 38.6 color #18181b

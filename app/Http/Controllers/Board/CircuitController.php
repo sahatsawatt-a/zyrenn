@@ -66,7 +66,7 @@ class CircuitController extends Controller
             'start' => ['sometimes', Rule::in(self::STARTS)],
             ...self::itemRules(),
         ]);
-        $items = isset($valid['items']) ? self::givenItems($request) : self::start($valid['start'] ?? 'uno');
+        $items = isset($valid['items']) ? self::givenItems($request) : self::start($valid['start'] ?? 'empty');
 
         $board = (new Board)->ownedBy($owner, $request->user());
         $board->title = trim((string) ($valid['title'] ?? '')) ?: 'Untitled circuit';

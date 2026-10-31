@@ -1,5 +1,6 @@
 {
     "id": "system:screw_terminal_3",
+    "schematic": "terminal",
     "option": "3 ways: three wires, say a supply's +, ground and 5 V out, as on an L298N.",
     "ratings": [
         {

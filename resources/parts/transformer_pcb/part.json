@@ -1,0 +1,27 @@
+{
+    "id": "system:transformer_pcb",
+    "schematic": "transformer",
+    "use": "Turns mains AC into a lower AC voltage, the two sides joined only by its magnetic core, so nothing on the low side touches the mains. The first step of a classic power supply: a diode bridge and a capacitor after it make DC.",
+    "ratings": [
+        {
+            "label": "Primary",
+            "value": "230 V AC, 50/60 Hz"
+        },
+        {
+            "label": "Secondary",
+            "value": "9 V AC at 167 mA (1.5 VA); about 12 V with nothing drawn"
+        },
+        {
+            "label": "Peak",
+            "value": "9 V AC swings to about ±12.7 V"
+        },
+        {
+            "label": "Isolation",
+            "value": "4 kV between the two sides"
+        },
+        {
+            "label": "Size",
+            "value": "EI 30, encapsulated"
+        }
+    ]
+}

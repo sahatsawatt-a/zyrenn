@@ -1,0 +1,15 @@
+// Chassis earth stud M4
+// An M4 stud on a piece of the metal case, 40 × 30 mm: a toothed washer, the earth wire's ring lug and a nut on it, and the round ⏚ label beside it
+chassis: box 40, 30, 1.5 color #9ca3af
+stud: cylinder 4, 10 sides 20 at 0, 0, 1.5 color #d4d4d8
+washer: cylinder 9, 0.8 hole 4.3 sides 24 at 0, 0, 1.5 color #e5e7eb
+ring: cylinder 8.5, 0.9 hole 4.3 sides 24 at 0, 0, 2.3 color #cbd5e1
+barrel: tube 0, -4.4, 2.75; 0, -13, 2.75 thick 4.4 sides 16 color #cbd5e1
+sleeve: tube 0, -13, 2.75; 0, -19, 2.75 thick 5.4 sides 16 color #eab308
+wire: tube 0, -19, 2.75; 0, -26, 2.75; 0, -34, 1.75 thick 3.4 sides 16 color #16a34a
+nut: cylinder 7, 3.2 hole 4 sides 6 at 0, 0, 3.2 color #d4d4d8
+label: cylinder 10, 0.1 sides 32 at 12, 7, 1.5 color #16a34a
+mark_stem: box 0.8, 3.2, 0.05 at 12, 8.4, 1.6 color #ffffff
+mark_wide: box 5, 0.7, 0.05 at 12, 6.6, 1.6 color #ffffff
+mark_mid: box 3.4, 0.7, 0.05 at 12, 5.5, 1.6 color #ffffff
+mark_small: box 1.8, 0.7, 0.05 at 12, 4.4, 1.6 color #ffffff

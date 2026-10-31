@@ -1,0 +1,12 @@
+// Wago 221-413 lever connector
+// A see-through 3-way splicing connector, 18.7 × 13.1 × 8.2 mm: three wires pushed in from the front (-y), their bare ends seen inside, each held by its orange lever on top
+housing: box 13.1, 18.7, 8.2 round 0.8 color #e2e8f0a0
+levers: box 3.6, 13, 2.2 round 0.6 at 0, 1.5, 8.2 repeat 3 every 4.4 along x color #f97316
+tabs: box 3.6, 2.6, 3.4 round 0.6 at 0, 8.2, 8.2 repeat 3 every 4.4 along x color #f97316
+clamp: box 12, 3, 5 at 0, 3.5, 1.6 color #9ca3afb0
+brown_wire: tube -4.4, -26, 3.6; -4.4, -18, 3.6; -4.4, -9.5, 3.6 thick 2.9 sides 16 color #7c4a1e
+brown_core: tube -4.4, -9.5, 3.6; -4.4, 2, 3.6 thick 1.4 sides 12 color #c47a3a
+blue_wire: tube 0, -26, 3.6; 0, -18, 3.6; 0, -9.5, 3.6 thick 2.9 sides 16 color #2563eb
+blue_core: tube 0, -9.5, 3.6; 0, 2, 3.6 thick 1.4 sides 12 color #c47a3a
+grey_wire: tube 4.4, -26, 3.6; 4.4, -18, 3.6; 4.4, -9.5, 3.6 thick 2.9 sides 16 color #6b7280
+grey_core: tube 4.4, -9.5, 3.6; 4.4, 2, 3.6 thick 1.4 sides 12 color #c47a3a

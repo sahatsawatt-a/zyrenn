@@ -1,0 +1,27 @@
+{
+    "id": "system:oled_096",
+    "schematic": "oled",
+    "use": "A small, sharp display of 128 × 64 white (or blue) dots, each lit by itself, so it needs no backlight: words, numbers, little graphs. Driven over I²C by a library.",
+    "ratings": [
+        {
+            "label": "Screen",
+            "value": "0.96 inch, 128 × 64 dots"
+        },
+        {
+            "label": "Driver",
+            "value": "SSD1306, I²C at address 0x3C"
+        },
+        {
+            "label": "Supply",
+            "value": "3.3 to 5 V"
+        },
+        {
+            "label": "Current",
+            "value": "about 20 mA, more the more is lit"
+        },
+        {
+            "label": "Size",
+            "value": "27.3 × 27.8 mm, four pins along its top"
+        }
+    ]
+}

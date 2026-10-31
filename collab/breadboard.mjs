@@ -12,6 +12,7 @@
 //
 //     node --import ./collab/ts-loader.mjs collab/breadboard.mjs < question.json
 import { symbolOf, wordsOf } from '@/features/boards/circuit/symbols';
+import { logicOf } from '@/features/circuits/boards';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
 import { benchAfter, hasBench, runBench } from '@/features/circuits/simulate';
 import { diagramText } from '@/features/circuits/toDiagram';
@@ -23,15 +24,19 @@ for await (const chunk of process.stdin) {
     input += chunk;
 }
 
-/** The volts a pin is driven at, as asked: "high", "low", "input", "pullup", or volts (a share of 5 V is PWM). */
-const driveOf = (asked) => {
+/**
+ * The volts a pin is driven at, as asked: "high", "low", "input", "pullup",
+ * or volts (a share of what its board gives HIGH is PWM: 5 V on an Uno,
+ * 3.3 V on an ESP32).
+ */
+const driveOf = (asked, high = 5) => {
     if (typeof asked === 'number') {
-        return Math.min(5, Math.max(0, asked));
+        return Math.min(high, Math.max(0, asked));
     }
 
     switch (String(asked).trim().toLowerCase()) {
         case 'high':
-            return 5;
+            return high;
         case 'low':
             return 0;
         case 'pullup':
@@ -47,7 +52,14 @@ const rounded = (reading) =>
     Object.fromEntries(
         Object.entries(reading).map(([key, value]) => [
             key,
-            typeof value === 'number' ? Number(value.toPrecision(4)) : value,
+            typeof value === 'number'
+                ? Number(value.toPrecision(4))
+                : Array.isArray(value) &&
+                    value.every((each) => typeof each === 'number')
+                  ? value.map((each) => Number(each.toPrecision(4)))
+                  : value && typeof value === 'object' && !Array.isArray(value)
+                    ? rounded(value)
+                    : value,
         ]),
     );
 
@@ -74,12 +86,29 @@ const bench = (items, question) => {
     const after = Number(question.after);
     const run = (state) =>
         after > 0 ? benchAfter(items, state, after) : runBench(items, state);
+    // A pin by any of its names: "U2.4" and "U2.D4" are "U2.GPIO4"
+    const pinKey = (key) => {
+        const [part, pin = ''] = String(key).split('.');
+        const board = items.find(
+            (item) => item.kind === 'symbol' && wordsOf(item).name === part,
+        );
+        const named = symbolOf(board?.symbol)?.pins.find(
+            (each) =>
+                each.name.toLowerCase() === pin.toLowerCase() ||
+                (each.aliases ?? []).some(
+                    (alias) => alias.toLowerCase() === pin.toLowerCase(),
+                ),
+        );
+
+        return `${part}.${named?.name ?? pin}`;
+    };
     const ran = run({
         pins: new Map(
-            Object.entries(question.pins ?? {}).map(([pin, asked]) => [
-                pin,
-                driveOf(asked),
-            ]),
+            Object.entries(question.pins ?? {}).map(([pin, asked]) => {
+                const key = pinKey(pin);
+
+                return [key, driveOf(asked, logicOf(items, key))];
+            }),
         ),
         pressed: new Set((question.pressed ?? []).map(idOf)),
         knobs: new Map(

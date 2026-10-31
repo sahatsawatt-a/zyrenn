@@ -1,0 +1,19 @@
+// NodeMCU v3, ESP8266
+// A LoLin NodeMCU v3, 58 × 31 mm: the ESP-12E module with its metal can and its zigzag antenna over the +x end, the CH340G USB chip, the micro-USB socket at the -x end with RST and FLASH buttons beside it, the 3.3 V regulator, and fifteen pins down each long side, 27.94 mm apart
+pcb: box 58, 31, 1.6 color #1c1c1e
+mounting_holes: hole cylinder 3, 1.6 sides 24 at 26, 12.5, 0 mirror x mirror y color #a1a1aa
+module: box 24, 16, 0.8 at 17, 0, 1.6 color #1e3a8a
+shield: box 15, 12, 2.4 round 0.2 at 12.5, 0, 2.4 color #cbd5e1
+shield_name: text "ESP8266MOD" size 1.4 depth 0.04 at 12.5, 1.6, 4.8 color #52525b
+shield_maker: text "AI-THINKER" size 1 depth 0.04 at 12.5, -1.2, 4.8 color #52525b
+antenna: box 0.5, 11, 0.04 at 26.2, 0, 2.4 repeat 6 every 1 along x color #c9a13b
+usb: box 5.6, 7.6, 2.6 at -26.4, 0, 1.6 color #c0c4c8
+usb_mouth: hole box 2, 6.6, 1.6 at -28.2, 0, 2.1 color #27272a
+usb_chip: component system:soic_16 at -2, 0, 1.6
+regulator: component system:sot_223 at -12, 0, 1.6
+buttons: component system:button_smd at -19, 9, 1.6 mirror y
+name: text "NodeMCU V3" size 1.6 depth 0.04 at -6, -9.5, 1.6 color #f4f4f5
+left_strip: box 38.10, 2.54, 2.5 at 0, -13.97, -2.5 color #18181b
+left_pins: box 0.64, 0.64, 11.5 at 0, -13.97, -8.5 repeat 15 every 2.54 along x color #d4d4d8
+right_strip: box 38.10, 2.54, 2.5 at 0, 13.97, -2.5 color #18181b
+right_pins: box 0.64, 0.64, 11.5 at 0, 13.97, -8.5 repeat 15 every 2.54 along x color #d4d4d8

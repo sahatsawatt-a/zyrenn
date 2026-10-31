@@ -1,0 +1,31 @@
+{
+    "id": "system:nodemcu_v3",
+    "schematic": "esp8266",
+    "use": "An ESP8266 on a board with USB, for projects on Wi-Fi: it serves a web page, sends readings, takes commands. Programmed like an Arduino; its pins are 3.3 V, so a 5 V sensor's output needs bringing down.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ESP8266 (ESP-12E module), 80 MHz, 4 MB flash"
+        },
+        {
+            "label": "Wi-Fi",
+            "value": "2.4 GHz, 802.11 b/g/n"
+        },
+        {
+            "label": "Pins",
+            "value": "3.3 V, about 12 mA each; not made for 5 V"
+        },
+        {
+            "label": "Analog",
+            "value": "one input, A0: 0 to 3.3 V on this board"
+        },
+        {
+            "label": "Supply",
+            "value": "5 V over USB or VIN, made 3.3 V on the board"
+        },
+        {
+            "label": "Size",
+            "value": "58 × 31 mm, its rows 27.9 mm apart: a full breadboard's width"
+        }
+    ]
+}

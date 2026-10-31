@@ -1,0 +1,119 @@
+{
+    "id": "bb_inductor",
+    "order": 8.7,
+    "label": "Inductor",
+    "hint": "Inductor (radial choke)",
+    "use": "A coil of wire on a ferrite core: it lets steady current through and resists change. With a capacitor it tunes; across a switch it kicks back as the current stops.",
+    "schematic": "inductor",
+    "ratings": [
+        {
+            "label": "Inductance",
+            "value": "10 mH ±10%"
+        },
+        {
+            "label": "Resistance",
+            "value": "about 17 Ω, the wire it is wound of"
+        },
+        {
+            "label": "Current",
+            "value": "0.18 A rated"
+        },
+        {
+            "label": "Size",
+            "value": "radial, 8 × 10 mm, legs 5 mm apart"
+        }
+    ],
+    "limits": {
+        "current": "180mA"
+    },
+    "variants": {
+        "1m": {
+            "dcr": "2.5Ω",
+            "ratings": [
+                {
+                    "label": "Inductance",
+                    "value": "1 mH ±10%"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "about 2.5 Ω"
+                },
+                {
+                    "label": "Current",
+                    "value": "0.6 A rated"
+                }
+            ],
+            "limits": {
+                "current": "600mA"
+            }
+        },
+        "10m": {
+            "dcr": "17Ω",
+            "ratings": [
+                {
+                    "label": "Inductance",
+                    "value": "10 mH ±10%"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "about 17 Ω"
+                },
+                {
+                    "label": "Current",
+                    "value": "0.18 A rated"
+                }
+            ],
+            "limits": {
+                "current": "180mA"
+            }
+        },
+        "100m": {
+            "dcr": "150Ω",
+            "ratings": [
+                {
+                    "label": "Inductance",
+                    "value": "100 mH ±10%"
+                },
+                {
+                    "label": "Resistance",
+                    "value": "about 150 Ω"
+                },
+                {
+                    "label": "Current",
+                    "value": "0.06 A rated"
+                }
+            ],
+            "limits": {
+                "current": "60mA"
+            }
+        }
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "L",
+    "aliases": ["inductor", "choke", "coil"],
+    "unit": "H",
+    "value": "10m",
+    "choices": ["1m", "10m", "100m"],
+    "width": 60,
+    "height": 60,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 20,
+            "y": 60,
+            "side": "bottom"
+        },
+        {
+            "name": "2",
+            "x": 40,
+            "y": 60,
+            "side": "bottom"
+        }
+    ],
+    "sim": "inductor",
+    "tint": "#7c5a3a"
+}

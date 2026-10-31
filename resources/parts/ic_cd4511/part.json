@@ -1,0 +1,23 @@
+{
+    "id": "system:ic_cd4511",
+    "schematic": "bcd7",
+    "use": "Turns a number on four inputs (0 to 9 in binary) into the seven segments that show it, driving a common-cathode display through a resistor a segment. It can hold the number (latch) and blank the display.",
+    "ratings": [
+        {
+            "label": "Supply",
+            "value": "3 to 18 V"
+        },
+        {
+            "label": "Inputs",
+            "value": "four, binary 0 to 9; above 9 blanks the display"
+        },
+        {
+            "label": "Outputs",
+            "value": "seven, each giving up to 25 mA: a resistor per segment"
+        },
+        {
+            "label": "Display",
+            "value": "common-cathode 7-segment"
+        }
+    ]
+}

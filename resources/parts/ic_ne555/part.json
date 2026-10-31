@@ -1,0 +1,23 @@
+{
+    "id": "system:ic_ne555",
+    "schematic": "clock",
+    "use": "The classic timer: with two resistors and a capacitor it ticks on its own, a square wave out of pin 3 -- the usual clock for logic on a breadboard. Its frequency is 1.44 ÷ ((R1 + 2 × R2) × C).",
+    "ratings": [
+        {
+            "label": "Supply",
+            "value": "4.5 to 16 V"
+        },
+        {
+            "label": "Output",
+            "value": "up to 200 mA, giving or taking"
+        },
+        {
+            "label": "Frequency",
+            "value": "1.44 ÷ ((R1 + 2 R2) × C), up to about 500 kHz"
+        },
+        {
+            "label": "Supply current",
+            "value": "about 3 mA at 5 V"
+        }
+    ]
+}

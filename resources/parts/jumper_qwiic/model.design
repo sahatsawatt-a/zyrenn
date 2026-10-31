@@ -1,0 +1,9 @@
+// Jumper wire, Qwiic to male pins
+// A 150 mm Qwiic (STEMMA QT) breadboard cable: a black 4-way JST SH plug with 1.0 mm pitch one end (-x), four 28 AWG wires (black GND, red 3.3 V, blue SDA, yellow SCL) to four Dupont pins at 2.54 mm the other
+plug: box 4.25, 6, 2.95 round 0.3 at -30, 0, 0 color #18181b
+wire_1: tube -28, -1.5, 1.5; -15, -1.5, 1.5; 0, -1.5, 6; 12, -3.81, 18; 20, -3.81, 26; 25, -3.81, 24; 25, -3.81, 13.5 thick 1 sides 8 color #18181b
+wire_2: tube -28, -0.5, 1.5; -15, -0.5, 1.5; 0, -0.5, 6; 12, -1.27, 18; 20, -1.27, 26; 25, -1.27, 24; 25, -1.27, 13.5 thick 1 sides 8 color #dc2626
+wire_3: tube -28, 0.5, 1.5; -15, 0.5, 1.5; 0, 0.5, 6; 12, 1.27, 18; 20, 1.27, 26; 25, 1.27, 24; 25, 1.27, 13.5 thick 1 sides 8 color #2563eb
+wire_4: tube -28, 1.5, 1.5; -15, 1.5, 1.5; 0, 1.5, 6; 12, 3.81, 18; 20, 3.81, 26; 25, 3.81, 24; 25, 3.81, 13.5 thick 1 sides 8 color #facc15
+housings: box 2.54, 2.54, 14 round 0.2 at 25, 0, 0 repeat 4 every 2.54 along y color #18181b
+pins: box 0.64, 0.64, 6.5 at 25, 0, -6 repeat 4 every 2.54 along y color #d4d4d8

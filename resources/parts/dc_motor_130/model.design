@@ -1,11 +1,23 @@
 // Toy DC motor, size 130
-// Near enough to scale: the kind in the course's Try it. Standing on its back: the plastic end cap with its two brass tabs, the metal can, then the shaft.
+// Near enough to scale: the kind in the course's Try it. Standing on its back: the white plastic end cap with its rear bearing and two brass tabs (the red-dot one +), the steel can crimped onto it with two flats, two vents and a stamped ring on its rounded front, the bronze bearing in its boss, then the 2 mm shaft.
 let d = 20.4
 let across = 15
-cap: cylinder d, 4 color #f1f0ea
-can: cylinder d, 25 at 0, 0, 4 color #b9bcc0
-flats: hole box 30, 8, 32 at 0, across / 2 + 4, -1 mirror y color #8f9297
-boss: cylinder 6.2, 2 at 0, 0, 29 color #b9bcc0
-shaft: cylinder 2, 8 at 0, 0, 31 color #dfe1e4
+cap: cylinder d, 4 sides 48 color #f1f0ea
+cap_lip: cylinder d - 1.2, 0.6 sides 48 at 0, 0, -0.6 color #e7e5dc
+cap_flats: hole box 30, 8, 6 at 0, across / 2 + 4, -1 mirror y color #ebe9e1
+can: revolve 0, 0; 10.2, 0; 10.2, 24.1; 10.12, 24.5; 9.9, 24.78; 9.5, 24.95; 8.9, 25; 0, 25 sides 64 at 0, 0, 4 color #b9bcc0
+seam: cylinder d + 0.3, 0.7 sides 64 at 0, 0, 3.7 color #a3a7ad
+flats: hole box 30, 8, 30 at 0, across / 2 + 4, 3.5 mirror y color #b3b6bb
+// Where the can is bent over onto the cap, on its round sides
+crimps: box 0.7, 2.2, 1.6 at 10.25, 0, 3.2 mirror x color #a3a7ad
+// Its front: a stamped ring, two vents, the boss and its bearing
+ring: cylinder 13, 0.12 hole 12.2 sides 48 at 0, 0, 29 color #9ca0a6
+vents: box 1.6, 4, 0.05 at 6.3, 0, 28.96 mirror x color #26272b
+boss: cylinder 6.2, 2 sides 32 at 0, 0, 29 color #b9bcc0
+bearing: cylinder 3.6, 0.3 sides 24 at 0, 0, 31 color #b08d57
+shaft: cylinder 2, 8 sides 20 at 0, 0, 31 color #dfe1e4
+// Behind: the rear bearing's housing, the brass tabs with their holes, and the + dot
+rear: cylinder 6, 1 sides 32 at 0, 0, -1.6 color #e7e5dc
 tab: box 2.6, 0.5, 4.5 at 6.5, 0, -4.5 mirror x color #c9a23a
 tab_hole: hole cylinder 1.2, 1 turn 90, 0, 0 at 6.5, 0.6, -2.4 mirror x
+plus_dot: cylinder 1.4, 0.1 sides 16 at 6.5, -2.2, -0.7 color #dc2626

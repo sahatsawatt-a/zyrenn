@@ -1,0 +1,7 @@
+// Inductor, {{said}}
+// A radial choke: copper wire wound on a ferrite bobbin 8 mm across and 10 mm tall, its two legs 5 mm apart out of the bottom flange
+base_flange: cylinder 8.4, 1.2 at 0, 0, 0.6 color #3f3f46
+winding: cylinder 7.6, 7.4 at 0, 0, 1.8 color #b45309
+wire_turns: coil 7.8, 7.2, 16 thick 0.3 at 0, 0, 1.9 color #c2410c
+top_flange: cylinder 8.4, 1.2 at 0, 0, 9.2 color #3f3f46
+legs: box 0.6, 0.6, 7.6 at 0, 0, -7 repeat 2 every 5 along x color #c0c4c8

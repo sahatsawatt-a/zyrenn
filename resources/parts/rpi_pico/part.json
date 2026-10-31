@@ -1,0 +1,27 @@
+{
+    "id": "system:rpi_pico",
+    "schematic": "pico",
+    "use": "The Raspberry Pi Pico: a fast little board for MicroPython or Arduino sketches, 26 pins at 3.3 V, pushed into a breadboard across its middle. Not made for 5 V on its pins.",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "RP2040, two cores at 133 MHz, 264 KB memory, 2 MB flash"
+        },
+        {
+            "label": "Pins",
+            "value": "26, 3.3 V; not made for 5 V"
+        },
+        {
+            "label": "Analog",
+            "value": "three inputs, 12-bit, 0 to 3.3 V"
+        },
+        {
+            "label": "Supply",
+            "value": "1.8 to 5.5 V on VSYS, or 5 V over USB"
+        },
+        {
+            "label": "Size",
+            "value": "51 × 21 mm, its rows 17.78 mm apart"
+        }
+    ]
+}

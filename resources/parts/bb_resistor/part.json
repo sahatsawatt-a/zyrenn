@@ -16,7 +16,7 @@
         },
         {
             "label": "Tolerance",
-            "value": "±5% (the gold band)"
+            "value": "±5% (the gold band); ±1% (brown, five bands, a blue body) when its value says \"1%\""
         },
         {
             "label": "Voltage",
@@ -61,5 +61,6 @@
         }
     ],
     "sim": "resistor",
-    "tint": "#e8d3a8"
+    "tint": "#e8d3a8",
+    "tolerance": "5%"
 }

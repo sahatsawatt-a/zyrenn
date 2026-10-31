@@ -1,0 +1,27 @@
+{
+    "id": "system:relay_module_1",
+    "schematic": "relay_module",
+    "use": "A relay on a board with what it needs to be switched from a pin: a transistor, a diode and a light. It switches a lamp, a pump, a fan -- even mains -- on its screw terminals, kept apart from the board. Mains only for those who know how.",
+    "ratings": [
+        {
+            "label": "Coil",
+            "value": "5 V, about 70 mA (taken through the board's transistor)"
+        },
+        {
+            "label": "Contacts",
+            "value": "10 A at 250 V AC, 10 A at 30 V DC"
+        },
+        {
+            "label": "Input",
+            "value": "IN, HIGH to switch on (some boards switch on LOW)"
+        },
+        {
+            "label": "Terminals",
+            "value": "COM, and NO (joined while on) or NC (joined while off)"
+        },
+        {
+            "label": "Size",
+            "value": "50 × 26 mm"
+        }
+    ]
+}

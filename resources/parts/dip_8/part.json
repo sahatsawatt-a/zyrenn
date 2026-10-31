@@ -1,0 +1,15 @@
+{
+    "id": "system:dip_8",
+    "schematic": "chip",
+    "use": "A chip with eight legs through the board, four down each side: small timers, op-amps and EEPROMs come so. It straddles a breadboard's middle, a row of holes for each leg.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm between legs, 7.62 mm between the rows"
+        },
+        {
+            "label": "Body",
+            "value": "9.8 × 6.35 mm, 3.3 mm tall"
+        }
+    ]
+}

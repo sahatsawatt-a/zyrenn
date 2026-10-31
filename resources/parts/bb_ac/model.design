@@ -1,0 +1,13 @@
+// AC adapter, {{said}}
+// A plug-in AC adapter: its black body with the two flat mains pins on the back, 60 × 48 × 38 mm, a cable out of the bottom to a barrel plug in a screw-terminal adapter with its red and black leads
+body: box 60, 38, 48 round 4 at 0, 0, 30 color #2a2a2d
+face: box 52, 2, 18 round 2 at 0, -19.2, 52 color #3a3a3e
+mains_pins: box 1.5, 6.3, 18 at 0, 23, 50 repeat 2 every 12.7 along x color #c9ccd1
+label: text "AC" size 9 depth 0.3 at 0, -19.4, 40 turn 90, 0, 0 color #f4f4f5
+grommet: cylinder 8, 6 at 0, 0, 24 color #27272a
+cable: tube 0, 0, 25; 0, 0, 10; 2, -4, 2; 8, -14, -2; 14, -22, -2 thick 3.5 sides 12 color #1f1f22
+barrel: cylinder 9, 14 at 15, -24, -6.5 turn 90, 0, 60 color #27272a
+terminal: box 12, 16, 10 round 1 at 21, -36, -12 color #1d4ed8
+screws: cylinder 4, 1 at 21, -32, -2 repeat 2 every 8 along y color #c9ccd1
+lead_l: tube 18, -40, -12; 18, -40, -20; 18, -40, -32 thick 0.8 sides 8 color #b91c1c
+lead_n: tube 24, -40, -12; 24, -40, -20; 24, -40, -32 thick 0.8 sides 8 color #1f2937

@@ -30,10 +30,16 @@ class CircuitTest extends TestCase
         return $user->circuits()->latest('id')->firstOrFail();
     }
 
-    public function test_a_new_circuit_starts_with_an_uno_beside_a_breadboard_unless_asked_otherwise()
+    public function test_a_new_circuit_starts_empty_or_with_an_uno_beside_a_breadboard_when_asked()
     {
         $user = User::factory()->create();
-        $board = $this->circuit($user);
+
+        // Nothing on it it doesn't need: no breadboard, no board
+        $empty = $this->circuit($user);
+        $this->assertSame(Board::CIRCUIT, $empty->kind);
+        $this->assertSame([], array_column($empty->content['items'] ?? [], 'symbol'));
+
+        $board = $this->circuit($user, ['start' => 'uno']);
 
         $this->assertSame(Board::CIRCUIT, $board->kind);
         $this->assertTrue($board->isCircuit());
@@ -103,7 +109,7 @@ class CircuitTest extends TestCase
     public function test_it_is_listed_with_circuits_and_not_with_boards()
     {
         $user = User::factory()->create();
-        $board = $this->circuit($user);
+        $board = $this->circuit($user, ['start' => 'uno']);
         $plain = Board::factory()->for($user)->create();
 
         $this->get(route('circuits.index'))->assertInertia(fn (Assert $page) => $page

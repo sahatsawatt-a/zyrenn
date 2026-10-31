@@ -8,6 +8,7 @@
 //
 // The server reads the same records from parts.json, kept in step with
 // these (breadboard.test.ts writes it with WRITE_PARTS=1).
+import type { Motion } from './motion';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import { edited } from '@/features/designs/system/edited';
 import { FILLS, filledArt, painted } from './edits';
@@ -46,7 +47,14 @@ export type PartRecord = Omit<SymbolDef, 'art'> & {
     // the volts it drops, its own lines of ratings
     variants?: Record<
         string,
-        { colour?: string; drop?: string; ratings?: Rating[] }
+        {
+            colour?: string;
+            drop?: string;
+            // An inductor's: the resistance of the wire it is wound of
+            dcr?: string;
+            ratings?: Rating[];
+            limits?: Limits;
+        }
     >;
     // What it is for, and how this one differs from the others of its kind
     use?: string;
@@ -64,6 +72,10 @@ export type PartRecord = Omit<SymbolDef, 'art'> & {
     capacity?: string;
     // A motor: how many times its running current it draws as it starts
     start?: number;
+    // How near its value it is made: "5%" (a resistor's gold band)
+    tolerance?: string;
+    // What moves in its 3D, and what sets it on a circuit (motion.ts)
+    motion?: Motion[];
 };
 
 const folder = (path: string) => /\/parts\/([^/]+)\//.exec(path)![1];
@@ -256,7 +268,9 @@ const SCALE: Record<string, number> = {
  * what the value says of itself -- "220 1W", "1/2W", "led red 30mA".
  */
 export const limitsFor = (id: string, value: string): Limits | undefined => {
-    const limits = recordOf(id)?.limits;
+    const own = recordOf(id)?.limits;
+    const varied = variantOf(id, value)?.limits;
+    const limits = own || varied ? { ...own, ...varied } : undefined;
     const fraction = /(\d+)\s*\/\s*(\d+)\s*W\b/.exec(value);
     const watts = /(\d+(?:\.\d+)?\s*m?W)\b/.exec(value);
     const amps = /(\d+(?:\.\d+)?\s*[mµu]?A)\b/.exec(value);
@@ -293,6 +307,22 @@ export const ordinaryLimits = (kind: string): Limits | undefined => {
 /** The breadboard's parts that have a 3D design. */
 export const MODELLED = Object.keys(PARTS).filter((id) => id in MODELS);
 
+/**
+ * How near its value a part is made, as a share: as its value says ("220
+ * 1%"), else as its record does -- a resistor ±5%. Null for one not held to it.
+ */
+export const toleranceOf = (id: string, value: string): number | null => {
+    const said = /(\d+(?:\.\d+)?)\s*%/.exec(value);
+    const kept = /(\d+(?:\.\d+)?)\s*%/.exec(recordOf(id)?.tolerance ?? '');
+    const share = said ?? kept;
+
+    return share ? Number(share[1]) / 100 : null;
+};
+
+/** Whether a resistor is a close one, ±1% or nearer: five bands, a blue body. */
+export const precise = (id: string, value: string): boolean =>
+    (toleranceOf(id, value) ?? 1) <= 0.01;
+
 /** A value of a part as it is marked on it -- its bands, code or print -- and how that reads. */
 export const markedOf = (id: string, value: string): Marked | null => {
     const record = recordOf(id);
@@ -305,7 +335,9 @@ export const markedOf = (id: string, value: string): Marked | null => {
     const amount = record.unit ? readAmount(given) : null;
 
     return markedAs(
-        record.marking,
+        record.marking.kind === 'bands' && precise(id, given)
+            ? { ...record.marking, bands: 5 }
+            : record.marking,
         given,
         record.unit ?? '',
         amount !== null && record.unit ? writtenOf(amount, record.unit) : given,

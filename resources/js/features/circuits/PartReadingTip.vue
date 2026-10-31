@@ -74,10 +74,22 @@ const shown = computed(() => {
         return null;
     }
 
+    // On AC, as a meter on AC reads it: rms, and the peak; a smoothed
+    // supply, its mean and its ripple
+    const ac = reading.ac;
+    const smoothed =
+        !!ac && Math.abs(ac.mean) > 0.5 && ac.ripple < Math.abs(ac.mean);
     const words = [
         wordsOf(item).name,
-        volts(reading.voltage),
-        amps(reading.current),
+        ...(ac && !smoothed
+            ? [`${volts(ac.rms)} AC (${volts(ac.peak)} peak)`, amps(ac.current)]
+            : ac
+              ? [
+                    volts(ac.mean),
+                    `ripple ${volts(ac.ripple)}`,
+                    amps(reading.current),
+                ]
+              : [volts(reading.voltage), amps(reading.current)]),
         ...(reading.state ? [reading.state] : []),
         ...(reading.mode ? [reading.mode] : []),
         ...(reading.angle !== undefined ? [`${reading.angle}°`] : []),
@@ -100,9 +112,14 @@ const shown = computed(() => {
                 ? `printed ${marked.text}`
                 : '';
 
+    // As far off as its resistors' tolerance could make it
+    const spread = reading.spread
+        ? `${amps(Math.min(...reading.spread.current.map(Math.abs)))} to ${amps(Math.max(...reading.spread.current.map(Math.abs)))} within tolerance`
+        : '';
+
     return {
         item,
-        text: [words.join(' · '), marking].filter(Boolean).join('\n'),
+        text: [words.join(' · '), spread, marking].filter(Boolean).join('\n'),
     };
 });
 </script>

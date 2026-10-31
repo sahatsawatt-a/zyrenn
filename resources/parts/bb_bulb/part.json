@@ -100,5 +100,16 @@
     ],
     "sim": "lamp",
     "tint": "#fde68a",
-    "start": 10
+    "start": 10,
+    "motion": [
+        {
+            "parts": ["filament", "glass"],
+            "glow": {
+                "colour": "heat",
+                "at": [0, 0, 21],
+                "reach": 24
+            },
+            "live": "glow"
+        }
+    ]
 }

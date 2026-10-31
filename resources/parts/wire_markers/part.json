@@ -1,0 +1,19 @@
+{
+    "id": "system:wire_markers",
+    "schematic": "label",
+    "use": "Printed sleeves slid onto a wire's ends, the same number at both, so a wire that runs out of sight is matched end to end. A net label on a diagram does the same: wires with the same name are joined.",
+    "ratings": [
+        {
+            "label": "Kind",
+            "value": "clip-on or heat-shrink sleeves printed 0 to 9 and A to Z"
+        },
+        {
+            "label": "Fits",
+            "value": "wire 1.5 to 2.5 mm², about 3 to 4 mm across its insulation"
+        },
+        {
+            "label": "Use",
+            "value": "the same number at each end of one wire"
+        }
+    ]
+}

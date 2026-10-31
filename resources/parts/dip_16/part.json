@@ -1,0 +1,15 @@
+{
+    "id": "system:dip_16",
+    "schematic": "chip",
+    "use": "A chip with sixteen legs through the board, eight down each side: decoders, shift registers, display drivers. It straddles a breadboard's middle; pin 16 is its supply, pin 8 ground.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm between legs, 7.62 mm between the rows"
+        },
+        {
+            "label": "Body",
+            "value": "19.9 × 6.35 mm, 3.3 mm tall"
+        }
+    ]
+}

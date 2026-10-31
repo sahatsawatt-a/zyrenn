@@ -1,0 +1,263 @@
+{
+    "id": "bb_esp32",
+    "order": 3.5,
+    "label": "ESP32 DevKit",
+    "hint": "ESP32 DevKit (30 pins)",
+    "use": "An ESP32 board: Wi-Fi and Bluetooth, and 3.3 V pins, set by hand here. A 5 V sensor's output harms its pins: bring it down to 3.3 V with two resistors or a level shifter. GPIO 34 to 39 only read.",
+    "schematic": "esp32",
+    "ratings": [
+        {
+            "label": "Chip",
+            "value": "ESP32-WROOM-32: two cores at 240 MHz, Wi-Fi, Bluetooth"
+        },
+        {
+            "label": "Logic",
+            "value": "3.3 V: HIGH from 2.5 V, LOW below 0.8 V; 3.6 V at most on a pin"
+        },
+        {
+            "label": "Pin current",
+            "value": "20 mA as set, 40 mA at most"
+        },
+        {
+            "label": "Power",
+            "value": "5 V on VIN or USB; its 3V3 pin gives about 0.5 A beyond what the ESP32 takes"
+        },
+        {
+            "label": "Input only",
+            "value": "GPIO 34, 35, 36 (VP), 39 (VN): no output, no pull-up"
+        },
+        {
+            "label": "At start",
+            "value": "GPIO12 must not be held HIGH, or it won't boot"
+        },
+        {
+            "label": "Size",
+            "value": "51 × 28 mm, rows 25.4 mm apart: too wide to leave room on a breadboard"
+        }
+    ],
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["esp32", "esp-32", "esp32 devkit", "doit devkit"],
+    "module": true,
+    "width": 400,
+    "height": 240,
+    "labels": "none",
+    "buses": [["GND", "GND2"]],
+    "pins": [
+        {
+            "name": "VIN",
+            "x": 40,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "GND",
+            "x": 60,
+            "y": 20,
+            "side": "top",
+            "aliases": []
+        },
+        {
+            "name": "GPIO13",
+            "x": 80,
+            "y": 20,
+            "side": "top",
+            "aliases": ["13", "D13", "IO13", "G13"]
+        },
+        {
+            "name": "GPIO12",
+            "x": 100,
+            "y": 20,
+            "side": "top",
+            "aliases": ["12", "D12", "IO12", "G12"]
+        },
+        {
+            "name": "GPIO14",
+            "x": 120,
+            "y": 20,
+            "side": "top",
+            "aliases": ["14", "D14", "IO14", "G14"]
+        },
+        {
+            "name": "GPIO27",
+            "x": 140,
+            "y": 20,
+            "side": "top",
+            "aliases": ["27", "D27", "IO27", "G27"]
+        },
+        {
+            "name": "GPIO26",
+            "x": 160,
+            "y": 20,
+            "side": "top",
+            "aliases": ["26", "D26", "IO26", "G26"]
+        },
+        {
+            "name": "GPIO25",
+            "x": 180,
+            "y": 20,
+            "side": "top",
+            "aliases": ["25", "D25", "IO25", "G25"]
+        },
+        {
+            "name": "GPIO33",
+            "x": 200,
+            "y": 20,
+            "side": "top",
+            "aliases": ["33", "D33", "IO33", "G33"]
+        },
+        {
+            "name": "GPIO32",
+            "x": 220,
+            "y": 20,
+            "side": "top",
+            "aliases": ["32", "D32", "IO32", "G32"]
+        },
+        {
+            "name": "GPIO35",
+            "x": 240,
+            "y": 20,
+            "side": "top",
+            "aliases": ["35", "D35", "IO35", "G35"]
+        },
+        {
+            "name": "GPIO34",
+            "x": 260,
+            "y": 20,
+            "side": "top",
+            "aliases": ["34", "D34", "IO34", "G34"]
+        },
+        {
+            "name": "GPIO39",
+            "x": 280,
+            "y": 20,
+            "side": "top",
+            "aliases": ["VN", "39", "D39", "IO39", "G39"]
+        },
+        {
+            "name": "GPIO36",
+            "x": 300,
+            "y": 20,
+            "side": "top",
+            "aliases": ["VP", "36", "D36", "IO36", "G36"]
+        },
+        {
+            "name": "EN",
+            "x": 320,
+            "y": 20,
+            "side": "top",
+            "aliases": ["RST", "RESET"]
+        },
+        {
+            "name": "3V3",
+            "x": 40,
+            "y": 220,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "GND2",
+            "x": 60,
+            "y": 220,
+            "side": "bottom",
+            "aliases": []
+        },
+        {
+            "name": "GPIO15",
+            "x": 80,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["15", "D15", "IO15", "G15"]
+        },
+        {
+            "name": "GPIO2",
+            "x": 100,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["2", "D2", "IO2", "G2"]
+        },
+        {
+            "name": "GPIO4",
+            "x": 120,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["4", "D4", "IO4", "G4"]
+        },
+        {
+            "name": "GPIO16",
+            "x": 140,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["RX2", "16", "D16", "IO16", "G16"]
+        },
+        {
+            "name": "GPIO17",
+            "x": 160,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["TX2", "17", "D17", "IO17", "G17"]
+        },
+        {
+            "name": "GPIO5",
+            "x": 180,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["5", "D5", "IO5", "G5"]
+        },
+        {
+            "name": "GPIO18",
+            "x": 200,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["18", "D18", "IO18", "G18"]
+        },
+        {
+            "name": "GPIO19",
+            "x": 220,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["19", "D19", "IO19", "G19"]
+        },
+        {
+            "name": "GPIO21",
+            "x": 240,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["21", "D21", "IO21", "G21"]
+        },
+        {
+            "name": "RX0",
+            "x": 260,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["GPIO3", "RX", "3"]
+        },
+        {
+            "name": "TX0",
+            "x": 280,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["GPIO1", "TX", "1"]
+        },
+        {
+            "name": "GPIO22",
+            "x": 300,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["22", "D22", "IO22", "G22"]
+        },
+        {
+            "name": "GPIO23",
+            "x": 320,
+            "y": 220,
+            "side": "bottom",
+            "aliases": ["23", "D23", "IO23", "G23"]
+        }
+    ],
+    "sim": "arduino",
+    "tint": "#1f2937"
+}

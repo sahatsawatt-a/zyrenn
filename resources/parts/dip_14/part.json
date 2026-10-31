@@ -1,0 +1,15 @@
+{
+    "id": "system:dip_14",
+    "schematic": "chip",
+    "use": "A chip with fourteen legs through the board, seven down each side: the 74HC logic chips -- gates, flip-flops -- come so. It straddles a breadboard's middle; pin 14 is its supply, pin 7 ground.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "2.54 mm between legs, 7.62 mm between the rows"
+        },
+        {
+            "label": "Body",
+            "value": "19.3 × 6.35 mm, 3.3 mm tall"
+        }
+    ]
+}

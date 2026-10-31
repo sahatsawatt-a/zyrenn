@@ -56,5 +56,16 @@
     ],
     "sim": "motor",
     "tint": "#a1a1aa",
-    "start": 5
+    "start": 5,
+    "motion": [
+        {
+            "parts": ["pinion*"],
+            "spin": {
+                "axis": "z",
+                "about": [0, 0, 0],
+                "rate": 3
+            },
+            "live": "speed"
+        }
+    ]
 }

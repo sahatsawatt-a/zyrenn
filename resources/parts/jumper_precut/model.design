@@ -1,0 +1,17 @@
+// Jumper wire, Pre-cut solid-core kit
+// U-shaped pieces of 22 AWG solid wire from a kit, flat to the board: spans of 2, 3, 5, 8 and 12 holes (5.08 to 30.48 mm), each length its own colour, bare tinned legs 6 mm long bent down to go in the holes
+bridge_2: tube -1.64, -10.16, 1.2; 1.64, -10.16, 1.2 thick 1.3 sides 10 color #dc2626
+leg_2: tube -2.54, -10.16, -6; -2.54, -10.16, 0.6; -1.64, -10.16, 1.2 thick 0.64 sides 8 color #c9ccd1
+leg_2_2: tube 2.54, -10.16, -6; 2.54, -10.16, 0.6; 1.64, -10.16, 1.2 thick 0.64 sides 8 color #c9ccd1
+bridge_3: tube -2.91, -5.08, 1.2; 2.91, -5.08, 1.2 thick 1.3 sides 10 color #f97316
+leg_3: tube -3.81, -5.08, -6; -3.81, -5.08, 0.6; -2.91, -5.08, 1.2 thick 0.64 sides 8 color #c9ccd1
+leg_3_2: tube 3.81, -5.08, -6; 3.81, -5.08, 0.6; 2.91, -5.08, 1.2 thick 0.64 sides 8 color #c9ccd1
+bridge_5: tube -5.45, 0.0, 1.2; 5.45, 0.0, 1.2 thick 1.3 sides 10 color #facc15
+leg_5: tube -6.35, 0.0, -6; -6.35, 0.0, 0.6; -5.45, 0.0, 1.2 thick 0.64 sides 8 color #c9ccd1
+leg_5_2: tube 6.35, 0.0, -6; 6.35, 0.0, 0.6; 5.45, 0.0, 1.2 thick 0.64 sides 8 color #c9ccd1
+bridge_8: tube -9.26, 5.08, 1.2; 9.26, 5.08, 1.2 thick 1.3 sides 10 color #16a34a
+leg_8: tube -10.16, 5.08, -6; -10.16, 5.08, 0.6; -9.26, 5.08, 1.2 thick 0.64 sides 8 color #c9ccd1
+leg_8_2: tube 10.16, 5.08, -6; 10.16, 5.08, 0.6; 9.26, 5.08, 1.2 thick 0.64 sides 8 color #c9ccd1
+bridge_12: tube -14.34, 10.16, 1.2; 14.34, 10.16, 1.2 thick 1.3 sides 10 color #2563eb
+leg_12: tube -15.24, 10.16, -6; -15.24, 10.16, 0.6; -14.34, 10.16, 1.2 thick 0.64 sides 8 color #c9ccd1
+leg_12_2: tube 15.24, 10.16, -6; 15.24, 10.16, 0.6; 14.34, 10.16, 1.2 thick 0.64 sides 8 color #c9ccd1

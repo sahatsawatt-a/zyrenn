@@ -1,0 +1,27 @@
+{
+    "id": "system:wago_221_413",
+    "schematic": "junction",
+    "use": "Joins three wires at one point, as a junction dot does on a diagram: lift a lever, push a stripped end in, close it. Nothing to solder or twist, and each wire comes out again with its lever up.",
+    "ratings": [
+        {
+            "label": "Ways",
+            "value": "3 wires joined"
+        },
+        {
+            "label": "Wire",
+            "value": "0.2 to 4 mm² (24 to 12 AWG), solid or stranded"
+        },
+        {
+            "label": "Rating",
+            "value": "450 V, 32 A"
+        },
+        {
+            "label": "Strip",
+            "value": "11 mm of insulation off each end"
+        },
+        {
+            "label": "Size",
+            "value": "18.7 × 13.1 × 8.2 mm"
+        }
+    ]
+}

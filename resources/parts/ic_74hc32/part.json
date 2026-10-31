@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc32",
+    "schematic": "or",
+    "use": "Four OR gates in one chip: each output is HIGH while either of its inputs is, or both.",
+    "ratings": [
+        {
+            "label": "Gates",
+            "value": "four, 2 inputs each"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "4 mA at 4.5 V for a clean level; 25 mA at most"
+        },
+        {
+            "label": "Delay",
+            "value": "about 10 ns at 4.5 V"
+        }
+    ]
+}

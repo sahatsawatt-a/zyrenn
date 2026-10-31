@@ -1,24 +1,37 @@
 import { useResizeObserver } from '@vueuse/core';
 import {
+    AgXToneMapping,
     Box3,
+    CanvasTexture,
     Color,
     DirectionalLight,
     GridHelper,
     Group,
+    HalfFloatType,
     HemisphereLight,
+    Mesh,
+    MeshStandardMaterial,
+    NoToneMapping,
     OrthographicCamera,
+    PCFShadowMap,
     PMREMGenerator,
     PerspectiveCamera,
+    PlaneGeometry,
     Quaternion,
     Scene,
     Sphere,
     Vector2,
     Vector3,
     WebGLRenderer,
+    WebGLRenderTarget,
 } from 'three';
 import type { Camera, Object3D } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { VIEW_FROM } from './views';
@@ -32,6 +45,11 @@ import type { ViewName } from './views';
 // background follows the page's dark mode. Whatever is marked
 // `userData.unpictured` (a part's handles, the outline of the one chosen) is
 // on the screen only, never in a picture taken of it.
+//
+// Its room's lights can be put out (`lit`), to see what shines as it would
+// in the dark: on a tabletop in place of the floor's grid, lit only by what
+// shines -- falling off as light does, casting shadows, a glare round what
+// is brightest. Whatever shines is marked `userData.shines` (moving.ts).
 
 export type Stage = ReturnType<typeof useModelStage>;
 
@@ -54,11 +72,69 @@ export function useModelStage(
     /** What is shown goes in here. */
     const pivot = new Group();
     scene.add(pivot, camera);
-    scene.add(new HemisphereLight(0xffffff, 0x666666, 1.2));
+    const skylight = new HemisphereLight(0xffffff, 0x666666, 1.2);
+    scene.add(skylight);
     // A light on the camera, so whichever side is turned to you is lit
     const headlight = new DirectionalLight(0xffffff, 1.4);
     headlight.position.set(0.5, 1, 1);
     camera.add(headlight);
+
+    /** Whether the room's lights are on; off, only what shines lights it. */
+    const lit = ref(true);
+    // What it stands on in the dark, catching the light of what shines:
+    // round, fading out at its edge into the dark
+    const tableFade = document.createElement('canvas');
+    tableFade.width = tableFade.height = 128;
+    const fade = tableFade.getContext('2d')!;
+    const ring = fade.createRadialGradient(64, 64, 0, 64, 64, 64);
+    ring.addColorStop(0.35, '#fff');
+    ring.addColorStop(1, '#000');
+    fade.fillStyle = ring;
+    fade.fillRect(0, 0, 128, 128);
+    const table = new Mesh(
+        new PlaneGeometry(1, 1),
+        new MeshStandardMaterial({
+            color: '#7a7067',
+            roughness: 0.85,
+            alphaMap: new CanvasTexture(tableFade),
+            transparent: true,
+            depthWrite: false,
+        }),
+    );
+    table.rotation.x = -Math.PI / 2;
+    table.receiveShadow = true;
+    table.visible = false;
+    scene.add(table);
+    // The glare round what is brightest, drawn in the dark only: over a
+    // light room a glare whites everything out
+    let glare: EffectComposer | null = null;
+    const glareOf = (on: WebGLRenderer) => {
+        if (!glare) {
+            const size = on.getSize(new Vector2());
+            glare = new EffectComposer(
+                on,
+                // Its edges smoothed, as the screen's are
+                new WebGLRenderTarget(size.x, size.y, {
+                    type: HalfFloatType,
+                    samples: 4,
+                }),
+            );
+            glare.addPass(new RenderPass(scene, camera));
+            const bloom = new UnrealBloomPass(size, 0.6, 0.5, 0.55);
+            // Brought in gently over a wide band, not at once at a line: a
+            // bulb coming up glares more and more, and what is thinner than
+            // a dot (a filament) doesn't flicker it as the view turns
+            (
+                bloom.highPassUniforms as { smoothWidth: { value: number } }
+            ).smoothWidth.value = 0.6;
+            glare.addPass(bloom);
+            glare.addPass(new OutputPass());
+            glare.setPixelRatio(on.getPixelRatio());
+            glare.setSize(size.x, size.y);
+        }
+
+        return glare;
+    };
 
     const draw = () => {
         if (frame || !renderer) {
@@ -69,7 +145,16 @@ export function useModelStage(
             frame = 0;
             // Damping keeps it moving after a flick; update says "change" again
             controls?.update();
-            renderer?.render(scene, camera);
+
+            if (!renderer) {
+                return;
+            }
+
+            if (lit.value) {
+                renderer.render(scene, camera);
+            } else {
+                glareOf(renderer).render();
+            }
         });
     };
 
@@ -81,17 +166,48 @@ export function useModelStage(
     const themeWatch = new MutationObserver(readTheme);
 
     const paintBackground = () => {
-        scene.background = new Color(dark.value ? '#1c1c1f' : '#f4f4f5');
+        const out = !lit.value;
+        scene.background = new Color(
+            out ? '#050506' : dark.value ? '#1c1c1f' : '#f4f4f5',
+        );
+        skylight.intensity = out ? 0.03 : 1.2;
+        headlight.intensity = out ? 0.05 : 1.4;
+        scene.environmentIntensity = out ? 0.02 : 0.5;
+        table.visible = out;
 
         if (grid) {
+            grid.visible = !out;
+
             for (const material of [grid.material].flat()) {
                 material.opacity = dark.value ? 0.25 : 0.4;
             }
         }
 
+        if (renderer) {
+            // Light as the eye takes it: what is very bright goes to white
+            renderer.toneMapping = out ? AgXToneMapping : NoToneMapping;
+            renderer.shadowMap.enabled = out;
+        }
+
+        // In the dark what is solid casts a shadow; what shines, or is seen
+        // through, doesn't
+        pivot.traverse((part) => {
+            if (!(part instanceof Mesh)) {
+                return;
+            }
+
+            const materials = [part.material].flat();
+            part.castShadow =
+                out &&
+                !part.userData.shines &&
+                materials.every((material) => !material.transparent);
+            part.receiveShadow = out;
+            materials.forEach((material) => (material.needsUpdate = true));
+        });
+
         draw();
     };
-    watch(dark, paintBackground);
+    watch([dark, lit], paintBackground);
 
     // ---- what is shown ----
 
@@ -139,6 +255,9 @@ export function useModelStage(
             0x888888,
         );
         grid.position.set(middle.x, box.isEmpty() ? 0 : box.min.y, middle.z);
+        // Wide enough that its edge is out in the dark
+        table.position.copy(grid.position);
+        table.scale.setScalar(Math.max(extent.x, extent.z, 1) * 8);
         for (const material of [grid.material].flat()) {
             material.transparent = true;
         }
@@ -148,8 +267,7 @@ export function useModelStage(
             const radius = box.isEmpty()
                 ? 1
                 : box.getBoundingSphere(new Sphere()).radius || 1;
-            const distance =
-                (radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.05;
+            const distance = distanceFor(radius);
 
             camera.near = distance / 100;
             camera.far = distance * 100;
@@ -306,9 +424,17 @@ export function useModelStage(
               };
     };
 
-    /** How far back a camera stands to have all of it in view. */
-    const distanceFor = (radius: number) =>
-        (radius / Math.sin((camera.fov * Math.PI) / 360)) * 1.05;
+    /**
+     * How far back a camera stands to have all of it in view: across as well
+     * as up and down, so a view taller than it is wide -- a phone's -- has
+     * the whole of it, not only its height.
+     */
+    const distanceFor = (radius: number) => {
+        const up = (camera.fov * Math.PI) / 360;
+        const across = Math.atan(Math.tan(up) * (camera.aspect || 1));
+
+        return (radius / Math.sin(Math.min(up, across))) * 1.05;
+    };
 
     /** Turned to look at it from `view`, all of it framed; turning by hand goes on from there. */
     const lookFrom = (view: ViewName) => {
@@ -438,6 +564,7 @@ export function useModelStage(
         }
 
         renderer.setSize(width, height, false);
+        glare?.setSize(width, height);
         camera.aspect = width / height;
         camera.updateProjectionMatrix();
         draw();
@@ -468,6 +595,7 @@ export function useModelStage(
         }
 
         renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.type = PCFShadowMap;
         renderer.domElement.classList.add('model-canvas');
         host.value?.prepend(renderer.domElement);
 
@@ -496,6 +624,10 @@ export function useModelStage(
         themeWatch.disconnect();
         controls?.dispose();
         grid?.dispose();
+        glare?.dispose();
+        table.geometry.dispose();
+        table.material.alphaMap?.dispose();
+        table.material.dispose();
         scene.environment?.dispose();
         renderer?.dispose();
         // Browsers keep only so many 3D canvases; give this one back now
@@ -518,6 +650,7 @@ export function useModelStage(
         pivot,
         camera,
         failed,
+        lit,
         draw,
         show,
         resetView,

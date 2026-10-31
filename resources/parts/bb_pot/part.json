@@ -64,5 +64,17 @@
         }
     ],
     "sim": "pot",
-    "tint": "#2563eb"
+    "tint": "#2563eb",
+    "motion": [
+        {
+            "parts": ["shaft", "knurl_*", "slot", "pointer"],
+            "turn": {
+                "axis": "z",
+                "about": [0, 0, 0],
+                "from": -135,
+                "to": 135
+            },
+            "live": "knob"
+        }
+    ]
 }

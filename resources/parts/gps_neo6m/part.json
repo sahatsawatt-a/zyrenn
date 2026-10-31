@@ -1,0 +1,27 @@
+{
+    "id": "system:gps_neo6m",
+    "schematic": "gps",
+    "use": "Where in the world it is, from the satellites: latitude, longitude, height and the exact time, sent as lines of text over serial once a second. Needs the sky -- outside or by a window -- and half a minute to find itself the first time.",
+    "ratings": [
+        {
+            "label": "Receiver",
+            "value": "u-blox NEO-6M, 50 channels"
+        },
+        {
+            "label": "Position",
+            "value": "to about 2.5 m"
+        },
+        {
+            "label": "First fix",
+            "value": "about 27 s cold, 1 s hot"
+        },
+        {
+            "label": "Serial",
+            "value": "9600 baud, NMEA sentences, once a second"
+        },
+        {
+            "label": "Supply",
+            "value": "3.3 to 5 V, about 45 mA"
+        }
+    ]
+}

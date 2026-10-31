@@ -1,0 +1,30 @@
+{
+    "id": "system:estop_button",
+    "schematic": "contact_nc",
+    "use": "A normally closed contact: joined until it is pressed. The red mushroom latches down when hit and opens the circuit, cutting a machine's power whatever else is wrong; twisted, it springs back and closes again.",
+    "ratings": [
+        {
+            "label": "Contacts",
+            "value": "1 NC, 10 A at 240 V AC"
+        },
+        {
+            "label": "Action",
+            "value": "latches when pressed; twist to release"
+        },
+        {
+            "label": "Mounting",
+            "value": "22 mm panel hole"
+        },
+        {
+            "label": "Head",
+            "value": "40 mm red mushroom on a yellow ring"
+        }
+    ],
+    "motion": [
+        {
+            "parts": ["head"],
+            "slide": [0, 0, -4],
+            "live": "pressed"
+        }
+    ]
+}

@@ -90,14 +90,19 @@ describe('a part as an admin changed it', () => {
         expect(filledNames('bb_resistor')).toEqual([
             'band_1',
             'band_2',
+            'band_extra',
             'band_3',
             'band_4',
+            'body',
         ]);
         expect(filledNames('bb_ldr')).toEqual([]);
     });
 
     it.each([
-        ['bb_resistor', ['10', '220', '1k', '4.7k', '82k', '1M']],
+        [
+            'bb_resistor',
+            ['10', '220', '1k', '4.7k', '82k', '1M', '220 1%', '4.7k 1/2W'],
+        ],
         ['bb_led', ['red', 'green', 'blue', 'white']],
         ['bb_pot', ['10k']],
     ])(
@@ -115,8 +120,10 @@ describe('a part as an admin changed it', () => {
     it('says the words a drawing is filled with', () => {
         expect(artWords(symbolOf('bb_resistor')!)).toEqual([
             'value',
+            'body',
             'band_1',
             'band_2',
+            'band_extra',
             'band_3',
             'band_4',
         ]);

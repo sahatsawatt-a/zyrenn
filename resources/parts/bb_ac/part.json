@@ -1,0 +1,59 @@
+{
+    "id": "bb_ac",
+    "order": 7.5,
+    "label": "AC adapter",
+    "hint": "AC adapter (low-voltage AC)",
+    "use": "A wall adapter that gives low-voltage AC, from a transformer inside the plug: the safe way to try AC -- rectifiers, smoothing, a bulb on AC. Never wire the mains itself: 230 V kills.",
+    "schematic": "ac",
+    "ratings": [
+        {
+            "label": "Output",
+            "value": "9 V AC rms (12.7 V peak), 1 A"
+        },
+        {
+            "label": "Frequency",
+            "value": "50 Hz, as the mains in Thailand and Europe; 60 Hz in the Americas"
+        },
+        {
+            "label": "Inside",
+            "value": "a transformer, 230 V to 9 V: its windings about 1.5 Ω"
+        },
+        {
+            "label": "Plug",
+            "value": "2.1 mm barrel, to two leads by a screw-terminal adapter"
+        }
+    ],
+    "limits": {
+        "current": "1A"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "V",
+    "aliases": ["ac", "ac adapter", "ac source", "transformer adapter", "vac"],
+    "value": "9V 50Hz",
+    "choices": ["6V 50Hz", "9V 50Hz", "12V 50Hz", "9V 60Hz"],
+    "inside": "1.5Ω",
+    "width": 120,
+    "height": 160,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "l",
+            "x": 40,
+            "y": 160,
+            "side": "bottom",
+            "aliases": ["1", "~", "+"]
+        },
+        {
+            "name": "n",
+            "x": 80,
+            "y": 160,
+            "side": "bottom",
+            "aliases": ["2", "-"]
+        }
+    ],
+    "sim": "ac",
+    "tint": "#27272a"
+}

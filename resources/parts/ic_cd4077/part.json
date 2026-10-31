@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_cd4077",
+    "schematic": "xnor",
+    "use": "Four XNOR gates in one chip: each output is HIGH while its two inputs are the same -- a one-bit \"equal\". Of the older 4000 series: slower, weaker outputs, but runs on 3 to 18 V.",
+    "ratings": [
+        {
+            "label": "Gates",
+            "value": "four, 2 inputs each"
+        },
+        {
+            "label": "Supply",
+            "value": "3 to 18 V"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.5 V, LOW below 1.5 V (at 5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "about 0.5 mA at 5 V: one LED needs a transistor"
+        },
+        {
+            "label": "Delay",
+            "value": "about 140 ns at 5 V"
+        }
+    ]
+}

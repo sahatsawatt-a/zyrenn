@@ -65,5 +65,17 @@
         }
     ],
     "sim": "servo",
-    "tint": "#2563eb"
+    "tint": "#2563eb",
+    "motion": [
+        {
+            "parts": ["arm"],
+            "turn": {
+                "axis": "z",
+                "about": [-5.4, 0, 0],
+                "from": -90,
+                "to": 90
+            },
+            "live": "angle"
+        }
+    ]
 }

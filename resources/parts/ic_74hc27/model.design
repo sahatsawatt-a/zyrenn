@@ -1,0 +1,5 @@
+// 74HC27, three 3-input NOR gates
+// Three 3-input NOR gates in one DIP-14 chip, 19.3 × 6.35 mm: pin 14 to +, pin 7 to ground; its number printed on top
+chip: component system:dip_14
+part_number: text "SN74HC27N" size 1.2 depth 0.05 at 0.6, 0.8, 3.8 color #d4d4d8
+maker: text "TI 2241" size 0.8 depth 0.05 at 0.6, -1.3, 3.8 color #a1a1aa

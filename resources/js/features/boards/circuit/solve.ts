@@ -460,6 +460,10 @@ export const solveCircuit = (circuit: Solvable): Solved => {
             volts: (net: Net) => number;
             through: Map<Piece, number>;
         } | null = null;
+        // Every diode taken as on can't be: two the opposite ways across the
+        // same nets (an LED's guard diode). Begun again with all off, each
+        // comes on only as what is across it says
+        let begunOff = false;
 
         for (let round = 0; round < 40; round++) {
             // The unknowns: each net's voltage, then the current through
@@ -545,6 +549,12 @@ export const solveCircuit = (circuit: Solvable): Solved => {
             });
 
             const x = solved(a, b);
+
+            if (!x && !begunOff && [...states.values()].includes('on')) {
+                begunOff = true;
+                diodes.forEach((each) => states.set(each.part, 'off'));
+                continue;
+            }
 
             if (!x) {
                 throw new Unsolvable(

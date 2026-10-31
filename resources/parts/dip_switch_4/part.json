@@ -1,0 +1,45 @@
+{
+    "id": "system:dip_switch_4",
+    "schematic": "input",
+    "use": "Four little slide switches in one block, set by hand with a pen tip: each holds a logic input HIGH or LOW until changed -- with a pull-down or pull-up resistor so an open switch reads clearly. It straddles a breadboard's middle.",
+    "ratings": [
+        {
+            "label": "Switches",
+            "value": "four, each on or off"
+        },
+        {
+            "label": "Switching",
+            "value": "25 mA at 24 V DC"
+        },
+        {
+            "label": "Pitch",
+            "value": "2.54 mm, the rows 7.62 mm apart"
+        },
+        {
+            "label": "Body",
+            "value": "10.8 × 9.9 mm, 5 mm tall"
+        }
+    ],
+    "motion": [
+        {
+            "parts": ["lever_1"],
+            "slide": [0, -2.7, 0],
+            "live": "on"
+        },
+        {
+            "parts": ["lever_2"],
+            "slide": [0, 2.7, 0],
+            "live": "on"
+        },
+        {
+            "parts": ["lever_3"],
+            "slide": [0, -2.7, 0],
+            "live": "on"
+        },
+        {
+            "parts": ["lever_4"],
+            "slide": [0, 2.7, 0],
+            "live": "on"
+        }
+    ]
+}

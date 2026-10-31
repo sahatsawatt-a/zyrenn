@@ -1,0 +1,27 @@
+{
+    "id": "system:ds18b20",
+    "schematic": "ds18b20",
+    "use": "A digital thermometer the size of a transistor, read over one wire (with a 4.7 kΩ pull-up) by a library; several can share that wire, each by its own address. Also sold sealed in a steel probe on a cable, to put in water.",
+    "ratings": [
+        {
+            "label": "Temperature",
+            "value": "−55 to 125 °C, ±0.5 °C from −10 to 85 °C"
+        },
+        {
+            "label": "Supply",
+            "value": "3.0 to 5.5 V"
+        },
+        {
+            "label": "Reading",
+            "value": "9 to 12 bits; a 12-bit one takes 750 ms"
+        },
+        {
+            "label": "Line",
+            "value": "1-Wire, with a 4.7 kΩ pull-up to the supply"
+        },
+        {
+            "label": "Case",
+            "value": "TO-92: GND, DQ, VDD from the left, flat side toward you"
+        }
+    ]
+}

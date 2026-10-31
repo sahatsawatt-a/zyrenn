@@ -1,0 +1,13 @@
+// Jumper wire, Alligator clips
+// A 500 mm crocodile-clip lead, shown shortened: 22 AWG stranded wire in red PVC 3 mm across, each end a 35 mm spring clip with toothed jaws in a soft red boot
+lead: tube -40, 0, 3.5; -28, 0, 7; 0, 0, 12; 28, 0, 7; 40, 0, 3.5 thick 3 sides 12 color #dc2626
+clip_boot: box 24, 8, 7 round 2.5 at -52, 0, 0 color #dc2626
+clip_jaw: box 13, 6.5, 1.4 at -70, 0, 4.4 color #c9ccd1
+clip_jaw_2: box 13, 6.5, 1.4 at -70, 0, 0.8 color #c9ccd1
+clip_teeth: box 0.9, 6.5, 0.9 at -71, 0, 3.6 repeat 5 every 2 along x color #a1a1aa
+clip_teeth_2: box 0.9, 6.5, 0.9 at -71, 0, 2.1 repeat 5 every 2 along x color #a1a1aa
+clip_2_boot: box 24, 8, 7 round 2.5 at 52, 0, 0 color #dc2626
+clip_2_jaw: box 13, 6.5, 1.4 at 70, 0, 4.4 color #c9ccd1
+clip_2_jaw_2: box 13, 6.5, 1.4 at 70, 0, 0.8 color #c9ccd1
+clip_2_teeth: box 0.9, 6.5, 0.9 at 71, 0, 3.6 repeat 5 every 2 along x color #a1a1aa
+clip_2_teeth_2: box 0.9, 6.5, 0.9 at 71, 0, 2.1 repeat 5 every 2 along x color #a1a1aa

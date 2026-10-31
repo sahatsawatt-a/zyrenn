@@ -111,6 +111,35 @@ await runBoard(
             page.url(),
         );
 
+        // Many kinds, long-named -- the jumper wires: chosen from a list, the
+        // one picked always seen
+        await open(page, `${base}/parts/system:jumper_dupont_mm`);
+        await byTest('part').waitFor();
+        check(
+            'many kinds are a list to choose from, the one picked in sight',
+            (await byTest('part-kinds').innerText()).trim() ===
+                'Dupont male to male' &&
+                (await page
+                    .getByRole('tablist', { name: 'Its kinds' })
+                    .count()) === 0,
+            await byTest('part-kinds').innerText(),
+        );
+        await byTest('part-kinds').click();
+        await byTest('option-system:jumper_alligator').click();
+        await soon('and another chosen from it', async () =>
+            page.url().endsWith('/parts/system:jumper_alligator'),
+        );
+
+        // Its 3D, as large as the window lets it be
+        await byTest('part-model-larger').click();
+        await byTest('part-model-dialog-view').locator('canvas').waitFor();
+        check(
+            'its 3D opens larger, near the whole window',
+            ((await byTest('part-model-dialog-view').boundingBox())?.width ??
+                0) > 900,
+        );
+        await page.keyboard.press('Escape');
+
         await byTest('part-find').fill('5050');
         await soon('found by what it is', async () =>
             /SMD LED/.test(
@@ -270,12 +299,20 @@ await runBoard(
                 ) === '0',
         );
 
-        // A symbol no part is used as yet: a mark on a schematic
+        // Every symbol has a part that is one, a mark on a schematic too:
+        // ground's is an earth stud
         await byTest('symbol-ground').click();
-        await soon('a symbol with no part says so', async () =>
-            /None in the app yet/.test(
-                await byTest('symbol-parts').innerText(),
-            ),
+        await soon(
+            'even a mark on a schematic has a part that is one',
+            async () => {
+                const said = await byTest('symbol-parts').innerText();
+
+                return (
+                    /earth stud/i.test(said) &&
+                    !/None in the app yet/.test(said)
+                );
+            },
+            () => byTest('symbol-parts').innerText(),
         );
         await byTest('symbol-resistor').click();
         await soon(

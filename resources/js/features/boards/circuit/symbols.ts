@@ -102,7 +102,9 @@ export type SymbolDef = {
         | 'npn'
         | 'diode'
         | 'capacitor'
-        | 'arduino';
+        | 'arduino'
+        | 'ac'
+        | 'inductor';
 };
 
 /** Pins sit on this grid, so wires between parts lined up on it run straight. */

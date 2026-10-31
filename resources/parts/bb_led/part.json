@@ -122,5 +122,15 @@
         }
     ],
     "sim": "led",
-    "tint": "#ef4444"
+    "tint": "#ef4444",
+    "motion": [
+        {
+            "parts": ["body", "rim", "chip"],
+            "glow": {
+                "at": [0, 0, 5],
+                "reach": 16
+            },
+            "live": "glow"
+        }
+    ]
 }

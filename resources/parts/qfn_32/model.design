@@ -1,6 +1,11 @@
 // QFN-32 chip, 5 × 5 mm
-// A flat square chip with no legs out: eight pads under each edge, 0.5 mm apart, pin 1 at the -x, +y corner by its dot -- the Uno's USB chip, the ATmega16U2
-pads: box 0.28, 0.7, 0.03 at 0, 2.45, 0 repeat 8 every 0.5 along x mirror y color #c9ccd1
-pads_2: box 0.7, 0.28, 0.03 at 2.45, 0, 0 repeat 8 every 0.5 along y mirror x color #c9ccd1
-body: box 5, 5, 0.9 round 0.05 at 0, 0, 0.03 color #62656d
+// A flat square chip with no legs out, 0.9 mm high: eight pads under each edge, 0.5 mm apart, their ends bare on its sides; the big thermal pad under its middle, pin 1 at the -x, +y corner by its dot and the cut corner of that pad, and its marking -- the Uno's USB chip, the ATmega16U2
+body: box 5, 5, 0.9 round 0.05 at 0, 0, 0 color #26272b
 dot: hole cylinder 0.5, 0.2 sides 16 at -1.8, 1.8, 0.83 color #3a3c41
+mark: text "ATMEGA16U2" size 0.48 depth 0.02 at 0, 0.35, 0.9 color #9ca3af
+mark_lot: text "MU  2241" size 0.42 depth 0.02 at 0, -0.55, 0.9 color #9ca3af
+// The pads: under its edges and bare up the side, a hair proud of both
+pads: box 0.25, 0.42, 0.2 at 0, 2.3, -0.01 repeat 8 every 0.5 along x mirror y color #c9ccd1
+pads_2: box 0.42, 0.25, 0.2 at 2.3, 0, -0.01 repeat 8 every 0.5 along y mirror x color #c9ccd1
+thermal_pad: box 3.3, 3.3, 0.02 at 0, 0, -0.01 color #c9ccd1
+thermal_corner: hole box 0.6, 0.6, 0.1 at -1.65, 1.65, -0.05 turn 0, 0, 45

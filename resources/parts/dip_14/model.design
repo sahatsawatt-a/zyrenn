@@ -1,0 +1,8 @@
+// DIP-14 chip
+// A 14-leg chip in its DIP-14 case, 19.3 × 6.35 mm and 3.3 mm tall, standing 0.5 mm off the board: 7 legs down each long side, 2.54 mm apart, the rows 7.62 mm apart so it straddles a breadboard's middle; the notch and the dot by pin 1 at the -x end (pin 1 on the -y side)
+body: box 19.3, 6.35, 3.3 round 0.3 at 0, 0, 0.5 color #26262b
+notch: hole cylinder 1.6, 0.6 sides 24 at -9.65, 0, 3.3 color #1c1c20
+dot: hole cylinder 0.9, 0.15 sides 24 at -7.95, -1.9, 3.7 color #1c1c20
+shoulders: box 0.5, 1, 0.3 at 0, -3.55, 1.6 repeat 7 every 2.54 along x mirror y color #c8c8cc
+legs: box 1.5, 0.25, 1.75 at 0, -3.81, 0 repeat 7 every 2.54 along x mirror y color #c8c8cc
+leads: box 0.46, 0.25, 3.3 at 0, -3.81, -3.3 repeat 7 every 2.54 along x mirror y color #c8c8cc

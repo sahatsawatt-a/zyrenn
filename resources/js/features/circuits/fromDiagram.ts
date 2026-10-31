@@ -24,6 +24,7 @@ import {
 } from '@/features/boards/circuit/symbols';
 import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import { quantity } from '@/features/boards/circuit/solve';
+import { isBoard } from './boards';
 import { bulbRating } from './bulbs';
 import { choicesOf, PARTS } from './catalogue';
 import { diagramText } from './toDiagram';
@@ -84,6 +85,27 @@ const bulbAs = (value: string): string => {
     );
 };
 
+/** The AC adapter a diagram's AC source is built as: the one nearest its volts, at its hertz. */
+const acAs = (value: string): string => {
+    const volts = Number(/(\d+(?:\.\d+)?)\s*V/i.exec(value)?.[1] ?? 9);
+    const hertz = /60\s*Hz/i.test(value) ? 60 : 50;
+    const choices = (choicesOf(PARTS.bb_ac) ?? []).filter((each) =>
+        each.endsWith(`${hertz}Hz`),
+    );
+
+    return (
+        choices.reduce<string | null>(
+            (best, each) =>
+                best === null ||
+                Math.abs(parseFloat(each) - volts) <
+                    Math.abs(parseFloat(best) - volts)
+                    ? each
+                    : best,
+            null,
+        ) ?? '9V 50Hz'
+    );
+};
+
 const same = (...pins: string[]) =>
     Object.fromEntries(pins.map((pin) => [pin, pin]));
 
@@ -125,6 +147,16 @@ const breadboardPart = (part: DiagramPart): As | null => {
             return { symbol: 'bb_switch', pins: { '1': 'c', '2': '2' } };
         case 'motor':
             return { symbol: 'bb_motor', pins: same('1', '2') };
+        // AC on a breadboard is an adapter's low voltage, never the mains:
+        // the nearest it comes in
+        case 'ac':
+            return {
+                symbol: 'bb_ac',
+                pins: same('l', 'n'),
+                value: acAs(part.value),
+            };
+        case 'inductor':
+            return { symbol: 'bb_inductor', pins: same('1', '2') };
         case 'lamp':
             return {
                 symbol: 'bb_bulb',
@@ -198,6 +230,21 @@ const breadboardPart = (part: DiagramPart): As | null => {
             );
 
             return { symbol: 'bb_uno', pins };
+        }
+        // An ESP32's pins are named as on its board
+        case 'esp32': {
+            const esp32 = symbolOf('bb_esp32')!;
+
+            return {
+                symbol: 'bb_esp32',
+                pins: Object.fromEntries(
+                    part.symbol.pins
+                        .filter((pin) =>
+                            esp32.pins.some((each) => each.name === pin.name),
+                        )
+                        .map((pin) => [pin.name, pin.name]),
+                ),
+            };
         }
         default:
             return null;
@@ -312,13 +359,14 @@ const lay = (
             ['5V', 'power'],
             ['3V3', 'power'],
             ['GND', 'ground'],
+            ['GND2', 'ground'],
         ] as const) {
             const net = netOf.get(`${part.name}.${pin}`);
 
             if (
                 net !== undefined &&
                 kinds[net] === 'wire' &&
-                (battery || as.symbol === 'bb_uno')
+                (battery || isBoard(as.symbol))
             ) {
                 kinds[net] = kind;
             }
@@ -330,17 +378,19 @@ const lay = (
     // its left, a battery to its right, a motor above it, a driver below
     const offBoard = [...placed.values()].filter(
         ({ as }) =>
-            as.symbol === 'bb_uno' ||
+            isBoard(as.symbol) ||
             as.symbol === 'bb_motor' ||
             as.symbol === 'bb_servo' ||
             as.symbol === 'bb_pir' ||
             as.symbol === 'bb_l298n' ||
+            as.symbol === 'bb_ac' ||
             as.symbol.startsWith('bb_battery'),
     );
     const onBoard = [...placed.values()].filter(
         (each) => !offBoard.includes(each),
     );
-    const uno = offBoard.find(({ as }) => as.symbol === 'bb_uno');
+    // The board a sketch runs on: an Uno, or an ESP32
+    const uno = offBoard.find(({ as }) => isBoard(as.symbol));
     const breadboard = {
         ...makeItem('symbol', uno ? 700 : 0, 0, { symbol: boardSymbol }),
         id: 'bb',
@@ -628,7 +678,11 @@ const lay = (
 
     /** Where an Uno's pin is across, the Uno at 0, 0 as it is put. */
     const unoPin = (name: string) =>
-        symbolOf('bb_uno')!.pins.find((pin) => pin.name === name)?.x ?? 0;
+        symbolOf(uno?.as.symbol ?? 'bb_uno')!.pins.find(
+            (pin) => pin.name === name,
+        )?.x ?? 0;
+    // A second board below the first
+    let boards = 0;
 
     // Drivers first: a motor they drive is put beside its driver
     const driverOf = (motor: Placed) =>
@@ -654,38 +708,35 @@ const lay = (
         const symbol = symbolOf(each.as.symbol)!;
         const driver =
             each.as.symbol === 'bb_motor' ? driverOf(each) : undefined;
-        const { x, y } =
-            each.as.symbol === 'bb_uno'
-                ? { x: 0, y: 0 }
-                : driver
-                  ? { x: driver.item.x - symbol.width - 100, y: driver.item.y }
-                  : each.as.symbol === 'bb_l298n'
-                    ? uno
-                        ? // Above the Uno, its inputs over the pins that
-                          // drive them: wires straight down, not round it
-                          {
-                              x: unoPin('D6') - 140 + drivers++ * 260,
-                              y: -symbol.height - 120,
-                          }
-                        : {
-                              x: breadboard.x + 120 + drivers++ * 260,
-                              y: breadboard.y + breadboard.height + 100,
-                          }
-                    : ['bb_motor', 'bb_servo', 'bb_pir'].includes(
-                            each.as.symbol,
-                        )
-                      ? {
-                            x: breadboard.x + 200 + motors++ * 200,
-                            y: breadboard.y - symbol.height - 100,
-                        }
-                      : {
-                            x:
-                                breadboard.x +
-                                breadboard.width +
-                                100 +
-                                batteries++ * 200,
-                            y: 20,
-                        };
+        const { x, y } = isBoard(each.as.symbol)
+            ? { x: 0, y: boards++ * (symbol.height + 120) }
+            : driver
+              ? { x: driver.item.x - symbol.width - 100, y: driver.item.y }
+              : each.as.symbol === 'bb_l298n'
+                ? uno
+                    ? // Above the Uno, its inputs over the pins that
+                      // drive them: wires straight down, not round it
+                      {
+                          x: unoPin('D6') - 140 + drivers++ * 260,
+                          y: -symbol.height - 120,
+                      }
+                    : {
+                          x: breadboard.x + 120 + drivers++ * 260,
+                          y: breadboard.y + breadboard.height + 100,
+                      }
+                : ['bb_motor', 'bb_servo', 'bb_pir'].includes(each.as.symbol)
+                  ? {
+                        x: breadboard.x + 200 + motors++ * 200,
+                        y: breadboard.y - symbol.height - 100,
+                    }
+                  : {
+                        x:
+                            breadboard.x +
+                            breadboard.width +
+                            100 +
+                            batteries++ * 200,
+                        y: 20,
+                    };
 
         each.item = {
             ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
@@ -873,14 +924,18 @@ const lay = (
             !ends.some(
                 ({ each, pin }) =>
                     (each.as.symbol.startsWith('bb_battery') && pin === '+') ||
-                    (each.as.symbol === 'bb_uno' &&
+                    (isBoard(each.as.symbol) &&
                         ['5V', '3V3', 'VIN'].includes(pin)),
             )
         ) {
             if (uno) {
                 outside.push({
                     each: uno,
-                    pin: /3v3|3\.3/i.test(net.name ?? '') ? '3V3' : '5V',
+                    pin: /3v3|3\.3/i.test(net.name ?? '')
+                        ? '3V3'
+                        : uno.as.symbol === 'bb_esp32'
+                          ? 'VIN'
+                          : '5V',
                 });
             } else {
                 unpowered.push(net.name ?? 'the + rail');

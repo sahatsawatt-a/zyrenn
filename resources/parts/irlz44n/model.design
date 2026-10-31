@@ -1,0 +1,9 @@
+// N-channel MOSFET IRLZ44N
+// A logic-level MOSFET in its TO-220 case, 10 × 4.5 mm with its metal tab: printed face to the front; gate, drain and source left to right
+body: box 10, 4.5, 9 at 0, 0, 2 color #18181b
+tab: box 10, 1.3, 6.5 at 0, 1.6, 11 color #c0c4c8
+tab_hole: hole cylinder 3.6, 4 at 0, 3, 14.3 turn 90, 0, 0
+label: text "IRLZ44N" size 1.4 depth 0.05 at 0, -2.25, 6 turn 90, 0, 0 color #d4d4d8
+left: prism -3.24, 2.2; -1.84, 2.2; -1.84, 0.8; -2.14, 0.3; -2.14, -6; -2.94, -6; -2.94, 0.3; -3.24, 0.8 height 0.5 at 0, 0.25, 0 turn 90, 0, 0 color #c0c4c8
+middle: prism -0.7, 2.2; 0.7, 2.2; 0.7, 0.8; 0.4, 0.3; 0.4, -6; -0.4, -6; -0.4, 0.3; -0.7, 0.8 height 0.5 at 0, 0.25, 0 turn 90, 0, 0 color #c0c4c8
+right: prism 1.84, 2.2; 3.24, 2.2; 3.24, 0.8; 2.94, 0.3; 2.94, -6; 2.14, -6; 2.14, 0.3; 1.84, 0.8 height 0.5 at 0, 0.25, 0 turn 90, 0, 0 color #c0c4c8

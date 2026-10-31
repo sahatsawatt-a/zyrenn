@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_alligator",
+    "use": "A lead with a spring clip at each end that bites onto a battery terminal, a component's leg or a wire: for trying things out without a breadboard, or wiring a meter in while you test.",
+    "option": "Alligator clips: clipped on and off by hand, nothing pushed into holes. Sold in fives or tens, red, black, green, yellow, white.",
+    "ratings": [
+        {
+            "label": "Length",
+            "value": "500 mm"
+        },
+        {
+            "label": "Wire",
+            "value": "22 AWG stranded copper, PVC 3 mm across"
+        },
+        {
+            "label": "Current",
+            "value": "about 5 A for good ones, much less for cheap thin ones"
+        },
+        {
+            "label": "Voltage",
+            "value": "30 V, low voltage only: not for the mains"
+        },
+        {
+            "label": "Clips",
+            "value": "35 mm, jaws open about 7 mm, in insulating boots"
+        }
+    ]
+}

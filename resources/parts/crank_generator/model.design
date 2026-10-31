@@ -1,0 +1,7 @@
+// Hand-crank generator
+// A size-130 motor turned by a 30 mm crank on its shaft: a DC generator, standing on its end cap with its two brass tabs
+motor: component system:dc_motor_130
+hub: cylinder 6, 5 sides 24 at 0, 0, 36 color #27272a
+arm: box 34, 6, 4 round 1.5 at 15, 0, 37 color #27272a
+handle: cylinder 7, 16 sides 24 at 30, 0, 41 color #ef4444
+cap: sphere 7 at 30, 0, 57 color #ef4444

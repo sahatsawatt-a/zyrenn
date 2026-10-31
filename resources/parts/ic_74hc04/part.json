@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc04",
+    "schematic": "not",
+    "use": "Six inverters in one chip: each output is the opposite of its input. Also the heart of a simple crystal or RC oscillator.",
+    "ratings": [
+        {
+            "label": "Gates",
+            "value": "six, 1 input each"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "4 mA at 4.5 V for a clean level; 25 mA at most"
+        },
+        {
+            "label": "Delay",
+            "value": "about 9 ns at 4.5 V"
+        }
+    ]
+}

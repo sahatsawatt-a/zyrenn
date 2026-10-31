@@ -1,0 +1,7 @@
+// LED bar graph, 10 segments
+// A 10-segment red LED bar graph in a DIP-20 block, 25.4 × 10.2 mm and 8 mm tall: ten bars across its face, an anode leg on one side and a cathode leg on the other for each, 2.54 mm apart, the rows 7.62 mm apart
+body: box 25.4, 10.2, 7.9 at 0, 0, 0.3 color #2a2a2e
+bars: box 1.3, 5.2, 0.06 at 0, 0, 8.2 repeat 10 every 2.54 along x color #b91c1c
+bar_glow: box 0.6, 4.4, 0.08 at 0, 0, 8.2 repeat 10 every 2.54 along x color #ef4444
+pin_one: hole cylinder 0.8, 0.1 sides 16 at -12, -4.2, 8.15 color #1c1c20
+legs: box 0.5, 0.3, 4 at 0, -3.81, -3.7 repeat 10 every 2.54 along x mirror y color #c8c8cc

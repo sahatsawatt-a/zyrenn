@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_hookup_22awg",
+    "use": "Solid wire off a spool, cut to the length wanted and stripped at each end: any length, any colour, and it holds the shape it is bent to. Red for +, black for ground, by habit.",
+    "option": "Hook-up wire: cut and stripped to fit, from a spool of each colour. Needs a wire stripper; the cheapest and neatest for a lasting build.",
+    "ratings": [
+        {
+            "label": "Wire",
+            "value": "22 AWG (0.64 mm) solid copper, tinned; insulation 1.6 mm across"
+        },
+        {
+            "label": "Strip",
+            "value": "6 to 8 mm at each end for a breadboard"
+        },
+        {
+            "label": "Current",
+            "value": "about 1 A on a breadboard; the wire itself takes more"
+        },
+        {
+            "label": "Insulation",
+            "value": "PVC, 300 V; 80 °C"
+        },
+        {
+            "label": "Spool",
+            "value": "usually 7.6 m (25 ft) of each colour"
+        }
+    ]
+}

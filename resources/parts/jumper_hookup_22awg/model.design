@@ -1,0 +1,5 @@
+// Jumper wire, 22 AWG solid hook-up wire
+// A piece of 22 AWG solid hook-up wire cut to 60 mm: red insulation 1.6 mm across, its tinned copper stripped 7 mm at each end and bent down, arched over the board between
+wire: tube -24, 0, 3; -22, 0, 7; -12, 0, 11; 0, 0, 12; 12, 0, 11; 22, 0, 7; 24, 0, 3 thick 1.6 sides 12 color #dc2626
+end: tube -24, 0, -7; -24, 0, 1; -24, 0, 3.2 thick 0.64 sides 8 color #c9ccd1
+end_2: tube 24, 0, -7; 24, 0, 1; 24, 0, 3.2 thick 0.64 sides 8 color #c9ccd1

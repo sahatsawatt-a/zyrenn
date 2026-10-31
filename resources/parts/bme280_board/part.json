@@ -1,0 +1,27 @@
+{
+    "id": "system:bme280_board",
+    "schematic": "bme280",
+    "use": "Temperature, humidity and air pressure (so height too) on one tiny sensor, on a purple board read over I²C. This 3.3 V board takes 3.3 V only; the 5 V kind has a regulator on it.",
+    "ratings": [
+        {
+            "label": "Temperature",
+            "value": "−40 to 85 °C, ±1 °C"
+        },
+        {
+            "label": "Humidity",
+            "value": "0 to 100 %, ±3 %"
+        },
+        {
+            "label": "Pressure",
+            "value": "300 to 1100 hPa, ±1 hPa (about ±8 m of height)"
+        },
+        {
+            "label": "Supply",
+            "value": "1.8 to 3.6 V on this board"
+        },
+        {
+            "label": "Bus",
+            "value": "I²C at address 0x76 (0x77 with SDO high), or SPI"
+        }
+    ]
+}

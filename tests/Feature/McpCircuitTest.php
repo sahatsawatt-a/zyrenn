@@ -80,6 +80,47 @@ class McpCircuitTest extends TestCase
         $this->assertStringContainsString('R1.1 -- U1.D9', $read['circuit']);
     }
 
+    public function test_an_esp32_is_built_and_run_at_its_own_3_3_volts()
+    {
+        $user = User::factory()->create();
+        $made = $this->answer($user, CreateCircuit::class, ['circuit' => "U1: esp32\nR1: 220\nD1: led red\nU1.GPIO4 -- R1 -- D1.a\nD1.k -- U1.GND"]);
+        $board = $user->circuits()->sole();
+
+        $this->assertContains('bb_esp32', array_column($made['parts'], 'symbol'));
+
+        // "high" is its 3.3 V, and a pin answers to its number too
+        $high = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id, 'pins' => ['U1.4' => 'high']]);
+        $this->assertSame(['GPIO4', 3.3], [$high['pins'][0]['pin'], $high['pins'][0]['volts']]);
+        $this->assertEqualsWithDelta(1.5 / 240, collect($high['parts'])->firstWhere('name', 'D1')['current'], 0.0005);
+        $this->assertSame([], $high['warnings']);
+
+        $read = $this->answer($user, CircuitAsDiagram::class, ['ref_id' => $board->ref_id]);
+        $this->assertStringContainsString('U1.GPIO4', $read['circuit']);
+    }
+
+    public function test_a_rectifier_runs_on_ac_and_is_read_as_a_meter_reads_it()
+    {
+        $user = User::factory()->create();
+        $made = $this->answer($user, CreateCircuit::class, ['circuit' => "V1: ac 9V\nD1: rectifier 1N4001\nC1: electrolytic 1000u\nR1: 1k\nV1.l -- D1.a\nD1.k -- C1.+\nD1.k -- R1.1\nC1.- -- V1.n\nR1.2 -- V1.n"]);
+        $board = $user->circuits()->sole();
+
+        // A drawn AC source is built as the adapter, at its safe low voltage
+        $this->assertContains('bb_ac', array_column($made['parts'], 'symbol'));
+
+        $bench = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id]);
+        $store = collect($bench['parts'])->firstWhere('name', 'C1');
+
+        // Smoothed to near its peak, its ripple as I ÷ (f × C)
+        $this->assertGreaterThan(11, $store['ac']['mean']);
+        $this->assertEqualsWithDelta($store['ac']['mean'] / 1000 / (50 * 0.001), $store['ac']['ripple'], 0.03);
+        $this->assertEqualsWithDelta(9, collect($bench['parts'])->firstWhere('name', 'V1')['ac']['rms'], 0.1);
+        $this->assertSame([], $bench['warnings']);
+
+        // A tenth of a second in, still charging
+        $early = $this->answer($user, GetCircuitBench::class, ['ref_id' => $board->ref_id, 'after' => 0.02]);
+        $this->assertLessThan($store['ac']['mean'], collect($early['parts'])->firstWhere('name', 'C1')['ac']['mean'] + 0.5);
+    }
+
     public function test_an_led_without_its_resistor_is_in_trouble()
     {
         $user = User::factory()->create();

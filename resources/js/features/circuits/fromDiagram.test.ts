@@ -261,10 +261,10 @@ U1.GND -- gnd`;
     it('says which parts have nothing to stand for them', () => {
         const { left } = built(`V1: battery 9V
 R1: 1k
-L1: inductor 10mH
-V1.+ -- R1 -- L1 -- V1.-`);
+I1: isource 10mA
+V1.+ -- R1 -- I1 -- V1.-`);
 
-        expect(left).toEqual(['L1']);
+        expect(left).toEqual(['I1']);
     });
 
     it('builds a circuit drawn on a board, as it is drawn there', () => {

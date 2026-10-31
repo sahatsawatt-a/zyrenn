@@ -1,0 +1,6 @@
+// Jumper wire, Dupont male to female
+// A 200 mm Dupont jumper of 28 AWG stranded wire: a pin in its black housing one end (-x), a socket the other (+x), each housing 2.54 × 2.54 × 14 mm; shown hanging in a loop
+wire: tube -15, 0, 13.5; -15, 0, 55; -13, 0, 72; -6, 0, 80; 0.0, 0, 82; 6, 0, 80; 13, 0, 72; 15, 0, 55; 15, 0, 13.5 thick 1.4 sides 10 color #2563eb
+housings: box 2.54, 2.54, 14 round 0.2 at 0, 0, 0 repeat 2 every 30 along x color #18181b
+pin: box 0.64, 0.64, 6.5 at -15, 0, -6 color #d4d4d8
+socket: hole box 1, 1, 4 at 15, 0, -1

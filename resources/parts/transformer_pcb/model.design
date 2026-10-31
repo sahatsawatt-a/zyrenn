@@ -1,0 +1,42 @@
+// Mains transformer 230 V to 9 V
+// A 1.5 VA board transformer, 32.5 × 27.5 × 22 mm (EI 30): its laminated iron core standing up between two black plastic halves that hold the windings, its edges seen as fine lines on the ends and top, the E and I joined just below the top; the label on the front, the mains pins (PRI) at one end (-x), the 9 V pins (SEC) at the other, and four small feet
+// The windings in their black plastic, either side of the core
+halves: box 32.5, 7.75, 22 round 1 at 0, 9.875, 0 mirror y color #232323
+// The core: thin iron plates, stacked across, held at the joint
+core: box 29.8, 12, 20.8 at 0, 0, 0.1 color #3a3d42
+plate_0: box 30, 0.41, 21 at 0, -5.75, 0 color #959aa1
+plate_1: box 30, 0.41, 21 at 0, -5.25, 0 color #8b9097
+plate_2: box 30, 0.41, 21 at 0, -4.75, 0 color #959aa1
+plate_3: box 30, 0.41, 21 at 0, -4.25, 0 color #8b9097
+plate_4: box 30, 0.41, 21 at 0, -3.75, 0 color #959aa1
+plate_5: box 30, 0.41, 21 at 0, -3.25, 0 color #8b9097
+plate_6: box 30, 0.41, 21 at 0, -2.75, 0 color #959aa1
+plate_7: box 30, 0.41, 21 at 0, -2.25, 0 color #8b9097
+plate_8: box 30, 0.41, 21 at 0, -1.75, 0 color #959aa1
+plate_9: box 30, 0.41, 21 at 0, -1.25, 0 color #8b9097
+plate_10: box 30, 0.41, 21 at 0, -0.75, 0 color #959aa1
+plate_11: box 30, 0.41, 21 at 0, -0.25, 0 color #8b9097
+plate_12: box 30, 0.41, 21 at 0, 0.25, 0 color #959aa1
+plate_13: box 30, 0.41, 21 at 0, 0.75, 0 color #8b9097
+plate_14: box 30, 0.41, 21 at 0, 1.25, 0 color #959aa1
+plate_15: box 30, 0.41, 21 at 0, 1.75, 0 color #8b9097
+plate_16: box 30, 0.41, 21 at 0, 2.25, 0 color #959aa1
+plate_17: box 30, 0.41, 21 at 0, 2.75, 0 color #8b9097
+plate_18: box 30, 0.41, 21 at 0, 3.25, 0 color #959aa1
+plate_19: box 30, 0.41, 21 at 0, 3.75, 0 color #8b9097
+plate_20: box 30, 0.41, 21 at 0, 4.25, 0 color #959aa1
+plate_21: box 30, 0.41, 21 at 0, 4.75, 0 color #8b9097
+plate_22: box 30, 0.41, 21 at 0, 5.25, 0 color #959aa1
+plate_23: box 30, 0.41, 21 at 0, 5.75, 0 color #8b9097
+joint: box 30.12, 12.04, 0.15 at 0, 0, 16.2 color #3a3d42
+welds: box 0.5, 12.04, 4.4 at 15.03, 0, 14 mirror x color #6b7077
+// Its label, on the front
+label: box 26, 0.15, 13 at 0, -13.8, 5 color #e5e7eb
+rating: text "230V~ 50Hz" size 1.7 depth 0.04 at 0, -13.88, 14.2 turn 90, 0, 0 color #18181b
+output: text "9V  167mA  1.5VA" size 1.7 depth 0.04 at 0, -13.88, 11.4 turn 90, 0, 0 color #18181b
+core_size: text "EI 30/10,5   ta 40°C" size 1.2 depth 0.04 at 0, -13.88, 8.8 turn 90, 0, 0 color #52525b
+ends: text "PRI                SEC" size 1.4 depth 0.04 at 0, -13.88, 6 turn 90, 0, 0 color #18181b
+// Below: its feet, and the pins
+feet: cylinder 2.2, 0.6 sides 16 at 0, 0, -0.6 repeat 2 every 28 along x repeat 2 every 22 along y color #1a1a1a
+primary: cylinder 1, 4 sides 12 at -12.5, 0, -4 repeat 2 every 15 along y color #c0c4c8
+secondary: cylinder 1, 4 sides 12 at 12.5, 0, -4 repeat 2 every 15 along y color #c0c4c8

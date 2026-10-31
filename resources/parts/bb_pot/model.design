@@ -1,8 +1,39 @@
 // A 10 kΩ potentiometer: its knob turns the wiper (the middle leg) along the track
-body: box 9.5, 9.5, 5 round 0.6 at 0, 0, 0 color #1d4ed8
-shaft: cylinder 6, 4 at 0, 0, 5 color #e2e8f0
-knob: cylinder 8, 6 at 0, 0, 9 sides 24 color #18181b
-mark: box 0.8, 3, 0.2 at 0, 2, 15 color #f8fafc
-leg: cylinder 0.8, 6 sides 16 at -2.54, -3, -6 color #c0c4c8
-wiper: cylinder 0.8, 6 sides 16 at 0, -3, -6 color #c0c4c8
-leg_2: cylinder 0.8, 6 sides 16 at 2.54, -3, -6 color #c0c4c8
+// A 9 mm board pot (RV09, "B10K"): a blue plastic body under a steel cover whose tabs bend down its sides, two steel feet behind, a threaded bushing and a knurled black shaft with a slot on top, its three flat legs in a row at the front
+body: box 9.7, 9.7, 5 round 0.6 color #1d4ed8
+marking: text "B10K" size 1.5 depth 0.04 at 0, -4.86, 2.2 turn 90, 0, 0 color #f8fafc
+// The steel cover, its tabs bent down the sides, its feet into the board
+cover: box 9.9, 9.9, 0.35 at 0, 0, 5 color #c9ccd1
+cover_tabs: box 0.35, 2.6, 3.2 at 5.02, 0, 2.15 mirror x color #c9ccd1
+feet: box 1.4, 0.35, 4.8 at 4.1, 4.9, -3.2 mirror x color #c9ccd1
+// The bushing, threaded, and the shaft
+bushing: cylinder 6.8, 1.6 sides 32 at 0, 0, 5.35 color #b9bcc0
+thread_0: cylinder 7.1, 0.25 sides 32 at 0, 0, 5.55 color #9ca0a6
+thread_1: cylinder 7.1, 0.25 sides 32 at 0, 0, 6.05 color #9ca0a6
+thread_2: cylinder 7.1, 0.25 sides 32 at 0, 0, 6.55 color #9ca0a6
+shaft: cylinder 5.6, 7 sides 32 at 0, 0, 6.95 color #1f1f22
+knurl_0: box 0.45, 0.45, 5.4 at 2.8, 0, 8.4 turn 0, 0, 0 color #2a2a2e
+knurl_1: box 0.45, 0.45, 5.4 at 2.63, 0.96, 8.4 turn 0, 0, 20 color #2a2a2e
+knurl_2: box 0.45, 0.45, 5.4 at 2.14, 1.8, 8.4 turn 0, 0, 40 color #2a2a2e
+knurl_3: box 0.45, 0.45, 5.4 at 1.4, 2.42, 8.4 turn 0, 0, 60 color #2a2a2e
+knurl_4: box 0.45, 0.45, 5.4 at 0.49, 2.76, 8.4 turn 0, 0, 80 color #2a2a2e
+knurl_5: box 0.45, 0.45, 5.4 at -0.49, 2.76, 8.4 turn 0, 0, 100 color #2a2a2e
+knurl_6: box 0.45, 0.45, 5.4 at -1.4, 2.42, 8.4 turn 0, 0, 120 color #2a2a2e
+knurl_7: box 0.45, 0.45, 5.4 at -2.14, 1.8, 8.4 turn 0, 0, 140 color #2a2a2e
+knurl_8: box 0.45, 0.45, 5.4 at -2.63, 0.96, 8.4 turn 0, 0, 160 color #2a2a2e
+knurl_9: box 0.45, 0.45, 5.4 at -2.8, 0, 8.4 turn 0, 0, 180 color #2a2a2e
+knurl_10: box 0.45, 0.45, 5.4 at -2.63, -0.96, 8.4 turn 0, 0, 200 color #2a2a2e
+knurl_11: box 0.45, 0.45, 5.4 at -2.14, -1.8, 8.4 turn 0, 0, 220 color #2a2a2e
+knurl_12: box 0.45, 0.45, 5.4 at -1.4, -2.42, 8.4 turn 0, 0, 240 color #2a2a2e
+knurl_13: box 0.45, 0.45, 5.4 at -0.49, -2.76, 8.4 turn 0, 0, 260 color #2a2a2e
+knurl_14: box 0.45, 0.45, 5.4 at 0.49, -2.76, 8.4 turn 0, 0, 280 color #2a2a2e
+knurl_15: box 0.45, 0.45, 5.4 at 1.4, -2.42, 8.4 turn 0, 0, 300 color #2a2a2e
+knurl_16: box 0.45, 0.45, 5.4 at 2.14, -1.8, 8.4 turn 0, 0, 320 color #2a2a2e
+knurl_17: box 0.45, 0.45, 5.4 at 2.63, -0.96, 8.4 turn 0, 0, 340 color #2a2a2e
+slot: hole box 0.7, 4.6, 0.6 at 0, 0, 13.5 color #0f0f10
+pointer: box 1.9, 0.5, 0.08 at 1.6, 0, 13.95 color #f8fafc
+// Three flat legs, 2.54 mm apart, kinked to hold in the board
+leg: box 0.9, 0.35, 6 at -2.54, -3, -6 color #c0c4c8
+wiper: box 0.9, 0.35, 6 at 0, -3, -6 color #c0c4c8
+leg_2: box 0.9, 0.35, 6 at 2.54, -3, -6 color #c0c4c8
+kinks: box 1.3, 0.5, 0.8 at 0, -3, -3.2 repeat 3 every 2.54 along x color #c0c4c8

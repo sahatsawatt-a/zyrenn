@@ -34,6 +34,10 @@ const symbolFor = (part: SymbolDef): Back | null => {
             return { symbol: 'motor', pin: same };
         case 'bb_bulb':
             return { symbol: 'lamp', pin: same };
+        case 'bb_ac':
+            return { symbol: 'ac', pin: same };
+        case 'bb_inductor':
+            return { symbol: 'inductor', pin: same };
         case 'bb_l298n':
             return { symbol: 'l298n', pin: same };
         case 'bb_servo':
@@ -55,6 +59,8 @@ const symbolFor = (part: SymbolDef): Back | null => {
         // A button's legs on one side are joined inside it: one pin of two
         case 'bb_button':
             return { symbol: 'button', pin: (pin) => pin.replace(/b$/, '') };
+        case 'bb_esp32':
+            return { symbol: 'esp32', pin: same };
         case 'bb_uno': {
             const module = symbolOf('arduino_uno')!;
 
@@ -108,7 +114,7 @@ export const diagramOf = (items: Item[]): Reading => {
                     value:
                         part.symbol.id === 'bb_tip120'
                             ? 'TIP120'
-                            : back.symbol === 'arduino_uno'
+                            : ['arduino_uno', 'esp32'].includes(back.symbol)
                               ? ''
                               : part.symbol.id === 'bb_bulb'
                                 ? shortOf(bulbRating(part.value).ohms)

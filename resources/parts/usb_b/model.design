@@ -1,8 +1,16 @@
 // USB-B socket
-// The square USB socket a printer lead plugs into: its metal shell, the mouth facing -x with its top corners cut, the plastic tongue inside, its legs through the board
-shell: box 15.75, 11.8, 10.9 color #c8c2c0
-mouth: hole prism 3.89, -4.225; 3.89, 4.225; -2.39, 4.225; -3.89, 2.725; -3.89, -2.725; -2.39, -4.225 height 9.1 at -7.895, 0, 5.45 turn 0, 90, 0 color #2b2b2b
+// The square USB socket a printer lead plugs into: its tinned steel shell with spring dimples, the mouth facing -x with its top corners cut, the white tongue with two gold contacts above and two below, the flap folded over its back, its four pins and two wide shell tabs through the board
+shell: box 15.75, 11.8, 10.9 round 0.3 color #cfd2d6
+lip: box 0.4, 12.1, 11.2 at -7.7, 0, -0.15 color #c3c6cb
+mouth: hole prism 3.89, -4.225; 3.89, 4.225; -2.39, 4.225; -3.89, 2.725; -3.89, -2.725; -2.39, -4.225 height 9.4 at -8.2, 0, 5.45 turn 0, 90, 0 color #2b2b2b
+inside: box 0.6, 8.6, 7.8 at 0.9, 0, 1.55 color #3a3a3d
 tongue: box 8, 5.4, 3 at -3.845, 0, 3.95 color #f0f0ee
-shell_legs: cylinder 0.8, 4.1 sides 12 at 2.275, 0, -4.1 repeat 2 every 12 along y color #b4b4b4
-legs: cylinder 0.8, 4.1 sides 12 at 4.985, 0, -4.1 repeat 2 every 2.5 along y color #b4b4b4
-legs_2: cylinder 0.8, 4.1 sides 12 at 6.985, 0, -4.1 repeat 2 every 2.5 along y color #b4b4b4
+contacts_top: box 6.4, 0.9, 0.12 at -4.4, 0, 6.95 repeat 2 every 2.5 along y color #d6b25e
+contacts_below: box 6.4, 0.9, 0.12 at -4.4, 0, 3.83 repeat 2 every 2.5 along y color #d6b25e
+dimples_top: sphere 1.2 at -2.5, 0, 10.4 repeat 2 every 5 along y color #c3c6cb
+dimples_sides: sphere 1.2 at -2.5, 0, 6.2 repeat 2 every 11.2 along y color #c3c6cb
+flap: box 0.3, 10.4, 9.4 at 7.95, 0, 0.8 color #bcc0c5
+flap_seam: box 0.32, 10.6, 0.25 at 7.95, 0, 10.2 color #9ca0a6
+shell_tabs: box 2.2, 0.35, 4.1 at 2.275, 0, -4.1 repeat 2 every 11.6 along y color #c9ccd1
+pins: box 0.6, 0.3, 4.1 at 4.985, 0, -4.1 repeat 2 every 2.5 along y color #c9ccd1
+pins_2: box 0.6, 0.3, 4.1 at 6.985, 0, -4.1 repeat 2 every 2.5 along y color #c9ccd1

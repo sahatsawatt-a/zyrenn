@@ -1,0 +1,23 @@
+{
+    "id": "system:lm334",
+    "schematic": "isource",
+    "use": "Lets the same current through whatever the voltage across it, set by one resistor: 67.7 mV ÷ R. Runs an LED steadily from any supply, or biases a sensor; its current rises with temperature, so it is a thermometer too.",
+    "ratings": [
+        {
+            "label": "Current",
+            "value": "1 µA to 10 mA, set by R: I = 67.7 mV ÷ R at 25 °C"
+        },
+        {
+            "label": "Voltage",
+            "value": "1 to 40 V across it"
+        },
+        {
+            "label": "Temperature",
+            "value": "+0.336% per °C, in proportion to absolute temperature"
+        },
+        {
+            "label": "Case",
+            "value": "TO-92: V+, R, V− left to right, flat face to the front"
+        }
+    ]
+}

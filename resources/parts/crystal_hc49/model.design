@@ -1,4 +1,11 @@
 // Crystal, HC-49/S
-// A quartz crystal in its low metal can, 11 × 4.65 mm with rounded ends, its two legs 5.08 mm apart through the board
-can: box 11.05, 4.65, 3.5 round 2.2 color #d8d4d1
-legs: cylinder 0.8, 4.1 sides 12 at 0, 0, -4.1 repeat 2 every 5.08 along x color #b4b4b4
+// A quartz crystal in its low tinned can, 11 × 4.65 mm with round ends, standing on its rolled base flange, its frequency printed on top, its two thin legs 5.08 mm apart through the board
+flange: box 6.4, 5.05, 0.45 at 0, 0, 0 color #b7babf
+flange_ends: cylinder 5.05, 0.45 sides 40 at 0, 0, 0 repeat 2 every 6.4 along x color #b7babf
+can: box 6.4, 4.65, 3.05 at 0, 0, 0.45 color #c9ccd1
+can_ends: cylinder 4.65, 3.05 sides 40 at 0, 0, 0.45 repeat 2 every 6.4 along x color #c9ccd1
+seam: box 6.4, 4.75, 0.12 at 0, 0, 0.6 color #a9adb3
+seam_ends: cylinder 4.75, 0.12 sides 40 at 0, 0, 0.6 repeat 2 every 6.4 along x color #a9adb3
+frequency: text "16.000" size 1.3 depth 0.03 at 0, 0.3, 3.5 color #3f3f46
+maker: text "KDS 6H" size 0.8 depth 0.03 at 0, -1.2, 3.5 color #52525b
+legs: cylinder 0.45, 4.1 sides 12 at 0, 0, -4.1 repeat 2 every 5.08 along x color #c9ccd1

@@ -1,0 +1,8 @@
+// LM334 current source
+// An adjustable current source in a TO-92 case, 4.8 mm across: flat face to the front; V+, R and V− left to right
+body: cylinder 4.8, 4.6 at 0, 0, 2 color #18181b
+flat: hole box 6, 2, 5 at 0, -2.4, 1.9 color #18181b
+label: text "LM334Z" size 0.5 depth 0.05 at 0, -1.4, 4 turn 90, 0, 0 color #a1a1aa
+left: tube -1.27, 0, 2.2; -1.27, 0, 1.2; -1.9, 0, 0.5; -2.54, 0, -0.2; -2.54, 0, -6 thick 0.45 color #c0c4c8
+right: tube 1.27, 0, 2.2; 1.27, 0, 1.2; 1.9, 0, 0.5; 2.54, 0, -0.2; 2.54, 0, -6 thick 0.45 color #c0c4c8
+middle: cylinder 0.45, 8 sides 16 at 0, 0, -6 color #c0c4c8

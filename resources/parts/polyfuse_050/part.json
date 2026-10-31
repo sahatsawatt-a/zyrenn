@@ -1,0 +1,27 @@
+{
+    "id": "system:polyfuse_050",
+    "schematic": "breaker",
+    "use": "A fuse that resets itself, the way a breaker does: past its trip current it heats and its resistance shoots up, all but stopping the current; once the fault is gone and it cools, it lets current through again. Guards a supply or a USB port without a fuse to change.",
+    "ratings": [
+        {
+            "label": "Holds",
+            "value": "0.5 A for as long as you like"
+        },
+        {
+            "label": "Trips",
+            "value": "at 1 A, within seconds"
+        },
+        {
+            "label": "Voltage",
+            "value": "60 V at most; 40 A it can stop"
+        },
+        {
+            "label": "Resets",
+            "value": "by itself in seconds, once cool"
+        },
+        {
+            "label": "Size",
+            "value": "radial, 7.4 × 3 mm; legs 5.1 mm apart"
+        }
+    ]
+}

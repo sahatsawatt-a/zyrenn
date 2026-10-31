@@ -1,0 +1,27 @@
+{
+    "id": "system:jumper_precut",
+    "use": "Short pieces of solid wire, cut and bent to span so many breadboard holes, each length its own colour, kept in a box of compartments. They lie flat, so a circuit stays tidy and easy to follow.",
+    "option": "Pre-cut: lying flat on the board, a span of 1 to 50 holes, ready bent. Kits colour them by length, each maker its own way.",
+    "ratings": [
+        {
+            "label": "Lengths",
+            "value": "spans of 0.1\" to 5\" (2.54 to 127 mm), 2.54 mm apart"
+        },
+        {
+            "label": "Wire",
+            "value": "22 AWG (0.64 mm) solid copper, tinned"
+        },
+        {
+            "label": "Legs",
+            "value": "stripped, 6 mm, bent at right angles"
+        },
+        {
+            "label": "Current",
+            "value": "about 1 A, as much as a breadboard's springs take"
+        },
+        {
+            "label": "Kit",
+            "value": "usually 140 or 350 pieces in a box, sorted by length"
+        }
+    ]
+}

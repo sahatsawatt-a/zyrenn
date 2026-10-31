@@ -1,0 +1,8 @@
+// LM358 op-amp DIP-8
+// Two op-amps in a DIP-8 chip, 9.8 × 6.35 mm, its legs 7.62 mm apart across and 2.54 mm along: pin 1 by the notch at the -x end, on the -y side
+body: box 9.8, 6.35, 3.3 round 0.3 at 0, 0, 0.5 color #27272a
+notch: hole cylinder 1.6, 1 sides 20 at -4.9, 0, 3.4 color #18181b
+dot: hole cylinder 0.9, 0.2 sides 16 at -3.6, -1.9, 3.65 color #18181b
+label: text "LM358" size 1.4 depth 0.05 at 0.6, 0.4, 3.8 color #a1a1aa
+shoulders: box 0.5, 1.2, 1.2 at 0, -3.6, 0.6 repeat 4 every 2.54 along x mirror y color #c0c4c8
+legs: box 0.5, 0.25, 4.3 at 0, -3.81, -3.7 repeat 4 every 2.54 along x mirror y color #c0c4c8

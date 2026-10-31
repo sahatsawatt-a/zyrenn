@@ -1,0 +1,27 @@
+{
+    "id": "system:ic_74hc08",
+    "schematic": "and",
+    "use": "Four AND gates in one chip: each output is HIGH only while both its inputs are. The everyday chip for an AND on a breadboard.",
+    "ratings": [
+        {
+            "label": "Gates",
+            "value": "four, 2 inputs each"
+        },
+        {
+            "label": "Supply",
+            "value": "2 to 6 V; 5 V beside an Uno"
+        },
+        {
+            "label": "Input levels",
+            "value": "HIGH from 3.15 V, LOW below 1.35 V (at 4.5 V)"
+        },
+        {
+            "label": "Output",
+            "value": "4 mA at 4.5 V for a clean level; 25 mA at most"
+        },
+        {
+            "label": "Delay",
+            "value": "about 10 ns at 4.5 V"
+        }
+    ]
+}

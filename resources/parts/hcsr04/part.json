@@ -1,0 +1,27 @@
+{
+    "id": "system:hcsr04",
+    "schematic": "hcsr04",
+    "use": "Measures distance by sound: a 10 µs pulse on TRIG sends a chirp from one can, and ECHO stays HIGH until the other hears it come back -- 58 µs a centimetre. Its ECHO is 5 V: bring it down for a 3.3 V board.",
+    "ratings": [
+        {
+            "label": "Range",
+            "value": "2 cm to 4 m, about 3 mm fine"
+        },
+        {
+            "label": "Sound",
+            "value": "40 kHz, a beam about 15° wide"
+        },
+        {
+            "label": "Supply",
+            "value": "5 V, about 15 mA"
+        },
+        {
+            "label": "Trigger",
+            "value": "a pulse of 10 µs on TRIG"
+        },
+        {
+            "label": "Echo",
+            "value": "5 V, as long as the sound took there and back"
+        }
+    ]
+}

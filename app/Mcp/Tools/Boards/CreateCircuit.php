@@ -40,7 +40,7 @@ class CreateCircuit extends BoardTool
     {
         return [
             'title' => $schema->string()->max(255)->description('The circuit\'s title. Left out, "Untitled circuit".'),
-            'start' => $schema->string()->enum(CircuitController::STARTS)->description('What it starts with: "uno" (the default), "breadboard" or "empty". Not with "circuit".'),
+            'start' => $schema->string()->enum(CircuitController::STARTS)->description('What it starts with: "empty" (the default: nothing on it), "uno" (an Arduino Uno beside a half breadboard) or "breadboard". Not with "circuit".'),
             'circuit' => $this->circuitArgument($schema, 'A circuit written as text, built on a breadboard, as above.'),
         ];
     }
@@ -62,7 +62,7 @@ class CreateCircuit extends BoardTool
                 ['items' => $items, 'left' => $left] = Breadboard::build($validated['circuit']);
                 $items = BoardItems::fromSpec($items);
             } else {
-                $items = CircuitController::start($validated['start'] ?? 'uno');
+                $items = CircuitController::start($validated['start'] ?? 'empty');
             }
         } catch (BoardItemProblem $problem) {
             return Response::error($problem->getMessage());

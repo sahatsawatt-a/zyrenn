@@ -1,0 +1,12 @@
+// Wire marker sleeves
+// Two wires, 60 mm shown, each with a white printed sleeve near both ends: 12 on the black one, 13 on the blue, so each end finds its other
+black: tube -30, -6, 2; 30, -6, 2 thick 3.2 sides 16 color #18181b
+black_ends: tube -35, -6, 2; -30, -6, 2 thick 1.4 sides 12 mirror x color #c47a3a
+black_markers: tube -28, -6, 2; -20, -6, 2 thick 4.4 sides 20 mirror x color #f8fafc
+black_number: text "12" size 2.6 depth 0.05 at -24, -6, 4.2 color #18181b
+black_number_2: text "12" size 2.6 depth 0.05 at 24, -6, 4.2 color #18181b
+blue: tube -30, 6, 2; 30, 6, 2 thick 3.2 sides 16 color #1d4ed8
+blue_ends: tube -35, 6, 2; -30, 6, 2 thick 1.4 sides 12 mirror x color #c47a3a
+blue_markers: tube -28, 6, 2; -20, 6, 2 thick 4.4 sides 20 mirror x color #f8fafc
+blue_number: text "13" size 2.6 depth 0.05 at -24, 6, 4.2 color #18181b
+blue_number_2: text "13" size 2.6 depth 0.05 at 24, 6, 4.2 color #18181b

@@ -1,7 +1,7 @@
-import { useEventListener, useIntervalFn } from '@vueuse/core';
+import { useEventListener, useIntervalFn, watchDebounced } from '@vueuse/core';
 import type Konva from 'konva';
 import type { Ref } from 'vue';
-import { computed, onScopeDispose, ref, watch } from 'vue';
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue';
 import type { useBoard } from '../canvas/useBoard';
 import type { Item, Tool } from '../model/items';
 import {
@@ -13,8 +13,17 @@ import {
 } from './logic';
 import { isSymbol, snapped, symbolOf, turned } from './symbols';
 import { boardValues } from './values';
-import { hasBench, runBench } from '@/features/circuits/simulate';
-import type { PinDrive, PinDrives } from '@/features/circuits/simulate';
+import {
+    hasBench,
+    runBench,
+    withTolerance,
+} from '@/features/circuits/simulate';
+import type {
+    Bench,
+    BenchState,
+    PinDrive,
+    PinDrives,
+} from '@/features/circuits/simulate';
 
 type Circuit = {
     board: ReturnType<typeof useBoard>;
@@ -193,29 +202,54 @@ export function useBoardCircuit({
     // Time going by, for what charges: each capacitor's charge as last worked
     // out, and the seconds since -- the bench steps from it, and is stepped
     // again each frame while any capacitor is still changing
-    const clock = ref({ charges: new Map<string, number>(), step: 1 / 60 });
+    // On AC, a cycle at a time: each inductor's current, where the cycle got
+    // to, and what the last cycle carried and lit, carried on from too
+    const clock = ref<
+        Pick<
+            BenchState,
+            'charges' | 'currents' | 'time' | 'cycle' | 'warm' | 'step'
+        >
+    >({ charges: new Map<string, number>(), step: 1 / 60 });
     let ticked = performance.now();
     let frame = 0;
+    const state = computed<BenchState>(() => ({
+        pins: pinDrives.value,
+        pulses: pinPulses.value,
+        pressed: new Set(
+            [...held.value.keys()].filter(
+                (id) =>
+                    symbolOf(board.byId.value.get(id)?.symbol)?.sim ===
+                    'button',
+            ),
+        ),
+        knobs: knobs.value,
+        ...clock.value,
+    }));
+    const stepped = computed(() =>
+        benched.value ? runBench(board.items.value, state.value) : null,
+    );
+    // Once it has settled and a moment has passed, its resistors held to
+    // their tolerance: what each reading could be, and what that could harm
+    const tolerant = shallowRef<{ from: Bench; bench: Bench } | null>(null);
+    watchDebounced(
+        stepped,
+        (now) => {
+            if (now && !now.settling) {
+                tolerant.value = {
+                    from: now,
+                    bench: withTolerance(board.items.value, state.value, now),
+                };
+            }
+        },
+        { debounce: 200 },
+    );
     const bench = computed(() =>
-        benched.value
-            ? runBench(board.items.value, {
-                  pins: pinDrives.value,
-                  pulses: pinPulses.value,
-                  pressed: new Set(
-                      [...held.value.keys()].filter(
-                          (id) =>
-                              symbolOf(board.byId.value.get(id)?.symbol)
-                                  ?.sim === 'button',
-                      ),
-                  ),
-                  knobs: knobs.value,
-                  charges: clock.value.charges,
-                  step: clock.value.step,
-              })
-            : null,
+        tolerant.value && tolerant.value.from === stepped.value
+            ? tolerant.value.bench
+            : stepped.value,
     );
 
-    watch(bench, (now) => {
+    watch(stepped, (now) => {
         if (!now?.settling || frame) {
             return;
         }
@@ -226,7 +260,16 @@ export function useBoardCircuit({
             // comes back where it was, not all at once
             const step = Math.min(0.1, Math.max(0.001, (time - ticked) / 1000));
             ticked = time;
-            clock.value = { charges: bench.value?.charges ?? new Map(), step };
+            const now = stepped.value;
+
+            clock.value = {
+                charges: now?.charges ?? new Map(),
+                currents: now?.currents,
+                time: now?.time,
+                cycle: now?.cycle,
+                warm: now?.warm,
+                step,
+            };
         });
     });
     onScopeDispose(() => cancelAnimationFrame(frame));
@@ -249,11 +292,15 @@ export function useBoardCircuit({
         knobs.value = new Map(knobs.value).set(id, to);
     };
 
+    // The push-buttons held down now: a picked one's 3D pressed too
+    const pressed = computed(() => state.value.pressed);
+
     return {
         benched,
         bench,
         pinDrives,
         knobs,
+        pressed,
         drivePin,
         drivePins,
         turnKnob,
