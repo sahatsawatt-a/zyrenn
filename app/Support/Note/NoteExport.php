@@ -35,7 +35,7 @@ use ZipArchive;
 class NoteExport
 {
     /** Code blocks drawn by the app alone, which go out as pictures. */
-    public const PICTURED = ['circuit', 'plot', 'timing', 'board', 'trip', 'map', 'model'];
+    public const PICTURED = ['circuit', 'plot', 'timing', 'board', 'trip', 'map', 'model', 'part'];
 
     /** The width the note is laid out at for its pictures, and how sharp they are. */
     private const WIDTH = 900;
@@ -504,6 +504,7 @@ class NoteExport
             'trip' => 'Trip',
             'map' => 'Map',
             'model' => '3D model',
+            'part' => 'Part',
             default => 'Diagram',
         };
     }

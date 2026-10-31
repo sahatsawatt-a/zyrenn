@@ -573,7 +573,7 @@ useEventListener(
                                 ? 'max-w-none'
                                 : 'max-h-[calc(100vh-7rem)] max-w-[92vw] opacity-0'
                         "
-                        class="block shadow-2xl"
+                        class="block bg-[#fafafa] shadow-2xl"
                         decoding="async"
                         draggable="false"
                         @load="onImageLoad"

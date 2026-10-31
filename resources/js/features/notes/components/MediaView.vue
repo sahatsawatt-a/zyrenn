@@ -17,11 +17,14 @@
                 @error="failed = true"
                 @loadedmetadata="failed = false"
             />
+            <!-- In the dark, a drawing with a see-through ground (black lines
+                 on nothing) is laid on paper, or it vanishes into the page -->
             <img
                 v-else-if="!failed"
                 :src="node.attrs.src"
                 :alt="node.attrs.alt ?? ''"
                 :title="node.attrs.title ?? undefined"
+                class="dark:bg-[#fafafa]"
                 draggable="false"
                 @dblclick="expand"
                 @error="failed = true"

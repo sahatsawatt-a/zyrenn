@@ -57,6 +57,9 @@ Fences a note draws, each a ``` block of lines:
   (STL, GLB, glTF, OBJ, 3MF or PLY; the name says which), and "color: #rrggbb" for one without colours
   of its own. Upload the file first (upload-file or request-upload). Or "design: <a design's ref_id>"
   and "name: <its title>": one of the same owner's designs, built as it is now.
+- ```part: a part from the Parts page -- its 3D, shown working (a knob turned, a bulb lit, a servo
+  swung), and what it is rated for: "part: bb_servo", and "value: 10k" for one of its kinds. Its key
+  is the Parts page address's last part (/parts/bb_led, /parts/system:display_5161as).
 - ```quiz: "title: " and "pass: 3" (how many right to pass; all unless said), then each question:
   "? " asks it, "+ " is a right option and "- " a wrong one, or "= " the answer to a written question,
   and "> " says why, shown once it is answered. Each reader's best score is kept.

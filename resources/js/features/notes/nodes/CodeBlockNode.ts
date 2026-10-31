@@ -43,6 +43,8 @@ import LinkCard from '@/features/notes/components/LinkCard.vue';
 import QuizBlock from '@/features/notes/components/QuizBlock.vue';
 // A 3D model from the Drive, to turn
 import ModelBlock from '@/features/notes/components/ModelBlock.vue';
+// A part from the Parts page: its 3D, seen working, and what it is rated for
+import PartBlock from '@/features/notes/components/PartBlock.vue';
 import PrivateBlock from '@/features/notes/components/PrivateBlock.vue';
 import { publicNote } from '@/features/notes/lib/publicNote';
 
@@ -77,6 +79,7 @@ lowlight.register('link', plaintext);
 lowlight.register('quiz', plaintext);
 // A 3D model is "key: value" lines too: the file, its name, its colour
 lowlight.register('model', plaintext);
+lowlight.register('part', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -144,6 +147,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'link',
             'quiz',
             'model',
+            'part',
         ] as const;
         // Those whose text is not on the page, only what it names
         const OUT_OF_SIGHT = new Set<string>([
@@ -153,6 +157,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'map',
             'link',
             'model',
+            'part',
         ]);
         const kindOf = (
             node: ProseMirrorNode,
@@ -202,6 +207,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 link: LinkCard,
                 quiz: QuizBlock,
                 model: ModelBlock,
+                part: PartBlock,
                 code: CodeBlockView,
             } as const;
 

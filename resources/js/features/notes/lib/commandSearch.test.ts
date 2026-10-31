@@ -34,6 +34,8 @@ describe('finding a block in the slash menu', () => {
         // "map" is the Map block, not a trip that has a map in it
         expect(first('map')).toBe('Map');
         expect(first('table')).toBe('Table');
+        // "part" is a word of 3D design's too, and Part's own name
+        expect(first('part')).toBe('Part');
     });
 
     it('a letter off, once there is enough to tell', () => {

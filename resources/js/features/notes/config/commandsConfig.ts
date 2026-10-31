@@ -241,6 +241,35 @@ export const commandItems: SlashCommandItem[] = [
                 .run(),
     },
     {
+        title: 'Part',
+        description:
+            'A part from the Parts page: its 3D, seen working, and what it is rated for.',
+        icon: '🔌',
+        keywords: [
+            'part',
+            'component',
+            'parts',
+            'led',
+            'resistor',
+            'servo',
+            'sensor',
+            'arduino',
+            'electronics',
+            '3d',
+        ],
+        // Chosen in the block itself (see PartBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'part' },
+                })
+                .run(),
+    },
+    {
         title: 'YouTube',
         description: 'Play a YouTube video, from its link.',
         icon: '▶️',

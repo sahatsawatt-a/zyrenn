@@ -157,6 +157,22 @@ class NoteExportTest extends TestCase
         $this->assertStringContainsString("```plot\ny = x^2\n```", $this->unzip($response)['Notes/Plan.md']);
     }
 
+    public function test_a_part_goes_out_as_its_picture()
+    {
+        Storage::fake('local');
+        Http::fake(['chrome:3000/shots' => Http::response(['shots' => ['part0001' => base64_encode(self::SHOT)], 'finalUrl' => 'http://web:8080/notes/x'])]);
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => 'Servo', 'content' => $this->doc(
+            $this->code('part0001', 'part', "part: bb_servo\nvalue: SG90"),
+        )]);
+
+        $files = $this->unzip($this->actingAs($user)->get(route('notes.export'))->assertOk());
+
+        $this->assertSame(self::SHOT, $files['Notes/assets/'.$note->ref_id.'-part.png']);
+        $this->assertStringContainsString('![Part](assets/'.$note->ref_id.'-part.png)', $files['Notes/Servo.md']);
+        $this->assertStringNotContainsString('```part', $files['Notes/Servo.md']);
+    }
+
     public function test_a_video_goes_with_the_notes_and_plays_or_opens_from_its_file()
     {
         Storage::fake('local');

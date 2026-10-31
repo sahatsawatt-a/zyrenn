@@ -56,6 +56,11 @@ export const scoreOf = (item: Searchable, query: string): number => {
     // Written as Markdown writes it -- "##", "-", "$$" -- before letters count
     const typed = query.trim().toLowerCase();
 
+    // Its own name first: "/part" is Part, though "3D design" has the word too
+    if (typed && typed === item.title.toLowerCase()) {
+        return 100;
+    }
+
     if (typed && (item.keywords ?? []).includes(typed)) {
         return 95;
     }
