@@ -3,9 +3,11 @@
 namespace App\Support\Note;
 
 use App\Models\Drive\DriveFile;
+use App\Models\Exercise\Exercise;
 use App\Models\Note\Note;
 use App\Models\User;
 use App\Support\Chrome\Chrome;
+use App\Support\Exercise\Portable;
 use App\Support\Formula\NoteValues;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Markdown\TiptapToMarkdown;
@@ -30,7 +32,8 @@ use ZipArchive;
  * full. What only the app reads is written as what any viewer does: a
  * callout as a quote, a reveal as <details>, a live value as what it comes
  * to now (TiptapToMarkdown's portable form), a quiz as its questions and
- * then their answers (Quiz::portable).
+ * then their answers (Quiz::portable), and an exercise the same way
+ * (Exercise\Portable).
  */
 class NoteExport
 {
@@ -282,8 +285,15 @@ class NoteExport
                     ? $this->model($child, $note, $prefix, $shots)
                     : null;
 
+                // An exercise goes out as its questions, then their answers for those who may change it
+                $exercise = $quiz === null && is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === NoteExercises::LANGUAGE
+                    ? $this->exercise($child)
+                    : null;
+
                 if ($model !== null) {
                     array_push($content, ...$model);
+                } elseif ($exercise !== null) {
+                    array_push($content, ...$exercise);
                 } elseif ($quiz !== null) {
                     array_push($content, ...$quiz);
                 } elseif ($table !== null) {
@@ -357,6 +367,26 @@ class NoteExport
         $view = NoteTables::view($note->owner(), $this->user, NoteTables::parse(self::textOf($node)));
 
         return is_string($view) ? null : array_values(TiptapMarkdown::toDoc(NoteTables::markdown($view))['content']);
+    }
+
+    /**
+     * A ```exercise block as its questions, then -- for whoever may change
+     * the exercise -- their answers: null, to keep the fence as it is, when
+     * there is no such exercise for them to see.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array<string, mixed>>|null
+     */
+    private function exercise(array $node): ?array
+    {
+        $ref = NoteExercises::refOf(self::textOf($node));
+        $exercise = $ref === null ? null : Exercise::query()->where('ref_id', $ref)->first();
+
+        if (! $exercise || Gate::forUser($this->user)->denies('view', $exercise)) {
+            return null;
+        }
+
+        return Portable::blocks($exercise, Gate::forUser($this->user)->allows('update', $exercise));
     }
 
     /**

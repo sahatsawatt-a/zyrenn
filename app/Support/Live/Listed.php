@@ -11,6 +11,8 @@ use App\Models\Design\Design;
 use App\Models\Design\DesignFolder;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseFolder;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
@@ -53,6 +55,8 @@ final class Listed
         TripFolder::class => 'trips',
         Design::class => 'designs',
         DesignFolder::class => 'designs',
+        Exercise::class => 'exercises',
+        ExerciseFolder::class => 'exercises',
         Workflow::class => 'workflows',
         WorkflowFolder::class => 'workflows',
         DriveFile::class => 'drive',

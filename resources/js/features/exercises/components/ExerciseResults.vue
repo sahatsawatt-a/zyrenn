@@ -1,0 +1,133 @@
+<script setup lang="ts">
+import { LoaderCircle } from '@lucide/vue';
+import { computed, onMounted, ref } from 'vue';
+import { loadResults } from '../lib/exercises';
+import type { Results } from '../lib/exercises';
+
+// How everyone has done, for the exercise's owners and editors: each
+// person's best and how many tries they handed in, and how many had each
+// question right in their best try -- the hard ones show at a glance.
+const props = defineProps<{ refId: string }>();
+
+const results = ref<Results | null>(null);
+const problem = ref('');
+
+onMounted(async () => {
+    try {
+        results.value = await loadResults(props.refId);
+    } catch (thrown) {
+        problem.value =
+            thrown instanceof Error ? thrown.message : 'Couldn’t load them.';
+    }
+});
+
+const when = (iso: string | null) =>
+    iso
+        ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
+        : '';
+
+const share = (right: number, of: number) =>
+    of ? Math.round((right * 100) / of) : 0;
+
+const passed = computed(
+    () =>
+        results.value?.people.filter((person) => person.best.passed).length ??
+        0,
+);
+</script>
+
+<template>
+    <div class="grid gap-6" data-test="exercise-results">
+        <p v-if="problem" class="text-destructive text-sm">{{ problem }}</p>
+        <p
+            v-else-if="!results"
+            class="text-muted-foreground flex items-center gap-2 text-sm"
+        >
+            <LoaderCircle class="size-4 animate-spin" /> Looking…
+        </p>
+        <p
+            v-else-if="!results.people.length"
+            class="text-muted-foreground text-sm"
+        >
+            Nobody has handed it in yet.
+        </p>
+
+        <template v-else>
+            <p class="text-muted-foreground text-sm">
+                {{ results.people.length }}
+                {{ results.people.length === 1 ? 'person' : 'people' }} ·
+                {{ passed }} passed · {{ results.attempts }}
+                {{ results.attempts === 1 ? 'try' : 'tries' }}
+            </p>
+
+            <section class="grid gap-1">
+                <h3 class="text-sm font-semibold">People</h3>
+                <ul class="divide-y rounded-lg border">
+                    <li
+                        v-for="person in results.people"
+                        :key="person.email ?? person.name"
+                        class="flex flex-wrap items-center gap-x-3 gap-y-0.5 px-3 py-2 text-sm"
+                        data-test="exercise-result-person"
+                    >
+                        <span class="min-w-0 flex-1 truncate font-medium">{{
+                            person.name
+                        }}</span>
+                        <span class="tabular-nums"
+                            >{{ person.best.percent }}%</span
+                        >
+                        <span
+                            :class="
+                                person.best.passed
+                                    ? 'text-success'
+                                    : 'text-muted-foreground'
+                            "
+                            >{{
+                                person.best.passed ? 'passed' : 'not yet'
+                            }}</span
+                        >
+                        <span
+                            class="text-muted-foreground w-full text-xs sm:w-auto"
+                            >{{ person.attempts }}
+                            {{ person.attempts === 1 ? 'try' : 'tries' }} · last
+                            {{ when(person.last_at) }}</span
+                        >
+                    </li>
+                </ul>
+            </section>
+
+            <section class="grid gap-1">
+                <h3 class="text-sm font-semibold">Questions</h3>
+                <ul class="divide-y rounded-lg border">
+                    <li
+                        v-for="question in results.questions"
+                        :key="question.id"
+                        class="grid gap-1 px-3 py-2 text-sm"
+                        data-test="exercise-result-question"
+                    >
+                        <div class="flex items-baseline gap-2">
+                            <span
+                                class="text-muted-foreground w-5 shrink-0 text-xs"
+                                >{{ question.number }}</span
+                            >
+                            <span class="min-w-0 flex-1 truncate">{{
+                                question.prompt
+                            }}</span>
+                            <span class="shrink-0 tabular-nums"
+                                >{{ question.right }} of {{ question.of }}</span
+                            >
+                        </div>
+                        <span
+                            class="bg-muted ml-7 h-1.5 overflow-hidden rounded"
+                            aria-hidden="true"
+                            ><i
+                                class="bg-success block h-full"
+                                :style="{
+                                    width: `${share(question.right, question.of)}%`,
+                                }"
+                        /></span>
+                    </li>
+                </ul>
+            </section>
+        </template>
+    </div>
+</template>

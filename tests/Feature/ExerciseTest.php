@@ -1,0 +1,321 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseAttempt;
+use App\Models\Exercise\ExerciseFolder;
+use App\Models\Note\Note;
+use App\Models\Project;
+use App\Models\User;
+use App\Support\Exercise\Questions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\TestCase;
+use ZipArchive;
+
+/**
+ * Exercises: kept by a person or a project in folders, changed by those who
+ * may, done by anyone who may see one -- each answer checked on the server,
+ * the right answers sent only with a mark, tries kept and limited -- and
+ * shown in a note, on paper, in an export and through a public link.
+ */
+class ExerciseTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
+
+    /** An exercise of three questions, one point each. */
+    private function exercise(User|Project $owner, array $settings = []): Exercise
+    {
+        $exercise = (new Exercise(['title' => 'Ohm\'s law', 'intro' => 'Use $V = IR$.']))
+            ->ownedBy($owner, $owner instanceof User ? $owner : User::factory()->create());
+        $exercise->questions = Questions::clean([
+            ['id' => 'q-volts', 'kind' => 'number', 'prompt' => '2 A through 5 Ω: how many volts?', 'answer' => 10, 'unit' => 'V', 'why' => '2 × 5 = 10.'],
+            ['id' => 'q-law', 'kind' => 'text', 'prompt' => 'Whose law?', 'accepted' => ["Ohm's law"], 'why' => 'Georg Ohm.'],
+            ['id' => 'q-led', 'kind' => 'truefalse', 'prompt' => 'An LED needs a resistor.', 'answer' => true],
+        ]);
+        $exercise->settings = $settings;
+        $exercise->save();
+
+        return $exercise;
+    }
+
+    private function start(User $user, Exercise $exercise): int
+    {
+        return $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise))->assertOk()->json('attempt.id');
+    }
+
+    private function answer(User $user, Exercise $exercise, int $attempt, string $question, mixed $answer): TestResponse
+    {
+        return $this->actingAs($user)->putJson(route('exercises.attempts.answer', ['exercise' => $exercise, 'attempt' => $attempt, 'question' => $question]), ['answer' => $answer]);
+    }
+
+    public function test_the_list_is_kept_in_folders_and_a_new_one_opens_to_be_written()
+    {
+        $user = User::factory()->create();
+        $folder = ExerciseFolder::factory()->for($user)->create(['name' => 'Lesson 1']);
+        $this->exercise($user);
+
+        $this->actingAs($user)->get(route('exercises.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('exercises/Index')
+                ->where('exercises.0.title', 'Ohm\'s law')
+                ->where('exercises.0.questions', 3)
+                ->where('folders.0.name', 'Lesson 1'));
+
+        $this->actingAs($user)->post(route('exercises.store'), ['folder' => $folder->ref_id])
+            ->assertRedirectContains('/exercises/');
+
+        $this->assertSame('New exercise', $folder->exercises()->sole()->title);
+    }
+
+    public function test_the_page_doing_it_never_holds_an_answer_but_its_writer_gets_them()
+    {
+        $owner = User::factory()->create();
+        $project = Project::factory()->create();
+        $viewer = User::factory()->create();
+        $project->members()->attach($owner, ['role' => Project::OWNER]);
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $exercise = $this->exercise($project);
+
+        $seen = $this->actingAs($viewer)->get(route('exercises.show', $exercise))->assertOk();
+        $seen->assertInertia(fn (Assert $page) => $page->component('exercises/Show')
+            ->where('editable', false)
+            ->missing('exercise.questions')
+            ->where('doing.key', null)
+            ->has('doing.questions', 3));
+        $this->assertStringNotContainsString('Georg Ohm', $seen->getContent());
+        $doing = (string) json_encode($seen->viewData('page')['props']['doing']);
+        $this->assertStringNotContainsString('"accepted"', $doing);
+        $this->assertStringNotContainsString('"answer"', $doing);
+        $this->assertStringNotContainsString('"right"', $doing);
+
+        $this->actingAs($owner)->get(route('exercises.show', $exercise))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('editable', true)
+                ->has('exercise.questions', 3)
+                ->where('doing.key.q-volts.words', '10 V'));
+
+        // Someone outside the project sees nothing of it
+        $this->actingAs(User::factory()->create())->get(route('exercises.show', $exercise))->assertForbidden();
+        $this->actingAs(User::factory()->create())->getJson(route('exercises.doing', $exercise))->assertForbidden();
+    }
+
+    public function test_only_its_writers_change_it_and_a_question_half_written_is_kept_as_a_draft()
+    {
+        $project = Project::factory()->create();
+        $editor = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project->members()->attach($editor, ['role' => Project::EDITOR]);
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $exercise = $this->exercise($project);
+        $questions = [...$exercise->questions, ['id' => 'q-new', 'kind' => 'choice', 'prompt' => '', 'options' => [['id' => 'o1', 'text' => 'A']]]];
+
+        $this->actingAs($viewer)->patchJson(route('exercises.update', $exercise), ['title' => 'Mine now'])->assertForbidden();
+
+        $saved = $this->actingAs($editor)->patchJson(route('exercises.update', $exercise), [
+            'questions' => $questions,
+            'settings' => ['pass' => 80, 'reveal' => 'end'],
+            'revision' => $exercise->revision,
+        ])->assertOk();
+
+        $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
+        $exercise->refresh();
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false], $exercise->rules());
+        $this->assertCount(3, $exercise->live());
+        $this->assertSame(3, $exercise->total());
+
+        // Saved from an older copy, it is refused with what is there now
+        $this->actingAs($editor)->patchJson(route('exercises.update', $exercise), ['title' => 'Old', 'revision' => 0])
+            ->assertStatus(409)
+            ->assertJsonPath('exercise.settings.pass', 80);
+    }
+
+    public function test_answered_one_at_a_time_each_comes_back_marked_with_why_and_the_try_is_scored()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user);
+        $attempt = $this->start($user, $exercise);
+
+        $this->answer($user, $exercise, $attempt, 'q-volts', '10')->assertOk()
+            ->assertJsonPath('right', true)
+            ->assertJsonPath('points', 1)
+            ->assertJsonPath('solution.words', '10 V')
+            ->assertJsonPath('solution.why.content.0.content.0.text', '2 × 5 = 10.');
+
+        $this->answer($user, $exercise, $attempt, 'q-law', 'Kirchhoff')->assertOk()
+            ->assertJsonPath('right', false)
+            ->assertJsonPath('solution.words', "Ohm's law");
+
+        // Answered is answered: no second go at it once the answer is out
+        $this->answer($user, $exercise, $attempt, 'q-law', 'ohms law')->assertStatus(422);
+        $this->answer($user, $exercise, $attempt, 'q-led', 'yes')->assertStatus(422);
+
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk()
+            ->assertJsonPath('attempt.score', 1)
+            ->assertJsonPath('attempt.percent', 33)
+            ->assertJsonPath('attempt.passed', false)
+            ->assertJsonPath('marks.q-led.right', false)
+            ->assertJsonPath('mine.best.percent', 33);
+
+        $kept = ExerciseAttempt::query()->sole();
+        $this->assertNotNull($kept->finished_at);
+        $this->assertSame(['q-volts' => '10', 'q-law' => 'Kirchhoff'], $kept->answers);
+    }
+
+    public function test_answers_shown_at_the_end_or_never_say_nothing_until_then()
+    {
+        $user = User::factory()->create();
+        $end = $this->exercise($user, ['reveal' => 'end']);
+        $never = $this->exercise($user, ['reveal' => 'never']);
+
+        foreach ([$end, $never] as $exercise) {
+            $attempt = $this->start($user, $exercise);
+            $this->answer($user, $exercise, $attempt, 'q-volts', '9')->assertOk()->assertExactJson(['kept' => true]);
+            // Changed before it is handed in
+            $this->answer($user, $exercise, $attempt, 'q-volts', '10')->assertOk();
+            $finished = $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk()
+                ->assertJsonPath('marks.q-volts.right', true);
+
+            $exercise === $end
+                ? $finished->assertJsonPath('marks.q-law.solution.words', "Ohm's law")
+                : $finished->assertJsonMissingPath('marks.q-law.solution');
+        }
+    }
+
+    public function test_tries_are_limited_and_each_is_the_makers_own()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user, ['attempts' => 1]);
+        $attempt = $this->start($user, $exercise);
+
+        // The try still going is taken up again, not a new one
+        $this->assertSame($attempt, $this->start($user, $exercise));
+
+        // Nobody else's try is theirs to answer
+        $this->answer(User::factory()->create(), $exercise, $attempt, 'q-led', true)->assertForbidden();
+
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk();
+        $this->answer($user, $exercise, $attempt, 'q-led', true)->assertStatus(422);
+
+        $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise))
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'You have used every try this exercise allows.');
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()->assertJsonPath('mine.left', 0);
+    }
+
+    public function test_its_writers_see_how_everyone_did()
+    {
+        $project = Project::factory()->create();
+        $teacher = User::factory()->create();
+        $student = User::factory()->create(['name' => 'Somchai']);
+        $project->members()->attach($teacher, ['role' => Project::OWNER]);
+        $project->members()->attach($student, ['role' => Project::VIEWER]);
+        $exercise = $this->exercise($project);
+
+        foreach ([['9', false], ['10', true]] as [$volts]) {
+            $attempt = $this->start($student, $exercise);
+            $this->answer($student, $exercise, $attempt, 'q-volts', $volts);
+            $this->answer($student, $exercise, $attempt, 'q-led', true);
+            $this->actingAs($student)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]));
+        }
+
+        $this->actingAs($student)->getJson(route('exercises.results', $exercise))->assertForbidden();
+        $this->actingAs($teacher)->getJson(route('exercises.results', $exercise))->assertOk()
+            ->assertJsonPath('people.0.name', 'Somchai')
+            ->assertJsonPath('people.0.attempts', 2)
+            ->assertJsonPath('people.0.best.percent', 66)
+            ->assertJsonPath('questions.0.right', 1)
+            ->assertJsonPath('questions.0.of', 1)
+            ->assertJsonPath('questions.1.right', 0)
+            ->assertJsonPath('attempts', 2);
+    }
+
+    public function test_a_shared_note_lets_anyone_do_the_exercise_it_shows_and_keeps_nothing()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user);
+        $other = $this->exercise($user);
+        $token = Str::random(40);
+        Note::factory()->for($user)->create([
+            'share_token' => $token,
+            'content' => ['type' => 'doc', 'content' => [
+                ['type' => 'codeBlock', 'attrs' => ['language' => 'exercise'], 'content' => [['type' => 'text', 'text' => "ref: {$exercise->ref_id}\ntitle: Ohm's law"]]],
+            ]],
+        ]);
+
+        $this->getJson(route('notes.public.exercises.show', ['token' => $token, 'exercise' => $exercise]))->assertOk()
+            ->assertJsonPath('mine', null)
+            ->assertJsonPath('key', null)
+            ->assertJsonCount(3, 'questions');
+        // Only the one the note shows
+        $this->getJson(route('notes.public.exercises.show', ['token' => $token, 'exercise' => $other]))->assertNotFound();
+
+        $this->postJson(route('notes.public.exercises.check', ['token' => $token, 'exercise' => $exercise]), ['answers' => ['q-volts' => '10'], 'finished' => false])
+            ->assertOk()
+            ->assertJsonPath('marks.q-volts.right', true)
+            ->assertJsonMissingPath('marks.q-law');
+
+        $this->postJson(route('notes.public.exercises.check', ['token' => $token, 'exercise' => $exercise]), ['answers' => ['q-volts' => '10', 'q-led' => true], 'finished' => true])
+            ->assertOk()
+            ->assertJsonPath('attempt.score', 2)
+            ->assertJsonPath('attempt.passed', false);
+
+        $this->assertSame(0, ExerciseAttempt::query()->count());
+    }
+
+    public function test_a_notes_export_writes_the_questions_and_the_answers_only_for_its_writers()
+    {
+        $owner = User::factory()->create();
+        $project = Project::factory()->create();
+        $viewer = User::factory()->create();
+        $project->members()->attach($owner, ['role' => Project::OWNER]);
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $exercise = $this->exercise($project);
+        Note::factory()->for($project)->create([
+            'user_id' => null,
+            'title' => 'Lesson 1',
+            'content' => ['type' => 'doc', 'content' => [
+                ['type' => 'codeBlock', 'attrs' => ['id' => 'exer0001', 'language' => 'exercise'], 'content' => [['type' => 'text', 'text' => "ref: {$exercise->ref_id}"]]],
+            ]],
+        ]);
+
+        $written = fn (User $who) => $this->unzipped($this->actingAs($who)->get(route('projects.notes.export', $project))->assertOk());
+
+        $teachers = $written($owner);
+        $this->assertStringContainsString('2 A through 5 Ω: how many volts?', $teachers);
+        $this->assertStringContainsString('(in V)', $teachers);
+        $this->assertStringContainsString('**Answers**', $teachers);
+        $this->assertStringContainsString("**Ohm's law** -- Georg Ohm.", $teachers);
+
+        $students = $written($viewer);
+        $this->assertStringContainsString('Whose law?', $students);
+        $this->assertStringNotContainsString('Answers', $students);
+        $this->assertStringNotContainsString('Georg Ohm', $students);
+    }
+
+    /** The Markdown of the one note in an export's zip. */
+    private function unzipped(TestResponse $response): string
+    {
+        $zip = new ZipArchive;
+        $this->assertTrue($zip->open($response->baseResponse->getFile()->getPathname()));
+        $text = '';
+
+        for ($at = 0; $at < $zip->numFiles; $at++) {
+            if (str_ends_with((string) $zip->getNameIndex($at), '.md')) {
+                $text .= (string) $zip->getFromIndex($at);
+            }
+        }
+
+        $zip->close();
+
+        return $text;
+    }
+}

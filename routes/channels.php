@@ -4,6 +4,7 @@ use App\Models\Board\Board;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Chat\ChatRoom;
 use App\Models\Design\Design;
+use App\Models\Exercise\Exercise;
 use App\Models\Map\Trip;
 use App\Models\Note\Note;
 use App\Models\Project;
@@ -28,6 +29,7 @@ Broadcast::channel('boards.{board}', fn (User $user, Board $board) => $user->can
 Broadcast::channel('tables.{table}', fn (User $user, Table $table) => $user->can('view', $table) ? $here($user) : false);
 Broadcast::channel('trips.{trip}', fn (User $user, Trip $trip) => $user->can('view', $trip) ? $here($user) : false);
 Broadcast::channel('designs.{design}', fn (User $user, Design $design) => $user->can('view', $design) ? $here($user) : false);
+Broadcast::channel('exercises.{exercise}', fn (User $user, Exercise $exercise) => $user->can('view', $exercise) ? $here($user) : false);
 Broadcast::channel('workflows.{workflow}', fn (User $user, Workflow $workflow) => $user->can('view', $workflow) ? $here($user) : false);
 // A suite of browser checks open: how each of its runs goes, as it goes
 Broadcast::channel('checks.{suite}', fn (User $user, BrowserSuite $suite) => $user->can('view', $suite) ? $here($user) : false);

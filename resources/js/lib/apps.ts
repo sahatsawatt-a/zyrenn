@@ -5,6 +5,7 @@ import {
     Clapperboard,
     Box,
     CircuitBoard,
+    ClipboardCheck,
     Cpu,
     FlaskConical,
     HardDrive,
@@ -31,6 +32,7 @@ import { index as chatsIndex } from '@/routes/chats';
 import { index as circuitsIndex } from '@/routes/circuits';
 import { index as designsIndex } from '@/routes/designs';
 import { index as driveIndex } from '@/routes/drive';
+import { index as exercisesIndex } from '@/routes/exercises';
 import { index as knowledgeIndex } from '@/routes/knowledge';
 import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
@@ -45,6 +47,7 @@ import { index as projectChecksIndex } from '@/routes/projects/checks';
 import { index as projectCircuitsIndex } from '@/routes/projects/circuits';
 import { index as projectDesignsIndex } from '@/routes/projects/designs';
 import { index as projectDriveIndex } from '@/routes/projects/drive';
+import { index as projectExercisesIndex } from '@/routes/projects/exercises';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
 import { index as projectMediaIndex } from '@/routes/projects/media';
@@ -120,6 +123,12 @@ export const APPS: Record<AppKey, App> = {
         icon: Table2,
         about: 'Rows and columns, like a spreadsheet.',
         href: owned(tablesIndex, projectTablesIndex),
+    },
+    exercises: {
+        title: 'Exercises',
+        icon: ClipboardCheck,
+        about: 'Questions to answer, checked and scored; shown in a note too.',
+        href: owned(exercisesIndex, projectExercisesIndex),
     },
     drive: {
         title: 'Drive',

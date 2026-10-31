@@ -63,6 +63,8 @@ Fences a note draws, each a ``` block of lines:
 - ```quiz: "title: " and "pass: 3" (how many right to pass; all unless said), then each question:
   "? " asks it, "+ " is a right option and "- " a wrong one, or "= " the answer to a written question,
   and "> " says why, shown once it is answered. Each reader's best score is kept.
+- ```exercise: one of the Exercises app's (create-exercise), done in the note and checked by the app,
+  each try kept: "ref: <ref_id>", and "title: <its title>" for whoever reads the Markdown.
 TEXT)]
 class CreateNote extends NoteTool
 {

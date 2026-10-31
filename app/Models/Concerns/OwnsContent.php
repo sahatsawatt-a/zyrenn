@@ -11,6 +11,8 @@ use App\Models\Design\Design;
 use App\Models\Design\DesignFolder;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseFolder;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
@@ -168,6 +170,22 @@ trait OwnsContent
     public function designFolders(): HasMany
     {
         return $this->hasMany(DesignFolder::class);
+    }
+
+    /**
+     * @return HasMany<Exercise, $this>
+     */
+    public function exercises(): HasMany
+    {
+        return $this->hasMany(Exercise::class);
+    }
+
+    /**
+     * @return HasMany<ExerciseFolder, $this>
+     */
+    public function exerciseFolders(): HasMany
+    {
+        return $this->hasMany(ExerciseFolder::class);
     }
 
     /**

@@ -45,6 +45,8 @@ import QuizBlock from '@/features/notes/components/QuizBlock.vue';
 import ModelBlock from '@/features/notes/components/ModelBlock.vue';
 // A part from the Parts page: its 3D, seen working, and what it is rated for
 import PartBlock from '@/features/notes/components/PartBlock.vue';
+// One of the Exercises app's exercises, done in the note
+import ExerciseBlock from '@/features/notes/components/ExerciseBlock.vue';
 import PrivateBlock from '@/features/notes/components/PrivateBlock.vue';
 import { publicNote } from '@/features/notes/lib/publicNote';
 
@@ -80,6 +82,8 @@ lowlight.register('quiz', plaintext);
 // A 3D model is "key: value" lines too: the file, its name, its colour
 lowlight.register('model', plaintext);
 lowlight.register('part', plaintext);
+// An exercise is named by its ref: "ref: …", "title: …"
+lowlight.register('exercise', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -148,6 +152,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'quiz',
             'model',
             'part',
+            'exercise',
         ] as const;
         // Those whose text is not on the page, only what it names
         const OUT_OF_SIGHT = new Set<string>([
@@ -158,6 +163,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'link',
             'model',
             'part',
+            'exercise',
         ]);
         const kindOf = (
             node: ProseMirrorNode,
@@ -208,6 +214,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 quiz: QuizBlock,
                 model: ModelBlock,
                 part: PartBlock,
+                exercise: ExerciseBlock,
                 code: CodeBlockView,
             } as const;
 

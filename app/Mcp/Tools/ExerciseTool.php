@@ -1,0 +1,134 @@
+<?php
+
+namespace App\Mcp\Tools;
+
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseFolder;
+use App\Models\Owner;
+use App\Support\Exercise\ExerciseProblem;
+use App\Support\Exercise\Questions;
+use App\Support\Exercise\Settings;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Response;
+
+/**
+ * Base for the exercise tools shared by both MCP servers. Finding, listing
+ * and folders are FiledTool's; exercises add their questions, checked by
+ * Questions::clean as the editor's are, and settings.
+ *
+ * @extends FiledTool<ExerciseFolder, Exercise>
+ */
+abstract class ExerciseTool extends FiledTool
+{
+    /** How a question is written, for the tools that write them. */
+    public const QUESTION = <<<'TEXT'
+A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas$); "points" (default 1),
+"hint" and "why" (shown once it is answered) are optional; "id" keeps one you are changing. By kind:
+  choice    "options": [{"text": "...", "right": true}, {"text": "..."}]   one right
+  choices   "options" as above, several right (all of them, and no others, to be right)
+  truefalse "answer": true
+  number    "answer": 4.7, "tolerance": 5, "tolerance_kind": "percent" (or "amount"), "unit": "kΩ"
+  text      "accepted": ["Ohm's law", "กฎของโอห์ม"]  (case, spaces and punctuation don't count)
+  order     "items": ["first", "second", "third"]   written in the right order; shown shuffled
+  match     "pairs": [{"left": "LED", "right": "Light"}, ...]   right-hand side shown shuffled
+TEXT;
+
+    protected function noun(): string
+    {
+        return 'exercise';
+    }
+
+    /**
+     * @return HasMany<ExerciseFolder, covariant Model&Owner>
+     */
+    protected function folders(Owner $owner): HasMany
+    {
+        return $owner->exerciseFolders();
+    }
+
+    /**
+     * @return HasMany<Exercise, covariant Model&Owner>
+     */
+    protected function things(Owner $owner): HasMany
+    {
+        return $owner->exercises();
+    }
+
+    protected function searchIn(): array
+    {
+        return ['title' => 'title', 'intro' => 'intro'];
+    }
+
+    /**
+     * @param  Exercise  $thing
+     */
+    protected function details(Model $thing): array
+    {
+        return ['questions' => count($thing->questions ?? [])];
+    }
+
+    protected function questionsArgument(JsonSchema $schema, string $description): Type
+    {
+        return $schema->array()->max(Questions::MAX)->items($schema->object())->description($description);
+    }
+
+    protected function settingsArgument(JsonSchema $schema): Type
+    {
+        return $schema->object([
+            'pass' => $schema->integer()->min(0)->max(100)->description('Percent of the points that passes; 70 unless set.'),
+            'attempts' => $schema->integer()->min(1)->max(100)->description('Tries each person has; null for as many as they like (the default).'),
+            'reveal' => $schema->string()->enum(Settings::REVEALS)->description('When right answers and "why" show: "each" as each is answered (default), "end" once handed in, "never".'),
+            'shuffle' => $schema->boolean()->description('Questions and options in a shuffled order for each try; off unless set.'),
+        ])->description('Settings to change; the rest stay.');
+    }
+
+    /**
+     * Questions checked, or the refusal saying which is wrong.
+     *
+     * @param  array<array-key, mixed>  $questions
+     * @return list<array<string, mixed>>|Response
+     */
+    protected function cleaned(array $questions): array|Response
+    {
+        try {
+            return Questions::clean($questions);
+        } catch (ExerciseProblem $problem) {
+            return Response::error('Nothing was kept. '.$problem->getMessage());
+        }
+    }
+
+    /**
+     * The questions as an agent reads them: with their answers for those who
+     * may change it, without for those who may only do it.
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function written(Exercise $exercise, bool $withAnswers): array
+    {
+        if ($withAnswers) {
+            return array_map(fn (array $question) => array_filter(
+                // The right-hand ids are the app's own: nothing for an agent to keep
+                $question['kind'] === 'match'
+                    ? [...$question, 'pairs' => array_map(fn (array $pair) => array_diff_key($pair, ['rid' => true]), $question['pairs'])]
+                    : $question,
+                fn ($value) => $value !== '',
+            ), $exercise->questions ?? []);
+        }
+
+        return array_map(fn (array $question) => array_filter([
+            'id' => $question['id'],
+            'kind' => $question['kind'],
+            'prompt' => $question['prompt'],
+            'points' => $question['points'],
+            'hint' => $question['hint'] ?? '',
+            'options' => isset($question['options']) ? array_column($question['options'], 'text') : null,
+            'unit' => $question['unit'] ?? null,
+            'items' => isset($question['items']) ? array_column(Questions::shuffled($question['items'], 1, $question['id']), 'text') : null,
+            'left' => isset($question['pairs']) ? array_column($question['pairs'], 'left') : null,
+            'right' => isset($question['pairs']) ? array_column(Questions::shuffled($question['pairs'], 1, $question['id']), 'right') : null,
+        ], fn ($value) => $value !== null && $value !== ''), $exercise->live());
+    }
+}

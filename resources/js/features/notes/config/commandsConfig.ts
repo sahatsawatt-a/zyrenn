@@ -648,6 +648,32 @@ export const commandItems: SlashCommandItem[] = [
         },
     },
     {
+        title: 'Exercise',
+        description:
+            'One from Exercises, done here: checked, scored, each try kept.',
+        icon: '📝',
+        keywords: [
+            'exercise',
+            'exercises',
+            'homework',
+            'assignment',
+            'questions',
+            'test',
+            'lesson',
+        ],
+        // Chosen or made in the block itself (see ExerciseBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'exercise' },
+                })
+                .run(),
+    },
+    {
         title: 'Reveal',
         description: 'Kept out of sight until it is clicked: an answer.',
         icon: '▸',

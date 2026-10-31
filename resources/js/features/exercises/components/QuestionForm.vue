@@ -1,0 +1,392 @@
+<script setup lang="ts">
+import { ArrowDown, ArrowUp, Check, Plus, X } from '@lucide/vue';
+import { ref } from 'vue';
+import NumberField from '@/components/common/NumberField.vue';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { newId } from '../lib/exercises';
+import type { Question } from '../lib/exercises';
+
+// One question as its writer changes it, each kind with its own fields: the
+// options and which are right, true or false, a number with its tolerance
+// and unit, the answers taken, an order, pairs. What it asks and why come
+// first; points and a hint wait behind "More". Changed in place: the editor
+// saves the whole a moment later.
+const props = defineProps<{ question: Question }>();
+
+const more = ref(props.question.points !== 1 || props.question.hint !== '');
+
+const MAX = 12;
+
+const textArea =
+    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';
+
+// ---- options ----
+
+const addOption = () =>
+    props.question.options?.push({ id: newId(), text: '', right: false });
+
+const markRight = (id: string) => {
+    for (const option of props.question.options ?? []) {
+        option.right =
+            props.question.kind === 'choice'
+                ? option.id === id
+                : option.id === id
+                  ? !option.right
+                  : option.right;
+    }
+};
+
+const removeAt = <T>(list: T[] | undefined, at: number) => {
+    if (list && list.length > 2) {
+        list.splice(at, 1);
+    }
+};
+
+const moveIn = <T>(list: T[] | undefined, at: number, by: number) => {
+    const to = at + by;
+
+    if (!list || to < 0 || to >= list.length) return;
+
+    [list[at], list[to]] = [list[to], list[at]];
+};
+
+// ---- a number ----
+
+const toleranceKind = (value: unknown) => {
+    if (value === 'amount' || value === 'percent') {
+        props.question.tolerance_kind = value;
+    }
+};
+
+// ---- answers taken ----
+
+const addAccepted = () => props.question.accepted?.push('');
+</script>
+
+<template>
+    <div class="grid gap-3" data-test="question-form">
+        <label class="grid gap-1 text-xs font-medium">
+            Question
+            <textarea
+                v-model="question.prompt"
+                rows="2"
+                :class="textArea"
+                placeholder="What it asks. Markdown: **bold**, $V = IR$, ![picture](link)"
+                data-test="question-prompt"
+            />
+        </label>
+
+        <!-- One right option, or several -->
+        <div
+            v-if="question.kind === 'choice' || question.kind === 'choices'"
+            class="grid gap-1.5"
+        >
+            <span class="text-xs font-medium"
+                >Options
+                <span class="text-muted-foreground font-normal">{{
+                    question.kind === 'choice'
+                        ? '· tick the right one'
+                        : '· tick every right one'
+                }}</span></span
+            >
+            <div
+                v-for="(option, at) in question.options"
+                :key="option.id"
+                class="flex items-center gap-1.5"
+                data-test="question-option"
+            >
+                <Button
+                    variant="outline"
+                    size="icon-sm"
+                    :class="
+                        option.right
+                            ? 'border-success bg-success/15 text-success'
+                            : 'text-muted-foreground'
+                    "
+                    :aria-pressed="option.right"
+                    :aria-label="option.right ? 'Right' : 'Mark right'"
+                    data-test="question-option-right"
+                    @click="markRight(option.id)"
+                >
+                    <Check />
+                </Button>
+                <Input
+                    v-model="option.text"
+                    :placeholder="`Option ${at + 1}`"
+                    data-test="question-option-text"
+                />
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="(question.options?.length ?? 0) <= 2"
+                    aria-label="Remove option"
+                    @click="removeAt(question.options, at)"
+                >
+                    <X />
+                </Button>
+            </div>
+            <Button
+                v-if="(question.options?.length ?? 0) < MAX"
+                variant="ghost"
+                size="sm"
+                class="justify-self-start"
+                data-test="question-add-option"
+                @click="addOption"
+            >
+                <Plus /> Option
+            </Button>
+        </div>
+
+        <!-- True or false -->
+        <div
+            v-else-if="question.kind === 'truefalse'"
+            class="flex items-center gap-2"
+        >
+            <span class="text-xs font-medium">The answer</span>
+            <Button
+                v-for="truth in [true, false]"
+                :key="String(truth)"
+                size="sm"
+                :variant="question.answer === truth ? 'default' : 'outline'"
+                :aria-pressed="question.answer === truth"
+                @click="question.answer = truth"
+            >
+                {{ truth ? 'True' : 'False' }}
+            </Button>
+        </div>
+
+        <!-- A number, its tolerance and unit -->
+        <div
+            v-else-if="question.kind === 'number'"
+            class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
+        >
+            <label class="grid gap-1 text-xs font-medium">
+                The answer
+                <Input
+                    :model-value="String(question.answer ?? 0)"
+                    inputmode="decimal"
+                    data-test="question-number"
+                    @update:model-value="
+                        question.answer =
+                            Number(String($event).replace(',', '.')) || 0
+                    "
+                />
+            </label>
+            <label class="grid gap-1 text-xs font-medium">
+                Give or take
+                <div class="flex gap-1.5">
+                    <NumberField
+                        v-model="question.tolerance"
+                        label="Tolerance"
+                        :min="0"
+                        :step="question.tolerance_kind === 'percent' ? 1 : 0.1"
+                        compact
+                    />
+                    <Select
+                        :model-value="question.tolerance_kind ?? 'amount'"
+                        @update:model-value="toleranceKind"
+                    >
+                        <SelectTrigger class="w-24">
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="amount">{{
+                                question.unit || 'amount'
+                            }}</SelectItem>
+                            <SelectItem value="percent">%</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </label>
+            <label class="grid gap-1 text-xs font-medium">
+                Unit
+                <Input
+                    v-model="question.unit"
+                    class="w-24"
+                    placeholder="V, kΩ, mA"
+                    data-test="question-unit"
+                />
+            </label>
+        </div>
+
+        <!-- Words: every answer taken as right -->
+        <div v-else-if="question.kind === 'text'" class="grid gap-1.5">
+            <span class="text-xs font-medium"
+                >Answers taken
+                <span class="text-muted-foreground font-normal"
+                    >· case, spaces and punctuation don’t count</span
+                ></span
+            >
+            <div
+                v-for="(_, at) in question.accepted"
+                :key="at"
+                class="flex items-center gap-1.5"
+            >
+                <Input
+                    v-model="question.accepted![at]"
+                    placeholder="An answer"
+                    data-test="question-accepted"
+                />
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="(question.accepted?.length ?? 0) <= 1"
+                    aria-label="Remove answer"
+                    @click="question.accepted!.splice(at, 1)"
+                >
+                    <X />
+                </Button>
+            </div>
+            <Button
+                v-if="(question.accepted?.length ?? 0) < 20"
+                variant="ghost"
+                size="sm"
+                class="justify-self-start"
+                @click="addAccepted"
+            >
+                <Plus /> Another answer
+            </Button>
+        </div>
+
+        <!-- An order: written in the right one, shown shuffled -->
+        <div v-else-if="question.kind === 'order'" class="grid gap-1.5">
+            <span class="text-xs font-medium"
+                >In the right order
+                <span class="text-muted-foreground font-normal"
+                    >· shown shuffled</span
+                ></span
+            >
+            <div
+                v-for="(item, at) in question.items"
+                :key="item.id"
+                class="flex items-center gap-1.5"
+            >
+                <span class="text-muted-foreground w-4 text-xs">{{
+                    at + 1
+                }}</span>
+                <Input v-model="item.text" :placeholder="`Step ${at + 1}`" />
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="at === 0"
+                    aria-label="Up"
+                    @click="moveIn(question.items, at, -1)"
+                >
+                    <ArrowUp />
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="at === (question.items?.length ?? 0) - 1"
+                    aria-label="Down"
+                    @click="moveIn(question.items, at, 1)"
+                >
+                    <ArrowDown />
+                </Button>
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="(question.items?.length ?? 0) <= 2"
+                    aria-label="Remove"
+                    @click="removeAt(question.items, at)"
+                >
+                    <X />
+                </Button>
+            </div>
+            <Button
+                v-if="(question.items?.length ?? 0) < MAX"
+                variant="ghost"
+                size="sm"
+                class="justify-self-start"
+                @click="question.items!.push({ id: newId(), text: '' })"
+            >
+                <Plus /> Step
+            </Button>
+        </div>
+
+        <!-- Pairs -->
+        <div v-else-if="question.kind === 'match'" class="grid gap-1.5">
+            <span class="text-xs font-medium"
+                >Pairs
+                <span class="text-muted-foreground font-normal"
+                    >· the right side is shown shuffled</span
+                ></span
+            >
+            <div
+                v-for="(pair, at) in question.pairs"
+                :key="pair.id"
+                class="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5"
+            >
+                <Input v-model="pair.left" placeholder="This…" />
+                <Input v-model="pair.right" placeholder="…goes with this" />
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :disabled="(question.pairs?.length ?? 0) <= 2"
+                    aria-label="Remove pair"
+                    @click="removeAt(question.pairs, at)"
+                >
+                    <X />
+                </Button>
+            </div>
+            <Button
+                v-if="(question.pairs?.length ?? 0) < MAX"
+                variant="ghost"
+                size="sm"
+                class="justify-self-start"
+                @click="
+                    question.pairs!.push({ id: newId(), left: '', right: '' })
+                "
+            >
+                <Plus /> Pair
+            </Button>
+        </div>
+
+        <label class="grid gap-1 text-xs font-medium">
+            Why
+            <textarea
+                v-model="question.why"
+                rows="2"
+                :class="textArea"
+                placeholder="Shown once it is answered (unless answers are never shown)"
+                data-test="question-why"
+            />
+        </label>
+
+        <button
+            v-if="!more"
+            type="button"
+            class="text-muted-foreground hover:text-foreground justify-self-start text-xs"
+            @click="more = true"
+        >
+            More: points, a hint
+        </button>
+        <div v-else class="grid gap-2 sm:grid-cols-[8rem_1fr]">
+            <label class="grid gap-1 text-xs font-medium">
+                Points
+                <NumberField
+                    v-model="question.points"
+                    label="Points"
+                    :min="0"
+                    :max="100"
+                    compact
+                />
+            </label>
+            <label class="grid gap-1 text-xs font-medium">
+                Hint
+                <Input
+                    v-model="question.hint"
+                    placeholder="Shown when asked for, before answering"
+                />
+            </label>
+        </div>
+    </div>
+</template>

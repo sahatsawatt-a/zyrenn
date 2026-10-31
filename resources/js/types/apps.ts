@@ -12,6 +12,7 @@ export type AppKey =
     | 'notes'
     | 'boards'
     | 'tables'
+    | 'exercises'
     | 'drive'
     | 'maps'
     | 'trips'

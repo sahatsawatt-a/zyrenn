@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Exercise;
+
+use App\Http\Controllers\Controller;
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseAttempt;
+use App\Support\Exercise\Attempts;
+use App\Support\Exercise\Doing;
+use App\Support\Exercise\ExerciseProblem;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Someone doing an exercise, on its page or in a note: a try started, each
+ * answer kept (and checked at once, when answers show after each question),
+ * and the try handed in. Anyone who may see the exercise may do it; each
+ * try is theirs alone.
+ */
+class ExerciseAttemptController extends Controller
+{
+    /** Their try: the one still going, or a new one if they have tries left. */
+    public function store(Request $request, Exercise $exercise): JsonResponse
+    {
+        Gate::authorize('view', $exercise);
+
+        try {
+            $attempt = Attempts::start($exercise, $request->user());
+        } catch (ExerciseProblem $problem) {
+            return response()->json(['message' => $problem->getMessage()], 422);
+        }
+
+        return response()->json([
+            'attempt' => Attempts::going($attempt, $exercise),
+            // A new try may show its questions in an order of its own
+            'doing' => Doing::of($exercise, $request->user(), $request->user()->can('update', $exercise)),
+        ]);
+    }
+
+    /** An answer to one question, kept; marked at once when the exercise says so. */
+    public function answer(Request $request, Exercise $exercise, ExerciseAttempt $attempt, string $question): JsonResponse
+    {
+        $this->theirs($request, $exercise, $attempt);
+        $request->validate(['answer' => ['present']]);
+
+        try {
+            return response()->json(Attempts::answer($attempt, $exercise, $question, $request->input('answer')));
+        } catch (ExerciseProblem $problem) {
+            return response()->json(['message' => $problem->getMessage()], 422);
+        }
+    }
+
+    /** The try handed in: marked, scored and kept. */
+    public function finish(Request $request, Exercise $exercise, ExerciseAttempt $attempt): JsonResponse
+    {
+        $this->theirs($request, $exercise, $attempt);
+
+        return response()->json([
+            ...Attempts::finish($attempt, $exercise),
+            'mine' => Doing::mine($exercise, $request->user()),
+        ]);
+    }
+
+    /** Only one's own try at this exercise, and one that may still be seen. */
+    private function theirs(Request $request, Exercise $exercise, ExerciseAttempt $attempt): void
+    {
+        Gate::authorize('view', $exercise);
+
+        abort_unless($attempt->exercise_id === $exercise->id && $attempt->user_id === $request->user()->id, 404);
+    }
+}

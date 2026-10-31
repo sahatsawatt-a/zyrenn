@@ -721,7 +721,7 @@ final class NoteBlocks
             $type === 'heading' => 'heading '.($block['attrs']['level'] ?? 1),
             // A diagram, a board, trip, place or 3D model shown in the note,
             // or a link shown as a card, is a code block underneath
-            $type === 'codeBlock' && in_array($block['attrs']['language'] ?? '', ['mermaid', 'circuit', 'plot', 'timing', 'board', 'trip', 'map', 'link', 'quiz', 'model', 'part'], true) => $block['attrs']['language'],
+            $type === 'codeBlock' && in_array($block['attrs']['language'] ?? '', ['mermaid', 'circuit', 'plot', 'timing', 'board', 'trip', 'map', 'link', 'quiz', 'model', 'part', 'exercise'], true) => $block['attrs']['language'],
             $type === 'pageBreak' => 'page break',
             default => $type,
         };

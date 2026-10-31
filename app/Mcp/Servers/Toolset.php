@@ -51,6 +51,13 @@ use App\Mcp\Tools\Drive\ListDrive;
 use App\Mcp\Tools\Drive\RequestUpload;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
+use App\Mcp\Tools\Exercises\CreateExercise;
+use App\Mcp\Tools\Exercises\DeleteExercise;
+use App\Mcp\Tools\Exercises\GetExercise;
+use App\Mcp\Tools\Exercises\GetExerciseResults;
+use App\Mcp\Tools\Exercises\ListExerciseFolders;
+use App\Mcp\Tools\Exercises\ListExercises;
+use App\Mcp\Tools\Exercises\UpdateExercise;
 use App\Mcp\Tools\Media\EditMedia;
 use App\Mcp\Tools\Media\GetMedia;
 use App\Mcp\Tools\Media\GetMediaEdit;
@@ -180,6 +187,13 @@ final class Toolset
         CreateDesign::class,
         UpdateDesign::class,
         DeleteDesign::class,
+        ListExercises::class,
+        ListExerciseFolders::class,
+        GetExercise::class,
+        CreateExercise::class,
+        UpdateExercise::class,
+        GetExerciseResults::class,
+        DeleteExercise::class,
         ListBrowserSuites::class,
         GetBrowserSuite::class,
         SaveBrowserSuite::class,

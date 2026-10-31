@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { JSONContent } from '@tiptap/vue-3';
 import type { VNode } from 'vue';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, shallowRef } from 'vue';
 import MessageText from './MessageText.vue';
 
 // Words written as Markdown, drawn light: the document the server makes of
@@ -9,7 +9,8 @@ import MessageText from './MessageText.vue';
 // elements -- no editor behind each message, and nothing ever taken as HTML.
 // Bold, italic, struck out, code, links; paragraphs, lists, quotes, code
 // that scrolls sideways; a heading is a bold line, as a chat has no titles.
-// Whatever else comes is shown as its words.
+// Whatever else comes is shown as its words. Drawn `full` -- an exercise's
+// questions -- pictures and formulas are drawn too, as a note draws them.
 
 // Where a link may go: the web and mail, never script
 const SAFE = /^(https?:|mailto:)/i;
@@ -62,23 +63,73 @@ const marked = (node: JSONContent): VNode | string => {
     return drawn;
 };
 
-const inline = (nodes: JSONContent[] = []): (VNode | string)[] =>
+// KaTeX, loaded the first time a formula is to be drawn; drawn again then
+const katex = shallowRef<typeof import('katex').default | null>(null);
+let loadingKatex = false;
+
+const formula = (latex: string, display: boolean): VNode => {
+    if (!katex.value && !loadingKatex) {
+        loadingKatex = true;
+        void Promise.all([
+            import('katex'),
+            import('katex/dist/katex.min.css'),
+        ]).then(([module]) => (katex.value = module.default));
+    }
+
+    return katex.value
+        ? h(display ? 'div' : 'span', {
+              class: display ? 'chat-doc-math' : undefined,
+              innerHTML: katex.value.renderToString(latex, {
+                  displayMode: display,
+                  throwOnError: false,
+              }),
+          })
+        : h('code', latex);
+};
+
+// A picture's address: the web, or this app's own (a Drive file)
+const PICTURE = /^(https?:\/\/|\/(?!\/))/i;
+
+const inline = (nodes: JSONContent[] = [], full = false): (VNode | string)[] =>
     nodes.map((node) =>
         node.type === 'hardBreak'
             ? h('br')
             : node.type === 'text'
               ? marked(node)
-              : text(node),
+              : full && node.type === 'inlineMath'
+                ? formula(String(node.attrs?.latex ?? ''), false)
+                : text(node),
     );
 
-const block = (node: JSONContent): VNode | null => {
-    const inner = () => (node.content ?? []).map(block);
+const block = (node: JSONContent, full = false): VNode | null => {
+    const inner = () => (node.content ?? []).map((one) => block(one, full));
+
+    if (full && node.type === 'blockMath') {
+        return formula(String(node.attrs?.latex ?? ''), true);
+    }
+
+    if (full && node.type === 'image') {
+        const src = String(node.attrs?.src ?? '');
+
+        return PICTURE.test(src)
+            ? h('img', {
+                  src,
+                  alt: node.attrs?.alt ?? '',
+                  loading: 'lazy',
+                  class: 'chat-doc-picture',
+              })
+            : null;
+    }
 
     switch (node.type) {
         case 'paragraph':
-            return h('p', inline(node.content));
+            return h('p', inline(node.content, full));
         case 'heading':
-            return h('p', { class: 'font-semibold' }, inline(node.content));
+            return h(
+                'p',
+                { class: 'font-semibold' },
+                inline(node.content, full),
+            );
         case 'bulletList':
             return h('ul', { class: 'list-disc' }, inner());
         case 'orderedList':
@@ -116,14 +167,22 @@ export default defineComponent({
     name: 'DocView',
     props: {
         doc: { type: Object as () => JSONContent, required: true },
+        // Pictures and formulas drawn as well
+        full: { type: Boolean, default: false },
     },
     setup(props) {
-        return () =>
-            h(
+        return () => {
+            // Read here, so a formula is drawn again once KaTeX has come
+            void katex.value;
+
+            return h(
                 'div',
                 { class: 'chat-doc', 'data-chat-doc': '' },
-                (props.doc.content ?? []).map(block),
+                (props.doc.content ?? []).map((node) =>
+                    block(node, props.full),
+                ),
             );
+        };
     },
 });
 </script>
@@ -170,6 +229,17 @@ export default defineComponent({
     border-left: 3px solid color-mix(in oklab, currentColor 40%, transparent);
     padding-left: 0.6em;
     opacity: 0.9;
+}
+
+.chat-doc-picture {
+    max-width: 100%;
+    max-height: 22rem;
+    border-radius: 0.5em;
+}
+
+.chat-doc-math {
+    max-width: 100%;
+    overflow-x: auto;
 }
 
 .chat-doc-rule {

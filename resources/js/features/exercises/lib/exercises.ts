@@ -1,0 +1,468 @@
+import type { JSONContent } from '@tiptap/vue-3';
+import { socketHeaders } from '@/lib/live';
+import { currentProject } from '@/lib/projects';
+import { xsrfToken } from '@/lib/utils';
+import * as attemptRoutes from '@/routes/exercises/attempts';
+import * as exerciseRoutes from '@/routes/exercises';
+import * as publicRoutes from '@/routes/notes/public/exercises';
+import * as projectExerciseRoutes from '@/routes/projects/exercises';
+
+// An exercise as the server keeps it and sends it, and the calls that do
+// one and keep one (App\Http\Controllers\Exercise). The right answers are
+// the server's: a page doing an exercise is sent each one with its mark,
+// once it has been answered (App\Support\Exercise\Attempts).
+
+export type QuestionKind =
+    | 'choice'
+    | 'choices'
+    | 'truefalse'
+    | 'number'
+    | 'text'
+    | 'order'
+    | 'match';
+
+export type Reveal = 'each' | 'end' | 'never';
+
+export type Settings = {
+    pass: number;
+    attempts: number | null;
+    reveal: Reveal;
+    shuffle: boolean;
+};
+
+/** Words drawn as a note draws them: the document the server made of them. */
+export type Doc = JSONContent | null;
+
+export type Choice = { id: string; text: Doc };
+
+/** A question as someone doing it is sent it: nothing of its answer. */
+export type ShownQuestion = {
+    id: string;
+    kind: QuestionKind;
+    prompt: Doc;
+    points: number;
+    hint: Doc;
+    options?: Choice[];
+    unit?: string;
+    items?: Choice[];
+    lefts?: Choice[];
+    rights?: Choice[];
+};
+
+/** An answer, as each kind takes it. */
+export type Answer = string | string[] | boolean | Record<string, string>;
+
+export type Solution = { right: Answer; words: string; why: Doc };
+
+/** What an answer came to; with the right answer when it may be shown. */
+export type Mark = {
+    right: boolean;
+    points: number;
+    solution?: Solution;
+};
+
+export type AttemptShown = {
+    id: number | null;
+    score: number;
+    total: number;
+    percent: number;
+    passed: boolean;
+    started_at: string | null;
+    finished_at: string | null;
+};
+
+export type Mine = {
+    attempts: AttemptShown[];
+    best: AttemptShown | null;
+    left: number | null;
+};
+
+/** An exercise as a page doing it is sent it. */
+export type Doing = {
+    ref_id: string;
+    title: string;
+    intro: Doc;
+    settings: Settings;
+    total: number;
+    questions: ShownQuestion[];
+    attempt: {
+        id: number;
+        answers: Record<string, Answer>;
+        marks: Record<string, Mark>;
+    } | null;
+    mine: Mine | null;
+    // Every answer, for paper: only for those who may change it
+    key: Record<string, Solution> | null;
+    editable?: boolean;
+};
+
+export type Finished = {
+    attempt: AttemptShown;
+    marks: Record<string, Mark>;
+    mine?: Mine;
+};
+
+// ---- the questions as they are written, answers and all ----
+
+export type Option = { id: string; text: string; right: boolean };
+export type Item = { id: string; text: string };
+export type Pair = { id: string; left: string; right: string; rid?: string };
+
+export type Question = {
+    id: string;
+    kind: QuestionKind;
+    prompt: string;
+    points: number;
+    hint: string;
+    why: string;
+    options?: Option[];
+    answer?: boolean | number;
+    tolerance?: number;
+    tolerance_kind?: 'amount' | 'percent';
+    unit?: string;
+    accepted?: string[];
+    items?: Item[];
+    pairs?: Pair[];
+};
+
+export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
+    { value: 'choice', label: 'One choice', about: 'One right option.' },
+    {
+        value: 'choices',
+        label: 'Several choices',
+        about: 'All the right options, and no others.',
+    },
+    { value: 'truefalse', label: 'True or false', about: 'Is it so?' },
+    {
+        value: 'number',
+        label: 'Number',
+        about: 'A value, within a tolerance.',
+    },
+    {
+        value: 'text',
+        label: 'Words',
+        about: 'Case, spaces and punctuation don’t count.',
+    },
+    { value: 'order', label: 'Order', about: 'Put them in the right order.' },
+    { value: 'match', label: 'Match', about: 'Pair each with its other.' },
+];
+
+/** An id for something new, as the server keeps them. */
+export const newId = (): string =>
+    Array.from(
+        crypto.getRandomValues(new Uint8Array(8)),
+        (byte) => 'abcdefghijklmnopqrstuvwxyz0123456789'[byte % 36],
+    ).join('');
+
+/** A new question of a kind, ready to be filled in. */
+export function blankQuestion(kind: QuestionKind): Question {
+    const base = {
+        id: newId(),
+        kind,
+        prompt: '',
+        points: 1,
+        hint: '',
+        why: '',
+    };
+    const two = (): Item[] => [
+        { id: newId(), text: '' },
+        { id: newId(), text: '' },
+    ];
+
+    switch (kind) {
+        case 'choice':
+        case 'choices':
+            return {
+                ...base,
+                options: two().map((item, at) => ({
+                    ...item,
+                    right: at === 0,
+                })),
+            };
+        case 'truefalse':
+            return { ...base, answer: true };
+        case 'number':
+            return {
+                ...base,
+                answer: 0,
+                tolerance: 0,
+                tolerance_kind: 'amount',
+                unit: '',
+            };
+        case 'text':
+            return { ...base, accepted: [''] };
+        case 'order':
+            return { ...base, items: two() };
+        case 'match':
+            return {
+                ...base,
+                pairs: two().map((item) => ({
+                    id: item.id,
+                    left: '',
+                    right: '',
+                })),
+            };
+    }
+}
+
+// ---- calls ----
+
+const headers = () => ({
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'X-Requested-With': 'XMLHttpRequest',
+    'X-XSRF-TOKEN': xsrfToken(),
+    // A save isn't told back to the page that made it
+    ...socketHeaders(),
+});
+
+async function call<T>(
+    url: string,
+    method = 'GET',
+    body?: unknown,
+    keepalive = false,
+): Promise<T> {
+    const response = await fetch(url, {
+        method,
+        headers: headers(),
+        credentials: 'same-origin',
+        keepalive,
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+    const answer = await response.json().catch(() => null);
+
+    if (!response.ok) {
+        throw new ExerciseError(
+            response.status,
+            answer?.message ??
+                (response.status === 404 || response.status === 403
+                    ? 'This exercise is gone, or not yours to see.'
+                    : `The server answered ${response.status}`),
+            answer,
+        );
+    }
+
+    return answer as T;
+}
+
+export class ExerciseError extends Error {
+    constructor(
+        public readonly status: number,
+        message: string,
+        public readonly answer: unknown = null,
+    ) {
+        super(message);
+    }
+}
+
+/** How to do an exercise: signed in, each try kept; or through a public link, nothing kept. */
+export type Doer = {
+    load: () => Promise<Doing>;
+    start: () => Promise<{
+        attempt: NonNullable<Doing['attempt']>;
+        doing: Doing;
+    }>;
+    answer: (
+        attempt: number | null,
+        question: string,
+        answer: Answer,
+        all: Record<string, Answer>,
+    ) => Promise<Mark | { kept: true }>;
+    finish: (
+        attempt: number | null,
+        all: Record<string, Answer>,
+    ) => Promise<Finished>;
+    kept: boolean;
+};
+
+/** Doing it signed in: tries kept on the server, for the one doing it. */
+export const signedIn = (ref: string): Doer => ({
+    kept: true,
+    load: () => call<Doing>(exerciseRoutes.doing.url(ref)),
+    start: () => call(attemptRoutes.store.url(ref), 'POST', {}),
+    answer: (attempt, question, answer) =>
+        call(
+            attemptRoutes.answer.url({
+                exercise: ref,
+                attempt: attempt ?? 0,
+                question,
+            }),
+            'PUT',
+            { answer },
+        ),
+    finish: (attempt) =>
+        call(
+            attemptRoutes.finish.url({ exercise: ref, attempt: attempt ?? 0 }),
+            'POST',
+            {},
+        ),
+});
+
+/** Doing it through a note's public link: checked, nothing kept. */
+export const throughLink = (token: string, ref: string): Doer => {
+    const at = { token, exercise: ref };
+    const check = (answers: Record<string, Answer>, finished: boolean) =>
+        call<{
+            marks: Record<string, Mark | { kept: true }>;
+            attempt?: AttemptShown;
+        }>(publicRoutes.check.url(at), 'POST', { answers, finished });
+
+    return {
+        kept: false,
+        load: () => call<Doing>(publicRoutes.show.url(at)),
+        start: async () => {
+            throw new Error('Nothing is kept through a public link.');
+        },
+        answer: async (_attempt, question, answer) =>
+            (await check({ [question]: answer }, false)).marks[question] ?? {
+                kept: true,
+            },
+        finish: async (_attempt, all) => {
+            const done = await check(all, true);
+
+            return {
+                attempt: done.attempt!,
+                marks: done.marks as Record<string, Mark>,
+            };
+        },
+    };
+};
+
+export type ExerciseChoice = {
+    ref_id: string;
+    title: string;
+    questions: number;
+    updated_at: string;
+    // Whose it is: one's own, or the project's the page is in
+    project: string | null;
+};
+
+/**
+ * Exercises to choose from for a note: one's own, and the project's the
+ * note is in, newest first.
+ */
+export async function listExercises(query = ''): Promise<ExerciseChoice[]> {
+    const options = { query: query ? { q: query } : {} };
+    const project = currentProject()?.ref_id ?? null;
+    const [own, shared] = await Promise.all([
+        call<{ exercises: Omit<ExerciseChoice, 'project'>[] }>(
+            exerciseRoutes.pick.url(options),
+        ),
+        project
+            ? call<{ exercises: Omit<ExerciseChoice, 'project'>[] }>(
+                  projectExerciseRoutes.pick.url(project, options),
+              )
+            : Promise.resolve({ exercises: [] }),
+    ]);
+
+    return [
+        ...shared.exercises.map((one) => ({ ...one, project })),
+        ...own.exercises.map((one) => ({ ...one, project: null })),
+    ];
+}
+
+/** A new exercise where the page is: the project's, or one's own. */
+export const makeExercise = (title: string) => {
+    const project = currentProject()?.ref_id;
+
+    return call<{ ref_id: string; title: string }>(
+        project
+            ? projectExerciseRoutes.store.url(project)
+            : exerciseRoutes.store.url(),
+        'POST',
+        { title },
+    );
+};
+
+export type SavedExercise = {
+    revision: number;
+    updated_at: string;
+    questions: Question[];
+};
+
+/** What a save was refused for: someone saved a newer copy first. */
+export type StaleExercise = {
+    title: string;
+    intro: string;
+    questions: Question[];
+    settings: Settings;
+    revision: number;
+    edited_by: string | null;
+};
+
+export async function saveExercise(
+    ref: string,
+    changes: {
+        title: string;
+        intro: string;
+        questions: Question[];
+        settings: Settings;
+        revision: number;
+    },
+    keepalive = false,
+): Promise<
+    { saved: SavedExercise } | { stale: StaleExercise } | { error: string }
+> {
+    try {
+        return {
+            saved: await call<SavedExercise>(
+                exerciseRoutes.update.url(ref),
+                'PATCH',
+                changes,
+                keepalive,
+            ),
+        };
+    } catch (thrown) {
+        if (thrown instanceof ExerciseError && thrown.status === 409) {
+            return {
+                stale: (thrown.answer as { exercise: StaleExercise }).exercise,
+            };
+        }
+
+        return {
+            error:
+                thrown instanceof Error
+                    ? thrown.message
+                    : 'It could not be saved.',
+        };
+    }
+}
+
+export type Results = {
+    people: {
+        name: string;
+        email: string | null;
+        attempts: number;
+        best: AttemptShown;
+        last_at: string | null;
+    }[];
+    questions: {
+        id: string;
+        number: number;
+        kind: QuestionKind;
+        prompt: string;
+        right: number;
+        of: number;
+    }[];
+    attempts: number;
+};
+
+export const loadResults = (ref: string) =>
+    call<Results>(exerciseRoutes.results.url(ref));
+
+/** The ```exercise block's text, as App\Support\Note\NoteExercises reads it. */
+export const writeFence = (ref: string, title: string) =>
+    `ref: ${ref}\ntitle: ${title.replace(/\n/g, ' ')}`;
+
+export const readFence = (
+    source: string,
+): { ref: string; title: string } | null => {
+    const ref = /^\s*ref\s*:\s*([A-Za-z0-9]{4,16})\s*$/im.exec(source)?.[1];
+
+    return ref
+        ? {
+              ref,
+              title: /^\s*title\s*:\s*(.+?)\s*$/im.exec(source)?.[1] ?? '',
+          }
+        : null;
+};

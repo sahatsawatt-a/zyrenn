@@ -1,0 +1,277 @@
+<?php
+
+namespace App\Support\Exercise;
+
+use App\Models\Exercise\Exercise;
+use App\Models\Exercise\ExerciseAttempt;
+use App\Models\User;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Doing an exercise: a try started (or the one left unfinished taken up
+ * again, never more than it allows), each answer kept as it is given --
+ * checked at once, and the right answer sent back, when answers show after
+ * each question -- and the try handed in, every question marked and the
+ * score kept. The right answers reach the page only with a mark, and only
+ * when the exercise shows them.
+ */
+final class Attempts
+{
+    /** Their try still going, if they left one. */
+    public static function open(Exercise $exercise, User $user): ?ExerciseAttempt
+    {
+        return $exercise->attempts()->where('user_id', $user->id)->whereNull('finished_at')->latest('id')->first();
+    }
+
+    /** How many tries they have handed in. */
+    public static function used(Exercise $exercise, User $user): int
+    {
+        return $exercise->attempts()->where('user_id', $user->id)->whereNotNull('finished_at')->count();
+    }
+
+    /** How many more they may start; null for as many as they like. */
+    public static function left(Exercise $exercise, User $user): ?int
+    {
+        $allowed = $exercise->rules()['attempts'];
+
+        return $allowed === null ? null : max(0, $allowed - self::used($exercise, $user));
+    }
+
+    /**
+     * The order their next try shows things in: the same before it starts as
+     * once it has, so starting it by answering moves nothing; another for
+     * each try after.
+     */
+    public static function seed(Exercise $exercise, User $user): int
+    {
+        return (crc32($exercise->id.':'.$user->id.':'.self::used($exercise, $user)) % 2_000_000_000) + 1;
+    }
+
+    /**
+     * Their try: the one still going, or a new one if they have tries left.
+     */
+    public static function start(Exercise $exercise, User $user): ExerciseAttempt
+    {
+        return DB::transaction(function () use ($exercise, $user) {
+            // One at a time per person, even from two tabs at once
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+
+            if ($open = self::open($exercise, $user)) {
+                return $open;
+            }
+
+            if (self::left($exercise, $user) === 0) {
+                throw new ExerciseProblem('You have used every try this exercise allows.');
+            }
+
+            $attempt = new ExerciseAttempt;
+            $attempt->exercise_id = $exercise->id;
+            $attempt->user_id = $user->id;
+            $attempt->seed = self::seed($exercise, $user);
+            $attempt->total = $exercise->total();
+            $attempt->started_at = Carbon::now();
+            $attempt->save();
+
+            return $attempt;
+        });
+    }
+
+    /**
+     * An answer to one question, kept. When answers show after each
+     * question, it is marked at once and can't be changed; what it came to
+     * goes back with the right answer and why. Otherwise it can be changed
+     * until the try is handed in, and nothing is said of it yet.
+     *
+     * @return array<string, mixed> what the page is told of it
+     */
+    public static function answer(ExerciseAttempt $attempt, Exercise $exercise, string $questionId, mixed $answer): array
+    {
+        if ($attempt->finished()) {
+            throw new ExerciseProblem('This try has been handed in.');
+        }
+
+        $question = self::question($exercise, $questionId);
+
+        if (! Marking::fits($question, $answer)) {
+            throw new ExerciseProblem('That isn\'t an answer this question takes.');
+        }
+
+        $rules = $exercise->rules();
+        $marks = $attempt->marks ?? [];
+
+        if ($rules['reveal'] === 'each' && isset($marks[$questionId])) {
+            throw new ExerciseProblem('That question has been answered.');
+        }
+
+        $attempt->answers = [...($attempt->answers ?? []), $questionId => $answer];
+
+        if ($rules['reveal'] !== 'each') {
+            $attempt->save();
+
+            return ['kept' => true];
+        }
+
+        $mark = Marking::mark($question, $answer);
+        $attempt->marks = [...$marks, $questionId => $mark];
+        $attempt->save();
+
+        return self::feedback($question, $mark, 'each');
+    }
+
+    /**
+     * The try handed in: every question marked, those left unanswered as
+     * wrong, and the score kept.
+     *
+     * @return array<string, mixed> its result, as the page is told it
+     */
+    public static function finish(ExerciseAttempt $attempt, Exercise $exercise): array
+    {
+        if (! $attempt->finished()) {
+            $answers = $attempt->answers ?? [];
+            $marks = [];
+
+            foreach ($exercise->live() as $question) {
+                $marks[$question['id']] = Marking::mark($question, $answers[$question['id']] ?? null);
+            }
+
+            $score = array_sum(array_column($marks, 'points'));
+            $total = $exercise->total();
+
+            $attempt->marks = $marks;
+            $attempt->score = $score;
+            $attempt->total = $total;
+            $attempt->percent = self::percent($score, $total);
+            $attempt->passed = $attempt->percent >= $exercise->rules()['pass'];
+            $attempt->finished_at = Carbon::now();
+            $attempt->save();
+        }
+
+        return self::result($attempt, $exercise);
+    }
+
+    /**
+     * What a handed-in try came to, for its maker: the score, and for each
+     * question whether it was right -- with the right answer and why, unless
+     * the exercise never shows them.
+     *
+     * @return array<string, mixed>
+     */
+    public static function result(ExerciseAttempt $attempt, Exercise $exercise): array
+    {
+        $reveal = $exercise->rules()['reveal'];
+        $marks = $attempt->marks ?? [];
+        $byId = [];
+
+        foreach ($exercise->live() as $question) {
+            if (isset($marks[$question['id']])) {
+                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $reveal, finished: true);
+            }
+        }
+
+        return [
+            'attempt' => $attempt->shown(),
+            'marks' => $byId,
+        ];
+    }
+
+    /**
+     * What the page is told of a try still going: its answers, and what each
+     * marked one came to.
+     *
+     * @return array{id: int, answers: object, marks: object}
+     */
+    public static function going(ExerciseAttempt $attempt, Exercise $exercise): array
+    {
+        $marks = $attempt->marks ?? [];
+        $byId = [];
+
+        foreach ($exercise->live() as $question) {
+            if (isset($marks[$question['id']])) {
+                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal']);
+            }
+        }
+
+        return ['id' => $attempt->id, 'answers' => (object) ($attempt->answers ?? []), 'marks' => (object) $byId];
+    }
+
+    /**
+     * Answers checked without keeping anything: for a note read through its
+     * public link, by someone who may not be signed in. Each answer given is
+     * marked; once `finished`, the rest are too, and the score said.
+     *
+     * @param  array<array-key, mixed>  $answers  by question id
+     * @return array<string, mixed>
+     */
+    public static function check(Exercise $exercise, array $answers, bool $finished): array
+    {
+        $rules = $exercise->rules();
+        $marks = [];
+        $score = 0;
+
+        foreach ($exercise->live() as $question) {
+            $given = $answers[$question['id']] ?? null;
+
+            if (! $finished && $given === null) {
+                continue;
+            }
+
+            $mark = Marking::mark($question, $given);
+            $score += $mark['points'];
+            // Before the end, only what shows after each question is said
+            $marks[$question['id']] = $finished || $rules['reveal'] === 'each'
+                ? self::feedback($question, $mark, $rules['reveal'], $finished)
+                : ['kept' => true];
+        }
+
+        if (! $finished) {
+            return ['marks' => (object) $marks];
+        }
+
+        $total = $exercise->total();
+        $percent = self::percent($score, $total);
+
+        return [
+            'attempt' => ['id' => null, 'score' => $score, 'total' => $total, 'percent' => $percent, 'passed' => $percent >= $rules['pass'], 'started_at' => null, 'finished_at' => now()->toIso8601String()],
+            'marks' => (object) $marks,
+        ];
+    }
+
+    /**
+     * What one marked answer came to, with the right answer and why when
+     * they may be shown now.
+     *
+     * @param  array<string, mixed>  $question
+     * @param  array{right: bool, points: int}  $mark
+     * @return array<string, mixed>
+     */
+    private static function feedback(array $question, array $mark, string $reveal, bool $finished = false): array
+    {
+        $shows = $reveal === 'each' || ($reveal === 'end' && $finished);
+
+        return [
+            'right' => (bool) $mark['right'],
+            'points' => (int) $mark['points'],
+            ...($shows ? ['solution' => Questions::solution($question)] : []),
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function question(Exercise $exercise, string $id): array
+    {
+        foreach ($exercise->live() as $question) {
+            if ($question['id'] === $id) {
+                return $question;
+            }
+        }
+
+        throw new ExerciseProblem('There is no such question in this exercise.');
+    }
+
+    public static function percent(int $score, int $total): int
+    {
+        return $total === 0 ? 100 : (int) floor($score * 100 / $total);
+    }
+}

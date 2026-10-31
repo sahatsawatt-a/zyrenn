@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Concerns;
 
 use App\Models\Design\Design;
+use App\Models\Exercise\Exercise;
 use App\Models\Map\Trip;
 use App\Models\Workflow\Workflow;
 use Illuminate\Http\JsonResponse;
@@ -20,7 +21,7 @@ trait SavesRevisions
      *
      * @param  list<string>  $fields  what of it the page holds
      */
-    protected function staleSave(Trip|Design|Workflow $thing, ?int $seen, string $as, array $fields, string $message): ?JsonResponse
+    protected function staleSave(Trip|Design|Exercise|Workflow $thing, ?int $seen, string $as, array $fields, string $message): ?JsonResponse
     {
         if ($seen === null || $seen === $thing->revision) {
             return null;

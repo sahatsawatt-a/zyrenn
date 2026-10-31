@@ -81,6 +81,7 @@ require __DIR__.'/features/boards.php';
 require __DIR__.'/features/arduino.php';
 require __DIR__.'/features/prototypes.php';
 require __DIR__.'/features/tables.php';
+require __DIR__.'/features/exercises.php';
 require __DIR__.'/features/maps.php';
 require __DIR__.'/features/designs.php';
 require __DIR__.'/features/cad.php';
