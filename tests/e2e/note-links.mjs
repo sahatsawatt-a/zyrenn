@@ -16,6 +16,7 @@ import {
     open,
     reopen,
     saved,
+    steady,
 } from './harness.mjs';
 
 await runBoard(
@@ -100,12 +101,13 @@ await runBoard(
         await byTest('link-edit-href').fill('www.wikipedia.org');
         await byTest('link-edit-text').fill('the encyclopedia');
         await byTest('link-edit-save').click();
-        await page.waitForTimeout(300);
-        check(
+        await soon(
             'a link is edited -- where it goes, and what it says; www. is https',
-            (await editor
-                .locator('a[href="https://www.wikipedia.org"]')
-                .innerText()) === 'the encyclopedia',
+            async () =>
+                (await editor
+                    .locator('a[href="https://www.wikipedia.org"]')
+                    .innerText()
+                    .catch(() => '')) === 'the encyclopedia',
         );
 
         // What is opened in a new tab, written down rather than opened
@@ -129,10 +131,10 @@ await runBoard(
         );
 
         await byTest('link-remove').click();
-        await page.waitForTimeout(200);
-        check(
+        await soon(
             'a link is taken off, its words kept',
-            (await editor.locator('a[href*="wikipedia"]').count()) === 0 &&
+            async () =>
+                (await editor.locator('a[href*="wikipedia"]').count()) === 0 &&
                 (await editor.innerText()).includes('the encyclopedia'),
         );
 
@@ -144,8 +146,8 @@ await runBoard(
         await paste(
             'https://example.com/a/rather/long/path/to/some/page?with=query',
         );
-        await page.waitForTimeout(300);
         const inline = editor.locator('a[href*="rather/long"]');
+        await inline.waitFor();
         check(
             'pasted in a sentence, a long link is written short and links the whole',
             (await inline.innerText()).endsWith('…') &&
@@ -217,7 +219,7 @@ await runBoard(
 
         await newLine();
         await page.keyboard.type('/map');
-        await page.waitForTimeout(400);
+        await page.locator('.notion-dropdown .dropdown-item').first().waitFor();
         await page.keyboard.press('Enter');
         const search = byTest('map-block-search')
             .last()
@@ -230,7 +232,10 @@ await runBoard(
             .waitFor({
                 timeout: 15000,
             });
-        await page.waitForTimeout(500);
+        // The first suggestion settled on, not one still arriving
+        await steady(() =>
+            page.locator('[data-test="place-suggestions"] li').count(),
+        );
         await search.press('Enter');
         await page
             .locator('[data-test="map-block"]')
@@ -253,7 +258,7 @@ await runBoard(
 
         await newLine();
         await page.keyboard.type('/url');
-        await page.waitForTimeout(400);
+        await page.locator('.notion-dropdown .dropdown-item').first().waitFor();
         const firstItem = await page
             .locator('.notion-dropdown .dropdown-item')
             .first()
@@ -267,22 +272,29 @@ await runBoard(
         await byTest('link-card-url').waitFor();
         await byTest('link-card-url').fill('example.org');
         await byTest('link-card-url').press('Enter');
-        await page
-            .waitForFunction(
-                () =>
-                    [
-                        ...document.querySelectorAll(
-                            '[data-test="link-card-title"]',
-                        ),
-                    ].some((title) => /example/i.test(title.textContent)),
-                null,
-                { timeout: 15000 },
-            )
-            .catch(() => {});
+        // Filled in once the page it names is read: its box for the link gone
+        await byTest('link-card-url').waitFor({
+            state: 'detached',
+            timeout: 15000,
+        });
         check(
             'it asks for the link, and shows it as a card',
             (await byTest('link-card').count()) === 2,
         );
+
+        // Straight after a card the caret is on the line under it, not in
+        // the card: a link pasted at once is a link of its own, and its menu
+        // stays until a choice
+        await paste('https://example.com/right-after-a-card');
+        await byTest('link-paste-menu').waitFor();
+        check(
+            'a link pasted straight after a card asks what to show it as, and the menu stays',
+            (await steady(() => byTest('link-paste-menu').count())) === 1 &&
+                (await editor
+                    .locator('p > a[href$="right-after-a-card"]')
+                    .count()) === 1,
+        );
+        await page.keyboard.press('Escape');
 
         // In a sentence: the card goes under it, the sentence keeps its words
         await newLine();
@@ -292,10 +304,10 @@ await runBoard(
         const inSentence = editor.locator('p a[href="https://example.net/"]');
         await inSentence.click();
         await byTest('link-as-card').click();
-        await page.waitForTimeout(400);
-        check(
+        await soon(
             'a link in a sentence is shown as a card under it, the sentence kept',
-            (await byTest('link-card').count()) === 3 &&
+            async () =>
+                (await byTest('link-card').count()) === 3 &&
                 (await editor.innerText()).includes(
                     'Read more on example.net today.',
                 ),
@@ -316,10 +328,9 @@ await runBoard(
         // And a card goes back to a link
         await byTest('link-card').last().hover();
         await byTest('link-card-as-link').last().click();
-        await page.waitForTimeout(300);
-        check(
+        await soon(
             'and a card goes back to a link',
-            (await byTest('link-card').count()) === 2,
+            async () => (await byTest('link-card').count()) === 2,
         );
 
         // ---- kept ----

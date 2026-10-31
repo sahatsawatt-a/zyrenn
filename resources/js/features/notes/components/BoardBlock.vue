@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { caretAfterBlock } from '@/features/notes/lib/links';
 import { NodeViewWrapper } from '@tiptap/vue-3';
 import type { NodeViewProps } from '@tiptap/vue-3';
 import {
@@ -74,6 +75,8 @@ const write = (next: { ref?: string; frame?: string }) => {
             text,
         )
         .run();
+    // The caret out of its hidden text, on the line after it
+    caretAfterBlock(props.editor, from);
 };
 
 const load = async (refId: string) => {

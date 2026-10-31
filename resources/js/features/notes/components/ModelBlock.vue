@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { caretAfterBlock } from '@/features/notes/lib/links';
 import { NodeViewWrapper } from '@tiptap/vue-3';
 import type { NodeViewProps } from '@tiptap/vue-3';
 import { Box, Maximize } from '@lucide/vue';
@@ -67,6 +68,8 @@ const write = (next: Partial<ModelBlockFile>) => {
             writeModelFence({ ...kept.value, ...next }),
         )
         .run();
+    // The caret out of its hidden text, on the line after it
+    caretAfterBlock(props.editor, from);
 };
 
 // ---- choosing the file ----

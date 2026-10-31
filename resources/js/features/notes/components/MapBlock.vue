@@ -18,7 +18,11 @@ import { owned } from '@/lib/projects';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
 import type { MapBlockPlace } from '@/features/notes/lib/links';
-import { readMapFence, writeMapFence } from '@/features/notes/lib/links';
+import {
+    caretAfterBlock,
+    readMapFence,
+    writeMapFence,
+} from '@/features/notes/lib/links';
 
 // One place shown in a note: a small map with its pin, what it is called and
 // where. Kept as a ```map fence of "key: value" lines -- name, address, lat,
@@ -77,6 +81,8 @@ const write = (next: Partial<MapBlockPlace>) => {
             writeMapFence(next),
         )
         .run();
+    // The caret out of its hidden text, on the line after it
+    caretAfterBlock(props.editor, from);
 };
 
 const pick = (chosen: Candidate) => {

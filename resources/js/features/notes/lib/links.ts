@@ -1,3 +1,4 @@
+import type { Editor } from '@tiptap/core';
 import { whatIsHere } from '@/lib/maps';
 import { publicNote } from '@/features/notes/lib/publicNote';
 import * as linkPreview from '@/routes/link-preview';
@@ -237,6 +238,29 @@ export const writeMapFence = (place: Partial<MapBlockPlace>) =>
 // ---- the blocks themselves ----
 
 /** A link as a card, its title kept for whoever reads the Markdown. */
+/**
+ * The caret on the line after the block at `from`, never inside it: a card
+ * or a map keeps its link as hidden text, and what was typed or pasted next
+ * went in there -- a link pasted under a card was never a link of its own,
+ * and offered nothing (#14). A line is made when nothing follows.
+ */
+export const caretAfterBlock = (editor: Editor, from: number) => {
+    const block = editor.state.doc.nodeAt(from);
+
+    if (!block) {
+        return;
+    }
+
+    const after = from + block.nodeSize;
+    const chain = editor.chain().focus();
+
+    if (editor.state.doc.nodeAt(after)?.type.name !== 'paragraph') {
+        chain.insertContentAt(after, { type: 'paragraph' });
+    }
+
+    chain.setTextSelection(after + 1).run();
+};
+
 export const cardBlock = (url: string, title: string) => ({
     type: 'codeBlock',
     attrs: { language: 'link' },

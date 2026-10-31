@@ -14,6 +14,7 @@ import { computed, ref, watch } from 'vue';
 import type { LinkPreview } from '@/features/notes/lib/links';
 import {
     cardBlock,
+    caretAfterBlock,
     mapBlock,
     previewOf,
     shortLabel,
@@ -113,6 +114,7 @@ const replaceWith = (content: Record<string, unknown>) => {
 
     if (range) {
         props.editor.chain().focus().insertContentAt(range, content).run();
+        caretAfterBlock(props.editor, range.from);
     }
 
     pasted.value = null;

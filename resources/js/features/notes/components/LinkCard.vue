@@ -5,6 +5,7 @@ import { ExternalLink, Link2 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import type { LinkPreview } from '@/features/notes/lib/links';
 import {
+    caretAfterBlock,
     hostOf,
     iconUrl,
     isSafeUrl,
@@ -80,6 +81,7 @@ const fill = async () => {
                 writeFence({ url: chosen, title: found?.title ?? '' }),
             )
             .run();
+        caretAfterBlock(props.editor, from);
     }
 };
 
