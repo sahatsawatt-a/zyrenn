@@ -52,6 +52,7 @@ Route::middleware('throttle:120,1')->prefix('shared/exercises/{token}')->name('e
     Route::get('doing', [ExerciseShareController::class, 'doing'])->name('.doing');
     Route::post('guest', [ExerciseShareController::class, 'guest'])->name('.guest');
     Route::get('sign-in', [ExerciseShareController::class, 'signIn'])->name('.sign-in');
+    Route::get('files/{file}', [ExerciseShareController::class, 'file'])->name('.file');
     Route::post('attempts', [ExerciseShareController::class, 'start'])->name('.attempts.store');
     Route::put('attempts/{attempt}/answers/{question}', [ExerciseShareController::class, 'answer'])
         ->whereNumber('attempt')->name('.attempts.answer');

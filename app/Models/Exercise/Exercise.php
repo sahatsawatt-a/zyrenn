@@ -74,6 +74,32 @@ class Exercise extends Model
     }
 
     /** Its public link, while it is shared. */
+    /**
+     * What is sent to someone doing it by its link, its Drive pictures (in a
+     * question, a why, a model answer) at the link's own address: they are not
+     * signed in, so the Drive's would not show them (ExerciseShareController::file).
+     *
+     * @param  array<array-key, mixed>  $payload
+     * @return array<array-key, mixed>
+     */
+    public function sharedPayload(array $payload): array
+    {
+        if ($this->share_token === null) {
+            return $payload;
+        }
+
+        $json = (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $shared = (string) preg_replace('#(?<![\w/])/drive/files/([A-Za-z0-9]+)(?:/(?:original|raw))?#', '/shared/exercises/'.$this->share_token.'/files/$1', $json);
+
+        return (array) json_decode($shared, true);
+    }
+
+    /** Whether a Drive file is one it shows, so those doing it by its link may have it. */
+    public function shows(string $fileRef): bool
+    {
+        return str_contains((string) json_encode([$this->intro, $this->questions], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '/drive/files/'.$fileRef);
+    }
+
     public function shareUrl(): ?string
     {
         return $this->share_token !== null ? route('exercises.public', $this->share_token) : null;

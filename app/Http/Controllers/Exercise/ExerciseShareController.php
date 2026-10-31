@@ -3,6 +3,8 @@
 namespace App\Http\Controllers\Exercise;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Drive\DriveFileController;
+use App\Models\Drive\DriveFile;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseAttempt;
 use App\Models\User;
@@ -16,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -61,7 +64,7 @@ class ExerciseShareController extends Controller
         $page = Inertia::render('exercises/Shared', [
             'token' => $token,
             'title' => $exercise->title,
-            'doing' => Doing::of($exercise, $who, false),
+            'doing' => $exercise->sharedPayload(Doing::of($exercise, $who, false)),
             'who' => self::said($who),
         ])->toResponse($request);
 
@@ -76,7 +79,7 @@ class ExerciseShareController extends Controller
     {
         $exercise = self::shared($token);
 
-        return response()->json([...Doing::of($exercise, self::who($request), false), 'editable' => false]);
+        return response()->json($exercise->sharedPayload([...Doing::of($exercise, self::who($request), false), 'editable' => false]));
     }
 
     /** A guest's name, kept on their browser; given again, it changes it. */
@@ -95,10 +98,10 @@ class ExerciseShareController extends Controller
             return response()->json(['message' => 'Give a name.'], 422);
         }
 
-        return response()->json([
+        return response()->json($exercise->sharedPayload([
             'who' => self::said($guest),
             'doing' => [...Doing::of($exercise, $guest, false), 'editable' => false],
-        ])->withCookie($guest->cookie());
+        ]))->withCookie($guest->cookie());
     }
 
     /** Signing in, and back here after. */
@@ -123,10 +126,10 @@ class ExerciseShareController extends Controller
             return response()->json(['message' => $problem->getMessage()], 422);
         }
 
-        return response()->json([
+        return response()->json($exercise->sharedPayload([
             'attempt' => Attempts::going($attempt, $exercise),
             'doing' => [...Doing::of($exercise, $who, false), 'editable' => false],
-        ]);
+        ]));
     }
 
     /** An answer to one question, kept; marked at once when the exercise says so. */
@@ -137,7 +140,7 @@ class ExerciseShareController extends Controller
         $request->validate(['answer' => ['present']]);
 
         try {
-            return response()->json(Attempts::answer($try, $exercise, $question, $request->input('answer')));
+            return response()->json($exercise->sharedPayload(Attempts::answer($try, $exercise, $question, $request->input('answer'))));
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }
@@ -149,10 +152,22 @@ class ExerciseShareController extends Controller
         $exercise = self::shared($token);
         $try = self::theirTry($request, $exercise, $attempt);
 
-        return response()->json([
+        return response()->json($exercise->sharedPayload([
             ...Attempts::finish($try, $exercise),
             'mine' => Doing::mine($exercise, self::whoOrFail($request)),
-        ]);
+        ]));
+    }
+
+    /** A Drive file the shared exercise shows -- and only one it shows, of its own space. */
+    public function file(DriveFileController $files, string $token, DriveFile $file): BinaryFileResponse
+    {
+        $exercise = self::shared($token);
+        abort_unless($exercise->shows($file->ref_id) && $file->user_id === $exercise->user_id && $file->project_id === $exercise->project_id, 404);
+
+        $sent = $files->sendShared(request(), $file);
+        $sent->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $sent;
     }
 
     private static function shared(string $token): Exercise

@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\Drive\DriveFile;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseAttempt;
 use App\Models\Exercise\ExerciseFolder;
@@ -13,6 +14,8 @@ use App\Support\Exercise\Guest;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -455,6 +458,37 @@ class ExerciseTest extends TestCase
             ->assertJsonPath('doing.attempt', null);
 
         return (string) $named->getCookie(Guest::COOKIE)?->getValue();
+    }
+
+    public function test_a_picture_in_a_shared_exercise_shows_to_those_not_signed_in_and_nothing_else_of_its_drive()
+    {
+        Storage::fake(DriveFile::DISK);
+        $owner = User::factory()->create();
+        $picture = DriveFile::store(UploadedFile::fake()->image('payoffs.png', 40, 30), $owner);
+        $other = DriveFile::store(UploadedFile::fake()->image('private.png', 40, 30), $owner);
+        [$exercise, $token] = $this->shared($owner);
+        $exercise->questions = Questions::clean([
+            ['id' => 'q-nash', 'kind' => 'written', 'prompt' => "![Payoffs]({$picture->url()})\n\nThe *most likely* Nash equilibrium:", 'answer' => 'both open 24 hours', 'why' => "See ![again]({$picture->url()})"],
+        ]);
+        $exercise->save();
+        $shared = "/shared/exercises/{$token}/files/{$picture->ref_id}";
+        $sees = fn (array $payload) => str_contains((string) json_encode($payload, JSON_UNESCAPED_SLASHES), $shared)
+            && ! str_contains((string) json_encode($payload, JSON_UNESCAPED_SLASHES), '/drive/files/');
+
+        // The page, and what naming oneself sends again, point at the link's own address
+        $this->get(route('exercises.public', $token))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('doing', fn ($doing) => $sees($doing->toArray())));
+        $this->withCookie(Guest::COOKIE, $this->guest($token, 'Ana'));
+        $this->assertTrue($sees($this->getJson(route('exercises.public.doing', $token))->json()));
+        $attempt = (int) $this->postJson(route('exercises.public.attempts.store', $token))->json('attempt.id');
+        $this->putJson(route('exercises.public.attempts.answer', [$token, $attempt, 'q-nash']), ['answer' => ['text' => 'both']])->assertOk();
+        // Its why, once they have said, with the picture in it
+        $this->assertTrue($sees($this->putJson(route('exercises.public.attempts.answer', [$token, $attempt, 'q-nash']), ['answer' => ['text' => 'both', 'had' => true]])->json()));
+
+        // There, a stranger has it; another of the owner's files, never
+        auth()->logout();
+        $this->get($shared)->assertOk();
+        $this->get("/shared/exercises/{$token}/files/{$other->ref_id}")->assertNotFound();
     }
 
     public function test_a_guest_with_a_name_does_it_through_its_link_and_its_writers_see_them()
