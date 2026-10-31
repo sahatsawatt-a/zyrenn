@@ -7,6 +7,8 @@ use App\Support\Media\Media;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 /**
  * A video's poster made (Media::makePoster), asked for by the Drive's grid
@@ -38,8 +40,23 @@ class MakeVideoPoster implements ShouldBeUnique, ShouldQueue
     {
         $file = DriveFile::find($this->fileId);
 
-        if ($file?->kind === 'video' && Media::poster($file) === null) {
-            rescue(fn () => Media::makePoster($file));
+        if ($file?->kind !== 'video' || Media::hasPoster($file)) {
+            return;
         }
+
+        try {
+            Media::makePoster($file);
+        } catch (Throwable $problem) {
+            // Not tried again by drive:posters for a day: one that cannot be
+            // drawn would otherwise take a place in every batch
+            Cache::put(self::failedKey($file), true, now()->addDay());
+            report($problem);
+        }
+    }
+
+    /** Remembers a poster that could not be made, for these bytes of the file. */
+    public static function failedKey(DriveFile $file): string
+    {
+        return 'video-poster-failed:'.$file->id.':'.md5($file->path);
     }
 }

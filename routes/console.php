@@ -1,6 +1,7 @@
 <?php
 
 use App\Events\AppUpdated;
+use App\Jobs\MakeVideoPoster;
 use App\Jobs\ReadKnowledge;
 use App\Models\Design\Design;
 use App\Models\Drive\DriveFile;
@@ -14,6 +15,7 @@ use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\VideoMp4;
 use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
+use App\Support\Media\Media;
 use App\Support\Voice\Voices;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Health;
@@ -24,6 +26,7 @@ use App\Support\Workflow\Listeners;
 use App\Support\Workflow\Retention;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schedule;
 
@@ -218,6 +221,34 @@ Artisan::command('drive:playable-copies {--limit=0 : At most this many} {--dry :
 
     $this->info("{$done} copies made".($failed ? ", {$failed} not" : '').'.');
 })->purpose('Give the Drive\'s videos that some browsers can\'t show a copy that they can');
+
+// The Drive's videos given their posters by themselves -- those put in before
+// posters were made, and new ones nobody has opened the Drive on yet: a batch
+// at a time on the media queue (MakeVideoPoster), newest first, so the
+// service is never kept from an edit for long. One whose poster could not be
+// made waits a day before it is tried again.
+Artisan::command('drive:posters {--limit=60 : At most this many each run} {--dry : Only count them}', function () {
+    $limit = max(1, (int) $this->option('limit'));
+    $queued = 0;
+    $waiting = 0;
+
+    foreach (DriveFile::query()->where('kind', 'video')->lazyByIdDesc(200) as $file) {
+        if (Media::hasPoster($file) || Cache::has(MakeVideoPoster::failedKey($file))) {
+            continue;
+        }
+
+        $waiting++;
+
+        if (! $this->option('dry') && $queued < $limit) {
+            MakeVideoPoster::dispatch($file->id);
+            $queued++;
+        }
+    }
+
+    $this->info($this->option('dry') ? "{$waiting} videos without a poster." : "{$queued} posters asked for; {$waiting} videos were without one.");
+})->purpose('Make posters for the Drive\'s videos that have none, a batch at a time');
+
+Schedule::command('drive:posters')->everyTenMinutes()->withoutOverlapping();
 
 // Designs' list pictures taken again by the renderer (DesignRender::LIST),
 // framed round all of each as first seen: for pictures kept before they

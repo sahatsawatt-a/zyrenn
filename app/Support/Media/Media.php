@@ -52,6 +52,12 @@ final class Media
      * the service: a page's request waiting on it, while the service fetches
      * the video back through the app, can hold every PHP worker at once.
      */
+    /** Whether `$file`'s poster has been made: without reading it. */
+    public static function hasPoster(DriveFile $file): bool
+    {
+        return Storage::disk('local')->exists(self::posterPath($file));
+    }
+
     public static function poster(DriveFile $file): ?string
     {
         $disk = Storage::disk('local');
