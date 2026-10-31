@@ -27,6 +27,9 @@ export type DriveFile = {
     is_image: boolean;
     is_video: boolean;
     url: string;
+    // A video's copy that every browser plays (PlayableCopy): wanted by an
+    // iPhone's HEVC, say; null when the video plays everywhere as it is
+    play?: 'making' | 'ready' | 'failed' | null;
     created_at: string;
     // Only in the Drive's own listing: the original an edited copy was made
     // from in the photo editor, and how many copies an original has

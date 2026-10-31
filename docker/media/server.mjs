@@ -9,9 +9,10 @@
  *   POST /frames   {video, times, width}: a picture of it at each time
  *   POST /wave     {video, from, to, width, height}: a picture of its sound between two times
  *   POST /render   {id, videos, music?, edit}: the edit made, answered as the MP4 itself
- *   GET  /render/<id>: how far a render is, 0 to 1
+ *   POST /playable {id, video}: a copy every browser plays (H.264), answered as the MP4 itself
+ *   GET  /render/<id>: how far a render or a copy is, 0 to 1
  *
- * A video is {key, url}. One render at a time: the next waits its turn.
+ * A video is {key, url}. One render or copy at a time: the next waits its turn.
  */
 import { execFile } from 'node:child_process';
 import { createReadStream } from 'node:fs';
@@ -267,8 +268,7 @@ async function render(body, res) {
         );
     }
 
-    progress.set(id, { state: 'waiting', done: 0 });
-    const mine = turn.then(async () => {
+    await inTurn(id, async () => {
         const work = await mkdtemp(join(tmpdir(), 'render-'));
         progress.set(id, { state: 'fetching', done: 0 });
 
@@ -305,28 +305,135 @@ async function render(body, res) {
                 progress.set(id, { state: 'making', done }),
             );
             progress.set(id, { state: 'done', done: 1 });
-            const { size } = await stat(out);
-
-            await new Promise((resolve, reject) => {
-                res.writeHead(200, {
-                    'Content-Type':
-                        made.kind === 'audio' ? 'audio/mp4' : 'video/mp4',
-                    'X-Kind': made.kind,
-                    'Content-Length': size,
-                    'X-Duration': made.total.toFixed(3),
-                    'X-Width': made.width,
-                    'X-Height': made.height,
-                });
-                createReadStream(out)
-                    .on('error', reject)
-                    .pipe(res)
-                    .on('finish', resolve);
+            await sendFile(res, out, {
+                'Content-Type':
+                    made.kind === 'audio' ? 'audio/mp4' : 'video/mp4',
+                'X-Kind': made.kind,
+                'X-Duration': made.total.toFixed(3),
+                'X-Width': made.width,
+                'X-Height': made.height,
             });
         } finally {
             await rm(work, { recursive: true, force: true });
-            setTimeout(() => progress.delete(id), 10 * 60 * 1000).unref();
         }
     });
+}
+
+// Light that only an HDR screen shows: HLG (an iPhone's) or PQ
+const HDR = ['arib-std-b67', 'smpte2084'];
+
+/**
+ * A copy of a video that every browser plays -- H.264 and AAC in an MP4 that
+ * starts at once, no larger than 1920 on its long side, upright, HDR brought
+ * down to ordinary light -- for one an iPhone records in HEVC, say. Answered
+ * as the MP4 itself.
+ */
+async function playable(body, res) {
+    const id = String(body?.id ?? '');
+
+    if (!/^[\w-]{8,64}$/.test(id) || !body?.video) {
+        throw Object.assign(new Error('A copy needs its id and a video.'), {
+            status: 422,
+        });
+    }
+
+    await inTurn(id, async () => {
+        const work = await mkdtemp(join(tmpdir(), 'playable-'));
+        progress.set(id, { state: 'fetching', done: 0 });
+
+        try {
+            const path = await local(body.video);
+            const info = await probe(path);
+
+            if (!info.video) {
+                throw Object.assign(new Error('It has no picture to copy.'), {
+                    status: 422,
+                });
+            }
+
+            const transfer = String(
+                await run('ffprobe', [
+                    '-v',
+                    'error',
+                    '-select_streams',
+                    'v:0',
+                    '-show_entries',
+                    'stream=color_transfer',
+                    '-of',
+                    'csv=p=0',
+                    path,
+                ]).catch(() => ''),
+            ).trim();
+            const out = join(work, 'playable.mp4');
+            const filters = [
+                ...(HDR.includes(transfer)
+                    ? [
+                          'zscale=t=linear:npl=100',
+                          'format=gbrpf32le',
+                          'zscale=p=bt709',
+                          'tonemap=tonemap=hable:desat=0',
+                          'zscale=t=bt709:m=bt709:r=tv',
+                      ]
+                    : []),
+                "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                'format=yuv420p',
+            ];
+
+            progress.set(id, { state: 'making', done: 0 });
+            await ffmpeg(
+                [
+                    '-hide_banner',
+                    '-loglevel',
+                    'error',
+                    '-nostats',
+                    '-progress',
+                    'pipe:1',
+                    '-y',
+                    '-i',
+                    path,
+                    '-map',
+                    '0:v:0',
+                    '-map',
+                    '0:a:0?',
+                    '-vf',
+                    filters.join(','),
+                    '-c:v',
+                    'libx264',
+                    '-preset',
+                    'veryfast',
+                    '-crf',
+                    '21',
+                    '-c:a',
+                    'aac',
+                    '-b:a',
+                    '160k',
+                    '-movflags',
+                    '+faststart',
+                    '-f',
+                    'mp4',
+                    out,
+                ],
+                info.duration,
+                (done) => progress.set(id, { state: 'making', done }),
+            );
+            progress.set(id, { state: 'done', done: 1 });
+            await sendFile(res, out, {
+                'Content-Type': 'video/mp4',
+                'X-Duration': info.duration.toFixed(3),
+            });
+        } finally {
+            await rm(work, { recursive: true, force: true });
+        }
+    });
+}
+
+/**
+ * Runs `make` once the one before it is done -- one ffmpeg at a time -- its
+ * state kept by `id` for a while after, failed or not.
+ */
+async function inTurn(id, make) {
+    progress.set(id, { state: 'waiting', done: 0 });
+    const mine = turn.then(make);
     turn = mine.catch(() => {});
 
     try {
@@ -334,7 +441,22 @@ async function render(body, res) {
     } catch (error) {
         progress.set(id, { state: 'failed', done: 0, error: error.message });
         throw error;
+    } finally {
+        setTimeout(() => progress.delete(id), 10 * 60 * 1000).unref();
     }
+}
+
+/** A made file, answered as it is, with `headers`. */
+async function sendFile(res, path, headers) {
+    const { size } = await stat(path);
+
+    await new Promise((resolve, reject) => {
+        res.writeHead(200, { ...headers, 'Content-Length': size });
+        createReadStream(path)
+            .on('error', reject)
+            .pipe(res)
+            .on('finish', resolve);
+    });
 }
 
 // ------------------------------------------------------------------ Answering
@@ -384,7 +506,9 @@ http.createServer(async (req, res) => {
 
         if (
             req.method !== 'POST' ||
-            !['/probe', '/frames', '/wave', '/render'].includes(path)
+            !['/probe', '/frames', '/wave', '/render', '/playable'].includes(
+                path,
+            )
         ) {
             return answer(res, 404, {
                 error: `no route for ${req.method} ${path}`,
@@ -414,6 +538,8 @@ http.createServer(async (req, res) => {
                         Math.min(400, Math.max(16, Number(body.height) || 80)),
                     ),
                 });
+            case '/playable':
+                return await playable(body, res);
             default:
                 return await render(body, res);
         }

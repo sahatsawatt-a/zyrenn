@@ -3,6 +3,7 @@
 namespace App\Models\Drive;
 
 use App\Jobs\MakePictureVector;
+use App\Jobs\MakePlayableCopy;
 use App\Jobs\MakeVideoMp4;
 use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
@@ -11,6 +12,7 @@ use App\Models\Concerns\TellsLists;
 use App\Models\Owner;
 use App\Models\User;
 use App\Support\Drive\PictureLooks;
+use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\PublicFiles;
 use App\Support\Drive\VideoMp4;
 use Database\Factories\Drive\DriveFileFactory;
@@ -36,6 +38,8 @@ use Illuminate\Support\Str;
  * @property int|null $folder_id
  * @property string $name
  * @property string $path
+ * @property string|null $play_path
+ * @property string|null $play_state
  * @property string|null $mime
  * @property string|null $ext
  * @property int $size
@@ -103,6 +107,12 @@ class DriveFile extends Model
             if (PictureLooks::wanted($file)) {
                 MakePictureVector::dispatch($file->id)->afterCommit();
             }
+
+            // A video some browsers can't show is given a copy they can
+            if (PlayableCopy::wanted($file)) {
+                $file->forceFill(['play_state' => PlayableCopy::MAKING])->saveQuietly();
+                MakePlayableCopy::dispatch($file->id)->afterCommit();
+            }
         });
 
         // ...and again when its bytes are other ones
@@ -110,10 +120,21 @@ class DriveFile extends Model
             if ($file->wasChanged('path') && PictureLooks::wanted($file)) {
                 MakePictureVector::dispatch($file->id)->afterCommit();
             }
+
+            // A copy of other bytes is no copy of these
+            if ($file->wasChanged('path') && $file->play_path !== null) {
+                PlayableCopy::forget($file);
+            }
+
+            if ($file->wasChanged('path') && PlayableCopy::wanted($file)) {
+                $file->forceFill(['play_state' => PlayableCopy::MAKING])->saveQuietly();
+                MakePlayableCopy::dispatch($file->id)->afterCommit();
+            }
         });
 
         static::deleted(function (DriveFile $file) {
             Storage::disk(self::DISK)->delete($file->path);
+            PlayableCopy::forget($file);
         });
     }
 
@@ -323,6 +344,8 @@ class DriveFile extends Model
             'is_image' => $this->isImage(),
             'is_video' => $this->isVideo(),
             'url' => $this->url(),
+            // A video's copy that every browser plays: being made, ready, or failed
+            ...($this->isVideo() ? ['play' => $this->play_state] : []),
             'created_at' => $this->created_at,
             // When the Drive is listed: which original an edited copy came
             // from, and how many copies an original has -- in the same Drive

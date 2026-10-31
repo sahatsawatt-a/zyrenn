@@ -10,6 +10,7 @@ use App\Support\Browser\SuiteRun;
 use App\Support\Design\DesignRender;
 use App\Support\Dino\Dino;
 use App\Support\Drive\PictureLooks;
+use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\VideoMp4;
 use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
@@ -178,6 +179,45 @@ Artisan::command('drive:videos-to-mp4 {--limit=0 : At most this many} {--dry : O
 
     $this->info("{$done} made MP4".($failed ? ", {$failed} not" : '').'.');
 })->purpose('Make the Drive\'s WebM videos MP4, in place');
+
+// A copy every browser plays (PlayableCopy) for the Drive's videos that want
+// one -- those put in before copies were made, or whose making failed. Each
+// is made here, one after another, rather than queued.
+Artisan::command('drive:playable-copies {--limit=0 : At most this many} {--dry : Only say what would be} {--again : Those with a copy too}', function () {
+    $files = DriveFile::query()->where('kind', 'video')
+        ->when(! $this->option('again'), fn ($files) => $files->where(fn ($none) => $none->whereNull('play_state')->orWhere('play_state', PlayableCopy::FAILED)))
+        ->orderBy('id');
+    $limit = (int) $this->option('limit');
+    $done = 0;
+    $failed = 0;
+
+    foreach ($files->lazyById() as $file) {
+        if (! PlayableCopy::wanted($file)) {
+            continue;
+        }
+
+        $this->line("{$file->ref_id}  {$file->name}  ".round($file->size / 1024).' KB');
+
+        if ($this->option('dry')) {
+            continue;
+        }
+
+        try {
+            PlayableCopy::make($file);
+            $done++;
+            $this->info('  copy made');
+        } catch (Throwable $e) {
+            $failed++;
+            $this->error("  not made: {$e->getMessage()}");
+        }
+
+        if ($limit > 0 && $done + $failed >= $limit) {
+            break;
+        }
+    }
+
+    $this->info("{$done} copies made".($failed ? ", {$failed} not" : '').'.');
+})->purpose('Give the Drive\'s videos that some browsers can\'t show a copy that they can');
 
 // Designs' list pictures taken again by the renderer (DesignRender::LIST),
 // framed round all of each as first seen: for pictures kept before they

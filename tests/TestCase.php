@@ -157,4 +157,31 @@ abstract class TestCase extends BaseTestCase
             $this->markTestSkipped($message ?? "Fortify feature [{$feature}] is not enabled.");
         }
     }
+
+    /** One box: its size, its kind, what it holds. */
+    private static function box(string $kind, string $holds): string
+    {
+        return pack('N', 8 + strlen($holds)).$kind.$holds;
+    }
+
+    /** A track holding `$handler` ("vide", "soun") samples coded in `$codec`. */
+    private static function track(string $handler, string $codec): string
+    {
+        $described = self::box('stsd', "\0\0\0\0".pack('N', 1).self::box($codec, str_repeat("\0", 8)));
+
+        return self::box('trak', self::box('mdia',
+            self::box('hdlr', "\0\0\0\0\0\0\0\0{$handler}".str_repeat("\0", 12))
+            .self::box('minf', self::box('stbl', $described))));
+    }
+
+    /**
+     * A QuickTime movie as a phone writes one: its sound track first, its
+     * picture after, and the index after the picture's bytes.
+     */
+    protected static function movie(string $codec): string
+    {
+        return self::box('ftyp', 'qt  '."\0\0\0\0".'qt  ')
+            .self::box('mdat', str_repeat("\xAB", 4096))
+            .self::box('moov', self::track('soun', 'mp4a').self::track('vide', $codec));
+    }
 }

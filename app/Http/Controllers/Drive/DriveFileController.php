@@ -74,7 +74,7 @@ class DriveFileController extends Controller
     {
         Gate::authorize('view', $file);
 
-        return $this->send($request, $file);
+        return $this->send($request, $file, watched: true);
     }
 
     /**
@@ -113,24 +113,35 @@ class DriveFileController extends Controller
      */
     public function sendShared(Request $request, DriveFile $file): BinaryFileResponse
     {
-        return $this->send($request, $file);
+        return $this->send($request, $file, watched: true);
     }
 
-    private function send(Request $request, DriveFile $file, bool $signed = false): BinaryFileResponse
+    /**
+     * `$watched`: asked for by someone's browser to show, where a video some
+     * browsers can't play is sent as its copy that they can (PlayableCopy).
+     * Downloaded, asked for ?original=1, or fetched by a signed link -- by a
+     * service, an editor, a slicer -- it is the file as it came.
+     */
+    private function send(Request $request, DriveFile $file, bool $signed = false, bool $watched = false): BinaryFileResponse
     {
         $disk = Storage::disk(DriveFile::DISK);
 
-        abort_unless($disk->exists($file->path), 404);
+        $copy = $watched && $file->play_path !== null
+            && ! $request->boolean('download') && ! $request->boolean('original')
+            && $disk->exists($file->play_path);
+        $path = $copy ? $file->play_path : $file->path;
+
+        abort_unless($disk->exists($path), 404);
         // A large one is kept off the public address, when an admin says so
-        PublicFiles::guard($request, (int) ($file->size ?: $disk->size($file->path)), $signed);
+        PublicFiles::guard($request, (int) ($copy ? $disk->size($path) : ($file->size ?: $disk->size($path))), $signed);
 
         $inline = ! $request->boolean('download') && in_array($file->mime, self::INLINE_MIMES, true);
 
         // Asked again each time, and answered "as you have it" while it is: a
         // picture put in another's place (the photo editor) is seen at once
         // wherever it is shown
-        $response = response()->file($disk->path($file->path), [
-            'Content-Type' => $file->mime ?? 'application/octet-stream',
+        $response = response()->file($disk->path($path), [
+            'Content-Type' => $copy ? 'video/mp4' : ($file->mime ?? 'application/octet-stream'),
             'Cache-Control' => 'private, no-cache',
             'X-Content-Type-Options' => 'nosniff',
             // Opened directly, an SVG is a document: keep any script in it from running.
@@ -138,7 +149,7 @@ class DriveFileController extends Controller
             'Content-Security-Policy' => "default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; sandbox",
         ]);
 
-        $response->setEtag(md5($file->path));
+        $response->setEtag(md5($path));
 
         // A header can't carry a slash in a file name, and needs a plain-ASCII fallback
         $name = str_replace(['/', '\\'], '-', $file->name);

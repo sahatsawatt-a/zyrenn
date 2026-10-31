@@ -102,16 +102,7 @@ final class Media
                 'music' => $music ? self::video($music) : null,
             ]);
 
-        // What came back is in the file -- or, faked in a test, only in the answer
-        if (filesize($out) === 0 && $response->body() !== '') {
-            file_put_contents($out, $response->body());
-        }
-
-        if (! $response->successful()) {
-            $said = json_decode((string) @file_get_contents($out), true);
-
-            throw new RuntimeException(is_array($said) && is_string($said['error'] ?? null) ? $said['error'] : 'The media service answered '.$response->status());
-        }
+        self::madeInto($response, $out);
 
         return [
             'kind' => $response->header('X-Kind') === 'audio' ? 'audio' : 'video',
@@ -119,6 +110,21 @@ final class Media
             'width' => (int) $response->header('X-Width'),
             'height' => (int) $response->header('X-Height'),
         ];
+    }
+
+    /**
+     * A copy of `$file` every browser plays (H.264, upright, HDR brought to
+     * ordinary light), written to `$out`; followed by "play-" and its ref_id.
+     *
+     * @throws RuntimeException with what ffmpeg said when it cannot be made
+     */
+    public static function playable(DriveFile $file, string $out): void
+    {
+        $response = Http::timeout(1800)->connectTimeout(10)
+            ->withOptions(['sink' => $out])
+            ->post(self::url('/playable'), ['id' => "play-{$file->ref_id}", 'video' => self::video($file)]);
+
+        self::madeInto($response, $out);
     }
 
     /**
@@ -130,6 +136,25 @@ final class Media
     public static function progress(string $id): array
     {
         return rescue(fn () => self::ask("/render/{$id}", null, 10)->json(), ['state' => 'unknown', 'done' => 0], report: false);
+    }
+
+    /**
+     * What the service made, kept in `$out` (where it was sent): written
+     * there from the answer when faked in a test.
+     *
+     * @throws RuntimeException with what the service said, when it could not
+     */
+    private static function madeInto(Response $response, string $out): void
+    {
+        if (filesize($out) === 0 && $response->body() !== '') {
+            file_put_contents($out, $response->body());
+        }
+
+        if (! $response->successful()) {
+            $said = json_decode((string) @file_get_contents($out), true);
+
+            throw new RuntimeException(is_array($said) && is_string($said['error'] ?? null) ? $said['error'] : 'The media service answered '.$response->status());
+        }
     }
 
     /**
