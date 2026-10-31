@@ -299,7 +299,8 @@ class BrowserCheck
      *
      * A page not on the public internet is refused by the browser itself,
      * at whichever step reaches for it -- an address typed in, a redirect, or
-     * something the page loads -- so it is not looked up here as well.
+     * something the page loads -- so it is not looked up here as well;
+     * unless `$local`, a suite an admin let onto this machine's network.
      *
      * @param  list<array<string, mixed>>  $steps
      * @param  array{glide: int, typing: int, pause: int}  $pace
@@ -312,14 +313,15 @@ class BrowserCheck
      * @param  array{step: int, check: int}  $limits  how long each step and the whole check may wait, in seconds
      * @param  bool  $cutWaits  filmed: the waiting on the site cut out of the film
      * @param  array{name: string, type: string, data: string}|null  $microphone  a recording the page hears as its microphone
+     * @param  bool  $local  let onto this machine's network, not the public internet alone (an admin's, BrowserSuite::local)
      * @return array{steps: list<array<string, mixed>>, url: string, title: string, refused: list<string>, video: string|null, halted: bool, state: array<string, mixed>|null, log: list<array<string, mixed>>}
      */
-    public static function run(array $steps, array $pace = self::SPEEDS['quick'], bool $captions = false, bool $record = false, array $values = [], string $size = 'desktop', ?string $token = null, array $signIn = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null): array
+    public static function run(array $steps, array $pace = self::SPEEDS['quick'], bool $captions = false, bool $record = false, array $values = [], string $size = 'desktop', ?string $token = null, array $signIn = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null, bool $local = false): array
     {
         $steps = array_map(fn (array $step) => self::filled(self::tidy($step), $values), $steps);
 
         $response = Chrome::post('/check', ['steps' => $steps, 'pace' => $pace, 'captions' => $captions, 'record' => $record, 'size' => $size, 'token' => $token,
-            'state' => $signIn['state'] ?? null, 'keepState' => $signIn['keep'] ?? false, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone],
+            'state' => $signIn['state'] ?? null, 'keepState' => $signIn['keep'] ?? false, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone, 'local' => $local],
             self::allowance($steps, $pace, $captions, $limits) + ($record ? self::CONVERTING : 0));
 
         /** @var array{steps: list<array<string, mixed>>, url: string, title: string, refused: list<string>, video?: string|null, halted?: bool, state?: array<string, mixed>|null} $answer */
@@ -352,9 +354,10 @@ class BrowserCheck
      * @param  array{step: int, check: int}  $limits  how long each step and the whole film may wait, in seconds
      * @param  bool  $cutWaits  filmed: the waiting on the site cut out of the film
      * @param  array{name: string, type: string, data: string}|null  $microphone  a recording the page hears as its microphone
+     * @param  bool  $local  let onto this machine's network (an admin's, BrowserSuite::local)
      * @return array{steps: list<array<string, mixed>>, chapters: list<list<array<string, mixed>>>, url: string, title: string, refused: list<string>, video: string|null, halted: bool, log: list<array<string, mixed>>}
      */
-    public static function film(array $checks, array $pace, bool $captions, array $values = [], string $size = 'desktop', ?string $token = null, array $states = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null): array
+    public static function film(array $checks, array $pace, bool $captions, array $values = [], string $size = 'desktop', ?string $token = null, array $states = [], array $limits = Limits::DEFAULT, bool $cutWaits = true, ?array $microphone = null, bool $local = false): array
     {
         $chapters = array_map(fn (array $check) => [
             'title' => $check['title'],
@@ -365,7 +368,7 @@ class BrowserCheck
         // Each check's name is shown for a few seconds before it
         $titles = $captions && count($chapters) > 1 ? count($chapters) * 3 : 0;
 
-        $response = Chrome::post('/check', ['chapters' => $chapters, 'pace' => $pace, 'captions' => $captions, 'record' => true, 'size' => $size, 'token' => $token, 'states' => (object) $states, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone],
+        $response = Chrome::post('/check', ['chapters' => $chapters, 'pace' => $pace, 'captions' => $captions, 'record' => true, 'size' => $size, 'token' => $token, 'states' => (object) $states, 'limits' => self::inMs($limits), 'cutWaits' => $cutWaits, 'microphone' => $microphone, 'local' => $local],
             self::allowance($all, $pace, $captions, $limits) + $titles + self::CONVERTING);
 
         /** @var array{steps: list<array<string, mixed>>, chapters: list<list<array<string, mixed>>>, starts?: list<int>, url: string, title: string, refused: list<string>, video?: string|null, halted?: bool} $answer */
@@ -420,7 +423,7 @@ class BrowserCheck
      * @param  array<string, string>  $values
      * @return array{steps: list<array<string, mixed>>, url: string, title: string, refused: list<string>, things: list<array{kind: string, name: string, count: int, box: array{x: int, y: int, w: int, h: int}}>, below: int, shot: string|null, size: array{width: int, height: int}}
      */
-    public static function look(array $steps, array $values = [], string $size = 'desktop'): array
+    public static function look(array $steps, array $values = [], string $size = 'desktop', bool $local = false): array
     {
         // Pictures are no help in getting there
         $steps = array_values(array_filter(
@@ -428,7 +431,7 @@ class BrowserCheck
             fn (array $step) => $step['do'] !== 'shot',
         ));
 
-        return Chrome::post('/look', ['steps' => $steps, 'size' => $size])->json();
+        return Chrome::post('/look', ['steps' => $steps, 'size' => $size, 'local' => $local])->json();
     }
 
     /**
@@ -441,11 +444,12 @@ class BrowserCheck
      * @param  array<string, string>  $values
      * @return array<string, mixed> its id, what the steps did, and what is on the page
      */
-    public static function openLive(array $steps, array $values = [], string $size = 'desktop'): array
+    public static function openLive(array $steps, array $values = [], string $size = 'desktop', bool $local = false): array
     {
         return self::live('/live', [
             'steps' => array_map(fn (array $step) => self::filled(self::tidy($step), $values), $steps),
             'size' => $size,
+            'local' => $local,
         ]);
     }
 

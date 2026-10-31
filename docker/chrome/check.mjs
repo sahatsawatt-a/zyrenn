@@ -413,13 +413,38 @@ function publicLookup(refused) {
 const REFUSED = { 'X-Check-Refused': '1' };
 
 /**
+ * A lookup for a check an admin let onto this network (`local`): any
+ * address, an IPv4 one first.
+ */
+function anyLookup(hostname, options, callback) {
+    dns.lookup(hostname, { all: true }, (error, found) => {
+        if (error) {
+            return callback(error);
+        }
+
+        const first = found.find(({ family }) => family === 4) ?? found[0];
+
+        return options?.all
+            ? callback(null, found)
+            : callback(null, first.address, first.family);
+    });
+}
+
+/**
  * The proxy a check's browser goes through for everything it fetches -- the
  * page, every redirect, what the page loads, its websockets -- so nothing it
  * does reaches this network. Answers with its address and a way to close it.
+ *
+ * `local`: a check an admin let onto this network (the app at its own
+ * address, without the tunnel): every address is let through.
  */
-async function publicProxy(refused) {
-    const lookup = publicLookup(refused);
+async function publicProxy(refused, local = false) {
+    const lookup = local ? anyLookup : publicLookup(refused);
     const literal = (host) => {
+        if (local) {
+            return true;
+        }
+
         const bare = host.replace(/^\[|\]$/g, '');
 
         if (net.isIP(bare) && !publicAddress(bare)) {
@@ -453,6 +478,9 @@ async function publicProxy(refused) {
                 headers: request.headers,
                 lookup,
                 autoSelectFamily: false,
+                // A page's headers can be large -- a list of what to load
+                // first -- and over https they are never read here at all
+                maxHeaderSize: 256 * 1024,
             },
             (answer) => {
                 response.writeHead(answer.statusCode ?? 502, answer.headers);
@@ -2178,10 +2206,11 @@ async function openPage(
         films = null,
         state = null,
         microphone = false,
+        local = false,
     } = {},
 ) {
     const refused = new Set();
-    const proxy = await publicProxy(refused);
+    const proxy = await publicProxy(refused, local);
     const { viewport, ...device } = sizeOf(size);
     let context;
 
@@ -2817,6 +2846,7 @@ async function checkWith(browser, body) {
             films,
             state: chapters[0].state,
             microphone: Boolean(microphone),
+            local: body?.local === true,
         });
         // Whom the browser is signed in as just now, to switch as needed
         let current = chapters[0].state;
@@ -3111,7 +3141,10 @@ export async function openLive(browser, body) {
         await closeLive(id);
     }
 
-    const opened = await openPage(browser, { size: body?.size });
+    const opened = await openPage(browser, {
+        size: body?.size,
+        local: body?.local === true,
+    });
     const id = randomUUID();
     const one = { opened, used: Date.now(), turn: Promise.resolve() };
     live.set(id, one);

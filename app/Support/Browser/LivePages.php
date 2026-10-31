@@ -58,7 +58,8 @@ final class LivePages
 
         $page = $device !== null
             ? DeviceCheck::openLive($device, $steps, $suite->valuesFor($steps))
-            : BrowserCheck::openLive($steps, $suite->valuesFor($steps), $size);
+            // An admin's page may reach this machine's network too
+            : BrowserCheck::openLive($steps, $suite->valuesFor($steps), $size, (bool) $by->is_admin);
         self::remember($page['id'], ['user' => $by->id, 'suite' => $suite->id, 'check' => $check, ...($device !== null ? ['device' => true] : [])]);
         Cache::put($theirs, $page['id'], now()->addMinutes(self::KEPT_MINUTES));
 

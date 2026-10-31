@@ -518,6 +518,8 @@ export type Suite = {
         at: string;
         zone: string | null;
         tickets: boolean;
+        // Its checks may reach this machine's network: an admin's to set
+        local: boolean;
     };
     // How long its steps and checks wait, in seconds; null for the default
     limits: { step: number | null; check: number | null };

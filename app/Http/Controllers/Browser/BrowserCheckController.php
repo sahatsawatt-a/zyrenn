@@ -167,9 +167,18 @@ class BrowserCheckController extends Controller
     {
         Gate::authorize('update', $suite);
 
-        $suite->take($request->validate(BrowserSuite::rules()))->save();
+        $suite->take($request->validate(BrowserSuite::rules()));
 
-        return response()->json(['updated_at' => $suite->updated_at, 'next_run_at' => $suite->next_run_at]);
+        // Onto this machine's network, or back to the public internet: an admin's alone
+        if ($request->has('local')) {
+            $local = $request->validate(['local' => ['boolean']])['local'];
+            Gate::allowIf($request->user()->is_admin, 'Only an admin lets checks onto the local network.');
+            $suite->onLocalNetwork((bool) $local, $request->user());
+        }
+
+        $suite->save();
+
+        return response()->json(['updated_at' => $suite->updated_at, 'next_run_at' => $suite->next_run_at, 'local' => $suite->local()]);
     }
 
     public function destroySuite(BrowserSuite $suite): JsonResponse
@@ -218,7 +227,8 @@ class BrowserCheckController extends Controller
         }
 
         try {
-            return response()->json(BrowserCheck::look($steps, $suite->valuesFor($steps), $validated['size'] ?? 'desktop'));
+            // An admin may look at this machine's network too
+            return response()->json(BrowserCheck::look($steps, $suite->valuesFor($steps), $validated['size'] ?? 'desktop', (bool) $request->user()->is_admin));
         } catch (RuntimeException $problem) {
             return response()->json(['message' => $problem->getMessage()], 502);
         }
@@ -411,6 +421,7 @@ class BrowserCheckController extends Controller
                 'at' => $suite->settings['at'] ?? '09:00',
                 'zone' => $suite->settings['zone'] ?? null,
                 'tickets' => (bool) ($suite->settings['tickets'] ?? false),
+                'local' => $suite->local(),
             ],
             // Its own, in seconds; null for the default
             'limits' => [

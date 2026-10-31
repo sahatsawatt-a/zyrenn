@@ -11,6 +11,7 @@ use App\Models\Concerns\TellsLists;
 use App\Models\Owner;
 use App\Models\User;
 use App\Support\Drive\PictureLooks;
+use App\Support\Drive\PublicFiles;
 use App\Support\Drive\VideoMp4;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -19,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
@@ -71,8 +73,23 @@ class DriveFile extends Model
      */
     public const MODEL_EXTENSIONS = ['stl', 'glb', 'gltf', 'obj', '3mf', 'ply'];
 
-    /** The largest upload, in kilobytes (docker/php/uploads.ini allows the same). */
+    /**
+     * The largest upload by the public address, in kilobytes: on the
+     * machine's own network (localhost, the home network) there is none
+     * (docker/php/uploads.ini, docker/nginx/app.conf).
+     */
     public const MAX_KB = 512000;
+
+    /**
+     * The rule an upload's size keeps to, for the address it came in by:
+     * at most MAX_KB by the public one, anything on the machine's own network.
+     *
+     * @return list<string>
+     */
+    public static function sizeRule(Request $request): array
+    {
+        return PublicFiles::isPublic($request) ? ['max:'.self::MAX_KB] : [];
+    }
 
     protected static function booted(): void
     {

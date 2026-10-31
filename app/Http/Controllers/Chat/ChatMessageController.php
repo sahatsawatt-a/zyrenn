@@ -30,7 +30,7 @@ class ChatMessageController extends Controller
 
         $validated = $request->validate([
             'content' => ['required_without_all:upload,file,place', 'nullable', 'string', 'max:20000'],
-            'upload' => ['nullable', 'file', 'max:'.DriveFile::MAX_KB],
+            'upload' => ['nullable', 'file', ...DriveFile::sizeRule($request)],
             // One already in the Drive, by its ref_id, in place of an upload
             'file' => ['nullable', 'string', 'max:16', 'prohibits:upload'],
             // A place to show on a map, in place of a file

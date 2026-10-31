@@ -6,17 +6,20 @@ use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
 use App\Models\Concerns\TellsLists;
 use App\Models\Drive\DriveFile;
+use App\Models\User;
 use App\Support\Browser\BrowserCheck;
 use App\Support\Browser\Limits;
 use App\Support\Browser\SuiteVersions;
 use App\Support\Device\DeviceCheck;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
@@ -129,6 +132,36 @@ class BrowserSuite extends Model
     }
 
     /**
+     * Whether its checks may reach this machine's network -- the app at its
+     * own address, without the tunnel -- not the public internet alone. Only
+     * an admin turns it on (onLocalNetwork), and a change to its checks by
+     * anyone else turns it off, so every step it runs there an admin wrote.
+     */
+    public function local(): bool
+    {
+        return (bool) ($this->settings['local'] ?? false);
+    }
+
+    /**
+     * Lets its checks onto this machine's network, or keeps them to the
+     * public internet: `$by` an admin, or it is refused.
+     *
+     * @throws AuthorizationException
+     */
+    public function onLocalNetwork(bool $on, User $by): static
+    {
+        if (! $by->is_admin) {
+            throw new AuthorizationException('Only an admin lets checks onto the local network.');
+        }
+
+        $settings = $this->settings ?? [];
+        unset($settings['local']);
+        $this->settings = [...$settings, ...($on ? ['local' => true] : [])];
+
+        return $this;
+    }
+
+    /**
      * Whom `$check` starts signed in as: the sign-in it names ("as"), else
      * the suite's first -- or nobody, for a check marked "fresh", for a
      * sign-in itself, and in a suite that signs in as nobody.
@@ -188,6 +221,7 @@ class BrowserSuite extends Model
                 'tickets' => $this->project_id !== null && (bool) ($given['settings']['tickets'] ?? false),
                 ...($this->signIns() !== [] ? ['sign_ins' => $this->signIns()] : []),
                 ...(isset($this->settings['limits']) ? ['limits' => $this->settings['limits']] : []),
+                ...($this->local() ? ['local' => true] : []),
             ];
             $this->next_run_at = $this->nextRunAfter(CarbonImmutable::now());
         }
@@ -427,6 +461,16 @@ class BrowserSuite extends Model
 
     protected static function booted(): void
     {
+        // Its checks changed by someone not an admin: kept to the public
+        // internet again, so no step reaches this network an admin didn't write
+        static::saving(function (BrowserSuite $suite) {
+            if ($suite->local() && $suite->isDirty('checks') && ! (Auth::user()?->is_admin ?? false)) {
+                $settings = $suite->settings ?? [];
+                unset($settings['local']);
+                $suite->settings = $settings;
+            }
+        });
+
         // Each change to its checks kept as a version (SuiteVersions)
         static::saved(function (BrowserSuite $suite) {
             if ($suite->wasRecentlyCreated || $suite->wasChanged('checks')) {

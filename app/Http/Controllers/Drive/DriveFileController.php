@@ -42,7 +42,8 @@ class DriveFileController extends Controller
 
         $request->validate([
             'files' => ['required', 'array', 'max:50'],
-            'files.*' => ['required', 'file', 'max:'.DriveFile::MAX_KB],
+            // As large as wanted on the machine's own network; capped by the public address
+            'files.*' => ['required', 'file', ...DriveFile::sizeRule($request)],
             'folder' => ['nullable', 'string', Folders::rule(DriveFolder::class, $owner)],
         ]);
 

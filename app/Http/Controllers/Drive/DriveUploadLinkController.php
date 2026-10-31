@@ -31,10 +31,11 @@ class DriveUploadLinkController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'file' => ['required', 'file', 'max:'.DriveFile::MAX_KB],
+            // As large as wanted on the machine's own network; capped by the public address
+            'file' => ['required', 'file', ...DriveFile::sizeRule($request)],
         ], [
             'file.required' => 'Send the file as the multipart field "file", e.g. curl -F \'file=@/path/to/file.png\' ...',
-            'file.max' => 'That file is larger than the '.intdiv(DriveFile::MAX_KB, 1024).' MB limit.',
+            'file.max' => 'That file is larger than the '.intdiv(DriveFile::MAX_KB, 1024).' MB the public address takes; send it on the machine\'s own network, where any size goes.',
         ]);
 
         if ($validator->fails()) {

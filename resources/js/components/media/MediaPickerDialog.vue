@@ -405,7 +405,8 @@ watch(tab, (current) => {
                         Choose from computer
                     </Button>
                     <p class="text-muted-foreground text-xs">
-                        {{ words.types }} · up to 500 MB each
+                        {{ words.types }} · any size at home, up to 500 MB from
+                        outside
                     </p>
                 </template>
 

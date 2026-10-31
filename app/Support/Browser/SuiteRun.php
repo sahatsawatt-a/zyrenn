@@ -287,7 +287,7 @@ final class SuiteRun
         $film = ($settings['one_film'] ?? false) && $failed === [] && $checks !== [] && ! collect($checks)->contains(fn (array $check) => isset($check['device']))
             // One browser for the whole film, so one microphone: the first check's that has one
             ? self::film(array_map(fn (array $check, ?string $as) => [...$check, 'as' => $as], $checks, $whom), $settings, $values, $run->ref_id, $states, $limits,
-                $suite->microphoneFor(collect($checks)->pluck('microphone')->filter()->first()))
+                $suite->microphoneFor(collect($checks)->pluck('microphone')->filter()->first()), $suite->local())
             : null;
         $filmKept = null;
 
@@ -320,7 +320,7 @@ final class SuiteRun
                     $film !== null => self::chapter($film, $at),
                     isset($check['device']) => DeviceCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['device'], $run->ref_id, $limits, $check['log_tag'] ?? null),
                     default => BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
-                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null)),
+                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null), $suite->local()),
                 };
                 // Where in the one film it begins, for its player to go to
                 $filmAt = $film !== null && isset($film['starts'][$at]) ? (int) $film['starts'][$at] : null;
@@ -487,7 +487,7 @@ final class SuiteRun
                         : "There is no sign-in called \"{$name}\": add it in the suite's settings, or start the check signed out.");
                 }
 
-                $answer = BrowserCheck::run($check['steps'], BrowserCheck::SPEEDS['quick'], false, false, $values, $check['size'] ?? 'desktop', $run->ref_id, ['keep' => true], Limits::of($suite));
+                $answer = BrowserCheck::run($check['steps'], BrowserCheck::SPEEDS['quick'], false, false, $values, $check['size'] ?? 'desktop', $run->ref_id, ['keep' => true], Limits::of($suite), local: $suite->local());
                 self::journal($run, $title, $answer['log'], $values);
 
                 foreach ($answer['steps'] as $at => $step) {
@@ -539,7 +539,7 @@ final class SuiteRun
      * @param  array{name: string, type: string, data: string}|null  $microphone  the first check's that has one
      * @return array<string, mixed>
      */
-    private static function film(array $checks, array $settings, array $values, string $token, array $states = [], array $limits = Limits::DEFAULT, ?array $microphone = null): array
+    private static function film(array $checks, array $settings, array $values, string $token, array $states = [], array $limits = Limits::DEFAULT, ?array $microphone = null, bool $local = false): array
     {
         try {
             return BrowserCheck::film(
@@ -554,6 +554,7 @@ final class SuiteRun
                 $limits,
                 $settings['cut_waits'] ?? true,
                 $microphone,
+                $local,
             );
         } catch (Throwable $problem) {
             return ['problem' => $problem];

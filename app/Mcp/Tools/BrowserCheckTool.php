@@ -192,6 +192,8 @@ abstract class BrowserCheckTool extends ScopedTool
                 'next' => $suite->next_run_at?->toIso8601String(),
             ],
             'files_tickets' => (bool) ($suite->settings['tickets'] ?? false),
+            // Its checks may reach this machine's network (an admin's)
+            ...($suite->local() ? ['local_network' => true] : []),
             // What it waits, in seconds, within the most allowed
             'time_limits' => Limits::of($suite),
             // Which version of its checks these are; each run says which it tested

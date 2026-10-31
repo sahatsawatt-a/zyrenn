@@ -17,7 +17,7 @@ use RuntimeException;
 Open a page in the real browser checks use, go through some steps first if given (logging in, say),
 and see what is on the page they lead to: each field, button, link, tick box and piece of writing by
 the very name a step's "target" would give it. Use it to write a check's next step without guessing.
-"suite" lends its hidden values to steps that type {{name}}. Only public sites can be reached.
+"suite" lends its hidden values to steps that type {{name}}. Only public sites can be reached -- for an admin, this machine's network too (the app itself at http://web.:8080, its built pages).
 TEXT)]
 class LookAtPage extends BrowserCheckTool
 {
@@ -51,7 +51,8 @@ class LookAtPage extends BrowserCheckTool
         $values = $named === '' ? [] : $this->suiteCalled($owner, $named)->valuesFor($steps);
 
         try {
-            $look = BrowserCheck::look($steps, $values, $validated['size'] ?? 'desktop');
+            // An admin may look at this machine's network too
+            $look = BrowserCheck::look($steps, $values, $validated['size'] ?? 'desktop', (bool) $this->targetUser($request)->is_admin);
         } catch (RuntimeException $problem) {
             return Response::error($problem->getMessage());
         }

@@ -122,6 +122,19 @@ class DriveTest extends TestCase
         Storage::disk(DriveFile::DISK)->assertExists($file->path);
     }
 
+    public function test_any_size_is_taken_on_the_machines_own_network_and_the_public_address_is_held_to_its_cap()
+    {
+        config(['services.workflows.public_url' => 'https://tunnel.example.com']);
+        $user = User::factory()->create();
+        $large = fn () => UploadedFile::fake()->create('film.mp4', DriveFile::MAX_KB + 1024, 'video/mp4');
+
+        $this->actingAs($user)->postJson('https://tunnel.example.com/drive/files', ['files' => [$large()]])
+            ->assertUnprocessable()->assertJsonValidationErrors('files.0');
+        $this->actingAs($user)->postJson('http://localhost/drive/files', ['files' => [$large()]])->assertCreated();
+
+        $this->assertSame(1, DriveFile::count());
+    }
+
     public function test_uploading_into_another_users_folder_is_rejected()
     {
         $folder = DriveFolder::factory()->create();

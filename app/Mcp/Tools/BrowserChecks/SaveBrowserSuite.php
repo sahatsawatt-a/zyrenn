@@ -79,6 +79,7 @@ class SaveBrowserSuite extends BrowserCheckTool
                 'name' => $schema->string()->max(40)->description('Who it signs in as, a short word: "member", "admin".')->required(),
                 'check' => $schema->string()->max(200)->description('The check of this suite that signs in, by its name.')->required(),
             ]))->description('Sign in once a run, as each of these, and start every other check signed in -- as the first unless a check says otherwise. Replaces the list it had; [] for none.'),
+            'local_network' => $schema->boolean()->description('Admins only: true lets its checks reach this machine\'s network as well as the public internet -- the app itself at http://web.:8080 (its built pages; sign in there too), without the tunnel. A change to its checks by anyone not an admin turns it off.'),
             'time_limits' => $schema->object([
                 'step' => $schema->integer()->description('Seconds each step waits for the site before it fails (default '.Limits::DEFAULT['step'].').'),
                 'check' => $schema->integer()->description('Seconds a whole check may take at full speed (default '.Limits::DEFAULT['check'].'); a slowed or filmed run gets its slowing on top.'),
@@ -125,7 +126,17 @@ class SaveBrowserSuite extends BrowserCheckTool
         }
 
         validator($given, BrowserSuite::rules(checkIds: false))->validate();
-        $suite->take($given)->save();
+        $suite->take($given);
+
+        if ($request->get('local_network') !== null) {
+            if (! $this->targetUser($request)->is_admin) {
+                return Response::error('Only an admin lets a suite\'s checks onto the local network.');
+            }
+
+            $suite->onLocalNetwork((bool) $request->get('local_network'), $this->targetUser($request));
+        }
+
+        $suite->save();
 
         return Response::structured($this->suiteDescribed($suite->refresh()));
     }

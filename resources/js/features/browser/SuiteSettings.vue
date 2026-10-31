@@ -3,10 +3,12 @@ import {
     CalendarClock,
     KeyRound,
     LogIn,
+    Network,
     Plus,
     Ticket,
     Trash2,
 } from '@lucide/vue';
+import { usePage } from '@inertiajs/vue3';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -48,6 +50,25 @@ const TIMES = Array.from(
         `${String(Math.floor(at / 2)).padStart(2, '0')}:${at % 2 ? '30' : '00'}`,
 );
 const MINUTES = ['00', '15', '30', '45'];
+
+const page = usePage();
+
+// Onto this machine's network, or back to the public internet: an admin's
+async function saveLocal(on: boolean) {
+    const now = props.suite;
+    now.settings.local = on;
+
+    try {
+        const answer = await ask<{ local: boolean }>(
+            { url: now.urls.update, method: 'patch' },
+            { local: on },
+        );
+        now.settings.local = answer.local;
+    } catch (problem) {
+        now.settings.local = !on;
+        toast.error((problem as Error).message);
+    }
+}
 
 async function saveSettings(change: Partial<Suite['settings']>) {
     const now = props.suite;
@@ -296,6 +317,33 @@ function addValue() {
                     @update:model-value="
                         saveSettings({ tickets: Boolean($event) })
                     "
+                />
+            </label>
+        </section>
+
+        <!-- An admin's: its checks may reach this machine's own addresses -->
+        <section
+            v-if="page.props.auth.user?.is_admin"
+            class="rounded-xl border"
+        >
+            <label class="flex items-start gap-3 px-4 py-3">
+                <Network class="text-muted-foreground mt-0.5 size-4 shrink-0" />
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium"
+                        >Reach the local network</span
+                    >
+                    <span class="text-muted-foreground block text-xs"
+                        >Admins only. Its checks may open this machine's own
+                        addresses too -- the app itself at http://web.:8080,
+                        without the tunnel. A change to its checks by anyone
+                        else turns this off.</span
+                    >
+                </span>
+                <Switch
+                    :model-value="suite.settings.local"
+                    :disabled="!canChange"
+                    data-test="local-network"
+                    @update:model-value="saveLocal(Boolean($event))"
                 />
             </label>
         </section>
