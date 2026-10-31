@@ -3,9 +3,9 @@
 namespace App\Support\Drive;
 
 use App\Models\Drive\DriveFile;
-use App\Support\Chrome\Chrome;
+use App\Support\Media\Media;
+use Illuminate\Http\File;
 use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
 /**
@@ -24,9 +24,10 @@ final class VideoMp4
 
     /**
      * Makes `$file` MP4 and answers with its new size. A file no longer WebM
-     * is left as it is (0).
+     * is left as it is (0). Made by the media service at the size it is,
+     * with its sound, on disk however long it is (Media::playable).
      *
-     * @throws RuntimeException when the browser's ffmpeg could not
+     * @throws RuntimeException with what ffmpeg said when it could not
      */
     public static function make(DriveFile $file): int
     {
@@ -34,19 +35,32 @@ final class VideoMp4
             return 0;
         }
 
-        $bytes = Chrome::mp4(URL::temporarySignedRoute('drive.files.signed', now()->addMinutes(30), ['file' => $file->ref_id], absolute: false));
-        $disk = Storage::disk(DriveFile::DISK);
-        $old = $file->path;
-        $path = preg_replace('/\.webm$/i', '', $old).'.mp4';
+        $out = tempnam(sys_get_temp_dir(), 'mp4-');
 
-        $disk->put($path, $bytes);
-        $file->forceFill([
-            'path' => $path,
-            'name' => preg_replace('/\.webm$/i', '', $file->name).'.mp4',
-            'mime' => 'video/mp4',
-            'ext' => 'mp4',
-            'size' => strlen($bytes),
-        ])->save();
+        try {
+            Media::playable($file, $out, keepSize: true);
+
+            // Deleted while it was made: nothing to put it in place of
+            if (! $file->newQuery()->whereKey($file->id)->exists()) {
+                return 0;
+            }
+
+            $disk = Storage::disk(DriveFile::DISK);
+            $old = $file->path;
+            $path = preg_replace('/\.webm$/i', '', $old).'.mp4';
+            $disk->putFileAs(dirname($path), new File($out), basename($path));
+            $size = (int) filesize($out);
+
+            $file->forceFill([
+                'path' => $path,
+                'name' => preg_replace('/\.webm$/i', '', $file->name).'.mp4',
+                'mime' => 'video/mp4',
+                'ext' => 'mp4',
+                'size' => $size,
+            ])->save();
+        } finally {
+            @unlink($out);
+        }
 
         // The WebM let go of a while later, not at once: someone may be part
         // way through fetching it, by the path they were given before
@@ -54,6 +68,6 @@ final class VideoMp4
             dispatch(fn () => Storage::disk(DriveFile::DISK)->delete($old))->delay(now()->addMinutes(10));
         }
 
-        return strlen($bytes);
+        return $size;
     }
 }

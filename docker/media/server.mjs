@@ -9,7 +9,7 @@
  *   POST /frames   {video, times, width}: a picture of it at each time
  *   POST /wave     {video, from, to, width, height}: a picture of its sound between two times
  *   POST /render   {id, videos, music?, edit}: the edit made, answered as the MP4 itself
- *   POST /playable {id, video}: a copy every browser plays (H.264), answered as the MP4 itself
+ *   POST /playable {id, video, keep_size?}: a copy every browser plays (H.264), answered as the MP4 itself
  *   GET  /render/<id>: how far a render or a copy is, 0 to 1
  *
  * A video is {key, url}. One render or copy at a time: the next waits its turn.
@@ -326,7 +326,12 @@ const HDR = ['arib-std-b67', 'smpte2084'];
  * A copy of a video that every browser plays -- H.264 and AAC in an MP4 that
  * starts at once, no larger than 1920 on its long side, upright, HDR brought
  * down to ordinary light -- for one an iPhone records in HEVC, say. Answered
- * as the MP4 itself.
+ * as the MP4 itself. `keep_size`: as large as it is, for a copy that takes
+ * the original's place (a WebM made MP4).
+ *
+ * A picture already H.264 in ordinary light, small enough, is copied across
+ * as it is -- seconds, not minutes, and nothing lost -- and AAC sound too;
+ * only what a browser can't play is made again.
  */
 async function playable(body, res) {
     const id = String(body?.id ?? '');
@@ -351,19 +356,28 @@ async function playable(body, res) {
                 });
             }
 
-            const transfer = String(
-                await run('ffprobe', [
-                    '-v',
-                    'error',
-                    '-select_streams',
-                    'v:0',
-                    '-show_entries',
-                    'stream=color_transfer',
-                    '-of',
-                    'csv=p=0',
-                    path,
-                ]).catch(() => ''),
-            ).trim();
+            const streams =
+                JSON.parse(
+                    await run('ffprobe', [
+                        '-v',
+                        'error',
+                        '-print_format',
+                        'json',
+                        '-show_entries',
+                        'stream=codec_type,codec_name,pix_fmt,color_transfer',
+                        path,
+                    ]).catch(() => '{}'),
+                ).streams ?? [];
+            const picture = streams.find((one) => one.codec_type === 'video');
+            const sound = streams.find((one) => one.codec_type === 'audio');
+            const transfer = picture?.color_transfer ?? '';
+            const keep = body.keep_size === true;
+            const copyPicture =
+                picture?.codec_name === 'h264' &&
+                picture?.pix_fmt === 'yuv420p' &&
+                !HDR.includes(transfer) &&
+                (keep || Math.max(info.width, info.height) <= 1920);
+            const copySound = sound?.codec_name === 'aac';
             const out = join(work, 'playable.mp4');
             const filters = [
                 ...(HDR.includes(transfer)
@@ -375,7 +389,9 @@ async function playable(body, res) {
                           'zscale=t=bt709:m=bt709:r=tv',
                       ]
                     : []),
-                "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
+                keep
+                    ? 'scale=trunc(iw/2)*2:trunc(ih/2)*2'
+                    : "scale='min(1920,iw)':'min(1920,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2",
                 'format=yuv420p',
             ];
 
@@ -395,18 +411,21 @@ async function playable(body, res) {
                     '0:v:0',
                     '-map',
                     '0:a:0?',
-                    '-vf',
-                    filters.join(','),
-                    '-c:v',
-                    'libx264',
-                    '-preset',
-                    'veryfast',
-                    '-crf',
-                    '21',
-                    '-c:a',
-                    'aac',
-                    '-b:a',
-                    '160k',
+                    ...(copyPicture
+                        ? ['-c:v', 'copy']
+                        : [
+                              '-vf',
+                              filters.join(','),
+                              '-c:v',
+                              'libx264',
+                              '-preset',
+                              'veryfast',
+                              '-crf',
+                              '21',
+                          ]),
+                    ...(copySound
+                        ? ['-c:a', 'copy']
+                        : ['-c:a', 'aac', '-b:a', '160k']),
                     '-movflags',
                     '+faststart',
                     '-f',
@@ -420,6 +439,7 @@ async function playable(body, res) {
             await sendFile(res, out, {
                 'Content-Type': 'video/mp4',
                 'X-Duration': info.duration.toFixed(3),
+                'X-Copied': copyPicture ? 'picture' : '',
             });
         } finally {
             await rm(work, { recursive: true, force: true });

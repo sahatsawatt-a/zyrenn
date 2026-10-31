@@ -84,6 +84,25 @@ class DrivePlayableCopyTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_an_mkv_or_avi_is_a_video_and_watched_from_its_copy()
+    {
+        Http::fake(['media:3000/playable' => Http::response(self::COPY)]);
+        $path = 'drive/1/'.uniqid().'.mkv';
+        Storage::disk(DriveFile::DISK)->put($path, 'matroska bytes');
+        $file = DriveFile::factory()->for($this->user)->create([
+            'name' => 'talk.mkv', 'kind' => 'video', 'mime' => 'video/x-matroska', 'ext' => 'mkv', 'path' => $path,
+        ]);
+
+        $this->work();
+
+        $file->refresh();
+        $this->assertTrue($file->isVideo());
+        $this->assertSame(PlayableCopy::READY, $file->play_state);
+        $watched = $this->actingAs($this->user)->get(route('drive.files.show', $file));
+        $watched->assertOk()->assertHeader('Content-Type', 'video/mp4');
+        $this->assertSame(self::COPY, $watched->streamedContent());
+    }
+
     public function test_one_whose_copy_cannot_be_made_is_said_so_and_watched_as_it_came()
     {
         Http::fake(['media:3000/playable' => Http::response(['error' => 'no decoder'], 500)]);

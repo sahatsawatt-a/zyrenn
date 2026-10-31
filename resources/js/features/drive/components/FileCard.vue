@@ -28,7 +28,7 @@ import type { DriveFile } from '@/lib/drive';
 import { transcribe } from '@/lib/drive';
 import { canChange } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
-import { show } from '@/routes/drive/files';
+import { poster, show } from '@/routes/drive/files';
 import Tip from '@/components/common/Tip.vue';
 
 // A file in the Drive grid. Drag handlers bound on it fall through to the card.
@@ -81,6 +81,21 @@ const recording = computed(
         (props.file.kind === 'audio' || props.file.kind === 'video'),
 );
 const transcriptState = computed(() => props.file.transcript?.state ?? null);
+
+// A video's poster can't be made when the media service is away
+const posterFailed = ref(false);
+
+// While it is made into what every browser plays: a WebM made MP4 in place,
+// or a copy beside one an iPhone recorded (PlayableCopy)
+const making = computed(() =>
+    !props.file.is_video
+        ? null
+        : props.file.mime === 'video/webm'
+          ? 'Making MP4…'
+          : props.file.play === 'making'
+            ? 'Making a copy…'
+            : null,
+);
 const reading = ref(false);
 const readTranscript = () => setTimeout(() => (reading.value = true));
 
@@ -130,14 +145,32 @@ const icon = computed(
                 :aria-label="action"
                 @click="$emit('open')"
             >
-                <!-- A frame from just in stands in for a thumbnail -->
+                <!-- Its picture, made once on the server, rather than the
+                     video itself fetched for one frame; the video's own
+                     first frame if there can be none -->
                 <div v-if="file.is_video" class="relative size-full">
+                    <img
+                        v-if="!posterFailed"
+                        :src="poster.url(file.ref_id)"
+                        :alt="file.name"
+                        loading="lazy"
+                        class="size-full bg-black object-cover"
+                        data-test="video-poster"
+                        @error="posterFailed = true"
+                    />
                     <video
+                        v-else
                         :src="`${file.url}#t=0.5`"
                         preload="metadata"
                         muted
                         class="size-full bg-black object-cover"
                     />
+                    <span
+                        v-if="making"
+                        class="absolute top-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white"
+                        data-test="video-making"
+                        >{{ making }}</span
+                    >
                     <span
                         class="absolute top-1/2 left-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition-transform group-hover:scale-110"
                     >

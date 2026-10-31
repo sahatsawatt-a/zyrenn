@@ -115,14 +115,19 @@ final class Media
     /**
      * A copy of `$file` every browser plays (H.264, upright, HDR brought to
      * ordinary light), written to `$out`; followed by "play-" and its ref_id.
+     * `$keepSize`: as large as it is, for a copy that takes its place.
      *
      * @throws RuntimeException with what ffmpeg said when it cannot be made
      */
-    public static function playable(DriveFile $file, string $out): void
+    public static function playable(DriveFile $file, string $out, bool $keepSize = false): void
     {
         $response = Http::timeout(1800)->connectTimeout(10)
             ->withOptions(['sink' => $out])
-            ->post(self::url('/playable'), ['id' => "play-{$file->ref_id}", 'video' => self::video($file)]);
+            ->post(self::url('/playable'), [
+                'id' => "play-{$file->ref_id}",
+                'video' => self::video($file),
+                ...($keepSize ? ['keep_size' => true] : []),
+            ]);
 
         self::madeInto($response, $out);
     }

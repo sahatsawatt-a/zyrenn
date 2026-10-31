@@ -53,15 +53,21 @@ await runBoard(
         const card = page
             .locator('div.group', { has: page.locator(`[title="${NAME}"]`) })
             .locator('[aria-label="Play"]');
-        // The thumbnail asks for a moment just in; the file is the rest
-        const fileUrl = (await card.locator('video').getAttribute('src')).split(
-            '#',
-        )[0];
+        // Its picture is the poster the server makes of it, at the file's
+        // address and "/poster"; the video itself only when there is none
+        const thumbnail = card.locator('img, video').first();
+        const fileUrl = (await thumbnail.getAttribute('src'))
+            .split('#')[0]
+            .replace(/\/poster$/, '');
         const ref = fileUrl.match(/files\/(\w+)/)[1];
         afterwards(() => remove(`/drive/files/${ref}`));
 
         await soon('a video in the Drive shows a frame of itself', () =>
-            card.locator('video').evaluate((video) => video.readyState >= 1),
+            thumbnail.evaluate((shown) =>
+                shown.tagName === 'IMG'
+                    ? shown.complete && shown.naturalWidth > 0
+                    : shown.readyState >= 1,
+            ),
         );
 
         await card.click();

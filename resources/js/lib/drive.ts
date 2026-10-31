@@ -74,6 +74,10 @@ export const VIDEO_MIMES = [
     'video/quicktime',
     'video/webm',
     'video/ogg',
+    // MKV and AVI, played from a copy (DriveFile::REPACKED_MIMES)
+    'video/x-matroska',
+    'video/x-msvideo',
+    'video/avi',
 ];
 
 export const isImageFile = (file: File) => IMAGE_MIMES.includes(file.type);

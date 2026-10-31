@@ -10,22 +10,22 @@ use Throwable;
 
 /**
  * A WebM video just put in the Drive made MP4 (VideoMp4), away from whoever
- * put it there: a long one takes minutes. On the slow-work worker's queue
- * with browser checks, one at a time -- never beside a workflow step a
- * customer is waiting on, nor several at once on a machine short of memory.
- * Should it fail, the WebM stays as it was.
+ * put it there: a long one takes minutes. On the media worker's queue, with
+ * the edits and copies the media service makes one at a time -- never beside
+ * a workflow step a customer is waiting on. Should it fail, the WebM stays as
+ * it was.
  */
 class MakeVideoMp4 implements ShouldQueue
 {
     use Queueable;
 
-    public int $timeout = 1000;
+    public int $timeout = 1800;
 
     public int $tries = 1;
 
     public function __construct(public int $fileId)
     {
-        $this->onQueue(RunBrowserChecks::QUEUE);
+        $this->onQueue('media');
     }
 
     public function handle(): void

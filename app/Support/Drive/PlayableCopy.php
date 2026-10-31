@@ -36,6 +36,11 @@ final class PlayableCopy
             return false;
         }
 
+        // An MKV or AVI is no MP4 to read the codec of: every one wants a copy
+        if (in_array($file->mime, DriveFile::REPACKED_MIMES, true)) {
+            return true;
+        }
+
         $disk = Storage::disk(DriveFile::DISK);
 
         if (! $disk->exists($file->path)) {

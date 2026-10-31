@@ -66,9 +66,13 @@ class DriveFile extends Model
 
     /**
      * Videos a browser's <video> can play: MP4 (and its M4V and QuickTime
-     * cousins, which hold the same H.264 inside), WebM and Ogg.
+     * cousins, which hold the same H.264 inside), WebM and Ogg -- and MKV and
+     * AVI, which are played from their copy.
      */
-    public const VIDEO_MIMES = ['video/mp4', 'video/x-m4v', 'video/quicktime', 'video/webm', 'video/ogg'];
+    public const VIDEO_MIMES = ['video/mp4', 'video/x-m4v', 'video/quicktime', 'video/webm', 'video/ogg', ...self::REPACKED_MIMES];
+
+    /** Videos no browser plays as they are, kept with a copy that it does (PlayableCopy): MKV, AVI. */
+    public const REPACKED_MIMES = ['video/x-matroska', 'video/x-msvideo', 'video/avi'];
 
     /**
      * 3D models the app can show and turn (resources/js/lib/models.ts), told
