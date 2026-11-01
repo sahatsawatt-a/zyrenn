@@ -665,11 +665,12 @@ defineExpose({
             <Loader2 class="size-10 animate-spin text-white/80" />
         </div>
 
-        <!-- Before it starts, and once it ends: one big button -->
+        <!-- Before it starts, and once it ends: one big button -- over the
+             controls, whose shade reaches its lower half in a phone's short player -->
         <button
             v-if="!playing && !scrubbing && !problem && (!started || ended)"
             type="button"
-            class="absolute top-1/2 left-1/2 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
+            class="absolute top-1/2 left-1/2 z-10 flex size-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm transition-transform hover:scale-110 focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:outline-none"
             :aria-label="ended ? 'Play again' : 'Play'"
             data-test="vp-big-play"
             @click="

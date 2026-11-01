@@ -41,6 +41,9 @@ import {
 
 const PORT = Number(process.env.PDF_PORT || 3000);
 const MAX_BODY = 1024 * 1024; // a URL and a cookie; anything bigger is a mistake
+// A check's or a look's: its files to upload come with it, each up to 10 MB
+// (BrowserCheck::MOST_FILE) and larger again as base64
+const CHECK_BODY = 64 * 1024 * 1024;
 const NAV_TIMEOUT = 45_000;
 const PDF_TIMEOUT = 60_000;
 const READY_MAX = 10_000; // how long to wait for the page to say it has drawn the note
@@ -91,18 +94,18 @@ async function browser() {
     return launching;
 }
 
-function readBody(req) {
+function readBody(req, most = MAX_BODY) {
     return new Promise((resolve, reject) => {
         const chunks = [];
         let size = 0;
         req.on('data', (chunk) => {
             size += chunk.length;
-            if (size > MAX_BODY) {
+            if (size > most) {
                 // Pause rather than destroy, so the 413 still reaches the sender
                 req.pause();
                 reject(
                     Object.assign(
-                        new Error(`request body over ${MAX_BODY} bytes`),
+                        new Error(`request body over ${most} bytes`),
                         { status: 413 },
                     ),
                 );
@@ -385,7 +388,16 @@ const server = http.createServer(async (req, res) => {
     try {
         let body;
         try {
-            body = JSON.parse((await readBody(req)).toString('utf8') || '{}');
+            body = JSON.parse(
+                (
+                    await readBody(
+                        req,
+                        path === '/check' || path === '/look'
+                            ? CHECK_BODY
+                            : MAX_BODY,
+                    )
+                ).toString('utf8') || '{}',
+            );
         } catch (e) {
             if (e && e.status) throw e;
 
