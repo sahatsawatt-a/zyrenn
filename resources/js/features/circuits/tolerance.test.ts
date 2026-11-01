@@ -1,34 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { markedOf, toleranceOf } from './catalogue';
 import type { Change } from './fixes';
 import { runBench } from './simulate';
-import type { PinDrive } from './simulate';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
-
-const still = (pins: [string, PinDrive][] = []) => ({
-    pins: new Map(pins),
-    pressed: new Set<string>(),
-    knobs: new Map<string, number>(),
-});
+import { fixed as fixedAll, part, still, wire } from './testBench';
 
 const fixed = (items: Item[], change?: Change): Item[] =>
-    items.map((item) => {
-        const edit = change?.edits.find((each) => each.item === item.id);
-
-        return edit ? { ...item, ...edit.patch } : item;
-    });
+    fixedAll(items, [change]);
 
 describe("resistors' tolerance", () => {
     it('is ±5% unless the value says how near, and a close one has five bands', () => {

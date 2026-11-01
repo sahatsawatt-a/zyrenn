@@ -1,28 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { makeItem } from '@/features/boards/model/items';
-import type { Item } from '@/features/boards/model/items';
 import { bulbFor, bulbRating, filamentColour } from './bulbs';
 import { ratingsOf } from './catalogue';
-import type { Change } from './fixes';
 import { runBench } from './simulate';
-import type { Bench, PinDrive } from './simulate';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
-
-const still = (pins: [string, PinDrive][] = []) => ({
-    pins: new Map(pins),
-    pressed: new Set<string>(),
-    knobs: new Map<string, number>(),
-});
+import type { Bench } from './simulate';
+import { fixed, part, still, wire } from './testBench';
 
 /** A bulb of this value straight across a battery of this kind. */
 const across = (battery: string, value: string) => {
@@ -42,20 +23,6 @@ const across = (battery: string, value: string) => {
 
     return { bulb, items, bench: runBench(items, still()) };
 };
-
-/** The board with fixes' changes made, one after another, as "Fix it" makes them. */
-const fixed = (items: Item[], changes: (Change | undefined)[]): Item[] =>
-    changes.reduce<Item[]>(
-        (now, change) =>
-            now.map((item) => {
-                const edit = change?.edits.find(
-                    (each) => each.item === item.id,
-                );
-
-                return edit ? { ...item, ...edit.patch } : item;
-            }),
-        items,
-    );
 
 const labels = (bench: Bench, problem: string) =>
     bench.fixes

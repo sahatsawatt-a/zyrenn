@@ -5,23 +5,12 @@ import {
     hopsOnTop,
     jumperLook,
 } from '@/features/boards/model/connectors';
-import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { connectorRoutes } from '@/features/boards/model/routing';
 import { readCircuit } from '@/features/boards/circuit/netlist';
 import { bandsOf, ohmsOf } from './bands';
 import { PAINT } from './markings';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
+import { part, wire } from './testBench';
 
 /** A circuit's nets as sorted lists of "part.pin". */
 const joined = (nets: { pins: { part: string; pin: string }[] }[]) =>

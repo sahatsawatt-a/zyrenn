@@ -1,26 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { symbolOf } from '@/features/boards/circuit/symbols';
-import { makeItem } from '@/features/boards/model/items';
-import type { Item } from '@/features/boards/model/items';
 import { builtAs } from './fromDiagram';
 import { benchAfter, runBench } from './simulate';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
-
-const still = () => ({
-    pins: new Map(),
-    pressed: new Set<string>(),
-    knobs: new Map<string, number>(),
-});
+import { part, still, wire } from './testBench';
 
 describe('the bench on AC', () => {
     it('reads an adapter as a meter on AC does: 9 V rms, 12.7 V peak', () => {

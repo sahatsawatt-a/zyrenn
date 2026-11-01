@@ -1,28 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { benchAfter, runBench } from './simulate';
-import type { BenchState, PinDrive } from './simulate';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
-
-const still = (
-    pins: [string, PinDrive][] = [],
-    pressed: string[] = [],
-): BenchState => ({
-    pins: new Map(pins),
-    pressed: new Set(pressed),
-    knobs: new Map<string, number>(),
-});
+import { part, still, wire } from './testBench';
 
 describe('the bench, over time', () => {
     // 10 kΩ and 100 µF: a time constant of one second

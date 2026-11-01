@@ -1,27 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { symbolOf } from '@/features/boards/circuit/symbols';
-import { makeItem } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { builtAs } from './fromDiagram';
 import { runBench } from './simulate';
-import type { PinDrive } from './simulate';
-
-const part = (symbol: string, x = 0, y = 0, text = ''): Item => ({
-    ...makeItem('symbol', x, y, { symbol }),
-    text,
-});
-
-const wire = (from: Item, fromPin: string, to: Item, toPin: string): Item => ({
-    ...makeItem('arrow', 0, 0),
-    from: { item: from.id, pin: fromPin, side: null, x: 0, y: 0 },
-    to: { item: to.id, pin: toPin, side: null, x: 0, y: 0 },
-});
-
-const still = (pins: [string, PinDrive][] = [], pressed: string[] = []) => ({
-    pins: new Map(pins),
-    pressed: new Set(pressed),
-    knobs: new Map<string, number>(),
-});
+import { part, still, wire } from './testBench';
 
 const esp = () => part('bb_esp32', 0, 0, 'U1\nESP32 DevKit');
 
