@@ -3,6 +3,7 @@ import type Konva from 'konva';
 import { computed } from 'vue';
 import { Circle, Group, Line, Rect, Shape } from 'vue-konva';
 import type { ArtFill, ArtPiece, SlideArt } from '../../deck/deck';
+import { blendEnds } from '../../deck/deck';
 
 // What a designed theme draws on a slide under what is put on it -- its
 // background, and the art of its kind of slide's master: boxes, circles,
@@ -21,19 +22,11 @@ const H = 540;
 
 /** Where a straight blend at an angle (0 up, 90 right) begins and ends, across a box. */
 const blend = (fill: Exclude<ArtFill, string>, w: number, h: number) => {
-    const turn = ((fill.angle ?? 180) * Math.PI) / 180;
-    const [dx, dy] = [Math.sin(turn), -Math.cos(turn)];
-    const reach = Math.abs((w / 2) * dx) + Math.abs((h / 2) * dy);
+    const { x1, y1, x2, y2 } = blendEnds(fill, [0, 0, w, h]);
 
     return {
-        fillLinearGradientStartPoint: {
-            x: w / 2 - dx * reach,
-            y: h / 2 - dy * reach,
-        },
-        fillLinearGradientEndPoint: {
-            x: w / 2 + dx * reach,
-            y: h / 2 + dy * reach,
-        },
+        fillLinearGradientStartPoint: { x: x1, y: y1 },
+        fillLinearGradientEndPoint: { x: x2, y: y2 },
         fillLinearGradientColorStops: [0, fill.from, 1, fill.to],
     };
 };

@@ -18,6 +18,23 @@ type Tone = string;
 /** A fill: one colour, or a straight blend from one to another at an angle (0 up, 90 right). */
 export type ArtFill = Tone | { from: Tone; to: Tone; angle?: number };
 
+/** Where a blend begins and ends across a box: its line through the middle, corner to corner as it leans. */
+export const blendEnds = (
+    fill: Exclude<ArtFill, string>,
+    [x, y, w, h]: number[],
+) => {
+    const turn = ((fill.angle ?? 180) * Math.PI) / 180;
+    const [dx, dy] = [Math.sin(turn), -Math.cos(turn)];
+    const reach = Math.abs((w / 2) * dx) + Math.abs((h / 2) * dy);
+
+    return {
+        x1: x + w / 2 - dx * reach,
+        y1: y + h / 2 - dy * reach,
+        x2: x + w / 2 + dx * reach,
+        y2: y + h / 2 + dy * reach,
+    };
+};
+
 /**
  * One piece of a master's art, in a 960 x 540 frame's units: a box, a
  * circle, a line (with a pad at each end, for a circuit's traces), a grid

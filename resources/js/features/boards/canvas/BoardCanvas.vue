@@ -1,12 +1,11 @@
 <script setup lang="ts">
 import { PanelLeftOpen, PanelRightOpen } from '@lucide/vue';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import { useDebounceFn, useElementSize, useEventListener } from '@vueuse/core';
-import Konva from 'konva';
+import { useElementSize } from '@vueuse/core';
+import type Konva from 'konva';
 import type { Ref } from 'vue';
 import type * as Y from 'yjs';
-import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
-import { toast } from 'vue-sonner';
+import { computed, provide, ref, useTemplateRef, watch } from 'vue';
 import PickOrAdd from '@/components/common/PickOrAdd.vue';
 import Tip from '@/components/common/Tip.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
@@ -17,7 +16,6 @@ import { Layer, Stage, Transformer } from 'vue-konva';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import CircuitTextDialog from '../circuit/CircuitTextDialog.vue';
-import { symbolOf } from '../circuit/symbols';
 import { useBoardCircuit } from '../circuit/useBoardCircuit';
 import BreadboardPanel from '@/features/circuits/BreadboardPanel.vue';
 import { useBench } from '@/features/circuits/useBench';
@@ -26,13 +24,9 @@ import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
-import { netHoverOn, useNetHover } from '@/features/circuits/netHover';
 import { boardToolsOn, circuitTool } from '@/features/circuits/boardTools';
-import { laidOutAgain } from '@/features/circuits/layOutAgain';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
-import type { Change } from '@/features/circuits/fixes';
-import { partsBreak } from '@/features/circuits/breaking';
 import type { Deck } from '../deck/deck';
 import { provideDeck, slidesRestyled } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
@@ -45,24 +39,9 @@ import BoardNode from '../drawing/BoardNode.vue';
 import { provideBoardTheme } from '../drawing/useBoardTheme';
 import { useVideos } from '../drawing/useVideos';
 import InspectorPanel from '../inspector/InspectorPanel.vue';
-import {
-    attachmentsOf,
-    connectorHops,
-    hopsOnTop,
-    connectorPoints,
-} from '../model/connectors';
-import { boundsOf, boundsOfAll, overlaps } from '../model/geometry';
-import { connectorRoutes } from '../model/routing';
-import { groupKeys } from '../model/layers';
-import { isConnector, nameOf as itemName } from '../model/items';
-import {
-    carriedBy,
-    isAcross,
-    movedBy,
-    notesOf,
-    offSlide,
-} from '../model/slides';
-import type { Across } from '../model/slides';
+import { hopsOnTop } from '../model/connectors';
+import { boundsOfAll } from '../model/geometry';
+import { offSlide } from '../model/slides';
 import type { Item, Tool } from '../model/items';
 import { isTable } from '../model/schema';
 import { isSketched, sketchLook } from '../model/sketch';
@@ -88,25 +67,33 @@ import ZoomPill from './ZoomPill.vue';
 import { useBoard } from './useBoard';
 import { useBoardPointers, useBoardSync } from './useBoardSync';
 import { useCamera } from './useCamera';
+import { useCircuitEditing } from './useCircuitEditing';
 import { useConnectorEnds } from './useConnectorEnds';
+import { useConnectorRoutes } from './useConnectorRoutes';
 import { useDrawing } from './useDrawing';
+import { useFitOnOpen } from './useFitOnOpen';
 import { useFrameMenu } from './useFrameMenu';
 import { useGestures } from './useGestures';
+import { useGrid } from './useGrid';
 import { useLabelEditor } from './useLabelEditor';
+import { useLayerDrags } from './useLayerDrags';
 import { useMyShapes } from './useMyShapes';
 import { useOnScreen } from './useOnScreen';
+import { usePageHeight } from './usePageHeight';
 import { usePanels } from './usePanels';
 import { usePictures } from './usePictures';
 import { usePlacing } from './usePlacing';
+import { useSelectionActions } from './useSelectionActions';
 import { useShapeSaving } from './useShapeSaving';
 import { useRightPan } from './useRightPan';
 import { useShortcuts } from './useShortcuts';
+import { useSlides } from './useSlides';
 import { useTransformer } from './useTransformer';
 import { useVideoControls } from './useVideoControls';
 import { useSpellcheck } from '@/composables/useSpellcheck';
 import CadInspector from '@/features/cad/CadInspector.vue';
 import type { CadSettings } from '@/features/cad/context';
-import { LASER, UNITS_PER_MM, provideCad } from '@/features/cad/context';
+import { LASER, provideCad } from '@/features/cad/context';
 
 // The board editor: the canvas and everything laid over it. What each part
 // does lives in its own composable or component; this joins them up.
@@ -197,33 +184,12 @@ if (props.shared) {
 // call in every action, which is the same reason history takes snapshots.
 watch(board.revision, () => emit('change', board.items.value));
 
-// The app's pages grow with their content, which would let the board run off
-// the bottom of the window: the canvas is then partly unreachable, and the
-// whole page scrolls instead of panning. Hold it to the space actually on
-// screen. The offset is taken from the document, not the viewport -- read
-// while the page happens to be scrolled, a viewport-relative top is negative
-// and makes the board taller still.
+// Where every line goes, round the items in its way, and which hops which
+const { connectorPath, connectorLabel, hops } = useConnectorRoutes(board);
+
+// Held to the space on screen, or the whole screen while presenting
 const page = useTemplateRef<HTMLElement>('page');
-const pageOffset = ref(0);
-
-const measurePage = () => {
-    const element = page.value;
-
-    if (element) {
-        pageOffset.value = Math.round(
-            element.getBoundingClientRect().top + window.scrollY,
-        );
-    }
-};
-
-onMounted(measurePage);
-useEventListener(window, 'resize', measurePage);
-
-// Presenting, the board is the whole screen: laid over the page even where
-// the browser won't go full screen (an iPhone)
-const pageStyle = computed(() =>
-    presenting.value ? {} : { height: `calc(100svh - ${pageOffset.value}px)` },
-);
+const pageStyle = usePageHeight(page, () => presenting.value);
 
 // ------------------------------------------------------------------ Canvas
 const canvas = useTemplateRef<HTMLDivElement>('canvas');
@@ -244,21 +210,6 @@ const pointers = props.shared
 const pointerOnBoard = ref<{ x: number; y: number } | null>(null);
 // ...and the wiring guide's step shown, lit up on the board
 const guideStep = ref<GuideStep | null>(null);
-// ...and the one breadboard part picked, to see in 3D
-const partPicked = computed(() => {
-    const [one, ...more] = board.selected.value;
-    const symbol = one && !more.length ? symbolOf(one.symbol) : undefined;
-
-    return props.circuit && symbol?.real ? one : null;
-});
-
-// Parts drawn as they look keep their true size, their legs a hole's pitch
-// apart: turned only by quarters, never stretched off the holes
-const realOnly = computed(
-    () =>
-        board.selected.value.length > 0 &&
-        board.selected.value.every((item) => !!symbolOf(item.symbol)?.real),
-);
 
 const onCanvasPointer = (event: PointerEvent) => {
     const box = canvas.value?.getBoundingClientRect();
@@ -373,30 +324,6 @@ const swipe = useSwipe({
 // What a slide's animations keep hidden just now, where each item is drawn
 provide(BUILD_HIDDEN, build.hidden);
 
-// The slide one selected item is on, for animating it there
-const selectedSlide = computed(() => {
-    const [one, more] = board.selected.value;
-
-    if (!one || more || one.kind === 'frame') {
-        return null;
-    }
-
-    const home = groupKeys(board.items.value).get(one.id);
-
-    return board.frames.value.find((frame) => frame.id === home) ?? null;
-});
-
-/** What an item is called in a slide's list of animations. */
-const nameOf = (id: string) => {
-    const item = board.items.value.find((one) => one.id === id);
-    const words = item?.text
-        ?.split('\n')[0]
-        ?.replace(/[*_`#]/g, '')
-        .trim();
-
-    return item ? words || item.kind : 'Deleted item';
-};
-
 const spaceHeld = ref(false);
 
 // (Presenting, a drag is a swipe through the show, not a way round the board)
@@ -418,45 +345,10 @@ const stageConfig = computed(() => ({
     draggable: panning.value,
 }));
 
-// A dot grid that tracks the camera costs nothing as a CSS background, and
-// avoids drawing thousands of Konva circles that are never interacted with.
-const gridStyle = computed(() => {
-    // A CAD board: a line every 10 mm, and a dot every millimetre close up
-    if (props.cad) {
-        const ten = 10 * UNITS_PER_MM * camera.scale.value;
-        const one = ten / 10;
-        const line = 'color-mix(in oklab, var(--border) 70%, transparent)';
-        const at = `${camera.position.value.x}px ${camera.position.value.y}px`;
-
-        return {
-            backgroundImage: [
-                `linear-gradient(to right, ${line} 1px, transparent 1px)`,
-                `linear-gradient(to bottom, ${line} 1px, transparent 1px)`,
-                ...(one >= 6
-                    ? [
-                          'radial-gradient(circle, var(--border) 1px, transparent 1px)',
-                      ]
-                    : []),
-            ].join(', '),
-            backgroundSize: [
-                `${ten}px ${ten}px`,
-                `${ten}px ${ten}px`,
-                ...(one >= 6 ? [`${one}px ${one}px`] : []),
-            ].join(', '),
-            backgroundPosition: [at, at, ...(one >= 6 ? [at] : [])].join(', '),
-            opacity: presenting.value ? 0 : 1,
-        };
-    }
-
-    const step = 40 * camera.scale.value;
-
-    return {
-        backgroundImage:
-            'radial-gradient(circle, var(--border) 1px, transparent 1px)',
-        backgroundSize: `${step}px ${step}px`,
-        backgroundPosition: `${camera.position.value.x}px ${camera.position.value.y}px`,
-        opacity: presenting.value ? 0 : 1,
-    };
+const gridStyle = useGrid({
+    camera,
+    cad: () => props.cad,
+    presenting: () => presenting.value,
 });
 
 // -------------------------------------------------------- Connector endpoints
@@ -476,8 +368,13 @@ const {
     camera,
     shapeAt: (point) => shapeAt(point),
     presenting,
-    connectorPath: (item) => connectorPath(item),
+    connectorPath,
 });
+
+const clearTarget = () => {
+    hoveredTarget.value = null;
+    hoveredAnchor.value = null;
+};
 
 // ------------------------------------------------------------ Text editing
 // Before the transformer's watcher, which reads what is being typed the moment
@@ -497,9 +394,8 @@ const {
     board,
     camera,
     presenting,
-    // Wrapped, so the path can be worked out later rather than read now
-    connectorPath: (item) => connectorPath(item),
-    connectorLabel: (item) => connectorLabel(item),
+    connectorPath,
+    connectorLabel,
 });
 
 // --------------------------------------------------------------- Selection
@@ -546,12 +442,9 @@ const {
     stroke: strokeColour,
     pinTo: (item, point) => pinTo(item, point),
     showTarget: (point, over) => showTarget(point, over),
-    clearTarget: () => {
-        hoveredTarget.value = null;
-        hoveredAnchor.value = null;
-    },
+    clearTarget,
     startEditing: (id) => startEditing(id),
-    connectorPath: (item) => connectorPath(item),
+    connectorPath,
 });
 // The strokes the eraser is passing over show they are going
 provide(ERASING, erasing);
@@ -619,51 +512,16 @@ const { frameMenu, onContextMenu, openAt } = useFrameMenu({
 });
 
 // ------------------------------------------------------ Slides laid out
-// How the slides are kept laid out (the deck's "arranged"); null when not
-const keptArranged = computed<Across | null>(() =>
-    isAcross(props.deck?.arranged) ? props.deck.arranged : null,
-);
-
-const arrangeSlides = (across: Across) => {
-    if (board.arrange(across)) {
-        fitAll({ animate: true });
-    } else {
-        toast('The slides are laid out that way already');
-    }
-};
-
-const keepArranged = (across: Across | null) => {
-    const { arranged: _was, ...deck } = props.deck ?? {};
-
-    emit('deck', across ? { ...deck, arranged: across } : deck);
-
-    if (across) {
-        arrangeSlides(across);
-    }
-};
-
-// Kept arranged: laid out again a moment after the board changes -- a slide
-// added, taken away, grown -- as part of that change, never mid-drag
-const keepLaidOut = useDebounceFn(() => {
-    const across = keptArranged.value;
-
-    if (!across || presenting.value) {
-        return;
-    }
-
-    if (Konva.isDragging()) {
-        void keepLaidOut();
-
-        return;
-    }
-
-    board.arrange(across, { quietly: true });
-}, 500);
-
-watch(
-    () => board.revision.value,
-    () => keptArranged.value && void keepLaidOut(),
-);
+// Kept laid out as the deck says, and the slide a selected item is
+// animated on
+const { keptArranged, arrangeSlides, keepArranged, selectedSlide, nameOf } =
+    useSlides({
+        board,
+        deck: () => props.deck,
+        setDeck: (deck) => emit('deck', deck),
+        presenting,
+        fitAll,
+    });
 
 // The right button held and dragged moves the board, as Space does; let go
 // where it was pressed, it opens a frame's menu
@@ -687,132 +545,8 @@ const {
 });
 
 // ------------------------------------------------------------------ Actions
-/** The frame an item's middle is on -- the topmost, where frames overlap. */
-const frameUnder = (item: Item): Item | null => {
-    const box = boundsOf(item);
-    const middle = {
-        x: box.x + box.width / 2,
-        y: box.y + box.height / 2,
-        width: 1,
-        height: 1,
-    };
-
-    return (
-        [...board.items.value]
-            .reverse()
-            .find(
-                (one) =>
-                    one.kind === 'frame' &&
-                    !one.hidden &&
-                    one.id !== item.id &&
-                    overlaps(boundsOf(one), middle),
-            ) ?? null
-    );
-};
-
-// Picked from the layers, it is brought into view: the list is often the only
-// way to find something on a big board. A frame, or a thing on one, shows the
-// whole frame, as the slide is seen; anything else is shown at the size its
-// words read at. Picked on the canvas, it stays where it is
-const pickLayer = ({ id, add }: { id: string; add: boolean }) => {
-    if (add) {
-        board.toggleInSelection(id);
-    } else {
-        board.select([id]);
-    }
-
-    const item = board.byId.value.get(id);
-
-    if (!item) {
-        return;
-    }
-
-    const frame = item.kind === 'frame' ? item : frameUnder(item);
-
-    if (frame) {
-        camera.focus(boundsOf(frame), {
-            animate: true,
-            padding: 48,
-            inset: uncovered(),
-        });
-    } else {
-        camera.readable(boundsOf(item), { inset: uncovered() });
-    }
-};
-
-// Slides about to go that have notes beside them: whether those go too
-const askingNotes = ref<{ notes: number; slides: string[] } | null>(null);
-
-const removeSelection = (withNotes?: boolean) => {
-    const ids = [...board.selection.value];
-    const slides = board.selected.value.filter((item) => item.kind === 'frame');
-    const notes = slides.flatMap((slide) =>
-        notesOf(board.items.value, slide.id).filter(
-            (note) => !ids.includes(note.id),
-        ),
-    );
-
-    if (notes.length && withNotes === undefined) {
-        askingNotes.value = {
-            notes: notes.length,
-            slides: slides
-                .filter((slide) =>
-                    notes.some((note) => note.slide === slide.id),
-                )
-                .map(itemName),
-        };
-
-        return;
-    }
-
-    const cleared = board.remove(
-        withNotes ? [...ids, ...notes.map((note) => note.id)] : ids,
-    );
-
-    // A screen or a thing taken away takes with it what Play did with it --
-    // going there, showing it: say how many lost something
-    if (cleared) {
-        toast(
-            cleared === 1
-                ? 'One thing in Play used what was deleted: that part of it is gone'
-                : `${cleared} things in Play used what was deleted: those parts are gone`,
-        );
-    }
-};
-
-// Typing a number in the inspector edits the one selected item
-const resizeSelection = (change: {
-    x?: number;
-    y?: number;
-    width?: number;
-    height?: number;
-}) => {
-    const item = board.selected.value[0];
-
-    if (!item) {
-        return;
-    }
-
-    board.commit();
-
-    // A frame moved takes along what is on it and its notes (model/slides)
-    if (
-        item.kind === 'frame' &&
-        (change.x !== undefined || change.y !== undefined)
-    ) {
-        const dx = (change.x ?? item.x) - item.x;
-        const dy = (change.y ?? item.y) - item.y;
-
-        for (const other of carriedBy(board.items.value, [item.id])) {
-            Object.assign(other, movedBy(other, dx, dy));
-        }
-    }
-
-    if (change.x !== undefined) item.x = change.x;
-    if (change.y !== undefined) item.y = change.y;
-    if (change.width !== undefined) item.width = Math.max(12, change.width);
-    if (change.height !== undefined) item.height = Math.max(12, change.height);
-};
+const { pickLayer, askingNotes, removeSelection, resizeSelection } =
+    useSelectionActions({ board, camera, uncovered });
 
 // ----------------------------------------------------------------- Circuits
 const {
@@ -848,84 +582,22 @@ const {
             : onClick(event),
 });
 
-/** A sketch kept on its Uno, as its notes: undone like any change. */
-// A circuit built from a diagram, laid out again from it: one step, undone
-// as one
-const layOutAgain = () => {
-    const again = laidOutAgain(board.items.value);
-
-    if ('error' in again) {
-        toast.error(again.error);
-
-        return;
-    }
-
-    board.swap(again.remove, again.placed);
-    toast.success('Laid out again from its diagram.', {
-        action: { label: 'Undo', onClick: () => board.undo() },
-    });
-};
-
-const keepSketch = (id: string, text: string) => {
-    const uno = board.byId.value.get(id);
-
-    if (uno && uno.notes !== text) {
-        board.commit();
-        uno.notes = text;
-    }
-};
-
-// A fix the bench worked out, made: each item it changes, as one step to undo
-const fixIt = (change: Change) => {
-    const found = change.edits.filter((edit) =>
-        board.byId.value.has(edit.item),
-    );
-
-    if (!found.length) {
-        return;
-    }
-
-    board.commit();
-
-    for (const edit of found) {
-        const item = board.byId.value.get(edit.item)!;
-        Object.assign(item, edit.patch);
-
-        // A new part in its place: nothing broken left to keep
-        if (item.broken && !item.broken.length) {
-            delete item.broken;
-        }
-    }
-
-    toast.success(`${change.label}: done.`, {
-        action: { label: 'Undo', onClick: () => board.undo() },
-    });
-};
-
-// What the bench pushed past what it survives, broken: kept on each part, so
-// it stays so -- after a reload, for everyone on the board -- until replaced
-watch([() => bench.value?.breaks, partsBreak], ([breaks]) => {
-    if (!partsBreak.value || !breaks?.length) {
-        return;
-    }
-
-    const fresh = breaks.filter(
-        (one) => !board.byId.value.get(one.item)?.broken?.includes(one.what),
-    );
-
-    if (!fresh.length) {
-        return;
-    }
-
-    board.commit();
-
-    for (const one of fresh) {
-        const item = board.byId.value.get(one.item);
-
-        if (item) {
-            item.broken = [...(item.broken ?? []), one.what];
-        }
-    }
+const {
+    partPicked,
+    realOnly,
+    layOutAgain,
+    keepSketch,
+    fixIt,
+    litNet,
+    circuitLook,
+} = useCircuitEditing({
+    board,
+    camera,
+    bench,
+    circuit: () => props.circuit,
+    presenting,
+    pointer: pointerOnBoard,
+    connectorPath,
 });
 
 const hasSchema = computed(() => board.items.value.some(isTable));
@@ -969,9 +641,6 @@ useShortcuts({
     offered: (wanted) => !lean.value || circuitTool(wanted),
 });
 
-// vue-konva components render a fragment, so Vue cannot inherit listeners onto
-// them and warns on every mount. Konva's own events bubble, so one set on the
-// layer covers every item and stays cheap with hundreds of them.
 const contentLayer = useTemplateRef<{ getNode: () => Konva.Layer }>(
     'contentLayer',
 );
@@ -996,64 +665,20 @@ const { onClick, onDoubleClick, expandVideo, videoBar } = useVideoControls({
     onItemDoubleClick,
 });
 
-onMounted(() => {
-    const layer = contentLayer.value?.getNode();
-    const overlay = overlayLayer.value?.getNode();
-
-    overlay?.on('dragstart', (event) => {
-        if (event.target.name().startsWith(ENDPOINT)) {
-            board.commit();
-            // The dots come out while an end is in the air, so there is
-            // something to aim at
-            draggingEnd.value = true;
-        }
-    });
-    overlay?.on('dragmove', (event) => {
-        if (event.target.name().startsWith(ENDPOINT)) {
-            onEndpointDragMove(event as Konva.KonvaEventObject<DragEvent>);
-        }
-    });
-    overlay?.on('dragend', () => {
-        hoveredTarget.value = null;
-        hoveredAnchor.value = null;
-        draggingEnd.value = false;
-    });
-
-    layer?.on('dragstart', onItemDragStart);
-    layer?.on('dragmove', onItemDragMove);
-    layer?.on('dragend', onItemDragEnd);
-
-    // Opened on everything there is: as soon as the canvas has a size, and
-    // again once the page has finished laying itself out -- its size settles
-    // over a few frames, and can even read nothing for one of them -- unless
-    // the camera has been moved in between
-    let fittedTo = '';
-    const cameraNow = () =>
-        `${camera.position.value.x},${camera.position.value.y},${camera.scale.value}`;
-    const fitAgain = useDebounceFn(() => {
-        stopWaiting();
-
-        if (width.value && cameraNow() === fittedTo) {
-            fitAll();
-        }
-    }, 150);
-    const stopWaiting = watch(
-        [width, height],
-        ([across, down]) => {
-            if (!across || !down) {
-                return;
-            }
-
-            if (!fittedTo) {
-                fitAll();
-                fittedTo = cameraNow();
-            }
-
-            void fitAgain();
-        },
-        { immediate: true },
-    );
+useLayerDrags({
+    content: () => contentLayer.value?.getNode(),
+    overlay: () => overlayLayer.value?.getNode(),
+    endpoint: ENDPOINT,
+    commit: board.commit,
+    draggingEnd,
+    clearTarget,
+    onEndpointDragMove,
+    onItemDragStart,
+    onItemDragMove,
+    onItemDragEnd,
 });
+
+useFitOnOpen({ width, height, camera, fitAll });
 
 // What the item list looks like to the template, in paint order: what is in
 // view or near it, and the shape being drawn on top
@@ -1077,7 +702,7 @@ const onScreen = useOnScreen({
                 : board.selection.value,
         ),
     presenting,
-    connectorPath: (item) => connectorPath(item),
+    connectorPath,
 });
 
 const drawn = computed(() =>
@@ -1104,71 +729,11 @@ const sketchBoard = async (on: boolean, whole: boolean) => {
     board.updateEach(sketchLook(board.items.value, chosen, on));
 };
 
-// Which connectors hang off each shape: only connectors coming and going
-// change it, so moving shapes about leaves it be
-const attached = computed(() => attachmentsOf(board.items.value));
-// Every line's route, worked out together: round the items in its way and
-// out of the lanes of the others
-const routes = computed(() =>
-    connectorRoutes(board.items.value, board.byId.value, attached.value),
-);
-// Where lines cross, which hops over which
-const hops = computed(() => connectorHops(board.items.value, connectorPath));
-// On a breadboard, run: a wire on a pin in danger -- asked for too much, a
-// battery shorted -- glows red along its length, while it lasts
-const endsInDanger = computed(() => {
-    const ends = new Set<string>();
-
-    for (const [id, reading] of bench.value?.parts ?? []) {
-        for (const trouble of reading.trouble ?? []) {
-            if (trouble.level === 'danger') {
-                ends.add(`${id}:${trouble.pin ?? '*'}`);
-            }
-        }
-    }
-
-    return ends;
-});
-const inDanger = (item: Item) =>
-    isConnector(item) &&
-    [item.from, item.to].some(
-        (end) =>
-            !!end?.item &&
-            (endsInDanger.value.has(`${end.item}:${end.pin}`) ||
-                endsInDanger.value.has(`${end.item}:*`)),
-    );
-
-// In a circuit, the net the pointer is on -- a wire, a leg, a hole -- lit:
-// its holes ringed, the other wires faded, so where one goes is plain
-const litNet = useNetHover(
-    board.items,
-    computed(() =>
-        props.circuit && !presenting.value && netHoverOn.value
-            ? pointerOnBoard.value
-            : null,
-    ),
-    (item) => connectorPath(item),
-    camera.scale,
-);
-
-// ...drawn so the line that hops is over the one it hops
+// ...drawn so the line that hops is over the one it hops, and a circuit's
+// wires lit as it is run
 const painted = computed(() =>
-    hopsOnTop(drawn.value, hops.value).map((item) =>
-        endsInDanger.value.size && inDanger(item)
-            ? { ...item, glow: '#dc2626', glowSize: 18 }
-            : litNet.value?.wires.size &&
-                isConnector(item) &&
-                !litNet.value.wires.has(item.id)
-              ? { ...item, opacity: 0.2 }
-              : item,
-    ),
+    hopsOnTop(drawn.value, hops.value).map(circuitLook),
 );
-
-// A line not on the board yet -- one being drawn -- is routed on its own
-const connectorPath = (item: Item) =>
-    routes.value.get(item.id)?.points ??
-    connectorPoints(item, board.byId.value, attached.value);
-const connectorLabel = (item: Item) => routes.value.get(item.id)?.label ?? null;
 
 // For what the page puts beside it -- a prototype's screens bar goes to a
 // screen and adds one -- the board and its camera

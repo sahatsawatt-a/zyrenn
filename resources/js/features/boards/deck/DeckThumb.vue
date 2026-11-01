@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, useId } from 'vue';
 import type { ArtFill, ArtPiece, Deck, SlideKind } from './deck';
-import { artOf, kindLook } from './deck';
+import { artOf, blendEnds, kindLook } from './deck';
 import { FONT_FAMILIES } from '../model/items';
 
 // A design's slide in small, for its gallery: its kind's background and art
@@ -39,20 +39,6 @@ const blends = computed(() => {
 
     return out;
 });
-
-/** Where a blend at an angle (0 up, 90 right) begins and ends, across its box. */
-const ends = (fill: Exclude<ArtFill, string>, [x, y, w, h]: number[]) => {
-    const turn = ((fill.angle ?? 180) * Math.PI) / 180;
-    const [dx, dy] = [Math.sin(turn), -Math.cos(turn)];
-    const reach = Math.abs((w / 2) * dx) + Math.abs((h / 2) * dy);
-
-    return {
-        x1: x + w / 2 - dx * reach,
-        y1: y + h / 2 - dy * reach,
-        x2: x + w / 2 + dx * reach,
-        y2: y + h / 2 + dy * reach,
-    };
-};
 
 const paint = (fill: ArtFill | null | undefined) => {
     if (!fill) {
@@ -125,7 +111,7 @@ const body = computed(() => FONT_FAMILIES[look.value.font]);
                 :id="blend.id"
                 :key="blend.id"
                 gradientUnits="userSpaceOnUse"
-                v-bind="ends(blend.fill, blend.box)"
+                v-bind="blendEnds(blend.fill, blend.box)"
             >
                 <stop offset="0" :stop-color="blend.fill.from" />
                 <stop offset="1" :stop-color="blend.fill.to" />

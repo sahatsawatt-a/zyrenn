@@ -24,7 +24,6 @@ import type {
     Trigger,
 } from '@/features/prototypes/interactions';
 import type { Item } from '../../model/items';
-import { nameOf } from '../../model/items';
 import { groupKeys } from '../../model/layers';
 import {
     TRIGGERS,
@@ -36,6 +35,7 @@ import {
     whenOf,
 } from '../../model/links';
 import ActionPicker from './ActionPicker.vue';
+import { screensOf, thingsOn } from './screens';
 import RepeatSettings from './RepeatSettings.vue';
 import type { ProjectTable } from './tables';
 import { tableOf } from './tables';
@@ -61,28 +61,13 @@ const emit = defineEmits<{ update: [patch: Partial<Item>] }>();
 
 const first = computed(() => props.selection[0]);
 
-const screens = computed(() =>
-    props.items
-        .filter((item) => item.kind === 'frame')
-        .map((frame, at) => ({
-            id: frame.id,
-            title: frame.text.trim().split('\n')[0] || `Screen ${at + 1}`,
-        })),
-);
+const screens = computed(() => screensOf(props.items));
 
 // What is on the same screen as the first selected item
 const things = computed(() => {
     const keys = groupKeys(props.items);
-    const home = keys.get(first.value.id);
 
-    return props.items
-        .filter(
-            (item) =>
-                item.kind !== 'frame' &&
-                item.kind !== 'arrow' &&
-                keys.get(item.id) === home,
-        )
-        .map((item) => ({ id: item.id, name: nameOf(item) }));
+    return thingsOn(props.items, keys, keys.get(first.value.id));
 });
 
 const names = computed(() => valueNames(props.items));

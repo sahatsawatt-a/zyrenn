@@ -1,5 +1,4 @@
-import { computed, ref, shallowRef, watch } from 'vue';
-import type { Ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import {
     isSymbol,
     nextDesignator,
@@ -7,39 +6,23 @@ import {
     withWords,
     wordsOf,
 } from '@/features/boards/circuit/symbols';
-import {
-    STICKY_COLOURS,
-    bumpIdsTo,
-    hydrate,
-    makeItem,
-    newId,
-} from '../model/items';
+import { bumpIdsTo, hydrate, makeItem, newId } from '../model/items';
 import { fittedHeight, labelHeight } from '../drawing/labels';
 import { groupKeys, keepOnFrames } from '../model/layers';
 import { relinked, unlinkedFrom } from '../model/links';
 import { arranged, slideCopied } from '../model/slides';
 import type { Across } from '../model/slides';
 import type { Item, ItemKind } from '../model/items';
+import { manyStickies, sampleItems } from './sampleBoard';
+import { copyItem as copy, useHistory } from './useHistory';
+import { useSelection } from './useSelection';
+
+export type { BoardHistory } from './useHistory';
 
 /**
- * The board's items, what is selected, and undo/redo.
- *
- * History is whole-board snapshots rather than a list of reversible commands:
- * a board this size is a few kilobytes of JSON, and it means a new tool cannot
- * forget to write its own undo step.
+ * The board's items, what is selected (useSelection), and undo/redo
+ * (useHistory); and every change made to them.
  */
-/**
- * Undo that lives somewhere else: a shared board's, which takes back only
- * your own changes (see useBoardSync).
- */
-export type BoardHistory = {
-    commit: () => void;
-    undo: () => void;
-    redo: () => void;
-    canUndo: Ref<boolean>;
-    canRedo: Ref<boolean>;
-};
-
 export function useBoard(initial: Item[] | null = null) {
     const items = ref<Item[]>([]);
     const selection = ref<string[]>([]);
@@ -54,174 +37,18 @@ export function useBoard(initial: Item[] | null = null) {
 
     watch(items, () => revision.value++, { deep: 2 });
 
-    const past: Item[][] = [];
-    const future: Item[][] = [];
+    const { commit, undo, redo, canUndo, canRedo, forget, shareHistory } =
+        useHistory(items, selection);
 
-    // Not structuredClone: items.value holds Vue reactive proxies, which it
-    // refuses to clone. Items are flat, so a shallow copy plus the point list
-    // is the whole job.
-    const copy = (item: Item): Item => ({
-        ...item,
-        points: [...item.points],
-        ...(item.pressures ? { pressures: [...item.pressures] } : {}),
-        // (a table's rows are its own, not shared with a copy of it)
-        ...(item.rows ? { rows: item.rows.map((row) => ({ ...row })) } : {}),
-        from: item.from ? { ...item.from } : null,
-        to: item.to ? { ...item.to } : null,
-    });
-
-    const snapshot = (): Item[] => items.value.map(copy);
-
-    // Set once the board is shared; everything below then asks it instead
-    const shared = shallowRef<BoardHistory | null>(null);
-
-    /** Call before any change that should be undoable. */
-    const commit = () => {
-        if (shared.value) {
-            shared.value.commit();
-
-            return;
-        }
-
-        past.push(snapshot());
-
-        if (past.length > 60) {
-            past.shift();
-        }
-
-        future.length = 0;
-    };
-
-    const undo = () => {
-        if (shared.value) {
-            shared.value.undo();
-
-            return;
-        }
-
-        const previous = past.pop();
-
-        if (!previous) {
-            return;
-        }
-
-        future.push(snapshot());
-        items.value = previous;
-        selection.value = selection.value.filter((id) =>
-            previous.some((item) => item.id === id),
-        );
-    };
-
-    const redo = () => {
-        if (shared.value) {
-            shared.value.redo();
-
-            return;
-        }
-
-        const next = future.pop();
-
-        if (!next) {
-            return;
-        }
-
-        past.push(snapshot());
-        items.value = next;
-    };
-
-    const canUndo = computed(() =>
-        shared.value ? shared.value.canUndo.value : past.length > 0,
-    );
-    const canRedo = computed(() =>
-        shared.value ? shared.value.canRedo.value : future.length > 0,
-    );
-
-    /** Hands undo and redo to a shared board's own history. */
-    const shareHistory = (history: BoardHistory) => {
-        shared.value = history;
-        past.length = 0;
-        future.length = 0;
-    };
-
-    // ----------------------------------------------------------- selection
-    const selected = computed(() =>
-        items.value.filter((item) => selection.value.includes(item.id)),
-    );
-
-    const byId = computed(
-        () => new Map(items.value.map((item) => [item.id, item])),
-    );
-
-    // A group is picked whole: whatever names one of its items names them all
-    const withGroups = (ids: string[]): string[] => {
-        const groups = new Set(
-            ids.map((id) => byId.value.get(id)?.group).filter(Boolean),
-        );
-
-        if (!groups.size) {
-            return ids;
-        }
-
-        return [
-            ...new Set([
-                ...ids,
-                ...items.value
-                    .filter((item) => item.group && groups.has(item.group))
-                    .map((item) => item.id),
-            ]),
-        ];
-    };
-
-    const select = (ids: string[]) => {
-        selection.value = withGroups(ids);
-    };
-
-    const toggleInSelection = (id: string) => {
-        const together = withGroups([id]);
-
-        selection.value = selection.value.includes(id)
-            ? selection.value.filter((other) => !together.includes(other))
-            : [...new Set([...selection.value, ...together])];
-    };
-
-    /** The group the selection is, whole and alone; null when it is not one. */
-    const selectionGroup = computed(() => {
-        const group = selected.value[0]?.group;
-
-        return group &&
-            selected.value.every((item) => item.group === group) &&
-            items.value.filter((item) => item.group === group).length ===
-                selected.value.length
-            ? group
-            : null;
-    });
-
-    /** What is selected, made one group: picked, moved and sized together. */
-    const group = () => {
-        if (selected.value.length < 2) {
-            return;
-        }
-
-        commit();
-        const id = `g${newId()}`;
-
-        for (const item of selected.value) {
-            item.group = id;
-        }
-    };
-
-    /** The selection's groups undone: each of its items on its own again. */
-    const ungroup = () => {
-        if (!selected.value.some((item) => item.group)) {
-            return;
-        }
-
-        commit();
-
-        for (const item of selected.value) {
-            delete item.group;
-        }
-    };
+    const {
+        selected,
+        byId,
+        select,
+        toggleInSelection,
+        selectionGroup,
+        group,
+        ungroup,
+    } = useSelection(items, selection, commit);
 
     // ------------------------------------------------------------ mutation
     /**
@@ -624,77 +451,19 @@ export function useBoard(initial: Item[] | null = null) {
     );
 
     const reset = () => {
-        past.length = 0;
-        future.length = 0;
+        forget();
         selection.value = [];
-
-        const frameOne = makeItem('frame', 0, 0);
-        frameOne.text = 'What we shipped';
-
-        const frameTwo = makeItem('frame', 1120, 0);
-        frameTwo.text = 'What is next';
-
-        const title = makeItem('text', 60, 60);
-        title.text = 'Zyrenn, this quarter';
-        title.fontSize = 44;
-        title.width = 640;
-        title.height = 60;
-
-        const notes: Item[] = ['Notes', 'Drive', 'MCP tools'].map(
-            (label, index) => {
-                const sticky = makeItem('sticky', 80 + index * 220, 200);
-                sticky.text = label;
-                sticky.fill = STICKY_COLOURS[index];
-
-                return sticky;
-            },
-        );
-
-        const heading = makeItem('text', 1180, 60);
-        heading.text = 'Next up';
-        heading.fontSize = 44;
-        heading.width = 400;
-        heading.height = 60;
-
-        const box = makeItem('rect', 1180, 200);
-        box.width = 420;
-        box.height = 180;
-
-        const boxLabel = makeItem('text', 1210, 250);
-        boxLabel.text = 'Pick a canvas library';
-        boxLabel.fontSize = 24;
-
-        items.value = [
-            frameOne,
-            frameTwo,
-            title,
-            ...notes,
-            heading,
-            box,
-            boxLabel,
-        ];
+        items.value = sampleItems();
     };
 
     const addMany = (count: number) => {
         commit();
-
-        const start = items.value.length;
-
-        for (let index = 0; index < count; index++) {
-            const sticky = makeItem(
-                'sticky',
-                -1400 + (index % 20) * 200,
-                700 + Math.floor(index / 20) * 200,
-            );
-            sticky.text = `Note ${start + index}`;
-            items.value.push(sticky);
-        }
+        items.value.push(...manyStickies(items.value.length, count));
     };
 
     /** Open a board that was saved earlier. */
     const load = (saved: Item[]) => {
-        past.length = 0;
-        future.length = 0;
+        forget();
         selection.value = [];
         items.value = saved.map((item) => copy(hydrate(item)));
 

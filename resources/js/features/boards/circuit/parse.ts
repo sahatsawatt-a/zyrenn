@@ -28,6 +28,7 @@ import {
     writtenValue,
 } from './symbols';
 import type { SymbolDef } from './symbols';
+import { netsOf } from './nets';
 
 export type Part = {
     name: string;
@@ -253,22 +254,7 @@ export const parseCircuit = (source: string): Parsed => {
 
         // ------------------------------------------------------------ Nets
         // Every end is a pin or a name; a wire makes its two ends one net
-        const parent = new Map<string, string>();
-        const find = (node: string): string => {
-            const up = parent.get(node) ?? node;
-
-            if (up === node) {
-                parent.set(node, node);
-
-                return node;
-            }
-
-            const root = find(up);
-            parent.set(node, root);
-
-            return root;
-        };
-        const join = (a: string, b: string) => parent.set(find(a), find(b));
+        const { find, join, allEnds } = netsOf();
 
         // Net names as first written, by their lower-case selves
         const names = new Map<string, string>();
@@ -360,7 +346,7 @@ export const parseCircuit = (source: string): Parsed => {
 
         const grouped = new Map<string, string[]>();
 
-        for (const node of parent.keys()) {
+        for (const node of allEnds()) {
             const root = find(node);
 
             grouped.set(root, [...(grouped.get(root) ?? []), node]);

@@ -8,6 +8,7 @@ import type { Endpoint, Item } from '@/features/boards/model/items';
 import { netKind } from './parse';
 import { isSymbol, pinList, pinsOf, symbolOf, wordsOf } from './symbols';
 import type { SymbolDef } from './symbols';
+import { netsOf } from './nets';
 
 export type PartRow = {
     name: string;
@@ -62,22 +63,7 @@ export const wiring = (items: Item[]) => {
         (item) => isSymbol(item) && symbolOf(item.symbol),
     );
 
-    const parent = new Map<string, string>();
-    const find = (node: string): string => {
-        const up = parent.get(node) ?? node;
-
-        if (up === node) {
-            parent.set(node, node);
-
-            return node;
-        }
-
-        const root = find(up);
-        parent.set(node, root);
-
-        return root;
-    };
-    const join = (a: string, b: string) => parent.set(find(a), find(b));
+    const { find, join, allEnds } = netsOf();
     const node = (item: Pick<Item, 'id'>, pin: string) =>
         `pin:${item.id}:${pin}`;
 
@@ -219,7 +205,7 @@ export const wiring = (items: Item[]) => {
         find,
         node,
         // Every pin and every name there is, for gathering them into nets
-        nodes: [...parent.keys()],
+        nodes: [...allEnds()],
         kinds,
         named,
         wires,

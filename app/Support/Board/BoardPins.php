@@ -104,7 +104,7 @@ class BoardPins
 
     /**
      * Where an end is held on a shape with a structure of its own, as the
-     * canvas holds it (connectors.ts, heldFor): on the row of a table or a
+     * canvas holds it (model/connectors/, heldFor): on the row of a table or a
      * class it names, at that row's height, or as far along a lifeline as it
      * says. It leaves by whichever edge faces the far end, unless given one.
      *

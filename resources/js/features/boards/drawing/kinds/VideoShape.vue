@@ -2,7 +2,7 @@
 import type Konva from 'konva';
 import { Circle, Image as KonvaImage, Line, Rect, Shape } from 'vue-konva';
 import type { Item } from '../../model/items';
-import { pictured } from '../itemLook';
+import { contained, pictured } from '../itemLook';
 import { VIDEO_PLAY } from '../useVideos';
 
 // A video: a frame of it, redrawn as it plays, with a play button over it
@@ -18,18 +18,12 @@ defineProps<{
 }>();
 
 /** The video's own shape, as large as fits the item, with bars round it. */
-const fitted = (item: Item, video: HTMLVideoElement) => {
-    const width = video.videoWidth || item.width;
-    const height = video.videoHeight || item.height;
-    const scale = Math.min(item.width / width, item.height / height);
-
-    return {
-        x: (item.width - width * scale) / 2,
-        y: (item.height - height * scale) / 2,
-        width: width * scale,
-        height: height * scale,
-    };
-};
+const fitted = (item: Item, video: HTMLVideoElement) =>
+    contained(
+        item,
+        video.videoWidth || item.width,
+        video.videoHeight || item.height,
+    );
 
 /**
  * How far through it is, as a line along the bottom. Read from the player on

@@ -1,6 +1,4 @@
 <script setup lang="ts">
-/* oxlint-disable unicorn/no-thenable -- an Action's `if` has a `then`, as the
-   contract (features/prototypes/interactions.ts) names it; nothing awaits one */
 import { Check, ChevronDown, Plus, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import PickOrAdd from '@/components/common/PickOrAdd.vue';
@@ -20,13 +18,21 @@ import {
 } from '@/components/ui/select';
 import type {
     Action,
-    OverlayPlace,
     Transition,
     Value,
 } from '@/features/prototypes/interactions';
 import { OVERLAY_PLACES, TRANSITIONS } from '../../model/links';
+import {
+    KINDS,
+    PLACE_WORDS,
+    TRANSITION_WORDS,
+    fresh,
+    kindOf,
+    unavailable,
+} from './actionKinds';
+import type { Kind } from './actionKinds';
+import SaveToTable from './SaveToTable.vue';
 import type { ProjectTable } from './tables';
-import { tableOf } from './tables';
 
 // One thing that happens in Play, picked as a person says it: go to a
 // screen, open one over this, go back, close what is over, show, hide or
@@ -54,53 +60,6 @@ const props = withDefaults(
 
 const emit = defineEmits<{ 'update:modelValue': [Action | null] }>();
 
-type Kind =
-    | 'none'
-    | 'to'
-    | 'overlay'
-    | 'back'
-    | 'close'
-    | 'show'
-    | 'hide'
-    | 'toggle'
-    | 'set'
-    | 'if'
-    | 'all'
-    | 'save'
-    | 'remove';
-
-const KINDS: { value: Kind; label: string; deep?: boolean }[] = [
-    { value: 'none', label: 'Nothing' },
-    { value: 'to', label: 'Go to' },
-    { value: 'overlay', label: 'Open over' },
-    { value: 'back', label: 'Go back' },
-    { value: 'close', label: 'Close overlay' },
-    { value: 'show', label: 'Show' },
-    { value: 'hide', label: 'Hide' },
-    { value: 'toggle', label: 'Show/hide' },
-    { value: 'set', label: 'Set a value' },
-    { value: 'save', label: 'Save to a table' },
-    { value: 'remove', label: 'Delete the row' },
-    { value: 'if', label: 'If…', deep: true },
-    { value: 'all', label: 'Several', deep: true },
-];
-
-const TRANSITION_WORDS: Record<Transition, string> = {
-    slide: 'Slide',
-    push: 'Push',
-    fade: 'Fade',
-    up: 'Up',
-    none: 'At once',
-};
-
-const PLACE_WORDS: Record<OverlayPlace, string> = {
-    center: 'In the middle',
-    bottom: 'At the foot',
-    top: 'At the top',
-    left: 'At the left',
-    right: 'At the right',
-};
-
 // An "if" or "several" two deep is as far as the panel goes
 const kinds = computed(() =>
     KINDS.filter((kind) => !kind.deep || props.depth < 2),
@@ -108,36 +67,7 @@ const kinds = computed(() =>
 
 const action = computed(() => props.modelValue);
 
-const kind = computed<Kind>(() => {
-    const now = action.value;
-
-    if (!now) {
-        return 'none';
-    }
-
-    if ('to' in now) {
-        return now.overlay ? 'overlay' : 'to';
-    }
-
-    for (const each of [
-        'back',
-        'close',
-        'show',
-        'hide',
-        'toggle',
-        'set',
-        'if',
-        'all',
-        'save',
-        'remove',
-    ] as const) {
-        if (each in now) {
-            return each;
-        }
-    }
-
-    return 'none';
-});
+const kind = computed<Kind>(() => kindOf(action.value));
 
 const set = (next: Action | null) => emit('update:modelValue', next);
 
@@ -148,48 +78,7 @@ const transition = computed(
         'slide',
 );
 
-/** What a new action of a kind starts as: the first of what it needs. */
-const fresh = (next: Kind): Action | null => {
-    const screen = props.screens[0]?.id;
-    const thing = props.things[0]?.id;
-    const name = props.names[0] ?? 'value';
-
-    switch (next) {
-        case 'to':
-            return screen ? { to: screen } : null;
-        case 'overlay':
-            return screen ? { to: screen, overlay: 'center' } : null;
-        case 'back':
-            return { back: true };
-        case 'close':
-            return { close: true };
-        case 'show':
-        case 'hide':
-        case 'toggle':
-            return thing ? ({ [next]: [thing] } as Action) : null;
-        case 'set':
-            return { set: name, value: true };
-        case 'if':
-            return { if: name, then: { back: true } };
-        case 'all':
-            return { all: [{ back: true }] };
-        case 'save':
-            return props.tables[0] ? { save: props.tables[0].ref_id } : null;
-        case 'remove':
-            return props.tables[0] ? { remove: props.tables[0].ref_id } : null;
-        default:
-            return null;
-    }
-};
-
-const pickKind = (next: unknown) => set(fresh(next as Kind));
-
-// Which kinds cannot be had here, and why: no screens, nothing to show
-const unavailable = (each: Kind) =>
-    ((each === 'to' || each === 'overlay') && !props.screens.length) ||
-    ((each === 'show' || each === 'hide' || each === 'toggle') &&
-        !props.things.length) ||
-    ((each === 'save' || each === 'remove') && !props.tables.length);
+const pickKind = (next: unknown) => set(fresh(next as Kind, props));
 
 const patch = (fields: Record<string, unknown>) =>
     set({ ...(action.value as object), ...fields } as Action);
@@ -244,65 +133,8 @@ const ifTest = computed(() =>
 const pickIfTest = (which: unknown) =>
     which === 'equals' ? patch({ equals: '' }) : without('equals');
 
-// ----------------------------------------------------- save to a table
-const savedTo = computed(() => {
-    const now = action.value as Record<string, unknown> | null;
-    const ref = (now?.save ?? now?.remove) as string | undefined;
-
-    return tableOf(props.tables, ref);
-});
-
-const saved = computed<[string, string][]>(() =>
-    action.value && 'save' in action.value
-        ? Object.entries(action.value.values ?? {})
-        : [],
-);
-
-const setSaved = (next: [string, string][]) => {
-    const values = Object.fromEntries(
-        next.filter(([column]) => column),
-    ) as Record<string, string>;
-
-    if (Object.keys(values).length) {
-        patch({ values });
-    } else {
-        without('values');
-    }
-};
-
-// A column not yet said, to say next
-const unsaid = computed(
-    () =>
-        savedTo.value?.columns.find(
-            (column) =>
-                column.label !== 'ID' &&
-                !saved.value.some(([said]) => said === column.label),
-        )?.label,
-);
-
-// The columns a row is saved in: the row's own number is not one of them
-const savable = computed(
-    () =>
-        savedTo.value?.columns.filter((column) => column.label !== 'ID') ?? [],
-);
-
-// What words may say, each once: a field or a value, or a column of the row
-// in hand -- offered under the words being written, not under every one
-const chips = computed(() => [
-    ...new Set([
-        ...props.names,
-        ...savable.value.map((column) => column.label),
-    ]),
-]);
+// The column of a save whose words are being written (SaveToTable)
 const writing = ref<number | null>(null);
-
-const addChip = (at: number, name: string) =>
-    setSaved(
-        saved.value.map(([column, words], index) => [
-            column,
-            index === at ? `${words}{${name}}` : words,
-        ]),
-    );
 
 // ------------------------------------------------------------ several
 const steps = computed<Action[]>(() =>
@@ -319,7 +151,6 @@ const setStep = (at: number, step: Action | null) => {
 
 const addStep = () => set({ all: [...steps.value, { back: true }] });
 </script>
-
 <template>
     <div class="action-picker" :data-depth="depth">
         <Select :model-value="kind" @update:model-value="pickKind">
@@ -337,7 +168,7 @@ const addStep = () => set({ all: [...steps.value, { back: true }] });
                     v-for="each in kinds"
                     :key="each.value"
                     :value="each.value"
-                    :disabled="unavailable(each.value)"
+                    :disabled="unavailable(each.value, props)"
                     class="text-xs"
                     :data-test="`${test}-kind-${each.value}`"
                     >{{ each.label }}</SelectItem
@@ -514,164 +345,17 @@ const addStep = () => set({ all: [...steps.value, { back: true }] });
 
         <!-- Save to a table, or delete its current row: which table, and
              for a save, a new row or the current one, and what goes in it -->
-        <div v-if="kind === 'save' || kind === 'remove'" class="action-details">
-            <Select
-                :model-value="savedTo?.ref_id"
-                @update:model-value="
-                    patch(
-                        kind === 'save'
-                            ? { save: String($event) }
-                            : { remove: String($event) },
-                    )
-                "
-            >
-                <SelectTrigger
-                    size="sm"
-                    class="h-8 w-full text-xs"
-                    aria-label="Which table"
-                    :data-test="`${test}-table`"
-                    :data-value="savedTo?.ref_id ?? ''"
-                >
-                    <SelectValue placeholder="A table" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem
-                        v-for="table in tables"
-                        :key="table.ref_id"
-                        :value="table.ref_id"
-                        class="text-xs"
-                        :data-test="`${test}-table-${table.ref_id}`"
-                        >{{ table.title }}</SelectItem
-                    >
-                </SelectContent>
-            </Select>
-            <template v-if="action && 'save' in action">
-                <Select
-                    :model-value="action.row ?? 'new'"
-                    @update:model-value="
-                        $event === 'current'
-                            ? patch({ row: 'current' })
-                            : without('row')
-                    "
-                >
-                    <SelectTrigger
-                        size="sm"
-                        class="h-8 w-full text-xs"
-                        aria-label="Which row"
-                        :data-test="`${test}-row`"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="new" class="text-xs"
-                            >as a new row</SelectItem
-                        >
-                        <SelectItem value="current" class="text-xs"
-                            >over the current row</SelectItem
-                        >
-                    </SelectContent>
-                </Select>
-                <div
-                    v-for="([column, words], at) in saved"
-                    :key="at"
-                    class="action-saved"
-                >
-                    <div class="action-step">
-                        <Select
-                            :model-value="column"
-                            @update:model-value="
-                                setSaved(
-                                    saved.map(([was, said], index) => [
-                                        index === at ? String($event) : was,
-                                        said,
-                                    ]),
-                                )
-                            "
-                        >
-                            <SelectTrigger
-                                size="sm"
-                                class="h-8 min-w-0 flex-1 text-xs"
-                                aria-label="Column"
-                                :data-test="`${test}-column-${at}`"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    v-for="each in savable"
-                                    :key="each.label"
-                                    :value="each.label"
-                                    class="text-xs"
-                                    >{{ each.label }}</SelectItem
-                                >
-                            </SelectContent>
-                        </Select>
-                        <Tip text="Not this column">
-                            <button
-                                type="button"
-                                class="action-remove"
-                                aria-label="Not this column"
-                                @click="
-                                    setSaved(
-                                        saved.filter(
-                                            (_, index) => index !== at,
-                                        ),
-                                    )
-                                "
-                            >
-                                <X class="size-3.5" />
-                            </button>
-                        </Tip>
-                    </div>
-                    <Input
-                        :model-value="words"
-                        class="h-8 text-xs"
-                        placeholder="Words, or {a name}"
-                        :aria-label="`What goes in ${column}`"
-                        :data-test="`${test}-words-${at}`"
-                        @focus="writing = at"
-                        @change="
-                            setSaved(
-                                saved.map(([was, said], index) => [
-                                    was,
-                                    index === at
-                                        ? ($event.target as HTMLInputElement)
-                                              .value
-                                        : said,
-                                ]),
-                            )
-                        "
-                    />
-                    <div
-                        v-if="chips.length && writing === at"
-                        class="action-chips"
-                    >
-                        <button
-                            v-for="name in chips"
-                            :key="name"
-                            type="button"
-                            class="action-chip"
-                            :data-test="`${test}-chip-${name}`"
-                            @click="addChip(at, name)"
-                        >
-                            {{ '{' + name + '}' }}
-                        </button>
-                    </div>
-                </div>
-                <button
-                    v-if="unsaid"
-                    type="button"
-                    class="action-add"
-                    :data-test="`${test}-add-column`"
-                    @click="setSaved([...saved, [unsaid, '']])"
-                >
-                    <Plus class="size-3.5" /> A column
-                </button>
-                <p class="action-word">
-                    Columns left out take the fields named like them.
-                </p>
-            </template>
-        </div>
+        <SaveToTable
+            v-if="action && (kind === 'save' || kind === 'remove')"
+            v-model:writing="writing"
+            :action="action"
+            :kind="kind"
+            :tables="tables"
+            :names="names"
+            :test="test"
+            @patch="patch"
+            @without="without"
+        />
 
         <!-- If: a value, then one thing, otherwise another -->
         <div v-if="action && 'if' in action" class="action-details">
@@ -833,48 +517,24 @@ const addStep = () => set({ all: [...steps.value, { back: true }] });
 .action-thing:hover {
     background-color: var(--muted);
 }
+</style>
 
-.action-word {
+<!-- What the picker shares with what it is made of (SaveToTable), which a
+     scoped style would not reach -->
+<style>
+.action-picker .action-word {
     font-size: 0.6875rem;
     color: var(--muted-foreground);
 }
 
-.action-saved {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-    padding-bottom: 0.25rem;
-    border-bottom: 1px dashed var(--border);
-}
-
-.action-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.25rem;
-}
-
-.action-chip {
-    padding: 0 0.375rem;
-    font-family: var(--font-mono, ui-monospace, monospace);
-    font-size: 0.625rem;
-    line-height: 1.25rem;
-    color: var(--muted-foreground);
-    background-color: var(--muted);
-    border-radius: 999px;
-}
-
-.action-chip:hover {
-    color: var(--foreground);
-}
-
-.action-step {
+.action-picker .action-step {
     display: flex;
     align-items: flex-start;
     gap: 0.25rem;
 }
 
-.action-add,
-.action-remove {
+.action-picker .action-add,
+.action-picker .action-remove {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
@@ -883,19 +543,19 @@ const addStep = () => set({ all: [...steps.value, { back: true }] });
     border-radius: var(--radius-sm);
 }
 
-.action-add {
+.action-picker .action-add {
     align-self: flex-start;
     padding: 0.125rem 0.25rem;
 }
 
-.action-remove {
+.action-picker .action-remove {
     justify-content: center;
     width: 1.75rem;
     height: 2rem;
 }
 
-.action-add:hover,
-.action-remove:hover {
+.action-picker .action-add:hover,
+.action-picker .action-remove:hover {
     color: var(--foreground);
     background-color: var(--muted);
 }

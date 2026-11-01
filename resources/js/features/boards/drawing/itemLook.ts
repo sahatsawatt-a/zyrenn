@@ -120,6 +120,18 @@ export const boxHit = (context: Konva.Context, shape: Konva.Shape) => {
     context.fillStrokeShape(shape);
 };
 
+/** Something of this size, as large as fits the item whole, with room either side. */
+export const contained = (item: Item, width: number, height: number) => {
+    const scale = Math.min(item.width / width, item.height / height);
+
+    return {
+        x: (item.width - width * scale) / 2,
+        y: (item.height - height * scale) / 2,
+        width: width * scale,
+        height: height * scale,
+    };
+};
+
 /**
  * Where a picture is drawn in its box, by its fit: stretched to the box,
  * whole inside it with room either side, or covering it with the picture's
@@ -130,14 +142,7 @@ export const pictured = (item: Item, image: HTMLImageElement) => {
     const height = image.naturalHeight || item.height;
 
     if (item.fit === 'contain') {
-        const scale = Math.min(item.width / width, item.height / height);
-
-        return {
-            x: (item.width - width * scale) / 2,
-            y: (item.height - height * scale) / 2,
-            width: width * scale,
-            height: height * scale,
-        };
+        return contained(item, width, height);
     }
 
     if (item.fit === 'cover') {

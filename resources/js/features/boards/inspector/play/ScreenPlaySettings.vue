@@ -4,10 +4,10 @@ import NumberField from '@/components/common/NumberField.vue';
 import { Switch } from '@/components/ui/switch';
 import type { Action } from '@/features/prototypes/interactions';
 import type { Item } from '../../model/items';
-import { nameOf } from '../../model/items';
 import { groupKeys } from '../../model/layers';
 import { screenOf, valueNames } from '../../model/links';
 import ActionPicker from './ActionPicker.vue';
+import { screensOf, thingsOn } from './screens';
 import type { ProjectTable } from './tables';
 
 // What a prototype's screen does by itself in Play: after so many seconds,
@@ -26,28 +26,12 @@ const emit = defineEmits<{ update: [patch: Partial<Item>] }>();
 
 const after = computed(() => screenOf(props.screen).after ?? null);
 
-const screens = computed(() =>
-    props.items
-        .filter((item) => item.kind === 'frame')
-        .map((frame, at) => ({
-            id: frame.id,
-            title: frame.text.trim().split('\n')[0] || `Screen ${at + 1}`,
-        })),
-);
+const screens = computed(() => screensOf(props.items));
 
 // What is on this screen, to show or hide
-const things = computed(() => {
-    const keys = groupKeys(props.items);
-
-    return props.items
-        .filter(
-            (item) =>
-                item.kind !== 'frame' &&
-                item.kind !== 'arrow' &&
-                keys.get(item.id) === props.screen.id,
-        )
-        .map((item) => ({ id: item.id, name: nameOf(item) }));
-});
+const things = computed(() =>
+    thingsOn(props.items, groupKeys(props.items), props.screen.id),
+);
 
 const names = computed(() => valueNames(props.items));
 

@@ -271,38 +271,12 @@ const pinSide = (end: 'from' | 'to', side: Side | null) => {
     </div>
 </template>
 
+<!-- Its segments, sliders and labels are the panel's own (InspectorPanel) -->
 <style scoped>
 .inspector-connector {
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
-}
-
-.inspector-segments {
-    display: flex;
-    gap: 2px;
-}
-
-.inspector-segments button {
-    display: inline-flex;
-    flex: 1;
-    align-items: center;
-    justify-content: center;
-    height: 1.75rem;
-    font-size: 0.6875rem;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-}
-
-.inspector-segments button:hover {
-    background-color: var(--muted);
-}
-
-.inspector-segments button.is-on {
-    color: var(--primary-foreground);
-    background-color: var(--primary);
-    border-color: var(--primary);
 }
 
 /* The kind of line, as a picture of it and its name */
@@ -441,22 +415,6 @@ const pinSide = (end: 'from' | 'to', side: Side | null) => {
     flex-direction: column;
     gap: 0.125rem;
     font-size: 0.6875rem;
-    color: var(--muted-foreground);
-}
-
-.inspector-slider {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    font-size: 0.6875rem;
-    color: var(--muted-foreground);
-}
-
-.inspector-label {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
     color: var(--muted-foreground);
 }
 

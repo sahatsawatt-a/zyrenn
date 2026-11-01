@@ -1,53 +1,25 @@
 <script setup lang="ts">
-import { PARTS, headsFamily } from '@/features/circuits/catalogue';
 import {
-    ArrowUpRight,
-    ChevronRight,
-    Circle,
     Clapperboard,
-    Cloud,
-    Columns3,
     Database,
-    Diamond,
     Ellipsis,
-    FileText,
-    Frame,
-    Hexagon,
     ImagePlus,
     LayoutTemplate,
-    MousePointer2,
-    PenTool,
-    Eraser,
-    Pencil,
-    RectangleHorizontal,
     Redo2,
-    Shapes,
-    Sigma,
-    Square,
-    Star,
-    StickyNote,
-    Triangle,
-    Type,
     Undo2,
 } from '@lucide/vue';
-import { useLocalStorage } from '@vueuse/core';
-import type { Component, Ref } from 'vue';
 import { computed, ref, watch } from 'vue';
-import SearchField from '@/components/common/SearchField.vue';
-import { Switch } from '@/components/ui/switch';
 import {
     Popover,
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
-import { SYMBOL_GROUPS } from '@/features/boards/circuit/symbols';
-import type { SymbolDef } from '@/features/boards/circuit/symbols';
 import type { Tool } from '@/features/boards/model/items';
-import { SHAPE_GROUPS } from '@/features/boards/model/shapes';
-import type { ShapeDef } from '@/features/boards/model/shapes';
 import ShapeIcon from '../inspector/ShapeIcon.vue';
 import type { MyShape } from '../model/myShapes';
-import MyShapesSection from './MyShapesSection.vue';
+import ShapeFlyout from './ShapeFlyout.vue';
+import { after, before, shapes } from './shapeEntries';
+import type { Entry } from './shapeEntries';
 import SymbolIcon from '../circuit/SymbolIcon.vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -94,61 +66,6 @@ const emit = defineEmits<{
     'remove-shape': [shape: MyShape];
 }>();
 
-// A shape has an icon and a key; one from the shape library, or an
-// electrical symbol, is drawn as itself
-type Entry = {
-    tool: Tool;
-    icon?: Component;
-    symbol?: SymbolDef;
-    shape?: ShapeDef;
-    label: string;
-    key?: string;
-};
-
-// A set of shapes for one kind of diagram, kept to a single row until wanted
-type Fold =
-    | 'UI kit'
-    | 'Software'
-    | 'Architecture'
-    | 'Electrical'
-    | 'Breadboard';
-
-type Group = { name: string; fold?: Fold; entries: Entry[] };
-
-/** The library's shapes filed under a heading, as entries of the flyout. */
-const fromLibrary = (name: string): Entry[] =>
-    (SHAPE_GROUPS.find((group) => group.name === name)?.shapes ?? []).map(
-        (shape) => ({ tool: shape.id, shape, label: shape.label }),
-    );
-
-const titleOf = (entry: Entry) =>
-    entry.key ? `${entry.label} (${entry.key})` : entry.label;
-
-const before: Entry[] = [
-    { tool: 'select', icon: MousePointer2, label: 'Select', key: 'V' },
-    { tool: 'sticky', icon: StickyNote, label: 'Sticky note', key: 'S' },
-    { tool: 'text', icon: Type, label: 'Text', key: 'T' },
-];
-
-const after: Entry[] = [
-    { tool: 'arrow', icon: ArrowUpRight, label: 'Connector', key: 'A' },
-    { tool: 'draw', icon: Pencil, label: 'Pencil', key: 'D' },
-    {
-        tool: 'eraser',
-        icon: Eraser,
-        label: 'Eraser: takes away pencil marks',
-        key: 'X',
-    },
-    {
-        tool: 'path',
-        icon: PenTool,
-        label: 'Vector pen: click for corners, drag for curves',
-        key: 'L',
-    },
-    { tool: 'frame', icon: Frame, label: 'Frame', key: 'F' },
-    { tool: 'math', icon: Sigma, label: 'Formula', key: 'E' },
-];
-
 // A circuit, its board tools put away: Select, and the connector, which
 // draws its wires
 const beforeShown = computed(() =>
@@ -178,64 +95,6 @@ const fromMore = (act: () => void) => {
     act();
     more.value = false;
 };
-
-// The electrical symbols, a group for each kind of part
-const electrical = SYMBOL_GROUPS.map((group): Group => ({
-    name: group.name,
-    // Parts drawn as they look, for building on a breadboard, fold apart
-    fold: group.name === 'Breadboard' ? 'Breadboard' : 'Electrical',
-    // A family shown once, by its first -- one Battery, its type chosen
-    // once it is placed (PartSettings)
-    entries: group.symbols
-        .filter((symbol) => headsFamily(symbol.id))
-        .map((symbol): Entry => ({
-            tool: `symbol:${symbol.id}`,
-            symbol,
-            label: PARTS[symbol.id]?.family?.name ?? symbol.label,
-        })),
-}));
-
-const groups: Group[] = [
-    {
-        name: 'Shapes',
-        entries: [
-            { tool: 'rect', icon: Square, label: 'Rectangle', key: 'R' },
-            {
-                tool: 'pill',
-                icon: RectangleHorizontal,
-                label: 'Pill',
-                key: 'P',
-            },
-            { tool: 'ellipse', icon: Circle, label: 'Ellipse', key: 'O' },
-            { tool: 'triangle', icon: Triangle, label: 'Triangle', key: 'G' },
-            { tool: 'diamond', icon: Diamond, label: 'Decision', key: 'M' },
-            { tool: 'hexagon', icon: Hexagon, label: 'Hexagon', key: 'H' },
-            { tool: 'star', icon: Star, label: 'Star', key: 'K' },
-            ...fromLibrary('Shapes'),
-        ],
-    },
-    {
-        name: 'Flowchart',
-        entries: [
-            { tool: 'cylinder', icon: Database, label: 'Database', key: 'B' },
-            { tool: 'parallelogram', icon: Shapes, label: 'Data', key: 'I' },
-            { tool: 'document', icon: FileText, label: 'Document', key: 'U' },
-            { tool: 'process', icon: Columns3, label: 'Process', key: 'N' },
-            { tool: 'cloud', icon: Cloud, label: 'Cloud', key: 'C' },
-            ...fromLibrary('Flowchart'),
-        ],
-    },
-    { name: 'UI kit', fold: 'UI kit', entries: fromLibrary('UI kit') },
-    { name: 'Software', fold: 'Software', entries: fromLibrary('Software') },
-    {
-        name: 'Architecture',
-        fold: 'Architecture',
-        entries: fromLibrary('Architecture'),
-    },
-    ...electrical,
-];
-
-const shapes = groups.flatMap((group) => group.entries);
 
 // The shapes button wears the last shape picked, by click or by key, so the
 // one being drawn over and over is where the eye already is
@@ -272,97 +131,6 @@ const placeShape = (shape: MyShape) => {
     open.value = false;
     search.value = '';
 };
-
-// What is wanted most comes first: on a prototype's board the UI kit, in a
-// circuit the parts to wire up -- which only a circuit has
-const ordered = computed(() => {
-    const kept = props.lean
-        ? groups.filter((group) => group.fold === 'Breadboard')
-        : props.circuit
-          ? groups
-          : groups.filter((group) => group.fold !== 'Breadboard');
-    const first: Fold | null = props.circuit
-        ? 'Breadboard'
-        : props.kitFirst
-          ? 'UI kit'
-          : null;
-
-    return first
-        ? [
-              ...kept.filter((group) => group.fold === first),
-              ...kept.filter((group) => group.fold !== first),
-          ]
-        : kept;
-});
-
-const shown = computed(() => {
-    const term = search.value.trim().toLowerCase();
-
-    if (!term) {
-        return ordered.value;
-    }
-
-    return ordered.value
-        .map((group) => ({
-            ...group,
-            entries: group.entries.filter(
-                (entry) =>
-                    entry.label.toLowerCase().includes(term) ||
-                    entry.symbol?.id.includes(term) ||
-                    entry.symbol?.aliases.some((alias) =>
-                        alias.includes(term),
-                    ) ||
-                    entry.shape?.id.includes(term) ||
-                    entry.shape?.aliases?.some((alias) => alias.includes(term)),
-            ),
-        }))
-        .filter((group) => group.entries.length);
-});
-
-// Where each folded set begins, to say so once above it
-const firstOf = computed(() => {
-    const first = new Map<string, Fold>();
-
-    for (const group of shown.value) {
-        if (group.fold && ![...first.values()].includes(group.fold)) {
-            first.set(group.name, group.fold);
-        }
-    }
-
-    return first;
-});
-
-// A board is for any kind of diagram: the shapes of one kind of diagram are
-// a row until somebody wants them, and then stay open for whoever does. A
-// search looks through them either way.
-const folds: Record<Fold, { open: Ref<boolean>; title: string }> = {
-    'UI kit': {
-        open: useLocalStorage('board.fold.uikit', false),
-        title: 'Bars, buttons, fields, lists and cards, for the screens of a prototype',
-    },
-    Software: {
-        open: useLocalStorage('board.fold.software', false),
-        title: 'Tables, classes, actors, packages, notes and lifelines',
-    },
-    Architecture: {
-        open: useLocalStorage('board.fold.architecture', false),
-        title: 'Servers, users, screens, queues and storage',
-    },
-    Electrical: {
-        open: useLocalStorage('board.electrical', false),
-        title: 'Symbols for circuits: parts with pins, joined by wires',
-    },
-    Breadboard: {
-        open: useLocalStorage('board.fold.breadboard', false),
-        title: 'A breadboard, an Arduino, batteries and parts as they look, to wire up and run',
-    },
-};
-
-const unfolded = (fold: Fold) =>
-    folds[fold].open.value ||
-    search.value.trim() !== '' ||
-    (fold === 'UI kit' && !!props.kitFirst) ||
-    (fold === 'Breadboard' && !!props.circuit);
 
 const circuitFromText = () => {
     emit('circuit-text');
@@ -429,149 +197,22 @@ const pickShape = (entry: Entry) => {
                             />
                         </button>
                     </PopoverTrigger>
-                    <PopoverContent
-                        side="top"
-                        align="center"
-                        :side-offset="12"
-                        class="max-h-[min(30rem,70svh)] w-64 overflow-y-auto p-2.5 data-[state=closed]:animate-none"
-                        data-test="shape-flyout"
-                    >
-                        <SearchField
-                            v-model="search"
-                            placeholder="Search shapes"
-                            compact
-                            data-test="shape-search"
-                        />
-
-                        <MyShapesSection
-                            v-if="myShapes"
-                            :shapes="myShapes"
-                            :search="search"
-                            @place="placeShape"
-                            @rename="
-                                (shape, name) =>
-                                    emit('rename-shape', shape, name)
-                            "
-                            @remove="emit('remove-shape', $event)"
-                        />
-
-                        <template v-for="group in shown" :key="group.name">
-                            <!-- Above the first of a folded set: the row that unfolds
-                                 it -- and, for circuits, the other way to put one on -->
-                            <div
-                                v-if="firstOf.get(group.name)"
-                                class="library-electrical"
-                            >
-                                <button
-                                    type="button"
-                                    class="library-fold"
-                                    :aria-expanded="unfolded(group.fold!)"
-                                    :title="folds[group.fold!].title"
-                                    :data-test="`${group.fold!.toLowerCase()}-toggle`"
-                                    @click="
-                                        folds[group.fold!].open.value =
-                                            !folds[group.fold!].open.value
-                                    "
-                                >
-                                    <ChevronRight
-                                        class="size-3.5 transition-transform"
-                                        :class="{
-                                            'rotate-90': unfolded(group.fold!),
-                                        }"
-                                    />
-                                    {{ group.fold }}
-                                </button>
-                                <button
-                                    v-if="
-                                        group.fold === 'Electrical' &&
-                                        unfolded(group.fold)
-                                    "
-                                    type="button"
-                                    class="library-link"
-                                    title="Write a circuit as text and have it laid out"
-                                    data-test="circuit-from-text"
-                                    @click="circuitFromText"
-                                >
-                                    From text…
-                                </button>
-                            </div>
-                            <section
-                                v-if="!group.fold || unfolded(group.fold)"
-                                :class="
-                                    group.fold === group.name
-                                        ? 'mt-1.5'
-                                        : 'mt-2.5'
-                                "
-                            >
-                                <!-- A set of one group is named by its row already -->
-                                <p
-                                    v-if="group.fold !== group.name"
-                                    class="library-heading"
-                                >
-                                    {{ group.name }}
-                                </p>
-                                <div class="library-grid">
-                                    <Tip
-                                        v-for="entry in group.entries"
-                                        :key="entry.tool"
-                                        :text="titleOf(entry)"
-                                    >
-                                        <button
-                                            type="button"
-                                            class="library-item"
-                                            :class="{
-                                                'is-active':
-                                                    tool === entry.tool,
-                                            }"
-                                            :data-test="`tool-${entry.tool}`"
-                                            @click="pickShape(entry)"
-                                        >
-                                            <SymbolIcon
-                                                v-if="entry.symbol"
-                                                :symbol="entry.symbol"
-                                                class="size-7"
-                                            />
-                                            <ShapeIcon
-                                                v-else-if="entry.shape"
-                                                :shape="entry.shape"
-                                                class="size-6"
-                                            />
-                                            <component
-                                                :is="entry.icon"
-                                                v-else
-                                                class="size-5"
-                                            />
-                                            <span>{{ entry.label }}</span>
-                                        </button>
-                                    </Tip>
-                                </div>
-                            </section>
-                        </template>
-
-                        <p v-if="!shown.length" class="library-empty">
-                            Nothing matches “{{ search }}”.
-                        </p>
-
-                        <!-- A circuit's other tools, put away until wanted -->
-                        <label
-                            v-if="circuit"
-                            class="library-tools"
-                            data-test="board-tools-library"
-                        >
-                            <span>
-                                Board tools
-                                <span class="library-tools-hint"
-                                    >Shapes, notes, pens and styles</span
-                                >
-                            </span>
-                            <Switch
-                                :model-value="!lean"
-                                @update:model-value="
-                                    emit('board-tools', $event)
-                                "
-                            />
-                        </label>
-                    </PopoverContent>
+                    <ShapeFlyout
+                        v-model:search="search"
+                        :tool="tool"
+                        :my-shapes="myShapes"
+                        :kit-first="kitFirst"
+                        :circuit="circuit"
+                        :lean="lean"
+                        @pick="pickShape"
+                        @circuit-text="circuitFromText"
+                        @board-tools="emit('board-tools', $event)"
+                        @place-shape="placeShape"
+                        @rename-shape="
+                            (shape, name) => emit('rename-shape', shape, name)
+                        "
+                        @remove-shape="emit('remove-shape', $event)"
+                    />
                 </Popover>
             </span>
         </Tip>
@@ -837,104 +478,5 @@ const pickShape = (entry: Entry) => {
 }
 .rail.is-compact .rail-divider {
     margin: 0 0.125rem;
-}
-
-.library-electrical {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-top: 0.625rem;
-    padding-top: 0.5rem;
-    border-top: 1px solid var(--border);
-}
-.library-fold {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.125rem 0.375rem 0.125rem 0.125rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-}
-.library-fold:hover {
-    background-color: var(--muted);
-}
-.library-link {
-    padding: 0.125rem 0.375rem;
-    font-size: 0.6875rem;
-    font-weight: 500;
-    color: var(--primary);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-}
-.library-link:hover {
-    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
-}
-
-.library-heading {
-    margin-bottom: 0.25rem;
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--muted-foreground);
-}
-
-.library-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2px;
-}
-
-.library-item {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.5rem 0.125rem 0.375rem;
-    font-size: 0.625rem;
-    color: var(--foreground);
-    border: 1px solid transparent;
-    border-radius: var(--radius-md);
-    cursor: pointer;
-}
-.library-item span {
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-.library-item:hover {
-    background-color: var(--muted);
-}
-.library-item.is-active {
-    color: var(--primary);
-    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
-    border-color: var(--primary);
-}
-
-.library-tools {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 0.625rem;
-    padding-top: 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-top: 1px solid var(--border);
-    cursor: pointer;
-}
-.library-tools-hint {
-    display: block;
-    font-weight: 400;
-    color: var(--muted-foreground);
-}
-
-.library-empty {
-    margin-top: 0.5rem;
-    font-size: 0.75rem;
-    color: var(--muted-foreground);
 }
 </style>
