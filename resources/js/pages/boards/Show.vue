@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
-import { Check, Copy, FileDown, Trash2 } from '@lucide/vue';
+import { Check, Copy, Ellipsis, FileDown, Trash2 } from '@lucide/vue';
 import { useDebounceFn, useEventListener } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
@@ -17,8 +17,13 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { copyToClipboard, formatRelativeTime, xsrfToken } from '@/lib/utils';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import BoardVersions from '@/features/boards/canvas/BoardVersions.vue';
@@ -339,6 +344,7 @@ const formats = computed<{ id: Format; label: string; hint: string }[]>(() => [
 
 const format = ref<Format>('pdf');
 const previewing = ref(false);
+const deleting = ref(false);
 const drawing = ref('Drawing the board…');
 
 function openExport(): void {
@@ -703,25 +709,53 @@ const statusLabel = computed(() => {
             <Button
                 variant="ghost"
                 size="sm"
+                class="hidden sm:inline-flex"
                 title="Export as a PDF or a picture"
                 data-test="board-export"
                 @click="openExport"
             >
                 <FileDown />
-                <span class="hidden sm:inline">Export</span>
+                Export
             </Button>
 
-            <Dialog>
-                <DialogTrigger as-child>
+            <Button
+                variant="ghost"
+                size="sm"
+                class="hidden sm:inline-flex"
+                :title="`Delete this ${noun}`"
+                data-test="delete-board"
+                @click="deleting = true"
+            >
+                <Trash2 />
+            </Button>
+
+            <!-- On a phone the two rarely wanted share one menu, so the title keeps its room -->
+            <DropdownMenu>
+                <DropdownMenuTrigger as-child>
                     <Button
                         variant="ghost"
                         size="sm"
-                        :title="`Delete this ${noun}`"
-                        data-test="delete-board"
+                        class="sm:hidden"
+                        aria-label="More"
+                        data-test="board-more"
                     >
-                        <Trash2 />
+                        <Ellipsis />
                     </Button>
-                </DialogTrigger>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuItem @select="openExport">
+                        <FileDown /> Export
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        variant="destructive"
+                        @select="deleting = true"
+                    >
+                        <Trash2 /> Delete {{ noun }}
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
+
+            <Dialog v-model:open="deleting">
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Delete this {{ noun }}?</DialogTitle>

@@ -148,16 +148,16 @@ try {
                 'a feed is read in Web',
                 (await kindsIn('Web')).includes('feed.read'),
             );
+            // Discord has a bot's steps too: its own, its webhook's among them
+            const discord = await kindsIn('Discord');
             check(
                 'Slack, Discord and Email are groups of their own',
                 JSON.stringify([
                     await kindsIn('Slack'),
-                    await kindsIn('Discord'),
                     await kindsIn('Email'),
                 ]) ===
                     JSON.stringify([
                         ['slack.send'],
-                        ['discord.send'],
                         // Mail coming in, and what is done with it, then sending
                         [
                             'trigger.mail',
@@ -167,8 +167,14 @@ try {
                             'mail.move',
                             'mail.send',
                         ],
-                    ]),
-                JSON.stringify(await kindsIn('Email')),
+                    ]) &&
+                    discord.includes('discord.send') &&
+                    discord.every((kind) => kind.startsWith('discord.')),
+                JSON.stringify([
+                    await kindsIn('Slack'),
+                    discord,
+                    await kindsIn('Email'),
+                ]),
             );
 
             const settings = page.locator('[data-step-settings]');

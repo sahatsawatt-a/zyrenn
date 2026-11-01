@@ -261,14 +261,16 @@ await runBoard(
         });
 
         await open(page, `${base}/admin/test-runs`);
+        // In the sidebar's Help & admin menu, at its foot
+        await test('sidebar-help').click();
+        const listed = page.getByRole('menuitem', { name: 'Test runs' });
+        await listed.waitFor();
         check(
             "the app's own test runs are a page of their own, in the sidebar for an admin",
-            (await page
-                .locator('[data-sidebar="menu-button"]', {
-                    hasText: 'Test runs',
-                })
-                .count()) === 1,
+            (await listed.count()) === 1,
         );
+        await page.keyboard.press('Escape');
+        await listed.waitFor({ state: 'detached' });
         const kept = test('tests-history').getByRole('button').filter({
             hasText: '0/1 passed',
         });

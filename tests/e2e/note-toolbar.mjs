@@ -139,6 +139,10 @@ await runBoard(
                 ) === '0',
             page.url(),
         );
+
+        // Away from the folder before it is taken away: its list, following
+        // its space live, would ask for it again once it is gone
+        await open(page, `${base}/notes`);
     },
     { canvas: false },
 );

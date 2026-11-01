@@ -56,14 +56,28 @@ const forget = () =>
         `$u = ${user}; $u->workflows()->where('title', '${TITLE}')->delete(); $u->connections()->where('name', '${ACCOUNT_NAME}')->delete();`,
     );
 
+/**
+ * The list of every service to connect: "Add connection" over one's
+ * connections, or, with none yet, "Or choose from everything" under the
+ * ways to begin.
+ */
+const chooseService = (page) =>
+    page
+        .locator('[data-connection-add]')
+        .or(page.getByRole('button', { name: 'Or choose from everything' }))
+        .click();
+
 // --- the connection: a token, a usual repository, a webhook secret ---
 const failedForm = await runBoard(
     '/settings/connections',
     async ({ page, check }) => {
         const sheet = page.locator('[data-slot="sheet-content"]');
 
-        await page.locator('[data-connection-add]').click();
+        await chooseService(page);
         await sheet.locator('[data-service="github"]').click();
+        // Its token and repository are for steps that act on GitHub alone:
+        // under "More options", a connection that only starts needing none
+        await sheet.locator('[data-connection-more]').click();
         await sheet.locator('#connection-token').waitFor();
         check(
             'a GitHub account asks for a token, a usual repository and a webhook secret',
@@ -157,8 +171,11 @@ const failedPhone = await runBoard(
 
         const sheet = page.locator('[data-slot="sheet-content"]');
 
-        await page.locator('[data-connection-add]').click();
+        await chooseService(page);
         await sheet.locator('[data-service="github"]').click();
+        // Its token and repository are for steps that act on GitHub alone:
+        // under "More options", a connection that only starts needing none
+        await sheet.locator('[data-connection-more]').click();
         await sheet.locator('#connection-token').waitFor();
         check(
             'on a phone the form fits, and nothing runs off the side',

@@ -119,9 +119,10 @@ const failedEditor = await runBoard(
             .evaluateAll((steps) =>
                 steps.map((step) => step.getAttribute('data-palette-step')),
             );
-        // Every PromptX kind the app has, and nothing of another group's
+        // Every PromptX kind the app has, and nothing of another group's --
+        // its one-call API steps apart, on the palette's other tab
         const all = tinker(
-            `echo collect(App\\Support\\Workflow\\NodeTypes::shown())->where('group', 'promptx')->count();`,
+            `echo collect(App\\Support\\Workflow\\NodeTypes::shown())->where('group', 'promptx')->reject(fn ($type) => str_contains($type['type'], '.api.'))->count();`,
         );
         check(
             'PromptX has a group of its own, with a step for each of its calls',

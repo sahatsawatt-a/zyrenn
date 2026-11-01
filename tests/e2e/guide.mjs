@@ -5,9 +5,9 @@ import { SHOTS, runBoard, open } from './harness.mjs';
 await runBoard(
     '/dashboard',
     async ({ page, check }) => {
-        await page
-            .locator('[data-sidebar="menu-button"]', { hasText: 'Guide' })
-            .click();
+        // In the sidebar's Help menu, at its foot
+        await page.locator('[data-test="sidebar-help"]').click();
+        await page.getByRole('menuitem', { name: 'Guide' }).click();
         await page.waitForURL((url) => url.pathname === '/guide');
         check('the sidebar opens the guide in the app', true, page.url());
 

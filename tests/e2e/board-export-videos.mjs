@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { open, runBoard, tinker } from './harness.mjs';
+import { open, runBoard, tinker, until } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 const WHO = process.env.E2E_EMAIL ?? 'test@example.com';
@@ -65,6 +65,19 @@ await runBoard(
             return path;
         };
 
+        // A WebM put in the Drive is made MP4 in its place, by a worker: what
+        // the zip holds is that, at the size the Drive keeps
+        const size = Number(
+            await until(
+                () =>
+                    tinker(
+                        `$film = App\\Models\\Drive\\DriveFile::where('ref_id', '${film}')->first(); echo $film->mime === 'video/mp4' ? $film->size : '';`,
+                    ) || null,
+                { timeout: 60000, every: 500 },
+            ),
+        );
+        check('the video in the Drive is made MP4', size > 0, `${size}`);
+
         // ------------------------------------------------- with a video
         await open(page, `${base}/boards/${withVideo}`);
         await b.ready();
@@ -90,15 +103,15 @@ await runBoard(
         check(
             'it holds the PDF, and the video beside it',
             listed.includes(`Video board ${RUN}.pdf`) &&
-                listed.includes(`videos/Demo ${RUN}.webm`) &&
+                listed.includes(`videos/Demo ${RUN}.mp4`) &&
                 listed.length === 2,
             listed.join(', '),
         );
         check(
             'the video in it is the one in the Drive, whole',
-            execFileSync('unzip', ['-p', zipped, `videos/Demo ${RUN}.webm`], {
+            execFileSync('unzip', ['-p', zipped, `videos/Demo ${RUN}.mp4`], {
                 maxBuffer: 16 * 1024 * 1024,
-            }).length === 1584449,
+            }).length === size,
         );
         check(
             'every file in it is as it was written',

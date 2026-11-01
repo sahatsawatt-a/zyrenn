@@ -49,9 +49,9 @@ export const TOURS: Tour[] = [
                 text: 'Workflows',
             },
             {
-                say: 'And the Guide, for how all of it works whenever you need it.',
-                at: MENU,
-                text: 'Guide',
+                // At the sidebar's foot, in the Help menu with the rest of help
+                say: 'And Help, with the Guide in it, for how all of it works whenever you need it.',
+                at: '[data-test="sidebar-help"]',
             },
         ],
     },

@@ -83,7 +83,12 @@ await runBoard(
         const sqlBlocks = () =>
             page
                 .locator('.code-block-wrapper')
-                .filter({ has: page.locator('select', { hasText: 'SQL' }) })
+                // Its language, shown on the block's own Select
+                .filter({
+                    has: page.locator('[aria-label="Language"]', {
+                        hasText: 'SQL Database',
+                    }),
+                })
                 .locator('pre code')
                 .allInnerTexts();
 
