@@ -464,7 +464,7 @@ const openPage = (id: string, key: string) => {
                 class="text-muted-foreground text-sm"
             >
                 The document reader isn’t running on this machine
-                (docker-compose.layout.yml, LAYOUT_URL), so only the test pages
+                (docker/layout/compose.yml, LAYOUT_URL), so only the test pages
                 can be seen.
             </p>
             <template v-else>

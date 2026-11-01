@@ -243,7 +243,7 @@ const pick = async (at: number | null) => {
         <template v-else>
             <p v-if="!tab.on" class="text-muted-foreground text-sm">
                 Text-to-speech isn’t running on this machine
-                (docker-compose.tts.yml, TTS_URL).
+                (docker/tts/compose.yml, TTS_URL).
             </p>
 
             <section v-if="tab.on" class="flex flex-col gap-3">
