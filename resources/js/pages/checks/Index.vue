@@ -8,7 +8,7 @@ import type {
     Pace,
     Speed,
     SuiteSummary,
-} from '@/features/browser/steps';
+} from '@/features/browser/types';
 
 // Browser checks: suites of checks of any public site, kept in one's own
 // space or a project's, built by clicking through its pages and run in a

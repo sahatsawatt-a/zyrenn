@@ -10,7 +10,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { ask } from './http';
-import type { Limits, Suite, Waits } from './steps';
+import type { Limits, Suite, Waits } from './types';
 
 // How long a suite's checks wait for a slow site: each step, and each check
 // as a whole -- chosen up to the most anyone may choose, which an admin sets

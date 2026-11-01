@@ -4,10 +4,8 @@ import {
     ArrowUp,
     ChevronDown,
     Copy,
-    Crosshair,
     EllipsisVertical,
     Frame,
-    HardDrive,
     MessageSquareText,
     Plus,
     Trash2,
@@ -22,7 +20,6 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Input } from '@/components/ui/input';
 import {
     Select,
     SelectContent,
@@ -35,74 +32,15 @@ import {
 import DriveFileDialog from '@/features/chat/components/DriveFileDialog.vue';
 import type { DriveFile } from '@/lib/drive';
 import { KIND_ICONS, KIND_TONE } from './icons';
+import StepFields from './components/steps/StepFields.vue';
+import StepFilm from './components/steps/StepFilm.vue';
 import PickDialog from './PickDialog.vue';
 import PointerFields from './PointerFields.vue';
-import {
-    DEVICE_KEYS,
-    DEVICE_KINDS,
-    GROUPS,
-    KEYS,
-    KINDS,
-    SETTINGS,
-    lingers,
-    say,
-} from './steps';
-import type { Look, Step, StepGroup, StepKind, Thing } from './steps';
+import { say } from './say';
+import { DEVICE_KINDS, GROUPS, KINDS, SETTINGS } from './steps';
+import type { Step, StepGroup, StepKind } from './steps';
+import type { Look, Thing } from './types';
 import Tip from '@/components/common/Tip.vue';
-
-// How long a demo film stays on a step, and how long a step may wait, as
-// choices: "Auto" (its caption's time, or the pace's) and "the suite's" are
-// what is left out
-const AUTO = 'auto';
-const STAYS = [0, 1, 2, 3, 5, 8, 10, 15, 20, 30];
-const GIVE_UPS = [5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 300];
-
-const seconds = (value: number) =>
-    value === 0 ? 'No pause' : `${Number(value.toFixed(1))} s`;
-
-/** The choices, with what is set now kept among them. */
-const choices = (all: number[], now: number | string | null | undefined) =>
-    [
-        ...new Set([
-            ...all,
-            ...(now == null || now === '' ? [] : [Number(now)]),
-        ]),
-    ].sort((a, b) => a - b);
-
-const autoStay = (step: Step) => {
-    const at = lingers(step);
-
-    return at === 0 ? 'no pause' : `${Math.round(at)} s`;
-};
-
-/** How long its caption is up for, all told. */
-const shownFor = (step: Step) =>
-    `${Math.round(step.wait == null ? lingers(step) : Number(step.wait))} s`;
-
-// A caption box as tall as what is written in it, up to a point
-const grow = (el: HTMLTextAreaElement) => {
-    el.style.height = 'auto';
-    el.style.height = `${Math.min(el.scrollHeight + 2, 240)}px`;
-};
-// (and again when its width changes: on a narrower screen its words take more lines)
-const watchers = new WeakMap<HTMLTextAreaElement, ResizeObserver>();
-const vGrow = {
-    mounted: (el: HTMLTextAreaElement) => {
-        grow(el);
-        el.addEventListener('input', () => grow(el));
-        let width = el.clientWidth;
-        const watcher = new ResizeObserver(() => {
-            if (el.clientWidth !== width) {
-                width = el.clientWidth;
-                grow(el);
-            }
-        });
-        watcher.observe(el);
-        watchers.set(el, watcher);
-    },
-    updated: grow,
-    unmounted: (el: HTMLTextAreaElement) => watchers.get(el)?.disconnect(),
-};
 
 // One check's steps, one under another, each said in a line -- what it does,
 // in words -- and opened to change it: what it does, and what it needs (the
@@ -144,10 +82,6 @@ const GROUPED = computed(() =>
         }))
         .filter((one) => one.kinds.length > 0),
 );
-
-const placeholderOf = (step: Step) =>
-    (props.device ? KINDS[step.do].onDevice : undefined) ??
-    KINDS[step.do].placeholder;
 
 // Those being changed: open, the rest said in a line. A step not yet
 // written in full starts open.
@@ -277,26 +211,11 @@ function picked(thing: Thing) {
     }
 }
 
-/** Its words written by hand: no longer where it was picked from. */
-function wrote(step: Step) {
-    delete step.selector;
-    delete step.nth;
-    delete step.frame;
-    emit('change');
-}
-
 // A page to pick from needs a page opened first; a device's screen is there already
 const canPick = (at: number) =>
     !props.readonly &&
     !!props.look &&
     (props.device || (at > 0 && props.steps[0].do === 'open'));
-
-/** A setting chosen: set to the first it may be set to. */
-function setWhat(step: Step, what: string) {
-    step.target = what;
-    step.text = Object.keys(SETTINGS[what].to)[0];
-    emit('change');
-}
 
 // ------------------------------------------------------------ A file from the Drive
 const filing = ref<Step | null>(null);
@@ -449,204 +368,15 @@ function filed(file: DriveFile) {
                     </SelectContent>
                 </Select>
 
-                <div class="flex min-w-0 flex-col gap-2 sm:flex-row">
-                    <Input
-                        v-if="step.do === 'open'"
-                        v-model="step.url"
-                        :readonly="readonly"
-                        :placeholder="KINDS.open.placeholder"
-                        aria-label="The page's address"
-                        class="h-8"
-                        data-test="step-url"
-                        @update:model-value="emit('change')"
-                    />
-                    <div
-                        v-if="
-                            KINDS[step.do].fields.includes('target') &&
-                            step.do !== 'set'
-                        "
-                        class="flex min-w-0 flex-1 gap-1"
-                    >
-                        <Input
-                            v-model="step.target"
-                            :readonly="readonly"
-                            :placeholder="placeholderOf(step)"
-                            aria-label="What it is about"
-                            class="h-8"
-                            data-test="step-target"
-                            @update:model-value="wrote(step)"
-                        />
-                        <Tip
-                            v-if="canPick(at)"
-                            :text="
-                                device
-                                    ? 'Pick it from the screen'
-                                    : 'Pick it from the page'
-                            "
-                        >
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="h-8 shrink-0"
-                                data-test="step-pick"
-                                @click="startPicking(at)"
-                            >
-                                <Crosshair />
-                                <span class="hidden sm:inline">Pick</span>
-                            </Button>
-                        </Tip>
-                    </div>
-                    <Input
-                        v-if="
-                            step.do === 'type' ||
-                            step.do === 'paste' ||
-                            step.do === 'choose' ||
-                            step.do === 'address' ||
-                            step.do === 'launch' ||
-                            step.do === 'clear'
-                        "
-                        v-model="step.text"
-                        :readonly="readonly"
-                        :placeholder="
-                            step.do === 'address' ||
-                            step.do === 'launch' ||
-                            step.do === 'clear'
-                                ? KINDS[step.do].placeholder
-                                : KINDS[step.do].textLabel
-                        "
-                        :aria-label="KINDS[step.do].textLabel"
-                        class="h-8 min-w-0 sm:flex-1"
-                        data-test="step-text"
-                        @update:model-value="emit('change')"
-                    />
-                    <!-- A drag's common case: from one thing onto another -->
-                    <Input
-                        v-if="step.do === 'drag'"
-                        :model-value="step.onto ?? ''"
-                        :readonly="readonly"
-                        placeholder="Dropped onto…"
-                        aria-label="What it is dropped onto"
-                        class="h-8 min-w-0 sm:flex-1"
-                        data-test="step-onto"
-                        @update:model-value="
-                            step.onto = String($event) || undefined;
-                            emit('change');
-                        "
-                    />
-                    <!-- A device's setting, and what it is set to -->
-                    <template v-if="step.do === 'set'">
-                        <Select
-                            :model-value="step.target ?? 'airplane'"
-                            :disabled="readonly"
-                            @update:model-value="
-                                setWhat(step, $event as string)
-                            "
-                        >
-                            <SelectTrigger
-                                class="w-full sm:w-44"
-                                size="sm"
-                                aria-label="What to set"
-                                data-test="step-setting"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    v-for="(one, what) in SETTINGS"
-                                    :key="what"
-                                    :value="what"
-                                    >{{ one.label }}</SelectItem
-                                >
-                            </SelectContent>
-                        </Select>
-                        <Select
-                            :model-value="step.text ?? ''"
-                            :disabled="readonly"
-                            @update:model-value="
-                                step.text = $event as string;
-                                emit('change');
-                            "
-                        >
-                            <SelectTrigger
-                                class="w-full sm:w-40"
-                                size="sm"
-                                aria-label="What to set it to"
-                                data-test="step-setting-to"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem
-                                    v-for="(label, to) in SETTINGS[
-                                        step.target ?? 'airplane'
-                                    ]?.to ?? {}"
-                                    :key="to"
-                                    :value="to"
-                                    >{{ label }}</SelectItem
-                                >
-                            </SelectContent>
-                        </Select>
-                    </template>
-                    <Button
-                        v-if="step.do === 'upload' || step.do === 'install'"
-                        variant="outline"
-                        size="sm"
-                        class="h-8 min-w-0 shrink justify-start sm:max-w-56"
-                        :disabled="readonly"
-                        data-test="step-file"
-                        @click="chooseFile(step)"
-                    >
-                        <HardDrive />
-                        <span class="truncate">{{
-                            step.text ||
-                            (step.do === 'install'
-                                ? 'Choose the .apk from the Drive'
-                                : 'Choose a file from the Drive')
-                        }}</span>
-                    </Button>
-                    <Select
-                        v-if="step.do === 'press'"
-                        :model-value="step.key ?? 'Enter'"
-                        :disabled="readonly"
-                        @update:model-value="
-                            step.key = $event as string;
-                            emit('change');
-                        "
-                    >
-                        <SelectTrigger
-                            class="w-40"
-                            size="sm"
-                            aria-label="Which key"
-                            data-test="step-key"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem
-                                v-for="key in device ? DEVICE_KEYS : KEYS"
-                                :key="key"
-                                :value="key"
-                                >{{ key }}</SelectItem
-                            >
-                        </SelectContent>
-                    </Select>
-                    <p
-                        v-if="!KINDS[step.do].fields.length"
-                        class="text-muted-foreground self-center text-xs"
-                    >
-                        {{
-                            step.do === 'back'
-                                ? device
-                                    ? 'Goes back, as the device’s back button does.'
-                                    : 'Goes back to the page before, as the browser’s back button does.'
-                                : step.do === 'up'
-                                  ? 'Lets go of what was pressed and held, with any keys held.'
-                                  : device
-                                    ? 'A picture of the screen as it is now, kept with the run.'
-                                    : 'A picture of the page as it is now, kept with the run.'
-                        }}
-                    </p>
-                </div>
+                <StepFields
+                    :step="step"
+                    :readonly="readonly"
+                    :device="device"
+                    :can-pick="canPick(at)"
+                    @change="emit('change')"
+                    @pick="startPicking(at)"
+                    @file="chooseFile(step)"
+                />
 
                 <PointerFields
                     v-if="['down', 'move', 'drag'].includes(step.do)"
@@ -655,137 +385,13 @@ function filed(file: DriveFile) {
                     @change="emit('change')"
                 />
 
-                <!-- For a demo film: what to tell whoever watches, how long the
-                     film stays on it; for a slow site: how long it may wait -->
-                <div
-                    v-if="
-                        !readonly ||
-                        step.note ||
-                        step.wait != null ||
-                        step.timeout != null
-                    "
-                    class="space-y-2 sm:col-span-2"
-                >
-                    <label class="block space-y-1">
-                        <span
-                            class="text-muted-foreground flex items-baseline justify-between gap-2 text-xs"
-                        >
-                            Caption in a demo film
-                            <span
-                                v-if="step.note?.trim()"
-                                class="tabular-nums"
-                                data-test="step-note-says"
-                                >{{ step.note.trim().length }}/600 · up about
-                                {{ shownFor(step) }}</span
-                            >
-                        </span>
-                        <textarea
-                            v-model="step.note"
-                            v-grow
-                            :readonly="readonly"
-                            rows="2"
-                            maxlength="600"
-                            class="bg-background dark:bg-input/30 border-input block w-full resize-none rounded-md border px-3 py-2 text-sm leading-relaxed"
-                            placeholder="Optional: what to tell whoever watches this step"
-                            aria-label="Caption in a demo film"
-                            data-test="step-note"
-                            @input="emit('change')"
-                        />
-                    </label>
-                    <div class="grid grid-cols-2 gap-2 sm:max-w-md">
-                        <label class="space-y-1">
-                            <span class="text-muted-foreground block text-xs"
-                                >Stays on screen</span
-                            >
-                            <Select
-                                :model-value="
-                                    step.wait == null
-                                        ? AUTO
-                                        : String(Number(step.wait))
-                                "
-                                :disabled="readonly"
-                                @update:model-value="
-                                    step.wait =
-                                        $event === AUTO ? null : Number($event);
-                                    emit('change');
-                                "
-                            >
-                                <Tip
-                                    text="How long a demo film stays on this step once it is done"
-                                >
-                                    <SelectTrigger
-                                        size="sm"
-                                        class="w-full"
-                                        aria-label="How long a demo film stays on this step"
-                                        data-test="step-wait"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                </Tip>
-                                <SelectContent>
-                                    <SelectItem :value="AUTO"
-                                        >Auto · {{ autoStay(step) }}</SelectItem
-                                    >
-                                    <SelectItem
-                                        v-for="one in choices(STAYS, step.wait)"
-                                        :key="one"
-                                        :value="String(one)"
-                                        >{{ seconds(one) }}</SelectItem
-                                    >
-                                </SelectContent>
-                            </Select>
-                        </label>
-                        <!-- For a slow page or a long job: this step alone waits longer -->
-                        <label class="space-y-1">
-                            <span class="text-muted-foreground block text-xs"
-                                >Gives up after</span
-                            >
-                            <Select
-                                :model-value="
-                                    step.timeout == null
-                                        ? AUTO
-                                        : String(step.timeout)
-                                "
-                                :disabled="readonly"
-                                @update:model-value="
-                                    step.timeout =
-                                        $event === AUTO ? null : Number($event);
-                                    emit('change');
-                                "
-                            >
-                                <Tip
-                                    :text="`How long this step waits for the site before it fails, up to ${stepMost ?? 60} s`"
-                                >
-                                    <SelectTrigger
-                                        size="sm"
-                                        class="w-full"
-                                        aria-label="How long this step waits for the site before it fails"
-                                        data-test="step-timeout"
-                                    >
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                </Tip>
-                                <SelectContent>
-                                    <SelectItem :value="AUTO"
-                                        >Suite's
-                                        {{ stepLimit ?? 10 }} s</SelectItem
-                                    >
-                                    <SelectItem
-                                        v-for="one in choices(
-                                            GIVE_UPS.filter(
-                                                (it) => it <= (stepMost ?? 60),
-                                            ),
-                                            step.timeout,
-                                        )"
-                                        :key="one"
-                                        :value="String(one)"
-                                        >{{ seconds(one) }}</SelectItem
-                                    >
-                                </SelectContent>
-                            </Select>
-                        </label>
-                    </div>
-                </div>
+                <StepFilm
+                    :step="step"
+                    :readonly="readonly"
+                    :step-limit="stepLimit"
+                    :step-most="stepMost"
+                    @change="emit('change')"
+                />
             </div>
         </li>
     </ol>

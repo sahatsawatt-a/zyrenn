@@ -20,6 +20,7 @@ use App\Support\Browser\SuiteVersions;
 use App\Support\Device\Android;
 use App\Support\Device\DeviceCheck;
 use App\Support\Device\Devices;
+use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -64,11 +65,7 @@ class BrowserCheckController extends Controller
     {
         Devices::mustBeAllowed($request->user());
 
-        try {
-            return response()->json(['devices' => Devices::all()]);
-        } catch (RuntimeException $problem) {
-            return response()->json(['message' => $problem->getMessage()], 502);
-        }
+        return self::said(fn () => ['devices' => Devices::all()]);
     }
 
     /**
@@ -197,23 +194,14 @@ class BrowserCheckController extends Controller
     {
         Gate::authorize('update', $suite);
 
-        $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:200'],
-            'size' => ['nullable', Rule::in(BrowserCheck::SIZES)],
-            'device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
-            ...BrowserCheck::stepRules('steps', complete: false),
-        ]);
+        $validated = $request->validate(self::pageRules());
         $steps = $validated['steps'];
 
         // A device's screen as it is now: its steps are not done again to get there
         if (isset($validated['device'])) {
             Devices::mustBeAllowed($request->user());
 
-            try {
-                return response()->json(DeviceCheck::look($validated['device']));
-            } catch (RuntimeException $problem) {
-                return response()->json(['message' => $problem->getMessage()], 502);
-            }
+            return self::said(fn () => DeviceCheck::look($validated['device']));
         }
 
         if ($steps[0]['do'] !== 'open') {
@@ -226,12 +214,8 @@ class BrowserCheckController extends Controller
             throw ValidationException::withMessages(['steps' => "To get to the page -- {$missing}."]);
         }
 
-        try {
-            // An admin may look at this machine's network too
-            return response()->json(BrowserCheck::look($steps, $suite->valuesFor($steps), $validated['size'] ?? 'desktop', (bool) $request->user()->is_admin));
-        } catch (RuntimeException $problem) {
-            return response()->json(['message' => $problem->getMessage()], 502);
-        }
+        // An admin may look at this machine's network too
+        return self::said(fn () => BrowserCheck::look($steps, $suite->valuesFor($steps), $validated['size'] ?? 'desktop', (bool) $request->user()->is_admin));
     }
 
     /**
@@ -243,18 +227,9 @@ class BrowserCheckController extends Controller
     {
         Gate::authorize('update', $suite);
 
-        $validated = $request->validate([
-            'title' => ['nullable', 'string', 'max:200'],
-            'size' => ['nullable', Rule::in(BrowserCheck::SIZES)],
-            'device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
-            ...BrowserCheck::stepRules('steps', complete: false),
-        ]);
+        $validated = $request->validate(self::pageRules());
 
-        try {
-            return response()->json(LivePages::open($request->user(), $suite, $validated['steps'], $validated['size'] ?? 'desktop', title: (string) ($validated['title'] ?? ''), device: $validated['device'] ?? null));
-        } catch (RuntimeException $problem) {
-            return response()->json(['message' => $problem->getMessage()], 502);
-        }
+        return self::said(fn () => LivePages::open($request->user(), $suite, $validated['steps'], $validated['size'] ?? 'desktop', title: (string) ($validated['title'] ?? ''), device: $validated['device'] ?? null));
     }
 
     /** One more step on a live page: what came of it, and the page now. */
@@ -263,11 +238,7 @@ class BrowserCheckController extends Controller
         Gate::authorize('update', $this->liveSuite($request, $live));
         $validated = validator(['steps' => [$request->input('step')]], BrowserCheck::stepRules('steps'))->validate();
 
-        try {
-            return response()->json(LivePages::step($request->user(), $live, $validated['steps'][0]));
-        } catch (RuntimeException $problem) {
-            return response()->json(['message' => $problem->getMessage()], 502);
-        }
+        return self::said(fn () => LivePages::step($request->user(), $live, $validated['steps'][0]));
     }
 
     public function closeLive(Request $request, string $live): JsonResponse
@@ -276,6 +247,37 @@ class BrowserCheckController extends Controller
         LivePages::close($request->user(), $live);
 
         return response()->json(['ok' => true]);
+    }
+
+    /**
+     * What a check's first steps are, to get to a page: what look and
+     * openLive take.
+     *
+     * @return array<string, mixed>
+     */
+    private static function pageRules(): array
+    {
+        return [
+            'title' => ['nullable', 'string', 'max:200'],
+            'size' => ['nullable', Rule::in(BrowserCheck::SIZES)],
+            'device' => ['nullable', 'string', 'regex:'.DeviceCheck::DEVICE],
+            ...BrowserCheck::stepRules('steps', complete: false),
+        ];
+    }
+
+    /**
+     * What the browser or the device answered, or what went wrong there:
+     * the app is the go-between (502).
+     *
+     * @param  Closure(): mixed  $ask
+     */
+    private static function said(Closure $ask): JsonResponse
+    {
+        try {
+            return response()->json($ask());
+        } catch (RuntimeException $problem) {
+            return response()->json(['message' => $problem->getMessage()], 502);
+        }
     }
 
     /** The suite a live page is being built for, when the one asking opened it. */

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { RunState } from './steps';
+import type { RunState } from './types';
 import Tip from '@/components/common/Tip.vue';
 
 // How a suite's last runs went, oldest first, as a row of small bars: green

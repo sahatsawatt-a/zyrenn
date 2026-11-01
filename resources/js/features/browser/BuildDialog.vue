@@ -1,29 +1,7 @@
 <script setup lang="ts">
-import {
-    ArrowLeft,
-    AtSign,
-    Camera,
-    ChevronDown,
-    CornerDownLeft,
-    Eye,
-    EyeOff,
-    Globe,
-    Keyboard,
-    Loader2,
-    Lock,
-    Monitor,
-    Move,
-    MousePointer2,
-    MousePointerClick,
-    MoveDown,
-    Smartphone,
-    Tablet,
-    TabletSmartphone,
-    Undo2,
-} from '@lucide/vue';
+import { Loader2, Move } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, nextTick, ref, watch } from 'vue';
-import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -31,25 +9,17 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
 import DriveFileDialog from '@/features/chat/components/DriveFileDialog.vue';
 import type { DriveFile } from '@/lib/drive';
-import { KIND_ICONS, KIND_TONE } from './icons';
+import BuildStart from './components/build/BuildStart.vue';
+import BuildTools from './components/build/BuildTools.vue';
+import BuiltSteps from './components/build/BuiltSteps.vue';
+import PageBar from './components/build/PageBar.vue';
 import PageThings from './PageThings.vue';
-import { DEVICE_KEYS, KEYS, say } from './steps';
-import type { LivePage, LiveStep, Look, Size, Step, Thing } from './steps';
-import Tip from '@/components/common/Tip.vue';
+import { say } from './say';
+import type { Step } from './steps';
+import type { LivePage, LiveStep, Look, Size, Thing } from './types';
 
 // Building a check by clicking through the page, as a customer would. The
 // page is kept open in the browser on the server while it is built, so each
@@ -417,39 +387,8 @@ async function filed(file: DriveFile) {
     }
 }
 
-// ------------------------------------------------------------ Steps of no thing
-// Written rather than picked: what should be gone, what the address has
+// What should be gone, written for a step: kept while the dialog is
 const goneText = ref('');
-const goneOpen = ref(false);
-const addressText = ref('');
-const addressOpen = ref(false);
-
-watch(addressOpen, (now) => {
-    if (now && page.value) {
-        try {
-            addressText.value = new URL(page.value.url).pathname;
-        } catch {
-            addressText.value = '';
-        }
-    }
-});
-
-async function expectGone() {
-    const target = goneText.value.trim();
-
-    if (target && (await attempt({ do: 'gone', target }))) {
-        goneText.value = '';
-        goneOpen.value = false;
-    }
-}
-
-async function expectAddress() {
-    const text = addressText.value.trim();
-
-    if (text && (await attempt({ do: 'address', text }))) {
-        addressOpen.value = false;
-    }
-}
 
 function picture() {
     built.value.push({ do: 'shot' });
@@ -471,102 +410,6 @@ function finish() {
     );
     open.value = false;
 }
-
-// Where the page is now, as an address bar shows it
-const shownAddress = computed(() => {
-    const url = page.value?.url ?? built.value[0]?.url ?? '';
-
-    if (url.toLowerCase().startsWith('data:')) {
-        return { secure: false, host: 'A page of its own', path: '' };
-    }
-
-    try {
-        const parsed = new URL(url);
-
-        return {
-            secure: parsed.protocol === 'https:',
-            host: parsed.host,
-            path: `${parsed.pathname}${parsed.search}`.replace(/^\/$/, ''),
-        };
-    } catch {
-        return { secure: false, host: url, path: '' };
-    }
-});
-
-// On a device: a tap, or expecting to see
-const shownModes = computed(() =>
-    onDevice.value
-        ? MODES.filter(
-              (one) => one.value === 'click' || one.value === 'see',
-          ).map((one) =>
-              one.value === 'click'
-                  ? {
-                        ...one,
-                        label: 'Tap',
-                        title: 'A tap on the screen taps it on the device',
-                    }
-                  : one,
-          )
-        : MODES,
-);
-
-const MODES = [
-    {
-        value: 'click' as const,
-        label: 'Click',
-        icon: MousePointerClick,
-        title: 'A click on the page clicks it there',
-        test: 'build-click',
-    },
-    {
-        value: 'hover' as const,
-        label: 'Point at',
-        icon: MousePointer2,
-        title: 'A click on the page holds the pointer over it: a menu that opens on its own',
-        test: 'build-hover',
-    },
-    {
-        value: 'drag' as const,
-        label: 'Drag',
-        icon: Move,
-        title: 'Click what to drag, then what to drop it onto',
-        test: 'build-drag',
-    },
-    {
-        value: 'see' as const,
-        label: 'Expect to see',
-        icon: Eye,
-        title: 'A click on the page makes a step that it must be there',
-        test: 'build-see',
-    },
-];
-const SCREENS = [
-    {
-        value: 'desktop' as const,
-        label: 'Desktop',
-        icon: Monitor,
-        test: 'build-desktop',
-    },
-    {
-        value: 'tablet' as const,
-        label: 'Tablet',
-        icon: Tablet,
-        test: 'build-tablet',
-    },
-    {
-        value: 'phone' as const,
-        label: 'Phone',
-        icon: Smartphone,
-        test: 'build-phone',
-    },
-];
-// On the page's own bar, only their pictures
-const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
-    value,
-    icon,
-    title: label,
-    test: `${test}-now`,
-}));
 </script>
 
 <template>
@@ -617,284 +460,31 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
             </DialogDescription>
 
             <!-- Where it starts -->
-            <form
+            <BuildStart
                 v-if="!started"
-                class="mx-auto w-full max-w-lg space-y-4 py-6"
-                data-test="build-start"
-                @submit.prevent="begin"
-            >
-                <label class="block space-y-1.5 text-sm">
-                    <span class="font-medium">What it checks</span>
-                    <Input
-                        v-model="name"
-                        placeholder="Logging in, say"
-                        data-test="build-name"
-                    />
-                </label>
-                <div v-if="devices" class="space-y-1.5 text-sm">
-                    <span class="block font-medium">Where it is done</span>
-                    <SegmentTabs
-                        v-model="startIn"
-                        :options="[
-                            {
-                                value: 'page',
-                                label: 'In a browser',
-                                icon: Globe,
-                                test: 'build-in-browser',
-                            },
-                            {
-                                value: 'device',
-                                label: 'On an Android device',
-                                icon: TabletSmartphone,
-                                test: 'build-on-device',
-                            },
-                        ]"
-                        label="Where it is done"
-                    />
-                </div>
-                <label
-                    v-if="startIn === 'device'"
-                    class="block space-y-1.5 text-sm"
-                >
-                    <span class="font-medium">The app it starts in</span>
-                    <Input
-                        v-model="app"
-                        placeholder="Its package, e.g. com.example.app -- or empty to start where the device is"
-                        class="font-mono text-xs"
-                        data-test="build-app"
-                    />
-                </label>
-                <label v-else class="block space-y-1.5 text-sm">
-                    <span class="font-medium">The page it starts on</span>
-                    <div class="relative">
-                        <Globe
-                            class="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                        />
-                        <Input
-                            v-model="address"
-                            placeholder="https://"
-                            class="pl-9"
-                            data-test="build-address"
-                        />
-                    </div>
-                </label>
-                <div v-if="startIn === 'page'" class="space-y-1.5 text-sm">
-                    <span class="block font-medium"
-                        >The screen it is done on</span
-                    >
-                    <SegmentTabs
-                        v-model="size"
-                        :options="SCREENS"
-                        label="Screen"
-                    />
-                </div>
-                <Button
-                    type="submit"
-                    class="w-full"
-                    :disabled="
-                        startIn === 'page' &&
-                        !/^(https?:\/\/[^/\s]+|data:text\/html)/i.test(address)
-                    "
-                    data-test="build-open"
-                >
-                    {{
-                        startIn === 'device' ? 'Start on the device' : 'Open it'
-                    }}
-                </Button>
-            </form>
+                v-model:name="name"
+                v-model:start-in="startIn"
+                v-model:app="app"
+                v-model:address="address"
+                v-model:size="size"
+                :devices="devices"
+                @begin="begin"
+            />
 
             <template v-else>
                 <!-- What a click does, and steps of no thing on the page -->
-                <div class="flex flex-wrap items-center gap-2">
-                    <SegmentTabs
-                        v-model="mode"
-                        :options="shownModes"
-                        label="A click on the page"
-                    />
-                    <div class="bg-border hidden h-6 w-px sm:block" />
-                    <div class="flex">
-                        <Tip text="Press Enter">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="rounded-r-none"
-                                :disabled="!!doing || !pageId"
-                                data-test="build-enter"
-                                @click="attempt({ do: 'press', key: 'Enter' })"
-                            >
-                                <CornerDownLeft /> Enter
-                            </Button>
-                        </Tip>
-                        <Tip text="Press another key">
-                            <span class="inline-flex">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger as-child>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            class="rounded-l-none border-l-0 px-1.5"
-                                            :disabled="!!doing || !pageId"
-                                            aria-label="Press another key"
-                                            data-test="build-key"
-                                        >
-                                            <ChevronDown />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="start">
-                                        <DropdownMenuItem
-                                            v-for="key in onDevice
-                                                ? DEVICE_KEYS
-                                                : KEYS"
-                                            :key="key"
-                                            @select="
-                                                attempt({ do: 'press', key })
-                                            "
-                                            ><Keyboard /> Press
-                                            {{ key }}</DropdownMenuItem
-                                        >
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
-                            </span>
-                        </Tip>
-                    </div>
-                    <Tip v-if="onDevice" text="Scroll a screen down">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="!!doing || !pageId"
-                            data-test="build-scroll"
-                            @click="attempt({ do: 'scroll' })"
-                        >
-                            <MoveDown /> Scroll
-                        </Button>
-                    </Tip>
-                    <Tip
-                        :text="
-                            onDevice
-                                ? 'Go back, as the device’s back button does'
-                                : 'Go back to the page before'
-                        "
-                    >
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="!!doing || !pageId"
-                            data-test="build-back"
-                            @click="attempt({ do: 'back' })"
-                        >
-                            <ArrowLeft /> Back
-                        </Button>
-                    </Tip>
-                    <Tip
-                        text="Expect something not to be on the page: an error, a spinner"
-                    >
-                        <span class="inline-flex">
-                            <Popover v-model:open="goneOpen">
-                                <PopoverTrigger as-child>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="!!doing || !pageId"
-                                        data-test="build-gone"
-                                    >
-                                        <EyeOff /> Expect gone
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent class="w-72" align="start">
-                                    <form
-                                        class="space-y-2"
-                                        @submit.prevent="expectGone"
-                                    >
-                                        <p class="text-sm font-medium">
-                                            Expect not to see
-                                        </p>
-                                        <Input
-                                            v-model="goneText"
-                                            placeholder="An error, “Loading…”"
-                                            class="h-8"
-                                            data-test="build-gone-text"
-                                        />
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            class="w-full"
-                                            :disabled="
-                                                !goneText.trim() || !!doing
-                                            "
-                                            >Add</Button
-                                        >
-                                    </form>
-                                </PopoverContent>
-                            </Popover>
-                        </span>
-                    </Tip>
-                    <Tip
-                        v-if="!onDevice"
-                        text="Expect the page's address to have some words in it"
-                    >
-                        <span class="inline-flex">
-                            <Popover v-model:open="addressOpen">
-                                <PopoverTrigger as-child>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        :disabled="!!doing || !pageId"
-                                        data-test="build-address-check"
-                                    >
-                                        <AtSign /> Expect address
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent class="w-72" align="start">
-                                    <form
-                                        class="space-y-2"
-                                        @submit.prevent="expectAddress"
-                                    >
-                                        <p class="text-sm font-medium">
-                                            Expect the address to have
-                                        </p>
-                                        <Input
-                                            v-model="addressText"
-                                            placeholder="/thank-you"
-                                            class="h-8 font-mono text-xs"
-                                            data-test="build-address-text"
-                                        />
-                                        <Button
-                                            type="submit"
-                                            size="sm"
-                                            class="w-full"
-                                            :disabled="
-                                                !addressText.trim() || !!doing
-                                            "
-                                            >Add</Button
-                                        >
-                                    </form>
-                                </PopoverContent>
-                            </Popover>
-                        </span>
-                    </Tip>
-                    <Tip text="Take a picture of the page here">
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            :disabled="!!doing"
-                            data-test="build-shot"
-                            @click="picture"
-                        >
-                            <Camera /> Picture
-                        </Button>
-                    </Tip>
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        :disabled="
-                            !!doing || built.length <= (onDevice ? 0 : 1)
-                        "
-                        data-test="build-undo"
-                        @click="undo"
-                    >
-                        <Undo2 /> Undo
-                    </Button>
-                </div>
+                <BuildTools
+                    v-model:mode="mode"
+                    v-model:gone-text="goneText"
+                    :on-device="onDevice"
+                    :doing="doing"
+                    :page-id="pageId"
+                    :page="page"
+                    :count="built.length"
+                    :attempt="attempt"
+                    @picture="picture"
+                    @undo="undo"
+                />
 
                 <!-- A drag: what it is, picked; where it goes, next -->
                 <p
@@ -1006,67 +596,14 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                 <div
                     class="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border"
                 >
-                    <div
-                        class="bg-muted/50 flex items-center gap-2 border-b px-2 py-1.5"
-                    >
-                        <div
-                            v-if="onDevice"
-                            class="bg-background flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 text-xs"
-                            data-test="build-where"
-                        >
-                            <TabletSmartphone
-                                class="text-muted-foreground size-3 shrink-0"
-                            />
-                            <span class="truncate"
-                                ><span class="font-medium">{{
-                                    page?.device?.model ?? 'Android device'
-                                }}</span
-                                ><span
-                                    v-if="page?.title"
-                                    class="text-muted-foreground"
-                                >
-                                    · {{ page.title }}</span
-                                ></span
-                            >
-                            <Loader2
-                                v-if="doing"
-                                class="text-muted-foreground ml-auto size-3 shrink-0 animate-spin"
-                            />
-                        </div>
-                        <div
-                            v-else
-                            class="bg-background flex h-7 min-w-0 flex-1 items-center gap-1.5 rounded-md border px-2 text-xs"
-                            data-test="build-where"
-                        >
-                            <Lock
-                                v-if="shownAddress.secure"
-                                class="size-3 shrink-0 text-emerald-600"
-                            />
-                            <Globe
-                                v-else
-                                class="text-muted-foreground size-3 shrink-0"
-                            />
-                            <span class="truncate"
-                                ><span class="font-medium">{{
-                                    shownAddress.host
-                                }}</span
-                                ><span class="text-muted-foreground">{{
-                                    shownAddress.path
-                                }}</span></span
-                            >
-                            <Loader2
-                                v-if="doing"
-                                class="text-muted-foreground ml-auto size-3 shrink-0 animate-spin"
-                            />
-                        </div>
-                        <SegmentTabs
-                            v-if="!onDevice"
-                            :model-value="size"
-                            :options="SCREEN_ICONS"
-                            label="Screen"
-                            @update:model-value="resize"
-                        />
-                    </div>
+                    <PageBar
+                        :on-device="onDevice"
+                        :page="page"
+                        :url="page?.url ?? built[0]?.url ?? ''"
+                        :doing="doing"
+                        :size="size"
+                        @resize="resize"
+                    />
                     <div class="relative min-h-0 flex-1 p-2">
                         <PageThings
                             v-if="page"
@@ -1114,35 +651,7 @@ const SCREEN_ICONS = SCREENS.map(({ value, icon, label, test }) => ({
                 </div>
 
                 <!-- The steps so far -->
-                <ol
-                    class="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto text-xs"
-                    data-test="build-steps"
-                >
-                    <li
-                        v-for="(step, at) in built"
-                        :key="at"
-                        class="flex items-center gap-1.5 rounded-full border py-0.5 pr-2.5 pl-1"
-                        :class="{
-                            'border-primary/40 bg-primary/5':
-                                at === built.length - 1,
-                        }"
-                        data-test="build-step"
-                    >
-                        <span
-                            class="flex size-5 items-center justify-center rounded-full"
-                            :class="KIND_TONE[step.do]"
-                        >
-                            <component
-                                :is="KIND_ICONS[step.do]"
-                                class="size-3"
-                            />
-                        </span>
-                        <span class="text-muted-foreground tabular-nums">{{
-                            at + 1
-                        }}</span>
-                        {{ say(step) }}
-                    </li>
-                </ol>
+                <BuiltSteps :steps="built" />
             </template>
         </DialogContent>
     </Dialog>

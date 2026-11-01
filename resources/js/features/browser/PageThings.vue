@@ -3,7 +3,7 @@ import { Image, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { Look, Thing } from './steps';
+import type { Look, Thing } from './types';
 import Tip from '@/components/common/Tip.vue';
 
 // A page as the browser found it: a picture of it with each field, button,

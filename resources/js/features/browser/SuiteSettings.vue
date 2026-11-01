@@ -23,7 +23,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { ask } from './http';
-import type { Every, Limits, SignIn, Suite } from './steps';
+import type { Every, Limits, SignIn, Suite } from './types';
 import TimeLimits from './TimeLimits.vue';
 import Tip from '@/components/common/Tip.vue';
 

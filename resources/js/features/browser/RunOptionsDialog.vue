@@ -21,8 +21,8 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { SPEEDS } from './steps';
-import type { Check, Pace, RunChoice, Speed } from './steps';
+import { SPEEDS } from './types';
+import type { Check, Pace, RunChoice, Speed } from './types';
 import Tip from '@/components/common/Tip.vue';
 
 // A run set up by hand, for what the two usual ones (a quick test, a demo

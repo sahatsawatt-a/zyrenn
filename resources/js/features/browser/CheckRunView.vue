@@ -16,8 +16,8 @@ import { Button } from '@/components/ui/button';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import type { Chapter } from '@/components/media/VideoPlayer.vue';
 import PictureDialog from '@/features/chat/components/PictureDialog.vue';
-import { SPEEDS, seconds, shotUrl } from './steps';
-import type { CheckResult, CheckRun } from './steps';
+import { SPEEDS, seconds, shotUrl } from './types';
+import type { CheckResult, CheckRun } from './types';
 import Tip from '@/components/common/Tip.vue';
 
 // One run of a suite, said plainly: how it went in a sentence, then each check

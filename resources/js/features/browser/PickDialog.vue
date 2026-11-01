@@ -8,7 +8,8 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import PageThings from './PageThings.vue';
-import type { Look, StepKind, Thing } from './steps';
+import type { StepKind } from './steps';
+import type { Look, Thing } from './types';
 
 // Picking what a step is about from the page itself: the page as the steps
 // before it leave it, each field, button, link and piece of writing marked on

@@ -11,7 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { ask } from './http';
-import type { Suite } from './steps';
+import type { Suite } from './types';
 
 // A suite's checks as each version of them was -- what each run tested --
 // and putting an earlier one back, kept as a new version so nothing is lost.

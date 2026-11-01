@@ -18,7 +18,7 @@ import {
 } from '@/components/ui/select';
 import { devices as devicesRoute } from '@/actions/App/Http/Controllers/Browser/BrowserCheckController';
 import { ask } from './http';
-import type { Check, Device } from './steps';
+import type { Check, Device } from './types';
 import Tip from '@/components/common/Tip.vue';
 
 // Which Android device a device check is done on -- whichever is plugged in,
