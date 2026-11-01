@@ -261,14 +261,17 @@ class MediaEditTest extends TestCase
 
         // A video's small picture: a plain frame at once while a worker makes
         // it (here at once) -- the page's request never waits on the service --
-        // by one ask that reads only its start, then kept
+        // by one ask that reads only its start -- from the Drive on the
+        // service's disk, a signed link only for where it isn't -- then kept
         $clip = DriveFile::query()->where('name', 'Clip.mp4')->sole();
         $this->mediaAnswers();
         $this->get(route('drive.files.poster', $clip))->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->get(route('drive.files.poster', $clip))->assertOk()->assertHeader('Content-Type', 'image/jpeg');
         $this->get(route('drive.files.poster', $clip))->assertOk();
         Http::assertSentCount(1);
-        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/poster') && str_contains((string) $request['video']['url'], 'signature='));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/poster')
+            && $request['video']['path'] === $clip->path
+            && str_contains((string) $request['video']['url'], 'signature='));
 
         // In the sidebar: one's own space and General have it on
         $this->assertFalse(Apps::REGISTRY['media']);

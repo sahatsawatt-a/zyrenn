@@ -14,8 +14,10 @@ use RuntimeException;
  * The media service (docker/media): ffmpeg reading a Drive video or sound,
  * drawing its frames and its wave, and making a media editor's edit (App\Support\Drive\MediaEdit).
  * Everything that asks it for something goes through here. A video goes to
- * it as where to fetch it -- a signed link into the Drive -- and a key that
- * changes with its bytes, so it is fetched once and kept there a while.
+ * it as its place in the Drive, which the service reads from disk (the Drive
+ * mounted there), and as where to fetch it -- a signed link into the Drive --
+ * when it can't; and a key that changes with its bytes, so a fetched one is
+ * kept there a while.
  */
 final class Media
 {
@@ -207,14 +209,16 @@ final class Media
     }
 
     /**
-     * A file as the service fetches it.
+     * A file as the service reads it: from the Drive on its disk by `path`,
+     * else fetched by `url`.
      *
-     * @return array{key: string, url: string}
+     * @return array{key: string, path: string, url: string}
      */
     private static function video(DriveFile $file): array
     {
         return [
             'key' => self::key($file),
+            'path' => $file->path,
             'url' => URL::temporarySignedRoute('drive.files.signed', now()->addHour(), ['file' => $file->ref_id], absolute: false),
         ];
     }

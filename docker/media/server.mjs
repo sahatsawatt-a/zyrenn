@@ -1,8 +1,11 @@
 /**
  * The video service, asked only by the app on the compose network
- * (App\Support\Media\Media). A video is given as where to fetch it -- a
- * signed link into the app's Drive -- and a key that changes when it does;
- * it is fetched once and kept a while for the next ask.
+ * (App\Support\Media\Media). A video is given as its place in the Drive
+ * (`path`, read where the Drive is mounted, never copied) and, for a Drive
+ * not mounted here, where to fetch it -- a signed link into the app -- and a
+ * key that changes when it does; fetched, it is kept a while for the next ask.
+ * Read from disk, nothing asked of the service waits on the app, whose PHP
+ * workers may all be waiting on the service.
  *
  *   GET  /healthz
  *   POST /probe    {video}: how long it is, its size and rate, whether it has sound
@@ -10,30 +13,34 @@
  *   POST /wave     {video, from, to, width, height}: a picture of its sound between two times
  *   POST /render   {id, videos, music?, edit}: the edit made, answered as the MP4 itself
  *   POST /playable {id, video, keep_size?}: a copy every browser plays (H.264), answered as the MP4 itself
- *   POST /poster   {video, width?}: a frame from near its start as a JPEG, read from the app without
- *                  fetching the whole video (posters wait for each other, not for renders)
+ *   POST /poster   {video, width?}: a frame from near its start as a JPEG, read without fetching
+ *                  the whole video (posters wait for each other, not for renders)
  *   GET  /render/<id>: how far a render or a copy is, 0 to 1
  *
- * A video is {key, url}. One render or copy at a time: the next waits its turn.
+ * A video is {key, path?, url}. One render or copy at a time: the next waits its turn.
  */
 import { execFile } from 'node:child_process';
-import { createReadStream } from 'node:fs';
+import { createReadStream, createWriteStream } from 'node:fs';
 import {
     mkdir,
     mkdtemp,
     readdir,
+    rename,
     rm,
     stat,
     utimes,
-    writeFile,
 } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { command, ffmpeg } from './render.mjs';
 
 const PORT = 3000;
 const ORIGIN = (process.env.APP_ORIGIN || 'http://web:8080').replace(/\/$/, '');
+// The app's Drive (storage/app/private/drive), mounted read-only
+const DRIVE = process.env.DRIVE_ROOT || '/drive';
 const KEPT = join(tmpdir(), 'videos');
 // The most kept videos take before the oldest go
 const KEPT_MOST = 3 * 1024 ** 3;
@@ -44,8 +51,35 @@ await mkdir(KEPT, { recursive: true });
 
 const fetching = new Map();
 
-/** The video on this disk: fetched the first time it is asked for. */
-function local(video) {
+/**
+ * Where the video is in the mounted Drive, if it is there: its `path` is the
+ * app's ("drive/55/abc.mp4"). Null when it is not, and it is fetched instead.
+ */
+async function onDisk(video) {
+    const path = video?.path;
+
+    if (
+        typeof path !== 'string' ||
+        !/^drive\/[\w-]+(\/[\w.-]+)+$/.test(path) ||
+        path.split('/').includes('..')
+    ) {
+        return null;
+    }
+
+    const there = join(DRIVE, path.slice('drive/'.length));
+
+    try {
+        return (await stat(there)).isFile() ? there : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * The video on this disk: where it is in the Drive, or fetched the first time
+ * it is asked for -- written as it comes, not held whole in memory.
+ */
+async function local(video) {
     if (
         !video ||
         !/^[\w.-]{1,120}$/.test(String(video.key)) ||
@@ -56,6 +90,12 @@ function local(video) {
             new Error('A video is {key, url}: its url a path in the app.'),
             { status: 422 },
         );
+    }
+
+    const there = await onDisk(video);
+
+    if (there) {
+        return there;
     }
 
     const path = join(KEPT, video.key);
@@ -72,7 +112,7 @@ function local(video) {
                 } catch {
                     const got = await fetch(`${ORIGIN}${video.url}`);
 
-                    if (!got.ok) {
+                    if (!got.ok || !got.body) {
                         throw Object.assign(
                             new Error(
                                 `The video could not be fetched (${got.status}).`,
@@ -81,7 +121,19 @@ function local(video) {
                         );
                     }
 
-                    await writeFile(path, Buffer.from(await got.arrayBuffer()));
+                    // Under another name until whole: a cut-off fetch is never kept
+                    const coming = `${path}.part`;
+
+                    try {
+                        await pipeline(
+                            Readable.fromWeb(got.body),
+                            createWriteStream(coming),
+                        );
+                        await rename(coming, path);
+                    } finally {
+                        await rm(coming, { force: true });
+                    }
+
                     await tidy();
 
                     return path;
@@ -453,9 +505,10 @@ async function playable(body, res) {
 
 /**
  * A frame from near a video's start, as JPEG bytes: a second in, or a quarter
- * of the way for a shorter one. ffmpeg reads it from the app by HTTP range
- * requests -- only the frames it needs -- rather than the whole video being
- * fetched into the cache first, which for a 4 GB film is 4 GB for one frame.
+ * of the way for a shorter one. ffmpeg reads only the frames it needs: from
+ * the Drive on disk, or from the app by HTTP range requests -- rather than
+ * the whole video being fetched first, which for a 4 GB film is 4 GB for one
+ * frame.
  */
 async function poster(body, res) {
     const video = body?.video;
@@ -466,7 +519,7 @@ async function poster(body, res) {
         });
     }
 
-    const url = `${ORIGIN}${video.url}`;
+    const url = (await onDisk(video)) ?? `${ORIGIN}${video.url}`;
     const width = Math.min(1280, Math.max(64, Number(body.width) || 480));
     const mine = posterTurn.then(async () => {
         const duration = Number(
