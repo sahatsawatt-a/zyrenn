@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import type { JSONContent } from '@tiptap/vue-3';
-import { useDebounceFn, useEventListener } from '@vueuse/core';
 import { toast } from 'vue-sonner';
 import {
     computed,
@@ -19,9 +18,10 @@ import NoteToolbar from '@/features/notes/components/NoteToolbar.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { fetchExport } from '@/lib/exporting';
-import { formatRelativeTime, xsrfToken } from '@/lib/utils';
+import { formatRelativeTime } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
+import { useFieldsSave } from '@/composables/useFieldsSave';
 import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
@@ -140,13 +140,25 @@ meta?.observe(() => {
     }
 });
 
-type Field = 'title' | 'content' | 'is_wide';
-
-// Fields changed since the last save request was sent
-const dirty = new Set<Field>();
-const status = ref<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
-const savedAt = ref(props.note.updated_at);
-let inFlight: Promise<void> | null = null;
+// Alone, the page saves each changed field as it goes
+const { status, savedAt, save, markDirty, saveNow } = useFieldsSave({
+    url: () => update.url(props.note.ref_id),
+    updatedAt: props.note.updated_at,
+    fields: ['title', 'content', 'is_wide'],
+    payload: (field) =>
+        field === 'title'
+            ? title.value
+            : field === 'content'
+              ? content
+              : isWide.value,
+    wait: 800,
+    deleting: () => (deletingHere = true),
+    // A page opened to be printed only reads the note. Its copy is the one
+    // it was handed, and one of its blocks tidying itself as it is drawn
+    // would otherwise save that copy over what has been written since: a
+    // lesson's slides and 3D model were emptied so, as its pictures were taken
+    readOnly: printing,
+});
 
 // Back to the list the page came from: the project's, or the user's own
 const index = owned(ownIndex, projectIndex);
@@ -163,90 +175,6 @@ watchEffect(() => {
         ],
     });
 });
-
-function sendSave(keepalive = false): Promise<void> | null {
-    if (dirty.size === 0) {
-        return null;
-    }
-
-    const payload: Record<string, unknown> = {};
-
-    if (dirty.has('title')) {
-        payload.title = title.value;
-    }
-
-    if (dirty.has('content')) {
-        payload.content = content;
-    }
-
-    if (dirty.has('is_wide')) {
-        payload.is_wide = isWide.value;
-    }
-
-    dirty.clear();
-
-    return fetch(update.url(props.note.ref_id), {
-        method: 'PATCH',
-        keepalive,
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-XSRF-TOKEN': xsrfToken(),
-        },
-        body: JSON.stringify(payload),
-    }).then(async (response) => {
-        if (!response.ok) {
-            throw new Error(`Save failed with status ${response.status}`);
-        }
-
-        savedAt.value = (await response.json()).updated_at;
-    });
-}
-
-// Saves are serialized so an older request can never land after a newer one
-async function save(): Promise<void> {
-    if (inFlight) {
-        await inFlight;
-    }
-
-    const request = sendSave();
-
-    if (!request) {
-        return;
-    }
-
-    status.value = 'saving';
-    inFlight = request
-        .then(() => {
-            status.value = dirty.size ? 'unsaved' : 'saved';
-        })
-        .catch(() => {
-            dirty.add('title').add('content').add('is_wide');
-            status.value = 'error';
-        })
-        .finally(() => {
-            inFlight = null;
-        });
-
-    await inFlight;
-}
-
-const debouncedSave = useDebounceFn(save, 800);
-
-function markDirty(field: Field): void {
-    // A page opened to be printed only reads the note. Its copy is the one
-    // it was handed, and one of its blocks tidying itself as it is drawn
-    // would otherwise save that copy over what has been written since: a
-    // lesson's slides and 3D model were emptied so, as its pictures were taken
-    if (printing) {
-        return;
-    }
-
-    dirty.add(field);
-    status.value = 'unsaved';
-    void debouncedSave();
-}
 
 function onTitleInput(): void {
     if (meta) {
@@ -267,10 +195,8 @@ function toggleWide(): void {
         return;
     }
 
-    dirty.add('is_wide');
-    status.value = 'unsaved';
     // A layout switch is a single deliberate click, so save it right away
-    void save();
+    void saveNow('is_wide');
 }
 
 function onContentUpdate(json: JSONContent): void {
@@ -388,31 +314,10 @@ function focusEditor(): void {
     editorRef.value?.focus();
 }
 
-// Closing the tab: keepalive lets the request outlive the page
-useEventListener(window, 'pagehide', () => {
-    void sendSave(true);
-});
-
-// Navigating within the app: flush before the next page loads
-const removeBeforeListener = router.on('before', (event) => {
-    if (event.detail.visit.method === 'delete') {
-        // The note is about to be deleted; saving it would 404
-        deletingHere = true;
-        dirty.clear();
-    } else {
-        void save();
-    }
-});
-
 onMounted(() => {
     if (editable && !props.note.title) {
         titleInput.value?.focus();
     }
-});
-
-onBeforeUnmount(() => {
-    removeBeforeListener();
-    void save();
 });
 
 // The colour of the dot beside it

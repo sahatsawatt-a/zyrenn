@@ -64,7 +64,7 @@ import {
 } from '@/features/notes/plot/plot';
 import type { Drawn, Plot, Points } from '@/features/notes/plot/plot';
 import { forgetPoints, pointsOf } from '@/features/notes/plot/tableData';
-import { svgToPng } from '@/lib/svgImage';
+import { svgFile } from '@/lib/svgImage';
 import DiagramBlock from './DiagramBlock.vue';
 
 // A graph in a note, drawn from a few lines of text: curves from formulas,
@@ -165,9 +165,7 @@ const plotKind: DiagramKind = {
             throw new Error(made.error);
         }
 
-        return type === 'svg'
-            ? new Blob([made.svg], { type: 'image/svg+xml' })
-            : svgToPng(made.svg, made.drawn.width, made.drawn.height);
+        return svgFile(type, made.svg, made.drawn.width, made.drawn.height);
     },
     themed: false,
 };

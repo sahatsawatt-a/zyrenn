@@ -2,15 +2,23 @@
 
 namespace App\Http\Controllers\Concerns;
 
+use App\Models\Design\Design;
+use App\Models\Exercise\Exercise;
 use App\Models\Folder;
+use App\Models\Map\Trip;
+use App\Models\Note\Note;
 use App\Models\Owner;
 use App\Models\Project;
+use App\Models\Table\Table;
+use App\Models\Workflow\Workflow;
 use App\Support\Folders;
 use App\Support\ListSorts;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Rules\Exists;
@@ -157,6 +165,53 @@ trait BrowsesFolders
             'order' => $orderable ? ['ordered' => $ordered] : null,
             'allFolders' => fn () => static::folderModel()::paths($allFolders),
         ]);
+    }
+
+    /**
+     * The owner's newest hundred, those whose title has the words when the
+     * picker searches, for choosing one to show somewhere else -- in a note:
+     * each its ref_id, title, what $also says of it, and when it was changed.
+     *
+     * @template TItem of Model
+     *
+     * @param  Closure(Owner): HasMany<TItem, covariant Model&Owner>  $things
+     * @param  list<string>  $columns  what $also reads of each, beside those
+     * @param  (Closure(TItem): array<string, mixed>)|null  $also
+     */
+    protected function picker(Request $request, string $key, Closure $things, array $columns = [], ?Closure $also = null): JsonResponse
+    {
+        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
+
+        $query = $things($this->owner($request));
+
+        if ($request->filled('q')) {
+            $query->whereLike('title', '%'.$request->string('q').'%');
+        }
+
+        $found = $query->latest('updated_at')->limit(100)->get([...$columns, 'ref_id', 'title', 'updated_at']);
+
+        return response()->json([
+            $key => $found->map(fn ($thing) => [
+                'ref_id' => $thing->getAttribute('ref_id'),
+                'title' => $thing->getAttribute('title'),
+                ...($also ? $also($thing) : []),
+                'updated_at' => $thing->getAttribute('updated_at')?->toIso8601String(),
+            ]),
+        ]);
+    }
+
+    /**
+     * One of them deleted, and back to the folder it was in, saying so.
+     */
+    protected static function deleted(Note|Table|Trip|Design|Workflow|Exercise $thing, string $index, string $message): RedirectResponse
+    {
+        $owner = $thing->owner();
+        $folder = $thing->folder;
+        $thing->delete();
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return redirect(self::ownerRoute($owner, $index, $folder ? ['folder' => $folder->ref_id] : []));
     }
 
     /**

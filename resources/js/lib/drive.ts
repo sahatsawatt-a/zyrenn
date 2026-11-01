@@ -292,6 +292,16 @@ const appendFields = (body: FormData, name: string, value: unknown) => {
     }
 };
 
+/** A form holding a picture from the photo editor, named by its type: photo.jpg, photo.png. */
+const photoForm = (blob: Blob) => {
+    const body = new FormData();
+    const ext =
+        blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1];
+    body.append('file', blob, `photo.${ext}`);
+
+    return body;
+};
+
 /**
  * Put a picture from the photo editor in the place of the Drive picture
  * `file` (a ref_id): the same file and link, as made by `edit`. One that was
@@ -302,10 +312,7 @@ export async function replacePhotoEdit(
     file: string,
     edit: PhotoEdit,
 ): Promise<DriveFile> {
-    const body = new FormData();
-    const ext =
-        blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1];
-    body.append('file', blob, `photo.${ext}`);
+    const body = photoForm(blob);
     appendFields(body, 'edit', edit);
 
     const response = await fetch(photoEdit.url(file), {
@@ -334,10 +341,7 @@ export async function savePhotoEdit(
     source: string | null,
     edit: PhotoEdit,
 ): Promise<DriveFile> {
-    const body = new FormData();
-    const ext =
-        blob.type.split('/')[1] === 'jpeg' ? 'jpg' : blob.type.split('/')[1];
-    body.append('file', blob, `photo.${ext}`);
+    const body = photoForm(blob);
 
     if (source) {
         body.append('source', source);

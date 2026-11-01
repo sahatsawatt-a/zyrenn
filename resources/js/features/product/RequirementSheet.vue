@@ -18,6 +18,7 @@ import {
     REQUIREMENT_STATUSES,
     UNDERSTANDING,
     options,
+    ticketChoices,
 } from '@/features/product/product';
 import type {
     Element,
@@ -150,18 +151,8 @@ const elementChoices = computed(() =>
         .map((e) => ({ value: e.ref_id, label: `${e.code} ${e.name}` })),
 );
 
-const ticketChoices = computed(() =>
-    props.tickets
-        .filter(
-            (t) =>
-                !props.requirement.tickets.some(
-                    (linked) => linked.number === t.number,
-                ),
-        )
-        .map((t) => ({
-            value: String(t.number),
-            label: `#${t.number} ${t.title}`,
-        })),
+const unlinkedTickets = computed(() =>
+    ticketChoices(props.tickets, props.requirement.tickets),
 );
 
 const NOBODY = '__nobody__';
@@ -513,9 +504,9 @@ const changing = () =>
                         </li>
                     </ul>
                     <TicketPick
-                        v-if="ticketChoices.length"
+                        v-if="unlinkedTickets.length"
                         model-value=""
-                        :options="ticketChoices"
+                        :options="unlinkedTickets"
                         label="A ticket for it"
                         placeholder="Link a ticket"
                         compact

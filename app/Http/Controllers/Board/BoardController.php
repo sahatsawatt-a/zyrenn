@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\TakesBoardItems;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
 use App\Models\Board\BoardFolder;
+use App\Models\Owner;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Support\Live\Collab;
@@ -243,24 +244,8 @@ class BoardController extends Controller
      */
     public function pick(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
-
-        $boards = $this->owner($request)->boardsAndPrototypes()
-            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT])
-            ->when($request->filled('q'), fn ($query) => $query
-                ->whereLike('title', '%'.$request->string('q').'%'))
-            ->latest('updated_at')
-            ->limit(100)
-            ->get(['ref_id', 'title', 'kind', 'updated_at']);
-
-        return response()->json([
-            'boards' => $boards->map(fn (Board $board) => [
-                'ref_id' => $board->ref_id,
-                'title' => $board->title,
-                'kind' => $board->kind,
-                'updated_at' => $board->updated_at?->toIso8601String(),
-            ]),
-        ]);
+        return $this->picker($request, 'boards', fn (Owner $owner) => $owner->boardsAndPrototypes()
+            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT]), ['kind'], fn (Board $board) => ['kind' => $board->kind]);
     }
 
     /**

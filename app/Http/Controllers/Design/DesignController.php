@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\SavesRevisions;
 use App\Http\Controllers\Controller;
 use App\Models\Design\Design;
 use App\Models\Design\DesignFolder;
+use App\Models\Owner;
 use App\Support\Design\Components;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -109,23 +110,8 @@ class DesignController extends Controller
      */
     public function pick(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
-
-        $designs = $this->owner($request)->designs()
-            ->when($request->filled('q'), fn ($query) => $query
-                ->whereLike('title', '%'.$request->string('q').'%'))
-            ->latest('updated_at')
-            ->limit(100)
-            ->get(['ref_id', 'title', 'preview', 'updated_at']);
-
-        return response()->json([
-            'designs' => $designs->map(fn (Design $design) => [
-                'ref_id' => $design->ref_id,
-                'title' => $design->title,
-                'preview' => $design->preview,
-                'updated_at' => $design->updated_at?->toIso8601String(),
-            ]),
-        ]);
+        return $this->picker($request, 'designs', fn (Owner $owner) => $owner->designs(), ['preview'],
+            fn (Design $design) => ['preview' => $design->preview]);
     }
 
     /**
@@ -198,13 +184,7 @@ class DesignController extends Controller
     {
         Gate::authorize('delete', $design);
 
-        $owner = $design->owner();
-        $folder = $design->folder;
-        $design->delete();
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Design deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'designs.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($design, 'designs.index', __('Design deleted.'));
     }
 
     protected static function folderModel(): string

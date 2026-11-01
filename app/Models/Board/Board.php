@@ -5,6 +5,7 @@ namespace App\Models\Board;
 use App\Events\Deleted;
 use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
+use App\Models\Concerns\HasSnippet;
 use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Models\Prototype\PrototypeComment;
@@ -74,7 +75,7 @@ class Board extends Model
     public bool $restoring = false;
 
     /** @use HasFactory<BoardFactory> */
-    use BelongsToOwner, HasFactory, HasRefId, RecordsEditor, TellsLists;
+    use BelongsToOwner, HasFactory, HasRefId, HasSnippet, RecordsEditor, TellsLists;
 
     /**
      * Mirror the column defaults so new instances match what the database stores.
@@ -155,24 +156,6 @@ class Board extends Model
         $items = $this->content['items'] ?? [];
 
         return is_array($items) ? count($items) : 0;
-    }
-
-    /**
-     * A short piece of the labels around the first match of $query, for search results.
-     */
-    public function snippet(string $query, int $radius = 70): ?string
-    {
-        $text = preg_replace('/\s+/u', ' ', (string) $this->plain_text);
-        $at = mb_stripos($text, $query);
-
-        if ($at === false) {
-            return null;
-        }
-
-        $start = max(0, $at - $radius);
-        $piece = mb_substr($text, $start, mb_strlen($query) + $radius * 2);
-
-        return ($start > 0 ? '…' : '').trim($piece).($start + mb_strlen($piece) < mb_strlen($text) ? '…' : '');
     }
 
     /**

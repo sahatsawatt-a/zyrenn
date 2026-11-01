@@ -2,23 +2,9 @@
 
 namespace App\Providers;
 
-use App\Models\Board\Board;
-use App\Models\Board\BoardShape;
-use App\Models\Browser\BrowserSuite;
 use App\Models\Chat\ChatRoom;
-use App\Models\Connection;
-use App\Models\Design\Design;
-use App\Models\Drive\DriveFile;
-use App\Models\Exercise\Exercise;
-use App\Models\Folder;
-use App\Models\Map\Place;
-use App\Models\Map\PlaceList;
-use App\Models\Map\Trip;
-use App\Models\Note\Note;
 use App\Models\Project;
-use App\Models\Table\Table;
 use App\Models\User;
-use App\Models\Workflow\Workflow;
 use App\Policies\ChatPolicy;
 use App\Policies\ContentPolicy;
 use App\Support\Formula\Dependents;
@@ -61,7 +47,7 @@ class AppServiceProvider extends ServiceProvider
 
         // One policy for everything a user or a project owns; the Gate finds
         // Folder's for each kind of folder
-        foreach ([Note::class, Board::class, BoardShape::class, Table::class, Trip::class, Design::class, Exercise::class, PlaceList::class, Place::class, DriveFile::class, Folder::class, Connection::class, Workflow::class, BrowserSuite::class] as $model) {
+        foreach (ContentPolicy::MODELS as $model) {
             Gate::policy($model, ContentPolicy::class);
         }
 

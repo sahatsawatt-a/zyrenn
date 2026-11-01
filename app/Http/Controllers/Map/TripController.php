@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\SavesRevisions;
 use App\Http\Controllers\Controller;
 use App\Models\Map\Trip;
 use App\Models\Map\TripFolder;
+use App\Models\Owner;
 use App\Support\Maps\PlaceRefs;
 use App\Support\Maps\TripDocument;
 use Illuminate\Http\JsonResponse;
@@ -86,22 +87,7 @@ class TripController extends Controller
      */
     public function pick(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
-
-        $trips = $this->owner($request)->trips()
-            ->when($request->filled('q'), fn ($query) => $query
-                ->whereLike('title', '%'.$request->string('q').'%'))
-            ->latest('updated_at')
-            ->limit(100)
-            ->get(['ref_id', 'title', 'updated_at']);
-
-        return response()->json([
-            'trips' => $trips->map(fn (Trip $trip) => [
-                'ref_id' => $trip->ref_id,
-                'title' => $trip->title,
-                'updated_at' => $trip->updated_at?->toIso8601String(),
-            ]),
-        ]);
+        return $this->picker($request, 'trips', fn (Owner $owner) => $owner->trips());
     }
 
     /**
@@ -174,13 +160,7 @@ class TripController extends Controller
     {
         Gate::authorize('delete', $trip);
 
-        $owner = $trip->owner();
-        $folder = $trip->folder;
-        $trip->delete();
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Trip deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'trips.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($trip, 'trips.index', __('Trip deleted.'));
     }
 
     protected static function folderModel(): string

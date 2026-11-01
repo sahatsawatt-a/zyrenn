@@ -3,14 +3,18 @@
 namespace App\Mcp\Tools\Concerns;
 
 use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\Database\Eloquent\Model;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 
 /**
- * delete-note, delete-board, delete-table: gone for good.
+ * delete-note, delete-board, delete-workflow and the like: gone for good.
  */
 trait DeletesThing
 {
+    /** What a kind does as one is deleted, before it is gone. */
+    protected function deleting(Model $thing, Request $request): void {}
+
     protected function arguments(JsonSchema $schema): array
     {
         return ['ref_id' => $this->refIdArgument($schema)];
@@ -27,6 +31,7 @@ trait DeletesThing
             return $this->notFound($validated['ref_id']);
         }
 
+        $this->deleting($thing, $request);
         $title = $thing->getAttribute('title') ?: 'Untitled';
         $thing->delete();
 

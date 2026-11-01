@@ -164,13 +164,7 @@ class NoteController extends Controller
     {
         Gate::authorize('delete', $note);
 
-        $owner = $note->owner();
-        $folder = $note->folder;
-        $note->delete();
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Note deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'notes.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($note, 'notes.index', __('Note deleted.'));
     }
 
     protected static function folderModel(): string

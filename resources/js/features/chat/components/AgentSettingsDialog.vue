@@ -17,8 +17,9 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { index as connectionsIndex, models } from '@/routes/connections';
+import { index as connectionsIndex } from '@/routes/connections';
 import { update } from '@/routes/chats';
+import { useOfferedModels } from '../composables/useOfferedModels';
 import type { Connection, Room } from '../types';
 import ModelPicker from './ModelPicker.vue';
 
@@ -35,10 +36,8 @@ const props = defineProps<{
 const connection = ref(props.room.connection ?? '');
 const model = ref(props.room.model ?? '');
 const prompt = ref(props.room.system_prompt ?? '');
-const offered = ref<string[]>([]);
-const offeredFree = ref<string[] | null>(null);
-const offeredFailure = ref<string | null>(null);
-const loadingModels = ref(false);
+const { offered, offeredFree, offeredFailure, loadingModels, loadModels } =
+    useOfferedModels();
 
 // Reka's Select can't hold an empty value, so "no connection" has a name of its own
 const NONE = '__none';
@@ -50,40 +49,10 @@ const chosenConnection = computed(() =>
 function chooseConnection(value: unknown) {
     connection.value = value === NONE ? '' : String(value);
     model.value = '';
-    void loadModels();
+    void loadModels(connection.value);
 }
 
-async function loadModels() {
-    offered.value = [];
-    offeredFree.value = null;
-    offeredFailure.value = null;
-
-    if (!connection.value) {
-        return;
-    }
-
-    loadingModels.value = true;
-
-    try {
-        const response = await fetch(models(connection.value).url, {
-            headers: { Accept: 'application/json' },
-        });
-        const body = await response.json();
-
-        if (response.ok) {
-            offered.value = body.models;
-            offeredFree.value = body.free;
-        } else {
-            offeredFailure.value = body.message;
-        }
-    } catch {
-        offeredFailure.value = 'Could not ask for its models.';
-    } finally {
-        loadingModels.value = false;
-    }
-}
-
-watch(open, (now) => now && void loadModels());
+watch(open, (now) => now && void loadModels(connection.value));
 
 const usual = () =>
     props.connections.find((c) => c.ref_id === connection.value)

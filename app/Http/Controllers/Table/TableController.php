@@ -183,13 +183,7 @@ class TableController extends Controller
     {
         Gate::authorize('delete', $table);
 
-        $owner = $table->owner();
-        $folder = $table->folder;
-        $table->delete();
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Table deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'tables.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($table, 'tables.index', __('Table deleted.'));
     }
 
     protected static function folderModel(): string

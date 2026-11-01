@@ -1,19 +1,14 @@
 import { computed } from 'vue';
 import type { RowData } from '@/types';
-import {
-    rows,
-    columns,
-    selectedRowIds,
-    searchQuery,
-    filters,
-    sort,
-} from './useTableState';
-import { useColumns } from './useColumns';
+import { rows, columns, selectedRowIds } from './useTableState';
+import { useTableFilters } from './useTableFilters';
 import { useTableHistory } from './useTableHistory';
+import { useTableSort } from './useTableSort';
 
 export function useRows() {
-    const { visibleColumns } = useColumns();
     const history = useTableHistory();
+    const { applyFiltering } = useTableFilters();
+    const { applySorting } = useTableSort();
 
     const isAllSelected = computed(() => {
         return (
@@ -29,130 +24,19 @@ export function useRows() {
         );
     });
 
-    const filteredRows = computed(() => {
-        let result = [...rows.value];
+    // The rows as the grid shows them, searched, filtered and sorted
+    const filteredRows = computed(() =>
+        applySorting(applyFiltering(rows.value)),
+    );
 
-        // 1. Structural Global Search Query Input Analyzer Loop
-        if (searchQuery.value.trim()) {
-            const query = searchQuery.value.trim().toLowerCase();
-            result = result.filter((row) => {
-                return visibleColumns.value.some((col) => {
-                    const val = row[col.name];
-                    if (val === null || val === undefined) return false;
-                    if (Array.isArray(val))
-                        return val.some((v) =>
-                            String(v).toLowerCase().includes(query),
-                        );
-                    return String(val).toLowerCase().includes(query);
-                });
-            });
-        }
-
-        // 2. Query Condition Operator Parsers
-        if (filters.value.length > 0) {
-            result = result.filter((row) => {
-                return filters.value.every((f) => {
-                    if (!f.column) return true;
-                    const val = row[f.column];
-                    const filterVal = f.value.toLowerCase().trim();
-
-                    switch (f.operator) {
-                        case 'contains':
-                            if (Array.isArray(val))
-                                return val.some((v) =>
-                                    String(v).toLowerCase().includes(filterVal),
-                                );
-                            return String(val ?? '')
-                                .toLowerCase()
-                                .includes(filterVal);
-                        case 'not_contains':
-                            if (Array.isArray(val))
-                                return !val.some((v) =>
-                                    String(v).toLowerCase().includes(filterVal),
-                                );
-                            return !String(val ?? '')
-                                .toLowerCase()
-                                .includes(filterVal);
-                        case 'equals':
-                            return typeof val === 'boolean'
-                                ? String(val) === filterVal
-                                : String(val ?? '').toLowerCase() === filterVal;
-                        case 'not_equals':
-                            return typeof val === 'boolean'
-                                ? String(val) !== filterVal
-                                : String(val ?? '').toLowerCase() !== filterVal;
-                        case 'is_empty':
-                            return (
-                                val === null ||
-                                val === undefined ||
-                                val === '' ||
-                                (Array.isArray(val) && val.length === 0)
-                            );
-                        case 'is_not_empty':
-                            return (
-                                val !== null &&
-                                val !== undefined &&
-                                val !== '' &&
-                                (!Array.isArray(val) || val.length > 0)
-                            );
-                        case 'gt':
-                            return Number(val) > Number(f.value);
-                        case 'lt':
-                            return Number(val) < Number(f.value);
-                        default:
-                            return true;
-                    }
-                });
-            });
-        }
-
-        // 3. Sorting Execution Block
-        if (sort.value && sort.value.column) {
-            const { column, direction } = sort.value;
-            result.sort((a, b) => {
-                const valA = a[column];
-                const valB = b[column];
-
-                if (valA === null || valA === undefined || valA === '')
-                    return 1;
-                if (valB === null || valB === undefined || valB === '')
-                    return -1;
-
-                if (typeof valA === 'number' && typeof valB === 'number') {
-                    return direction === 'asc' ? valA - valB : valB - valA;
-                }
-                if (typeof valA === 'boolean' && typeof valB === 'boolean') {
-                    return direction === 'asc'
-                        ? valA === valB
-                            ? 0
-                            : valA
-                              ? -1
-                              : 1
-                        : valA === valB
-                          ? 0
-                          : valA
-                            ? 1
-                            : -1;
-                }
-
-                const strA = String(valA).toLowerCase();
-                const strB = String(valB).toLowerCase();
-                return direction === 'asc'
-                    ? strA.localeCompare(strB)
-                    : strB.localeCompare(strA);
-            });
-        }
-
-        return result;
-    });
+    // An id after every row's, for a row made here rather than by the server
+    const nextRowId = () =>
+        rows.value.length ? Math.max(...rows.value.map((r) => r.id)) + 1 : 1;
 
     const addRow = (customData?: Partial<RowData>): RowData => {
         history.commit();
 
-        const nextId = rows.value.length
-            ? Math.max(...rows.value.map((r) => r.id)) + 1
-            : 1;
-        const newRow: RowData = { id: nextId, ...customData };
+        const newRow: RowData = { id: nextRowId(), ...customData };
 
         columns.value.forEach((col) => {
             if (!col.isPrimary && newRow[col.name] === undefined) {
@@ -203,12 +87,9 @@ export function useRows() {
         if (!targetRow) return;
 
         history.commit();
-        const nextId = rows.value.length
-            ? Math.max(...rows.value.map((r) => r.id)) + 1
-            : 1;
         const clonedRow: RowData = {
             ...JSON.parse(JSON.stringify(targetRow)),
-            id: nextId,
+            id: nextRowId(),
         };
         if (clonedRow.full_name)
             clonedRow.full_name = `${clonedRow.full_name} (Copy)`;

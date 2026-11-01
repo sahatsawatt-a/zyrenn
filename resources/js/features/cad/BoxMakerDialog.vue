@@ -25,7 +25,7 @@ import { Switch } from '@/components/ui/switch';
 import type { useBoard } from '@/features/boards/canvas/useBoard';
 import type { BoardSpec } from '@/features/designs/lib/enclosure';
 import { BOARDS } from '@/features/designs/lib/enclosure';
-import { boardFromKicad } from '@/features/designs/lib/kicad';
+import { chosenKicad } from '@/features/designs/lib/kicad';
 import { owned } from '@/lib/projects';
 import { store as designStore } from '@/routes/designs';
 import { store as projectDesignStore } from '@/routes/projects/designs';
@@ -88,29 +88,16 @@ const FIELDS = [
 const fileInput = ref<HTMLInputElement | null>(null);
 
 const readKicad = async (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+    const read = await chosenKicad(event);
 
-    if (!file) {
-        return;
-    }
-
-    const read = boardFromKicad(
-        await file.text(),
-        file.name.replace(/\.kicad_pcb$/i, ''),
-    );
-
-    if (!read) {
+    if (read === null) {
         toast.error(
             'That file has no board outline (Edge.Cuts) to make a box round.',
         );
-
-        return;
+    } else if (read) {
+        kicad.value = read;
+        round.value = 'kicad';
     }
-
-    kicad.value = read;
-    round.value = 'kicad';
 };
 
 const make = async () => {

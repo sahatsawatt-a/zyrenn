@@ -5,6 +5,7 @@ namespace App\Models\Note;
 use App\Events\Deleted;
 use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
+use App\Models\Concerns\HasSnippet;
 use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Support\Live\Collab;
@@ -51,7 +52,7 @@ class Note extends Model
     private const SHARED = ['content', 'title', 'is_wide'];
 
     /** @use HasFactory<NoteFactory> */
-    use BelongsToOwner, HasFactory, HasRefId, RecordsEditor, TellsLists;
+    use BelongsToOwner, HasFactory, HasRefId, HasSnippet, RecordsEditor, TellsLists;
 
     /**
      * Mirror the column defaults so new instances match what the database stores.
@@ -131,24 +132,6 @@ class Note extends Model
         });
 
         static::deleted(fn (Note $note) => Live::tell(new Deleted($note)));
-    }
-
-    /**
-     * A short piece of the body around the first match of $query, for search results.
-     */
-    public function snippet(string $query, int $radius = 70): ?string
-    {
-        $text = preg_replace('/\s+/u', ' ', (string) $this->plain_text);
-        $at = mb_stripos($text, $query);
-
-        if ($at === false) {
-            return null;
-        }
-
-        $start = max(0, $at - $radius);
-        $piece = mb_substr($text, $start, mb_strlen($query) + $radius * 2);
-
-        return ($start > 0 ? '…' : '').trim($piece).($start + mb_strlen($piece) < mb_strlen($text) ? '…' : '');
     }
 
     /** Its public link, while it is shared; null while it isn't. */
@@ -244,10 +227,6 @@ class Note extends Model
     }
 
     /**
-     * Snapshot the note unless it was snapshotted a moment ago, so autosave
-     * leaves one version per stretch of editing rather than one per keystroke.
-     */
-    /**
      * A version holding the note exactly as it is now, for an MCP session
      * to ask later what changed since: the newest, when it says the same,
      * or one kept now.
@@ -264,6 +243,10 @@ class Note extends Model
         return $this->snapshot(at: $this->updated_at);
     }
 
+    /**
+     * Snapshot the note unless it was snapshotted a moment ago, so autosave
+     * leaves one version per stretch of editing rather than one per keystroke.
+     */
     public function snapshotIfDue(): void
     {
         $last = $this->versions()->first();

@@ -1,3 +1,14 @@
+/** An SVG drawing as a file of either kind: the SVG itself, or a PNG of it. */
+export const svgFile = (
+    type: 'png' | 'svg',
+    markup: string,
+    width: number,
+    height: number,
+): Promise<Blob> =>
+    type === 'svg'
+        ? Promise.resolve(new Blob([markup], { type: 'image/svg+xml' }))
+        : svgToPng(markup, width, height);
+
 /**
  * An SVG drawing as a PNG, drawn at twice the size for sharp text -- short
  * of what a browser will hold in one canvas -- on white, so it reads the

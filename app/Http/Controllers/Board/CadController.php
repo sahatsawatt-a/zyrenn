@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Board;
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
+use App\Support\Board\BoardItems;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -135,12 +136,8 @@ class CadController extends Controller
             'id' => self::SHEET, 'kind' => 'frame', 'x' => 0, 'y' => 0,
             'width' => $cad['width'] * self::UNITS_PER_MM, 'height' => $cad['height'] * self::UNITS_PER_MM,
             'text' => trim("Sheet {$cad['width']} × {$cad['height']} mm, {$cad['thickness']} mm {$cad['material']}"),
-            'fill' => '#ffffff', 'stroke' => '#d6d3d1', 'locked' => true,
-            'to' => null, 'fit' => 'fill', 'src' => '', 'from' => null, 'rich' => false, 'align' => 'left',
-            'hidden' => false, 'points' => [], 'endHead' => 'arrow', 'padding' => 12,
-            'routing' => 'elbow', 'fontSize' => 16, 'headSize' => 10, 'rotation' => 0, 'lineStyle' => 'solid',
-            'lineWidth' => 2, 'pdfHidden' => false, 'startHead' => 'none', 'fontFamily' => 'sans', 'verticalAlign' => 'top',
-            'symbol' => '', 'on' => false,
+            ...BoardItems::PLAIN,
+            'stroke' => '#d6d3d1', 'locked' => true, 'align' => 'left', 'verticalAlign' => 'top',
         ];
     }
 }

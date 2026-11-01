@@ -1,11 +1,7 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
-import type {
-    GeoJSONSource,
-    Map as MapLibreMap,
-    MapGeoJSONFeature,
-} from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
 import DirectionsPanel from '@/features/maps/components/explore/DirectionsPanel.vue';
@@ -17,6 +13,12 @@ import { pin, placePin } from '@/components/map/markers';
 import type { LocalPlace } from '@/components/map/PlaceSearch.vue';
 import PlaceSearch from '@/components/map/PlaceSearch.vue';
 import { useMap } from '@/components/map/useMap';
+import {
+    PLACE_LAYERS,
+    placeClicked,
+    pointLabels,
+    withAddress,
+} from '@/components/map/picking';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import { matchingSaved } from '@/components/map/useSavedPlaces';
 import type { Candidate, PlaceList, Route, SavedPlace } from '@/lib/maps';
@@ -108,25 +110,7 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
             'circle-stroke-width': 2,
         },
     });
-    made.addLayer({
-        id: 'saved-labels',
-        type: 'symbol',
-        source: 'saved',
-        minzoom: 12,
-        layout: {
-            'text-field': ['get', 'name'],
-            'text-font': ['Noto Sans Bold'],
-            'text-size': 12,
-            'text-offset': [0, 1.1],
-            'text-anchor': 'top',
-            'text-optional': true,
-        },
-        paint: {
-            'text-color': dark ? '#f8fafc' : '#0f172a',
-            'text-halo-color': dark ? '#0f172a' : '#ffffff',
-            'text-halo-width': 1.5,
-        },
-    });
+    made.addLayer(pointLabels('saved-labels', 'saved', 12, dark));
 };
 
 const host = ref<HTMLElement>();
@@ -231,23 +215,6 @@ const placeLinkedTo = (): Candidate | null => {
     };
 };
 
-// A shop or landmark the map labels has its name in the tile itself
-const POI_LAYERS = new Set(['poi', 'aerodrome_label']);
-const fromFeature = (
-    feature: MapGeoJSONFeature,
-    lat: number,
-    lng: number,
-): Candidate => ({
-    name:
-        feature.properties.name ??
-        feature.properties['name:latin'] ??
-        'Unnamed place',
-    address: '',
-    kind: `${feature.properties.class ?? 'place'}/${feature.properties.subclass ?? feature.properties.class ?? ''}`,
-    lat,
-    lng,
-});
-
 // Each click asks for an address; only the latest one's answer is used
 let asked = 0;
 
@@ -259,12 +226,7 @@ const fillAddress = async (
     const hit = await whatIsHere(target.lat, target.lng).catch(() => null);
 
     if (hit && mine === asked) {
-        const dropped = target.name === 'Dropped pin';
-        apply({
-            ...target,
-            name: dropped ? hit.name : target.name,
-            address: dropped ? hit.address : hit.label,
-        });
+        apply(withAddress(target, hit));
     }
 };
 
@@ -295,20 +257,7 @@ const clicked = (event: {
         return;
     }
 
-    const poi = made
-        .queryRenderedFeatures(at)
-        .find(
-            (feature) =>
-                POI_LAYERS.has(feature.sourceLayer ?? '') &&
-                feature.properties.name,
-        );
-    const [lng, lat] =
-        poi?.geometry.type === 'Point'
-            ? poi.geometry.coordinates
-            : [event.lngLat.lng, event.lngLat.lat];
-    const target: Candidate = poi
-        ? fromFeature(poi, lat, lng)
-        : { name: 'Dropped pin', address: '', kind: '', lat, lng };
+    const target = placeClicked(made, at, event.lngLat);
 
     // Planning a route: a click fills whichever end is still empty
     if (panel.value === 'directions') {
@@ -338,14 +287,7 @@ watch(map, (made) => {
     }
 
     made.on('click', clicked);
-    pointer([
-        'saved-points',
-        'poi_r1',
-        'poi_r7',
-        'poi_r20',
-        'poi_transit',
-        'airport',
-    ]);
+    pointer(['saved-points', ...PLACE_LAYERS]);
 
     // Open on the saved places, unless a shared link says where to look
     if (!location.hash.includes('map=') && store.places.value.length) {

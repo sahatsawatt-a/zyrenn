@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Board;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
 use App\Models\Project;
+use App\Support\Board\BoardItems;
 use App\Support\Dashboard\Previews;
 use App\Support\Prototype\PrototypeTables;
 use Illuminate\Http\RedirectResponse;
@@ -188,12 +189,8 @@ class PrototypeController extends Controller
     {
         return [
             'id' => $id, 'kind' => 'frame', 'x' => $x, 'y' => 0, 'width' => $width, 'height' => $height,
-            'text' => $name, 'fill' => '#ffffff', 'stroke' => '#e2e8f0',
-            'to' => null, 'fit' => 'fill', 'src' => '', 'from' => null, 'rich' => false, 'align' => 'center',
-            'hidden' => false, 'locked' => false, 'points' => [], 'endHead' => 'arrow', 'padding' => 12,
-            'routing' => 'elbow', 'fontSize' => 16, 'headSize' => 10, 'rotation' => 0, 'lineStyle' => 'solid',
-            'lineWidth' => 2, 'pdfHidden' => false, 'startHead' => 'none', 'fontFamily' => 'sans', 'verticalAlign' => 'middle',
-            'symbol' => '', 'on' => false,
+            'text' => $name,
+            ...BoardItems::PLAIN,
         ];
     }
 }

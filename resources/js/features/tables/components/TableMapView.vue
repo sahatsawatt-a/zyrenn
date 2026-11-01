@@ -7,6 +7,7 @@ import type {
 } from 'maplibre-gl';
 import { computed, ref, watch } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
+import { pointLabels } from '@/components/map/picking';
 import { useMap } from '@/components/map/useMap';
 import { Button } from '@/components/ui/button';
 import { cellText } from '@/features/tables/composables/cellText';
@@ -125,25 +126,7 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
             'circle-stroke-width': 2,
         },
     });
-    made.addLayer({
-        id: 'row-labels',
-        type: 'symbol',
-        source: 'rows',
-        minzoom: 11,
-        layout: {
-            'text-field': ['get', 'name'],
-            'text-font': ['Noto Sans Bold'],
-            'text-size': 12,
-            'text-offset': [0, 1.1],
-            'text-anchor': 'top',
-            'text-optional': true,
-        },
-        paint: {
-            'text-color': dark ? '#f8fafc' : '#0f172a',
-            'text-halo-color': dark ? '#0f172a' : '#ffffff',
-            'text-halo-width': 1.5,
-        },
-    });
+    made.addLayer(pointLabels('row-labels', 'rows', 11, dark));
 };
 
 const host = ref<HTMLElement>();

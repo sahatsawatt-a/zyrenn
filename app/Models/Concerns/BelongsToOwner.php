@@ -5,6 +5,7 @@ namespace App\Models\Concerns;
 use App\Models\Owner;
 use App\Models\Project;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
@@ -61,6 +62,17 @@ trait BelongsToOwner
     public function owner(): Owner
     {
         return $this->user_id !== null ? $this->user : $this->project;
+    }
+
+    /**
+     * An owner's own: a project's, or a user's that are no project's.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeOf(Builder $query, Owner $owner): void
+    {
+        $query->where($owner->ownerColumn(), $owner->getKey())
+            ->when($owner instanceof Project, fn (Builder $only) => $only->whereNull('user_id'), fn (Builder $only) => $only->whereNull('project_id'));
     }
 
     /**

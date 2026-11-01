@@ -1,6 +1,6 @@
 import type { Mermaid } from 'mermaid';
 import { MARKER_ROOM, clearLabels, openRows, spreadEnds } from '@/lib/erTidy';
-import { svgToPng } from '@/lib/svgImage';
+import { svgFile } from '@/lib/svgImage';
 
 let mermaidPromise: Promise<Mermaid> | null = null;
 let initializedWith: string | null = null;
@@ -595,9 +595,5 @@ export async function mermaidImage(
 
     const markup = new XMLSerializer().serializeToString(svg);
 
-    if (type === 'svg') {
-        return new Blob([markup], { type: 'image/svg+xml' });
-    }
-
-    return svgToPng(markup, box.width, box.height);
+    return svgFile(type, markup, box.width, box.height);
 }

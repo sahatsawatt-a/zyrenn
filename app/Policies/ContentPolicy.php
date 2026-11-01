@@ -26,6 +26,9 @@ use App\Models\Workflow\Workflow;
  */
 class ContentPolicy
 {
+    /** What it is the policy for, each a type its methods take. */
+    public const MODELS = [Note::class, Board::class, BoardShape::class, Table::class, Trip::class, Design::class, Exercise::class, PlaceList::class, Place::class, DriveFile::class, Folder::class, Connection::class, Workflow::class, BrowserSuite::class];
+
     /**
      * Determine whether the user can view the thing.
      */

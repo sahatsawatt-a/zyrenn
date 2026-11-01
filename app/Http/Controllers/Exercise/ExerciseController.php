@@ -7,6 +7,7 @@ use App\Http\Controllers\Concerns\SavesRevisions;
 use App\Http\Controllers\Controller;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseFolder;
+use App\Models\Owner;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Questions;
@@ -111,23 +112,8 @@ class ExerciseController extends Controller
      */
     public function pick(Request $request): JsonResponse
     {
-        $request->validate(['q' => ['nullable', 'string', 'max:255']]);
-
-        $exercises = $this->owner($request)->exercises()
-            ->when($request->filled('q'), fn ($query) => $query
-                ->whereLike('title', '%'.$request->string('q').'%'))
-            ->latest('updated_at')
-            ->limit(100)
-            ->get(['id', 'ref_id', 'title', 'questions', 'updated_at']);
-
-        return response()->json([
-            'exercises' => $exercises->map(fn (Exercise $exercise) => [
-                'ref_id' => $exercise->ref_id,
-                'title' => $exercise->title,
-                'questions' => count($exercise->questions ?? []),
-                'updated_at' => $exercise->updated_at?->toIso8601String(),
-            ]),
-        ]);
+        return $this->picker($request, 'exercises', fn (Owner $owner) => $owner->exercises(), ['id', 'questions'],
+            fn (Exercise $exercise) => ['questions' => count($exercise->questions ?? [])]);
     }
 
     /**
@@ -203,13 +189,7 @@ class ExerciseController extends Controller
     {
         Gate::authorize('delete', $exercise);
 
-        $owner = $exercise->owner();
-        $folder = $exercise->folder;
-        $exercise->delete();
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Exercise deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'exercises.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($exercise, 'exercises.index', __('Exercise deleted.'));
     }
 
     protected static function folderModel(): string

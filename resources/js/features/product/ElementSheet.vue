@@ -19,6 +19,7 @@ import {
     LINK_KINDS,
     REQUIREMENT_STATUSES,
     options,
+    ticketChoices,
 } from '@/features/product/product';
 import type {
     Element,
@@ -167,17 +168,7 @@ const dropLink = (id: number) =>
 const ticketChoice = ref('');
 
 const unlinkedTickets = computed(() =>
-    props.tickets
-        .filter(
-            (t) =>
-                !detail.value?.tickets.some(
-                    (linked) => linked.number === t.number,
-                ),
-        )
-        .map((t) => ({
-            value: String(t.number),
-            label: `#${t.number} ${t.title}`,
-        })),
+    ticketChoices(props.tickets, detail.value?.tickets),
 );
 
 const setTicket = (number: number, linked: boolean) =>

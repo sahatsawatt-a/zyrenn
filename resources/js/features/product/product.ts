@@ -43,6 +43,15 @@ export type TicketRef = {
     status: string;
 };
 
+/** The project's tickets not linked yet, as choices to link one of. */
+export const ticketChoices = (all: TicketRef[], linked: TicketRef[] = []) =>
+    all
+        .filter((t) => !linked.some((one) => one.number === t.number))
+        .map((t) => ({
+            value: String(t.number),
+            label: `#${t.number} ${t.title}`,
+        }));
+
 export type ImpactPart = {
     ref_id: string;
     code: string;

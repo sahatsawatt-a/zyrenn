@@ -5,10 +5,7 @@ namespace App\Models\Knowledge;
 use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
 use App\Models\Connection;
-use App\Models\Owner;
-use App\Models\Project;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -53,17 +50,6 @@ class KnowledgeBase extends Model
     protected function casts(): array
     {
         return ['sources' => 'array', 'read_at' => 'datetime'];
-    }
-
-    /**
-     * An owner's knowledge bases.
-     *
-     * @param  Builder<self>  $query
-     */
-    public function scopeOf(Builder $query, Owner $owner): void
-    {
-        $query->where($owner->ownerColumn(), $owner->getKey())
-            ->when($owner instanceof Project, fn (Builder $only) => $only->whereNull('user_id'), fn (Builder $only) => $only->whereNull('project_id'));
     }
 
     /**

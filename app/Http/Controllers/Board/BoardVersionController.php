@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Board;
 
+use App\Http\Controllers\Concerns\PinsVersions;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
 use App\Models\Board\BoardVersion;
@@ -16,6 +17,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class BoardVersionController extends Controller
 {
+    use PinsVersions;
+
     /** Its versions, newest first. */
     public function index(Board $board): JsonResponse
     {
@@ -40,26 +43,7 @@ class BoardVersionController extends Controller
     public function update(Request $request, Board $board, BoardVersion $version): JsonResponse
     {
         Gate::authorize('update', $board);
-
-        $validated = $request->validate([
-            'pinned' => ['sometimes', 'boolean'],
-            'label' => ['sometimes', 'nullable', 'string', 'max:100'],
-        ]);
-
-        if (array_key_exists('pinned', $validated)) {
-            $version->pinned_at = $validated['pinned'] ? ($version->pinned_at ?? now()) : null;
-        }
-
-        if (array_key_exists('label', $validated)) {
-            $version->label = $validated['label'];
-        }
-
-        // A label belongs to a pin
-        if (! $version->pinned_at) {
-            $version->label = null;
-        }
-
-        $version->save();
+        self::pin($request, $version);
 
         return response()->json($version->shown());
     }

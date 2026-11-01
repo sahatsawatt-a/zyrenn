@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Note;
 
+use App\Http\Controllers\Concerns\PinsVersions;
 use App\Http\Controllers\Controller;
 use App\Models\Note\Note;
 use App\Models\Note\NoteVersion;
@@ -12,6 +13,8 @@ use Illuminate\Support\Facades\Gate;
 
 class NoteVersionController extends Controller
 {
+    use PinsVersions;
+
     /**
      * List the note's snapshots, newest first.
      */
@@ -42,26 +45,7 @@ class NoteVersionController extends Controller
     public function update(Request $request, Note $note, NoteVersion $version): JsonResponse
     {
         Gate::authorize('update', $note);
-
-        $validated = $request->validate([
-            'pinned' => ['sometimes', 'boolean'],
-            'label' => ['sometimes', 'nullable', 'string', 'max:100'],
-        ]);
-
-        if (array_key_exists('pinned', $validated)) {
-            $version->pinned_at = $validated['pinned'] ? ($version->pinned_at ?? now()) : null;
-        }
-
-        if (array_key_exists('label', $validated)) {
-            $version->label = $validated['label'];
-        }
-
-        // A label belongs to a pin
-        if (! $version->pinned_at) {
-            $version->label = null;
-        }
-
-        $version->save();
+        self::pin($request, $version);
 
         return response()->json($this->present($version));
     }

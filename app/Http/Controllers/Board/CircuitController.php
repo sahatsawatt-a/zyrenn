@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Concerns\TakesBoardItems;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
+use App\Support\Board\BoardItems;
 use App\Support\Board\Symbols;
 use App\Support\Dashboard\Previews;
 use Illuminate\Http\RedirectResponse;
@@ -129,12 +130,7 @@ class CircuitController extends Controller
         return [
             'id' => 'bench', 'kind' => 'frame', 'x' => $left, 'y' => $top,
             'width' => $right - $left, 'height' => $bottom - $top, 'text' => 'Bench',
-            'fill' => '#ffffff', 'stroke' => '#e2e8f0', 'locked' => false,
-            'to' => null, 'fit' => 'fill', 'src' => '', 'from' => null, 'rich' => false, 'align' => 'center',
-            'hidden' => false, 'points' => [], 'endHead' => 'arrow', 'padding' => 12,
-            'routing' => 'elbow', 'fontSize' => 16, 'headSize' => 10, 'rotation' => 0, 'lineStyle' => 'solid',
-            'lineWidth' => 2, 'pdfHidden' => false, 'startHead' => 'none', 'fontFamily' => 'sans', 'verticalAlign' => 'middle',
-            'symbol' => '', 'on' => false,
+            ...BoardItems::PLAIN,
         ];
     }
 
@@ -148,14 +144,10 @@ class CircuitController extends Controller
         $part = Symbols::all()[$symbol];
 
         return [
+            ...BoardItems::PLAIN,
             'id' => $id, 'kind' => 'symbol', 'symbol' => $symbol, 'x' => $x, 'y' => 0,
             'width' => $part['width'], 'height' => $part['height'], 'text' => $text,
-            'fill' => 'transparent', 'stroke' => '#0f172a', 'locked' => false,
-            'to' => null, 'fit' => 'fill', 'src' => '', 'from' => null, 'rich' => false, 'align' => 'center',
-            'hidden' => false, 'points' => [], 'endHead' => 'arrow', 'padding' => 0,
-            'routing' => 'elbow', 'fontSize' => 13, 'headSize' => 10, 'rotation' => 0, 'lineStyle' => 'solid',
-            'lineWidth' => 2, 'pdfHidden' => false, 'startHead' => 'none', 'fontFamily' => 'sans', 'verticalAlign' => 'middle',
-            'on' => false,
+            'fill' => 'transparent', 'stroke' => '#0f172a', 'padding' => 0, 'fontSize' => 13,
         ];
     }
 }

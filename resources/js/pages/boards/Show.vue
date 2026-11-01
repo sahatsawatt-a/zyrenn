@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import { Check, Copy, Ellipsis, FileDown, Trash2 } from '@lucide/vue';
-import { useDebounceFn, useEventListener } from '@vueuse/core';
-import { computed, onBeforeUnmount, ref, watchEffect } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import BoardCanvas from '@/features/boards/canvas/BoardCanvas.vue';
 import BoardView from '@/features/boards/drawing/BoardView.vue';
@@ -24,10 +23,11 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { copyToClipboard, formatRelativeTime, xsrfToken } from '@/lib/utils';
+import { copyToClipboard, formatRelativeTime } from '@/lib/utils';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import BoardVersions from '@/features/boards/canvas/BoardVersions.vue';
 import { useSharedItems } from '@/features/boards/canvas/useBoardSync';
+import { useFieldsSave } from '@/composables/useFieldsSave';
 import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { canChange, currentProject, owned } from '@/lib/projects';
@@ -168,14 +168,21 @@ const viewed = shared
     ? useSharedItems(shared.document, items)
     : ref<Item[]>(items);
 
-// Saving works the same way a note does: mark what changed, send it debounced,
-// and never let an older request land after a newer one.
-type Field = 'title' | 'content';
-
-const dirty = new Set<Field>();
-const status = ref<'saved' | 'saving' | 'unsaved' | 'error'>('saved');
-const savedAt = ref(props.board.updated_at);
-let inFlight: Promise<void> | null = null;
+// Alone, the page saves the way a note's does, a field at a time. A board
+// changes on every drag frame, so it waits longer than a note's typing.
+const { status, savedAt, save, markDirty } = useFieldsSave({
+    url: () => update.url(props.board.ref_id),
+    updatedAt: props.board.updated_at,
+    fields: ['title', 'content'],
+    payload: (field) =>
+        field === 'title'
+            ? title.value
+            : deck.value
+              ? { items, deck: deck.value }
+              : { items },
+    wait: 1200,
+    deleting: () => (deletingHere = true),
+});
 
 // Back to the list the page came from: the project's, or the user's own
 const index = owned(ownIndex, projectIndex);
@@ -207,78 +214,6 @@ watchEffect(() => {
         ],
     });
 });
-
-function sendSave(keepalive = false): Promise<void> | null {
-    if (dirty.size === 0) {
-        return null;
-    }
-
-    const payload: Record<string, unknown> = {};
-
-    if (dirty.has('title')) {
-        payload.title = title.value;
-    }
-
-    if (dirty.has('content')) {
-        payload.content = deck.value ? { items, deck: deck.value } : { items };
-    }
-
-    dirty.clear();
-
-    return fetch(update.url(props.board.ref_id), {
-        method: 'PATCH',
-        keepalive,
-        headers: {
-            'Content-Type': 'application/json',
-            Accept: 'application/json',
-            'X-Requested-With': 'XMLHttpRequest',
-            'X-XSRF-TOKEN': xsrfToken(),
-        },
-        body: JSON.stringify(payload),
-    }).then(async (response) => {
-        if (!response.ok) {
-            throw new Error(`Save failed with status ${response.status}`);
-        }
-
-        savedAt.value = (await response.json()).updated_at;
-    });
-}
-
-async function save(): Promise<void> {
-    if (inFlight) {
-        await inFlight;
-    }
-
-    const request = sendSave();
-
-    if (!request) {
-        return;
-    }
-
-    status.value = 'saving';
-    inFlight = request
-        .then(() => {
-            status.value = dirty.size ? 'unsaved' : 'saved';
-        })
-        .catch(() => {
-            dirty.add('title').add('content');
-            status.value = 'error';
-        })
-        .finally(() => {
-            inFlight = null;
-        });
-
-    await inFlight;
-}
-
-// A board changes on every drag frame, so it waits longer than a note's typing
-const debouncedSave = useDebounceFn(save, 1200);
-
-function markDirty(field: Field): void {
-    dirty.add(field);
-    status.value = 'unsaved';
-    void debouncedSave();
-}
 
 function onBoardChange(next: Item[]): void {
     // Shared, the collaboration server keeps the board
@@ -538,26 +473,6 @@ async function copyRefId(): Promise<void> {
         console.error('Failed to copy board reference: ', error);
     }
 }
-
-// Closing the tab: keepalive lets the request outlive the page
-useEventListener(window, 'pagehide', () => {
-    void sendSave(true);
-});
-
-const removeBeforeListener = router.on('before', (event) => {
-    if (event.detail.visit.method === 'delete') {
-        // The board is about to be deleted; saving it would 404
-        deletingHere = true;
-        dirty.clear();
-    } else {
-        void save();
-    }
-});
-
-onBeforeUnmount(() => {
-    removeBeforeListener();
-    void save();
-});
 
 const statusLabel = computed(() => {
     if (shared) {

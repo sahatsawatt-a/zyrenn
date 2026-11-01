@@ -175,7 +175,7 @@ import { noteFor } from '@/features/boards/circuit/values';
 import type { DiagramKind } from '@/features/notes/lib/diagramKind';
 import { buildCircuit } from '@/features/circuits/buildCircuit';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
-import { svgToPng } from '@/lib/svgImage';
+import { svgFile } from '@/lib/svgImage';
 import DiagramBlock from './DiagramBlock.vue';
 
 // A circuit in a note, drawn from a few lines of text with the symbols and
@@ -447,9 +447,7 @@ const circuitKind: DiagramKind = {
             throw new Error(drawn.error);
         }
 
-        return type === 'svg'
-            ? new Blob([drawn.svg], { type: 'image/svg+xml' })
-            : svgToPng(drawn.svg, drawn.width, drawn.height);
+        return svgFile(type, drawn.svg, drawn.width, drawn.height);
     },
     themed: false,
     // A click on a part with a number opens its value there

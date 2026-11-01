@@ -10,7 +10,7 @@ import {
     timingExamples,
 } from '@/features/notes/timing/examples';
 import { renderTiming } from '@/features/notes/timing/timing';
-import { svgToPng } from '@/lib/svgImage';
+import { svgFile } from '@/lib/svgImage';
 import DiagramBlock from './DiagramBlock.vue';
 
 // A timing diagram in a note: signals over time -- a clock, a bus, a line
@@ -38,9 +38,7 @@ const timingKind: DiagramKind = {
             throw new Error(drawn.error);
         }
 
-        return type === 'svg'
-            ? new Blob([drawn.svg], { type: 'image/svg+xml' })
-            : svgToPng(drawn.svg, drawn.width, drawn.height);
+        return svgFile(type, drawn.svg, drawn.width, drawn.height);
     },
     themed: false,
 };

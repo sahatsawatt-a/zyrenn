@@ -1,8 +1,7 @@
 import { Extension } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { Plugin, PluginKey } from '@tiptap/pm/state';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import noteBlocks from '@/features/notes/lib/note-blocks.json';
+import { blockMarks } from './blockMarks';
 
 /** The block attribute that leaves a block out of the PDF. */
 export const PDF_HIDDEN = 'pdfHidden';
@@ -44,39 +43,12 @@ export const PdfHidden = Extension.create({
     },
 
     addProseMirrorPlugins() {
-        const marked = (doc: ProseMirrorNode) => {
-            const decorations: Decoration[] = [];
-
-            doc.descendants((node, pos) => {
-                if (node.attrs[PDF_HIDDEN]) {
-                    decorations.push(
-                        Decoration.node(pos, pos + node.nodeSize, {
-                            class: 'is-pdf-hidden',
-                            'data-pdf-hidden': 'true',
-                        }),
-                    );
-
-                    // Everything inside goes with it
-                    return false;
-                }
-            });
-
-            return DecorationSet.create(doc, decorations);
-        };
-
-        const key = new PluginKey<DecorationSet>('pdfHidden');
-
         return [
-            new Plugin({
-                key,
-                state: {
-                    init: (_, { doc }) => marked(doc),
-                    apply: (tr, set) => (tr.docChanged ? marked(tr.doc) : set),
-                },
-                props: {
-                    decorations: (state) => key.getState(state),
-                },
-            }),
+            blockMarks('pdfHidden', (node) =>
+                node.attrs[PDF_HIDDEN]
+                    ? { class: 'is-pdf-hidden', 'data-pdf-hidden': 'true' }
+                    : null,
+            ),
         ];
     },
 });

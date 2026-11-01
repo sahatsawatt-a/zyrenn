@@ -179,3 +179,25 @@ export function boardFromKicad(
         tallest: 10,
     };
 }
+
+/**
+ * The board in the .kicad_pcb just chosen in a file input, which is emptied
+ * so the same file can be chosen again: undefined when none was chosen, null
+ * when the file has no outline on Edge.Cuts. The box maker and the case
+ * maker read one so.
+ */
+export async function chosenKicad(
+    event: Event,
+): Promise<BoardSpec | null | undefined> {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    return (
+        file &&
+        boardFromKicad(
+            await file.text(),
+            file.name.replace(/\.kicad_pcb$/i, ''),
+        )
+    );
+}

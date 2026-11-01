@@ -30,6 +30,7 @@ import AnswerActions from '@/features/chat/components/AnswerActions.vue';
 import { Switch } from '@/components/ui/switch';
 import AnswerSources from '@/features/chat/components/AnswerSources.vue';
 import ModelPicker from '@/features/chat/components/ModelPicker.vue';
+import { useOfferedModels } from '@/features/chat/composables/useOfferedModels';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import { formatRelativeTime, xsrfToken } from '@/lib/utils';
 import {
@@ -38,7 +39,6 @@ import {
     tryMethod as tryAgent,
     update,
 } from '@/routes/agents';
-import { models } from '@/routes/connections';
 import Tip from '@/components/common/Tip.vue';
 
 // One agent, opened beside the list: what it is -- its model, instructions
@@ -171,44 +171,12 @@ function save() {
 }
 
 // The models its connection offers, asked for when it is chosen
-const offered = ref<string[]>([]);
-const offeredFree = ref<string[] | null>(null);
-const offeredFailure = ref<string | null>(null);
-const loadingModels = ref(false);
-
-async function loadModels(connection: string) {
-    offered.value = [];
-    offeredFree.value = null;
-    offeredFailure.value = null;
-
-    if (!connection || connection === NONE) {
-        return;
-    }
-
-    loadingModels.value = true;
-
-    try {
-        const response = await fetch(models(connection).url, {
-            headers: { Accept: 'application/json' },
-        });
-        const body = await response.json();
-
-        if (response.ok) {
-            offered.value = body.models;
-            offeredFree.value = body.free;
-        } else {
-            offeredFailure.value = body.message;
-        }
-    } catch {
-        offeredFailure.value = 'Could not ask for its models.';
-    } finally {
-        loadingModels.value = false;
-    }
-}
+const { offered, offeredFree, offeredFailure, loadingModels, loadModels } =
+    useOfferedModels();
 
 watch(
     () => (open.value ? draft.value.connection : ''),
-    (connection) => void loadModels(connection),
+    (connection) => void loadModels(connection === NONE ? '' : connection),
     { immediate: true },
 );
 

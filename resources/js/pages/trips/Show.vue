@@ -1,11 +1,6 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
-import type {
-    GeoJSONSource,
-    Map as MapLibreMap,
-    MapGeoJSONFeature,
-    Marker,
-} from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -26,6 +21,11 @@ import TripPlaceCard from '@/features/maps/components/trips/TripPlaceCard.vue';
 import type { TripContent } from '@/features/maps/lib/trip';
 import { useTripPlan } from '@/features/maps/composables/useTripPlan';
 import { useMap } from '@/components/map/useMap';
+import {
+    PLACE_LAYERS,
+    placeClicked,
+    withAddress,
+} from '@/components/map/picking';
 import { usePresence } from '@/composables/usePresence';
 import type { Candidate } from '@/lib/maps';
 import { whatIsHere } from '@/lib/maps';
@@ -273,22 +273,6 @@ const focus = (place: Candidate) => {
 
 // ---- clicking the map ----
 
-const POI_LAYERS = new Set(['poi', 'aerodrome_label']);
-const fromFeature = (
-    feature: MapGeoJSONFeature,
-    lat: number,
-    lng: number,
-): Candidate => ({
-    name:
-        feature.properties.name ??
-        feature.properties['name:latin'] ??
-        'Unnamed place',
-    address: '',
-    kind: `${feature.properties.class ?? 'place'}/${feature.properties.subclass ?? feature.properties.class ?? ''}`,
-    lat,
-    lng,
-});
-
 let asked = 0;
 
 const clicked = (event: {
@@ -313,34 +297,16 @@ const clicked = (event: {
         return;
     }
 
-    const poi = made
-        .queryRenderedFeatures(at)
-        .find(
-            (feature) =>
-                POI_LAYERS.has(feature.sourceLayer ?? '') &&
-                feature.properties.name,
-        );
-    const [lng, lat] =
-        poi?.geometry.type === 'Point'
-            ? poi.geometry.coordinates
-            : [event.lngLat.lng, event.lngLat.lat];
-    const target: Candidate = poi
-        ? fromFeature(poi, lat, lng)
-        : { name: 'Dropped pin', address: '', kind: '', lat, lng };
+    const target = placeClicked(made, at, event.lngLat);
     picked.value = target;
 
     // Its address, a moment later -- only the latest click's
     const mine = ++asked;
-    void whatIsHere(lat, lng)
+    void whatIsHere(target.lat, target.lng)
         .then((hit) => {
             // A ref hands back a reactive copy, so compare what it wraps
             if (hit && mine === asked && toRaw(picked.value) === target) {
-                const dropped = target.name === 'Dropped pin';
-                picked.value = {
-                    ...target,
-                    name: dropped ? hit.name : target.name,
-                    address: dropped ? hit.address : hit.label,
-                };
+                picked.value = withAddress(target, hit);
             }
         })
         .catch(() => {});
@@ -352,14 +318,7 @@ watch(map, (made) => {
     }
 
     made.on('click', clicked);
-    pointer([
-        'trip-stops',
-        'poi_r1',
-        'poi_r7',
-        'poi_r20',
-        'poi_transit',
-        'airport',
-    ]);
+    pointer(['trip-stops', ...PLACE_LAYERS]);
     made.once('load', frameTrip);
 
     // For the e2e suite to read the map and the plan with

@@ -279,13 +279,8 @@ class WorkflowController extends Controller
         Gate::authorize('delete', $workflow);
 
         Audit::record($workflow, 'workflow.deleted', $request->user());
-        $owner = $workflow->owner();
-        $folder = $workflow->folder;
-        $workflow->delete();
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Workflow deleted.')]);
-
-        return redirect(self::ownerRoute($owner, 'workflows.index', $folder ? ['folder' => $folder->ref_id] : []));
+        return self::deleted($workflow, 'workflows.index', __('Workflow deleted.'));
     }
 
     protected static function folderModel(): string

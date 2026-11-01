@@ -29,7 +29,7 @@ import { store } from '@/routes/designs';
 import { store as projectStore } from '@/routes/projects/designs';
 import type { BoardSpec } from '../lib/enclosure';
 import { BOARDS, enclosureSource } from '../lib/enclosure';
-import { boardFromKicad } from '../lib/kicad';
+import { chosenKicad } from '../lib/kicad';
 
 // The enclosure maker: a board -- one of the usual ones, a KiCad board file,
 // or a size typed in -- and how its case should be, made into a design with
@@ -76,29 +76,16 @@ watch(board, (now) => (ports.value = now.ports.map((port) => port.name)), {
 const fileInput = ref<HTMLInputElement | null>(null);
 
 const readKicad = async (event: Event) => {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
+    const read = await chosenKicad(event);
 
-    if (!file) {
-        return;
-    }
-
-    const read = boardFromKicad(
-        await file.text(),
-        file.name.replace(/\.kicad_pcb$/i, ''),
-    );
-
-    if (!read) {
+    if (read === null) {
         toast.error(
             'That file has no board outline (Edge.Cuts) to make a case round.',
         );
-
-        return;
+    } else if (read) {
+        kicad.value = read;
+        choice.value = 'kicad';
     }
-
-    kicad.value = read;
-    choice.value = 'kicad';
 };
 
 const make = () => {
