@@ -39,9 +39,9 @@ final class Github extends Plain
 
     public function endpoints(): array
     {
-        $path = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'path', ['required' => true, ...$more]);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $path = Fields::path(...);
+        $query = Fields::query(...);
+        $body = Fields::body(...);
         $repo = [$path('owner', 'Owner', ['placeholder' => 'octocat']), $path('repo', 'Repository', ['placeholder' => 'hello-world'])];
         $issue = $path('issue_number', 'Issue', ['cast' => 'number']);
         $pull = $path('pull_number', 'Pull request', ['cast' => 'number']);

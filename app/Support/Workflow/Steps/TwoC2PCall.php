@@ -55,7 +55,7 @@ final class TwoC2PCall implements Step
         return new StepResult(match ($step->node['type']) {
             'twoc2p.page_create' => self::pageCreate($step, $c2p),
             'twoc2p.pay_create' => self::payCreate($step, $c2p),
-            'twoc2p.payment' => self::payment($c2p, SearchSteps::needs($step, 'invoice', 'no invoice to read: give its invoice number')),
+            'twoc2p.payment' => self::payment($c2p, $step->needs('invoice', 'no invoice to read: give its invoice number')),
             'twoc2p.refund_create' => self::refund($step, $c2p),
             'twoc2p.recurring_create' => self::pageCreate($step, $c2p, recurring: true),
             'twoc2p.recurring_stop' => self::recurringStop($step, $c2p),
@@ -194,7 +194,7 @@ final class TwoC2PCall implements Step
      */
     private static function refund(StepContext $step, Connection $c2p): array
     {
-        $invoice = SearchSteps::needs($step, 'invoice', 'no payment to give back: give its invoice number');
+        $invoice = $step->needs('invoice', 'no payment to give back: give its invoice number');
         $written = trim($step->text('amount'));
         $amount = $written === '' ? (float) (self::payment($c2p, $invoice)['amount'] ?? 0) : (float) ThaiPayCalls::baht($step);
         $answer = $step->deliver(Services::TWOC2P, 'refund', $step->sendKey(), fn () => self::maintain($c2p, 'PaymentProcessRequest', [
@@ -226,7 +226,7 @@ final class TwoC2PCall implements Step
      */
     private static function recurringStop(StepContext $step, Connection $c2p): array
     {
-        $id = SearchSteps::needs($step, 'recurring', 'no recurring payment to stop: give its recurring ID');
+        $id = $step->needs('recurring', 'no recurring payment to stop: give its recurring ID');
         $request = fn (string $process, array $more = []) => self::maintain($c2p, 'RecurringMaintenanceRequest', [
             'version' => '2.4',
             'timeStamp' => now('Asia/Bangkok')->format('dmyHis'),
@@ -305,7 +305,7 @@ final class TwoC2PCall implements Step
 
     private static function connection(StepContext $step): Connection
     {
-        $c2p = ThaiPayCalls::connection($step, Services::TWOC2P, '2C2P');
+        $c2p = $step->connection([Services::TWOC2P], '2C2P connection');
 
         return filled($c2p->secret('secret_key')) && filled($c2p->setting('merchant_id')) ? $c2p : throw new StepFailed("\"{$c2p->name}\" needs its merchant ID and secret key: give them on the connection.");
     }

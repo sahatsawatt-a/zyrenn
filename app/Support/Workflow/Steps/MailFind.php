@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflow\Steps;
 
+use App\Support\Connections\Services;
 use App\Support\Outside\Imap\ImapFailed;
 use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Workflow\Inbound\MailMessage;
@@ -44,7 +45,7 @@ final class MailFind implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $connection = MailSteps::connection($step);
+        $connection = $step->connection([Services::IMAP], 'mailbox');
         $folder = trim($step->text('folder')) ?: 'INBOX';
         $from = mb_strtolower(trim($step->text('from')));
         $subject = mb_strtolower(trim($step->text('subject')));

@@ -55,7 +55,7 @@ final class BblCall implements Step
      */
     private static function qrCreate(StepContext $step, Connection $bbl): array
     {
-        $amount = self::amount($step);
+        $amount = ThaiPayCalls::amount($step);
         $refs = self::refs($step);
         $now = now('Asia/Bangkok');
         $answer = self::send($step, $bbl, '/biller/v1/qr-generate', [
@@ -91,8 +91,8 @@ final class BblCall implements Step
         $answer = self::send($step, $bbl, '/biller/v1/payment-inquiry', [
             'inquiryDate' => $now->toDateString(),
             'inquiryTime' => $now->format('H:i:s'),
-            'amount' => self::amount($step),
-            'qrCodeId' => SearchSteps::needs($step, 'qr_code_id', 'no QR to ask after: give the qr_code_id "Bangkok Bank: make a QR" gave'),
+            'amount' => ThaiPayCalls::amount($step),
+            'qrCodeId' => $step->needs('qr_code_id', 'no QR to ask after: give the qr_code_id "Bangkok Bank: make a QR" gave'),
             'qrPromptpayInfo' => ['billerId' => self::billerId($bbl), ...$refs],
         ], sends: false);
         $one = (array) ($answer['data'] ?? []);
@@ -124,8 +124,8 @@ final class BblCall implements Step
         $date = trim($step->text('date'));
         $answer = self::send($step, $bbl, '/biller/v1/qr-inquiry', [
             'billerId' => self::billerId($bbl),
-            'amount' => self::amount($step),
-            'transDate' => $date === '' ? now('Asia/Bangkok')->toDateString() : self::day($date),
+            'amount' => ThaiPayCalls::amount($step),
+            'transDate' => $date === '' ? now('Asia/Bangkok')->toDateString() : ThaiPayCalls::day($date),
             ...self::refs($step, 30),
         ], sends: false, missing: true);
         $one = (array) ($answer['data'] ?? []);
@@ -161,7 +161,7 @@ final class BblCall implements Step
             'transRef' => $slip['reference'],
             'destBank' => $slip['sending_bank'] ?? '002',
             ...self::refs($step),
-            'amount' => self::amount($step),
+            'amount' => ThaiPayCalls::amount($step),
         ], sends: false, missing: true);
         $found = is_array($answer['data'] ?? null) ? $answer['data'] : null;
 
@@ -188,7 +188,7 @@ final class BblCall implements Step
      */
     private static function request(StepContext $step, Connection $bbl): array
     {
-        $path = '/'.ltrim(SearchSteps::needs($step, 'path', 'no path to call'), '/');
+        $path = '/'.ltrim($step->needs('path', 'no path to call'), '/');
         $body = trim($step->text('body'));
         $data = $body === '' ? [] : json_decode($body, true);
 
@@ -202,11 +202,6 @@ final class BblCall implements Step
     }
 
     // --- Settings ---
-
-    private static function amount(StepContext $step): string
-    {
-        return number_format((float) ThaiPayCalls::baht($step), 2, '.', '');
-    }
 
     /**
      * The references, as the bank takes them: the first needed, capital
@@ -252,15 +247,6 @@ final class BblCall implements Step
         return strlen((string) $id) === 15 ? (string) $id : throw new StepFailed("\"{$bbl->name}\" has no biller ID: give it the 15 digits -- the tax ID and its suffix -- the bank registered.");
     }
 
-    private static function day(string $written): string
-    {
-        try {
-            return now('Asia/Bangkok')->parse($written)->toDateString();
-        } catch (\Throwable) {
-            throw new StepFailed("\"{$written}\" is not a day: write it as 2026-10-21, or today.");
-        }
-    }
-
     /**
      * A day and a time the bank gives -- 2023-09-20 and 11:54:43, Bangkok time -- in ISO 8601.
      */
@@ -285,7 +271,7 @@ final class BblCall implements Step
 
     private static function connection(StepContext $step): Connection
     {
-        $bbl = ThaiPayCalls::connection($step, Services::BBL, 'Bangkok Bank');
+        $bbl = $step->connection([Services::BBL], 'Bangkok Bank connection');
 
         return match (true) {
             blank($bbl->secret('consumer_key')) || blank($bbl->secret('consumer_secret')) => throw new StepFailed("\"{$bbl->name}\" has no consumer key and secret: give them on the connection."),

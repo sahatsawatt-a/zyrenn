@@ -47,7 +47,7 @@ final class SerpApi extends Plain
 
     public function endpoints(): array
     {
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
+        $query = Fields::query(...);
 
         return [
             ['op' => 'search', 'label' => 'SerpApi API: search', 'method' => 'GET', 'path' => '/search.json', 'docs' => self::DOCS.'/search-api', 'fields' => [

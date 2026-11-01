@@ -42,7 +42,7 @@ final class GbPrimePayCall implements Step
         return new StepResult(match ($step->node['type']) {
             'gbprimepay.qr_create' => self::qrCreate($step, $gb),
             'gbprimepay.wallet_create' => self::walletCreate($step, $gb),
-            'gbprimepay.status' => self::status($gb, SearchSteps::needs($step, 'reference', 'no reference to ask after')),
+            'gbprimepay.status' => self::status($gb, $step->needs('reference', 'no reference to ask after')),
             'gbprimepay.payments' => self::payments($step, $gb),
             'gbprimepay.refund_create' => self::refund($step, $gb),
             'gbprimepay.recurring_create' => self::recurring($step, $gb, 'I'),
@@ -68,7 +68,7 @@ final class GbPrimePayCall implements Step
         }
 
         $reference = self::reference($step);
-        $amount = self::amount($step);
+        $amount = ThaiPayCalls::amount($step);
         $form = array_filter([
             'token' => $token,
             'amount' => $amount,
@@ -101,8 +101,8 @@ final class GbPrimePayCall implements Step
         $wallet = (string) ($step->setting('wallet') ?: 'linepay');
         $path = self::WALLETS[$wallet] ?? throw new StepFailed("GB Prime Pay has no wallet called \"{$wallet}\" here.");
         $reference = self::reference($step);
-        $amount = self::amount($step);
-        $back = SearchSteps::needs($step, 'back', 'no page for the payer to come back to after paying');
+        $amount = ThaiPayCalls::amount($step);
+        $back = $step->needs('back', 'no page for the payer to come back to after paying');
         $hook = self::hookUrl($gb) ?? '';
         $form = array_filter([
             'publicKey' => (string) $gb->secret('public_key'),
@@ -169,8 +169,8 @@ final class GbPrimePayCall implements Step
      */
     private static function payments(StepContext $step, Connection $gb): array
     {
-        $from = self::day(trim($step->text('from')) ?: '7 days ago');
-        $to = self::day(trim($step->text('to')) ?: 'today');
+        $from = ThaiPayCalls::day(trim($step->text('from')) ?: '7 days ago', '7 days ago');
+        $to = ThaiPayCalls::day(trim($step->text('to')) ?: 'today', '7 days ago');
         $answer = self::unified($gb, 'PQ', 'queryTransactionRequest', array_filter([
             'fromDate' => $from,
             'toDate' => $to,
@@ -200,7 +200,7 @@ final class GbPrimePayCall implements Step
      */
     private static function refund(StepContext $step, Connection $gb): array
     {
-        $reference = SearchSteps::needs($step, 'reference', 'no payment to give back: give its reference');
+        $reference = $step->needs('reference', 'no payment to give back: give its reference');
         $gbp = trim($step->text('gbp_reference'));
         $written = trim($step->text('amount'));
 
@@ -230,16 +230,16 @@ final class GbPrimePayCall implements Step
     private static function recurring(StepContext $step, Connection $gb, string $process): array
     {
         $data = $process === 'C'
-            ? ['processType' => 'C', 'recurringNo' => SearchSteps::needs($step, 'recurring', 'no recurring charge to stop: give its recurring number')]
+            ? ['processType' => 'C', 'recurringNo' => $step->needs('recurring', 'no recurring charge to stop: give its recurring number')]
             : array_filter([
                 'processType' => 'I',
                 'referenceNo' => self::reference($step),
-                'recurringAmount' => round((float) self::amount($step), 2),
+                'recurringAmount' => round((float) ThaiPayCalls::amount($step), 2),
                 'recurringInterval' => (string) ($step->setting('every') ?: 'M'),
                 'recurringPeriod' => str_pad((string) max(1, min(28, (int) ($step->setting('day') ?: 1))), 2, '0', STR_PAD_LEFT),
                 'recurringCount' => ($count = (int) ($step->setting('times') ?: 0)) > 0 ? $count : null,
                 'allowAccumulate' => $step->setting('catch_up') === 'yes' ? 'Y' : 'N',
-                'cardToken' => SearchSteps::needs($step, 'card', 'no card to charge: give the card token GB Prime Pay gave'),
+                'cardToken' => $step->needs('card', 'no card to charge: give the card token GB Prime Pay gave'),
                 'backgroundUrl' => self::hookUrl($gb),
             ], fn ($value) => $value !== null);
 
@@ -258,7 +258,7 @@ final class GbPrimePayCall implements Step
      */
     private static function request(StepContext $step, Connection $gb): array
     {
-        $path = '/'.ltrim(SearchSteps::needs($step, 'path', 'no path to call'), '/');
+        $path = '/'.ltrim($step->needs('path', 'no path to call'), '/');
         $params = array_map(fn ($value) => Template::text($value), $step->fields('params'));
         $answer = $step->deliver(Services::GBPRIMEPAY, "POST {$path}", $step->sendKey(), fn () => ThaiPayCalls::answer(
             'GB Prime Pay',
@@ -270,12 +270,6 @@ final class GbPrimePayCall implements Step
     }
 
     // --- Settings ---
-
-    /** An amount, as GB Prime Pay takes it: 150.00. */
-    private static function amount(StepContext $step): string
-    {
-        return number_format((float) ThaiPayCalls::baht($step), 2, '.', '');
-    }
 
     /** The payment's own reference: at most 15 letters and digits, unique to it. */
     private static function reference(StepContext $step): string
@@ -301,15 +295,6 @@ final class GbPrimePayCall implements Step
         return $kept;
     }
 
-    private static function day(string $written): string
-    {
-        try {
-            return now('Asia/Bangkok')->parse($written)->toDateString();
-        } catch (\Throwable) {
-            throw new StepFailed("\"{$written}\" is not a day: write it as 2026-10-21, or 7 days ago.");
-        }
-    }
-
     /** How a payment was made, by GB Prime Pay's letter for it. */
     public static function method(mixed $letter): ?string
     {
@@ -325,7 +310,7 @@ final class GbPrimePayCall implements Step
 
     private static function connection(StepContext $step): Connection
     {
-        $gb = ThaiPayCalls::connection($step, Services::GBPRIMEPAY, 'GB Prime Pay');
+        $gb = $step->connection([Services::GBPRIMEPAY], 'GB Prime Pay connection');
 
         return filled($gb->secret('secret_key')) ? $gb : throw new StepFailed("\"{$gb->name}\" has no secret key: give it one on the connection.");
     }

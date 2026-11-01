@@ -33,7 +33,7 @@ final class WhatsAppCall implements Step
             'whatsapp.template' => self::template($step, $number),
             'whatsapp.location' => self::location($step, $number),
             'whatsapp.react' => WhatsAppApi::send($step, $number, WhatsAppApi::to($step), ['type' => 'reaction', 'reaction' => [
-                'message_id' => MetaApi::needs($step, 'message', 'message to react to: its id, like {{ trigger.reply.to }}'),
+                'message_id' => $step->needs('message', 'no message to react to: its id, like {{ trigger.reply.to }}'),
                 // Left empty, a reaction made before is taken back
                 'emoji' => trim($step->text('emoji')),
             ]]),
@@ -105,7 +105,7 @@ final class WhatsAppCall implements Step
         ), fn (string $value) => $value !== ''));
 
         return WhatsAppApi::send($step, $number, WhatsAppApi::to($step), ['type' => 'template', 'template' => [
-            'name' => MetaApi::needs($step, 'name', 'template: its name, as WhatsApp Manager lists it'),
+            'name' => $step->needs('name', 'no template: its name, as WhatsApp Manager lists it'),
             'language' => ['code' => trim($step->text('language')) ?: 'en_US'],
             ...$values === [] ? [] : ['components' => [[
                 'type' => 'body',
@@ -139,7 +139,7 @@ final class WhatsAppCall implements Step
      */
     private static function read(StepContext $step, Connection $number): array
     {
-        $message = MetaApi::needs($step, 'message', 'message to mark: its id, like {{ trigger.reply.to }}');
+        $message = $step->needs('message', 'no message to mark: its id, like {{ trigger.reply.to }}');
 
         MetaApi::call(WhatsAppApi::NAME, fn () => MetaApi::as($number->secret('access_token'))->post(WhatsAppApi::at($number, 'messages'), [
             'messaging_product' => 'whatsapp',

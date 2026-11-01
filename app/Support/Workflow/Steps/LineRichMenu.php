@@ -51,36 +51,25 @@ final class LineRichMenu implements Step
 
         return new StepResult(match ($step->node['type']) {
             'line.richmenu_make' => self::make($step, $channel),
-            'line.richmenu_delete' => self::done($channel, 'DELETE', 'richmenu/'.self::menu($step, $channel)),
-            'line.richmenu_default' => self::done($channel, 'POST', 'user/all/richmenu/'.self::menu($step, $channel)),
-            'line.richmenu_default_off' => self::done($channel, 'DELETE', 'user/all/richmenu'),
-            'line.richmenu' => self::done($channel, 'POST', 'user/'.self::user($step).'/richmenu/'.self::menu($step, $channel)),
-            'line.richmenu_off' => self::done($channel, 'DELETE', 'user/'.self::user($step).'/richmenu'),
+            'line.richmenu_delete' => LineApi::done($channel, 'DELETE', 'richmenu/'.self::menu($step, $channel)),
+            'line.richmenu_default' => LineApi::done($channel, 'POST', 'user/all/richmenu/'.self::menu($step, $channel)),
+            'line.richmenu_default_off' => LineApi::done($channel, 'DELETE', 'user/all/richmenu'),
+            'line.richmenu' => LineApi::done($channel, 'POST', 'user/'.self::user($step).'/richmenu/'.self::menu($step, $channel)),
+            'line.richmenu_off' => LineApi::done($channel, 'DELETE', 'user/'.self::user($step).'/richmenu'),
             'line.richmenu_many' => self::many($step, $channel, 'link', ['richMenuId' => self::menu($step, $channel)]),
             'line.richmenu_many_off' => self::many($step, $channel, 'unlink'),
             'line.richmenu_of' => ['menu' => LineApi::find($channel, 'user/'.self::user($step).'/richmenu')['richMenuId'] ?? null],
             'line.richmenu_alias' => self::name($step, $channel),
-            'line.richmenu_alias_off' => self::done($channel, 'DELETE', 'richmenu/alias/'.rawurlencode(self::alias($step))),
+            'line.richmenu_alias_off' => LineApi::done($channel, 'DELETE', 'richmenu/alias/'.rawurlencode(self::alias($step))),
             'line.richmenus' => self::menus($channel),
 
             default => throw new StepFailed("This app doesn't know the LINE step \"{$step->node['type']}\"."),
         });
     }
 
-    /**
-     * @param  array<string, mixed>  $body
-     * @return array{done: true}
-     */
-    private static function done(Connection $channel, string $method, string $path, array $body = []): array
-    {
-        LineApi::call($channel, $method, $path, $body);
-
-        return ['done' => true];
-    }
-
     private static function user(StepContext $step): string
     {
-        return rawurlencode(LineApi::needs($step, 'user', 'person: a LINE user id, like {{ trigger.sender.id }}'));
+        return rawurlencode($step->needs('user', 'no person: a LINE user id, like {{ trigger.sender.id }}'));
     }
 
     /**
@@ -91,7 +80,7 @@ final class LineRichMenu implements Step
      */
     private static function menu(StepContext $step, Connection $channel): string
     {
-        $named = LineApi::needs($step, 'menu', 'rich menu: its id or its short name, as "LINE: rich menus" gives them');
+        $named = $step->needs('menu', 'no rich menu: its id or its short name, as "LINE: rich menus" gives them');
 
         if (preg_match('/^richmenu-[0-9a-f]{32}$/', $named) === 1) {
             return $named;
@@ -114,7 +103,7 @@ final class LineRichMenu implements Step
      */
     private static function alias(StepContext $step): string
     {
-        $alias = LineApi::needs($step, 'alias', 'short name');
+        $alias = $step->needs('alias', 'no short name');
 
         return preg_match('/^[a-z0-9_-]{1,32}$/', $alias) === 1
             ? $alias
@@ -130,7 +119,7 @@ final class LineRichMenu implements Step
      */
     private static function make(StepContext $step, Connection $channel): array
     {
-        $name = mb_substr(LineApi::needs($step, 'name', 'name for the menu'), 0, 300);
+        $name = mb_substr($step->needs('name', 'no name for the menu'), 0, 300);
         $bar = trim($step->text('bar')) ?: 'Menu';
 
         if (mb_strlen($bar) > 14) {
@@ -248,9 +237,7 @@ final class LineRichMenu implements Step
      */
     private static function many(StepContext $step, Connection $channel, string $how, array $with = []): array
     {
-        $given = $step->template('to');
-        $ids = is_array($given) ? $given : (preg_split('/[\s,]+/', (string) $given, -1, PREG_SPLIT_NO_EMPTY) ?: []);
-        $ids = array_values(array_unique(array_filter(array_map(fn ($id) => is_scalar($id) ? trim((string) $id) : '', $ids), fn (string $id) => $id !== '')));
+        $ids = LineApi::people($step);
 
         if ($ids === [] || count($ids) > self::MOST_AT_ONCE) {
             throw new StepFailed($ids === [] ? 'There is no one named.' : 'LINE takes at most '.self::MOST_AT_ONCE.' people at once, and there are '.count($ids).'.');

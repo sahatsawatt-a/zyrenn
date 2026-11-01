@@ -130,8 +130,8 @@ final class OpnCall implements Step
         $link = self::send($step, $opn, 'POST', '/links', [
             'amount' => self::satang($step),
             'currency' => 'thb',
-            'title' => SearchSteps::needs($step, 'title', 'no title for what is paid for'),
-            'description' => trim($step->text('description')) ?: SearchSteps::needs($step, 'title', 'no title'),
+            'title' => $step->needs('title', 'no title for what is paid for'),
+            'description' => trim($step->text('description')) ?: $step->needs('title', 'no title'),
             'multiple' => $step->setting('multiple') === 'yes',
         ]);
 
@@ -232,7 +232,7 @@ final class OpnCall implements Step
     {
         $period = (string) ($step->setting('period') ?: 'month');
         $on = trim($step->text('on'));
-        $start = self::day(trim($step->text('start')) ?: 'today');
+        $start = ThaiPayCalls::day(trim($step->text('start')) ?: 'today', 'tomorrow');
 
         return self::schedule(self::send($step, $opn, 'POST', '/schedules', [
             'every' => max(1, (int) ($step->setting('every') ?: 1)),
@@ -245,7 +245,7 @@ final class OpnCall implements Step
                 default => [],
             },
             'start_date' => $start,
-            'end_date' => self::day(SearchSteps::needs($step, 'end', 'no day for the charges to end on')),
+            'end_date' => ThaiPayCalls::day($step->needs('end', 'no day for the charges to end on'), 'tomorrow'),
             'charge' => array_filter([
                 'customer' => self::id($step, 'customer', 'cust_'),
                 'amount' => self::satang($step),
@@ -278,7 +278,7 @@ final class OpnCall implements Step
     private static function request(StepContext $step, Connection $opn): array
     {
         $method = strtoupper((string) ($step->setting('method') ?: 'GET'));
-        $path = '/'.ltrim(SearchSteps::needs($step, 'path', 'no path to call'), '/');
+        $path = '/'.ltrim($step->needs('path', 'no path to call'), '/');
         $params = array_map(fn ($value) => Template::text($value), $step->fields('params'));
         $answer = $method === 'GET' ? self::ask($opn, 'GET', $path, $params) : self::send($step, $opn, $method, $path, $params);
 
@@ -425,15 +425,6 @@ final class OpnCall implements Step
         return array_values(array_unique(array_filter($named))) ?: throw new StepFailed("\"{$written}\" names no days of the week: monday, friday.");
     }
 
-    private static function day(string $written): string
-    {
-        try {
-            return now('Asia/Bangkok')->parse($written)->toDateString();
-        } catch (\Throwable) {
-            throw new StepFailed("\"{$written}\" is not a day: write it as 2026-10-21, or tomorrow.");
-        }
-    }
-
     private static function when(string $written): string
     {
         try {
@@ -447,7 +438,7 @@ final class OpnCall implements Step
 
     private static function connection(StepContext $step): Connection
     {
-        $opn = ThaiPayCalls::connection($step, Services::OPN, 'Opn');
+        $opn = $step->connection([Services::OPN], 'Opn connection');
 
         return filled($opn->secret('secret_key')) ? $opn : throw new StepFailed("\"{$opn->name}\" has no secret key: give it one on the connection.");
     }
@@ -486,24 +477,9 @@ final class OpnCall implements Step
     {
         return $step->deliver(Services::OPN, "{$method} {$path}", $step->sendKey(), fn () => ThaiPayCalls::answer(
             'Opn',
-            fn () => self::http($opn)->send($method, self::API.$path, $method === 'DELETE' ? [] : ['form_params' => self::form($data)]),
+            fn () => self::http($opn)->send($method, self::API.$path, $method === 'DELETE' ? [] : ['form_params' => ServiceCalls::form($data)]),
             sends: true,
         ));
-    }
-
-    /**
-     * Yes and no as Opn reads them in a form.
-     *
-     * @param  array<mixed>  $data
-     * @return array<mixed>
-     */
-    private static function form(array $data): array
-    {
-        return array_map(fn ($value) => match (true) {
-            is_bool($value) => $value ? 'true' : 'false',
-            is_array($value) => self::form($value),
-            default => $value,
-        }, $data);
     }
 
     /**

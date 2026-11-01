@@ -2,7 +2,6 @@
 
 namespace App\Support\Workflow\Steps;
 
-use App\Support\Workflow\References;
 use App\Support\Workflow\Template;
 use Illuminate\Support\Str;
 
@@ -45,8 +44,7 @@ final class HashStep implements Step
 
     private static function secret(StepContext $step): string
     {
-        $key = References::connection($step->owner(), (string) $step->setting('secret'), ['webhook_secret'])
-            ?? throw new StepFailed('Its secret is gone, or is not this workflow\'s.');
+        $key = $step->connection(['webhook_secret'], 'secret', 'secret');
 
         return (string) $key->secret('secret');
     }

@@ -35,7 +35,7 @@ final class KbankCall implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $kbank = ThaiPayCalls::connection($step, Services::KBANK, 'KBank');
+        $kbank = $step->connection([Services::KBANK], 'KBank connection');
 
         return new StepResult(match ($step->node['type']) {
             'kbank.verify_slip' => self::verifySlip($step, $kbank),

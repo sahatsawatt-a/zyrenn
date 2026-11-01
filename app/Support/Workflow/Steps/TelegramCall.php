@@ -7,7 +7,7 @@ use App\Models\Drive\DriveFile;
 use App\Support\Workflow\References;
 
 /**
- * Telegram's other calls, each a kind of step of its own (NodeTypes names
+ * Telegram's other calls, each a kind of step of its own (Kinds\Telegram names
  * them; this runs them): the Bot API method a kind stands for, what it is
  * sent, and what of Telegram's answer the step gives out.
  *
@@ -24,11 +24,11 @@ final class TelegramCall implements Step
 
         return new StepResult(match ($step->node['type']) {
             'telegram.album' => self::album($step, $bot),
-            'telegram.sticker' => self::sent($step, $bot, 'sendSticker', ['sticker' => TelegramApi::needs($step, 'sticker', 'sticker to send')]),
+            'telegram.sticker' => self::sent($step, $bot, 'sendSticker', ['sticker' => $step->needs('sticker', 'no sticker to send')]),
             'telegram.location' => self::location($step, $bot),
             'telegram.contact' => self::sent($step, $bot, 'sendContact', [
-                'phone_number' => TelegramApi::needs($step, 'phone', 'phone number'),
-                'first_name' => TelegramApi::needs($step, 'first_name', 'name'),
+                'phone_number' => $step->needs('phone', 'no phone number'),
+                'first_name' => $step->needs('first_name', 'no name'),
                 'last_name' => trim($step->text('last_name')),
             ]),
             'telegram.poll' => self::poll($step, $bot),
@@ -43,7 +43,7 @@ final class TelegramCall implements Step
                 'action' => (string) ($step->setting('action') ?: 'typing'),
             ]),
             'telegram.edit' => self::edited($step, $bot, 'editMessageText', [
-                'text' => mb_substr(TelegramApi::needs($step, 'text', 'message to change it to'), 0, 4096),
+                'text' => mb_substr($step->needs('text', 'no message to change it to'), 0, 4096),
                 'parse_mode' => TelegramApi::format($step),
             ]),
             'telegram.edit_buttons' => self::edited($step, $bot, 'editMessageReplyMarkup', []),
@@ -56,7 +56,7 @@ final class TelegramCall implements Step
                 'reaction' => ($emoji = trim($step->text('emoji'))) === '' ? [] : [['type' => 'emoji', 'emoji' => $emoji]],
             ]),
             'telegram.answer_button' => self::done($bot, 'answerCallbackQuery', [
-                'callback_query_id' => TelegramApi::needs($step, 'press', 'button press to answer: {{ trigger.button.id }}'),
+                'callback_query_id' => $step->needs('press', 'no button press to answer: {{ trigger.button.id }}'),
                 'text' => mb_substr(trim($step->text('text')), 0, 200),
                 'show_alert' => $step->setting('show') === 'alert',
             ]),
@@ -70,7 +70,7 @@ final class TelegramCall implements Step
             ]),
             'telegram.answer_inline' => self::answerInline($step, $bot),
             'telegram.answer_checkout' => self::done($bot, 'answerPreCheckoutQuery', [
-                'pre_checkout_query_id' => TelegramApi::needs($step, 'checkout', 'checkout to answer: {{ trigger.checkout.id }}'),
+                'pre_checkout_query_id' => $step->needs('checkout', 'no checkout to answer: {{ trigger.checkout.id }}'),
                 'ok' => $step->setting('answer') !== 'refuse',
                 'error_message' => $step->setting('answer') === 'refuse' ? (trim($step->text('why')) ?: 'This can\'t be paid for just now.') : null,
             ]),
@@ -108,8 +108,8 @@ final class TelegramCall implements Step
      */
     private static function location(StepContext $step, Connection $bot): array
     {
-        $lat = TelegramApi::needs($step, 'lat', 'latitude');
-        $lng = TelegramApi::needs($step, 'lng', 'longitude');
+        $lat = $step->needs('lat', 'no latitude');
+        $lng = $step->needs('lng', 'no longitude');
 
         if (! is_numeric($lat) || ! is_numeric($lng)) {
             throw new StepFailed('A place is two numbers: its latitude and its longitude.');
@@ -135,7 +135,7 @@ final class TelegramCall implements Step
         }
 
         return self::sent($step, $bot, 'sendPoll', [
-            'question' => mb_substr(TelegramApi::needs($step, 'question', 'question to ask'), 0, 300),
+            'question' => mb_substr($step->needs('question', 'no question to ask'), 0, 300),
             'options' => array_map(fn (string $option) => ['text' => mb_substr($option, 0, 100)], $options),
             'is_anonymous' => $step->setting('anonymous') !== 'no',
             'allows_multiple_answers' => $step->setting('several') === 'yes',
@@ -191,8 +191,8 @@ final class TelegramCall implements Step
     private static function carried(StepContext $step): array
     {
         return [
-            'from_chat_id' => TelegramApi::needs($step, 'from', 'chat to take it from'),
-            'message_id' => TelegramApi::needs($step, 'message', 'message to take'),
+            'from_chat_id' => $step->needs('from', 'no chat to take it from'),
+            'message_id' => $step->needs('message', 'no message to take'),
         ];
     }
 
@@ -205,7 +205,7 @@ final class TelegramCall implements Step
     private static function invoice(StepContext $step, Connection $bot): array
     {
         $currency = strtoupper(trim($step->text('currency')) ?: 'XTR');
-        $amount = TelegramApi::needs($step, 'amount', 'amount to ask for');
+        $amount = $step->needs('amount', 'no amount to ask for');
 
         if (! ctype_digit($amount) || (int) $amount < 1) {
             throw new StepFailed('The amount is a whole number: Stars, or for money its smallest unit -- 1050 for 10.50.');
@@ -220,7 +220,7 @@ final class TelegramCall implements Step
             throw new StepFailed("Asking for {$currency} needs a payment provider's token; without one, a bot is paid in Stars (XTR).");
         }
 
-        $title = mb_substr(TelegramApi::needs($step, 'title', 'name for what is paid for'), 0, 32);
+        $title = mb_substr($step->needs('title', 'no name for what is paid for'), 0, 32);
 
         return self::sent($step, $bot, 'sendInvoice', [
             'title' => $title,
@@ -240,7 +240,7 @@ final class TelegramCall implements Step
     private static function topic(StepContext $step, Connection $bot): array
     {
         $chat = self::chat($step);
-        $name = mb_substr(TelegramApi::needs($step, 'name', 'name for the topic'), 0, 128);
+        $name = mb_substr($step->needs('name', 'no name for the topic'), 0, 128);
         $result = TelegramApi::send($step, $bot, 'createForumTopic', $chat, ['chat_id' => $chat, 'name' => $name]);
 
         return ['topic' => $result['message_thread_id'] ?? null, 'name' => $result['name'] ?? $name, 'chat' => $chat];
@@ -322,7 +322,7 @@ final class TelegramCall implements Step
         }
 
         TelegramApi::call($bot, 'answerInlineQuery', [
-            'inline_query_id' => TelegramApi::needs($step, 'question', 'inline question to answer: {{ trigger.inline.id }}'),
+            'inline_query_id' => $step->needs('question', 'no inline question to answer: {{ trigger.inline.id }}'),
             'results' => array_slice($results, 0, 50),
             'cache_time' => 0,
         ]);
@@ -376,7 +376,7 @@ final class TelegramCall implements Step
 
     private static function chat(StepContext $step): string
     {
-        return TelegramApi::needs($step, 'chat', 'chat');
+        return $step->needs('chat', 'no chat');
     }
 
     /**
@@ -384,7 +384,7 @@ final class TelegramCall implements Step
      */
     private static function message(StepContext $step): array
     {
-        return ['chat_id' => self::chat($step), 'message_id' => TelegramApi::needs($step, 'message', 'message: its id, like {{ trigger.reply.to }}')];
+        return ['chat_id' => self::chat($step), 'message_id' => $step->needs('message', 'no message: its id, like {{ trigger.reply.to }}')];
     }
 
     /**
@@ -392,7 +392,7 @@ final class TelegramCall implements Step
      */
     private static function member(StepContext $step): array
     {
-        return ['chat_id' => self::chat($step), 'user_id' => TelegramApi::needs($step, 'user', 'person: their id, like {{ trigger.sender.id }}')];
+        return ['chat_id' => self::chat($step), 'user_id' => $step->needs('user', 'no person: their id, like {{ trigger.sender.id }}')];
     }
 
     /**

@@ -3,7 +3,6 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
-use App\Support\Workflow\References;
 use App\Support\Workflow\Template;
 
 /**
@@ -26,8 +25,7 @@ final class MessageFile
      */
     public static function get(StepContext $step, string $service, string $whose, callable $fetch): StepResult
     {
-        $through = References::connection($step->owner(), (string) $step->setting('connection'), [$service])
-            ?? throw new StepFailed("Its {$whose} is gone, or is not this workflow's.");
+        $through = $step->connection([$service], $whose);
         $trigger = $step->run->trigger_data ?? [];
         // Left empty: the first the message carried
         $sent = filled($step->setting('file')) ? $step->template('file') : ($trigger['files'][0] ?? null);

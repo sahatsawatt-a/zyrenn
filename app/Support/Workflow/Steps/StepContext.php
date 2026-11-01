@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflow\Steps;
 
+use App\Models\Connection;
 use App\Models\Owner;
 use App\Models\User;
 use App\Models\Workflow\WorkflowDelivery;
@@ -11,6 +12,7 @@ use App\Models\Workflow\WorkflowRunLog;
 use App\Support\Formula\Evaluator;
 use App\Support\Formula\Formula;
 use App\Support\Formula\FormulaError;
+use App\Support\Workflow\References;
 use App\Support\Workflow\RunScope;
 use App\Support\Workflow\Template;
 use Closure;
@@ -142,6 +144,33 @@ final class StepContext
     public function text(string $name, ?string $template = null): string
     {
         return Template::text($this->template($name, $template));
+    }
+
+    /**
+     * A setting that has to come to something: "There is {$what}." when not.
+     *
+     * @throws StepFailed
+     */
+    public function needs(string $setting, string $what): string
+    {
+        $value = trim($this->text($setting));
+
+        return $value !== '' ? $value : throw new StepFailed("There is {$what}.");
+    }
+
+    /**
+     * The owner's connection a setting names, of one of the services given
+     * ("ai" standing for every AI service): "Its {$what} is gone" when it
+     * is not there, or is not this workflow's.
+     *
+     * @param  list<string>  $services
+     *
+     * @throws StepFailed
+     */
+    public function connection(array $services, string $what = 'connection', string $setting = 'connection'): Connection
+    {
+        return References::connection($this->owner(), (string) $this->setting($setting), $services)
+            ?? throw new StepFailed("Its {$what} is gone, or is not this workflow's.");
     }
 
     /**

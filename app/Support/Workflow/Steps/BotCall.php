@@ -23,7 +23,7 @@ final class BotCall implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $bot = ThaiPayCalls::connection($step, Services::BOT, 'Bank of Thailand');
+        $bot = $step->connection([Services::BOT], 'Bank of Thailand connection');
 
         return new StepResult(match ($step->node['type']) {
             'bot.exchange_rate' => self::rates($step, $bot),

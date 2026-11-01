@@ -20,7 +20,7 @@ final class WhatsAppSend implements Step
     {
         $number = WhatsAppApi::number($step);
         $to = WhatsAppApi::to($step);
-        $text = MetaApi::needs($step, 'text', 'message: it came to nothing');
+        $text = $step->needs('text', 'no message: it came to nothing');
         $buttons = self::buttons($step);
 
         if (mb_strlen($text) > ($buttons === [] ? self::MAX_LETTERS : 1024)) {

@@ -79,7 +79,7 @@ final class TwoC2P extends Plain
 
     public function endpoints(): array
     {
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $body = Fields::body(...);
         $token = $body('paymentToken', 'Payment token', ['required' => true]);
 
         return [

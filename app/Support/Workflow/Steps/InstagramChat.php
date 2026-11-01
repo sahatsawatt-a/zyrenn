@@ -111,7 +111,7 @@ final class InstagramChat implements Step
     private static function react(StepContext $step, Connection $account): array
     {
         $to = self::to($step);
-        $message = MetaApi::needs($step, 'message', 'message to react to: its id, like {{ trigger.reply.to }}');
+        $message = $step->needs('message', 'no message to react to: its id, like {{ trigger.reply.to }}');
         $off = $step->setting('reaction') === 'none';
 
         MetaApi::call(self::NAME, fn () => MetaApi::as($account->secret('access_token'))->post(Meta::INSTAGRAM.'/me/messages', [
@@ -184,7 +184,7 @@ final class InstagramChat implements Step
      */
     private static function text(StepContext $step): string
     {
-        $text = MetaApi::needs($step, 'text', 'message: it came to nothing');
+        $text = $step->needs('text', 'no message: it came to nothing');
 
         return strlen($text) <= self::MAX_BYTES
             ? $text

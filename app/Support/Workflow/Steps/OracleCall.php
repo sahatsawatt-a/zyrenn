@@ -4,7 +4,6 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Support\Connections\Services;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -28,8 +27,7 @@ final class OracleCall implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), [Services::ORACLE])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection([Services::ORACLE]);
 
         return new StepResult(match ($step->node['type']) {
             'oracle.servers' => self::servers($step, $connection),
@@ -333,15 +331,9 @@ final class OracleCall implements Step
         $request = self::http($connection);
 
         try {
-            $response = match ($method) {
-                'GET' => $request->get($url, $data ?? []),
-                'DELETE' => $request->delete($url),
-                default => $request->send($method, $url, ['json' => (object) ($data ?? [])]),
-            };
+            $response = ServiceCalls::json($request, $method, $url, (object) ($data ?? []));
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1 || ! $sends
-                ? new StepFailed('Could not reach Oracle Cloud.', retryable: true)
-                : new StepFailed('Oracle Cloud did not answer in time. It is not asked again unasked, since it may have made it already.');
+            throw StepFailed::cutOff($e, 'Oracle Cloud', $sends, done: 'made it');
         }
 
         if ($response->successful()) {

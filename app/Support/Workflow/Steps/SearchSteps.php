@@ -2,7 +2,6 @@
 
 namespace App\Support\Workflow\Steps;
 
-use App\Support\Workflow\References;
 use App\Support\Workflow\Template;
 
 /**
@@ -26,23 +25,10 @@ final class SearchSteps
      */
     public static function key(StepContext $step, string $service): string
     {
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), [$service])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection([$service]);
         $key = (string) $connection->secret('api_key');
 
         return $key !== '' ? $key : throw new StepFailed("\"{$connection->name}\" has no key: give it one on the connection.");
-    }
-
-    /**
-     * A setting that has to come to something.
-     *
-     * @throws StepFailed
-     */
-    public static function needs(StepContext $step, string $setting, string $what): string
-    {
-        $value = trim($step->text($setting));
-
-        return $value !== '' ? $value : throw new StepFailed("There is {$what}.");
     }
 
     /**

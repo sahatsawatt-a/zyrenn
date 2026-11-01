@@ -5,7 +5,6 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Connection;
 use App\Support\Connections\Services;
 use App\Support\Outside\RemoteDownload;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -134,7 +133,7 @@ final class DdnsCall implements Step
      */
     private static function duckdnsNames(StepContext $step): array
     {
-        $connection = self::connection($step, Services::DUCKDNS);
+        $connection = $step->connection([Services::DUCKDNS]);
         $written = trim($step->text('domains'));
         $domains = self::names($written !== '' ? $written : (string) ($connection->settings['domains'] ?? ''), '.duckdns.org');
 
@@ -179,7 +178,7 @@ final class DdnsCall implements Step
      */
     private static function point(StepContext $step, string $service): array
     {
-        $connection = self::connection($step, $service);
+        $connection = $step->connection([$service]);
         $label = (string) (Services::all()[$service]['label'] ?? $service);
         $written = trim($step->text('hostname'));
         $usual = (string) ($connection->settings['hostname'] ?? $connection->settings['domain'] ?? $connection->settings['zone'] ?? '');
@@ -419,12 +418,6 @@ final class DdnsCall implements Step
 
     // --- Both ---
 
-    private static function connection(StepContext $step, string $service): Connection
-    {
-        return References::connection($step->owner(), (string) $step->setting('connection'), [$service])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
-    }
-
     /**
      * Names written with commas between or one on a line, each once and in
      * small letters; `$within` taken off the end of each that has it.
@@ -467,9 +460,7 @@ final class DdnsCall implements Step
         try {
             return $call();
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1
-                ? new StepFailed("Could not reach {$label}.", retryable: true)
-                : new StepFailed("{$label} did not answer in time. It is not asked again unasked, since it may have moved the name already.");
+            throw StepFailed::cutOff($e, $label, done: 'moved the name');
         }
     }
 }

@@ -43,7 +43,7 @@ final class InstagramCall implements Step
      */
     private static function write(StepContext $step, Connection $account, string $on, string $as): array
     {
-        $text = MetaApi::needs($step, 'text', 'comment: it came to nothing');
+        $text = $step->needs('text', 'no comment: it came to nothing');
 
         $made = MetaApi::send($step, self::NAME, $on, fn () => MetaApi::as($account->secret('access_token'))
             ->post(InstagramSignIn::graph($account)."/{$on}/{$as}", ['message' => $text]));

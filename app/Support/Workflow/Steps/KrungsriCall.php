@@ -22,7 +22,7 @@ final class KrungsriCall implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $krungsri = ThaiPayCalls::connection($step, Services::KRUNGSRI, 'Krungsri');
+        $krungsri = $step->connection([Services::KRUNGSRI], 'Krungsri connection');
 
         return new StepResult(match ($step->node['type']) {
             'krungsri.transfer' => self::transfer($step, $krungsri),

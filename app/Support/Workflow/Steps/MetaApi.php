@@ -139,18 +139,6 @@ final class MetaApi
     }
 
     /**
-     * A setting that has to come to something.
-     *
-     * @throws StepFailed
-     */
-    public static function needs(StepContext $step, string $setting, string $what): string
-    {
-        $value = trim($step->text($setting));
-
-        return $value !== '' ? $value : throw new StepFailed("There is no {$what}.");
-    }
-
-    /**
      * Something of the service's that a setting names by its id -- or by an
      * address that ends in it, as a step gives one out.
      *
@@ -158,7 +146,7 @@ final class MetaApi
      */
     public static function thing(StepContext $step, string $setting, string $what): string
     {
-        $named = self::needs($step, $setting, $what);
+        $named = $step->needs($setting, "no {$what}");
         $id = preg_match('#^https?://#i', $named) === 1 ? basename(rtrim((string) parse_url($named, PHP_URL_PATH), '/')) : $named;
 
         return preg_match('/^[A-Za-z0-9_.:-]+$/', $id) === 1 ? $id : throw new StepFailed("That is not the id of a {$what}, as a step gives it.");

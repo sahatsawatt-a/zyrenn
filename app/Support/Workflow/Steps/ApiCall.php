@@ -3,7 +3,6 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Support\Workflow\Api\Apis;
-use App\Support\Workflow\References;
 use App\Support\Workflow\Template;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Carbon;
@@ -22,8 +21,7 @@ final class ApiCall implements Step
     {
         [$service, $endpoint] = Apis::endpoint($step->node['type'])
             ?? throw new StepFailed("This app doesn't know the call \"{$step->node['type']}\".");
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), $service->services())
-            ?? throw new StepFailed("Its {$service->label()} connection is gone, or is not this workflow's.");
+        $connection = $step->connection($service->services(), "{$service->label()} connection");
 
         $fills = $service->fills($connection, $endpoint);
         $path = $endpoint['path'];

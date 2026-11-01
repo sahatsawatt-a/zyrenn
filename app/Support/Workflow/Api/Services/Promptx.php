@@ -67,9 +67,9 @@ final class Promptx extends Plain
 
     public function endpoints(): array
     {
-        $path = fn (string $name, string $label) => ['name' => $name, 'label' => $label, 'in' => 'path', 'required' => true];
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $path = Fields::path(...);
+        $query = Fields::query(...);
+        $body = Fields::body(...);
         $flow = $path('flow_id', 'Flow');
         $page = [$query('limit', 'At most', ['cast' => 'number']), $query('cursor', 'From (cursor)')];
         $op = fn (string $op, string $label, string $method, string $path, array $fields = [], ?string $description = null) => Fields::endpoint($op, "PromptX API: {$label}", $method, $path, self::DOCS, $fields, $description);

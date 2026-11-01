@@ -5,7 +5,6 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Drive\DriveFile;
 use App\Support\Ai\AiClient;
 use App\Support\Ai\AiFailed;
-use App\Support\Workflow\References;
 
 /**
  * Ask AI: one question to a model, through one of the owner's AI
@@ -28,8 +27,7 @@ final class AskAi implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), ['ai'])
-            ?? throw new StepFailed('Its AI connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection(['ai'], 'AI connection');
         $model = trim((string) $step->setting('model')) ?: $connection->setting('default_model');
 
         if ($model === null || $model === '') {

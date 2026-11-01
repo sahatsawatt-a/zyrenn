@@ -4,7 +4,6 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Support\Connections\Services;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -23,8 +22,7 @@ final class CloudflareCall implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), [Services::CLOUDFLARE])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection([Services::CLOUDFLARE]);
 
         return new StepResult(match ($step->node['type']) {
             'cloudflare.dns_point' => self::point($step, $connection),
@@ -243,15 +241,9 @@ final class CloudflareCall implements Step
         $request = self::http($connection);
 
         try {
-            $response = match ($method) {
-                'GET' => $request->get(self::API.$path, $data),
-                'DELETE' => $request->delete(self::API.$path),
-                default => $request->send($method, self::API.$path, ['json' => $data]),
-            };
+            $response = ServiceCalls::json($request, $method, self::API.$path, $data);
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1 || $method === 'GET'
-                ? new StepFailed('Could not reach Cloudflare.', retryable: true)
-                : new StepFailed('Cloudflare did not answer in time. It is not asked again unasked, since it may have done it already.');
+            throw StepFailed::cutOff($e, 'Cloudflare', $method !== 'GET');
         }
 
         $said = $response->json('errors.0.message');

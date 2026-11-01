@@ -224,7 +224,7 @@ final class SlipCheck implements Step
 
     private static function on(StepContext $step, string $service, string $label): Connection
     {
-        return ThaiPayCalls::connection($step, $service, $label);
+        return $step->connection([$service], "{$label} connection");
     }
 
     /**

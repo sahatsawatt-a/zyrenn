@@ -5,7 +5,6 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Connection;
 use App\Models\Drive\DriveFile;
 use App\Support\Connections\LinkedInSignIn;
-use App\Support\Workflow\References;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -39,8 +38,7 @@ final class LinkedInApi
      */
     public static function account(StepContext $step): Connection
     {
-        $account = References::connection($step->owner(), (string) $step->setting('connection'), ['linkedin'])
-            ?? throw new StepFailed('Its LinkedIn connection is gone, or is not this workflow\'s.');
+        $account = $step->connection(['linkedin'], 'LinkedIn connection');
         $until = LinkedInSignIn::until($account);
 
         if ($until === null || blank($account->setting('member'))) {

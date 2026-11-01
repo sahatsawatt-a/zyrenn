@@ -4,7 +4,6 @@ namespace App\Support\Workflow\Steps;
 
 use App\Support\Outside\RemoteDownload;
 use App\Support\Outside\RemoteDownloadFailed;
-use App\Support\Workflow\References;
 use App\Support\Workflow\Template;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -41,8 +40,7 @@ final class HttpRequest implements Step
         $headers = array_map(fn ($value) => Template::text($value), $step->fields('headers'));
 
         if (filled($step->setting('auth'))) {
-            $key = References::connection($step->owner(), (string) $step->setting('auth'), ['http_header'])
-                ?? throw new StepFailed('Its key is gone, or is not this workflow\'s.');
+            $key = $step->connection(['http_header'], 'key', 'auth');
 
             if (! $key->sendsTo($url)) {
                 throw new StepFailed("The key \"{$key->name}\" is only sent to {$key->setting('base_url')}.");

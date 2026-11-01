@@ -65,7 +65,7 @@ final class Bbl extends Plain
 
     public function endpoints(): array
     {
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $body = Fields::body(...);
         $amount = $body('amount', 'Amount', ['required' => true, 'placeholder' => '500.00', 'help' => 'Two decimals: 500.00.']);
         $refs = fn (string $at) => [
             $body("{$at}reference1", 'Reference 1', ['required' => true, 'help' => 'Capital letters and digits.']),

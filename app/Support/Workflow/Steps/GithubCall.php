@@ -5,7 +5,6 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Connection;
 use App\Support\Connections\Services;
 use App\Support\Outside\RemoteDownload;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -70,7 +69,7 @@ final class GithubCall implements Step
         $repo = self::repo($step, $github);
 
         return self::issue(self::send($step, $github, 'POST', "{$repo}/issues", array_filter([
-            'title' => SearchSteps::needs($step, 'title', 'no title for the issue'),
+            'title' => $step->needs('title', 'no title for the issue'),
             'body' => trim($step->text('body')) ?: null,
             'labels' => SearchSteps::listed($step, 'labels') ?: null,
             'assignees' => SearchSteps::listed($step, 'assignees') ?: null,
@@ -138,7 +137,7 @@ final class GithubCall implements Step
     private static function comment(StepContext $step, Connection $github): array
     {
         $said = self::send($step, $github, 'POST', self::repo($step, $github).'/issues/'.self::number($step).'/comments', [
-            'body' => SearchSteps::needs($step, 'body', 'nothing to say'),
+            'body' => $step->needs('body', 'nothing to say'),
         ]);
 
         return self::said($said);
@@ -193,9 +192,9 @@ final class GithubCall implements Step
     private static function pullCreate(StepContext $step, Connection $github): array
     {
         return self::pull(self::send($step, $github, 'POST', self::repo($step, $github).'/pulls', array_filter([
-            'title' => SearchSteps::needs($step, 'title', 'no title for the pull request'),
-            'head' => SearchSteps::needs($step, 'head', 'no branch to bring in'),
-            'base' => SearchSteps::needs($step, 'base', 'no branch to bring it into'),
+            'title' => $step->needs('title', 'no title for the pull request'),
+            'head' => $step->needs('head', 'no branch to bring in'),
+            'base' => $step->needs('base', 'no branch to bring it into'),
             'body' => trim($step->text('body')) ?: null,
             'draft' => $step->setting('draft') === 'yes' ? true : null,
         ], fn ($value) => $value !== null)));
@@ -224,7 +223,7 @@ final class GithubCall implements Step
      */
     private static function file(StepContext $step, Connection $github): array
     {
-        $path = trim(SearchSteps::needs($step, 'path', 'no file to read: its path'), '/');
+        $path = trim($step->needs('path', 'no file to read: its path'), '/');
         $ref = trim($step->text('ref'));
         $found = self::ask($step, $github, 'GET', self::repo($step, $github).'/contents/'.self::path($path), $ref === '' ? [] : ['ref' => $ref]);
 
@@ -263,7 +262,7 @@ final class GithubCall implements Step
     private static function fileSave(StepContext $step, Connection $github): array
     {
         $repo = self::repo($step, $github);
-        $path = trim(SearchSteps::needs($step, 'path', 'no file to write: its path'), '/');
+        $path = trim($step->needs('path', 'no file to write: its path'), '/');
         $branch = trim($step->text('branch'));
         $at = "{$repo}/contents/".self::path($path);
 
@@ -315,7 +314,7 @@ final class GithubCall implements Step
     private static function branchCreate(StepContext $step, Connection $github): array
     {
         $repo = self::repo($step, $github);
-        $name = SearchSteps::needs($step, 'name', 'no name for the branch');
+        $name = $step->needs('name', 'no name for the branch');
         $from = trim($step->text('from'));
 
         // From the repository's usual branch, unless another is named
@@ -341,7 +340,7 @@ final class GithubCall implements Step
     private static function dispatch(StepContext $step, Connection $github): array
     {
         $repo = self::repo($step, $github);
-        $workflow = SearchSteps::needs($step, 'workflow', 'no Action to run: its file name, like build.yml');
+        $workflow = $step->needs('workflow', 'no Action to run: its file name, like build.yml');
         $ref = trim($step->text('ref'));
 
         if ($ref === '') {
@@ -390,7 +389,7 @@ final class GithubCall implements Step
     private static function releaseCreate(StepContext $step, Connection $github): array
     {
         return self::release(self::send($step, $github, 'POST', self::repo($step, $github).'/releases', array_filter([
-            'tag_name' => SearchSteps::needs($step, 'tag', 'no tag for the release, like v1.2.0'),
+            'tag_name' => $step->needs('tag', 'no tag for the release, like v1.2.0'),
             'name' => trim($step->text('name')) ?: null,
             'body' => trim($step->text('body')) ?: null,
             'target_commitish' => trim($step->text('target')) ?: null,
@@ -412,7 +411,7 @@ final class GithubCall implements Step
     private static function request(StepContext $step, Connection $github): array
     {
         $method = in_array($step->setting('method'), ['GET', 'POST', 'PATCH', 'PUT', 'DELETE'], true) ? $step->setting('method') : 'GET';
-        $path = '/'.ltrim(SearchSteps::needs($step, 'path', 'no path to call, like /repos/owner/name/topics'), '/');
+        $path = '/'.ltrim($step->needs('path', 'no path to call, like /repos/owner/name/topics'), '/');
 
         if (preg_match('#^/[A-Za-z0-9._~\-/{}%]*$#', (string) parse_url($path, PHP_URL_PATH)) !== 1 || str_contains($path, '..')) {
             throw new StepFailed("\"{$path}\" is not a path of GitHub's API.");
@@ -554,8 +553,7 @@ final class GithubCall implements Step
      */
     private static function connection(StepContext $step): Connection
     {
-        $github = References::connection($step->owner(), (string) $step->setting('connection'), [Services::GITHUB])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $github = $step->connection([Services::GITHUB]);
 
         return filled($github->secret('token')) ? $github : throw new StepFailed("\"{$github->name}\" has no token: give it one on the connection.");
     }
@@ -658,7 +656,7 @@ final class GithubCall implements Step
         try {
             return self::http($github)->send($method, self::API.$path, $method === 'GET' ? ['query' => $data] : ['json' => $data]);
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1
+            throw StepFailed::neverLeft($e)
                 ? new StepFailed('Could not reach GitHub.', retryable: true)
                 : new StepFailed('GitHub did not answer in time.', retryable: $method === 'GET');
         }

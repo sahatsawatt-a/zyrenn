@@ -4,7 +4,6 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Support\Connections\Services;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -79,7 +78,7 @@ final class StripeCall implements Step
             $price = (string) (self::send($step, $stripe, '/prices', [
                 'currency' => $currency,
                 'unit_amount' => $amount,
-                'product_data' => ['name' => SearchSteps::needs($step, 'name', 'no name for what is paid for')],
+                'product_data' => ['name' => $step->needs('name', 'no name for what is paid for')],
             ], 'price')['id'] ?? throw new StepFailed('Stripe made no price.'));
         }
 
@@ -108,7 +107,7 @@ final class StripeCall implements Step
             $item['price'] = $price;
         } else {
             [$amount, $currency] = self::money($step);
-            $item['price_data'] = ['currency' => $currency, 'unit_amount' => $amount, 'product_data' => ['name' => SearchSteps::needs($step, 'name', 'no name for what is paid for')]];
+            $item['price_data'] = ['currency' => $currency, 'unit_amount' => $amount, 'product_data' => ['name' => $step->needs('name', 'no name for what is paid for')]];
         }
 
         $customer = trim($step->text('customer'));
@@ -116,7 +115,7 @@ final class StripeCall implements Step
         $session = self::send($step, $stripe, '/checkout/sessions', array_filter([
             'mode' => $step->setting('mode') === 'subscription' ? 'subscription' : 'payment',
             'line_items' => [$item],
-            'success_url' => SearchSteps::needs($step, 'success_url', 'no page to send the payer to once they have paid'),
+            'success_url' => $step->needs('success_url', 'no page to send the payer to once they have paid'),
             'cancel_url' => trim($step->text('cancel_url')) ?: null,
             'customer' => str_starts_with($customer, 'cus_') ? $customer : null,
             'customer_email' => $customer === '' && $email !== '' ? $email : null,
@@ -150,7 +149,7 @@ final class StripeCall implements Step
      */
     private static function refund(StepContext $step, Connection $stripe): array
     {
-        $of = SearchSteps::needs($step, 'payment', 'no payment to give back: its id, pi_… or ch_…');
+        $of = $step->needs('payment', 'no payment to give back: its id, pi_… or ch_…');
         $how = trim($step->text('amount'));
         $amount = null;
 
@@ -182,7 +181,7 @@ final class StripeCall implements Step
     private static function customerFind(StepContext $step, Connection $stripe): array
     {
         $found = self::ask($stripe, 'GET', '/customers', [
-            'email' => SearchSteps::needs($step, 'email', 'no email to find them by'),
+            'email' => $step->needs('email', 'no email to find them by'),
             'limit' => SearchSteps::count($step, 'count', 10, 100),
         ]);
         $customers = array_map(self::customer(...), self::rows($found));
@@ -298,7 +297,7 @@ final class StripeCall implements Step
         [$amount, $currency] = self::money($step);
         $every = in_array($step->setting('every'), ['day', 'week', 'month', 'year'], true) ? $step->setting('every') : null;
         $product = self::send($step, $stripe, '/products', array_filter([
-            'name' => SearchSteps::needs($step, 'name', 'no name for the product'),
+            'name' => $step->needs('name', 'no name for the product'),
             'description' => trim($step->text('description')) ?: null,
             'default_price_data' => array_filter(['currency' => $currency, 'unit_amount' => $amount, 'recurring' => $every === null ? null : ['interval' => $every]]),
             'metadata' => self::metadata($step) ?: null,
@@ -381,7 +380,7 @@ final class StripeCall implements Step
     private static function request(StepContext $step, Connection $stripe): array
     {
         $method = in_array($step->setting('method'), ['GET', 'POST', 'DELETE'], true) ? $step->setting('method') : 'GET';
-        $path = '/'.ltrim((string) preg_replace('#^(https?://api\.stripe\.com)?/?v1/#i', '', SearchSteps::needs($step, 'path', 'no path to call, like /customers')), '/');
+        $path = '/'.ltrim((string) preg_replace('#^(https?://api\.stripe\.com)?/?v1/#i', '', $step->needs('path', 'no path to call, like /customers')), '/');
 
         if (preg_match('#^/[A-Za-z0-9_\-/]*$#', $path) !== 1) {
             throw new StepFailed("\"{$path}\" is not a path of Stripe's API.");
@@ -532,7 +531,7 @@ final class StripeCall implements Step
     {
         $currency = self::currency($step);
 
-        return [self::minor(SearchSteps::needs($step, 'amount', 'no amount: how much, like 12.50'), $currency), $currency];
+        return [self::minor($step->needs('amount', 'no amount: how much, like 12.50'), $currency), $currency];
     }
 
     private static function currency(StepContext $step): string
@@ -616,8 +615,7 @@ final class StripeCall implements Step
      */
     private static function connection(StepContext $step): Connection
     {
-        $stripe = References::connection($step->owner(), (string) $step->setting('connection'), [Services::STRIPE])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $stripe = $step->connection([Services::STRIPE]);
 
         return filled($stripe->secret('secret_key')) ? $stripe : throw new StepFailed("\"{$stripe->name}\" has no key: give it one on the connection.");
     }
@@ -640,7 +638,7 @@ final class StripeCall implements Step
     private static function ask(Connection $stripe, string $method, string $path, array $query = []): array
     {
         try {
-            $response = self::http($stripe)->send($method, self::API.$path, ['query' => self::form($query)]);
+            $response = self::http($stripe)->send($method, self::API.$path, ['query' => ServiceCalls::form($query)]);
         } catch (ConnectionException $e) {
             throw new StepFailed('Could not reach Stripe, or it did not answer in time.', retryable: true);
         }
@@ -662,7 +660,7 @@ final class StripeCall implements Step
         $response = $step->deliver(Services::STRIPE, "{$method} {$path}", $key, function () use ($stripe, $method, $path, $data, $key) {
             try {
                 return self::http($stripe)->withHeaders(['Idempotency-Key' => $key])
-                    ->send($method, self::API.$path, $method === 'DELETE' ? ['query' => self::form($data)] : ['form_params' => self::form($data)]);
+                    ->send($method, self::API.$path, $method === 'DELETE' ? ['query' => ServiceCalls::form($data)] : ['form_params' => ServiceCalls::form($data)]);
             } catch (ConnectionException) {
                 // Sent again with the same key, Stripe makes it once
                 throw new StepFailed('Could not reach Stripe, or it did not answer in time; tried again with the same key, it is made once.', retryable: true);
@@ -670,21 +668,6 @@ final class StripeCall implements Step
         });
 
         return self::answered($response);
-    }
-
-    /**
-     * Yes and no as Stripe reads them.
-     *
-     * @param  array<mixed>  $data
-     * @return array<mixed>
-     */
-    private static function form(array $data): array
-    {
-        return array_map(fn ($value) => match (true) {
-            is_bool($value) => $value ? 'true' : 'false',
-            is_array($value) => self::form($value),
-            default => $value,
-        }, $data);
     }
 
     /**

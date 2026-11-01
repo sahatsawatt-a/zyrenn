@@ -3,7 +3,6 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Support\Connections\Services;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -21,8 +20,7 @@ final class WebhookSend implements Step
     {
         $discord = str_starts_with((string) $step->node['type'], 'discord.');
         $service = $discord ? 'Discord' : 'Slack';
-        $hook = References::connection($step->owner(), (string) $step->setting('connection'), [$discord ? Services::DISCORD : Services::SLACK])
-            ?? throw new StepFailed("Its {$service} connection is gone, or is not this workflow's.");
+        $hook = $step->connection([$discord ? Services::DISCORD : Services::SLACK], "{$service} connection");
         $url = (string) $hook->secret('url');
 
         if (! preg_match(Services::WEBHOOKS[$discord ? Services::DISCORD : Services::SLACK], $url)) {

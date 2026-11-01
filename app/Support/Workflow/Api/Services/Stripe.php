@@ -42,8 +42,8 @@ final class Stripe extends Plain
     public function endpoints(): array
     {
         $id = fn (string $name, string $label, string $prefix) => ['name' => $name, 'label' => $label, 'in' => 'path', 'required' => true, 'placeholder' => "{$prefix}_…"];
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
+        $body = Fields::body(...);
+        $query = Fields::query(...);
         $yes = ['options' => ['true' => 'Yes', 'false' => 'No']];
         $amount = $body('amount', 'Amount', ['required' => true, 'cast' => 'number', 'help' => 'In the smallest unit: 1250 is 12.50 baht.']);
         $currency = $body('currency', 'Currency', ['required' => true, 'default' => 'thb']);

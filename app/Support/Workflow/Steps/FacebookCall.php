@@ -52,7 +52,7 @@ final class FacebookCall implements Step
     private static function comment(StepContext $step, Connection $page): array
     {
         $on = MetaApi::thing($step, 'post', 'post or comment');
-        $text = MetaApi::needs($step, 'text', 'comment: it came to nothing');
+        $text = $step->needs('text', 'no comment: it came to nothing');
 
         $made = MetaApi::send($step, self::NAME, $on, fn () => MetaApi::as($page->secret('page_token'))
             ->post(Meta::FACEBOOK."/{$on}/comments", ['message' => $text]));

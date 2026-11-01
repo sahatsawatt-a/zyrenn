@@ -5,7 +5,6 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Drive\DriveFile;
 use App\Support\Code\Codebase;
 use App\Support\Connections\Services;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Storage;
 
@@ -22,8 +21,7 @@ final class GithubRepoRead implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $github = References::connection($step->owner(), (string) $step->setting('connection'), [Services::GITHUB])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $github = $step->connection([Services::GITHUB]);
         $repo = GithubCall::repo($step, $github);
         $ref = trim($step->text('ref'));
         $temp = (string) tempnam(sys_get_temp_dir(), 'repo-');

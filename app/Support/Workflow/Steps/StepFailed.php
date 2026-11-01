@@ -29,10 +29,29 @@ class StepFailed extends RuntimeException
      */
     public static function unreached(ConnectionException $e, string $service): self
     {
-        $neverLeft = preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1;
-
-        return $neverLeft
+        return self::neverLeft($e)
             ? new self("Could not reach {$service}.", retryable: true)
             : new self("{$service} did not answer in time, so it may have gone out; it is not sent again unasked.");
+    }
+
+    /**
+     * A call that broke off. One that never connected, or that only asked
+     * ($sends false), is tried again; one that broke off after connecting
+     * may have $done already, and is not asked again unasked.
+     */
+    public static function cutOff(ConnectionException $e, string $service, bool $sends = true, string $done = 'done it'): self
+    {
+        return self::neverLeft($e) || ! $sends
+            ? new self("Could not reach {$service}.", retryable: true)
+            : new self("{$service} did not answer in time. It is not asked again unasked, since it may have {$done} already.");
+    }
+
+    /**
+     * Whether a call never connected -- no such host, nothing answering, no
+     * TLS -- so it cannot have gone out.
+     */
+    public static function neverLeft(ConnectionException $e): bool
+    {
+        return preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1;
     }
 }

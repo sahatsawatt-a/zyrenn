@@ -47,18 +47,6 @@ final class LineApi
     }
 
     /**
-     * A setting that has to come to something: a user's id, a token.
-     *
-     * @throws StepFailed
-     */
-    public static function needs(StepContext $step, string $setting, string $what): string
-    {
-        $value = trim($step->text($setting));
-
-        return $value !== '' ? $value : throw new StepFailed("There is no {$what}.");
-    }
-
-    /**
      * A call that asks, or sets something to what it would be anyway.
      *
      * @param  array<string, mixed>  $body
@@ -71,6 +59,35 @@ final class LineApi
         $response = self::answer($channel, fn (PendingRequest $request) => $request->send($method, Line::api($path), $method === 'GET' || $body === [] ? [] : ['json' => $body]));
 
         return is_array($response->json()) ? $response->json() : [];
+    }
+
+    /**
+     * A call that gives back nothing but that it was done.
+     *
+     * @param  array<string, mixed>  $body
+     * @return array{done: true}
+     *
+     * @throws StepFailed
+     */
+    public static function done(Connection $channel, string $method, string $path, array $body = []): array
+    {
+        self::call($channel, $method, $path, $body);
+
+        return ['done' => true];
+    }
+
+    /**
+     * The people a step's "to" names -- a list, or their ids written out with
+     * commas between -- each once.
+     *
+     * @return list<string>
+     */
+    public static function people(StepContext $step): array
+    {
+        $given = $step->template('to');
+        $ids = is_array($given) ? $given : (preg_split('/[\s,]+/', (string) $given, -1, PREG_SPLIT_NO_EMPTY) ?: []);
+
+        return array_values(array_unique(array_filter(array_map(fn ($id) => is_scalar($id) ? trim((string) $id) : '', $ids), fn (string $id) => $id !== '')));
     }
 
     /**
@@ -145,8 +162,8 @@ final class LineApi
         $messages = match ((string) ($step->setting('kind') ?: 'text')) {
             'sticker' => [[
                 'type' => 'sticker',
-                'packageId' => self::needs($step, 'package', 'sticker package'),
-                'stickerId' => self::needs($step, 'sticker', 'sticker'),
+                'packageId' => $step->needs('package', 'no sticker package'),
+                'stickerId' => $step->needs('sticker', 'no sticker'),
             ]],
             // A place, and after it whatever was written with it
             'location' => [self::place($step), ...($said = trim($step->text('text'))) === '' ? [] : [['type' => 'text', 'text' => mb_substr($said, 0, 5000)]]],
@@ -158,18 +175,18 @@ final class LineApi
             'audio' => [[
                 'type' => 'audio',
                 'originalContentUrl' => self::fetched($step, 'media', ['audio/mpeg', 'audio/mp4', 'audio/x-m4a'], 'an MP3 or M4A recording'),
-                'duration' => max(1, (int) round((float) self::needs($step, 'seconds', 'length for the recording, in seconds') * 1000)),
+                'duration' => max(1, (int) round((float) $step->needs('seconds', 'no length for the recording, in seconds') * 1000)),
             ]],
             'flex' => [self::flex($step)],
             'buttons' => [self::template($step, [
                 'type' => 'buttons',
                 'title' => mb_substr(trim($step->text('title')), 0, 40) ?: null,
-                'text' => mb_substr(self::needs($step, 'text', 'message over the buttons'), 0, 160),
+                'text' => mb_substr($step->needs('text', 'no message over the buttons'), 0, 160),
                 'actions' => self::actions($step, 'choices', 4) ?: throw new StepFailed('Name at least one button.'),
             ])],
             'confirm' => [self::template($step, [
                 'type' => 'confirm',
-                'text' => mb_substr(self::needs($step, 'text', 'question to ask'), 0, 240),
+                'text' => mb_substr($step->needs('text', 'no question to ask'), 0, 240),
                 'actions' => [
                     self::action(trim($step->text('yes')) ?: 'Yes', ''),
                     self::action(trim($step->text('no')) ?: 'No', ''),
@@ -259,8 +276,8 @@ final class LineApi
      */
     private static function place(StepContext $step): array
     {
-        $lat = self::needs($step, 'lat', 'latitude');
-        $lng = self::needs($step, 'lng', 'longitude');
+        $lat = $step->needs('lat', 'no latitude');
+        $lng = $step->needs('lng', 'no longitude');
 
         if (! is_numeric($lat) || ! is_numeric($lng)) {
             throw new StepFailed('A place is two numbers: its latitude and its longitude.');

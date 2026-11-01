@@ -77,7 +77,7 @@ final class ScbCall implements Step
     private static function qrCreate(StepContext $step, Connection $scb): array
     {
         $kind = (string) ($step->setting('kind') ?: 'PP');
-        $amount = self::amount($step);
+        $amount = ThaiPayCalls::amount($step);
         $refs = self::refs($step, $scb, $kind !== 'CS');
 
         if ($kind === 'PP') {
@@ -99,7 +99,7 @@ final class ScbCall implements Step
         }
 
         $card = [
-            'invoice' => strtoupper(SearchSteps::needs($step, 'invoice', 'no invoice number for a card QR')),
+            'invoice' => strtoupper($step->needs('invoice', 'no invoice number for a card QR')),
             'merchantId' => self::either($step, $scb, 'merchant', 'merchant_id', 'no merchant ID for a card QR: give one here or on the connection'),
             'terminalId' => self::either($step, $scb, 'terminal', 'terminal_id', 'no terminal ID for a card QR: give one here or on the connection'),
             'csExtExpiryTime' => trim($step->text('minutes')) ?: null,
@@ -128,9 +128,9 @@ final class ScbCall implements Step
         $amount = trim($step->text('amount'));
         $answer = self::call($scb, 'GET', '/v1/payment/billpayment/inquiry', array_filter([
             'eventCode' => self::QR30,
-            'transactionDate' => $date === '' ? now('Asia/Bangkok')->toDateString() : self::day($date),
+            'transactionDate' => $date === '' ? now('Asia/Bangkok')->toDateString() : ThaiPayCalls::day($date),
             'billerId' => self::billerId($scb),
-            'reference1' => strtoupper(SearchSteps::needs($step, 'ref1', 'no first reference to look the payment up by')),
+            'reference1' => strtoupper($step->needs('ref1', 'no first reference to look the payment up by')),
             'reference2' => strtoupper(trim($step->text('ref2'))) ?: null,
             'amount' => $amount === '' ? null : number_format((float) ThaiPayCalls::baht($step, 'amount', false), 2, '.', ''),
         ]), missing: true);
@@ -148,7 +148,7 @@ final class ScbCall implements Step
      */
     private static function appLink(StepContext $step, Connection $scb): array
     {
-        $amount = (float) self::amount($step);
+        $amount = (float) ThaiPayCalls::amount($step);
         $refs = self::refs($step, $scb, true);
         $minutes = (int) ($step->setting('minutes') ?: 0);
         $back = trim($step->text('back'));
@@ -174,7 +174,7 @@ final class ScbCall implements Step
      */
     private static function appPayment(StepContext $step, Connection $scb): array
     {
-        $id = SearchSteps::needs($step, 'id', 'no payment link to look up: give the id "SCB: make an app payment link" gave');
+        $id = $step->needs('id', 'no payment link to look up: give the id "SCB: make an app payment link" gave');
         $answer = self::call($scb, 'GET', '/v2/transactions/'.rawurlencode($id));
         $one = (array) ($answer['data'] ?? []);
         $status = $one['statusCode'] ?? $one['status'] ?? null;
@@ -207,7 +207,7 @@ final class ScbCall implements Step
     private static function request(StepContext $step, Connection $scb): array
     {
         $method = strtoupper((string) ($step->setting('method') ?: 'GET'));
-        $path = '/'.ltrim(SearchSteps::needs($step, 'path', 'no path to call'), '/');
+        $path = '/'.ltrim($step->needs('path', 'no path to call'), '/');
         $params = $step->fields('params');
         $answer = $method === 'GET'
             ? self::call($scb, 'GET', $path, array_map(fn ($value) => Template::text($value), $params))
@@ -253,14 +253,6 @@ final class ScbCall implements Step
     }
 
     // --- Settings ---
-
-    /**
-     * The amount, as SCB takes it: 100.00.
-     */
-    private static function amount(StepContext $step): string
-    {
-        return number_format((float) ThaiPayCalls::baht($step), 2, '.', '');
-    }
 
     /**
      * A QR's or a link's references, as SCB takes them: capital letters and
@@ -322,15 +314,6 @@ final class ScbCall implements Step
         return strlen((string) $id) === 15 ? (string) $id : throw new StepFailed("\"{$scb->name}\" has no biller ID: give it the 15 digits on the app's merchant profile.");
     }
 
-    private static function day(string $written): string
-    {
-        try {
-            return now('Asia/Bangkok')->parse($written)->toDateString();
-        } catch (\Throwable) {
-            throw new StepFailed("\"{$written}\" is not a day: write it as 2026-10-21, or today.");
-        }
-    }
-
     private static function until(string $written): string
     {
         try {
@@ -344,7 +327,7 @@ final class ScbCall implements Step
 
     private static function connection(StepContext $step): Connection
     {
-        $scb = ThaiPayCalls::connection($step, Services::SCB, 'SCB');
+        $scb = $step->connection([Services::SCB], 'SCB connection');
 
         return filled($scb->secret('api_key')) && filled($scb->secret('api_secret')) ? $scb : throw new StepFailed("\"{$scb->name}\" has no API key and secret: give them on the connection.");
     }

@@ -45,7 +45,7 @@ final class TavilyCall implements Step
         $whole = in_array($step->setting('raw'), ['markdown', 'text'], true) ? $step->setting('raw') : null;
         $answer = self::ask($step, '/search', [
             ...self::more($step),
-            'query' => SearchSteps::needs($step, 'query', 'nothing to search for'),
+            'query' => $step->needs('query', 'nothing to search for'),
             'topic' => $step->setting('topic') ?: 'general',
             'search_depth' => $step->setting('depth') ?: 'basic',
             'max_results' => SearchSteps::count($step, 'count', 5, 20),
@@ -190,7 +190,7 @@ final class TavilyCall implements Step
         $paths = fn (string $setting) => SearchSteps::listed($step, $setting, commas: false);
 
         return [
-            'url' => SearchSteps::needs($step, 'url', 'no site to start from: its address'),
+            'url' => $step->needs('url', 'no site to start from: its address'),
             ...$told === '' ? [] : ['instructions' => $told],
             'max_depth' => SearchSteps::count($step, 'max_depth', 1, 5),
             'limit' => SearchSteps::count($step, 'limit', $usual, $most),
@@ -257,9 +257,7 @@ final class TavilyCall implements Step
         try {
             $response = $body === null ? $request->get(self::AT.$path) : $request->post(self::AT.$path, [...$body, 'include_usage' => true]);
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1
-                ? new StepFailed('Could not reach Tavily.', retryable: true)
-                : new StepFailed('Tavily did not answer in time. It is not asked again unasked, since it may have spent credits already.');
+            throw StepFailed::cutOff($e, 'Tavily', done: 'spent credits');
         }
 
         $answer = $response->json();

@@ -81,7 +81,7 @@ final class GbPrimePay extends Plain
 
     public function endpoints(): array
     {
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $body = Fields::body(...);
         $customer = [
             $body('detail', 'Detail'), $body('customerName', 'Customer name'), $body('customerEmail', 'Customer email'),
             $body('customerTelephone', 'Customer phone'), $body('customerAddress', 'Customer address'),

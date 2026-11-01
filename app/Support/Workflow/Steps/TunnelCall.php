@@ -3,7 +3,6 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -27,8 +26,7 @@ final class TunnelCall implements Step
     public function run(StepContext $step): StepResult
     {
         $service = explode('.', $step->node['type'])[0];
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), [$service])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection([$service]);
 
         return new StepResult(match ($step->node['type']) {
             'ngrok.endpoints' => self::endpoints($connection, trim($step->text('url'))),

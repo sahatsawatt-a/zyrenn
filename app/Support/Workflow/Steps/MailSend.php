@@ -6,7 +6,6 @@ use App\Support\Connections\Services;
 use App\Support\Outside\RemoteDownloadFailed;
 use App\Support\Outside\SmtpTransports;
 use App\Support\Workflow\HtmlText;
-use App\Support\Workflow\References;
 use Illuminate\Support\Str;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 use Symfony\Component\Mime\Address;
@@ -25,8 +24,7 @@ final class MailSend implements Step
 
     public function run(StepContext $step): StepResult
     {
-        $smtp = References::connection($step->owner(), (string) $step->setting('connection'), [Services::SMTP])
-            ?? throw new StepFailed('Its mail server is gone, or is not this workflow\'s.');
+        $smtp = $step->connection([Services::SMTP], 'mail server');
         $to = self::addresses($step, 'to', 'To');
         $cc = self::addresses($step, 'cc', 'Cc');
         $bcc = self::addresses($step, 'bcc', 'Bcc');

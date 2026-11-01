@@ -47,8 +47,8 @@ final class Scb extends Plain
 
     public function endpoints(): array
     {
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
+        $body = Fields::body(...);
+        $query = Fields::query(...);
         $op = fn (string $op, string $label, string $method, string $path, string $docs, array $fields = []) => Fields::endpoint($op, "SCB API: {$label}", $method, $path, self::DOCS."/{$docs}.html", $fields);
         $wallet = [
             $body('tranType', 'Type', ['required' => true, 'options' => ['A' => 'Alipay+ (picture)', 'X' => 'Alipay+ (raw data)', 'W' => 'WeChat Pay']]),

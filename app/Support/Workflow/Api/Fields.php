@@ -30,6 +30,35 @@ final class Fields
     }
 
     /**
+     * A field in the path, which a call can't be made without.
+     *
+     * @param  array{required?: bool, cast?: 'number'|'bool'|'json'|'list', auto?: 'uuid'|'now'|'today', slashes?: bool, help?: string, placeholder?: string, options?: array<string, string>, default?: mixed}  $more
+     * @return Field
+     */
+    public static function path(string $name, string $label, array $more = []): array
+    {
+        return self::field($name, $label, 'path', ['required' => true, ...$more]);
+    }
+
+    /**
+     * @param  array{required?: bool, cast?: 'number'|'bool'|'json'|'list', auto?: 'uuid'|'now'|'today', slashes?: bool, help?: string, placeholder?: string, options?: array<string, string>, default?: mixed}  $more
+     * @return Field
+     */
+    public static function query(string $name, string $label, array $more = []): array
+    {
+        return self::field($name, $label, 'query', $more);
+    }
+
+    /**
+     * @param  array{required?: bool, cast?: 'number'|'bool'|'json'|'list', auto?: 'uuid'|'now'|'today', slashes?: bool, help?: string, placeholder?: string, options?: array<string, string>, default?: mixed}  $more
+     * @return Field
+     */
+    public static function body(string $name, string $label, array $more = []): array
+    {
+        return self::field($name, $label, 'body', $more);
+    }
+
+    /**
      * @param  array<mixed>  $fields
      * @return Endpoint
      */

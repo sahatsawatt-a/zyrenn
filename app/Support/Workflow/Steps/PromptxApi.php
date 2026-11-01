@@ -4,7 +4,6 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Support\Connections\PromptxSignIn;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -31,8 +30,7 @@ final class PromptxApi
      */
     public static function account(StepContext $step): Connection
     {
-        return References::connection($step->owner(), (string) $step->setting('connection'), ['promptx'])
-            ?? throw new StepFailed('Its PromptX connection is gone, or is not this workflow\'s.');
+        return $step->connection(['promptx'], 'PromptX connection');
     }
 
     /**

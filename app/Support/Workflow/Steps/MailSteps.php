@@ -7,7 +7,6 @@ use App\Support\Connections\Services;
 use App\Support\Outside\Imap\ImapFailed;
 use App\Support\Outside\Imap\ImapMailboxes;
 use App\Support\Outside\Imap\Mailbox;
-use App\Support\Workflow\References;
 
 /**
  * What the steps that work on an email in its mailbox share: the "Email
@@ -31,7 +30,7 @@ final class MailSteps
      */
     public static function on(StepContext $step, callable $work, string $folderSetting = 'folder'): mixed
     {
-        $connection = self::connection($step);
+        $connection = $step->connection([Services::IMAP], 'mailbox');
         $trigger = $step->run->trigger_data ?? [];
         $folder = trim($step->text($folderSetting)) ?: (string) ($trigger['folder'] ?? 'INBOX');
         $named = trim($step->text('uid'));
@@ -64,14 +63,5 @@ final class MailSteps
         } finally {
             $mailbox->close();
         }
-    }
-
-    /**
-     * @throws StepFailed
-     */
-    public static function connection(StepContext $step): Connection
-    {
-        return References::connection($step->owner(), (string) $step->setting('connection'), [Services::IMAP])
-            ?? throw new StepFailed('Its mailbox is gone, or is not this workflow\'s.');
     }
 }

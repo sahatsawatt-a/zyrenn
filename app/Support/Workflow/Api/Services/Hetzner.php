@@ -2,16 +2,13 @@
 
 namespace App\Support\Workflow\Api\Services;
 
-use App\Models\Connection;
 use App\Support\Workflow\Api\Fields;
-use App\Support\Workflow\Api\Plain;
-use App\Support\Workflow\Steps\HostingCall;
-use Illuminate\Http\Client\PendingRequest;
+use App\Support\Workflow\Api\Hosted;
 
 /**
  * Hetzner Cloud's API, one call to a step: servers and their actions, server types, locations and images, DNS zones and record sets (part of the Cloud API since 2026) -- signed in as HostingCall signs in.
  */
-final class Hetzner extends Plain
+final class Hetzner extends Hosted
 {
     private const DOCS = 'https://docs.hetzner.cloud/reference/cloud';
 
@@ -20,26 +17,11 @@ final class Hetzner extends Plain
         return 'hetzner';
     }
 
-    public function label(): string
-    {
-        return 'Hetzner';
-    }
-
-    public function base(Connection $connection): string
-    {
-        return HostingCall::API['hetzner'];
-    }
-
-    public function request(Connection $connection, array $endpoint): PendingRequest
-    {
-        return HostingCall::http('hetzner', $connection)->asJson();
-    }
-
     public function endpoints(): array
     {
-        $path = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'path', ['required' => true, ...$more]);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $path = Fields::path(...);
+        $query = Fields::query(...);
+        $body = Fields::body(...);
         $op = fn (string $op, string $label, string $method, string $at, string $docs, array $fields = []) => Fields::endpoint($op, "Hetzner API: {$label}", $method, $at, self::DOCS.$docs, $fields);
 
         return [

@@ -2,16 +2,13 @@
 
 namespace App\Support\Workflow\Api\Services;
 
-use App\Models\Connection;
 use App\Support\Workflow\Api\Fields;
-use App\Support\Workflow\Api\Plain;
-use App\Support\Workflow\Steps\HostingCall;
-use Illuminate\Http\Client\PendingRequest;
+use App\Support\Workflow\Api\Hosted;
 
 /**
  * DigitalOcean's API, one call to a step: droplets and their actions, sizes, regions and images, domains and their records -- signed in as HostingCall signs in.
  */
-final class DigitalOcean extends Plain
+final class DigitalOcean extends Hosted
 {
     private const DOCS = 'https://docs.digitalocean.com/reference/api/digitalocean/';
 
@@ -20,26 +17,11 @@ final class DigitalOcean extends Plain
         return 'digitalocean';
     }
 
-    public function label(): string
-    {
-        return 'DigitalOcean';
-    }
-
-    public function base(Connection $connection): string
-    {
-        return HostingCall::API['digitalocean'];
-    }
-
-    public function request(Connection $connection, array $endpoint): PendingRequest
-    {
-        return HostingCall::http('digitalocean', $connection)->asJson();
-    }
-
     public function endpoints(): array
     {
-        $path = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'path', ['required' => true, ...$more]);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $path = Fields::path(...);
+        $query = Fields::query(...);
+        $body = Fields::body(...);
         $op = fn (string $op, string $label, string $method, string $at, string $docs, array $fields = []) => Fields::endpoint($op, "DigitalOcean API: {$label}", $method, $at, self::DOCS.$docs, $fields);
 
         return [

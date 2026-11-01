@@ -5,7 +5,7 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Connection;
 
 /**
- * LINE's other calls, each a kind of step of its own (NodeTypes names them;
+ * LINE's other calls, each a kind of step of its own (Kinds\Line names them;
  * this runs them): the Messaging API call a kind stands for, what it is
  * sent, and what of LINE's answer the step gives out.
  *
@@ -25,13 +25,13 @@ final class LineCall implements Step
         $channel = LineApi::channel($step);
 
         return new StepResult(match ($step->node['type']) {
-            'line.loading' => self::done($channel, 'POST', 'chat/loading/start', [
-                'chatId' => LineApi::needs($step, 'chat', 'chat: a person\'s id, like {{ trigger.sender.id }}'),
+            'line.loading' => LineApi::done($channel, 'POST', 'chat/loading/start', [
+                'chatId' => $step->needs('chat', 'no chat: a person\'s id, like {{ trigger.sender.id }}'),
                 // In steps of five seconds, from 5 to 60
                 'loadingSeconds' => max(5, min(60, (int) (ceil(((int) $step->setting('seconds') ?: 20) / 5) * 5))),
             ]),
-            'line.read' => self::done($channel, 'POST', 'chat/markAsRead', [
-                'markAsReadToken' => LineApi::needs($step, 'token', 'read token: a LINE message comes with one, {{ trigger.reply.read }}'),
+            'line.read' => LineApi::done($channel, 'POST', 'chat/markAsRead', [
+                'markAsReadToken' => $step->needs('token', 'no read token: a LINE message comes with one, {{ trigger.reply.read }}'),
             ]),
             'line.leave' => self::leave($step, $channel),
 
@@ -45,24 +45,13 @@ final class LineCall implements Step
     }
 
     /**
-     * @param  array<string, mixed>  $body
-     * @return array{done: true}
-     */
-    private static function done(Connection $channel, string $method, string $path, array $body = []): array
-    {
-        LineApi::call($channel, $method, $path, $body);
-
-        return ['done' => true];
-    }
-
-    /**
      * A group (C…) or a multi-person chat (R…), as LINE tells them apart.
      *
      * @return array{0: string, 1: string}
      */
     private static function shared(StepContext $step): array
     {
-        $chat = LineApi::needs($step, 'chat', 'group: its id, like {{ trigger.chat.id }}');
+        $chat = $step->needs('chat', 'no group: its id, like {{ trigger.chat.id }}');
 
         return match (true) {
             str_starts_with($chat, 'C') => ['group', $chat],

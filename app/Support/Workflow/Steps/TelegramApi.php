@@ -42,18 +42,6 @@ final class TelegramApi
     }
 
     /**
-     * A setting that has to come to something: a chat, a message's id.
-     *
-     * @throws StepFailed
-     */
-    public static function needs(StepContext $step, string $setting, string $what): string
-    {
-        $value = trim($step->text($setting));
-
-        return $value !== '' ? $value : throw new StepFailed("There is no {$what}.");
-    }
-
-    /**
      * A call that asks, or changes what is there to what it would be anyway.
      *
      * @param  array<string, mixed>  $payload

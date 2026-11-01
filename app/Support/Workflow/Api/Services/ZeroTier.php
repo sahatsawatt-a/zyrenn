@@ -44,9 +44,9 @@ final class ZeroTier extends Plain
 
     public function endpoints(): array
     {
-        $path = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'path', ['required' => true, ...$more]);
-        $query = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'query', $more);
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $path = Fields::path(...);
+        $query = Fields::query(...);
+        $body = Fields::body(...);
         $op = fn (string $op, string $label, string $method, string $at, string $docs, array $fields = []) => Fields::endpoint($op, "ZeroTier API: {$label}", $method, $at, self::DOCS.$docs, $fields);
 
         return [

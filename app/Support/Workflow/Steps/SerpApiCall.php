@@ -50,7 +50,7 @@ final class SerpApiCall implements Step
     private static function google(StepContext $step): array
     {
         $answer = self::search($step, 'google', [
-            'q' => SearchSteps::needs($step, 'q', 'nothing to search for'),
+            'q' => $step->needs('q', 'nothing to search for'),
             'location' => trim($step->text('location')),
             ...self::spoken($step),
             'tbs' => self::PERIODS[$step->setting('period')] ?? null,
@@ -128,7 +128,7 @@ final class SerpApiCall implements Step
     {
         $page = max(1, (int) ($step->setting('page') ?: 1));
         $answer = self::search($step, 'google_images', [
-            'q' => SearchSteps::needs($step, 'q', 'nothing to search for'),
+            'q' => $step->needs('q', 'nothing to search for'),
             ...self::spoken($step),
             'image_type' => in_array($step->setting('kind'), [null, '', 'any'], true) ? null : $step->setting('kind'),
             'ijn' => $page > 1 ? $page - 1 : null,
@@ -155,7 +155,7 @@ final class SerpApiCall implements Step
     private static function maps(StepContext $step): array
     {
         $answer = self::search($step, 'google_maps', [
-            'q' => SearchSteps::needs($step, 'q', 'nothing to search for'),
+            'q' => $step->needs('q', 'nothing to search for'),
             'type' => 'search',
             'll' => self::around($step),
             'hl' => trim($step->text('hl')),
@@ -191,7 +191,7 @@ final class SerpApiCall implements Step
     private static function youtube(StepContext $step): array
     {
         $answer = self::search($step, 'youtube', [
-            'search_query' => SearchSteps::needs($step, 'q', 'nothing to search for'),
+            'search_query' => $step->needs('q', 'nothing to search for'),
             ...self::spoken($step),
         ]);
         $results = SearchSteps::rows($answer['video_results'] ?? null, fn (array $one) => [
@@ -221,7 +221,7 @@ final class SerpApiCall implements Step
      */
     private static function any(StepContext $step): array
     {
-        $engine = strtolower(SearchSteps::needs($step, 'engine', 'no engine: its name, as SerpApi writes it, like google_shopping'));
+        $engine = strtolower($step->needs('engine', 'no engine: its name, as SerpApi writes it, like google_shopping'));
 
         if (preg_match('/^[a-z0-9_]+$/', $engine) !== 1) {
             throw new StepFailed('That is not an engine\'s name, as SerpApi writes it: google_shopping, bing, google_scholar.');
@@ -243,7 +243,7 @@ final class SerpApiCall implements Step
     private static function locations(StepContext $step): array
     {
         $places = SearchSteps::rows(self::ask('/locations.json', [
-            'q' => SearchSteps::needs($step, 'q', 'no place to look for: part of its name, like Chiang Mai'),
+            'q' => $step->needs('q', 'no place to look for: part of its name, like Chiang Mai'),
             'limit' => SearchSteps::count($step, 'count', 5, 10),
         ]), fn (array $one) => [
             'name' => $one['canonical_name'] ?? $one['name'] ?? null,

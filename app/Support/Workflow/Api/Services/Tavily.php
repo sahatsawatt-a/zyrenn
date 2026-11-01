@@ -38,7 +38,7 @@ final class Tavily extends Plain
 
     public function endpoints(): array
     {
-        $body = fn (string $name, string $label, array $more = []) => Fields::field($name, $label, 'body', $more);
+        $body = Fields::body(...);
         $depth = $body('extract_depth', 'Read', ['options' => ['basic' => 'The page\'s words', 'advanced' => 'Tables and more too']]);
         $format = $body('format', 'As', ['options' => ['markdown' => 'Markdown', 'text' => 'Plain text']]);
         $site = [

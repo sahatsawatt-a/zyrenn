@@ -3,7 +3,6 @@
 namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
@@ -30,13 +29,12 @@ final class HostingCall implements Step
     ];
 
     /** Each host's name, for what is said. */
-    private const NAMES = ['digitalocean' => 'DigitalOcean', 'hetzner' => 'Hetzner', 'vultr' => 'Vultr', 'linode' => 'Linode'];
+    public const NAMES = ['digitalocean' => 'DigitalOcean', 'hetzner' => 'Hetzner', 'vultr' => 'Vultr', 'linode' => 'Linode'];
 
     public function run(StepContext $step): StepResult
     {
         [$host, $op] = explode('.', $step->node['type'], 2);
-        $connection = References::connection($step->owner(), (string) $step->setting('connection'), [$host])
-            ?? throw new StepFailed('Its connection is gone, or is not this workflow\'s.');
+        $connection = $step->connection([$host]);
 
         return new StepResult(match ($op) {
             'servers' => self::servers($host, $connection, (string) $step->setting('state')),
@@ -314,15 +312,9 @@ final class HostingCall implements Step
         $request = self::http($host, $connection);
 
         try {
-            $response = match ($method) {
-                'GET' => $request->get(self::API[$host].$path, $data),
-                'DELETE' => $request->delete(self::API[$host].$path),
-                default => $request->send($method, self::API[$host].$path, ['json' => (object) $data]),
-            };
+            $response = ServiceCalls::json($request, $method, self::API[$host].$path, (object) $data);
         } catch (ConnectionException $e) {
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1 || ! $sends
-                ? new StepFailed("Could not reach {$label}.", retryable: true)
-                : new StepFailed("{$label} did not answer in time. It is not asked again unasked, since it may have done it already.");
+            throw StepFailed::cutOff($e, $label, $sends);
         }
 
         if ($response->successful()) {

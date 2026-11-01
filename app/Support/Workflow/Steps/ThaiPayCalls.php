@@ -2,27 +2,18 @@
 
 namespace App\Support\Workflow\Steps;
 
-use App\Models\Connection;
 use App\Models\Drive\DriveFile;
 use App\Support\ThaiPay\PromptPay;
-use App\Support\Workflow\References;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Response;
 
 /**
- * What the Thai payment steps share: their connection, a call to a bank or
- * a slip service with its failures said plainly, an amount in baht, and a
- * QR code kept in the Drive as a picture to send.
+ * What the Thai payment steps share: a call to a bank or a slip service
+ * with its failures said plainly, an amount in baht, a day, and a QR code
+ * kept in the Drive as a picture to send.
  */
 final class ThaiPayCalls
 {
-    /** The step's connection, of one of the services it takes. */
-    public static function connection(StepContext $step, string $service, string $label): Connection
-    {
-        return References::connection($step->owner(), (string) $step->setting('connection'), [$service])
-            ?? throw new StepFailed("Its {$label} connection is gone, or is not this workflow's.");
-    }
-
     /**
      * A call made, and what it answered as JSON -- with what it said when it
      * refused, and whether it may be tried again.
@@ -39,9 +30,7 @@ final class ThaiPayCalls
             $response = $call();
         } catch (ConnectionException $e) {
             // Not reached at all, it is tried again; cut off after it was sent, a payment may already be made
-            throw preg_match('/cURL error (6|7|35)\b/', $e->getMessage()) === 1 || ! $sends
-                ? new StepFailed("Could not reach {$label}.", retryable: true)
-                : new StepFailed("{$label} did not answer in time. It is not asked again unasked, since it may have done it already.");
+            throw StepFailed::cutOff($e, $label, $sends);
         }
 
         $body = $response->json();
@@ -82,6 +71,31 @@ final class ThaiPayCalls
         }
 
         return round((float) $amount, 2);
+    }
+
+    /**
+     * The step's amount in baht as the banks and gateways take it: 150.00.
+     *
+     * @throws StepFailed when it is no amount
+     */
+    public static function amount(StepContext $step): string
+    {
+        return number_format((float) self::baht($step), 2, '.', '');
+    }
+
+    /**
+     * A day, as a person wrote it, in Bangkok: 2026-10-21. $like is another
+     * way to write one, said when it can't be read.
+     *
+     * @throws StepFailed
+     */
+    public static function day(string $written, string $like = 'today'): string
+    {
+        try {
+            return now('Asia/Bangkok')->parse($written)->toDateString();
+        } catch (\Throwable) {
+            throw new StepFailed("\"{$written}\" is not a day: write it as 2026-10-21, or {$like}.");
+        }
     }
 
     /**

@@ -174,9 +174,7 @@ final class LineSend implements Step
      */
     private static function toMany(StepContext $step): array
     {
-        $given = $step->template('to');
-        $ids = is_array($given) ? $given : (preg_split('/[\s,]+/', (string) $given, -1, PREG_SPLIT_NO_EMPTY) ?: []);
-        $ids = array_values(array_unique(array_filter(array_map(fn ($id) => is_scalar($id) ? trim((string) $id) : '', $ids), fn (string $id) => $id !== '')));
+        $ids = LineApi::people($step);
 
         if ($ids === [] || count($ids) > self::MOST_AT_ONCE) {
             throw new StepFailed($ids === [] ? 'There is no one to send to.' : 'LINE sends to at most '.self::MOST_AT_ONCE.' people at once, and there are '.count($ids).'.');
