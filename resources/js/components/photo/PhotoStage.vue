@@ -1,36 +1,32 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { Circle, Square, Squircle, X } from '@lucide/vue';
-import type { Component } from 'vue';
-import type {
-    HideStyle,
-    Handle,
-    Hidden,
-    Mark,
-    PhotoEdit,
-    Point,
-    Rect,
-    Shape,
-    Size,
-} from '@/lib/photo';
+import { computed, ref } from 'vue';
+import { X } from '@lucide/vue';
+import type { Hidden, PhotoEdit, Size } from '@/lib/photo';
 import {
-    adjustPixels,
-    dragCrop,
-    drawMarks,
-    drawPhoto,
-    keyBand,
-    labelWidth,
-    markUnit,
     HANDLES,
     HIDDEN_ROUNDING,
-    hidePixels,
     ROUNDING,
     turnedSize,
     UNEDITED,
     WHOLE,
 } from '@/lib/photo';
 import Tip from '@/components/common/Tip.vue';
+import { useStageBoxes } from './composables/useStageBoxes';
+import { useStageKey } from './composables/useStageKey';
+import { useStageMarks } from './composables/useStageMarks';
+import { useStagePreview } from './composables/useStagePreview';
+import {
+    AREA_SHAPES,
+    boxAt,
+    DOT,
+    handleAt,
+    handleOn,
+    MARK_NAMES,
+    roundingOf,
+    STYLES,
+    unitFor,
+} from './stage';
 
 // The picture being edited, drawn by the same arithmetic that makes the saved
 // one -- so what is seen is what is kept -- with the crop box over it and a
@@ -91,508 +87,57 @@ const shown = computed(() => {
     };
 });
 
-// ---- drawing ----
+/** A mark's size as shown, in screen pixels. */
+const shownUnit = computed(() => unitFor(edit.value, shown.value));
 
-/** The picture turned and flipped at the size shown, before light. */
-let base: ImageData | null = null;
-let frame = 0;
+useStagePreview(props, { preview, edit, view, turned, shown });
 
-const paint = () => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(() => {
-        if (!base || !preview.value) {
-            return;
-        }
-
-        const pixels = new ImageData(
-            new Uint8ClampedArray(base.data),
-            base.width,
-            base.height,
-        );
-
-        if (!props.comparing) {
-            const { crop } = edit.value;
-            hidePixels(pixels, edit.value.hidden);
-            adjustPixels(pixels, edit.value, {
-                x: crop.x * base.width,
-                y: crop.y * base.height,
-                width: crop.width * base.width,
-                height: crop.height * base.height,
-            });
-        }
-
-        preview.value.width = base.width;
-        preview.value.height = base.height;
-        const context = preview.value.getContext('2d');
-        context?.putImageData(pixels, 0, 0);
-
-        // As big against the crop as they are drawn on what is saved
-        if (context && !props.comparing) {
-            drawMarks(
-                context,
-                edit.value.marks,
-                { x: 0, y: 0, width: base.width, height: base.height },
-                unitFor(base),
-            );
-        }
+const { chosen, grab, drag, drop, remove, nudge, rest, reshape } =
+    useStageBoxes({
+        edit,
+        ratio: () => props.ratio,
+        shown,
+        markChosen,
+        settle: () => emit('settle'),
     });
-};
 
-/** A mark's size on pixels of the whole turned picture, `whole` that large. */
-const unitFor = (whole: Size) =>
-    markUnit(
-        {
-            width: edit.value.crop.width * whole.width,
-            height: edit.value.crop.height * whole.height,
-        },
-        edit.value.markSize,
-    );
-
-// Drawn afresh only when it turns, flips or is shown at another size
-const rebuild = async () => {
-    await nextTick();
-
-    if (shown.value.width < 2) {
-        return;
-    }
-
-    const scale = Math.min(
-        1,
-        (shown.value.width * window.devicePixelRatio) / turned.value.width,
-    );
-    const drawn = drawPhoto(props.image, props.size, view.value, {
-        scale,
-        whole: true,
+const { handleSize, grabMark, dragMark, dropMark, removeMark, nudgeMark } =
+    useStageMarks({
+        edit,
+        shown,
+        shownUnit,
+        markChosen,
+        chosen,
+        settle: () => emit('settle'),
     });
-    base = drawn
-        .getContext('2d')!
-        .getImageData(0, 0, drawn.width, drawn.height);
-    paint();
-};
 
-watch(
-    () => [
-        props.image,
-        view.value.rotate,
-        view.value.flipX,
-        view.value.flipY,
-        view.value.angle,
-        Math.round(shown.value.width),
-    ],
-    rebuild,
-    { immediate: true },
-);
-
-// Light is put into the pixels again as it changes; the vignette follows the crop
-watch(
-    () => [
-        props.comparing,
-        edit.value.brightness,
-        edit.value.contrast,
-        edit.value.saturation,
-        edit.value.warmth,
-        edit.value.vignette,
-        edit.value.vignette ? JSON.stringify(edit.value.crop) : '',
-        JSON.stringify(edit.value.hidden),
-        JSON.stringify(edit.value.marks),
-        edit.value.markSize,
-        edit.value.marks.length ? JSON.stringify(edit.value.crop) : '',
-    ],
-    paint,
-);
-
-onBeforeUnmount(() => cancelAnimationFrame(frame));
-
-// ---- the crop box, and the hidden areas ----
-
-/** What is being moved: the crop box, or a hidden area by its place. */
-type Target = 'crop' | number;
-
-/** The hidden area chosen, to move with the keys or take away. */
-const chosen = ref<number | null>(null);
-
-// One just added is the one chosen; one gone is chosen no longer
-watch(
-    () => edit.value.hidden.length,
-    (now, before) => {
-        if (now > before) {
-            chosen.value = now - 1;
-        } else if (chosen.value !== null && chosen.value >= now) {
-            chosen.value = null;
-        }
-    },
-);
-
-const rectOf = (target: Target): Rect =>
-    target === 'crop' ? edit.value.crop : edit.value.hidden[target];
-
-const place = (target: Target, rect: Rect) => {
-    edit.value =
-        target === 'crop'
-            ? { ...edit.value, crop: rect }
-            : {
-                  ...edit.value,
-                  hidden: edit.value.hidden.map((area, index) =>
-                      index === target ? { ...area, ...rect } : area,
-                  ),
-              };
-};
-
-let dragging: {
-    target: Target;
-    handle: Handle;
-    x: number;
-    y: number;
-    rect: Rect;
-} | null = null;
-
-const grab = (target: Target, handle: Handle, event: PointerEvent) => {
-    (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    chosen.value = target === 'crop' ? null : target;
-    markChosen.value = null;
-    dragging = {
-        target,
-        handle,
-        x: event.clientX,
-        y: event.clientY,
-        rect: rectOf(target),
-    };
-};
-
-const drag = (event: PointerEvent) => {
-    if (!dragging) {
-        return;
-    }
-
-    place(
-        dragging.target,
-        dragCrop(
-            dragging.rect,
-            dragging.handle,
-            (event.clientX - dragging.x) / shown.value.width,
-            (event.clientY - dragging.y) / shown.value.height,
-            dragging.target === 'crop' ? props.ratio : null,
-        ),
-    );
-};
-
-const drop = () => {
-    if (dragging) {
-        dragging = null;
-        emit('settle');
-    }
-};
-
-const ARROWS: Record<string, [number, number]> = {
-    ArrowLeft: [-1, 0],
-    ArrowRight: [1, 0],
-    ArrowUp: [0, -1],
-    ArrowDown: [0, 1],
-};
-
-const remove = (index: number) => {
-    edit.value = {
-        ...edit.value,
-        hidden: edit.value.hidden.filter((_, each) => each !== index),
-    };
-    chosen.value = null;
-    emit('settle');
-};
-
-/**
- * An arrow key moves the box a pixel as shown; with Shift, ten. Delete takes
- * a hidden area away.
- */
-const nudge = (target: Target, event: KeyboardEvent) => {
-    if (
-        target !== 'crop' &&
-        (event.key === 'Delete' || event.key === 'Backspace')
-    ) {
-        event.preventDefault();
-        remove(target);
-
-        return;
-    }
-
-    const arrow = ARROWS[event.key];
-
-    if (!arrow) {
-        return;
-    }
-
-    event.preventDefault();
-    const step = event.shiftKey ? 10 : 1;
-    place(
-        target,
-        dragCrop(
-            rectOf(target),
-            'move',
-            (arrow[0] * step) / shown.value.width,
-            (arrow[1] * step) / shown.value.height,
-        ),
-    );
-};
-
-const rest = (event: KeyboardEvent) => {
-    if (ARROWS[event.key]) {
-        emit('settle');
-    }
-};
-
-const reshape = (index: number, shape: Shape) => {
-    edit.value = {
-        ...edit.value,
-        hidden: edit.value.hidden.map((area, each) =>
-            each === index ? { ...area, shape } : area,
-        ),
-    };
-    emit('settle');
-};
-
-const AREA_SHAPES: { shape: Shape; label: string; icon: Component }[] = [
-    { shape: 'rect', label: 'Rectangle', icon: Square },
-    { shape: 'rounded', label: 'Rounded', icon: Squircle },
-    { shape: 'circle', label: 'Oval', icon: Circle },
-];
+const { keyShown } = useStageKey({
+    edit,
+    bandSize,
+    cropping,
+    kept,
+    shown,
+    shownUnit,
+});
 
 /** A hidden area's box drawn in its shape. */
 const areaRounding = (area: Hidden) =>
-    area.shape === 'circle'
-        ? '50%'
-        : area.shape === 'rounded'
-          ? `${
-                Math.min(
-                    area.width * shown.value.width,
-                    area.height * shown.value.height,
-                ) * HIDDEN_ROUNDING
-            }px`
-          : '0';
-
-const STYLES: Record<HideStyle, string> = {
-    blur: 'Blur',
-    pixelate: 'Pixelate',
-    fill: 'Black box',
-};
+    roundingOf(
+        area.shape,
+        area.width * shown.value.width,
+        area.height * shown.value.height,
+        HIDDEN_ROUNDING,
+    );
 
 /** The crop box drawn in the shape it will be cut to. */
 const cropRounding = computed(() =>
-    edit.value.shape === 'circle'
-        ? '50%'
-        : edit.value.shape === 'rounded'
-          ? `${
-                Math.min(
-                    edit.value.crop.width * shown.value.width,
-                    edit.value.crop.height * shown.value.height,
-                ) * ROUNDING
-            }px`
-          : '0',
+    roundingOf(
+        edit.value.shape,
+        edit.value.crop.width * shown.value.width,
+        edit.value.crop.height * shown.value.height,
+        ROUNDING,
+    ),
 );
-
-// ---- the marks ----
-
-// One just added is the one chosen; one gone is chosen no longer
-watch(
-    () => edit.value.marks.length,
-    (now, before) => {
-        if (now > before) {
-            markChosen.value = now - 1;
-        } else if (markChosen.value !== null && markChosen.value >= now) {
-            markChosen.value = null;
-        }
-    },
-);
-
-/** A mark's size as shown, in screen pixels. */
-const shownUnit = computed(() => unitFor(shown.value));
-
-let measurer: CanvasRenderingContext2D | null = null;
-
-/** The box a mark's handle covers, in screen pixels about its place. */
-const handleSize = (mark: Mark) => {
-    const unit = shownUnit.value;
-
-    if (mark.kind === 'label') {
-        measurer ??= document.createElement('canvas').getContext('2d');
-
-        return {
-            width: measurer ? labelWidth(measurer, mark.text, unit) : unit * 4,
-            height: unit * 1.9,
-        };
-    }
-
-    const across =
-        mark.kind === 'number' ? unit * 2.2 : Math.max(18, unit * 1.4);
-
-    return { width: across, height: across };
-};
-
-/** A handle's place: its middle on the point, as percentages. */
-const handleOn = (point: Point, box: { width: number; height: number }) => ({
-    left: `calc(${point.x * 100}% - ${box.width / 2}px)`,
-    top: `calc(${point.y * 100}% - ${box.height / 2}px)`,
-    width: `${box.width}px`,
-    height: `${box.height}px`,
-});
-
-const DOT = 18;
-
-let markDrag: {
-    index: number;
-    end: 'from' | 'to';
-    x: number;
-    y: number;
-    at: Point;
-} | null = null;
-
-const grabMark = (index: number, end: 'from' | 'to', event: PointerEvent) => {
-    (event.currentTarget as Element).setPointerCapture(event.pointerId);
-    markChosen.value = index;
-    chosen.value = null;
-    const mark = edit.value.marks[index];
-    markDrag = {
-        index,
-        end,
-        x: event.clientX,
-        y: event.clientY,
-        at: end === 'to' && mark.to ? mark.to : { x: mark.x, y: mark.y },
-    };
-};
-
-const clampPoint = (point: Point): Point => ({
-    x: Math.min(1, Math.max(0, point.x)),
-    y: Math.min(1, Math.max(0, point.y)),
-});
-
-const moveMark = (index: number, end: 'from' | 'to', point: Point) => {
-    edit.value = {
-        ...edit.value,
-        marks: edit.value.marks.map((mark, each) =>
-            each !== index
-                ? mark
-                : end === 'to'
-                  ? { ...mark, to: clampPoint(point) }
-                  : { ...mark, ...clampPoint(point) },
-        ),
-    };
-};
-
-const dragMark = (event: PointerEvent) => {
-    if (!markDrag) {
-        return;
-    }
-
-    moveMark(markDrag.index, markDrag.end, {
-        x: markDrag.at.x + (event.clientX - markDrag.x) / shown.value.width,
-        y: markDrag.at.y + (event.clientY - markDrag.y) / shown.value.height,
-    });
-};
-
-const dropMark = () => {
-    if (markDrag) {
-        markDrag = null;
-        emit('settle');
-    }
-};
-
-const removeMark = (index: number) => {
-    edit.value = {
-        ...edit.value,
-        marks: edit.value.marks.filter((_, each) => each !== index),
-    };
-    markChosen.value = null;
-    emit('settle');
-};
-
-/** Arrow keys move a mark a pixel as shown (ten with Shift); Delete takes it away. */
-const nudgeMark = (index: number, end: 'from' | 'to', event: KeyboardEvent) => {
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-        event.preventDefault();
-        removeMark(index);
-
-        return;
-    }
-
-    const arrow = ARROWS[event.key];
-
-    if (!arrow) {
-        return;
-    }
-
-    event.preventDefault();
-    const step = event.shiftKey ? 10 : 1;
-    const mark = edit.value.marks[index];
-    const at = end === 'to' && mark.to ? mark.to : mark;
-    moveMark(index, end, {
-        x: at.x + (arrow[0] * step) / shown.value.width,
-        y: at.y + (arrow[1] * step) / shown.value.height,
-    });
-};
-
-// ---- the key under it, as it is saved ----
-
-const keyShown = ref<HTMLCanvasElement>();
-
-/** The key drawn by what the crop keeps, at the size it is shown; none while cropping. */
-const drawKey = () => {
-    const canvas = keyShown.value;
-    const dpr = window.devicePixelRatio || 1;
-    const band =
-        cropping.value || !canvas
-            ? null
-            : keyBand(
-                  {
-                      width: shown.value.width * kept.value.width * dpr,
-                      height: shown.value.height * kept.value.height * dpr,
-                  },
-                  edit.value,
-                  shownUnit.value * dpr,
-              );
-
-    if (!band || !canvas) {
-        // Set only when it changes: anything else shown would be worked out again
-        if (bandSize.value.width || bandSize.value.height) {
-            bandSize.value = { width: 0, height: 0 };
-        }
-
-        return;
-    }
-
-    canvas.width = band.width;
-    canvas.height = band.height;
-    canvas.getContext('2d')?.drawImage(band, 0, 0);
-
-    // Only a real change: the picture and the key share the room
-    const width = band.width / dpr;
-    const height = band.height / dpr;
-
-    if (
-        Math.abs(width - bandSize.value.width) > 1 ||
-        Math.abs(height - bandSize.value.height) > 1
-    ) {
-        bandSize.value = { width, height };
-    }
-};
-
-// Each by its own value, so the same values again draw nothing
-watch(
-    [
-        () => JSON.stringify(edit.value.marks),
-        () => edit.value.markKey,
-        () => edit.value.markSize,
-        () => edit.value.keyPlace,
-        () => Math.round(shown.value.width * kept.value.width),
-        () => Math.round(shown.value.height * kept.value.height),
-        cropping,
-    ],
-    () => nextTick(drawKey),
-    { immediate: true },
-);
-
-const MARK_NAMES: Record<Mark['kind'], string> = {
-    number: 'Number',
-    label: 'Label',
-    arrow: 'Arrow',
-};
 
 /** The window the picture is seen through: what the crop keeps, in its shape, or all of it. */
 const seenThrough = computed(() => ({
@@ -600,33 +145,6 @@ const seenThrough = computed(() => ({
     height: `${shown.value.height * kept.value.height}px`,
     borderRadius: cropping.value ? '0' : cropRounding.value,
 }));
-
-/** A box's place on the picture, as percentages. */
-const boxAt = (rect: Rect) => ({
-    left: `${rect.x * 100}%`,
-    top: `${rect.y * 100}%`,
-    width: `${rect.width * 100}%`,
-    height: `${rect.height * 100}%`,
-});
-
-const cursors: Record<Handle, string> = {
-    move: 'move',
-    n: 'ns-resize',
-    s: 'ns-resize',
-    e: 'ew-resize',
-    w: 'ew-resize',
-    ne: 'nesw-resize',
-    sw: 'nesw-resize',
-    nw: 'nwse-resize',
-    se: 'nwse-resize',
-};
-
-/** Where a handle sits on the crop box, as percentages. */
-const handleAt = (handle: Handle) => ({
-    left: handle.includes('w') ? '0%' : handle.includes('e') ? '100%' : '50%',
-    top: handle.includes('n') ? '0%' : handle.includes('s') ? '100%' : '50%',
-    cursor: cursors[handle],
-});
 </script>
 
 <template>

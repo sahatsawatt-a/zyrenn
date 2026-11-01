@@ -246,7 +246,7 @@ const ICONS: Record<string, Component> = {
     bot: Bot,
     network: Network,
     'list-tree': ListTree,
-    // Feeds, data, Slack, Discord, email (CommonKinds)
+    // Feeds, data, Slack, Discord, email (Workflow/Kinds/Common, Mail)
     rss: Rss,
     'list-checks': ListChecks,
     sheet: Sheet,

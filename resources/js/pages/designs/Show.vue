@@ -1,88 +1,40 @@
 <script setup lang="ts">
-import { Head, Link, router, setLayoutProps } from '@inertiajs/vue3';
-import {
-    AlertTriangle,
-    Check,
-    CloudOff,
-    Download,
-    HardDrive,
-    LoaderCircle,
-    Maximize,
-    Printer,
-    Code,
-    Eye,
-    Grid2x2,
-    LayoutGrid,
-    Package,
-    Rotate3d,
-    X,
-} from '@lucide/vue';
-import { useEventListener, useMediaQuery } from '@vueuse/core';
-import {
-    computed,
-    nextTick,
-    ref,
-    useTemplateRef,
-    watch,
-    watchEffect,
-} from 'vue';
-import { toast } from 'vue-sonner';
+import { Head, setLayoutProps } from '@inertiajs/vue3';
+import { Code, LoaderCircle, X } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
+import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import FoldSection from '@/components/common/FoldSection.vue';
-import RangeField from '@/components/common/RangeField.vue';
-import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import Tip from '@/components/common/Tip.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuLabel,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
-import { Switch } from '@/components/ui/switch';
-import ColourPicker from '@/features/boards/inspector/ColourPicker.vue';
-import { MODEL_COLOR } from '@/lib/models';
-import { useMediaViewer } from '@/composables/useMediaViewer';
-import { usePresence } from '@/composables/usePresence';
-import { VIEW_LABELS, VIEW_SETS } from '@/components/model/views';
-import type { ViewName } from '@/components/model/views';
+import DesignConflictDialog from '@/features/designs/components/DesignConflictDialog.vue';
+import DesignExport from '@/features/designs/components/DesignExport.vue';
+import DesignPalette from '@/features/designs/components/DesignPalette.vue';
+import DesignPickerDialog from '@/features/designs/components/DesignPickerDialog.vue';
 import DesignPreview from '@/features/designs/components/DesignPreview.vue';
+import DesignProblems from '@/features/designs/components/DesignProblems.vue';
+import DesignSaveState from '@/features/designs/components/DesignSaveState.vue';
+import DesignSliders from '@/features/designs/components/DesignSliders.vue';
 import DesignViews from '@/features/designs/components/DesignViews.vue';
+import DesignViewTools from '@/features/designs/components/DesignViewTools.vue';
 import HandTools from '@/features/designs/components/HandTools.vue';
 import PartPanel from '@/features/designs/components/PartPanel.vue';
 import PartsList from '@/features/designs/components/PartsList.vue';
+import PreviewTools from '@/features/designs/components/PreviewTools.vue';
 import SizesPanel from '@/features/designs/components/SizesPanel.vue';
-import type { HandleMode } from '@/features/designs/composables/useHandles';
+import SystemPartNote from '@/features/designs/components/SystemPartNote.vue';
 import { useDesign } from '@/features/designs/composables/useDesign';
 import type { OpenDesign } from '@/features/designs/composables/useDesign';
-import type { ExportFormat } from '@/features/designs/engine/export';
+import { useDesignLive } from '@/features/designs/composables/useDesignLive';
+import type { HandleMode } from '@/features/designs/composables/useHandles';
+import { usePreviewViews } from '@/features/designs/composables/usePreviewViews';
+import { useUndoKeys } from '@/features/designs/composables/useUndoKeys';
+import type { Components } from '@/features/designs/engine/build';
+import type { BasicShape } from '@/features/designs/lang/parse';
 import { keepCodeOpen } from '@/features/designs/lib/designs';
 import type { DesignChoice } from '@/features/designs/lib/designs';
-import type { Components } from '@/features/designs/engine/build';
-import DesignPickerDialog from '@/features/designs/components/DesignPickerDialog.vue';
-import { SHAPE_PALETTE } from '@/features/designs/lib/shapes';
-import type { BasicShape } from '@/features/designs/lang/parse';
-import { driveFileLink, uploadToDrive } from '@/lib/drive';
 import { canChange, owned } from '@/lib/projects';
-import { index as partsPage } from '@/routes/parts';
-import { symbolOf } from '@/features/boards/circuit/symbols';
-import { filledNames } from '@/features/circuits/edits';
 import { index as ownIndex, show } from '@/routes/designs';
 import { index as projectIndex } from '@/routes/projects/designs';
 
@@ -92,7 +44,8 @@ import { index as projectIndex } from '@/routes/projects/designs';
 // outlined; and out to the Drive or a download as STL or 3MF for a slicer.
 // Whatever the builder does is written into the text (useDesign), which
 // stays what the design is. On a phone the part is on top, the builder
-// below it, and a picked part's panel comes up as a sheet.
+// below it, and a picked part's panel comes up as a sheet. The page's
+// pieces are in features/designs.
 
 const props = defineProps<{
     design: OpenDesign & { updated_at: string };
@@ -104,27 +57,6 @@ const props = defineProps<{
     // The system's own design it stands in for: "system:aa_cell", "model:bb_led"
     system?: string | null;
 }>();
-
-// One of the system's own, as an admin changes it: what it is, and the names
-// a part's value colours, said over its text
-const systemPart = computed(() => {
-    const name = props.system;
-
-    if (!name) {
-        return null;
-    }
-
-    const part = name.startsWith('model:') ? name.slice(6) : null;
-
-    return {
-        what: part
-            ? `3D model of the ${symbolOf(part)?.label ?? part}`
-            : `${name.slice(7).replace(/_/g, ' ')} design`,
-        fills: part ? filledNames(part) : [],
-        // Its page among the parts: the part it is the 3D model of, or itself
-        key: part ?? name,
-    };
-});
 
 const editable = canChange();
 const preview = useTemplateRef<InstanceType<typeof DesignPreview>>('preview');
@@ -163,31 +95,7 @@ const phone = useMediaQuery('(max-width: 767px)');
 // The text, behind Code: shut until the person opens it, then as they left it
 const codeOpen = ref(props.code);
 
-// Ctrl+Z steps back, Ctrl+Shift+Z (or Ctrl+Y) on again -- outside a field
-// or the text, which keep their own
-useEventListener(window, 'keydown', (event: KeyboardEvent) => {
-    const key = event.key.toLowerCase();
-    const at = event.target as HTMLElement | null;
-
-    if (
-        !editable ||
-        !(event.ctrlKey || event.metaKey) ||
-        (key !== 'z' && key !== 'y') ||
-        at?.closest(
-            'input, textarea, select, [contenteditable="true"], .cm-editor',
-        )
-    ) {
-        return;
-    }
-
-    event.preventDefault();
-
-    if (key === 'y' || event.shiftKey) {
-        plan.redo();
-    } else {
-        plan.undo();
-    }
-});
+useUndoKeys(plan, editable);
 const toggleCode = async () => {
     codeOpen.value = !codeOpen.value;
     void keepCodeOpen(codeOpen.value).catch(() => {});
@@ -223,44 +131,12 @@ const previewing = ref(false);
 const sideShown = computed(
     () => !phone.value && editable && !previewing.value && !codeOpen.value,
 );
-/** Turned by hand, or seen from several sides at once. */
-const look = ref<'turn' | 'four' | 'six'>('turn');
-const pictures = ref<Record<string, string>>({});
-const viewNames = computed<ViewName[]>(() =>
-    look.value === 'turn' ? [] : VIEW_SETS[look.value],
+const { look, pictures, viewNames, lookFrom } = usePreviewViews(
+    preview,
+    plan,
+    previewing,
+    showHoles,
 );
-
-/** The views drawn again: the design or its holes changed, or more views asked for. */
-const drawViews = async () => {
-    if (!previewing.value || look.value === 'turn') {
-        return;
-    }
-
-    // Once the preview has drawn what changed
-    await nextTick();
-    requestAnimationFrame(() => {
-        pictures.value = preview.value?.views(viewNames.value, 480) ?? {};
-    });
-};
-
-watch(
-    [
-        previewing,
-        look,
-        () => plan.built.value,
-        showHoles,
-        () => plan.read.value.settings.color,
-    ],
-    drawViews,
-    { flush: 'post' },
-);
-
-/** A view picked from the several: looked at from there, to turn by hand. */
-const lookFrom = async (name: ViewName) => {
-    look.value = 'turn';
-    await nextTick();
-    preview.value?.lookFrom(name);
-};
 
 const togglePreview = () => {
     previewing.value = !previewing.value;
@@ -272,9 +148,6 @@ const sheetOpen = computed(
         !codeOpen.value &&
         !previewing.value &&
         plan.selected.value !== null,
-);
-const sliders = computed(() =>
-    plan.worked.value.sizes.filter((size) => size.range),
 );
 const sizeNames = computed(() =>
     plan.read.value.sizes.map((size) => size.name),
@@ -320,120 +193,9 @@ const goTo = async (line: number) => {
     requestAnimationFrame(() => editor.value?.goTo(line));
 };
 
-// ---- out, for printing ----
-
-const viewer = useMediaViewer();
-const exporting = ref(false);
-
-const fileOf = async (format: ExportFormat) => {
-    const solid = plan.built.value?.solid;
-
-    if (!solid) {
-        throw new Error('There is nothing solid to save yet.');
-    }
-
-    const { exportDesign } = await import('@/features/designs/engine/export');
-
-    return exportDesign(
-        solid,
-        plan.title.value || 'design',
-        format,
-        plan.mmPerUnit.value,
-    );
-};
-
-const toDrive = async (format: ExportFormat) => {
-    exporting.value = true;
-
-    try {
-        const stored = await uploadToDrive(await fileOf(format));
-        toast.success(`${stored.name} is in the Drive.`, {
-            action: {
-                label: 'Look at it',
-                onClick: () =>
-                    viewer.open([
-                        { type: 'model', src: stored.url, title: stored.name },
-                    ]),
-            },
-        });
-    } catch (error) {
-        toast.error((error as Error).message);
-    } finally {
-        exporting.value = false;
-    }
-};
-
-/**
- * Slicers that open a file from a link of their own kind: the design goes to
- * the Drive as 3MF, and the slicer on this computer is handed a link to it
- * that works for half an hour.
- */
-const SLICERS = [
-    { key: 'orca', name: 'OrcaSlicer', scheme: 'orcaslicer' },
-    { key: 'bambu', name: 'Bambu Studio', scheme: 'bambustudio' },
-] as const;
-
-const openIn = async (slicer: (typeof SLICERS)[number]) => {
-    exporting.value = true;
-
-    try {
-        const stored = await uploadToDrive(await fileOf('3mf'));
-        const url = await driveFileLink(stored.ref_id);
-        window.location.href = `${slicer.scheme}://open?file=${encodeURIComponent(url)}`;
-        toast.success(`Sent to ${slicer.name}.`, {
-            description: `Nothing happened? Is ${slicer.name} installed on this computer? ${stored.name} is in the Drive too.`,
-        });
-    } catch (error) {
-        toast.error((error as Error).message);
-    } finally {
-        exporting.value = false;
-    }
-};
-
-const download = async (format: ExportFormat) => {
-    try {
-        const file = await fileOf(format);
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(file);
-        link.download = file.name;
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-    } catch (error) {
-        toast.error((error as Error).message);
-    }
-};
-
 // ---- someone else saved ----
 
-const theirs = () =>
-    router.reload({
-        only: ['design'],
-        onSuccess: () => plan.catchUp(props.design),
-    });
-
-usePresence(
-    () => `designs.${props.design.ref_id}`,
-    {
-        changed: (change: {
-            change: 'saved' | 'deleted';
-            revision: number;
-        }) => {
-            if (change.change === 'deleted') {
-                toast.info('Someone deleted this design.');
-                router.visit(index());
-            } else if (plan.canCatchUp(change.revision)) {
-                theirs();
-            }
-        },
-    },
-    // Back after a break: theirs, if it is newer and nothing waits here
-    theirs,
-);
-
-const conflictOpen = computed({
-    get: () => plan.conflict.value !== null,
-    set: () => {},
-});
+useDesignLive(() => props.design, plan, index);
 </script>
 
 <template>
@@ -463,57 +225,12 @@ const conflictOpen = computed({
                 @change="plan.handle"
             >
                 <!-- In Preview: how to look, in place of the tools -->
-                <div
+                <PreviewTools
                     v-if="previewing"
-                    class="absolute top-2 left-2 z-20 flex max-w-[calc(100%-9rem)] flex-wrap items-center gap-1.5"
-                    data-test="preview-tools"
-                >
-                    <SegmentTabs
-                        v-model="look"
-                        label="Look"
-                        class="bg-background/80 backdrop-blur"
-                        :options="[
-                            {
-                                value: 'turn',
-                                label: phone ? '' : 'Turn it',
-                                title: 'One view to turn yourself',
-                                icon: Rotate3d,
-                                test: 'look-turn',
-                            },
-                            {
-                                value: 'four',
-                                label: phone ? '' : '4 views',
-                                title: 'Front, right, top and 3D at once',
-                                icon: Grid2x2,
-                                test: 'look-four',
-                            },
-                            {
-                                value: 'six',
-                                label: phone ? '' : 'All sides',
-                                title: 'Every side, and 3D, at once',
-                                icon: LayoutGrid,
-                                test: 'look-six',
-                            },
-                        ]"
-                    />
-                    <div
-                        v-if="look === 'turn'"
-                        class="bg-background/80 flex flex-wrap items-center gap-0.5 rounded-md border p-0.5 backdrop-blur"
-                        role="group"
-                        aria-label="Look from"
-                    >
-                        <button
-                            v-for="name in VIEW_SETS.six"
-                            :key="name"
-                            type="button"
-                            class="hover:bg-accent h-9 rounded px-2.5 text-sm md:h-7 md:px-2 md:text-xs"
-                            :data-test="`look-from-${name}`"
-                            @click="preview?.lookFrom(name)"
-                        >
-                            {{ VIEW_LABELS[name] }}
-                        </button>
-                    </div>
-                </div>
+                    v-model:look="look"
+                    :phone="phone"
+                    @from="preview?.lookFrom($event)"
+                />
                 <DesignViews
                     v-if="previewing && look !== 'turn'"
                     class="bg-muted/95 absolute inset-x-0 top-12 bottom-0 z-10"
@@ -533,100 +250,14 @@ const conflictOpen = computed({
                         @added="preview?.frameNext()"
                         class="pointer-events-auto min-w-0"
                     />
-                    <div
-                        class="pointer-events-auto ml-auto flex shrink-0 items-center gap-1.5"
-                    >
-                        <!-- The board's own colour picker, for the whole design -->
-                        <Tip v-if="editable && !previewing" text="Colour">
-                            <span class="inline-flex">
-                                <Popover>
-                                    <PopoverTrigger as-child>
-                                        <button
-                                            type="button"
-                                            class="bg-background/80 flex size-8 items-center justify-center rounded-md border backdrop-blur"
-                                            aria-label="Colour"
-                                            data-test="design-colour"
-                                        >
-                                            <span
-                                                class="size-4 rounded-full border"
-                                                :style="{
-                                                    background:
-                                                        plan.read.value.settings
-                                                            .color ||
-                                                        MODEL_COLOR,
-                                                }"
-                                            />
-                                        </button>
-                                    </PopoverTrigger>
-                                    <PopoverContent
-                                        class="w-64 p-3"
-                                        align="end"
-                                    >
-                                        <ColourPicker
-                                            :model-value="
-                                                plan.read.value.settings
-                                                    .color || MODEL_COLOR
-                                            "
-                                            label="Colour"
-                                            @update:model-value="
-                                                plan.paint(
-                                                    $event === 'transparent'
-                                                        ? null
-                                                        : $event,
-                                                )
-                                            "
-                                        />
-                                    </PopoverContent>
-                                </Popover>
-                            </span>
-                        </Tip>
-                        <label
-                            class="bg-background/80 flex h-8 items-center gap-2 rounded-md border px-2 text-xs backdrop-blur"
-                        >
-                            <Switch
-                                v-model="showHoles"
-                                data-test="design-holes"
-                            />
-                            Holes
-                        </label>
-                        <Tip
-                            :text="
-                                previewing
-                                    ? 'Back to changing it'
-                                    : 'Preview: look it over, with nothing to change by accident'
-                            "
-                        >
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                class="h-8 gap-1.5 backdrop-blur"
-                                :class="
-                                    previewing
-                                        ? 'bg-primary text-primary-foreground hover:bg-primary/90 hover:text-primary-foreground border-transparent'
-                                        : 'bg-background/80'
-                                "
-                                :aria-pressed="previewing"
-                                data-test="design-preview-toggle"
-                                @click="togglePreview"
-                            >
-                                <Eye class="size-4" />
-                                <span class="max-sm:hidden">{{
-                                    previewing ? 'Done' : 'Preview'
-                                }}</span>
-                            </Button>
-                        </Tip>
-                        <Tip text="Look at it from the start (or double-click)">
-                            <Button
-                                variant="outline"
-                                size="icon"
-                                class="bg-background/80 size-8 backdrop-blur"
-                                aria-label="Look at it from the start"
-                                @click="preview?.resetView()"
-                            >
-                                <Maximize class="size-4" />
-                            </Button>
-                        </Tip>
-                    </div>
+                    <DesignViewTools
+                        v-model:holes="showHoles"
+                        :plan="plan"
+                        :editable="editable"
+                        :previewing="previewing"
+                        @preview="togglePreview"
+                        @reset="preview?.resetView()"
+                    />
                 </div>
                 <p
                     v-if="statsLine"
@@ -691,25 +322,7 @@ const conflictOpen = computed({
 
         <!-- Its sizes and its text -->
         <div class="flex min-h-0 flex-1 flex-col gap-3 p-3 md:order-1">
-            <!-- The system's own: changed here, changed for everyone -->
-            <p
-                v-if="systemPart"
-                class="rounded-md border border-amber-300/70 bg-amber-50 px-3 py-2 text-xs text-amber-950 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-100"
-                data-test="design-system"
-            >
-                The system's own {{ systemPart.what }}: what is saved here is
-                what the app draws for everyone.
-                <template v-if="systemPart.fills.length">
-                    Parts named {{ systemPart.fills.join(', ') }} take their
-                    colours from the part's value.
-                </template>
-                <Link
-                    :href="partsPage(systemPart.key)"
-                    class="font-medium underline"
-                >
-                    Its page in Parts
-                </Link>
-            </p>
+            <SystemPartNote v-if="system" :system="system" />
             <div class="flex items-center gap-2">
                 <input
                     v-model="plan.title.value"
@@ -719,89 +332,8 @@ const conflictOpen = computed({
                     aria-label="Title"
                     data-test="design-title"
                 />
-                <Tip
-                    :text="
-                        plan.status.value === 'error'
-                            ? `Not saved: ${plan.saveError.value}`
-                            : plan.status.value === 'saved'
-                              ? 'Saved'
-                              : 'Saving…'
-                    "
-                >
-                    <button
-                        type="button"
-                        class="text-muted-foreground flex size-7 items-center justify-center"
-                        :aria-label="plan.status.value"
-                        data-test="design-save-state"
-                        :data-state="plan.status.value"
-                        @click="plan.status.value === 'error' && plan.retry()"
-                    >
-                        <CloudOff
-                            v-if="plan.status.value === 'error'"
-                            class="text-destructive size-4"
-                        />
-                        <Check
-                            v-else-if="plan.status.value === 'saved'"
-                            class="size-4"
-                        />
-                        <LoaderCircle v-else class="size-4 animate-spin" />
-                    </button>
-                </Tip>
-                <DropdownMenu>
-                    <DropdownMenuTrigger as-child>
-                        <Button
-                            size="sm"
-                            :disabled="!plan.built.value?.solid || exporting"
-                            data-test="design-export"
-                        >
-                            <LoaderCircle
-                                v-if="exporting"
-                                class="size-4 animate-spin"
-                            />
-                            <Download v-else class="size-4" />
-                            Export
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" class="w-56">
-                        <DropdownMenuLabel>For a slicer</DropdownMenuLabel>
-                        <DropdownMenuItem
-                            data-test="export-stl-drive"
-                            @select="toDrive('stl')"
-                        >
-                            <HardDrive class="size-4" /> STL to the Drive
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            data-test="export-3mf-drive"
-                            @select="toDrive('3mf')"
-                        >
-                            <HardDrive class="size-4" /> 3MF to the Drive
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem
-                            data-test="export-stl"
-                            @select="download('stl')"
-                        >
-                            <Download class="size-4" /> Download STL
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            data-test="export-3mf"
-                            @select="download('3mf')"
-                        >
-                            <Download class="size-4" /> Download 3MF
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuLabel>To print now</DropdownMenuLabel>
-                        <DropdownMenuItem
-                            v-for="slicer in SLICERS"
-                            :key="slicer.key"
-                            :data-test="`export-${slicer.key}`"
-                            @select="openIn(slicer)"
-                        >
-                            <Printer class="size-4" /> Open in
-                            {{ slicer.name }}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                <DesignSaveState :plan="plan" />
+                <DesignExport :plan="plan" />
             </div>
 
             <p
@@ -819,44 +351,11 @@ const conflictOpen = computed({
                 <!-- A shape to add, and the text behind Code: either goes onto
                      a line of its own where they don't fit side by side -->
                 <div class="flex flex-wrap items-center gap-1.5">
-                    <div
+                    <DesignPalette
                         v-if="editable && !codeOpen"
-                        class="flex flex-wrap items-center gap-0.5 rounded-md border p-0.5"
-                        role="group"
-                        aria-label="Add a part"
-                        data-test="design-palette"
-                    >
-                        <span
-                            class="text-muted-foreground px-1.5 text-xs max-sm:hidden"
-                            >Add</span
-                        >
-                        <Tip
-                            v-for="shape in SHAPE_PALETTE"
-                            :key="shape.kind"
-                            :text="`Add a ${shape.label.toLowerCase()}`"
-                        >
-                            <button
-                                type="button"
-                                class="hover:bg-accent text-muted-foreground hover:text-foreground flex size-10 items-center justify-center rounded md:size-7"
-                                :aria-label="`Add a ${shape.label.toLowerCase()}`"
-                                :data-test="`palette-${shape.kind}`"
-                                @click="addShape(shape.kind)"
-                            >
-                                <component :is="shape.icon" class="size-4" />
-                            </button>
-                        </Tip>
-                        <Tip text="Use another design whole">
-                            <button
-                                type="button"
-                                class="hover:bg-accent text-muted-foreground hover:text-foreground flex size-10 items-center justify-center rounded md:size-7"
-                                aria-label="Use another design whole"
-                                data-test="palette-component"
-                                @click="pickingComponent = true"
-                            >
-                                <Package class="size-4" />
-                            </button>
-                        </Tip>
-                    </div>
+                        @add="addShape"
+                        @component="pickingComponent = true"
+                    />
                     <Tip
                         :text="
                             codeOpen
@@ -915,65 +414,12 @@ const conflictOpen = computed({
                         <SizesPanel :plan="plan" :editable="editable" />
                     </FoldSection>
 
-                    <ul
-                        v-if="plan.problems.value.length"
-                        class="space-y-0.5 text-xs"
-                        data-test="design-problems"
-                    >
-                        <li
-                            v-for="(problem, at) in plan.problems.value"
-                            :key="at"
-                        >
-                            <button
-                                type="button"
-                                class="text-destructive flex w-full items-start gap-1.5 text-left hover:underline"
-                                @click="goTo(problem.line)"
-                            >
-                                <AlertTriangle class="mt-0.5 size-3 shrink-0" />
-                                <span
-                                    >Line {{ problem.line }}:
-                                    {{ problem.message }}</span
-                                >
-                            </button>
-                        </li>
-                    </ul>
-                    <p
-                        v-if="plan.buildFailed.value"
-                        class="text-destructive text-xs"
-                    >
-                        {{ plan.buildFailed.value }}
-                    </p>
+                    <DesignProblems :plan="plan" @go="goTo" />
                 </div>
 
                 <!-- The text: sliders over it, as before the builder -->
                 <template v-else>
-                    <section
-                        v-if="sliders.length"
-                        class="max-h-[30%] shrink-0 space-y-3 overflow-y-auto"
-                        data-test="design-sliders"
-                    >
-                        <div
-                            v-for="size in sliders"
-                            :key="size.name"
-                            class="space-y-1"
-                        >
-                            <div class="text-muted-foreground text-xs">
-                                {{ size.name }}
-                            </div>
-                            <RangeField
-                                :model-value="size.value"
-                                :label="size.name"
-                                :min="size.range!.from"
-                                :max="size.range!.to"
-                                :step="size.range!.step"
-                                :disabled="!editable"
-                                :data-test="`size-${size.name}`"
-                                @update:model-value="
-                                    plan.slide(size.name, $event)
-                                "
-                            />
-                        </div>
-                    </section>
+                    <DesignSliders :plan="plan" :editable="editable" />
 
                     <div class="flex min-h-0 flex-1 flex-col gap-2">
                         <CodeEditor
@@ -989,36 +435,11 @@ const conflictOpen = computed({
                             data-test="design-text"
                             @line="plan.cursorLine.value = $event"
                         />
-                        <ul
-                            v-if="plan.problems.value.length"
-                            class="max-h-28 shrink-0 space-y-0.5 overflow-auto text-xs"
-                            data-test="design-problems"
-                        >
-                            <li
-                                v-for="(problem, at) in plan.problems.value"
-                                :key="at"
-                            >
-                                <button
-                                    type="button"
-                                    class="text-destructive flex w-full items-start gap-1.5 text-left hover:underline"
-                                    @click="goTo(problem.line)"
-                                >
-                                    <AlertTriangle
-                                        class="mt-0.5 size-3 shrink-0"
-                                    />
-                                    <span
-                                        >Line {{ problem.line }}:
-                                        {{ problem.message }}</span
-                                    >
-                                </button>
-                            </li>
-                        </ul>
-                        <p
-                            v-if="plan.buildFailed.value"
-                            class="text-destructive text-xs"
-                        >
-                            {{ plan.buildFailed.value }}
-                        </p>
+                        <DesignProblems
+                            :plan="plan"
+                            class="max-h-28 shrink-0 overflow-auto"
+                            @go="goTo"
+                        />
                     </div>
                 </template>
             </div>
@@ -1057,39 +478,7 @@ const conflictOpen = computed({
 
         <MediaViewer />
 
-        <Dialog v-model:open="conflictOpen">
-            <DialogContent
-                class="sm:max-w-md"
-                data-test="design-conflict"
-                @escape-key-down.prevent
-                @pointer-down-outside.prevent
-            >
-                <DialogHeader>
-                    <DialogTitle>This design changed elsewhere</DialogTitle>
-                    <DialogDescription>
-                        {{
-                            plan.conflict.value?.edited_by
-                                ? `${plan.conflict.value.edited_by} saved`
-                                : 'Someone saved'
-                        }}
-                        changes since you opened it. Keep theirs, or save yours
-                        over them?
-                    </DialogDescription>
-                </DialogHeader>
-                <DialogFooter class="gap-2">
-                    <Button
-                        variant="outline"
-                        data-test="take-theirs"
-                        @click="plan.takeTheirs()"
-                    >
-                        Load their version
-                    </Button>
-                    <Button data-test="keep-mine" @click="plan.keepMine()"
-                        >Keep mine</Button
-                    >
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+        <DesignConflictDialog :plan="plan" />
 
         <DesignPickerDialog
             v-if="editable"
