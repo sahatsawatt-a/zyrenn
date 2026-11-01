@@ -2,7 +2,7 @@
 # network named `traefik`. It is NOT loaded by default -- opt in per machine by
 # setting these in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:docker-compose.traefik.yml
+#   COMPOSE_FILE=docker-compose.yml:docker/traefik/compose.yml
 #   APP_HOST=zyrenn.example.test
 #   VITE_HOST=zyrenn-vite.example.test
 #   VITE_DEV_ORIGIN=https://zyrenn-vite.example.test

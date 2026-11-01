@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * The picture model: the `dino` service (docker/dino, DINOv2, brought over
- * from AcadeSK), on a machine that loads docker-compose.dino.yml. It turns a
+ * from AcadeSK), on a machine that loads docker/dino/compose.yml. It turns a
  * picture into a vector -- numbers that say how it looks, of unit length, so
  * two pictures are as alike as the dot product of theirs (docker/dino/server.py
  * says what a vector is made of). Everything that

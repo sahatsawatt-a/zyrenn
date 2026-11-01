@@ -1,6 +1,6 @@
 // Arduino sketches for the breadboard simulator (#105), in a real browser
 // signed in: a sketch compiled by the `arduino` service (docker/arduino, from
-// docker-compose.arduino.yml, which must be running), what is wrong with one
+// docker/arduino/compose.yml, which must be running), what is wrong with one
 // said by its line, and the program run on the emulated Uno at the speed of
 // a real one -- resting while the tab is hidden. The module is taken from the
 // dev server as the page's own code is, so this runs against `vp dev`.

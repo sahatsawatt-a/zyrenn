@@ -84,13 +84,13 @@ return [
     ],
 
     'dino' => [
-        // The picture model (docker/dino, from docker-compose.dino.yml), which says how
+        // The picture model (docker/dino, from docker/dino/compose.yml), which says how
         // pictures look for "Find similar" in the Drive; empty turns that off
         'url' => env('DINO_URL'),
     ],
 
     'whisper' => [
-        // Speech-to-text (docker/whisper, from docker-compose.whisper.yml), which transcribes the
+        // Speech-to-text (docker/whisper, from docker/whisper/compose.yml), which transcribes the
         // Drive's recordings; empty turns that off
         'url' => env('WHISPER_URL'),
         // What it listens for: a language code (th, en) or auto, to tell by itself
@@ -98,13 +98,13 @@ return [
     ],
 
     'ocr' => [
-        // The text reader (docker/ocr, from docker-compose.ocr.yml): Tesseract and poppler,
+        // The text reader (docker/ocr, from docker/ocr/compose.yml): Tesseract and poppler,
         // which read the words in pictures and PDFs; empty turns that off
         'url' => env('OCR_URL'),
     ],
 
     'arduino' => [
-        // The Arduino compiler (docker/arduino, from docker-compose.arduino.yml): arduino-cli with the AVR
+        // The Arduino compiler (docker/arduino, from docker/arduino/compose.yml): arduino-cli with the AVR
         // core, which makes a sketch into the program the board simulator runs; empty turns that off
         'url' => env('ARDUINO_URL'),
     ],
@@ -116,13 +116,13 @@ return [
     ],
 
     'android' => [
-        // The Android devices' service (docker/android, from docker-compose.android.yml): adb for the phones and
+        // The Android devices' service (docker/android, from docker/android/compose.yml): adb for the phones and
         // tablets on this machine's USB or Wi-Fi, which device checks are done on; empty means there are none
         'url' => env('ANDROID_URL'),
     ],
 
     'tts' => [
-        // Text-to-speech (docker/tts, from docker-compose.tts.yml): Thai, English and both, in copied voices
+        // Text-to-speech (docker/tts, from docker/tts/compose.yml): Thai, English and both, in copied voices
         // or Kokoro's own; empty turns speech off
         'url' => env('TTS_URL'),
         // Where a recorded sentence is checked (#87): "checks", with transcribing and the browser checks, so the GPU
@@ -131,7 +131,7 @@ return [
     ],
 
     'layout' => [
-        // The document reader (docker/layout, from docker-compose.layout.yml): each way of reading a page's
+        // The document reader (docker/layout, from docker/layout/compose.yml): each way of reading a page's
         // layout on its own, for the Lab's Documents tab; empty turns live reading off
         'url' => env('LAYOUT_URL'),
         // The test run's example pages and every method's results, kept by `php artisan lab:documents`

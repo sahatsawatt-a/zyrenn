@@ -1,6 +1,6 @@
 # Zyrenn's document reader (server.py, #86): each way of reading a page's layout on its own, for the Lab.
 # Tesseract (Thai and English) and poppler, PaddleOCR 3 (PP-DocLayout_plus-L, PP-StructureV3 with its Thai
-# model) on the GPU, and Typhoon OCR through the Ollama container. Built by docker-compose.layout.yml, with
+# model) on the GPU, and Typhoon OCR through the Ollama container. Built by docker/layout/compose.yml, with
 # ./docker as its context so AcadeSK's Thai clean-up comes from docker/ocr/server.py, not a copy.
 #
 # Docling, DocLayout-YOLO and MinerU were measured too (docker/layout/methods), but each wants a PyTorch of

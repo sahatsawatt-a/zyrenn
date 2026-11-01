@@ -11,7 +11,7 @@ use RuntimeException;
 
 /**
  * Text-to-speech: the `tts` service (docker/tts, #83), on a machine that
- * loads docker-compose.tts.yml. Thai, English or both in one sentence, in a
+ * loads docker/tts/compose.yml. Thai, English or both in one sentence, in a
  * voice copied from a few seconds of someone (F5-TTS Thai), or English in
  * Kokoro's own voices. Asked through here by the Lab and narrated films.
  */

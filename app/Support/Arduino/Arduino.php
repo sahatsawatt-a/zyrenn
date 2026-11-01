@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * The Arduino compiler: the `arduino` service (docker/arduino, arduino-cli
- * with the AVR core), on a machine that loads docker-compose.arduino.yml. It
+ * with the AVR core), on a machine that loads docker/arduino/compose.yml. It
  * makes a sketch into the program an Uno runs, as Intel HEX, which the board
  * simulator runs in the browser (features/circuits/arduino).
  */

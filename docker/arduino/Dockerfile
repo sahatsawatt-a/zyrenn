@@ -1,5 +1,5 @@
 # Zyrenn's Arduino compiler (server.py): arduino-cli with the AVR core (Uno, Nano, Mega) and the Servo
-# library, behind a small Flask server. CPU only, and small. Built by docker-compose.arduino.yml.
+# library, behind a small Flask server. CPU only, and small. Built by docker/arduino/compose.yml.
 FROM debian:bookworm-slim
 
 ARG ARDUINO_CLI=1.5.1

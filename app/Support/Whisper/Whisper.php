@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * Speech-to-text: the `whisper` service (docker/whisper, whisper.cpp brought
- * over from Prism), on a machine that loads docker-compose.whisper.yml. It
+ * over from Prism), on a machine that loads docker/whisper/compose.yml. It
  * turns a recording into words on this machine; nothing leaves it. The model,
  * the GPU or CPU and ffmpeg are all the service's. Asked through here by
  * TranscribeDriveFile.

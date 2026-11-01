@@ -1,7 +1,7 @@
 # Optional overlay: the text reader (docker/ocr, Tesseract and poppler), which reads the words in pictures
 # and PDFs. CPU only, no GPU needed. NOT loaded by default -- opt in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.ocr.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/ocr/compose.yml
 #   OCR_URL=http://ocr:3000     # without it the app reads no text off pictures or PDFs
 #
 # Then `docker compose up -d --no-deps ocr`.

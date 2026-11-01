@@ -1,7 +1,7 @@
 # Optional overlay for a machine with an NVIDIA GPU: speech-to-text (docker/whisper, whisper.cpp from Prism),
 # which transcribes the Drive's recordings. NOT loaded by default -- opt in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.whisper.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/whisper/compose.yml
 #   WHISPER_URL=http://whisper:3000   # without it the app offers no "Transcribe"
 #
 # Then `docker compose up -d --no-deps whisper`. The first build compiles whisper.cpp twice (CUDA and CPU) and

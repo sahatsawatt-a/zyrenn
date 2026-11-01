@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * The text reader: the `ocr` service (docker/ocr, Tesseract and poppler), on
- * a machine that loads docker-compose.ocr.yml. It reads the words in a
+ * a machine that loads docker/ocr/compose.yml. It reads the words in a
  * picture, and in a PDF both the text it holds and what is read off its
  * pages. Asked through here by the Lab.
  */

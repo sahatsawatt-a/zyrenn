@@ -9,7 +9,7 @@ use RuntimeException;
 
 /**
  * The document reader: the `layout` service (docker/layout, #86), on a
- * machine that loads docker-compose.layout.yml. Each way of reading a page's
+ * machine that loads docker/layout/compose.yml. Each way of reading a page's
  * layout -- Tesseract alone, a layout model with Tesseract, a whole pipeline,
  * a vision-language model -- on its own, answering the same shape. Asked
  * through here by the Lab's Documents tab.

@@ -2,8 +2,28 @@
 # networks. Ports are published directly and every host-specific value is an
 # override with a sane default.
 #
-# Machines fronted by Traefik additionally load docker-compose.traefik.yml --
+# Machines fronted by Traefik additionally load docker/traefik/compose.yml --
 # see that file's header.
+
+# The app's image, as every service that runs the app's own code uses it:
+# built by `app`, never pulled -- otherwise compose first asks Docker Hub for
+# zyrenn-app:local on a machine that has not built it yet, and some versions
+# stop at the refusal before anything is built -- run in the checkout.
+x-app-image: &app-image
+    image: zyrenn-app:local
+    pull_policy: never
+    working_dir: /var/www/html
+    volumes:
+        - .:/var/www/html
+
+# Beside the app: up for good, once the app answers
+x-beside-app: &beside-app
+    <<: *app-image
+    restart: unless-stopped
+    depends_on:
+        app:
+            condition: service_healthy
+
 services:
     # Readies the checkout before `app` starts (docker/init.sh): .env and its
     # secrets, PHP and JS dependencies, the key, built assets, migrations. Each
@@ -11,15 +31,7 @@ services:
     # `docker compose up -d`, and the next `up` after a pull catches up.
     # The first run takes a few minutes: `docker compose logs -f init`.
     init:
-        image: zyrenn-app:local
-        # Built by `app`, never pulled: otherwise compose first asks Docker Hub
-        # for zyrenn-app:local on a machine that has not built it yet, and some
-        # versions stop at the refusal before anything is built. The same goes
-        # for `app` and every service below that shares the image.
-        pull_policy: never
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
+        <<: *app-image
         environment:
             # Whether Vite serves the assets or they are built
             COMPOSE_PROFILES: '${COMPOSE_PROFILES:-}'
@@ -35,7 +47,7 @@ services:
                 UID: '${UID:-1000}'
                 GID: '${GID:-1000}'
         image: zyrenn-app:local
-        # Built here, never pulled (see init)
+        # Built here, never pulled (see x-app-image)
         pull_policy: never
         restart: unless-stopped
         volumes:
@@ -98,17 +110,9 @@ services:
     # Unpublished on purpose: the browser reaches it through `web`, on the one
     # origin, so wss rides the same :443 as the page. See docker/nginx.
     reverb:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
+        <<: *beside-app
         expose:
             - '8080'
-        depends_on:
-            app:
-                condition: service_healthy
         command: php artisan reverb:start --host=0.0.0.0 --port=8080
 
     # Works through what was put off for later -- a workflow's steps, one job
@@ -116,18 +120,10 @@ services:
     # (a job says how often it may be handed out again). After a deploy,
     # `php artisan queue:restart` lets it finish the step in hand first.
     worker:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
+        <<: *beside-app
         # So an AI step can reach an Ollama on this machine, as a chat does
         extra_hosts:
             - 'host.docker.internal:host-gateway'
-        depends_on:
-            app:
-                condition: service_healthy
         command: php artisan queue:work --sleep=1 --tries=1 --max-time=3600
         stop_grace_period: 60s
         # Declared here so a recreate keeps it (it was set by `docker update`)
@@ -141,15 +137,7 @@ services:
     # a filmed demo can take ten minutes, and the workflow steps the worker
     # above runs -- a customer waiting for an answer -- must not wait behind it.
     checks-worker:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
-        depends_on:
-            app:
-                condition: service_healthy
+        <<: *beside-app
         command: php artisan queue:work --queue=checks --sleep=1 --tries=1 --max-time=3600 --timeout=1800
         stop_grace_period: 60s
 
@@ -158,15 +146,7 @@ services:
     # check -- itself perhaps saving an edit -- should wait behind. Small: the
     # work is the media service's; this only waits for it and keeps the file.
     media-worker:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
-        depends_on:
-            app:
-                condition: service_healthy
+        <<: *beside-app
         command: php artisan queue:work --queue=media --sleep=1 --tries=1 --max-time=3600 --timeout=1800
         stop_grace_period: 60s
         mem_limit: 256m
@@ -174,15 +154,7 @@ services:
     # Runs the app's timetable (routes/console.php) every minute: scheduled
     # workflows, and looking for runs that are stuck.
     scheduler:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
-        volumes:
-            - .:/var/www/html
-        depends_on:
-            app:
-                condition: service_healthy
+        <<: *beside-app
         command: php artisan schedule:work
 
     # Live co-editing of notes and boards (collab/server.mjs): a Yjs server
@@ -192,20 +164,12 @@ services:
     #
     # Unpublished like reverb: the browser reaches it through `web` at /collab.
     collab:
-        image: zyrenn-app:local
-        pull_policy: never
-        restart: unless-stopped
-        working_dir: /var/www/html
+        <<: *beside-app
         init: true
-        volumes:
-            - .:/var/www/html
         expose:
             - '1234'
         environment:
             COLLAB_APP_URL: 'http://web:8080'
-        depends_on:
-            app:
-                condition: service_healthy
         # COLLAB_SECRET comes from .env as the app reads it, not through compose:
         # on a fresh clone compose reads .env before init has written the secret.
         command: node --env-file-if-exists=.env collab/server.mjs
@@ -218,17 +182,13 @@ services:
     # Shares the app image because Vite plugins may invoke `php` at build time.
     vite:
         profiles: ['dev']
-        image: zyrenn-app:local
-        pull_policy: never
+        <<: *app-image
         restart: unless-stopped
-        working_dir: /var/www/html
         # Real PID 1 for correct signal forwarding and zombie reaping -- helps,
         # but the trap below is what actually matters (see command).
         init: true
         depends_on:
             - app
-        volumes:
-            - .:/var/www/html
         environment:
             # The origin the browser uses to reach Vite. Passed through as-is,
             # including unset: `web` then proxies the dev server on the page's
@@ -385,8 +345,10 @@ services:
 
     # The video service (docker/media): ffmpeg reading a Drive video, drawing
     # its frames and making an edit of it (App\Support\Media\Media, the video
-    # editor and its MCP tools). It fetches a video from `web` by a signed
-    # link and keeps a few for the next ask; renders go one at a time.
+    # editor and its MCP tools). It reads a video from the Drive mounted
+    # read-only -- never back through `web`, whose PHP workers may all be
+    # waiting on it -- and fetches by a signed link only one not there.
+    # Renders go one at a time. As the host user, who owns the Drive's files.
     #
     # No `ports`: only `app` and the workers ask it, on the compose network.
     media:
@@ -395,10 +357,13 @@ services:
         pull_policy: never
         restart: unless-stopped
         working_dir: /srv
+        user: '${UID:-1000}:${GID:-1000}'
         environment:
             APP_ORIGIN: 'http://web:8080'
+            DRIVE_ROOT: /drive
         volumes:
             - ./docker/media:/srv:ro
+            - ./storage/app/private/drive:/drive:ro
         command: node /srv/server.mjs
         expose:
             - '3000'

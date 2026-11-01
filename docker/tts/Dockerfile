@@ -1,5 +1,5 @@
 # Zyrenn's text-to-speech (server.py, #83): F5-TTS Thai (copies a voice; Thai, English, both), Kokoro (English,
-# its own voices) and MMS-TTS Thai (one Thai voice), on the GPU. Built by docker-compose.tts.yml. Weights are
+# its own voices) and MMS-TTS Thai (one Thai voice), on the GPU. Built by docker/tts/compose.yml. Weights are
 # fetched on first use into the `tts-models` volume; F5-TTS Thai's (VIZINTZOR) by the entrypoint below. Built with
 # ./docker as its context, so runlog.py (the log of long runs) comes from there, one copy for all.
 FROM python:3.12-slim

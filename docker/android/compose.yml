@@ -2,7 +2,7 @@
 # phones and tablets plugged into this machine by USB, or paired over Wi-Fi. NOT loaded by default --
 # opt in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.android.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/android/compose.yml
 #   ANDROID_URL=http://android:3000     # without it there are no devices
 #
 # Then `docker compose up -d --no-deps android`.

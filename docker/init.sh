@@ -5,7 +5,7 @@
 # machine needs. Later runs catch up after a pull and skip whatever is already
 # done, so an ordinary `up` costs a few seconds.
 #
-# scripts/setup.sh adds what this cannot do from inside a container: your UID
+# bin/setup.sh adds what this cannot do from inside a container: your UID
 # instead of 1000, free host ports, dev mode, Traefik.
 set -euo pipefail
 cd /var/www/html

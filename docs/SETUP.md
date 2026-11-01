@@ -28,25 +28,25 @@ docker compose up -d vite                            # hot reload
 docker compose stop vite && docker compose up -d     # back to the built assets
 ```
 
-`./scripts/setup.sh` does the same plus what a container cannot: it sets UID/GID
+`./bin/setup.sh` does the same plus what a container cannot: it sets UID/GID
 to your user (plain compose assumes 1000, the first user on most Linux machines;
 Docker Desktop on Windows and macOS does not care), and moves any port that is
 already taken to a free one.
 
 ```sh
-./scripts/setup.sh            # built assets, Vite on demand
-./scripts/setup.sh --dev      # Vite with every `up`, APP_DEBUG=true
+./bin/setup.sh            # built assets, Vite on demand
+./bin/setup.sh --dev      # Vite with every `up`, APP_DEBUG=true
 ```
 
 On Windows, the same script for PowerShell, with the same options:
 
 ```powershell
-.\scripts\setup.ps1           # or -Dev, or -Traefik zyrenn.example.com
-# blocked by the execution policy? powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+.\bin\setup.ps1           # or -Dev, or -Traefik zyrenn.example.com
+# blocked by the execution policy? powershell -ExecutionPolicy Bypass -File bin\setup.ps1
 ```
 
 WSL2 is faster: clone into the Linux filesystem (`~`, not `/mnt/c`) and run
-`./scripts/setup.sh` there. With the project on `C:\`, every file the
+`./bin/setup.sh` there. With the project on `C:\`, every file the
 containers read crosses Docker Desktop's file sharing, and Vite never hears that
 a file changed.
 
@@ -84,7 +84,7 @@ reachable from the internet (Let's Encrypt checks over port 80).
    the default for it, skip to step 2. Otherwise start the one in this repo:
 
     ```sh
-    cd docs/traefik
+    cd docker/traefik/proxy
     cp .env.example .env          # set ACME_EMAIL
     docker network create traefik
     docker compose up -d
@@ -94,7 +94,7 @@ reachable from the internet (Let's Encrypt checks over port 80).
 2. **ZyrenN, behind it:**
 
     ```sh
-    ./scripts/setup.sh --traefik zyrenn.example.com
+    ./bin/setup.sh --traefik zyrenn.example.com
     ```
 
     This turns Vite and debug off, creates the `traefik` network if missing, and
@@ -104,7 +104,7 @@ reachable from the internet (Let's Encrypt checks over port 80).
     `docker compose up -d`.)
 
 3. Open `https://zyrenn.example.com`. The first certificate takes a few seconds;
-   if it never arrives, `docker compose -f docs/traefik/docker-compose.yml logs traefik`.
+   if it never arrives, `docker compose -f docker/traefik/proxy/docker-compose.yml logs traefik`.
 
 Nothing else needs configuring. Websockets and live editing pick `wss://` from
 the page's own address, `X-Forwarded-Proto` is passed through, and proxies are

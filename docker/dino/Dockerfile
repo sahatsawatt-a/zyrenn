@@ -1,5 +1,5 @@
 # The picture model (server.py): DINOv2 behind a small HTTP server, its weights
-# baked in so it starts without reaching out. Built by docker-compose.dino.yml.
+# baked in so it starts without reaching out. Built by docker/dino/compose.yml.
 FROM python:3.12-slim
 
 # PyTorch for the GPU (CUDA 12.1 runs on 12.x drivers); TORCH=cpu builds a far

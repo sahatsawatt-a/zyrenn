@@ -2,7 +2,7 @@
 # (docker/dino, DINOv2), which "Find similar" in the Drive asks how pictures
 # look. NOT loaded by default -- opt in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.dino.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/dino/compose.yml
 #   DINO_URL=http://dino:3000      # without it the app offers no "Find similar"
 #
 # Then `docker compose up -d dino` (the first build is ~7 GB and some minutes)

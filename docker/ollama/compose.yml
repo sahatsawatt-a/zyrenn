@@ -7,7 +7,7 @@
 # NOT loaded by default -- opt in per machine by adding it to COMPOSE_FILE in
 # .env (gitignored), after any other overlays:
 #
-#   COMPOSE_FILE=docker-compose.yml:docker-compose.ollama.yml
+#   COMPOSE_FILE=docker-compose.yml:docker/ollama/compose.yml
 #   OLLAMA_NETWORK=ai          # the network Ollama's container is on; `ai` if unset
 #
 # Without it, "localhost" in a connection already finds an Ollama on the

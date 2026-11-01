@@ -1,5 +1,5 @@
 # Zyrenn's speech-to-text (server.py): whisper.cpp, GPU (CUDA) with a CPU fallback, brought over from
-# Prism's docker/whisper. Built by docker-compose.whisper.yml; the context is this folder.
+# Prism's docker/whisper. Built by docker/whisper/compose.yml; the context is this folder.
 #
 # Nothing leaves the machine: a recording in the Drive is transcribed here. Two binaries are built -- a CUDA one
 # and a CPU one -- and server.py picks between them by whether a GPU is visible. ffmpeg is here too, so any

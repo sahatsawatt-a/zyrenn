@@ -55,9 +55,9 @@ and browser checks.
 
 Everything runs in Docker; nothing but Docker is needed on the host. A fresh
 clone needs only `docker compose up -d`: the first one installs everything, in a
-few minutes. `./scripts/setup.sh` (`.\scripts\setup.ps1` on Windows) also
+few minutes. `./bin/setup.sh` (`.\bin\setup.ps1` on Windows) also
 matches your UID and picks free ports; [docs/SETUP.md](docs/SETUP.md) has the
-steps, HTTPS behind Traefik (`./scripts/setup.sh --traefik <host>`), and one for
+steps, HTTPS behind Traefik (`./bin/setup.sh --traefik <host>`), and one for
 each way of connecting an AI client.
 
 ```sh
@@ -92,7 +92,7 @@ changed, so a pull needs nothing more.
 Vite runs only when asked for: `docker compose up -d vite` starts it, and
 `docker compose stop vite && docker compose up -d` goes back to the bundle,
 rebuilt with whatever you changed meanwhile. `COMPOSE_PROFILES=dev` in `.env`
-(or `./scripts/setup.sh --dev`) starts it with every `up` instead. While it runs
+(or `./bin/setup.sh --dev`) starts it with every `up` instead. While it runs
 it writes an empty `public/hot`, which makes Laravel emit relative asset URLs, and `web`
 proxies the dev server on the page's own origin. So `http://localhost:8001`,
 this machine's LAN IP and a hostname in front of it all serve the same HTML and
@@ -157,7 +157,7 @@ Reaching a model that runs on your machine, from the app's container:
   `CHAT_LOCALHOST_AS` to a name or address to say where that is, or `off` to take
   the word literally.
 - **`http://ollama:11434`**, an Ollama in a container of its own, works once the
-  app shares its Docker network: add `docker-compose.ollama.yml` to `COMPOSE_FILE`
+  app shares its Docker network: add `docker/ollama/compose.yml` to `COMPOSE_FILE`
   in `.env` (and `OLLAMA_NETWORK` if the network is not called `ai`).
 
 ## Tests

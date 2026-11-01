@@ -1,17 +1,17 @@
-# First-run setup for a fresh clone on Windows: scripts/setup.sh for PowerShell,
+# First-run setup for a fresh clone on Windows: bin/setup.sh for PowerShell,
 # step for step. Safe to run again: it only fills in what is missing and never
 # overwrites a value you have set.
 #
 # A plain `docker compose up -d` also works: docker/init.sh installs everything
 # then. This adds free host ports and Traefik.
 #
-#   .\scripts\setup.ps1                                # built assets; Vite only on `docker compose up -d vite`
-#   .\scripts\setup.ps1 -Dev                           # Vite with HMR on every `up`, APP_DEBUG=true
-#   .\scripts\setup.ps1 -Traefik zyrenn.example.com    # behind Traefik over HTTPS
+#   .\bin\setup.ps1                                # built assets; Vite only on `docker compose up -d vite`
+#   .\bin\setup.ps1 -Dev                           # Vite with HMR on every `up`, APP_DEBUG=true
+#   .\bin\setup.ps1 -Traefik zyrenn.example.com    # behind Traefik over HTTPS
 #
-# Blocked by the execution policy? powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+# Blocked by the execution policy? powershell -ExecutionPolicy Bypass -File bin\setup.ps1
 #
-# WSL2, with the clone in the Linux filesystem and scripts/setup.sh, is faster:
+# WSL2, with the clone in the Linux filesystem and bin/setup.sh, is faster:
 # with the project on C:\ every file the containers read crosses Docker
 # Desktop's file sharing, and Vite never hears that a file changed.
 #
@@ -121,7 +121,7 @@ if ($Traefik) {
     $label = $Traefik.Split('.')[0]
     $parent = if ($Traefik.Contains('.')) { $Traefik.Substring($Traefik.IndexOf('.') + 1) } else { $Traefik }
     # Compose splits COMPOSE_FILE on ';' on Windows, not ':'
-    Set-EnvValue COMPOSE_FILE 'docker-compose.yml;docker-compose.traefik.yml' -OrExample
+    Set-EnvValue COMPOSE_FILE 'docker-compose.yml;docker/traefik/compose.yml' -OrExample
     Set-EnvValue APP_HOST $Traefik -OrExample
     Set-EnvValue VITE_HOST "$label-vite.$parent" -OrExample
     Set-EnvValue APP_URL "https://$Traefik" -OrExample

@@ -2,12 +2,12 @@
 # page's layout each way on its own for the Lab's Documents tab. NOT loaded by default -- opt in per machine in
 # .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.layout.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/layout/compose.yml
 #   LAYOUT_URL=http://layout:3000   # without it the Documents tab shows the test pages only
 #
 # Then `docker compose up -d --no-deps layout`. The first build fetches PaddlePaddle (about 3 GB); the first
 # reading of each method fetches its models into the `layout-models` volume, once. Typhoon OCR is read through
-# the ollama container (docker-compose.ollama.yml), with scb10x/typhoon-ocr1.5-3b pulled there; without it,
+# the ollama container (docker/ollama/compose.yml), with scb10x/typhoon-ocr1.5-3b pulled there; without it,
 # that one method fails and the rest go on.
 #
 # The test pages and every method's results are kept apart from this, by `php artisan lab:documents <dir>`.
@@ -35,7 +35,7 @@ services:
         volumes:
             - layout-models:/models
             - ./storage/logs/runlogs:/runlogs
-        # Ollama's own network, as docker-compose.ollama.yml joins the app to it
+        # Ollama's own network, as docker/ollama/compose.yml joins the app to it
         networks: [default, ollama]
         expose:
             - '3000'

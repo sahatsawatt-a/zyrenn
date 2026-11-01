@@ -102,27 +102,27 @@ const OVERLAY: Record<
 > = {
     pictures: {
         name: 'The picture model (DINOv2)',
-        file: 'docker-compose.dino.yml',
+        file: 'docker/dino/compose.yml',
         env: 'DINO_URL',
     },
     speech: {
         name: 'Speech-to-text (Whisper)',
-        file: 'docker-compose.whisper.yml',
+        file: 'docker/whisper/compose.yml',
         env: 'WHISPER_URL',
     },
     text: {
         name: 'The text reader (Tesseract)',
-        file: 'docker-compose.ocr.yml',
+        file: 'docker/ocr/compose.yml',
         env: 'OCR_URL',
     },
     documents: {
         name: 'The document reader',
-        file: 'docker-compose.layout.yml',
+        file: 'docker/layout/compose.yml',
         env: 'LAYOUT_URL',
     },
     voice: {
         name: 'Text-to-speech',
-        file: 'docker-compose.tts.yml',
+        file: 'docker/tts/compose.yml',
         env: 'TTS_URL',
     },
 };

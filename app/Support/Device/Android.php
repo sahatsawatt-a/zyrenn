@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * The Android devices' service (docker/android, from the overlay
- * docker-compose.android.yml): adb for the phones and tablets on this
+ * docker/android/compose.yml): adb for the phones and tablets on this
  * machine's USB, or paired over Wi-Fi. Everything that asks a device for
  * something goes through here. With no `services.android.url` there are
  * no devices, and anything asked of one says so.

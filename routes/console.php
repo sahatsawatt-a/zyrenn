@@ -290,7 +290,7 @@ Artisan::command('designs:pictures {--missing : Only those with none} {--project
 // those put in before the picture model was there, or while it was down
 Artisan::command('drive:picture-vectors {--again : Those that have one too} {--limit=0 : At most this many}', function () {
     if (! Dino::on()) {
-        $this->error('The picture model is not set up here: DINO_URL is empty (see docker-compose.dino.yml).');
+        $this->error('The picture model is not set up here: DINO_URL is empty (see docker/dino/compose.yml).');
 
         return 1;
     }

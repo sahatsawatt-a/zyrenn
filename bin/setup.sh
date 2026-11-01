@@ -6,9 +6,9 @@
 # then. This adds what a container cannot do: your UID, free host ports, and
 # Traefik.
 #
-#   ./scripts/setup.sh              # built assets; Vite only on `docker compose up -d vite`
-#   ./scripts/setup.sh --dev        # Vite with HMR on every `up`, APP_DEBUG=true
-#   ./scripts/setup.sh --traefik zyrenn.example.com
+#   ./bin/setup.sh              # built assets; Vite only on `docker compose up -d vite`
+#   ./bin/setup.sh --dev        # Vite with HMR on every `up`, APP_DEBUG=true
+#   ./bin/setup.sh --traefik zyrenn.example.com
 #                                   # behind Traefik over HTTPS
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -71,7 +71,7 @@ if [ -n "$HOST" ]; then
         docker network create traefik >/dev/null
     }
     # The overlay wants a vite host even when Vite is off: one label, same parent domain
-    put COMPOSE_FILE docker-compose.yml:docker-compose.traefik.yml
+    put COMPOSE_FILE docker-compose.yml:docker/traefik/compose.yml
     put APP_HOST "$HOST"
     put VITE_HOST "${HOST%%.*}-vite.${HOST#*.}"
     put APP_URL "https://$HOST"

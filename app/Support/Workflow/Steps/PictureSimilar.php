@@ -59,7 +59,7 @@ final class PictureSimilar implements Step
     public static function asking(callable $ask): mixed
     {
         if (! Dino::on()) {
-            throw new StepFailed('Pictures can\'t be compared on this machine: the picture model is not set up (docker-compose.dino.yml).');
+            throw new StepFailed('Pictures can\'t be compared on this machine: the picture model is not set up (docker/dino/compose.yml).');
         }
 
         try {

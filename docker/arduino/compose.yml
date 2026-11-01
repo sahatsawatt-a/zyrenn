@@ -2,7 +2,7 @@
 # sketch into the program the board simulator runs. CPU only, no GPU needed. NOT loaded by default -- opt
 # in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.arduino.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/arduino/compose.yml
 #   ARDUINO_URL=http://arduino:3000     # without it sketches are not compiled
 #
 # Then `docker compose up -d --no-deps arduino`.

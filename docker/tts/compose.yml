@@ -2,7 +2,7 @@
 # in one sentence, in a voice copied from a few seconds of someone, or English in Kokoro's own voices. NOT loaded
 # by default -- opt in per machine in .env (gitignored):
 #
-#   COMPOSE_FILE=docker-compose.yml:...:docker-compose.tts.yml
+#   COMPOSE_FILE=docker-compose.yml:...:docker/tts/compose.yml
 #   TTS_URL=http://tts:3000   # without it the app offers no speech
 #
 # Then `docker compose up -d --no-deps tts`. The first build fetches PyTorch (about 3 GB); the first start fetches

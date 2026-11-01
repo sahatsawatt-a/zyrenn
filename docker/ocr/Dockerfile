@@ -1,5 +1,5 @@
 # Zyrenn's text reader (server.py): Tesseract with its Thai and English models, and poppler for PDFs,
-# behind a small Flask server. CPU only, and small. Built by docker-compose.ocr.yml.
+# behind a small Flask server. CPU only, and small. Built by docker/ocr/compose.yml.
 FROM debian:bookworm-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
