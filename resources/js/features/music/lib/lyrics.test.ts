@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
     applyFit,
+    choruses,
     groupsOf,
     ordered,
     partPlace,
@@ -216,6 +217,18 @@ describe('words fitted to the song', () => {
         expect(
             applyFit(lines, groups, [0], here, 4).map((line) => line.t),
         ).toEqual([0, 2, 4]);
+    });
+
+    it('tells a chorus left without words from a pre-chorus', () => {
+        expect(
+            choruses([
+                'Intro',
+                'Pre-chorus',
+                'Chorus',
+                'Chorus',
+                'Last chorus',
+            ]),
+        ).toEqual(['Chorus', 'Last chorus']);
     });
 
     it('says the part’s own bars, not its section’s', () => {

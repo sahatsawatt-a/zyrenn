@@ -204,6 +204,13 @@ const AUTO_PART = /^Part \d+$/;
 const ECHO = /^[(（].*[)）]$/u;
 
 const named = (part: string) => !!part && !AUTO_PART.test(part);
+const isPre = (name: string) => PRE.test(name) && !/^chorus/iu.test(name);
+const isChorus = (name: string) => CHORUS.test(name) && !isPre(name);
+
+/** Of sections left without words, the choruses: a part may be misplaced. */
+export const choruses = (names: string[]) => [
+    ...new Set(names.filter(isChorus)),
+];
 const bare = (name: string) =>
     name
         .toLowerCase()
@@ -333,8 +340,6 @@ export function planFit(groups: LyricGroup[], spans: SongSpan[]): number[] {
         .filter(({ span }) => !SILENT.test(span.name));
     const usable = sung.length ? sung : spans.map((span, at) => ({ span, at }));
     const memo = new Map<string, { cost: number; path: number[] }>();
-    const isPre = (name: string) => PRE.test(name) && !/^chorus/iu.test(name);
-    const isChorus = (name: string) => CHORUS.test(name) && !isPre(name);
 
     const fits = (group: LyricGroup, span: SongSpan) => {
         if (named(group.part)) {

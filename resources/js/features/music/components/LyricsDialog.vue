@@ -36,6 +36,7 @@ import { useLevel } from '../composables/useLevel';
 import type { StudioPlan } from '../composables/useStudio';
 import {
     applyFit,
+    choruses,
     groupsOf,
     ordered,
     partPlace,
@@ -236,9 +237,7 @@ const unsung = computed(() =>
 );
 
 /** A chorus with no words is most likely a part in the wrong place. */
-const emptyChoruses = computed(() =>
-    unsung.value.filter((name) => /chorus|hook|ฮุค|ฮุก/iu.test(name)),
-);
+const emptyChoruses = computed(() => choruses(unsung.value));
 const noSections = computed(() => !props.content.sections?.length);
 
 /** What is being sung, listened to: nudged by ear, not by numbers. */
@@ -893,7 +892,7 @@ const placedCount = computed(
                     {{ placedCount }} of {{ lines.length }} lines placed. Saved
                     as you go.
                 </p>
-                <div class="flex shrink-0 flex-wrap items-center gap-2">
+                <div class="flex shrink-0 items-center gap-1">
                     <Button
                         v-if="tab !== 'write'"
                         variant="ghost"
@@ -913,7 +912,7 @@ const placedCount = computed(
                         data-test="music-lyrics-place"
                         @click="startPlacing()"
                     >
-                        <Hand /> Tap along instead
+                        <Hand /> Tap along
                     </Button>
                     <Button
                         v-if="tab !== 'write'"
