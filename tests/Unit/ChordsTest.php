@@ -41,7 +41,14 @@ class ChordsTest extends TestCase
         $this->assertSame([8.0, 8.0, 8.0], array_column(array_filter($held, fn ($n) => $n['t'] === 0.0), 'd'));
         $this->assertCount(12, Chords::notes([[1, 'C']], 'block', 4, 1));
         $this->assertCount(24, Chords::notes([[1, 'C']], 'strum', 4, 1));
-        $this->assertSame([60, 64, 67, 72, 60, 64, 67, 72], array_column(Chords::notes([[1, 'C']], 'arpeggio', 4, 1), 'p'));
+        // Every style keeps a chord's notes within its bars
+        foreach (Chords::STYLES as $style) {
+            $this->assertLessThan(8, max(array_column(Chords::notes([[1, 'F'], [2, 'G']], $style, 4, 2), 't')), $style);
+        }
+        $rising = Chords::notes([[1, 'C']], 'arpeggio', 4, 1);
+        $this->assertSame([60, 64, 67, 72, 60, 64, 67, 72], array_column($rising, 'p'));
+        // Two eighths a beat, all in the bar
+        $this->assertSame([0.0, 0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5], array_map('floatval', array_column($rising, 't')));
         $this->assertSame([40, 40, 40, 40], array_column(Chords::notes([[1, 'C/E']], 'sustain', 4, 1, bass: true), 'p'));
     }
 }

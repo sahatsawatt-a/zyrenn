@@ -111,12 +111,14 @@ final class Chords
         $loud = $first ? 0.8 : 0.65;
 
         return match ($style) {
-            'arpeggio' => array_map(fn (int $i) => [
-                'p' => [...$pitches, $pitches[0] + 12][$i % (count($pitches) + 1)],
-                't' => $t + $i / 2,
+            // Two eighths a beat, rising through the chord: which note by
+            // where in the bar, when by which half of the beat
+            'arpeggio' => array_map(fn (int $half) => [
+                'p' => [...$pitches, $pitches[0] + 12][(($beat * 2 + $half) % 4) % (count($pitches) + 1)],
+                't' => $t + $half / 2,
                 'd' => 0.5,
                 'v' => 0.7,
-            ], [($beat * 2) % 4, ($beat * 2 + 1) % 4]),
+            ], [0, 1]),
             // Down on the beat, the strings a moment apart; up on the off-beat
             'strum' => [
                 ...array_map(fn (int $i) => ['p' => $pitches[$i], 't' => $t + $i * 0.02, 'd' => 0.45, 'v' => $loud], array_keys($pitches)),

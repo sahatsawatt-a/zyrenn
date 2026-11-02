@@ -42,6 +42,31 @@ describe('chords by name', () => {
         expect(
             chordNotes([[1, 'C']], 'arpeggio', 4, 1).map((n) => n.p),
         ).toEqual([60, 64, 67, 72, 60, 64, 67, 72]);
+        // Two eighths a beat, all in the bar
+        expect(
+            chordNotes([[1, 'C']], 'arpeggio', 4, 1).map((n) => n.t),
+        ).toEqual([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5]);
+        // Every style keeps a chord's notes within its bars
+        for (const style of [
+            'sustain',
+            'block',
+            'arpeggio',
+            'strum',
+        ] as const) {
+            expect(
+                Math.max(
+                    ...chordNotes(
+                        [
+                            [1, 'F'],
+                            [2, 'G'],
+                        ],
+                        style,
+                        4,
+                        2,
+                    ).map((n) => n.t),
+                ),
+            ).toBeLessThan(8);
+        }
         expect(
             chordNotes([[1, 'C/E']], 'sustain', 4, 1, true).map((n) => n.p),
         ).toEqual([40, 40, 40, 40]);
