@@ -518,6 +518,10 @@ type Sampled = {
     release: number;
     /** How it answers soft and hard playing; none: only louder and softer. */
     touch?: Touch;
+    /** Its recordings have two sides, which summed to one would cancel. */
+    stereo?: boolean;
+    /** Recordings louder or softer than those beside them, in dB, evened out. */
+    trims?: Record<string, number>;
     volume: number;
     /** What it plays when its notes can't be loaded. */
     standIn: string;
@@ -551,9 +555,21 @@ const SAMPLED: Record<string, Sampled> = {
             },
         ],
         release: 1.2,
-        // Recorded played hard, so about 6 dB louder than the take it replaced
-        volume: -4.5,
+        // Recorded played hard, and in stereo: as loud as the take it replaced
+        // at a middling strength, a little softer below it and louder above
+        volume: -8.3,
         touch: GRAND_TOUCH,
+        stereo: true,
+        // Each against the median of the two either side, first 250 ms in stereo
+        trims: {
+            Fs3: 1.7,
+            C4: -4.3,
+            Ds4: 1.1,
+            A5: 2.8,
+            Ds6: -2.8,
+            Fs6: 1,
+            A6: -1,
+        },
         standIn: 'fm-piano',
     },
     // A section: cellos below middle C, violins from it up
@@ -733,6 +749,10 @@ const SAMPLED: Record<string, Sampled> = {
     },
 };
 
+/** Whether an instrument's sound has two sides, for its channel to keep. */
+export const isStereo = (instrument: string) =>
+    SAMPLED[instrument]?.stereo === true || NOISES.includes(instrument);
+
 /** "Ds4" as a note's name, "D#4". */
 const noteOf = (file: string) => file.replace('s', '#');
 
@@ -761,6 +781,42 @@ function nearestFile(set: SampleSet, p: number): string {
 }
 
 /**
+ * A recording with both sides as loud and pulling the same way. The grand's
+ * microphones hear its middle about 3 dB to the right, which would lean a whole
+ * song that way. They are far enough apart for some notes to reach them out of
+ * step, so on a phone's one speaker those notes all but cancel (C5 by 10 dB);
+ * turning one side over brings that within 3 dB. The width stays.
+ */
+function evened(buffer: AudioBuffer): AudioBuffer {
+    if (buffer.numberOfChannels !== 2) {
+        return buffer;
+    }
+
+    const [left, right] = [buffer.getChannelData(0), buffer.getChannelData(1)];
+    const part = Math.min(buffer.length, Math.round(buffer.sampleRate));
+    let [l, r, both] = [0, 0, 0];
+
+    for (let i = 0; i < part; i++) {
+        l += left[i] * left[i];
+        r += right[i] * right[i];
+        both += left[i] * right[i];
+    }
+
+    if (l > 0 && r > 0) {
+        const middle = Math.sqrt((l + r) / 2);
+        const toLeft = middle / Math.sqrt(l);
+        const toRight = (middle / Math.sqrt(r)) * (both < 0 ? -1 : 1);
+
+        for (let i = 0; i < buffer.length; i++) {
+            left[i] *= toLeft;
+            right[i] *= toRight;
+        }
+    }
+
+    return buffer;
+}
+
+/**
  * Every recording decoded once for the page, however many tracks or exports
  * play it: a phone can't hold each its own copy.
  */
@@ -773,13 +829,15 @@ function recording(set: SampleSet, file: string): Promise<AudioBuffer> {
     if (!loading) {
         const fetchIt = (folder: string) =>
             Tone.ToneAudioBuffer.load(`${SAMPLES}/${folder}/${file}.mp3`);
-        loading = fetchIt(set.folder).catch((error) => {
-            if (set.fallback) {
-                return fetchIt(set.fallback);
-            }
+        loading = fetchIt(set.folder)
+            .catch((error) => {
+                if (set.fallback) {
+                    return fetchIt(set.fallback);
+                }
 
-            throw error;
-        });
+                throw error;
+            })
+            .then(evened);
         // Not kept when it fails: it may load the next time it is asked for
         loading.catch(() => decoded.delete(key));
         decoded.set(key, loading);
@@ -844,7 +902,13 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
     }
 
     const level = new Tone.Gain(Tone.dbToGain(kept.volume)).connect(into);
-    const touch = kept.touch ?? { cuts: [[0, 0]], power: 1 };
+    const touch: Touch = kept.touch ?? PLAYED_TOUCH;
+    const trims = new Map<number, number>(
+        Object.entries(kept.trims ?? {}).map(([file, db]) => [
+            Tone.Frequency(noteOf(file)).toMidi(),
+            Tone.dbToGain(db),
+        ]),
+    );
     let standIn: Voice | null = null;
 
     const useStandIn = () => {
@@ -972,7 +1036,7 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
             fadeOut: kept.release,
             playbackRate: rate(0),
         });
-        const cutoff = kept.touch ? cutoffFor(kept.touch, velocity) : null;
+        const cutoff = kept.touch ? cutoffFor(kept.touch, velocity, p) : null;
         const context = source.context;
         const filter = cutoff ? context.createBiquadFilter() : null;
 
@@ -1011,7 +1075,7 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
             time,
             0,
             moving ? undefined : buffer.duration / rate(0),
-            gainFor(touch, velocity),
+            gainFor(touch, velocity) * (trims.get(from) ?? 1),
         );
 
         if (duration !== undefined) {

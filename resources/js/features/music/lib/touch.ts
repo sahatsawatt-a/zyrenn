@@ -8,13 +8,19 @@ export type Touch = {
     cuts: [number, number][];
     /** Gain is velocity to this power. */
     power: number;
+    /** The cutoff never goes below this, in Hz, for a MIDI pitch. */
+    floor: (p: number) => number;
 };
+
+const hertz = (p: number) => 440 * 2 ** ((p - 69) / 12);
 
 /**
  * Fitted to the Salamander Grand: its real softer layers (MIDI velocity 27-34,
  * 47-50, 73-80), against layer 14 (105-112) through a two-pole low-pass and a
  * gain, on A2, C4, A4 and C6. Velocity^1.3 is within about 1 dB of those gains
- * for all but the hardest layer, which lands within 2 dB.
+ * for all but the hardest layer, which lands within 2 dB. Above C6 its soft
+ * layers keep their first few partials, so the cutoff follows the note up:
+ * about 2 times its pitch at C7, 3 at F#7, 4 at C8.
  */
 export const GRAND_TOUCH: Touch = {
     cuts: [
@@ -25,6 +31,7 @@ export const GRAND_TOUCH: Touch = {
         [0.85, 20000],
     ],
     power: 1.3,
+    floor: (p) => (hertz(p) * Math.max(0, p - 84)) / 6,
 };
 
 /**
@@ -39,10 +46,16 @@ export const PLAYED_TOUCH: Touch = {
         [0.8, 20000],
     ],
     power: 1,
+    // Never so dark that the note itself goes
+    floor: (p) => hertz(p) * 2,
 };
 
 /** The low-pass for a note of this velocity; null when it needs none. */
-export function cutoffFor(touch: Touch, velocity: number): number | null {
+export function cutoffFor(
+    touch: Touch,
+    velocity: number,
+    p: number,
+): number | null {
     const { cuts } = touch;
     const last = cuts[cuts.length - 1];
 
@@ -50,6 +63,10 @@ export function cutoffFor(touch: Touch, velocity: number): number | null {
         return null;
     }
 
+    return Math.max(touch.floor(p), cutoffAlong(cuts, velocity));
+}
+
+function cutoffAlong(cuts: Touch['cuts'], velocity: number): number {
     if (velocity <= cuts[0][0]) {
         return cuts[0][1];
     }

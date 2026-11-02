@@ -204,7 +204,9 @@ const velocity = (p: number, step: number) => {
                                     ? 'bg-muted'
                                     : (velocity(drum.p, step) ?? 0) >= 0.95
                                       ? 'bg-orange-600'
-                                      : 'bg-orange-400'
+                                      : (velocity(drum.p, step) ?? 0) < 0.45
+                                        ? 'bg-orange-200 dark:bg-orange-900'
+                                        : 'bg-orange-400'
                             "
                         />
                     </button>

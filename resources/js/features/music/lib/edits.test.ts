@@ -91,6 +91,42 @@ describe('notes loosened as drummers play', () => {
         expect(Math.max(...ms) - Math.min(...ms)).toBeLessThan(25);
     });
 
+    it('keeps a strum in order, its strings leaning as one', () => {
+        const strums = Array.from({ length: 200 }, (_, bar) =>
+            [0, 1, 2, 3, 4, 5].map((string) => ({
+                p: 40 + string * 5,
+                t: bar * 4 + 1 + string * 0.03,
+                d: 1,
+                v: 0.8,
+            })),
+        ).flat();
+        const loose = humanize(strums, 4, 200, 1, 0, 120);
+
+        for (let i = 1; i < loose.length; i++) {
+            if (i % 6) {
+                expect(loose[i].t).toBeGreaterThan(loose[i - 1].t);
+            }
+        }
+    });
+
+    it('takes a song that changes tempo at each place in it', () => {
+        const notes = grid(4000);
+        const at = (beat: number) => (beat < 1000 ? 60 : 180);
+        const moved = humanize(notes, 4, 500, 1, 0, at, false, seeded(3));
+        const ms = (from: number, to: number) =>
+            spread(
+                moved
+                    .slice(from, to)
+                    .map(
+                        (one, i) =>
+                            ((one.t - notes[from + i].t) * 60000) /
+                            at(notes[from + i].t),
+                    ),
+            );
+
+        expect(Math.abs(ms(0, 2000) - ms(2000, 4000))).toBeLessThan(3);
+    });
+
     it('gives a flat drum part accents, and leaves an accented one', () => {
         const mean = (values: number[]) =>
             values.reduce((a, b) => a + b, 0) / values.length;

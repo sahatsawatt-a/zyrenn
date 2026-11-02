@@ -52,6 +52,7 @@ import BarRuler from './BarRuler.vue';
 import Playhead from './Playhead.vue';
 import { useLevel } from '../composables/useLevel';
 import { humanize } from '../lib/edits';
+import { tempoAt } from '../lib/tempo';
 import { readMidi } from '../lib/midi';
 
 // The song's tracks, one a row: its name with mute and solo, behind its
@@ -185,7 +186,7 @@ const loosen = (track: Track) => {
         props.content.bars,
         0.5,
         0.5,
-        props.content.tempo,
+        (beat) => tempoAt(props.content, beat),
         track.kind === 'drums',
     );
     toast.success(`${track.name} loosened. Ctrl+Z takes it back.`);

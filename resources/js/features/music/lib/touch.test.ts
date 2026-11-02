@@ -4,25 +4,35 @@ import { GRAND_TOUCH, PLAYED_TOUCH, cutoffFor, gainFor } from './touch';
 describe('touch', () => {
     it('darkens a note the softer it is played, and leaves a firm one', () => {
         for (const touch of [GRAND_TOUCH, PLAYED_TOUCH]) {
-            const cuts = [0.1, 0.3, 0.5, 0.7].map((v) => cutoffFor(touch, v)!);
+            const cuts = [0.1, 0.3, 0.5, 0.7].map((v) =>
+                cutoffFor(touch, v, 60)!,
+            );
 
             expect(cuts).toEqual([...cuts].sort((a, b) => a - b));
-            expect(cutoffFor(touch, 0.9)).toBeNull();
-            expect(cutoffFor(touch, 1)).toBeNull();
+            expect(cutoffFor(touch, 0.9, 60)).toBeNull();
+            expect(cutoffFor(touch, 1, 60)).toBeNull();
         }
     });
 
     it('lands on the cutoffs fitted to the real grand', () => {
-        expect(cutoffFor(GRAND_TOUCH, 0.24)).toBeCloseTo(950);
-        expect(cutoffFor(GRAND_TOUCH, 0.38)).toBeCloseTo(1700);
-        expect(cutoffFor(GRAND_TOUCH, 0.6)).toBeCloseTo(3400);
+        expect(cutoffFor(GRAND_TOUCH, 0.24, 60)).toBeCloseTo(950);
+        expect(cutoffFor(GRAND_TOUCH, 0.38, 60)).toBeCloseTo(1700);
+        expect(cutoffFor(GRAND_TOUCH, 0.6, 60)).toBeCloseTo(3400);
     });
 
     it('moves between them by ratio, never below the lowest', () => {
-        const between = cutoffFor(GRAND_TOUCH, 0.31)!;
+        const between = cutoffFor(GRAND_TOUCH, 0.31, 60)!;
 
         expect(between).toBeCloseTo(Math.sqrt(950 * 1700), 0);
-        expect(cutoffFor(GRAND_TOUCH, 0)).toBe(600);
+        expect(cutoffFor(GRAND_TOUCH, 0, 60)).toBe(600);
+    });
+
+    it('keeps a high note, as the real grand does when soft', () => {
+        // Fitted on the real layers: about 2 x C7, 4 x C8
+        expect(cutoffFor(GRAND_TOUCH, 0.24, 96)).toBeCloseTo(2093 * 2, -1);
+        expect(cutoffFor(GRAND_TOUCH, 0.24, 108)).toBeCloseTo(4186 * 4, -2);
+        // And never loses the note on the others
+        expect(cutoffFor(PLAYED_TOUCH, 0.1, 96)).toBeCloseTo(2093 * 2, -1);
     });
 
     it('gives the grand the gains its softer layers measure', () => {

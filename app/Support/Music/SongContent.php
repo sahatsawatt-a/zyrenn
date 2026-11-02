@@ -18,6 +18,9 @@ final class SongContent
     /** At full, how far from its strength, of 1. */
     private const LOUDNESS = 0.12;
 
+    /** Notes closer than this, in ms, are one gesture and lean together. */
+    private const TOGETHER_MS = 40;
+
     /** How much more loosely a drum is played than a cymbal, by General MIDI drum. */
     private const LOOSER = [36 => 1.2, 38 => 1.4];
 
@@ -214,6 +217,39 @@ final class SongContent
     }
 
     /**
+     * The tempo at a beat, stepped a beat at a time as the player steps it.
+     * As resources/js/features/music/lib/tempo.ts tempoAt.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    public static function tempoAt(array $content, float $beat): float
+    {
+        $beats = (int) ($content['beats'] ?? 4);
+        $whole = floor($beat);
+        $points = [['beat' => 0, 'bpm' => (float) ($content['tempo'] ?? 100), 'ramp' => false]];
+
+        foreach ($content['tempos'] ?? [] as $tempo) {
+            $points[] = ['beat' => ($tempo['bar'] - 1) * $beats, 'bpm' => (float) $tempo['bpm'], 'ramp' => (bool) ($tempo['ramp'] ?? false)];
+        }
+
+        for ($i = count($points) - 1; $i >= 0; $i--) {
+            if ($whole >= $points[$i]['beat']) {
+                return $points[$i]['bpm'];
+            }
+
+            // Gliding towards this change from the one before it
+            if ($points[$i]['ramp'] && $whole >= $points[$i - 1]['beat']) {
+                $from = $points[$i - 1];
+                $share = ($whole - $from['beat']) / ($points[$i]['beat'] - $from['beat']);
+
+                return $from['bpm'] + ($points[$i]['bpm'] - $from['bpm']) * $share;
+            }
+        }
+
+        return $points[0]['bpm'];
+    }
+
+    /**
      * How long the song plays, in seconds, its tempo stepped a beat at a
      * time as the player steps it.
      *
@@ -264,33 +300,44 @@ final class SongContent
      * @param  list<array{p: int, t: float, d: float, v: float}>  $notes
      * @return list<array{p: int, t: float, d: float, v: float}>
      */
-    public static function humanize(array $notes, float $timing, float $loudness, int $beats, int $bars, float $tempo = 120, bool $drums = false): array
+    public static function humanize(array $notes, float $timing, float $loudness, int $beats, int $bars, float|callable $tempo = 120, bool $drums = false): array
     {
         $bell = fn () => sqrt(-2 * log(1 - mt_rand(0, mt_getrandmax() - 1) / mt_getrandmax())) * cos(2 * M_PI * mt_rand() / mt_getrandmax());
         $round = fn (float $value) => round($value, 4);
         $flat = $drums ? Patterns::flatDrums($notes) : [];
-        $times = array_unique(array_column($notes, 't'));
+        $bpmAt = fn (float $beat) => is_callable($tempo) ? (float) $tempo($beat) : $tempo;
+        $struck = array_count_values(array_map(fn (array $note) => (string) $note['t'], $notes));
+        $times = array_map('floatval', array_keys($struck));
         sort($times);
         $leans = [];
         $drift = 0.0;
+        $lean = 0.0;
+        $last = -INF;
 
         foreach ($times as $t) {
-            $drift = 0.9 * $drift + sqrt(1 - 0.81) * $bell();
-            $leans[(string) $t] = M_SQRT1_2 * $drift + M_SQRT1_2 * $bell();
+            // Close enough to be one gesture: a strum, a flam
+            if (($t - $last) * 60000 / $bpmAt($t) >= self::TOGETHER_MS) {
+                $drift = 0.9 * $drift + sqrt(1 - 0.81) * $bell();
+                $lean = M_SQRT1_2 * $drift + M_SQRT1_2 * $bell();
+            }
+
+            $leans[(string) $t] = $lean;
+            $last = $t;
         }
 
-        return array_map(function (array $note) use ($bell, $round, $timing, $loudness, $beats, $bars, $tempo, $drums, $flat, $leans) {
+        return array_map(function (array $note) use ($bell, $round, $timing, $loudness, $beats, $bars, $bpmAt, $drums, $flat, $leans, $struck) {
             $start = floor($note['t'] / $beats) * $beats;
             $end = min($start + $beats, $bars * $beats) - 0.001;
             $looser = $drums ? (self::LOOSER[$note['p']] ?? 1) : 1;
-            // A little apart even when struck together
-            $ms = $timing * (self::TIMING_MS * $looser * ($leans[(string) $note['t']] ?? 0) + 3 * $bell());
+            // A chord's notes a little apart, as fingers are
+            $apart = ($struck[(string) $note['t']] ?? 0) > 1 ? 3 * $bell() : 0;
+            $ms = $timing * (self::TIMING_MS * $looser * ($leans[(string) $note['t']] ?? 0) + $apart);
             $held = max(-40 * $timing, min(40 * $timing, $ms));
             $accent = in_array($note['p'], $flat, true) ? 1 + min(1, $loudness * 2) * (Patterns::accent($note['p'], $note['t'], $beats) - 1) : 1;
 
             return [
                 ...$note,
-                't' => $round(max($start, min($end, $note['t'] + ($held / 1000) * ($tempo / 60)))),
+                't' => $round(max($start, min($end, $note['t'] + ($held / 1000) * ($bpmAt($note['t']) / 60)))),
                 'v' => $round(max(0.05, min(1, $note['v'] * $accent + $bell() * self::LOUDNESS * $loudness))),
             ];
         }, $notes);

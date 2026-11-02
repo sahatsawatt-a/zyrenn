@@ -293,7 +293,7 @@ class UpdateSong extends SongTool
 
         if (isset($change['humanize']) && isset($track['notes'])) {
             $how = (array) $change['humanize'];
-            $track['notes'] = SongContent::humanize($track['notes'], (float) ($how['timing'] ?? 0.5), (float) ($how['loudness'] ?? 0.5), $beats, (int) $content['bars'], (float) $content['tempo'], $track['kind'] === 'drums');
+            $track['notes'] = SongContent::humanize($track['notes'], (float) ($how['timing'] ?? 0.5), (float) ($how['loudness'] ?? 0.5), $beats, (int) $content['bars'], fn (float $beat) => SongContent::tempoAt($content, $beat), $track['kind'] === 'drums');
         }
 
         return null;

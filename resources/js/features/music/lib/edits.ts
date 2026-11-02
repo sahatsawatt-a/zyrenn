@@ -97,6 +97,8 @@ export function copyBars(
 const TIMING_MS = 15;
 /** At full, how far from its strength, of 1. */
 const LOUDNESS = 0.12;
+/** Notes closer than this, in ms, are one gesture and lean together. */
+const TOGETHER_MS = 40;
 /** How much more loosely a drum is played than a cymbal, by General MIDI drum. */
 const LOOSER: Record<number, number> = { 36: 1.2, 38: 1.4 };
 
@@ -114,7 +116,8 @@ function bell(random: () => number): number {
  * the note before and half is its own, which gives the correlation they show:
  * 0.45 from one hit to the next, fading over a bar or two. Listeners hear that
  * as more precise than the same amount of plain randomness. In ms, so a slow
- * song isn't looser than a fast one; notes struck together lean together. At
+ * song isn't looser than a fast one; a chord or a strum leans as one, so a
+ * strum's strings keep their order. At
  * `timing` 1 it is as loose as those drummers; never out of the bar it is in.
  * A drum with every hit as strong as the last gets their accents too. As
  * App\Support\Music\SongContent::humanize.
@@ -125,30 +128,43 @@ export function humanize(
     bars: number,
     timing = 0.5,
     loudness = 0.5,
-    tempo = 120,
+    tempo: number | ((beat: number) => number) = 120,
     drums = false,
     random: () => number = Math.random,
 ): Note[] {
     const round = (value: number) => Math.round(value * 10000) / 10000;
     const flat = drums ? flatDrums(notes) : new Set<number>();
+    const bpmAt = (beat: number) =>
+        typeof tempo === 'number' ? tempo : tempo(beat);
     const leans = new Map<number, number>();
+    const struck = new Map<number, number>();
     let drift = 0;
+    let lean = 0;
+    let last = -Infinity;
 
-    for (const t of [...new Set(notes.map((note) => note.t))].sort(
-        (a, b) => a - b,
-    )) {
-        drift = 0.9 * drift + Math.sqrt(1 - 0.81) * bell(random);
-        leans.set(t, Math.SQRT1_2 * drift + Math.SQRT1_2 * bell(random));
+    for (const note of notes) {
+        struck.set(note.t, (struck.get(note.t) ?? 0) + 1);
+    }
+
+    for (const t of [...struck.keys()].sort((a, b) => a - b)) {
+        // Close enough to be one gesture: a strum, a flam
+        if (((t - last) * 60000) / bpmAt(t) >= TOGETHER_MS) {
+            drift = 0.9 * drift + Math.sqrt(1 - 0.81) * bell(random);
+            lean = Math.SQRT1_2 * drift + Math.SQRT1_2 * bell(random);
+        }
+
+        leans.set(t, lean);
+        last = t;
     }
 
     return notes.map((note) => {
         const start = Math.floor(note.t / beats) * beats;
         const end = Math.min(start + beats, bars * beats) - 0.001;
         const looser = drums ? (LOOSER[note.p] ?? 1) : 1;
-        // A little apart even when struck together
+        // A chord's notes a little apart, as fingers are
+        const apart = (struck.get(note.t) ?? 0) > 1 ? 3 * bell(random) : 0;
         const ms =
-            timing *
-            (TIMING_MS * looser * (leans.get(note.t) ?? 0) + 3 * bell(random));
+            timing * (TIMING_MS * looser * (leans.get(note.t) ?? 0) + apart);
         const held = Math.max(-40 * timing, Math.min(40 * timing, ms));
         const accent = flat.has(note.p)
             ? 1 +
@@ -160,7 +176,10 @@ export function humanize(
             t: round(
                 Math.max(
                     start,
-                    Math.min(end, note.t + (held / 1000) * (tempo / 60)),
+                    Math.min(
+                        end,
+                        note.t + (held / 1000) * (bpmAt(note.t) / 60),
+                    ),
                 ),
             ),
             v: round(

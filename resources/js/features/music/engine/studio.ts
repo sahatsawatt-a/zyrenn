@@ -12,6 +12,7 @@ import {
 import type { NoiseKind } from '../lib/noise';
 import type { Note, SongContent, Take, Track } from '../lib/song';
 import {
+    isStereo,
     makeClick,
     makeVoice,
     movingOf,
@@ -215,8 +216,8 @@ function channelOf(track: Track, out: Tone.ToneAudioNode, fx: Effects) {
     const channel = new Tone.Channel({
         volume: track.volume,
         pan: track.pan,
-        // Noise keeps its two sides; on one channel it would sit in one spot
-        ...(track.kind === 'noise' ? { channelCount: 2 } : {}),
+        // Sound with two sides keeps them: summed to one, parts of it cancel
+        ...(isStereo(track.instrument) ? { channelCount: 2 } : {}),
     }).connect(out);
     const reverb = new Tone.Gain(track.reverb ?? 0).connect(fx.reverbIn);
     const delay = new Tone.Gain(track.delay ?? 0).connect(fx.delayIn);
@@ -463,6 +464,16 @@ export class Studio {
 
     private track(track: Track, song: SongContent, playAll: boolean): void {
         let played = this.played.get(track.id);
+
+        // One with two sides for one with one: a channel to suit
+        if (
+            played &&
+            isStereo(played.instrument) !== isStereo(track.instrument)
+        ) {
+            this.drop(played);
+            this.played.delete(track.id);
+            played = undefined;
+        }
 
         // Another instrument: a new voice on the same channel
         if (played && played.instrument !== track.instrument) {
@@ -767,18 +778,17 @@ export async function renderSong(
             .filter((track) => track.kind !== 'audio')
             .map((track) => track.instrument),
     )) {
-        samples.set(
-            instrument,
-            await samplesFor(
-                instrument,
-                new Set(
-                    playing
-                        .filter((track) => track.instrument === instrument)
-                        .flatMap((track) => track.notes ?? [])
-                        .map((note) => note.p),
-                ),
-            ),
+        const pitches = new Set(
+            playing
+                .filter((track) => track.instrument === instrument)
+                .flatMap((track) => track.notes ?? [])
+                .map((note) => note.p),
         );
+
+        // A track with no notes yet needs no recordings
+        if (pitches.size) {
+            samples.set(instrument, await samplesFor(instrument, pitches));
+        }
     }
 
     const missing = [...samples]
