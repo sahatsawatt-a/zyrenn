@@ -325,7 +325,8 @@ export class Studio {
 
     constructor(private srcOf: (file: string) => string) {
         context();
-        this.master = new Tone.Channel().toDestination();
+        // Two channels: a Channel on its own default sums everything to one
+        this.master = new Tone.Channel({ channelCount: 2 }).toDestination();
         this.fx = effects(this.master);
         this.click = makeClick();
         this.click.output.connect(this.master);
