@@ -10,7 +10,7 @@ import data from './strums.json';
 // App\Support\Music\Strums writes the same notes from the same text; both
 // are tested on tests/fixtures/strums.json.
 
-export type PatternKind = 'strum' | 'pick' | 'bass';
+export type PatternKind = 'strum' | 'pick' | 'bass' | 'comp';
 
 export type PatternOptions = {
     /** Milliseconds between strings in a strum. */
@@ -119,7 +119,7 @@ function steps(
     kind: PatternKind,
     text: string,
 ): { hits: string[]; accents: boolean[] } {
-    if (kind === 'strum') {
+    if (kind === 'strum' || kind === 'comp') {
         const hits: string[] = [];
         const accents: boolean[] = [];
         let accent = false;
@@ -240,27 +240,29 @@ function played(
         const root = chord.bass - 12;
         const third = chord.pitches[1] - chord.pitches[0];
         const fifth = chord.pitches[2] - chord.pitches[0];
+        // Its seventh where it has one, else the flat seventh a walk goes through
+        const seventh =
+            chord.pitches[3] !== undefined
+                ? chord.pitches[3] - chord.pitches[0]
+                : 10;
         const nextRoot = next
             ? (readChord(next)?.bass ?? chord.bass) - 12
             : root;
+        // Each word's note; ">" a step next to the next root, walking into it
+        const notesOf: Record<string, number> = {
+            R: root,
+            '2': root + 2,
+            '3': root + third,
+            '5': root + fifth,
+            '6': root + 9,
+            '7': root + seventh,
+            '8': root + 12,
+            '>': nextRoot >= root ? nextRoot - 1 : nextRoot + 1,
+        };
 
         times.forEach(({ t, hit, accent }, i) => {
             const word = hit.length > 1 ? hit.replace(/^>/, '') : hit;
-            const p =
-                word === 'R'
-                    ? root
-                    : word === '3'
-                      ? root + third
-                      : word === '5'
-                        ? root + fifth
-                        : word === '8'
-                          ? root + 12
-                          : // A step below the next root, walking up into it
-                            word === '>'
-                            ? nextRoot >= root
-                                ? nextRoot - 1
-                                : nextRoot + 1
-                            : null;
+            const p = notesOf[word] ?? null;
 
             if (p !== null) {
                 notes.push({
@@ -278,6 +280,35 @@ function played(
         return notes;
     }
 
+    if (pattern.kind === 'comp') {
+        // Hit as a piano does: the chord's own notes together, a hair apart
+        const pitches = readChord(name)!.pitches;
+
+        times.forEach(({ t, hit, accent }, i) => {
+            if (hit === '-') {
+                return;
+            }
+
+            const ghost = hit === 'x';
+            const v = Math.min(
+                1,
+                ghost
+                    ? loud * 0.45
+                    : loud + (accent ? 0.12 + intensity * 0.08 : 0),
+            );
+            pitches.forEach((p, n) =>
+                notes.push({
+                    p,
+                    t: t + n * 0.004,
+                    d: ghost ? 0.12 : length(i),
+                    v: Math.max(0.05, v - n * 0.015),
+                }),
+            );
+        });
+
+        return notes;
+    }
+
     const shape = guitarShape(name, capo);
     const strings = shape
         .map((p, string) => ({ p, string }))
@@ -288,6 +319,20 @@ function played(
         const alternate = strings[1] ?? bass;
 
         times.forEach(({ t, hit }) => {
+            // A percussive slap: the low strings struck dead, short and quiet
+            if (hit === 'x') {
+                strings.slice(0, 3).forEach((one) =>
+                    notes.push({
+                        p: one.p,
+                        t,
+                        d: 0.04,
+                        v: Math.max(0.1, loud * 0.4),
+                    }),
+                );
+
+                return;
+            }
+
             for (const word of hit.replace(/^>/, '').split('+')) {
                 const one =
                     word === 'T' || word === 'T1'

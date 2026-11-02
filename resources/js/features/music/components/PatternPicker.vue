@@ -65,11 +65,12 @@ onMounted(load);
 // The choice as one value: "style:sustain", "strum:Ballad", "mine:<ref>"
 const value = ref(props.for === 'bass' ? 'bass:Root' : 'style:sustain');
 const kinds = computed<PatternKind[]>(() =>
-    props.for === 'bass' ? ['bass'] : ['strum', 'pick'],
+    props.for === 'bass' ? ['bass'] : ['strum', 'pick', 'comp'],
 );
 const kindNames: Record<PatternKind, string> = {
     strum: 'Guitar strums',
-    pick: 'Picking',
+    pick: 'Picking and fingerstyle',
+    comp: 'Piano comping',
     bass: 'Bass lines',
 };
 
@@ -135,19 +136,77 @@ onMounted(() => choose(value.value));
 
 // ---- the strum grid: a cell a step, tapped round D, U, x, rest ----
 const cells = computed(() =>
-    kind.value === 'strum' ? [...text.value.replace(/\s|>/g, '')] : [],
+    kind.value === 'strum' || kind.value === 'comp'
+        ? [...text.value.replace(/\s|>/g, '')]
+        : [],
 );
-const cycle: Record<string, string> = { D: 'U', U: 'x', x: '-', '-': 'D' };
+// A comp is the chord or nothing, quiet or not; a strum goes down and up too
+const COMP_CYCLE: Record<string, string> = { D: 'x', x: '-', '-': 'D' };
+const STRUM_CYCLE: Record<string, string> = {
+    D: 'U',
+    U: 'x',
+    x: '-',
+    '-': 'D',
+};
+const cycle = computed(() =>
+    kind.value === 'comp' ? COMP_CYCLE : STRUM_CYCLE,
+);
 
 const tap = (at: number) => {
     const next = [...cells.value];
-    next[at] = cycle[next[at]] ?? 'D';
+    next[at] = cycle.value[next[at]] ?? 'D';
     text.value = next.join('');
 };
 
 const steps = (n: number) => {
+    if (kind.value === 'pick') {
+        const now = picks.value;
+        text.value = Array.from({ length: n }, (_, i) => now[i] ?? '-').join(
+            ' ',
+        );
+
+        return;
+    }
+
     const now = cells.value;
     text.value = Array.from({ length: n }, (_, i) => now[i] ?? '-').join('');
+};
+
+// ---- the pick grid, as tab: a row a string (the thumb's, and a slap), a column a step ----
+const ROWS = [
+    { word: '1', label: '1 e' },
+    { word: '2', label: '2 B' },
+    { word: '3', label: '3 G' },
+    { word: '4', label: '4 D' },
+    { word: 'T2', label: 'T2' },
+    { word: 'T', label: 'T' },
+    { word: 'x', label: 'slap' },
+];
+const picks = computed(() =>
+    kind.value === 'pick' ? text.value.trim().split(/\s+/).filter(Boolean) : [],
+);
+const words = (step: string) =>
+    step === '-'
+        ? []
+        : step
+              .replace(/^>/, '')
+              .split('+')
+              .map((word) => (word === 'T1' ? 'T' : word));
+const picked = (at: number, word: string) =>
+    words(picks.value[at] ?? '-').includes(word);
+
+const pick = (at: number, word: string) => {
+    const now = [...picks.value];
+    let these = words(now[at] ?? '-');
+
+    // A slap is alone on its step; strings are played together
+    these = these.includes(word)
+        ? these.filter((one) => one !== word)
+        : word === 'x'
+          ? ['x']
+          : [...these.filter((one) => one !== 'x'), word];
+    now[at] = these.length ? these.join('+') : '-';
+    text.value = now.join(' ');
 };
 
 // ---- kept by name ----
@@ -249,8 +308,8 @@ const save = async () => {
         </Select>
 
         <template v-if="!value.startsWith('style:')">
-            <!-- A strum's steps, tapped round -->
-            <div v-if="kind === 'strum'" class="grid gap-1">
+            <!-- A strum's or a comp's steps, tapped round -->
+            <div v-if="kind === 'strum' || kind === 'comp'" class="grid gap-1">
                 <div
                     class="flex flex-wrap gap-0.5"
                     data-test="music-strum-grid"
@@ -292,7 +351,55 @@ const save = async () => {
                     >
                         16
                     </button>
-                    <span>· D down, U up, x muted</span>
+                    <span v-if="kind === 'comp'"
+                        >· D the chord, x quiet and short</span
+                    >
+                    <span v-else>· D down, U up, x muted</span>
+                </div>
+            </div>
+            <!-- A pick's steps as tab: tap a string on a step to play it -->
+            <div v-if="kind === 'pick'" class="grid gap-1">
+                <div class="overflow-x-auto" data-test="music-pick-grid">
+                    <div
+                        v-for="row in ROWS"
+                        :key="row.word"
+                        class="flex items-center gap-0.5"
+                    >
+                        <span
+                            class="text-muted-foreground w-9 shrink-0 font-mono text-[10px]"
+                            >{{ row.label }}</span
+                        >
+                        <button
+                            v-for="(_, at) in picks"
+                            :key="at"
+                            type="button"
+                            class="size-5 shrink-0 rounded-sm border"
+                            :class="{
+                                'bg-primary': picked(at, row.word),
+                                'border-l-foreground/40 border-l-2':
+                                    at % Math.max(1, picks.length / 4) === 0,
+                            }"
+                            :aria-label="`Step ${at + 1}, ${row.label}`"
+                            :aria-pressed="picked(at, row.word)"
+                            data-test="music-pick-cell"
+                            @click="pick(at, row.word)"
+                        />
+                    </div>
+                </div>
+                <div
+                    class="text-muted-foreground flex items-center gap-2 text-xs"
+                >
+                    <span>Steps</span>
+                    <button
+                        v-for="n in [6, 8, 16]"
+                        :key="n"
+                        type="button"
+                        class="underline-offset-2 hover:underline"
+                        @click="steps(n)"
+                    >
+                        {{ n }}
+                    </button>
+                    <span>· T the thumb's string, T2 the next</span>
                 </div>
             </div>
             <div class="grid gap-1">
@@ -306,7 +413,9 @@ const save = async () => {
                             ? 'D-DU-UDU'
                             : kind === 'pick'
                               ? 'T1 3 T2 2'
-                              : 'R - 5 >'
+                              : kind === 'comp'
+                                ? 'D--D----'
+                                : 'R - 5 >'
                     "
                     data-test="music-pattern-text"
                 />

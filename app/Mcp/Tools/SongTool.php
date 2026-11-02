@@ -241,7 +241,7 @@ abstract class SongTool extends FiledTool
                 foreach ((array) $change['chords'] as $one) {
                     $bar = max(1, (int) ($one['bar'] ?? 1));
                     $chords[] = [$bar, (string) ($one['chord'] ?? '')];
-                    $mine = is_array($one) ? $this->playedAs([...$change, ...$one, 'strum' => $one['strum'] ?? null, 'pick' => $one['pick'] ?? null, 'bass_pattern' => $one['bass_pattern'] ?? null], $owner) : null;
+                    $mine = is_array($one) ? $this->playedAs([...$change, ...$one, 'strum' => $one['strum'] ?? null, 'pick' => $one['pick'] ?? null, 'bass_pattern' => $one['bass_pattern'] ?? null, 'comp' => $one['comp'] ?? null], $owner) : null;
 
                     if (is_string($mine)) {
                         return $mine;
@@ -296,7 +296,7 @@ abstract class SongTool extends FiledTool
      */
     private function playedAs(array $change, ?Owner $owner): array|string|null
     {
-        foreach (['strum' => 'strum', 'pick' => 'pick', 'bass_pattern' => 'bass'] as $key => $kind) {
+        foreach (['strum' => 'strum', 'pick' => 'pick', 'bass_pattern' => 'bass', 'comp' => 'comp'] as $key => $kind) {
             if (! is_string($change[$key] ?? null) || trim($change[$key]) === '') {
                 continue;
             }
@@ -334,16 +334,20 @@ abstract class SongTool extends FiledTool
     /** How patterns and chords are written into a track, for the tools that take them. */
     protected const WRITE_HELP = <<<'TEXT'
 On a drum track, "pattern": {"name": "Rock" (or Pop, Four on the floor, Funk, Hip-hop, Half-time,
-Shuffle), "from_bar", "to_bar", "fill": true for a fill in its last bar} replaces what is in those
-bars. Chords are played as a guitar or a bass plays them with "strum", "pick" or "bass_pattern":
+Shuffle, Jazz ride, Bossa nova, Jazz waltz), "from_bar", "to_bar", "fill": true for a fill in its last
+bar} replaces what is in those bars. Chords are played as a guitar or a bass plays them with "strum", "pick" or "bass_pattern":
 a preset (strums: Ballad, Folk eighths, Pop sixteenths, Slow roll, Stabs, Palm-muted eighths,
 Off-beat, Waltz, Half-time; picks: Travis, Ballad pick, Arpeggio up, Arpeggio down, Pinch, Waltz pick;
-bass: Root, Root and fifth, Walk-up, Octaves, Eighths, Ballad bass), a pattern saved in the app by
+bass: Root, Root and fifth, Walk-up, Octaves, Eighths, Ballad bass, Walking, Walking up, Walking down,
+Bossa bass; comp -- chords hit as a piano, "comp": Charleston, On 2 and 4, Freddie Green, Anticipation,
+Bossa comp, Ballad pads; more picks: Fingerstyle ballad, Folk fingerpicking, Alternating bass melody,
+Percussive fingerstyle, Bossa nova, Classical triplets), a pattern saved in the app by
 name, or the text: a strum a bar like "D-DU-UDU" (D down, U up, x muted, - rest, > before one
 louder), a pick like "T1 3 T2 2 T1 3 T2 2" (T the bass string, T2 the next, 1-6 strings from the high
 E, + together), a bass like "R - 5 >" (R root, 3, 5, 8 octave, > walking into the next chord); with
 "intensity" 0-1 (how hard), "speed" (ms between strings), "strings" (all, low, high), "ring" (ring,
-next, short), "capo". A chord in a list may have its own: {"bar": 17, "chord": "F", "strum": "Folk
+next, short), "capo". Bass words also 2, 6, 7 (its seventh); picks also x (a percussive slap). A
+chord in a list may have its own: {"bar": 17, "chord": "F", "strum": "Folk
 eighths"}. On an instrument track, "chords": "F Dm Bb C" (a bar each from "from_bar", "-" keeps the last
 another bar) or [{"bar": 1, "chord": "F"}, {"bar": 3, "chord": "Dm"}] (each until the next), with
 "style": "sustain" (held), "block" (on each beat), "arpeggio" (rising eighths) or "strum" (down and

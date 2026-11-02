@@ -17,7 +17,7 @@ final class SongContent
     /** What each kind of track may play. */
     public const INSTRUMENTS = [
         'drums' => ['kit', 'electro'],
-        'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
+        'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'eguitar', 'jazzguitar', 'overdrive', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
         'audio' => ['audio'],
     ];
 

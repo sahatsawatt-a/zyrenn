@@ -459,6 +459,30 @@ const failedDesk = await runBoard(
 
         await page.screenshot({ path: `${SHOTS}/music-strummed.png` });
 
+        // ------------------------------------------- Fingerstyle, as tab
+        await byTest('music-write-chords').click();
+        await byTest('music-played').first().click();
+        await page
+            .getByRole('option', { name: /^Folk fingerpicking\s*T1 3 2 1/ })
+            .click();
+        await soon(
+            'a picking pattern shows as tab, a row a string',
+            async () => (await byTest('music-pick-cell').count()) === 8 * 7,
+        );
+        // The high E added to its second step: played with the G
+        await byTest('music-pick-cell').nth(1).click();
+        check(
+            'a string tapped joins the step',
+            (await byTest('music-pattern-text').first().inputValue()) ===
+                'T1 3+1 2 1 T2 3 2 1',
+            await byTest('music-pattern-text').first().inputValue(),
+        );
+        await byTest('music-write-chords').click();
+        await soon(
+            'Write chords closes again',
+            async () => (await byTest('music-pick-grid').count()) === 0,
+        );
+
         // ------------------------------------------- Where to start, going round
         const ruler = byTest('music-ruler').first();
         await ruler.scrollIntoViewIfNeeded();

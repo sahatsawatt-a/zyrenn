@@ -29,6 +29,7 @@ SETS=(
     "trumpet:trumpet:F3 A3 C4 Ds4 F4 G4 As4 D5 F5 A5 C6"
     "flute:flute:C4 E4 A4 C5 E5 A5 C6 E6 A6 C7"
     "ebass:bass-electric:E1 G1 As1 Cs2 E2 G2 As2 Cs3 E3 G3 As3 Cs4 E4 G4"
+    "eguitar:guitar-electric:Cs2 E2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6"
 )
 
 fetched=0

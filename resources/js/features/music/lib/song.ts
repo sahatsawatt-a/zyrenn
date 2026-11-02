@@ -94,6 +94,9 @@ export const INSTRUMENTS: Record<
         { value: 'contrabass', label: 'Double bass' },
         { value: 'violin', label: 'Violin' },
         { value: 'guitar', label: 'Acoustic guitar' },
+        { value: 'eguitar', label: 'Electric guitar, clean' },
+        { value: 'jazzguitar', label: 'Jazz guitar' },
+        { value: 'overdrive', label: 'Electric guitar, overdriven' },
         { value: 'harp', label: 'Harp' },
         { value: 'horn', label: 'French horn' },
         { value: 'trumpet', label: 'Trumpet' },
@@ -125,6 +128,9 @@ export const SAMPLED = [
     'trumpet',
     'flute',
     'ebass',
+    'eguitar',
+    'jazzguitar',
+    'overdrive',
 ];
 
 /** The drums of a kit, top to bottom as the step grid shows them. */

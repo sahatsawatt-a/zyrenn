@@ -439,9 +439,14 @@ type Sampled = {
     volume: number;
     /** What it plays when its notes can't be loaded. */
     standIn: string;
+    /** Effects it is played through: a warmer tone, an amp's drive. */
+    through?: () => Tone.ToneAudioNode[];
 };
 
 const SAMPLES = '/music-samples';
+
+const ELECTRIC =
+    'Cs2 E2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6'.split(' ');
 
 const SAMPLED: Record<string, Sampled> = {
     piano: {
@@ -567,6 +572,33 @@ const SAMPLED: Record<string, Sampled> = {
         volume: -3,
         standIn: 'lead',
     },
+    // The electric: clean, warm for jazz, or through an overdriven amp
+    eguitar: {
+        sets: [{ folder: 'eguitar', notes: ELECTRIC }],
+        release: 0.8,
+        volume: -1,
+        standIn: 'pluck',
+    },
+    jazzguitar: {
+        sets: [{ folder: 'eguitar', notes: ELECTRIC }],
+        release: 1,
+        volume: 0,
+        standIn: 'pluck',
+        through: () => [
+            new Tone.Filter(1600, 'lowpass'),
+            new Tone.EQ3(2, -1, -6),
+        ],
+    },
+    overdrive: {
+        sets: [{ folder: 'eguitar', notes: ELECTRIC }],
+        release: 0.6,
+        volume: -12,
+        standIn: 'lead',
+        through: () => [
+            new Tone.Distortion({ distortion: 0.55, wet: 1 }),
+            new Tone.Filter(3200, 'lowpass'),
+        ],
+    },
     ebass: {
         sets: [
             {
@@ -592,6 +624,13 @@ const noteOf = (file: string) => file.replace('s', '#');
  */
 function sampled(kept: Sampled): Voice {
     const output = new Tone.Gain(1);
+    // Its effects between its samplers and its way out
+    const effects = kept.through?.() ?? [];
+    const into = effects[0] ?? output;
+
+    if (effects.length) {
+        effects.reduce((from, to) => from.connect(to)).connect(output);
+    }
     let standIn: Voice | null = null;
     const loads: Promise<void>[] = [];
 
@@ -614,7 +653,7 @@ function sampled(kept: Sampled): Voice {
             volume: kept.volume,
             onload: () => loaded(),
             onerror: () => failed(),
-        }).connect(output);
+        }).connect(into);
 
         return { set, sampler };
     });
@@ -659,6 +698,7 @@ function sampled(kept: Sampled): Voice {
         dispose: () => {
             standIn?.dispose();
             parts.forEach(({ sampler }) => sampler.dispose());
+            effects.forEach((effect) => effect.dispose());
             output.dispose();
         },
     };

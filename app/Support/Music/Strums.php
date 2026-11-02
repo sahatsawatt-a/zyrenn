@@ -13,7 +13,7 @@ namespace App\Support\Music;
  */
 final class Strums
 {
-    public const KINDS = ['strum', 'pick', 'bass'];
+    public const KINDS = ['strum', 'pick', 'bass', 'comp'];
 
     /** The open strings, low E to high E. */
     private const TUNING = [40, 45, 50, 55, 59, 64];
@@ -133,7 +133,7 @@ final class Strums
      */
     private static function steps(string $kind, string $text): array
     {
-        if ($kind === 'strum') {
+        if ($kind === 'strum' || $kind === 'comp') {
             $hits = [];
             $accents = [];
             $accent = false;
@@ -216,13 +216,17 @@ final class Strums
             $root = $chord['bass'] - 12;
             $third = $chord['pitches'][1] - $chord['pitches'][0];
             $fifth = $chord['pitches'][2] - $chord['pitches'][0];
+            $seventh = isset($chord['pitches'][3]) ? $chord['pitches'][3] - $chord['pitches'][0] : 10;
             $nextRoot = $next !== null ? (Chords::read($next)['bass'] ?? $chord['bass']) - 12 : $root;
 
             foreach ($times as $i => ['t' => $t, 'hit' => $hit, 'accent' => $accent]) {
                 $word = strlen($hit) > 1 ? (string) preg_replace('/^>/', '', $hit) : $hit;
                 $p = match ($word) {
                     'R' => $root,
+                    '2' => $root + 2,
                     '3' => $root + $third,
+                    '6' => $root + 9,
+                    '7' => $root + $seventh,
                     '5' => $root + $fifth,
                     '8' => $root + 12,
                     '>' => $nextRoot >= $root ? $nextRoot - 1 : $nextRoot + 1,
@@ -231,6 +235,23 @@ final class Strums
 
                 if ($p !== null) {
                     $notes[] = ['p' => $p, 't' => $t, 'd' => min($length($i), $until($i) - $t) * 0.95, 'v' => min(1, $loud + ($accent || $i % count($hits) === 0 ? 0.1 : 0))];
+                }
+            }
+
+            return $notes;
+        }
+
+        if ($kind === 'comp') {
+            foreach ($times as $i => ['t' => $t, 'hit' => $hit, 'accent' => $accent]) {
+                if ($hit === '-') {
+                    continue;
+                }
+
+                $ghost = $hit === 'x';
+                $v = min(1, $ghost ? $loud * 0.45 : $loud + ($accent ? 0.12 + $intensity * 0.08 : 0));
+
+                foreach ($chord['pitches'] as $n => $p) {
+                    $notes[] = ['p' => $p, 't' => $t + $n * 0.004, 'd' => $ghost ? 0.12 : $length($i), 'v' => max(0.05, $v - $n * 0.015)];
                 }
             }
 
@@ -250,6 +271,14 @@ final class Strums
             $alternate = $strings[1] ?? $bass;
 
             foreach ($times as ['t' => $t, 'hit' => $hit]) {
+                if ($hit === 'x') {
+                    foreach (array_slice($strings, 0, 3) as $one) {
+                        $notes[] = ['p' => $one['p'], 't' => $t, 'd' => 0.04, 'v' => max(0.1, $loud * 0.4)];
+                    }
+
+                    continue;
+                }
+
                 foreach (explode('+', (string) preg_replace('/^>/', '', $hit)) as $word) {
                     $one = match (true) {
                         $word === 'T' || $word === 'T1' => $bass,
