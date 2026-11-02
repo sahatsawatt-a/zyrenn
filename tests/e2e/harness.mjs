@@ -518,6 +518,10 @@ async function filmsMade(browser) {
 // and a prompt nobody answers holds those requests up
 export const LAUNCH_ARGS = [
     '--disable-features=LocalNetworkAccessChecks',
+    // Muted is not enough: a page with an AudioContext still opens a stream on
+    // the machine's default output, which takes over Bluetooth headphones
+    // shared with a phone. A hidden run has no sound to give; its clock runs.
+    ...(process.env.HEADED === '1' ? [] : ['--disable-audio-output']),
     ...(FULL ? ['--start-maximized'] : []),
 ];
 
