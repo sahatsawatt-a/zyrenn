@@ -9,8 +9,15 @@ import {
     tempoAt,
     tempoSteps,
 } from '../lib/tempo';
+import type { NoiseKind } from '../lib/noise';
 import type { Note, SongContent, Take, Track } from '../lib/song';
-import { makeClick, makeVoice, movingOf, samplesFor } from './instruments';
+import {
+    makeClick,
+    makeVoice,
+    movingOf,
+    noiseBuffers,
+    samplesFor,
+} from './instruments';
 import type { Samples, Voice } from './instruments';
 
 // The song as it sounds: a channel per track (volume, pan, mute, solo, how
@@ -897,6 +904,11 @@ export async function renderSong(
     const noises = playing.filter((track) => track.kind === 'noise');
 
     if (noises.length) {
+        await Promise.all(
+            noises.map((track) =>
+                noiseBuffers(track.instrument as NoiseKind, sampleRate),
+            ),
+        );
         await addIn(0, mix.duration, (out, fx, keep) => {
             for (const track of noises) {
                 const { channel, reverb, delay } = channelOf(track, out, fx);

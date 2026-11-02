@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { NOISE_LEVEL, noiseChannel } from './noise';
-import type { NoiseKind } from './noise';
+import { NOISE_LEVEL, noiseChannel, partsOf } from './noise';
+import type { NoisePart } from './noise';
 
 const RATE = 48000;
-const KINDS: NoiseKind[] = ['white', 'pink', 'brown', 'rain'];
+const KINDS: NoisePart[] = ['white', 'pink', 'brown', 'wash', 'patter'];
 
 const db = (power: number) => 10 * Math.log10(power);
 
@@ -36,6 +36,15 @@ function near(sound: Float32Array, at: number, size = 4096): number {
     return sum / count;
 }
 
+/** Rain's two parts sounding together. */
+function rain(length: number): Float32Array {
+    const parts = partsOf('rain').map(({ part, level }, at) =>
+        noiseChannel(part, length, RATE, 3 + at, level),
+    );
+
+    return parts[0].map((sample, i) => sample + parts[1][i]);
+}
+
 describe('noise', () => {
     it.each(KINDS)('%s is as loud as asked and never clips', (kind) => {
         const sound = noiseChannel(kind, RATE * 4, RATE, 1);
@@ -55,7 +64,7 @@ describe('noise', () => {
 
     it('falls by as much an octave as its colour says', () => {
         // Averaged over four octaves, so one chance dip doesn't decide it
-        const slope = (kind: NoiseKind) => {
+        const slope = (kind: NoisePart) => {
             const sound = noiseChannel(kind, RATE * 20, RATE, 3);
 
             return (db(near(sound, 8000)) - db(near(sound, 500))) / 4;
@@ -69,10 +78,25 @@ describe('noise', () => {
     });
 
     it('rain is brightest in the middle, with some weight below', () => {
-        const sound = noiseChannel('rain', RATE * 20, RATE, 3);
+        const sound = rain(RATE * 20);
 
         expect(db(near(sound, 2000))).toBeGreaterThan(db(near(sound, 15000)));
         expect(db(near(sound, 80))).toBeGreaterThan(db(near(sound, 2000)) - 15);
+    });
+
+    it('rain comes to the same loudness as the others', () => {
+        expect(db(power(rain(RATE * 8)))).toBeCloseTo(NOISE_LEVEL, 0);
+    });
+
+    it('rain does not fall into step again for many minutes', () => {
+        const [wash, patter] = partsOf('rain');
+        const together = (a: number, b: number): number =>
+            b ? together(b, a % b) : a;
+
+        expect(
+            (wash.seconds * patter.seconds) /
+                together(wash.seconds, patter.seconds),
+        ).toBeGreaterThan(600);
     });
 
     it.each(KINDS)('%s goes round with no jump or dip at the join', (kind) => {

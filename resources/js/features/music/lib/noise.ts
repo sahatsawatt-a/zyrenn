@@ -5,11 +5,36 @@
 
 export type NoiseKind = 'white' | 'pink' | 'brown' | 'rain';
 
+/** What a noise is made of: rain is two parts, the rest are one each. */
+export type NoisePart = 'white' | 'pink' | 'brown' | 'wash' | 'patter';
+
 /** How loud each is, in dB from full scale, averaged over time. */
 export const NOISE_LEVEL = -24;
 
-/** How long a stretch of it is before it goes round, in seconds. */
-export const NOISE_SECONDS = 30;
+// Rain's parts: how loud the wash (with its low weight) and the patter are
+const WASH = 1.09;
+const PATTER = 0.49;
+
+/**
+ * The parts of a noise, each going round by itself. Rain's near drops can be
+ * told apart, so its two parts go round at lengths that fall into step again
+ * only after 18 minutes.
+ */
+export function partsOf(
+    kind: NoiseKind,
+): { part: NoisePart; seconds: number; level: number }[] {
+    if (kind === 'rain') {
+        const share = (power: number) =>
+            NOISE_LEVEL + 10 * Math.log10(power / (WASH + PATTER));
+
+        return [
+            { part: 'wash', seconds: 30, level: share(WASH) },
+            { part: 'patter', seconds: 37, level: share(PATTER) },
+        ];
+    }
+
+    return [{ part: kind, seconds: 30, level: NOISE_LEVEL }];
+}
 
 /** How long its end fades into its start, in seconds. */
 const JOIN = 0.5;
@@ -112,13 +137,16 @@ function scaled(sound: Float32Array, gain: number): Float32Array {
     return sound.map((sample) => sample * by);
 }
 
-/**
- * Rain: the wash of far drops, the patter of near ones as thousands of tiny
- * bright ticks, most of them faint, and a little low weight beneath.
- */
-function rain(length: number, rate: number, random: () => number) {
-    const wash = scaled(between(pink(length, random), rate, 500, 9000), 1);
-    const rumble = scaled(brown(length, rate, random), 0.3);
+/** Rain's far drops: a wash, with a little low weight beneath. */
+function wash(length: number, rate: number, random: () => number) {
+    const far = scaled(between(pink(length, random), rate, 500, 9000), 1);
+    const low = scaled(brown(length, rate, random), 0.3);
+
+    return far.map((sample, i) => sample + low[i]);
+}
+
+/** Rain's near drops: thousands of tiny bright ticks, most of them faint. */
+function patter(length: number, rate: number, random: () => number) {
     const ticks = new Float32Array(length);
     const unit = () => (random() + 1) / 2;
 
@@ -139,30 +167,28 @@ function rain(length: number, rate: number, random: () => number) {
         }
     }
 
-    const patter = scaled(ticks, 0.7);
-
-    return wash.map((sample, i) => sample + rumble[i] + patter[i]);
+    return ticks;
 }
 
 /** A channel of it, `length` samples, whose end runs on into its start. */
 export function noiseChannel(
-    kind: NoiseKind,
+    part: NoisePart,
     length: number,
     rate: number,
     seed: number,
+    level = NOISE_LEVEL,
 ): Float32Array {
     const random = randomFrom(seed);
     const join = Math.min(Math.floor(JOIN * rate), Math.floor(length / 2));
     const settle = Math.floor(SETTLE * rate);
     const whole = length + join + settle;
-    const made =
-        kind === 'rain'
-            ? rain(whole, rate, random)
-            : kind === 'brown'
-              ? between(brown(whole, rate, random), rate, 20, rate / 2)
-              : kind === 'pink'
-                ? pink(whole, random)
-                : white(whole, random);
+    const made = {
+        white: () => white(whole, random),
+        pink: () => pink(whole, random),
+        brown: () => between(brown(whole, rate, random), rate, 20, rate / 2),
+        wash: () => wash(whole, rate, random),
+        patter: () => patter(whole, rate, random),
+    }[part]();
     const used = made.subarray(settle);
     const out = new Float32Array(length);
     out.set(used.subarray(0, length));
@@ -173,5 +199,5 @@ export function noiseChannel(
         out[i] = used[i] * Math.sin(along) + used[length + i] * Math.cos(along);
     }
 
-    return scaled(out, 10 ** (NOISE_LEVEL / 20));
+    return scaled(out, 10 ** (level / 20));
 }

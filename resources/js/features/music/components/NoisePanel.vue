@@ -52,6 +52,7 @@ defineProps<{ track: Track; editable: boolean }>();
             <RangeField
                 v-model="track.volume"
                 label="Level"
+                :disabled="!editable"
                 :min="-40"
                 :max="6"
                 :format="(db) => `${db > 0 ? '+' : ''}${db} dB`"

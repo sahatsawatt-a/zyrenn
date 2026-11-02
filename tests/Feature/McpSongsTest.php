@@ -119,7 +119,10 @@ class McpSongsTest extends TestCase
             ],
         ])->assertOk();
 
-        [$rain, $other] = Song::query()->where('title', 'To sleep by')->sole()->content['tracks'];
+        $made = Song::query()->where('title', 'To sleep by')->sole()->content;
+        [$rain, $other] = $made['tracks'];
+        // Made to be listened to: no clicks unless asked for
+        $this->assertFalse($made['metronome']);
 
         $this->assertSame(['noise', 'rain', -12, []], [$rain['kind'], $rain['instrument'], $rain['volume'], $rain['notes']]);
         // Not a noise: the first that is

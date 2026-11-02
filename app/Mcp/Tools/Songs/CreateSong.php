@@ -37,6 +37,7 @@ class CreateSong extends SongTool
             'bars' => $schema->integer()->min(1)->max(256)->description('How many bars it loops over; 4 if left out.'),
             'key' => $schema->string()->enum(SongContent::KEYS)->description('Its key; C if left out.'),
             'tempos' => $schema->array()->description('Tempo changes from a bar: [{"bar": 33, "bpm": 72}, {"bar": 61, "bpm": 50, "ramp": true}].'),
+            'metronome' => $schema->boolean()->description('Whether the metronome clicks as it plays; off for a song given its tracks, which is made to be listened to.'),
             'swing' => $schema->number()->min(0)->max(1)->description('Off-beat eighths pushed late: 0 straight, 0.5 a shuffle.'),
             'scale' => $schema->string()->enum(['major', 'minor'])->description('Major or minor; major if left out.'),
             'tracks' => $schema->array()->description('Its tracks, as above; a drum kit and a piano if left out.'),
@@ -59,6 +60,7 @@ class CreateSong extends SongTool
             'scale' => ['nullable', 'in:major,minor'],
             'tempos' => ['nullable', 'array', 'max:200'],
             'swing' => ['nullable', 'numeric', 'min:0', 'max:1'],
+            'metronome' => ['nullable', 'boolean'],
             'tracks' => ['nullable', 'array', 'max:'.SongContent::MOST_TRACKS],
             'tracks.*' => ['array'],
             'lyrics' => ['nullable', 'array', 'max:'.SongContent::MOST_LYRICS],
@@ -74,6 +76,8 @@ class CreateSong extends SongTool
         $content['tempos'] = $validated['tempos'] ?? [];
         $content['swing'] = $validated['swing'] ?? 0;
         $content['lyrics'] = $this->linesFrom($validated['lyrics'] ?? [], (int) $content['beats']);
+
+        $content['metronome'] = $validated['metronome'] ?? ! isset($validated['tracks']);
 
         if (isset($validated['tracks'])) {
             $tracks = [];
