@@ -17,7 +17,7 @@ import type { Sequence } from '@/features/notes/components/NoteSequence.vue';
 import NoteToolbar from '@/features/notes/components/NoteToolbar.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
-import { fetchExport } from '@/lib/exporting';
+import { deliver, fetchExport } from '@/lib/exporting';
 import { formatRelativeTime } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
@@ -28,7 +28,13 @@ import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
 import { linksNote } from '@/features/notes/lib/pageLinks';
 import { quizNote } from '@/features/notes/quiz/scores';
 import { canChange, owned } from '@/lib/projects';
-import { index as ownIndex, pdf, show, update } from '@/routes/notes';
+import {
+    index as ownIndex,
+    pdf,
+    show,
+    text as noteText,
+    update,
+} from '@/routes/notes';
 import { index as projectIndex } from '@/routes/projects/notes';
 import type { FolderPath } from '@/components/folders/MoveDialog.vue';
 
@@ -261,9 +267,9 @@ const editedOn = computed(() =>
     }),
 );
 
-// The server prints the saved note, so anything still unsaved goes first --
+// The server exports the saved note, so anything still unsaved goes first --
 // shared, whatever anyone has typed that the app has not been handed yet
-async function printPdf(): Promise<File> {
+async function saveForExport(what: string): Promise<void> {
     if (shared) {
         await shared.flush({ everyone: true });
     } else {
@@ -272,9 +278,13 @@ async function printPdf(): Promise<File> {
 
     if (status.value === 'error') {
         throw new Error(
-            'Couldn’t save the latest changes, so the PDF would be out of date.',
+            `Couldn’t save the latest changes, so the ${what} would be out of date.`,
         );
     }
+}
+
+async function printPdf(): Promise<File> {
+    await saveForExport('PDF');
 
     return fetchExport(
         pdf.url(props.note.ref_id, { query: { style: pdfStyle.value } }),
@@ -282,6 +292,24 @@ async function printPdf(): Promise<File> {
         'application/pdf',
         'Couldn’t print this note to PDF.',
     );
+}
+
+// Its words as a .txt file (NoteText), downloaded at once
+async function downloadText(): Promise<void> {
+    try {
+        await saveForExport('text file');
+        await deliver(
+            await fetchExport(
+                noteText.url(props.note.ref_id),
+                `${title.value.trim() || 'Untitled'}.txt`,
+                'text/plain',
+                'Couldn’t make the text file.',
+            ),
+            'download',
+        );
+    } catch (error) {
+        toast.error((error as Error).message);
+    }
 }
 
 // The PDF, printed and shown before it is downloaded or saved (PdfPreview)
@@ -378,6 +406,7 @@ const statusLabel = computed(() => {
             :share-url="note.share_url"
             @toggle-wide="toggleWide"
             @export="previewing = true"
+            @export-text="downloadText"
             @restored="onRestored"
         />
 

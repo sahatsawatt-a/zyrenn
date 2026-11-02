@@ -2,10 +2,12 @@
 // (typed as /page break, or below a block from its menu), and exporting it
 // through the preview: the hidden block stays in the note, faded on
 // screen, and is gone from what the server prints; a break starts a new page,
-// and one with nothing after it prints no blank page. Needs the `chrome`
+// and one with nothing after it prints no blank page. Its text file has
+// every block, plain. Needs the `chrome`
 // service (docker/chrome), and pdftotext and pdfinfo on the machine running
 // the suite.
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { SHOTS, makeNote, runBoard, open, saved, slash } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
@@ -95,8 +97,9 @@ await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/note-pdf-breaks.png` });
 
-        // Export goes straight to the preview: every PDF is seen first
+        // Export, PDF goes straight to the preview: every PDF is seen first
         await page.locator('[data-test="note-export"]').click();
+        await page.locator('[data-test="note-export-pdf"]').click();
         const frame = page.locator('[data-test="pdf-preview-frame"]');
         await frame.waitFor({ timeout: 60000 });
         const src = await frame.getAttribute('src');
@@ -167,6 +170,25 @@ await runBoard(
         );
         check('switching style reprints', true);
         await page.keyboard.press('Escape');
+        await frame.waitFor({ state: 'detached' });
+
+        // Export, Text file downloads at once: plain words, every block, no marks
+        await page.locator('[data-test="note-export"]').click();
+        const [txt] = await Promise.all([
+            page.waitForEvent('download'),
+            page.locator('[data-test="note-export-text"]').click(),
+        ]);
+        const plain = readFileSync(await txt.path(), 'utf8');
+        check(
+            'a text file of the note, title first, headings without marks',
+            txt.suggestedFilename() === `Note PDF ${RUN}.txt` &&
+                plain.startsWith(`Note PDF ${RUN}\n`) &&
+                plain.includes(`Kept paragraph ${RUN}.`) &&
+                plain.includes(`Draft paragraph ${RUN}.`) &&
+                plain.includes(`Heading ${RUN}\n---`) &&
+                !plain.includes('##'),
+            plain.slice(0, 200),
+        );
     },
     { canvas: false },
 );

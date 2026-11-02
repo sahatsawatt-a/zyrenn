@@ -3,7 +3,9 @@ import { router } from '@inertiajs/vue3';
 import {
     Check,
     Eye,
+    ChevronDown,
     FileDown,
+    FileText,
     FolderInput,
     Hash,
     Globe,
@@ -73,6 +75,7 @@ const shareLink = ref<string | null>(props.shareUrl ?? null);
 const emit = defineEmits<{
     toggleWide: [];
     export: [];
+    exportText: [];
     restored: [];
 }>();
 
@@ -231,16 +234,37 @@ const remove = () =>
                 }}</span>
             </Button>
 
-            <!-- Every PDF is seen before it is handed over -->
-            <Button
-                variant="outline"
-                size="sm"
-                data-test="note-export"
-                @click="emit('export')"
-            >
-                <FileDown />
-                <span class="hidden sm:inline">Export PDF</span>
-            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label="Export"
+                        data-test="note-export"
+                    >
+                        <FileDown />
+                        <span class="hidden sm:inline">Export</span>
+                        <ChevronDown class="hidden sm:block" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <!-- Every PDF is seen before it is handed over -->
+                    <DropdownMenuItem
+                        data-test="note-export-pdf"
+                        @select="emit('export')"
+                    >
+                        <FileDown />
+                        PDF…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="note-export-text"
+                        @select="emit('exportText')"
+                    >
+                        <FileText />
+                        Text file (.txt)
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
 
             <DropdownMenu @update:open="onMenu">
                 <DropdownMenuTrigger as-child>

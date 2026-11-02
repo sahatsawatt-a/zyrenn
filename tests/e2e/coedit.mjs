@@ -187,6 +187,7 @@ await runBoard(
 
         // Export prints into the preview; the file shown is what downloads
         await page.locator('[data-test="note-export"]').click();
+        await page.locator('[data-test="note-export-pdf"]').click();
         await page
             .locator('[data-test="pdf-preview-frame"]')
             .waitFor({ timeout: 60000 });

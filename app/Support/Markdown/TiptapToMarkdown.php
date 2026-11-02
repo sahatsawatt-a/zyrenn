@@ -14,8 +14,11 @@ final class TiptapToMarkdown
      * Portable, it writes only what any Markdown viewer reads -- for files
      * that leave the app: a callout as a quote, a reveal as <details>, no
      * page breaks. Otherwise it writes what MarkdownToTiptap reads back.
+     * Plain, it writes text to read as it is (NoteText): no marks, headings
+     * underlined, links as their words and where they go, pictures and
+     * videos named, code as it is.
      */
-    public function __construct(private bool $portable = false) {}
+    public function __construct(private bool $portable = false, private bool $plain = false) {}
 
     /**
      * @param  array<string, mixed>|null  $doc
@@ -51,7 +54,7 @@ final class TiptapToMarkdown
 
         foreach ($blocks as $block) {
             // Nothing a viewer would show, and nothing left in its place
-            if ($this->portable && ($block['type'] ?? '') === 'pageBreak') {
+            if (($this->portable || $this->plain) && ($block['type'] ?? '') === 'pageBreak') {
                 continue;
             }
 
@@ -68,6 +71,14 @@ final class TiptapToMarkdown
     {
         $content = $block['content'] ?? [];
         $attrs = $block['attrs'] ?? [];
+
+        if ($this->plain) {
+            $plain = $this->plainBlock($block);
+
+            if ($plain !== null) {
+                return $plain;
+            }
+        }
 
         return match ($block['type'] ?? '') {
             'heading' => str_repeat('#', (int) ($attrs['level'] ?? 1)).' '.$this->inlineToMarkdown($content),
@@ -95,6 +106,50 @@ final class TiptapToMarkdown
             YouTube::NODE => $this->youtube($attrs),
             default => $this->inlineToMarkdown($content),
         };
+    }
+
+    /**
+     * A block as plain text, or null where Markdown already reads as plain:
+     * lists, quotes, tables, rules, code.
+     *
+     * @param  array<string, mixed>  $block
+     */
+    private function plainBlock(array $block): ?string
+    {
+        $content = $block['content'] ?? [];
+        $attrs = $block['attrs'] ?? [];
+        $named = fn (string $kind, mixed $name) => '['.$kind.(trim((string) $name) !== '' ? ': '.trim(str_replace("\n", ' ', (string) $name)) : '').']';
+
+        switch ($block['type'] ?? '') {
+            case 'heading':
+                $text = $this->inlineToMarkdown($content);
+                $level = (int) ($attrs['level'] ?? 1);
+                $width = max(3, mb_strwidth($text));
+
+                return match ($level) {
+                    1 => $text."\n".str_repeat('=', $width),
+                    2 => $text."\n".str_repeat('-', $width),
+                    default => $text,
+                };
+            case 'callout':
+                return $this->portableCallout((string) ($attrs['icon'] ?? '💡'), $content);
+            case 'reveal':
+                return trim(str_replace("\n", ' ', (string) ($attrs['title'] ?? 'Answer')) ?: 'Answer')."\n\n".$this->blocksToMarkdown($content);
+            case 'codeBlock':
+                return rtrim(implode('', array_map(fn (array $node) => $node['text'] ?? '', $content)));
+            case 'blockMath':
+                return (string) ($attrs['latex'] ?? '');
+            case 'image':
+                return $named('Picture', $attrs['alt'] ?? '');
+            case 'video':
+                return $named('Video', $attrs['title'] ?? '');
+            case YouTube::NODE:
+                $video = (string) ($attrs['video'] ?? '');
+
+                return $video === '' ? '' : trim((trim((string) ($attrs['caption'] ?? '')) ?: 'YouTube').' ('.YouTube::url($video, is_numeric($attrs['start'] ?? null) ? (int) $attrs['start'] : null).')');
+            default:
+                return null;
+        }
     }
 
     /**
@@ -206,7 +261,7 @@ final class TiptapToMarkdown
             }
 
             if (($node['type'] ?? '') === 'inlineMath') {
-                $out .= '$'.($node['attrs']['latex'] ?? '').'$';
+                $out .= $this->plain ? ($node['attrs']['latex'] ?? '') : '$'.($node['attrs']['latex'] ?? '').'$';
 
                 continue;
             }
@@ -218,7 +273,9 @@ final class TiptapToMarkdown
             }
 
             if (($node['type'] ?? '') === 'pageLink') {
-                $out .= $this->pageLink($node['attrs'] ?? []);
+                $out .= $this->plain
+                    ? (trim((string) ($node['attrs']['text'] ?? '')) ?: trim((string) ($node['attrs']['title'] ?? '')))
+                    : $this->pageLink($node['attrs'] ?? []);
 
                 continue;
             }
@@ -227,6 +284,16 @@ final class TiptapToMarkdown
             $marks = [];
             foreach ($node['marks'] ?? [] as $mark) {
                 $marks[$mark['type']] = $mark;
+            }
+
+            // The words, and where a link to elsewhere goes after them
+            if ($this->plain) {
+                $href = (string) ($marks['link']['attrs']['href'] ?? '');
+                $out .= preg_match('#^(https?:|mailto:)#i', $href) === 1 && $href !== $text && 'mailto:'.$text !== $href
+                    ? "{$text} ({$href})"
+                    : $text;
+
+                continue;
             }
 
             if (isset($marks['code'])) {
