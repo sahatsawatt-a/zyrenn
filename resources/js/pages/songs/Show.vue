@@ -11,7 +11,7 @@ import LearnGuide from '@/features/music/components/LearnGuide.vue';
 import { useLevel } from '@/features/music/composables/useLevel';
 import { chordNotes } from '@/features/music/lib/chords';
 import { PATTERNS, writePattern } from '@/features/music/lib/patterns';
-import { newTrack } from '@/features/music/lib/song';
+import { newTrack, standingInMessage } from '@/features/music/lib/song';
 import { chordsOf } from '@/features/music/lib/theory';
 import LyricsDialog from '@/features/music/components/LyricsDialog.vue';
 import LyricsView from '@/features/music/components/LyricsView.vue';
@@ -249,6 +249,10 @@ const exportWav = async () => {
             {
                 progress: (bars) => (exportedBars.value = bars),
                 signal: stopExport.signal,
+                standingIn: (instruments) =>
+                    toast.warning(standingInMessage(instruments), {
+                        duration: 10000,
+                    }),
             },
         );
         const file = await uploadToDrive(

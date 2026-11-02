@@ -4,7 +4,7 @@ import type { Ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Studio, follow } from '../engine/studio';
 import * as Tone from 'tone';
-import { barBeat, songBeats } from '../lib/song';
+import { barBeat, songBeats, standingInMessage } from '../lib/song';
 import { secondsAt } from '../lib/tempo';
 import type { Note, SongContent, Track } from '../lib/song';
 import { useTakes } from './useTakes';
@@ -103,6 +103,19 @@ export function useStudio(
         latency.value = studio.latency();
     };
 
+    // Said once each: a song's sound changing with no word looks like a bug
+    const warned = new Set<string>();
+    const warnOfStandIns = () => {
+        const fresh = studio.standingIn().filter((one) => !warned.has(one));
+
+        if (fresh.length) {
+            fresh.forEach((one) => warned.add(one));
+            toast.warning(standingInMessage([...new Set(fresh)]), {
+                duration: 10000,
+            });
+        }
+    };
+
     // ---- playing ----
     /** Play from a beat; the time on the audio clock the song starts at. */
     const play = async (from = 0) => {
@@ -110,6 +123,7 @@ export function useStudio(
         studio.sync(content.value);
         // The sampled instruments' notes, the first time
         await studio.ready();
+        warnOfStandIns();
         studio.counting = recording.value;
         const start = studio.play(
             from,

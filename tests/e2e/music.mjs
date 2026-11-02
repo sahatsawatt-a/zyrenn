@@ -283,6 +283,45 @@ const failedDesk = await runBoard(
             ) >
                 44100 * 2 * 2 * 9,
         );
+
+        // ------------------------------------------- Recordings that won't load
+        // Nothing the browser can read, so the instrument falls back to its
+        // stand-in; said, on Play and on Export, rather than just sounding worse
+        const unreadable = (route) =>
+            route.fulfill({ status: 200, body: 'not sound' });
+        await page.route('**/music-samples/**', unreadable);
+        await page.reload();
+        await byTest('music-play').click();
+        await soon(
+            'Play says when an instrument’s recordings couldn’t load',
+            async () =>
+                (await page.getByText('couldn’t load, so a simpler').count()) >
+                0,
+            '',
+            { timeout: 15000 },
+        );
+        await byTest('music-stop').click();
+        // (afresh, so what Export says isn't what Play left on the screen)
+        await page.reload();
+        await byTest('music-export').click();
+        await byTest('music-export-wav').click();
+        await soon(
+            'so does Export',
+            async () =>
+                (await page.getByText('couldn’t load, so a simpler').count()) >
+                0,
+            '',
+            { timeout: 20000 },
+        );
+        await soon(
+            'and the song still exports',
+            async () =>
+                (await page.getByText(`Saved “${TITLE}.wav”`).count()) > 0,
+            '',
+            { timeout: 20000 },
+        );
+        await page.unroute('**/music-samples/**', unreadable);
+        await page.reload();
         await page.screenshot({ path: `${SHOTS}/music.png` });
 
         // ------------------------------------------------------ In a note

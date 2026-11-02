@@ -170,24 +170,33 @@ function peaksOf(buffer: AudioBuffer): Float32Array {
     return peaks;
 }
 
-/** The shared reverb and delay, each fed by what the tracks send it. */
-function effects(out: Tone.ToneAudioNode) {
-    const reverb = new Tone.Reverb({ decay: 2.8, preDelay: 0.01, wet: 1 });
+/** The room the reverb is. */
+const ROOM = { decay: 2.8, preDelay: 0.01, wet: 1 };
+
+/**
+ * The shared reverb and delay, each fed by what the tracks send it. Given
+ * `roomOut`, what goes to the reverb goes there instead, to be put through
+ * the room later.
+ */
+function effects(out: Tone.ToneAudioNode, roomOut?: Tone.ToneAudioNode) {
+    const reverb = roomOut ? null : new Tone.Reverb(ROOM);
     const delay = new Tone.FeedbackDelay({
         delayTime: '8n',
         feedback: 0.3,
         wet: 1,
     });
-    const reverbIn = new Tone.Gain(1).chain(reverb, out);
+    const reverbIn = new Tone.Gain(1).chain(
+        ...(reverb ? [reverb, out] : [roomOut!]),
+    );
     const delayIn = new Tone.Gain(1).chain(delay, out);
 
     return {
         reverbIn,
         delayIn,
-        ready: reverb.ready,
+        ready: reverb?.ready ?? Promise.resolve(),
         dispose: () =>
             [reverb, delay, reverbIn, delayIn].forEach((node) =>
-                node.dispose(),
+                node?.dispose(),
             ),
     };
 }
@@ -593,6 +602,13 @@ export class Studio {
         ]);
     }
 
+    /** The instruments that couldn't load, playing a simpler sound for now. */
+    standingIn(): string[] {
+        return [...this.played.values()]
+            .filter((played) => played.voice?.standingIn?.())
+            .map((played) => played.instrument);
+    }
+
     // ------------------------------------------------------------ Playing
 
     /** Whether the metronome is heard anyway, while recording. */
@@ -690,7 +706,9 @@ const RING_OUT = 3;
  * render takes four times as long each time the song doubles -- a full song
  * never finishes. Adding pieces is the same sound because all that follows a
  * note is linear; the ceiling, which isn't, goes on after they are added.
- * Takes are few and long, so they are one piece of their own.
+ * Takes are few and long, so they are one piece of their own. The reverb is
+ * the heaviest thing a piece would hold, so the pieces only say what goes to
+ * it, and all of that goes through one room at the end.
  */
 export async function renderSong(
     edited: SongContent,
@@ -698,12 +716,15 @@ export async function renderSong(
     {
         progress,
         signal,
+        standingIn,
         pieceSeconds = 4,
     }: {
         /** Told how many of the song's bars are done. */
         progress?: (bars: number) => void;
         /** Stops it between pieces, with an AbortError. */
         signal?: AbortSignal;
+        /** Told the instruments that couldn't load, once it knows. */
+        standingIn?: (instruments: string[]) => void;
         /** How long a piece is, at least. */
         pieceSeconds?: number;
     } = {},
@@ -740,12 +761,40 @@ export async function renderSong(
         );
     }
 
+    const missing = [...samples]
+        .filter(([, loaded]) => loaded && !loaded.size)
+        .map(([instrument]) => instrument);
+
+    if (missing.length) {
+        standingIn?.(missing);
+    }
+
     const sampleRate = Tone.getContext().sampleRate;
-    const mix = new AudioBuffer({
-        numberOfChannels: 2,
-        length: Math.ceil((songSeconds(song) + RING_OUT) * sampleRate),
-        sampleRate,
-    });
+    const length = Math.ceil((songSeconds(song) + RING_OUT) * sampleRate);
+    const stereo = () =>
+        new AudioBuffer({ numberOfChannels: 2, length, sampleRate });
+    const mix = stereo();
+    const toRoom = playing.some((track) => (track.reverb ?? 0) > 0)
+        ? stereo()
+        : null;
+
+    /** `from`'s channels from `first` on, added into `into` from `start` on. */
+    const add = (
+        into: AudioBuffer,
+        from: AudioBuffer,
+        first: number,
+        start: number,
+    ) => {
+        for (let c = 0; c < 2; c++) {
+            const to = into.getChannelData(c);
+            const sound = from.getChannelData(first + c);
+            const most = Math.min(sound.length, to.length - start);
+
+            for (let i = 0; i < most; i++) {
+                to[start + i] += sound[i];
+            }
+        }
+    };
 
     /** `seconds` of sound from `build`, added into the mix from `at` on. */
     const addIn = async (
@@ -761,28 +810,47 @@ export async function renderSong(
         // them left waiting for the collector runs a phone out of memory
         const made: { dispose(): unknown }[] = [];
         let done: Tone.BaseContext | null = null;
-        const rendered = await Tone.Offline(async (context) => {
-            done = context;
-            const out = new Tone.Gain(1).toDestination();
-            const fx = effects(out);
-            made.push(out, fx);
-            await fx.ready;
-            build(out, fx, (node) => made.push(node));
-        }, seconds);
+        // Four channels: the sound itself, then what goes to the room
+        const rendered = await Tone.Offline(
+            async (context) => {
+                done = context;
+                const raw = context.rawContext;
+                const split = () => raw.createChannelSplitter(2);
+                const [dry, room] = [split(), split()];
+                const into = raw.createChannelMerger(4);
+                dry.connect(into, 0, 0);
+                dry.connect(into, 1, 1);
+                room.connect(into, 0, 2);
+                room.connect(into, 1, 3);
+                into.connect(raw.destination);
+                const stereoInto = (split: ChannelSplitterNode) => {
+                    const gain = new Tone.Gain(1);
+                    // Always two: a splitter takes one channel as the left only
+                    gain.channelCount = 2;
+                    gain.channelCountMode = 'explicit';
+                    gain.connect(split);
+
+                    return gain;
+                };
+                const out = stereoInto(dry);
+                const roomOut = stereoInto(room);
+                const fx = effects(out, roomOut);
+                made.push(out, roomOut, fx);
+                build(out, fx, (node) => made.push(node));
+            },
+            seconds,
+            4,
+        );
         const sound = rendered.get() as AudioBuffer;
+        const start = Math.round(at * sampleRate);
+        add(mix, sound, 0, start);
+
+        if (toRoom) {
+            add(toRoom, sound, 2, start);
+        }
+
         made.forEach((node) => node.dispose());
         (done as Tone.BaseContext | null)?.dispose();
-        const start = Math.round(at * sampleRate);
-
-        for (let c = 0; c < 2; c++) {
-            const into = mix.getChannelData(c);
-            const from = sound.getChannelData(c);
-            const length = Math.min(from.length, into.length - start);
-
-            for (let i = 0; i < length; i++) {
-                into[start + i] += from[i];
-            }
-        }
     };
 
     if (sounds.size) {
@@ -867,6 +935,16 @@ export async function renderSong(
         progress?.(piece.toBar);
         // A moment for the collector to catch up
         await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    if (toRoom) {
+        signal?.throwIfAborted();
+        const heardInRoom = await Tone.Offline(async () => {
+            const reverb = new Tone.Reverb(ROOM).toDestination();
+            await reverb.ready;
+            new Tone.Player(toRoom).connect(reverb).start(0);
+        }, mix.duration);
+        add(mix, heardInRoom.get() as AudioBuffer, 0, 0);
     }
 
     // The ceiling live play has, on what the pieces came to together

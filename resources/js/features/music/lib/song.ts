@@ -128,6 +128,16 @@ export const INSTRUMENTS: Record<
     audio: [{ value: 'audio', label: 'Recording' }],
 };
 
+/** An instrument's name as a person reads it. */
+export const instrumentName = (instrument: string) =>
+    Object.values(INSTRUMENTS)
+        .flat()
+        .find(({ value }) => value === instrument)?.label ?? instrument;
+
+/** Said when instruments' recordings couldn't load: what is heard instead. */
+export const standingInMessage = (instruments: string[]) =>
+    `${instruments.map(instrumentName).join(', ')} couldn’t load, so a simpler sound is playing. Check your connection and reload the page.`;
+
 /** The instruments played from recordings, which are credited where chosen. */
 export const SAMPLED = [
     'piano',

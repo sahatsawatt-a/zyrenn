@@ -22,6 +22,8 @@ export type Voice = {
     dispose(): void;
     /** Settled once it can sound: a sampled one has its notes loaded. */
     ready?: Promise<void>;
+    /** Whether a sampled one couldn't load, and plays a simpler sound. */
+    standingIn?: () => boolean;
 };
 
 /** A note's pitch moving (lib/song.ts), with how long a beat lasts there. */
@@ -377,87 +379,103 @@ function kit(electro: boolean): Voice {
             output,
         );
 
-    const drums: Record<number, Drum> = {
-        36: membrane(
-            'C1',
-            electro
-                ? {
-                      pitchDecay: 0.2,
-                      octaves: 8,
-                      envelope: { attack: 0.001, decay: 0.9, sustain: 0 },
-                  }
-                : {
-                      pitchDecay: 0.05,
-                      octaves: 6,
-                      envelope: { attack: 0.001, decay: 0.4, sustain: 0 },
-                  },
-            output,
-        ),
-        38: noise(
-            {
-                noise: { type: 'white' },
-                envelope: {
-                    attack: 0.001,
-                    decay: electro ? 0.25 : 0.18,
-                    sustain: 0,
-                },
-                volume: -8,
-            },
-            new Tone.Filter(electro ? 1800 : 1200, 'highpass'),
-            output,
+    // Each made when it is first struck: a kit is dozens of oscillators running
+    // whether or not they are heard, and a song plays few of its drums
+    const makers: Record<number, () => Drum> = {
+        36: () =>
             membrane(
-                'G2',
+                'C1',
+                electro
+                    ? {
+                          pitchDecay: 0.2,
+                          octaves: 8,
+                          envelope: { attack: 0.001, decay: 0.9, sustain: 0 },
+                      }
+                    : {
+                          pitchDecay: 0.05,
+                          octaves: 6,
+                          envelope: { attack: 0.001, decay: 0.4, sustain: 0 },
+                      },
+                output,
+            ),
+        38: () =>
+            noise(
                 {
-                    pitchDecay: 0.01,
-                    octaves: 2,
-                    envelope: { attack: 0.001, decay: 0.1, sustain: 0 },
-                    volume: -10,
+                    noise: { type: 'white' },
+                    envelope: {
+                        attack: 0.001,
+                        decay: electro ? 0.25 : 0.18,
+                        sustain: 0,
+                    },
+                    volume: -8,
+                },
+                new Tone.Filter(electro ? 1800 : 1200, 'highpass'),
+                output,
+                membrane(
+                    'G2',
+                    {
+                        pitchDecay: 0.01,
+                        octaves: 2,
+                        envelope: { attack: 0.001, decay: 0.1, sustain: 0 },
+                        volume: -10,
+                    },
+                    output,
+                ),
+            ),
+        39: () =>
+            noise(
+                {
+                    noise: { type: 'pink' },
+                    envelope: { attack: 0.001, decay: 0.12, sustain: 0 },
+                    volume: -6,
+                },
+                new Tone.Filter({ frequency: 1500, type: 'bandpass', Q: 1 }),
+                output,
+            ),
+        42: () => hat(0.05, -16),
+        46: () => hat(0.35, -18),
+        45: () => tom('G2'),
+        48: () => tom('C3'),
+        50: () => tom('E3'),
+        49: () =>
+            metal(
+                300,
+                {
+                    envelope: { attack: 0.001, decay: 1.4, release: 0.2 },
+                    harmonicity: 5.1,
+                    modulationIndex: 40,
+                    resonance: 5000,
+                    octaves: 1.5,
+                    volume: -20,
                 },
                 output,
             ),
-        ),
-        39: noise(
-            {
-                noise: { type: 'pink' },
-                envelope: { attack: 0.001, decay: 0.12, sustain: 0 },
-                volume: -6,
-            },
-            new Tone.Filter({ frequency: 1500, type: 'bandpass', Q: 1 }),
-            output,
-        ),
-        42: hat(0.05, -16),
-        46: hat(0.35, -18),
-        45: tom('G2'),
-        48: tom('C3'),
-        50: tom('E3'),
-        49: metal(
-            300,
-            {
-                envelope: { attack: 0.001, decay: 1.4, release: 0.2 },
-                harmonicity: 5.1,
-                modulationIndex: 40,
-                resonance: 5000,
-                octaves: 1.5,
-                volume: -20,
-            },
-            output,
-        ),
-        51: metal(
-            500,
-            {
-                envelope: { attack: 0.001, decay: 0.9, release: 0.2 },
-                harmonicity: 3.1,
-                modulationIndex: 20,
-                resonance: 7000,
-                octaves: 1,
-                volume: -22,
-            },
-            output,
-        ),
+        51: () =>
+            metal(
+                500,
+                {
+                    envelope: { attack: 0.001, decay: 0.9, release: 0.2 },
+                    harmonicity: 3.1,
+                    modulationIndex: 20,
+                    resonance: 7000,
+                    octaves: 1,
+                    volume: -22,
+                },
+                output,
+            ),
+    };
+
+    const drums = new Map<number, Drum>();
+    const drum = (p: number) => {
+        if (!drums.has(p) && makers[p]) {
+            drums.set(p, makers[p]());
+        }
+
+        return drums.get(p);
     };
 
     const strike = (p: number, time: number, velocity: number) =>
-        drums[p]?.strike(time, velocity);
+        drum(p)?.strike(time, velocity);
 
     return {
         output,
@@ -466,8 +484,8 @@ function kit(electro: boolean): Voice {
         up: () => {},
         allOff: () => {},
         dispose: () => {
-            Object.values(drums).forEach((drum) =>
-                drum.nodes.forEach((node) => node.dispose()),
+            drums.forEach((made) =>
+                made.nodes.forEach((node) => node.dispose()),
             );
             output.dispose();
         },
@@ -852,6 +870,7 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
     return {
         output,
         ready,
+        standingIn: () => standIn !== null,
         hit: (p, time, duration, velocity, moving) =>
             standIn
                 ? standIn.hit(p, time, duration, velocity)
