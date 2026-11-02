@@ -10,6 +10,7 @@ import {
     Plus,
     Settings2,
     Trash2,
+    CloudRain,
 } from '@lucide/vue';
 import { useElementSize } from '@vueuse/core';
 import { toast } from 'vue-sonner';
@@ -229,7 +230,10 @@ const drawn = computed(() => {
     for (const track of props.content.tracks) {
         let d = '';
 
-        if (track.kind === 'audio') {
+        if (track.kind === 'noise') {
+            // The whole song long: it has no notes to mark
+            d = `M0 ${height * 0.3}h${width.value}v${height * 0.4}h-${width.value}z`;
+        } else if (track.kind === 'audio') {
             for (const take of track.takes ?? []) {
                 const x = take.at * px.value;
                 const w = Math.max(
@@ -314,6 +318,10 @@ const waitingLines = computed(
                             v-else-if="track.kind === 'audio'"
                             class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
                         />
+                        <CloudRain
+                            v-else-if="track.kind === 'noise'"
+                            class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
+                        />
                         <KeyboardMusic
                             v-else
                             class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
@@ -383,7 +391,11 @@ const waitingLines = computed(
                                 />
                             </div>
                             <div class="grid gap-1">
-                                <Label>Instrument</Label>
+                                <Label>{{
+                                    track.kind === 'noise'
+                                        ? 'Sound'
+                                        : 'Instrument'
+                                }}</Label>
                                 <Select v-model="track.instrument">
                                     <SelectTrigger
                                         class="w-full"
@@ -516,9 +528,11 @@ const waitingLines = computed(
                             :class="
                                 track.kind === 'audio'
                                     ? 'fill-emerald-500/25 stroke-emerald-500/60'
-                                    : track.kind === 'drums'
-                                      ? 'fill-orange-500'
-                                      : 'fill-primary'
+                                    : track.kind === 'noise'
+                                      ? 'fill-sky-500/25'
+                                      : track.kind === 'drums'
+                                        ? 'fill-orange-500'
+                                        : 'fill-primary'
                             "
                         />
                     </svg>
@@ -618,6 +632,12 @@ const waitingLines = computed(
                         @select="add('audio')"
                     >
                         <AudioLines /> Recording: voice, guitar
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="music-add-noise"
+                        @select="add('noise')"
+                    >
+                        <CloudRain /> Background: rain, noise
                     </DropdownMenuItem>
                     <DropdownMenuItem
                         v-if="full"

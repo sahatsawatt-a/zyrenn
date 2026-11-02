@@ -160,7 +160,9 @@ export function writeMidi(
             })),
     ];
 
-    const played = song.tracks.filter((one) => one.kind !== 'audio');
+    const played = song.tracks.filter(
+        (one) => one.kind === 'drums' || one.kind === 'notes',
+    );
     // Drums on channel 10 (9 from 0); the rest in turn on the others
     const others = [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
     let next = 0;

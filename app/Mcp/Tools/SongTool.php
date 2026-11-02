@@ -194,6 +194,10 @@ abstract class SongTool extends FiledTool
      */
     protected function writeInto(array &$track, array $change, int $beats, int $bars, ?Owner $owner = null, float $tempo = 100): ?string
     {
+        if ($track['kind'] === 'noise' && (isset($change['pattern']) || isset($change['chords']))) {
+            return 'a noise track plays by itself, with no notes.';
+        }
+
         if (isset($change['pattern'])) {
             if ($track['kind'] !== 'drums') {
                 return 'a pattern goes on a drum track.';

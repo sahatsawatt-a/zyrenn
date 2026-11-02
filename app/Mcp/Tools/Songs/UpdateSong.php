@@ -18,7 +18,7 @@ Change a song, sending only what changes: "title", "folder", "tempo", "beats", "
 "sections" (named parts by bar), "copy" (bars copied to another place, see its field),
 "key" ("C" to "B", "F#", "Bb") and "scale" ("major" or "minor");
 and "tracks", a list of changes in order, each one of:
-- {"add": {"name", "kind": "drums", "notes" or "audio", "instrument", "notes": [...]}} -- a new track
+- {"add": {"name", "kind": "drums", "notes", "audio" or "noise", "instrument", "notes": [...]}} -- a new track; "noise" plays "rain", "white", "pink" or "brown" for as long as the song does
   (it may take "pattern" or "chords", below; an audio one is empty, for recording in the app); its id
   comes back in "added".
 - {"id": TRACK, ...} -- a track by its id (get-song), with any of: "name", "instrument", "volume" (dB,
@@ -184,12 +184,20 @@ class UpdateSong extends SongTool
 
         if (isset($change['add'])) {
             $track = (array) $change['add'];
-            $kind = in_array($track['kind'] ?? null, ['drums', 'notes', 'audio'], true) ? $track['kind'] : 'notes';
+            $kind = in_array($track['kind'] ?? null, SongContent::KINDS, true) ? $track['kind'] : 'notes';
             $taken = array_column($content['tracks'], 'id');
             $id = 't'.(count($taken) + 1);
 
             while (in_array($id, $taken, true)) {
                 $id .= 'x';
+            }
+
+            // Noise plays by itself: which, and how loud, is all it has
+            if ($kind === 'noise') {
+                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute'])), 'id' => $id, 'kind' => 'noise'];
+                $added[] = $id;
+
+                return null;
             }
 
             // An audio track is empty, for its takes to be recorded in the app
@@ -236,6 +244,10 @@ class UpdateSong extends SongTool
             if (array_key_exists($key, $change)) {
                 $track[$key] = $change[$key];
             }
+        }
+
+        if ($track['kind'] === 'noise' && (isset($change['notes']) || isset($change['add_notes']))) {
+            return 'a noise track plays by itself, with no notes.';
         }
 
         if ($track['kind'] === 'audio' && (isset($change['notes']) || isset($change['add_notes']))) {

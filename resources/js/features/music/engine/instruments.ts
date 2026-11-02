@@ -1,4 +1,6 @@
 import * as Tone from 'tone';
+import { NOISE_SECONDS, noiseChannel } from '../lib/noise';
+import type { NoiseKind } from '../lib/noise';
 
 // The instruments a track plays, all made by synthesis here -- nothing to
 // download, nothing to license, ready the moment the page is. Each is a
@@ -24,6 +26,10 @@ export type Voice = {
     ready?: Promise<void>;
     /** Whether a sampled one couldn't load, and plays a simpler sound. */
     standingIn?: () => boolean;
+    /** A held one's sound on from `time`, at `into` seconds of it. */
+    hold?(time: number, into?: number): void;
+    /** And off from `time`. */
+    letGo?(time: number): void;
 };
 
 /** A note's pitch moving (lib/song.ts), with how long a beat lasts there. */
@@ -904,6 +910,73 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
     };
 }
 
+// ------------------------------------------------------------------ Noise
+
+const NOISES = ['white', 'pink', 'brown', 'rain'];
+
+/** Each noise, made once for the rate it is played at. */
+const noises = new Map<string, AudioBuffer>();
+
+function noiseBuffer(kind: NoiseKind, rate: number): AudioBuffer {
+    const key = `${kind}@${rate}`;
+    let made = noises.get(key);
+
+    if (!made) {
+        const length = Math.round(NOISE_SECONDS * rate);
+        made = new AudioBuffer({
+            numberOfChannels: 2,
+            length,
+            sampleRate: rate,
+        });
+        // Two unrelated channels: wide, around the listener, not in one spot
+        made.copyToChannel(
+            noiseChannel(kind, length, rate, 1) as Float32Array<ArrayBuffer>,
+            0,
+        );
+        made.copyToChannel(
+            noiseChannel(kind, length, rate, 2) as Float32Array<ArrayBuffer>,
+            1,
+        );
+        noises.set(key, made);
+    }
+
+    return made;
+}
+
+/** Noise held for as long as the song plays, going round; no notes. */
+function held(kind: NoiseKind): Voice {
+    const player = new Tone.Player({
+        url: noiseBuffer(kind, Tone.getContext().sampleRate),
+        loop: true,
+        fadeIn: 0.05,
+        fadeOut: 0.3,
+    });
+    let sounding = false;
+
+    const letGo = (time: number) => {
+        if (sounding) {
+            sounding = false;
+            player.stop(time);
+        }
+    };
+
+    return {
+        output: player,
+        hit: () => {},
+        down: () => {},
+        up: () => {},
+        allOff: () => letGo(now()),
+        dispose: () => player.dispose(),
+        hold: (time, into = 0) => {
+            if (!sounding) {
+                sounding = true;
+                player.start(time, into % NOISE_SECONDS);
+            }
+        },
+        letGo,
+    };
+}
+
 /**
  * The voice for an instrument; an unknown one plays the piano. Given
  * `samples` (samplesFor), a sampled one uses those and fetches nothing.
@@ -911,6 +984,10 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
 export function makeVoice(instrument: string, samples?: Samples): Voice {
     if (instrument === 'kit' || instrument === 'electro') {
         return kit(instrument === 'electro');
+    }
+
+    if (NOISES.includes(instrument)) {
+        return held(instrument as NoiseKind);
     }
 
     const kept = SAMPLED[instrument];

@@ -295,7 +295,11 @@ export function useStudio(
     const waking = new Set<number>();
 
     const down = async (p: number, velocity = 0.8) => {
-        if (!track.value || track.value.kind === 'audio') {
+        if (
+            !track.value ||
+            track.value.kind === 'audio' ||
+            track.value.kind === 'noise'
+        ) {
             return;
         }
 

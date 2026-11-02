@@ -11,6 +11,7 @@ import LearnGuide from '@/features/music/components/LearnGuide.vue';
 import { useLevel } from '@/features/music/composables/useLevel';
 import { chordNotes } from '@/features/music/lib/chords';
 import { PATTERNS, writePattern } from '@/features/music/lib/patterns';
+import NoisePanel from '@/features/music/components/NoisePanel.vue';
 import { newTrack, standingInMessage } from '@/features/music/lib/song';
 import { chordsOf } from '@/features/music/lib/theory';
 import LyricsDialog from '@/features/music/components/LyricsDialog.vue';
@@ -352,7 +353,9 @@ const exportWav = async () => {
                             ? 'tap a step to put a hit there'
                             : studio.track.value.kind === 'audio'
                               ? 'record, then drag a take to move it or its edges to trim it'
-                              : 'press on the roll to put a note, drag to draw it out'
+                              : studio.track.value.kind === 'noise'
+                                ? 'plays for as long as the song does'
+                                : 'press on the roll to put a note, drag to draw it out'
                     }}
                 </span>
             </h2>
@@ -374,6 +377,11 @@ const exportWav = async () => {
                 :editable="editable"
                 @select="selected = $event"
             />
+            <NoisePanel
+                v-else-if="studio.track.value.kind === 'noise'"
+                :track="studio.track.value"
+                :editable="editable"
+            />
             <PianoRoll
                 v-else
                 :key="`roll-${studio.track.value.id}`"
@@ -387,7 +395,11 @@ const exportWav = async () => {
         </section>
 
         <PlayKeys
-            v-if="studio.track.value && studio.track.value.kind !== 'audio'"
+            v-if="
+                studio.track.value &&
+                studio.track.value.kind !== 'audio' &&
+                studio.track.value.kind !== 'noise'
+            "
             :studio="studio"
         />
         <ChordStrip

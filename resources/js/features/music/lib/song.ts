@@ -5,7 +5,7 @@ import { beatAt, secondsAt } from './tempo';
 // is a note on its General MIDI pitch, so the step grid is a view of the same
 // notes.
 
-export type TrackKind = 'drums' | 'notes' | 'audio';
+export type TrackKind = 'drums' | 'notes' | 'audio' | 'noise';
 
 export type Note = {
     /** MIDI pitch: 60 is middle C; on drums, which drum. */
@@ -126,6 +126,12 @@ export const INSTRUMENTS: Record<
         { value: 'fm-piano', label: 'Synth piano' },
     ],
     audio: [{ value: 'audio', label: 'Recording' }],
+    noise: [
+        { value: 'rain', label: 'Rain' },
+        { value: 'white', label: 'White noise' },
+        { value: 'pink', label: 'Pink noise, softer' },
+        { value: 'brown', label: 'Brown noise, deepest' },
+    ],
 };
 
 /** An instrument's name as a person reads it. */
@@ -203,8 +209,12 @@ export const newId = (taken: string[] = []) => {
 /** A new track of a kind, with a name that is not taken yet. */
 export function newTrack(kind: TrackKind, tracks: Track[]): Track {
     const instrument = INSTRUMENTS[kind][0];
-    const base =
-        kind === 'drums' ? 'Drums' : kind === 'audio' ? 'Recording' : 'Piano';
+    const base = {
+        drums: 'Drums',
+        audio: 'Recording',
+        noise: 'Background',
+        notes: 'Piano',
+    }[kind];
     let name = base;
 
     for (let n = 2; tracks.some((track) => track.name === name); n++) {

@@ -12,13 +12,15 @@ namespace App\Support\Music;
  */
 final class SongContent
 {
-    public const KINDS = ['drums', 'notes', 'audio'];
+    public const KINDS = ['drums', 'notes', 'audio', 'noise'];
 
     /** What each kind of track may play. */
     public const INSTRUMENTS = [
         'drums' => ['kit', 'electro'],
         'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'eguitar', 'jazzguitar', 'overdrive', 'rockguitar', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
         'audio' => ['audio'],
+        // Held under the whole song, with no notes
+        'noise' => ['rain', 'white', 'pink', 'brown'],
     ];
 
     /** The keys a song may be in; its chord strip plays their chords. */
@@ -90,6 +92,8 @@ final class SongContent
 
             if ($kind === 'audio') {
                 $clean['takes'] = self::takes((array) ($track['takes'] ?? []));
+            } elseif ($kind === 'noise') {
+                $clean['notes'] = [];
             } else {
                 $clean['notes'] = self::notes((array) ($track['notes'] ?? []), self::MOST_NOTES - $notes);
                 $notes += count($clean['notes']);

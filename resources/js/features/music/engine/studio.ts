@@ -208,6 +208,8 @@ function channelOf(track: Track, out: Tone.ToneAudioNode, fx: Effects) {
     const channel = new Tone.Channel({
         volume: track.volume,
         pan: track.pan,
+        // Noise keeps its two sides; on one channel it would sit in one spot
+        ...(track.kind === 'noise' ? { channelCount: 2 } : {}),
     }).connect(out);
     const reverb = new Tone.Gain(track.reverb ?? 0).connect(fx.reverbIn);
     const delay = new Tone.Gain(track.delay ?? 0).connect(fx.delayIn);
@@ -501,6 +503,15 @@ export class Studio {
         if (!played.voice) {
             played.voice = makeVoice(track.instrument);
             played.voice.output.connect(played.channel);
+
+            // Added or changed while the song plays: on at once
+            if (Tone.getTransport().state === 'started') {
+                played.voice.hold?.(Tone.now());
+            }
+        }
+
+        if (track.kind === 'noise') {
+            return;
         }
 
         const notes = fingerprint(track.notes ?? []);
@@ -637,6 +648,7 @@ export class Studio {
         }
 
         transport.start(start, ticks(beat));
+        this.played.forEach((played) => played.voice?.hold?.(start));
 
         return start;
     }
@@ -876,6 +888,22 @@ export async function renderSong(
                         keep(player);
                     }
                 }
+            }
+        });
+    }
+
+    // Noise is long, and just one source going round: a piece of its own too
+    const noises = playing.filter((track) => track.kind === 'noise');
+
+    if (noises.length) {
+        await addIn(0, mix.duration, (out, fx, keep) => {
+            for (const track of noises) {
+                const { channel, reverb, delay } = channelOf(track, out, fx);
+                const voice = makeVoice(track.instrument);
+                [channel, reverb, delay, voice].forEach(keep);
+                voice.output.connect(channel);
+                voice.hold?.(0);
+                voice.letGo?.(mix.duration - 0.3);
             }
         });
     }

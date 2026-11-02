@@ -284,6 +284,34 @@ const failedDesk = await runBoard(
                 44100 * 2 * 2 * 9,
         );
 
+        // ------------------------------------------------- Background sound
+        await byTest('music-add-track').click();
+        await byTest('music-add-noise').click();
+        await soon(
+            'a background track offers its sound, its level and a switch, and no keys',
+            async () =>
+                (await byTest('music-noise').count()) === 1 &&
+                (await byTest('music-noise-on').count()) === 1 &&
+                (await byTest('music-roll').count()) === 0,
+        );
+        await byTest('music-noise-kind').click();
+        await page
+            .getByRole('option', { name: 'Brown noise, deepest' })
+            .click();
+        await byTest('music-noise-on').click();
+        await soon(
+            'its sound and its switch are kept with the song',
+            async () => {
+                const noise = contentOf(ref).tracks.find(
+                    (one) => one.kind === 'noise',
+                );
+
+                return noise?.instrument === 'brown' && noise.mute === true;
+            },
+            '',
+            { timeout: 10000 },
+        );
+
         // ------------------------------------------- Recordings that won't load
         // Nothing the browser can read, so the instrument falls back to its
         // stand-in; said, on Play and on Export, rather than just sounding worse
@@ -337,7 +365,7 @@ const failedDesk = await runBoard(
             'a song shown in a note says what it is',
             async () =>
                 (await block.innerText()).includes(TITLE) &&
-                (await block.innerText()).includes('2 tracks'),
+                (await block.innerText()).includes('3 tracks'),
             () => block.innerText(),
         );
         await byTest('song-block-play').click();

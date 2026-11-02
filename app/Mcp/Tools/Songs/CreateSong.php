@@ -19,6 +19,7 @@ notes play the recorded "piano" (a grand), "strings" (cellos low, violins high),
 "contrabass", "violin", "guitar" (acoustic), "eguitar" (electric, clean), "jazzguitar", "overdrive" (electric, driven), "rockguitar" (electric, a rock lead), "harp", "horn", "trumpet", "flute", "ebass" (electric
 bass), or the synthesised "choir", "timpani", "keys" (electric piano), "bass", "lead", "pad", "pluck",
 "bell", "fm-piano". A track of "kind": "audio" is made empty, for recording in the app (a vocal).
+A track of "kind": "noise" plays "rain", "white", "pink" or "brown" for as long as the song does, with no notes; "volume" (dB) sets its level.
 
 TEXT.self::NOTES_HELP."\n".self::WRITE_HELP."\n".self::LYRICS_HELP.<<<'TEXT'
 
@@ -78,12 +79,19 @@ class CreateSong extends SongTool
             $tracks = [];
 
             foreach ($validated['tracks'] as $at => $track) {
-                $kind = in_array($track['kind'] ?? null, ['drums', 'notes', 'audio'], true) ? $track['kind'] : 'notes';
+                $kind = in_array($track['kind'] ?? null, SongContent::KINDS, true) ? $track['kind'] : 'notes';
                 $id = $track['id'] ?? 't'.($at + 1);
 
                 // An audio track is empty, for its takes to be recorded in the app
                 if ($kind === 'audio') {
                     $tracks[] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
+
+                    continue;
+                }
+
+                // Noise plays by itself: which, and how loud, is all it has
+                if ($kind === 'noise') {
+                    $tracks[] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute'])), 'id' => $id, 'kind' => 'noise'];
 
                     continue;
                 }

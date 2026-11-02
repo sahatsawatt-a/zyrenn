@@ -106,6 +106,39 @@ class McpSongsTest extends TestCase
         $this->assertArrayNotHasKey('vib', $notes[2]);
     }
 
+    public function test_a_noise_track_plays_a_kind_of_noise_and_holds_no_notes()
+    {
+        $user = User::factory()->create();
+
+        UserServer::actingAs($user)->tool(CreateSong::class, [
+            'title' => 'To sleep by',
+            'bars' => 2,
+            'tracks' => [
+                ['name' => 'Rain', 'kind' => 'noise', 'instrument' => 'rain', 'volume' => -12, 'notes' => [['p' => 'C4', 'bar' => 1, 'beat' => 1]]],
+                ['name' => 'Hiss', 'kind' => 'noise', 'instrument' => 'piano'],
+            ],
+        ])->assertOk();
+
+        [$rain, $other] = Song::query()->where('title', 'To sleep by')->sole()->content['tracks'];
+
+        $this->assertSame(['noise', 'rain', -12, []], [$rain['kind'], $rain['instrument'], $rain['volume'], $rain['notes']]);
+        // Not a noise: the first that is
+        $this->assertSame('rain', $other['instrument']);
+
+        $song = Song::query()->where('title', 'To sleep by')->sole();
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'tracks' => [['add' => ['name' => 'Deep', 'kind' => 'noise', 'instrument' => 'brown', 'volume' => -20]]],
+        ])->assertOk();
+        $this->assertSame('brown', $song->fresh()->content['tracks'][2]['instrument']);
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'tracks' => [['track' => $rain['id'], 'add_notes' => [['p' => 'C4', 'bar' => 1, 'beat' => 1]]]],
+        ])->assertHasErrors();
+        $this->assertSame([], $song->fresh()->content['tracks'][0]['notes']);
+    }
+
     public function test_tracks_are_changed_one_at_a_time_and_the_open_page_is_told()
     {
         Event::fake([SongChanged::class]);

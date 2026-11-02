@@ -12,7 +12,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('Get a song: its tempo, beats to a bar, bars, and its tracks -- each with its id, kind (drums, notes or audio), instrument, mix, and how many notes or recorded takes it has. Give "track" (its id) for that track\'s notes, each with its pitch and name ("C4", "kick"), where it starts ("t" in beats from the start, and "at" as bar.beat) and how long; "from_bar" and "to_bar" read only part of a long song. Change it with update-song.')]
+#[Description('Get a song: its tempo, beats to a bar, bars, and its tracks -- each with its id, kind (drums, notes, audio or noise), instrument, mix, and how many notes or recorded takes it has. Give "track" (its id) for that track\'s notes, each with its pitch and name ("C4", "kick"), where it starts ("t" in beats from the start, and "at" as bar.beat) and how long; "from_bar" and "to_bar" read only part of a long song. Change it with update-song.')]
 class GetSong extends SongTool
 {
     protected function arguments(JsonSchema $schema): array
