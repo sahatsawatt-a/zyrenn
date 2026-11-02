@@ -8,6 +8,7 @@ use App\Models\Folder;
 use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Note\Note;
 use App\Models\Owner;
+use App\Models\Project;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Support\Markdown\TiptapMarkdown;
@@ -152,7 +153,9 @@ final class Sources
         $files = $owner->driveFiles()
             ->when($folders !== null, fn ($query) => $query->whereIn('folder_id', $folders))
             ->where(fn ($query) => $query->where('mime', 'like', 'text/%')->orWhereIn('mime', self::TEXT_MIMES)
-                ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)))
+                // A project's recordings once their words are checked: what it answers others with
+                ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)
+                    ->when($owner instanceof Project, fn ($checked) => $checked->whereNotNull('truth_checked_at'))))
             ->with('transcript')
             ->orderBy('id')
             ->lazy();
@@ -160,7 +163,9 @@ final class Sources
         foreach ($files as $file) {
             /** @var DriveFile $file */
             $read = match (true) {
-                $file->transcript?->state === Transcript::DONE => mb_strcut((string) $file->transcript->text, 0, self::MAX_FILE_BYTES, 'UTF-8'),
+                $file->transcript?->state === Transcript::DONE => $owner instanceof Project && ! $file->transcript->checked()
+                    ? ''
+                    : mb_strcut((string) $file->transcript->words(), 0, self::MAX_FILE_BYTES, 'UTF-8'),
                 Storage::disk(DriveFile::DISK)->exists($file->path) => mb_strcut((string) Storage::disk(DriveFile::DISK)->get($file->path), 0, self::MAX_FILE_BYTES, 'UTF-8'),
                 default => '',
             };

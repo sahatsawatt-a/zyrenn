@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Drive\Transcript;
+use App\Models\Project;
 use App\Support\Dino\Dino;
 use App\Support\Drive\PictureLooks;
 use App\Support\Folders;
@@ -14,6 +15,7 @@ use App\Support\ListSorts;
 use App\Support\Whisper\Whisper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -55,6 +57,7 @@ class DriveController extends Controller
         $folder = Folders::open(DriveFolder::class, $owner, $filters['folder'] ?? null);
         $query = trim($filters['q'] ?? '');
         $searching = $query !== '';
+        $mayChange = ! $owner instanceof Project || Gate::allows('contribute', $owner);
         // Each folder stays in the order this person last put it in
         $sort = ListSorts::settle($request->user(), DriveFolder::class, $owner, $folder, $filters['sort'] ?? null, array_keys(self::SORTS), 'newest');
         $type = $filters['type'] ?? null;
@@ -68,13 +71,16 @@ class DriveController extends Controller
             : null;
 
         $files = $similar !== null ? $similar['files'] : $owner->driveFiles()
-            ->with(['source:id,ref_id,name,user_id,project_id', 'transcript:id,drive_file_id,state,progress'])
+            ->with(['source:id,ref_id,name,user_id,project_id', 'transcript:id,drive_file_id,state,progress,truth_checked_at'])
             ->withCount('edits')
             ->when(! $searching, fn ($files) => $files->where('folder_id', $folder?->id))
             // By its name, or a recording by what it says
             ->when($searching, fn ($files) => $files->where(fn ($found) => $found
                 ->whereLike('name', "%{$query}%")
-                ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)->whereLike('text', "%{$query}%"))))
+                ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)
+                    // Someone who can only look finds it once it is checked to the end
+                    ->when(! $mayChange, fn ($checked) => $checked->whereNotNull('truth_checked_at'))
+                    ->where(fn ($words) => $words->whereLike('truth', "%{$query}%")->orWhere(fn ($heard) => $heard->whereNull('truth')->whereLike('text', "%{$query}%"))))))
             ->when($type, fn ($files) => $files->where('kind', $type))
             ->orderBy($column, $direction)
             ->orderByDesc('id')

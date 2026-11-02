@@ -24,6 +24,13 @@ import {
     watch,
 } from 'vue';
 import Tip from '@/components/common/Tip.vue';
+import {
+    RATES,
+    SKIP,
+    clock,
+    remember,
+    remembered,
+} from '@/components/media/playback';
 
 // The app's one video player, wherever a video plays -- a note, a chat, the
 // Drive's viewer, a browser check's film: the picture, and over it controls
@@ -93,42 +100,7 @@ const hevcPlays = () =>
     !!document
         .createElement('video')
         .canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"');
-
-const RATES = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const SKIP = 10;
-
-// ------------------------------------------------------------ Remembered
-// Per viewer, in this browser: how loud, and how fast
-const remembered = (key: string, fallback: number) => {
-    try {
-        const value = Number(localStorage.getItem(`player.${key}`));
-
-        return Number.isFinite(value) &&
-            localStorage.getItem(`player.${key}`) !== null
-            ? value
-            : fallback;
-    } catch {
-        return fallback;
-    }
-};
-const remember = (key: string, value: number) => {
-    try {
-        localStorage.setItem(`player.${key}`, String(value));
-    } catch {
-        // Not kept, in a private window: still set for this video
-    }
-};
-
 // ------------------------------------------------------------ Time
-const clock = (seconds: number) => {
-    const s = Math.max(0, Math.floor(seconds));
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const rest = String(s % 60).padStart(2, '0');
-
-    return h ? `${h}:${String(m).padStart(2, '0')}:${rest}` : `${m}:${rest}`;
-};
-
 const chapterAt = (seconds: number) =>
     props.chapters.findLast((chapter) => chapter.at <= seconds + 0.05) ?? null;
 const chapter = computed(() => chapterAt(now.value));

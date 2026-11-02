@@ -206,6 +206,16 @@ class DriveFile extends Model
     }
 
     /**
+     * Each time speech-to-text made it out, the latest first.
+     *
+     * @return HasMany<TranscriptRun, $this>
+     */
+    public function transcriptRuns(): HasMany
+    {
+        return $this->hasMany(TranscriptRun::class, 'drive_file_id')->latest('finished_at')->latest('id');
+    }
+
+    /**
      * Store an upload in the owner's Drive, as uploaded by $by.
      */
     public static function store(UploadedFile $upload, Owner $owner, ?DriveFolder $folder = null, ?User $by = null, ?string $name = null): self
@@ -266,6 +276,7 @@ class DriveFile extends Model
         $path = $upload->storeAs($directory, Str::random(32).'.'.$ext, self::DISK);
 
         $this->transcript()->delete();
+        $this->transcriptRuns()->delete();
         Thumbnails::forget($this);
         $this->forceFill([
             'path' => $path,
@@ -413,7 +424,11 @@ class DriveFile extends Model
             ...($this->relationLoaded('source') ? ['edited_from' => $this->sameOwner($this->source) ? $this->source->only(['ref_id', 'name']) : null] : []),
             ...(isset($this->edits_count) ? ['edits_count' => (int) $this->edits_count] : []),
             // A recording's transcript, how far it has got, when the Drive is listed
-            ...($this->relationLoaded('transcript') ? ['transcript' => $this->transcript?->only(['state', 'progress'])] : []),
+            ...($this->relationLoaded('transcript') ? ['transcript' => $this->transcript === null ? null : [
+                ...$this->transcript->only(['state', 'progress']),
+                // Checked to the end: shown to everyone who can see the file
+                'checked' => $this->transcript->checked(),
+            ]] : []),
         ];
     }
 }

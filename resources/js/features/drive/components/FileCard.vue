@@ -44,7 +44,7 @@ const props = defineProps<{
     transcribe?: boolean;
 }>();
 
-defineEmits<{
+const emit = defineEmits<{
     open: [];
     rename: [];
     move: [];
@@ -52,9 +52,14 @@ defineEmits<{
     similar: [];
 }>();
 
-// Pictures are viewed and videos played, in place; anything else is opened
+// Pictures are viewed and videos and sounds played, in place; anything else
+// is opened
 const action = computed(() =>
-    props.file.is_image ? 'View' : props.file.is_video ? 'Play' : 'Open',
+    props.file.is_image
+        ? 'View'
+        : props.file.is_video || props.file.kind === 'audio'
+          ? 'Play'
+          : 'Open',
 );
 
 const downloadUrl = computed(() =>
@@ -98,6 +103,9 @@ const making = computed(() =>
 );
 const reading = ref(false);
 const readTranscript = () => setTimeout(() => (reading.value = true));
+
+// A sound is played in the same dialog its words are read in
+const openIt = () => (isSound.value ? readTranscript() : emit('open'));
 
 const startTranscribing = async () => {
     try {
@@ -143,7 +151,7 @@ const icon = computed(
                 type="button"
                 class="bg-muted flex aspect-[4/3] items-center justify-center overflow-hidden"
                 :aria-label="action"
-                @click="$emit('open')"
+                @click="openIt"
             >
                 <!-- Its picture, made once on the server, rather than the
                      video itself fetched for one frame; the video's own
@@ -222,7 +230,11 @@ const icon = computed(
                 >
                     <ScrollText class="mr-1 inline size-3 align-[-2px]" />{{
                         transcriptState === 'done'
-                            ? 'Transcribed'
+                            ? file.transcript?.checked
+                                ? 'Transcribed, checked'
+                                : canChange()
+                                  ? 'Transcribed'
+                                  : 'Being checked'
                             : transcriptState === 'failed'
                               ? 'Couldn’t transcribe'
                               : transcriptState === 'working'
@@ -272,7 +284,7 @@ const icon = computed(
                 @move="$emit('move')"
                 @remove="$emit('remove')"
             >
-                <DropdownMenuItem @select="$emit('open')">
+                <DropdownMenuItem @select="openIt">
                     <ExternalLink /> {{ action }}
                 </DropdownMenuItem>
                 <DropdownMenuItem
@@ -289,8 +301,9 @@ const icon = computed(
                 >
                     <Clapperboard /> {{ isSound ? 'Edit sound' : 'Edit video' }}
                 </DropdownMenuItem>
+                <!-- A sound's opens with it, from Play -->
                 <DropdownMenuItem
-                    v-if="recording && transcriptState"
+                    v-if="recording && transcriptState && !isSound"
                     data-test="read-transcript"
                     @select="readTranscript"
                 >
@@ -321,6 +334,7 @@ const icon = computed(
             v-model:open="reading"
             :file="file"
             :editable="canChange()"
+            :can-transcribe="!!transcribe"
             @update:open="closedTranscript"
         />
 

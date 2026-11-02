@@ -42,7 +42,12 @@ export type DriveFile = {
     // Only in an upload's answer: the same bytes already in the Drive
     same_as?: { ref_id: string; name: string; folder: string | null } | null;
     // Only in the Drive's own listing: a recording's transcript, how far it has got
-    transcript?: { state: TranscriptState; progress: number } | null;
+    transcript?: {
+        state: TranscriptState;
+        progress: number;
+        // Its words checked to the end: until then only its editors read them
+        checked: boolean;
+    } | null;
 };
 
 export type TranscriptState = 'waiting' | 'working' | 'done' | 'failed';
@@ -57,7 +62,40 @@ export type Transcript = {
     text: string | null;
     error: string | null;
     finished_at: string | null;
+    // Its ground truth, put right by hand: when, and when it was gone over to the end
+    truth_at: string | null;
+    truth_checked_at: string | null;
+    // Kept from someone who can only look until checked: who is putting it right
+    held?: boolean;
+    held_by?: string | null;
 };
+
+/** How far one run of speech-to-text is from the ground truth (TranscriptMeasure). */
+export type TranscriptMeasure = {
+    cer: number | null;
+    wer: number | null;
+    chars: number;
+    words: number;
+    char_errors: number;
+    word_errors: number;
+    // The truth it was measured against: when it was saved, and whether checked
+    truth_at: string | null;
+    checked: boolean;
+};
+
+/** One time speech-to-text made a recording out, never changed after. */
+export type TranscriptRun = {
+    id: number;
+    model: string | null;
+    language: string | null;
+    backend: string | null;
+    finished_at: string | null;
+    measure: TranscriptMeasure | null;
+    measured_at: string | null;
+};
+
+/** A run's difference from the truth: "=" both, "-" the truth only, "+" heard only. */
+export type TranscriptDiff = ['=' | '-' | '+', string][];
 
 // Kept in sync with DriveFile::IMAGE_MIMES
 export const IMAGE_MIMES = [
@@ -364,8 +402,13 @@ export async function savePhotoEdit(
     return (await response.json()).file;
 }
 
-/** A recording's transcript as far as it has got, or null when none was asked for. */
-export async function transcriptOf(ref: string): Promise<Transcript | null> {
+/**
+ * A recording's transcript as far as it has got, or null when none was asked
+ * for, and each run that made it out, the latest first.
+ */
+export async function transcriptOf(
+    ref: string,
+): Promise<{ transcript: Transcript | null; runs: TranscriptRun[] }> {
     const response = await fetch(transcriptRoutes.show.url(ref), {
         headers: jsonHeaders(),
     });
@@ -374,7 +417,27 @@ export async function transcriptOf(ref: string): Promise<Transcript | null> {
         throw new Error('Couldn’t load the transcript.');
     }
 
-    return (await response.json()).transcript;
+    return response.json();
+}
+
+/** One run: what it heard, and how that differs from the truth once measured. */
+export async function transcriptRunOf(
+    ref: string,
+    run: number,
+): Promise<{
+    run: TranscriptRun;
+    text: string | null;
+    diff: TranscriptDiff | null;
+}> {
+    const response = await fetch(transcriptRoutes.run.url([ref, run]), {
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok) {
+        throw new Error('Couldn’t load that run.');
+    }
+
+    return response.json();
 }
 
 /** Transcribe a recording, or again; one already under way is given back as it is. */
@@ -394,13 +457,42 @@ export async function transcribe(ref: string): Promise<Transcript> {
     return (await response.json()).transcript;
 }
 
-/** Keep a finished transcript as a note beside the recording; its address. */
+/** A recording's ground truth, put right by hand: all of it, a piece a line. */
+export async function saveTranscript(
+    ref: string,
+    text: string,
+    checked: boolean,
+): Promise<Transcript> {
+    const response = await fetch(transcriptRoutes.update.url(ref), {
+        method: 'PATCH',
+        headers: { ...jsonHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, checked }),
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            response.status === 403
+                ? 'You can’t change this transcript.'
+                : ((await response.json().catch(() => null))?.message ??
+                      'Couldn’t save the transcript.'),
+        );
+    }
+
+    return (await response.json()).transcript;
+}
+
+/**
+ * Keep a finished transcript as a note beside the recording -- each piece
+ * after where it starts, or the words alone; its address.
+ */
 export async function transcriptToNote(
     ref: string,
+    times: boolean,
 ): Promise<{ url: string; title: string }> {
     const response = await fetch(transcriptRoutes.note.url(ref), {
         method: 'POST',
-        headers: jsonHeaders(),
+        headers: { ...jsonHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ times }),
     });
 
     if (!response.ok) {

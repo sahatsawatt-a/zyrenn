@@ -54,7 +54,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])
             ->middleware('throttle:20,1')
             ->name('files.transcript.store');
+        Route::get('files/{file}/transcript/runs/{run}', [TranscriptController::class, 'run'])->name('files.transcript.run');
+        Route::patch('files/{file}/transcript', [TranscriptController::class, 'update'])
+            ->middleware('throttle:60,1')
+            ->name('files.transcript.update');
         Route::post('files/{file}/transcript/note', [TranscriptController::class, 'note'])->name('files.transcript.note');
+        Route::get('files/{file}/transcript/text', [TranscriptController::class, 'text'])->name('files.transcript.text');
         // A link that opens it without signing in, for a little while: a slicer fetching a design (#96)
         Route::get('files/{file}/link', [DriveFileController::class, 'link'])
             ->middleware('throttle:30,1')

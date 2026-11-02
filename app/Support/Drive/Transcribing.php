@@ -2,6 +2,7 @@
 
 namespace App\Support\Drive;
 
+use App\Jobs\MeasureTranscriptRuns;
 use App\Jobs\TranscribeDriveFile;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\Transcript;
@@ -9,6 +10,7 @@ use App\Models\Note\Note;
 use App\Models\User;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Whisper\Whisper;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -16,7 +18,9 @@ use RuntimeException;
  * The Drive's recordings made into words (#76): asked for from a file's
  * menu, done by speech-to-text (Whisper) on the slow-work queue one at a
  * time, kept as the file's Transcript -- how far it has got and the words so
- * far while it works, so the page can show both.
+ * far while it works, so the page can show both. What each run heard is kept
+ * as it was (TranscriptRun), to measure against the ground truth someone
+ * puts right by hand (TranscriptMeasure).
  */
 final class Transcribing
 {
@@ -27,6 +31,18 @@ final class Transcribing
     public static function wanted(DriveFile $file): bool
     {
         return Whisper::on() && in_array($file->kind, ['audio', 'video'], true);
+    }
+
+    /**
+     * Whether `$file`'s words are kept from `$user` for now: someone who can
+     * only look at it does not see them until they are checked to the end,
+     * so mistakes are put right before anyone else reads them.
+     */
+    public static function heldFrom(DriveFile $file, ?User $user): bool
+    {
+        $transcript = $file->transcript;
+
+        return $transcript !== null && ! $transcript->checked() && ! Gate::forUser($user)->allows('update', $file);
     }
 
     /**
@@ -45,6 +61,7 @@ final class Transcribing
             'requested_by' => $by?->id,
             'started_at' => null,
             'finished_at' => null,
+            // The ground truth is kept: what is heard afresh is measured against it
         ]);
 
         TranscribeDriveFile::dispatch($transcript->id)->afterCommit();
@@ -110,14 +127,31 @@ final class Transcribing
             return;
         }
 
+        $text = self::lines($heard['segments'], $heard['text']);
+
         $transcript->forceFill([
             'state' => Transcript::DONE,
             'progress' => 100,
-            'text' => self::lines($heard['segments'], $heard['text']),
+            'text' => $text,
             'language' => $heard['language'],
             'duration_ms' => $heard['duration_ms'],
             'finished_at' => now(),
         ])->save();
+
+        // What this run heard, kept as it is, and measured against the truth
+        $file->transcriptRuns()->create([
+            'model' => $heard['model'],
+            'language' => $heard['language'],
+            'backend' => $heard['backend'],
+            'duration_ms' => $heard['duration_ms'],
+            'text' => $text,
+            'requested_by' => $transcript->requested_by,
+            'finished_at' => now(),
+        ]);
+
+        if ($transcript->truth !== null) {
+            MeasureTranscriptRuns::dispatch($file->id);
+        }
     }
 
     /** `$transcript` could not be done, and why. */
@@ -145,6 +179,27 @@ final class Transcribing
         return $lines ? implode("\n", $lines) : $text;
     }
 
+    /**
+     * Words put right by hand, kept the way transcribing writes them: a
+     * piece a line, its words on one line with single spaces, and a piece
+     * left empty -- its words taken out -- gone along with where it started.
+     */
+    public static function tidy(string $text): ?string
+    {
+        $lines = [];
+
+        foreach (preg_split('/\R/u', $text) ?: [] as $line) {
+            preg_match('/^\s*(\[\d{2}:\d{2}:\d{2}\])?\s*(.*)$/su', $line, $found);
+            $words = trim((string) preg_replace('/\s+/u', ' ', $found[2] ?? ''));
+
+            if ($words !== '') {
+                $lines[] = ($found[1] ?? '') !== '' ? "{$found[1]} {$words}" : $words;
+            }
+        }
+
+        return $lines ? implode("\n", $lines) : null;
+    }
+
     /** Milliseconds as HH:MM:SS. */
     public static function clock(int $ms): string
     {
@@ -153,22 +208,60 @@ final class Transcribing
         return sprintf('%02d:%02d:%02d', intdiv($s, 3600), intdiv($s % 3600, 60), $s % 60);
     }
 
+    /** About how long a paragraph of a note without times runs, in characters. */
+    private const PARAGRAPH = 600;
+
     /**
-     * The words of `$file`'s finished transcript as a note in the same
-     * space, by `$by`: a link to the recording, then a paragraph a piece,
-     * each led by where it starts.
+     * A transcript's words to read: with `$time` a paragraph a piece, each
+     * led by where it starts as `$time` writes it, else the pieces run
+     * together into paragraphs of a readable length.
+     *
+     * @param  (callable(string, string): string)|null  $time
+     * @return list<string>
      */
-    public static function note(DriveFile $file, Transcript $transcript, User $by): Note
+    public static function paragraphs(Transcript $transcript, ?callable $time = null): array
     {
         $said = [];
+        $paragraph = '';
 
-        foreach (explode("\n", (string) $transcript->text) as $line) {
+        foreach (explode("\n", (string) $transcript->words()) as $line) {
             $line = trim($line);
 
-            if ($line !== '') {
-                $said[] = preg_match('/^\[(\d\d:\d\d:\d\d)\]\s*(.*)$/u', $line, $m) === 1 ? "**{$m[1]}** {$m[2]}" : $line;
+            if ($line === '') {
+                continue;
+            }
+
+            $timed = preg_match('/^\[(\d\d:\d\d:\d\d)\]\s*(.*)$/u', $line, $m) === 1;
+
+            if ($time !== null) {
+                $said[] = $timed ? $time($m[1], $m[2]) : $line;
+
+                continue;
+            }
+
+            $paragraph = trim($paragraph.' '.($timed ? $m[2] : $line));
+
+            if (mb_strlen($paragraph) >= self::PARAGRAPH) {
+                $said[] = $paragraph;
+                $paragraph = '';
             }
         }
+
+        if ($paragraph !== '') {
+            $said[] = $paragraph;
+        }
+
+        return $said;
+    }
+
+    /**
+     * The words of `$file`'s finished transcript as a note in the same
+     * space, by `$by`: a link to the recording, then its words, with or
+     * without `$times` (paragraphs).
+     */
+    public static function note(DriveFile $file, Transcript $transcript, User $by, bool $times = true): Note
+    {
+        $said = self::paragraphs($transcript, $times ? fn (string $at, string $words) => "**{$at}** {$words}" : null);
 
         $about = array_filter([
             $transcript->language !== null && $transcript->language !== 'auto' ? 'in '.strtoupper($transcript->language) : null,

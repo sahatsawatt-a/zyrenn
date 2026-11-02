@@ -90,7 +90,7 @@ class DriveTranscriptTest extends TestCase
             && collect($request->data())->contains(fn ($part) => $part['name'] === 'language' && $part['contents'] === 'auto'));
         // The Drive's card says so
         $this->actingAs($user)->get(route('drive.index'))
-            ->assertInertia(fn (Assert $page) => $page->where('transcribe', true)->where('files.0.transcript', ['state' => 'done', 'progress' => 100]));
+            ->assertInertia(fn (Assert $page) => $page->where('transcribe', true)->where('files.0.transcript', ['state' => 'done', 'progress' => 100, 'checked' => false]));
     }
 
     public function test_one_that_could_not_be_says_why_and_can_be_tried_again()
@@ -171,6 +171,187 @@ class DriveTranscriptTest extends TestCase
         $markdown = TiptapMarkdown::toMarkdown($note->content);
         $this->assertStringContainsString('**00:01:05** สวัสดีครับ ส่งของวันศุกร์', $markdown);
         $this->assertStringContainsString($file->url(), $markdown);
+    }
+
+    public function test_words_put_right_by_hand_are_kept_as_its_ground_truth()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create();
+        $file = $this->recording($user);
+        Transcribing::start($file, $user);
+        $this->work();
+
+        // Its words changed, spaces tidied, a piece emptied taken out
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), [
+            'text' => "[00:00:00]   Hello,  this is the\nweekly call.\r\n[00:01:05]   \n",
+            'checked' => true,
+        ])
+            ->assertOk()
+            ->assertJsonPath('transcript.text', "[00:00:00] Hello, this is the\nweekly call.");
+
+        $transcript = $file->transcript()->sole();
+        $this->assertSame($user->id, $transcript->truth_by);
+        $this->assertNotNull($transcript->truth_checked_at);
+        // What was heard is kept as it was
+        $this->assertStringContainsString('ส่งของวันศุกร์', (string) $transcript->text);
+
+        // A note, search and knowledge bases read the truth
+        $this->actingAs($user)->get(route('drive.index', ['q' => 'ส่งของ']))
+            ->assertInertia(fn (Assert $page) => $page->count('files', 0));
+
+        // Transcribed again, the truth stays, and the new run is one more
+        Transcribing::start($file, $user);
+        $this->work();
+        $this->assertSame("[00:00:00] Hello, this is the\nweekly call.", $file->transcript()->sole()->truth);
+        $this->assertSame(2, $file->transcriptRuns()->count());
+    }
+
+    public function test_each_run_is_measured_against_the_ground_truth()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create();
+        $file = $this->recording($user);
+        Transcribing::start($file, $user);
+        $this->work();
+        $run = $file->transcriptRuns()->sole();
+        $this->assertSame('cuda', $run->backend);
+        $this->assertNull($run->measure);
+
+        // The truth: one word heard wrong ("weekly" for "monthly"), the Thai right
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), [
+            'text' => "[00:00:00] Hello, this is the monthly call.\n[00:01:05] สวัสดีครับ ส่งของวันศุกร์",
+        ])->assertOk();
+        $this->work();
+
+        $measure = $run->refresh()->measure;
+        $this->assertSame(1, $measure['word_errors']);
+        $this->assertSame(8, $measure['words']);
+        $this->assertSame(0.125, $measure['wer']);
+        $this->assertGreaterThan(0, $measure['char_errors']);
+        $this->assertFalse($measure['checked']);
+
+        $this->actingAs($user)->getJson(route('drive.files.transcript.show', $file))
+            ->assertJsonPath('runs.0.measure.word_errors', 1);
+        $diff = $this->actingAs($user)->getJson(route('drive.files.transcript.run', [$file, $run]))->assertOk()->json('diff');
+        $this->assertContains(['-', 'month'], $diff);
+        $this->assertContains(['+', 'week'], $diff);
+
+        // Not another file's run
+        $other = $this->recording($user, 'other.m4a');
+        $this->actingAs($user)->getJson(route('drive.files.transcript.run', [$other, $run]))->assertNotFound();
+    }
+
+    public function test_only_an_editor_puts_right_a_finished_transcript()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project = Project::factory()->withMember($user, Project::OWNER)->create();
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $file = $this->recording($project);
+        $words = ['text' => '[00:00:00] Hello.'];
+
+        // Not while it is still working
+        $file->transcript()->create(['state' => Transcript::WORKING, 'progress' => 40]);
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), $words)->assertUnprocessable();
+
+        Transcribing::start($file, $user);
+        $this->work();
+        $this->actingAs($viewer)->patchJson(route('drive.files.transcript.update', $file), $words)->assertForbidden();
+        $this->actingAs(User::factory()->create())->patchJson(route('drive.files.transcript.update', $file), $words)->assertForbidden();
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), ['text' => str_repeat('a', 1_000_001)])
+            ->assertUnprocessable();
+        $this->assertNull($file->transcript()->sole()->truth_at);
+    }
+
+    public function test_in_a_project_its_words_wait_for_an_editor_to_check_them()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create(['name' => 'Ploy']);
+        $viewer = User::factory()->create();
+        $project = Project::factory()->withMember($user, Project::OWNER)->create();
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $file = $this->recording($project);
+        Transcribing::start($file, $user);
+        $this->work();
+        $run = $file->transcriptRuns()->sole();
+        $base = new KnowledgeBase(['title' => 'Calls', 'sources' => [['kind' => 'drive', 'ref' => '']]]);
+        $base->ownedBy($project, $user)->save();
+
+        // Someone who can only look sees that it is being checked, and by whom -- not its words
+        $this->actingAs($viewer)->getJson(route('drive.files.transcript.show', $file))
+            ->assertJsonPath('transcript.held', true)
+            ->assertJsonPath('transcript.held_by', 'Ploy')
+            ->assertJsonPath('transcript.text', null)
+            ->assertJsonPath('runs', []);
+        $this->actingAs($viewer)->getJson(route('drive.files.transcript.run', [$file, $run]))->assertForbidden();
+        $this->actingAs($viewer)->get(route('projects.drive.index', ['project' => $project, 'q' => 'weekly call']))
+            ->assertInertia(fn (Assert $page) => $page->count('files', 0));
+        // Nor does what the project answers others with
+        $this->assertSame([], iterator_to_array(Sources::documents($base), false));
+        // Its editors see it all
+        $this->actingAs($user)->getJson(route('drive.files.transcript.show', $file))
+            ->assertJsonPath('transcript.held', null)
+            ->assertJsonPath('runs.0.id', $run->id);
+
+        // Checked to the end, it is everyone's
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), [
+            'text' => "[00:00:00] Hello, this is the weekly call.\n[00:01:05] สวัสดีครับ ส่งของวันศุกร์",
+            'checked' => true,
+        ])->assertOk();
+        $this->actingAs($viewer)->getJson(route('drive.files.transcript.show', $file))
+            ->assertJsonPath('transcript.held', null)
+            ->assertJsonPath('transcript.text', "[00:00:00] Hello, this is the weekly call.\n[00:01:05] สวัสดีครับ ส่งของวันศุกร์");
+        $this->actingAs($viewer)->get(route('projects.drive.index', ['project' => $project, 'q' => 'weekly call']))
+            ->assertInertia(fn (Assert $page) => $page->count('files', 1)->where('files.0.transcript.checked', true));
+        $this->assertCount(1, iterator_to_array(Sources::documents($base), false));
+    }
+
+    public function test_a_note_of_its_words_can_leave_the_times_out()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create();
+        $file = $this->recording($user);
+        Transcribing::start($file, $user);
+        $this->work();
+
+        $this->actingAs($user)->postJson(route('drive.files.transcript.note', $file), ['times' => false])->assertCreated();
+
+        $markdown = TiptapMarkdown::toMarkdown(Note::query()->sole()->content);
+        $this->assertStringContainsString('Hello, this is the weekly call. สวัสดีครับ ส่งของวันศุกร์', $markdown);
+        $this->assertStringNotContainsString('00:01:05', $markdown);
+    }
+
+    public function test_its_words_go_out_as_a_text_file_once_others_may_read_them()
+    {
+        $this->fakeWhisper(self::HEARD);
+        $user = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project = Project::factory()->withMember($user, Project::OWNER)->create();
+        $project->members()->attach($viewer, ['role' => Project::VIEWER]);
+        $file = $this->recording($project);
+        Transcribing::start($file, $user);
+        $this->work();
+
+        // A line a piece after where it starts, named after the recording
+        $timed = $this->actingAs($user)->get(route('drive.files.transcript.text', $file))->assertOk();
+        $this->assertStringStartsWith('text/plain', (string) $timed->headers->get('Content-Type'));
+        $this->assertStringContainsString('weekly-call.txt', (string) $timed->headers->get('Content-Disposition'));
+        $this->assertSame("[00:00:00] Hello, this is the weekly call.\n[00:01:05] สวัสดีครับ ส่งของวันศุกร์\n", $timed->getContent());
+
+        // Or the words alone
+        $this->assertSame(
+            "Hello, this is the weekly call. สวัสดีครับ ส่งของวันศุกร์\n",
+            $this->actingAs($user)->get(route('drive.files.transcript.text', [$file, 'times' => 0]))->assertOk()->getContent(),
+        );
+
+        // Not to someone who can only look, until it is checked to the end
+        $this->actingAs($viewer)->get(route('drive.files.transcript.text', $file))->assertForbidden();
+        $this->actingAs($user)->patchJson(route('drive.files.transcript.update', $file), [
+            'text' => "[00:00:00] Hello, this is the weekly call.\n[00:01:05] สวัสดีครับ ส่งของวันศุกร์",
+            'checked' => true,
+        ])->assertOk();
+        $this->actingAs($viewer)->get(route('drive.files.transcript.text', $file))->assertOk();
     }
 
     public function test_search_and_knowledge_bases_find_a_recording_by_what_it_says()
