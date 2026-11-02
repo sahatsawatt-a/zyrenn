@@ -347,7 +347,7 @@ const placedCount = computed(
                                 data-test="music-lyrics-line"
                             >
                                 <p
-                                    class="min-w-40 flex-1 truncate px-1 text-sm"
+                                    class="min-w-40 flex-1 px-1 text-sm break-words"
                                 >
                                     {{ line.text }}
                                 </p>

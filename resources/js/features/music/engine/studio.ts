@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { CEILING_REACH, ceiling, ceilingCurve } from '../lib/ceiling';
 import { heard } from '../lib/song';
 import {
     heardAt,
@@ -313,7 +314,8 @@ export class Studio {
     private fx: Effects;
     private buffers = new Map<string, Promise<AudioBuffer>>();
     readonly master: Tone.Channel;
-    private limiter: Tone.Limiter;
+    private limiter: Tone.WaveShaper;
+    private intoLimiter: Tone.Gain;
     /** Told as each recording is loaded: how long, how loud along it. */
     onHeard: (file: string, heard: Heard) => void = () => {};
     /** Whether the song goes round; off while a take is recorded. */
@@ -328,9 +330,10 @@ export class Studio {
         context();
         // Two channels: a Channel on its own default sums everything to one
         this.master = new Tone.Channel({ channelCount: 2 });
-        // A loud chorus is held under the top rather than clipped at the speakers
-        this.limiter = new Tone.Limiter(-0.5).toDestination();
-        this.master.connect(this.limiter);
+        // A loud chorus is bent under the top rather than clipped at the speakers
+        this.limiter = new Tone.WaveShaper(ceilingCurve, 8193).toDestination();
+        this.intoLimiter = new Tone.Gain(1 / CEILING_REACH);
+        this.master.chain(this.intoLimiter, this.limiter);
         this.fx = effects(this.master);
         this.click = makeClick();
         this.click.output.connect(this.master);
@@ -668,6 +671,7 @@ export class Studio {
         this.click.dispose();
         this.fx.dispose();
         this.master.dispose();
+        this.intoLimiter.dispose();
         this.limiter.dispose();
     }
 }
@@ -685,7 +689,7 @@ const RING_OUT = 3;
  * any sound, then works all of them for every moment, so one song-long
  * render takes four times as long each time the song doubles -- a full song
  * never finishes. Adding pieces is the same sound because all that follows a
- * note is linear (an effect that isn't, a master limiter, would go after).
+ * note is linear; the ceiling, which isn't, goes on after they are added.
  * Takes are few and long, so they are one piece of their own.
  */
 export async function renderSong(
@@ -747,15 +751,27 @@ export async function renderSong(
     const addIn = async (
         at: number,
         seconds: number,
-        build: (out: Tone.ToneAudioNode, fx: Effects) => void,
+        build: (
+            out: Tone.ToneAudioNode,
+            fx: Effects,
+            keep: (node: { dispose(): unknown }) => void,
+        ) => void,
     ) => {
-        const rendered = await Tone.Offline(async () => {
+        // All a piece made, let go once it is rendered: a song's worth of
+        // them left waiting for the collector runs a phone out of memory
+        const made: { dispose(): unknown }[] = [];
+        let done: Tone.BaseContext | null = null;
+        const rendered = await Tone.Offline(async (context) => {
+            done = context;
             const out = new Tone.Gain(1).toDestination();
             const fx = effects(out);
+            made.push(out, fx);
             await fx.ready;
-            build(out, fx);
+            build(out, fx, (node) => made.push(node));
         }, seconds);
         const sound = rendered.get() as AudioBuffer;
+        made.forEach((node) => node.dispose());
+        (done as Tone.BaseContext | null)?.dispose();
         const start = Math.round(at * sampleRate);
 
         for (let c = 0; c < 2; c++) {
@@ -770,13 +786,18 @@ export async function renderSong(
     };
 
     if (sounds.size) {
-        await addIn(0, mix.duration, (out, fx) => {
+        await addIn(0, mix.duration, (out, fx, keep) => {
             for (const track of playing) {
                 if (track.kind === 'audio') {
-                    const { channel } = channelOf(track, out, fx);
+                    const { channel, reverb, delay } = channelOf(
+                        track,
+                        out,
+                        fx,
+                    );
+                    [channel, reverb, delay].forEach(keep);
 
                     for (const take of track.takes ?? []) {
-                        new Tone.Player(sounds.get(take.file)!)
+                        const player = new Tone.Player(sounds.get(take.file)!)
                             .connect(channel)
                             .set({ volume: take.gain })
                             .start(
@@ -784,6 +805,7 @@ export async function renderSong(
                                 take.offset,
                                 Math.max(0.01, take.length),
                             );
+                        keep(player);
                     }
                 }
             }
@@ -815,13 +837,18 @@ export async function renderSong(
                 ),
             );
 
-            await addIn(start, last - start + RING_OUT, (out, fx) => {
+            await addIn(start, last - start + RING_OUT, (out, fx, keep) => {
                 for (const { track, notes } of tracks) {
-                    const { channel } = channelOf(track, out, fx);
+                    const { channel, reverb, delay } = channelOf(
+                        track,
+                        out,
+                        fx,
+                    );
                     const voice = makeVoice(
                         track.instrument,
                         samples.get(track.instrument),
                     );
+                    [channel, reverb, delay, voice].forEach(keep);
                     voice.output.connect(channel);
 
                     for (const note of notes) {
@@ -838,6 +865,17 @@ export async function renderSong(
         }
 
         progress?.(piece.toBar);
+        // A moment for the collector to catch up
+        await new Promise((resolve) => setTimeout(resolve, 0));
+    }
+
+    // The ceiling live play has, on what the pieces came to together
+    for (let c = 0; c < 2; c++) {
+        const channel = mix.getChannelData(c);
+
+        for (let i = 0; i < channel.length; i++) {
+            channel[i] = ceiling(channel[i]);
+        }
     }
 
     return mix;

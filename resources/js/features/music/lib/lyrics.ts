@@ -13,6 +13,8 @@ const MOST_PART = 60;
 export function readLyrics(text: string, before: Lyric[]): Lyric[] {
     const left = [...before];
     const lines: Lyric[] = [];
+    // Which line of `before` each came from, if any
+    const from: number[] = [];
     let part: string | undefined;
     let blank = false;
 
@@ -45,12 +47,30 @@ export function readLyrics(text: string, before: Lyric[]): Lyric[] {
             found >= 0 ? found : left.findIndex((one) => one.text === words);
         const kept = same >= 0 ? left.splice(same, 1)[0] : null;
 
+        from.push(kept ? before.indexOf(kept) : -1);
         lines.push({
             text: words,
             t: kept?.t ?? null,
             ...(part ? { part } : {}),
         });
     }
+
+    // A line reworded takes the place of the one it replaced: the next old
+    // line after the one before it, in its part, that nothing else kept
+    lines.forEach((line, at) => {
+        const old = before[(from[at - 1] ?? -1) + 1];
+
+        if (
+            from[at] < 0 &&
+            old &&
+            left.includes(old) &&
+            old.part === line.part
+        ) {
+            line.t = old.t;
+            from[at] = before.indexOf(old);
+            left.splice(left.indexOf(old), 1);
+        }
+    });
 
     return lines;
 }

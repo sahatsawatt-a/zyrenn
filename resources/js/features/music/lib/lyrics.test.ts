@@ -40,6 +40,34 @@ describe('words to sing as text', () => {
     });
 });
 
+describe('a line reworded', () => {
+    const before = [
+        { text: 'One', t: 0 },
+        { text: 'Two', t: 4 },
+        { text: 'Three', t: 8 },
+    ];
+
+    it('keeps the place of the line it replaced', () => {
+        expect(
+            readLyrics('One\nTwo, fixed\nThree', before).map((line) => line.t),
+        ).toEqual([0, 4, 8]);
+    });
+
+    it('but a line added between waits to be placed', () => {
+        expect(
+            readLyrics('One\nTwo\nNew\nThree', before).map((line) => line.t),
+        ).toEqual([0, 4, null, 8]);
+    });
+
+    it('nor takes a place from another part', () => {
+        expect(
+            readLyrics('[Chorus]\nOne, fixed', [
+                { text: 'One', t: 0, part: 'Verse' },
+            ]).map((line) => line.t),
+        ).toEqual([null]);
+    });
+});
+
 describe('placing the words', () => {
     it('orders them, one waiting staying after the line before it', () => {
         expect(

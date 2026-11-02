@@ -262,10 +262,13 @@ const drawn = computed(() => {
         class="overflow-x-auto rounded-lg border"
         data-test="music-tracks"
     >
-        <div class="relative" :style="{ minWidth: `calc(11rem + ${width}px)` }">
+        <div
+            class="relative [--track-head:11rem] sm:[--track-head:15rem]"
+            :style="{ minWidth: `calc(var(--track-head) + ${width}px)` }"
+        >
             <div class="flex border-b">
                 <div
-                    class="bg-background sticky left-0 z-10 w-44 shrink-0 border-r"
+                    class="bg-background sticky left-0 z-10 w-(--track-head) shrink-0 border-r"
                 />
                 <BarRuler
                     :bars="content.bars"
@@ -289,12 +292,12 @@ const drawn = computed(() => {
             >
                 <!-- Its name, mute and solo, and the rest behind the cog -->
                 <div
-                    class="bg-background sticky left-0 z-10 flex w-44 shrink-0 items-center gap-1 border-r px-2 py-1.5"
+                    class="bg-background sticky left-0 z-10 flex w-(--track-head) shrink-0 items-center gap-1 border-r px-2 py-1.5 max-sm:flex-wrap"
                     :class="{ 'bg-accent': track.id === selected }"
                 >
                     <button
                         type="button"
-                        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-sm"
+                        class="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5 text-left text-sm max-sm:basis-full"
                         data-test="music-track-pick"
                         @click="emit('select', track.id)"
                     >
@@ -311,7 +314,7 @@ const drawn = computed(() => {
                             class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
                         />
                         <span
-                            class="truncate font-medium"
+                            class="line-clamp-2 leading-tight font-medium break-words max-sm:text-xs"
                             :class="{
                                 'text-muted-foreground': !heard(
                                     track,
@@ -524,7 +527,7 @@ const drawn = computed(() => {
                 data-test="music-lyrics-lane"
             >
                 <div
-                    class="bg-background sticky left-0 z-10 flex w-44 shrink-0 items-center gap-1 border-r px-2 py-1.5 text-sm"
+                    class="bg-background sticky left-0 z-10 flex w-(--track-head) shrink-0 items-center gap-1 border-r px-2 py-1.5 text-sm"
                 >
                     <TextQuote
                         class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
@@ -569,7 +572,7 @@ const drawn = computed(() => {
             </div>
 
             <!-- Where the song is now -->
-            <Playhead :studio="studio" :px="px" from="11rem" />
+            <Playhead :studio="studio" :px="px" from="var(--track-head)" />
         </div>
 
         <div v-if="editable" class="border-t p-1.5">
