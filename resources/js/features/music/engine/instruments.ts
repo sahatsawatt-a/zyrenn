@@ -1,5 +1,7 @@
 import * as Tone from 'tone';
 import { NOISE_SECONDS, noiseChannel } from '../lib/noise';
+import { GRAND_TOUCH, PLAYED_TOUCH, cutoffFor, gainFor } from '../lib/touch';
+import type { Touch } from '../lib/touch';
 import type { NoiseKind } from '../lib/noise';
 
 // The instruments a track plays, all made by synthesis here -- nothing to
@@ -23,7 +25,9 @@ export type Voice = {
     allOff(): void;
     dispose(): void;
     /** Settled once it can sound: a sampled one has its notes loaded. */
-    ready?: Promise<void>;
+    readonly ready?: Promise<void>;
+    /** A sampled one told which notes it will play, to load those. */
+    need?(pitches: Iterable<number>): void;
     /** Whether a sampled one couldn't load, and plays a simpler sound. */
     standingIn?: () => boolean;
     /** A held one's sound on from `time`, at `into` seconds of it. */
@@ -510,13 +514,24 @@ function kit(electro: boolean): Voice {
  */
 type Sampled = {
     /** Folder and the notes in it, as the files are named ("Ds4"). */
-    sets: { folder: string; notes: string[]; below?: number; from?: number }[];
+    sets: SampleSet[];
     release: number;
+    /** How it answers soft and hard playing; none: only louder and softer. */
+    touch?: Touch;
     volume: number;
     /** What it plays when its notes can't be loaded. */
     standIn: string;
     /** Effects it is played through: a warmer tone, an amp's drive. */
     through?: () => Tone.ToneAudioNode[];
+};
+
+type SampleSet = {
+    folder: string;
+    notes: string[];
+    below?: number;
+    from?: number;
+    /** The same notes elsewhere, if these can't be loaded. */
+    fallback?: string;
 };
 
 const SAMPLES = '/music-samples';
@@ -528,14 +543,17 @@ const SAMPLED: Record<string, Sampled> = {
     piano: {
         sets: [
             {
-                folder: 'piano',
+                folder: 'grand',
+                fallback: 'piano',
                 notes: 'A0 C1 Ds1 Fs1 A1 C2 Ds2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6 Ds6 Fs6 A6 C7 Ds7 Fs7 A7 C8'.split(
                     ' ',
                 ),
             },
         ],
         release: 1.2,
-        volume: 1,
+        // Recorded played hard, so about 6 dB louder than the take it replaced
+        volume: -4.5,
+        touch: GRAND_TOUCH,
         standIn: 'fm-piano',
     },
     // A section: cellos below middle C, violins from it up
@@ -554,6 +572,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1.4,
         volume: -1,
+        touch: PLAYED_TOUCH,
         standIn: 'pad',
     },
     cello: {
@@ -565,6 +584,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1.2,
         volume: -1,
+        touch: PLAYED_TOUCH,
         standIn: 'pad',
     },
     contrabass: {
@@ -576,6 +596,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1,
         volume: 1,
+        touch: PLAYED_TOUCH,
         standIn: 'bass',
     },
     violin: {
@@ -587,6 +608,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1.2,
         volume: -3,
+        touch: PLAYED_TOUCH,
         standIn: 'lead',
     },
     guitar: {
@@ -600,6 +622,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1,
         volume: 1,
+        touch: PLAYED_TOUCH,
         standIn: 'pluck',
     },
     harp: {
@@ -613,6 +636,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 2,
         volume: -1,
+        touch: PLAYED_TOUCH,
         standIn: 'pluck',
     },
     horn: {
@@ -624,6 +648,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 1,
         volume: -3,
+        touch: PLAYED_TOUCH,
         standIn: 'pad',
     },
     trumpet: {
@@ -635,6 +660,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 0.8,
         volume: -5,
+        touch: PLAYED_TOUCH,
         standIn: 'lead',
     },
     flute: {
@@ -646,6 +672,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 0.8,
         volume: -3,
+        touch: PLAYED_TOUCH,
         standIn: 'lead',
     },
     // The electric: clean, warm for jazz, or through an overdriven amp
@@ -653,12 +680,14 @@ const SAMPLED: Record<string, Sampled> = {
         sets: [{ folder: 'eguitar', notes: ELECTRIC }],
         release: 0.8,
         volume: -1,
+        touch: PLAYED_TOUCH,
         standIn: 'pluck',
     },
     jazzguitar: {
         sets: [{ folder: 'eguitar', notes: ELECTRIC }],
         release: 1,
         volume: 0,
+        touch: PLAYED_TOUCH,
         standIn: 'pluck',
         through: () => [
             new Tone.Filter(1600, 'lowpass'),
@@ -699,6 +728,7 @@ const SAMPLED: Record<string, Sampled> = {
         ],
         release: 0.6,
         volume: 1,
+        touch: PLAYED_TOUCH,
         standIn: 'bass',
     },
 };
@@ -717,10 +747,50 @@ const setOf = (kept: Sampled, p: number) =>
 /** Recordings already decoded, by folder and file; none: use the stand-in. */
 export type Samples = Map<string, AudioBuffer>;
 
+/** The file a set plays `p` from: the nearest, the one above on a tie. */
+function nearestFile(set: SampleSet, p: number): string {
+    const away = (file: string) => {
+        const by = Tone.Frequency(noteOf(file)).toMidi() - p;
+
+        return Math.abs(by) * 2 - (by > 0 ? 1 : 0);
+    };
+
+    return set.notes.reduce((best, file) =>
+        away(file) < away(best) ? file : best,
+    );
+}
+
 /**
- * The recordings a sampled instrument needs for `pitches`, decoded -- the
- * nearest to each, as its Sampler would choose (the one above on a tie) --
- * or undefined for an instrument that isn't sampled.
+ * Every recording decoded once for the page, however many tracks or exports
+ * play it: a phone can't hold each its own copy.
+ */
+const decoded = new Map<string, Promise<AudioBuffer>>();
+
+function recording(set: SampleSet, file: string): Promise<AudioBuffer> {
+    const key = `${set.folder}/${file}`;
+    let loading = decoded.get(key);
+
+    if (!loading) {
+        const fetchIt = (folder: string) =>
+            Tone.ToneAudioBuffer.load(`${SAMPLES}/${folder}/${file}.mp3`);
+        loading = fetchIt(set.folder).catch((error) => {
+            if (set.fallback) {
+                return fetchIt(set.fallback);
+            }
+
+            throw error;
+        });
+        // Not kept when it fails: it may load the next time it is asked for
+        loading.catch(() => decoded.delete(key));
+        decoded.set(key, loading);
+    }
+
+    return loading;
+}
+
+/**
+ * The recordings a sampled instrument needs for `pitches`, decoded, or
+ * undefined for an instrument that isn't sampled.
  */
 export async function samplesFor(
     instrument: string,
@@ -732,31 +802,20 @@ export async function samplesFor(
         return undefined;
     }
 
-    const wanted = new Set<string>();
+    const wanted = new Map<string, [SampleSet, string]>();
 
     for (const p of pitches) {
         const set = setOf(kept, p);
-        const nearest = (file: string) => {
-            const away = Tone.Frequency(noteOf(file)).toMidi() - p;
-
-            return Math.abs(away) * 2 - (away > 0 ? 1 : 0);
-        };
-        wanted.add(
-            `${set.folder}/${set.notes.reduce((best, file) =>
-                nearest(file) < nearest(best) ? file : best,
-            )}`,
-        );
+        const file = nearestFile(set, p);
+        wanted.set(`${set.folder}/${file}`, [set, file]);
     }
 
     const samples: Samples = new Map();
 
     try {
         await Promise.all(
-            [...wanted].map(async (key) =>
-                samples.set(
-                    key,
-                    await Tone.ToneAudioBuffer.load(`${SAMPLES}/${key}.mp3`),
-                ),
+            [...wanted].map(async ([key, [set, file]]) =>
+                samples.set(key, await recording(set, file)),
             ),
         );
     } catch {
@@ -767,143 +826,250 @@ export async function samplesFor(
 }
 
 /**
- * A sampled instrument as a Voice: each of its sets a Sampler over its
- * range of pitches, loaded once (the browser keeps the files), and if any
- * can't be, its stand-in plays instead -- so a song never goes silent.
- * Given `samples`, it plays those at once and fetches nothing.
+ * A sampled instrument as a Voice: each note a recording played at the rate
+ * that brings it to its pitch, through a low-pass as dark as it is soft. Only
+ * the recordings its notes need are loaded; a key played beyond them sounds
+ * from the nearest it has, and has its own for the next time. If none can be
+ * loaded its stand-in plays instead, so a song never goes silent. Given
+ * `samples`, it plays those at once and fetches nothing.
  */
 function sampled(kept: Sampled, samples?: Samples): Voice {
     const output = new Tone.Gain(1);
-    // Its effects between its samplers and its way out
+    // Its effects between its notes and its way out
     const effects = kept.through?.() ?? [];
     const into = effects[0] ?? output;
 
     if (effects.length) {
         effects.reduce((from, to) => from.connect(to)).connect(output);
     }
+
+    const level = new Tone.Gain(Tone.dbToGain(kept.volume)).connect(into);
+    const touch = kept.touch ?? { cuts: [[0, 0]], power: 1 };
     let standIn: Voice | null = null;
-    const loads: Promise<void>[] = [];
-
-    const parts = kept.sets.map((set) => {
-        let loaded: () => void = () => {};
-        let failed: () => void = () => {};
-        loads.push(
-            new Promise<void>((resolve, reject) => {
-                loaded = resolve;
-                failed = reject;
-            }),
-        );
-
-        const sampler = new Tone.Sampler({
-            urls: samples
-                ? Object.fromEntries(
-                      set.notes.flatMap((file) => {
-                          const sample = samples.get(`${set.folder}/${file}`);
-
-                          return sample ? [[noteOf(file), sample]] : [];
-                      }),
-                  )
-                : Object.fromEntries(
-                      set.notes.map((file) => [noteOf(file), `${file}.mp3`]),
-                  ),
-            baseUrl: `${SAMPLES}/${set.folder}/`,
-            release: kept.release,
-            volume: kept.volume,
-            onload: () => loaded(),
-            onerror: () => failed(),
-        }).connect(into);
-
-        return { set, sampler };
-    });
 
     const useStandIn = () => {
-        standIn = (TUNED[kept.standIn] ?? TUNED['fm-piano'])();
-        standIn.output.connect(output);
+        if (!standIn) {
+            standIn = (TUNED[kept.standIn] ?? TUNED['fm-piano'])();
+            standIn.output.connect(output);
+        }
     };
 
-    if (samples && !samples.size) {
-        useStandIn();
-    }
+    // What it has to play from, by set and by the pitch of the recording
+    const banks = new Map(
+        kept.sets.map((set) => [set, new Map<number, AudioBuffer>()]),
+    );
+    const asked = new Set<string>();
+    let pending: Promise<unknown> = Promise.resolve();
+    let dropped = false;
 
-    const ready = samples
-        ? Promise.resolve()
-        : Promise.all(loads)
-              .then(() => {})
-              .catch(useStandIn);
+    const pitchOf = (file: string) => Tone.Frequency(noteOf(file)).toMidi();
 
-    /** The sampler that plays `p`. */
-    const of = (p: number) =>
-        parts.find(({ set }) => set === setOf(kept, p))!.sampler;
+    const load = (set: SampleSet, file: string) => {
+        const key = `${set.folder}/${file}`;
 
-    const name = (p: number) => Tone.Frequency(p, 'midi').toNote();
-
-    /**
-     * A note whose pitch moves. A Sampler's notes hold one pitch, so it is the
-     * Sampler's own recording, played as the Sampler would but for its rate,
-     * which goes along the note a little at a time.
-     */
-    const moved = (
-        p: number,
-        time: number,
-        duration: number,
-        velocity: number,
-        moving: Moving,
-    ) => {
-        const sampler = of(p);
-        const nearest = p - sampler['_findClosest'](p);
-        const rate = (at: number) =>
-            2 ** ((p - nearest + movedAt(moving, at)) / 12);
-        const source = new Tone.ToneBufferSource({
-            url: sampler['_buffers'].get(nearest),
-            curve: 'exponential',
-            fadeIn: 0.002,
-            fadeOut: kept.release,
-            playbackRate: rate(0),
-        }).connect(sampler.output);
-        // Tone lets it go itself once told it ended, when playing live; offline
-        // this runs before any sound is made, so it must not dispose it here
-        source.onended = () => undefined;
-        source.playbackRate.setValueAtTime(rate(0), time);
-
-        for (let at = 0.02; at < duration; at += 0.02) {
-            source.playbackRate.linearRampToValueAtTime(rate(at), time + at);
+        if (asked.has(key)) {
+            return;
         }
 
-        source.start(time, 0, undefined, velocity);
-        source.stop(time + duration);
+        asked.add(key);
+        pending = Promise.all([
+            pending,
+            recording(set, file)
+                .then((buffer) => banks.get(set)!.set(pitchOf(file), buffer))
+                .catch(() => {
+                    asked.delete(key);
+
+                    // Nothing at all to play from: the stand-in
+                    if (
+                        !dropped &&
+                        [...banks.values()].every((bank) => !bank.size)
+                    ) {
+                        useStandIn();
+                    }
+                }),
+        ]);
+    };
+
+    const need = (pitches: Iterable<number>) => {
+        if (samples) {
+            return;
+        }
+
+        let any = false;
+
+        for (const p of pitches) {
+            const set = setOf(kept, p);
+            load(set, nearestFile(set, p));
+            any = true;
+        }
+
+        // A track with no notes yet: something for its keys to sound from
+        if (!any && !asked.size) {
+            kept.sets.forEach((set) =>
+                load(set, set.notes[Math.floor(set.notes.length / 2)]),
+            );
+        }
+    };
+
+    if (samples) {
+        for (const set of kept.sets) {
+            for (const file of set.notes) {
+                const sample = samples.get(`${set.folder}/${file}`);
+
+                if (sample) {
+                    banks.get(set)!.set(pitchOf(file), sample);
+                }
+            }
+        }
+
+        if (!samples.size) {
+            useStandIn();
+        }
+    }
+
+    /** All that sounds or is yet to, to stop it. */
+    const active = new Set<Tone.ToneBufferSource>();
+    /** Keys held now, each pitch's in the order pressed. */
+    const held = new Map<number, Tone.ToneBufferSource[]>();
+
+    /** A note from its nearest recording; null when it has none yet. */
+    const play = (
+        p: number,
+        time: number,
+        velocity: number,
+        duration?: number,
+        moving?: Moving,
+    ): Tone.ToneBufferSource | null => {
+        const set = setOf(kept, p);
+        const bank = banks.get(set)!;
+        const exact = pitchOf(nearestFile(set, p));
+
+        if (!bank.has(exact)) {
+            need([p]);
+        }
+
+        const from = bank.has(exact)
+            ? exact
+            : [...bank.keys()].reduce<number | null>(
+                  (best, one) =>
+                      best === null || Math.abs(one - p) < Math.abs(best - p)
+                          ? one
+                          : best,
+                  null,
+              );
+
+        if (from === null) {
+            return null;
+        }
+
+        const buffer = bank.get(from)!;
+        const rate = (at: number) =>
+            2 ** ((p - from + (moving ? movedAt(moving, at) : 0)) / 12);
+        const source = new Tone.ToneBufferSource({
+            url: buffer,
+            curve: 'exponential',
+            fadeIn: moving ? 0.002 : 0,
+            fadeOut: kept.release,
+            playbackRate: rate(0),
+        });
+        const cutoff = kept.touch ? cutoffFor(kept.touch, velocity) : null;
+        const context = source.context;
+        const filter = cutoff ? context.createBiquadFilter() : null;
+
+        if (filter) {
+            filter.type = 'lowpass';
+            filter.frequency.value = cutoff!;
+            source.connect(filter);
+            filter.connect(level.input as unknown as AudioNode);
+        } else {
+            source.connect(level);
+        }
+
+        active.add(source);
+        // Tone lets it go itself once told it ended, when playing live; offline
+        // this runs before any sound is made, so it must not let go of it here
+        source.onended = () => {
+            active.delete(source);
+
+            if (!context.isOffline) {
+                filter?.disconnect();
+            }
+        };
+
+        if (moving && duration !== undefined) {
+            source.playbackRate.setValueAtTime(rate(0), time);
+
+            for (let at = 0.02; at < duration; at += 0.02) {
+                source.playbackRate.linearRampToValueAtTime(
+                    rate(at),
+                    time + at,
+                );
+            }
+        }
+
+        source.start(
+            time,
+            0,
+            moving ? undefined : buffer.duration / rate(0),
+            gainFor(touch, velocity),
+        );
+
+        if (duration !== undefined) {
+            source.stop(time + duration);
+        }
+
+        return source;
     };
 
     return {
         output,
-        ready,
+        get ready() {
+            return samples ? Promise.resolve() : pending.then(() => undefined);
+        },
+        need,
         standingIn: () => standIn !== null,
-        hit: (p, time, duration, velocity, moving) =>
-            standIn
-                ? standIn.hit(p, time, duration, velocity)
-                : of(p).loaded &&
-                  (moving
-                      ? moved(p, time, duration, velocity, moving)
-                      : of(p).triggerAttackRelease(
-                            name(p),
-                            duration,
-                            time,
-                            velocity,
-                        )),
-        down: (p, velocity) =>
-            standIn
-                ? standIn.down(p, velocity)
-                : of(p).loaded && of(p).triggerAttack(name(p), now(), velocity),
-        up: (p) =>
-            standIn
-                ? standIn.up(p)
-                : of(p).loaded && of(p).triggerRelease(name(p), now()),
-        allOff: () =>
-            standIn
-                ? standIn.allOff()
-                : parts.forEach(({ sampler }) => sampler.releaseAll(now())),
+        hit: (p, time, duration, velocity, moving) => {
+            if (standIn) {
+                standIn.hit(p, time, duration, velocity);
+            } else {
+                play(p, time, velocity, duration, moving);
+            }
+        },
+        down: (p, velocity) => {
+            if (standIn) {
+                standIn.down(p, velocity);
+
+                return;
+            }
+
+            const source = play(p, now(), velocity);
+
+            if (source) {
+                held.set(p, [...(held.get(p) ?? []), source]);
+            }
+        },
+        up: (p) => {
+            if (standIn) {
+                standIn.up(p);
+
+                return;
+            }
+
+            const [first, ...others] = held.get(p) ?? [];
+            first?.stop(now());
+            held.set(p, others);
+        },
+        allOff: () => {
+            standIn?.allOff();
+            active.forEach((source) => source.stop(now()));
+            active.clear();
+            held.clear();
+        },
         dispose: () => {
+            dropped = true;
             standIn?.dispose();
-            parts.forEach(({ sampler }) => sampler.dispose());
+            active.forEach((source) => source.dispose());
+            level.dispose();
             effects.forEach((effect) => effect.dispose());
             output.dispose();
         },

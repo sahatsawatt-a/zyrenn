@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Fetches the sampled instruments the Music app plays into public/music-samples
 # (kept out of git, like the build): a chosen set of notes each -- the app
-# fills the notes between -- about 10 MB in all. Run once on a new machine;
+# fills the notes between -- about 35 MB in all. Run once on a new machine;
 # again only to add instruments. Without them, those instruments play
 # their synthesised stand-ins.
 #
@@ -16,6 +16,7 @@ cd "$(dirname "$0")/.."
 OUT=public/music-samples
 SALAMANDER=https://tonejs.github.io/audio/salamander
 INSTRUMENTS=https://nbrosowsky.github.io/tonejs-instruments/samples
+GRAND=https://raw.githubusercontent.com/sfzinstruments/SalamanderGrandPiano/master/Samples
 
 # name:source-folder:notes (sharps as "s", as the files are named)
 SETS=(
@@ -63,10 +64,39 @@ for set in "${SETS[@]}"; do
     done
 done
 
+# The grand itself, played hard (layer 14 of 16, MIDI velocity 105-112), from
+# its full-quality recordings: a low-pass and a gain make the softer notes from
+# it, which comes within a few dB of its real softer layers. The small files
+# above were a soft take with their top end gone, and stay as what it falls back
+# on. Started at the note (the recordings begin with silence), and at most 12 s.
+mkdir -p "$OUT/grand"
+if command -v ffmpeg >/dev/null; then
+    work=$(mktemp -d)
+    for note in A0 C1 Ds1 Fs1 A1 C2 Ds2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6 Ds6 Fs6 A6 C7 Ds7 Fs7 A7 C8; do
+        file="$OUT/grand/$note.mp3"
+        [ -s "$file" ] && continue
+        name=${note/s/%23}
+
+        if curl -fsSL --retry 2 -m 120 -o "$work/note.flac" "$GRAND/${name}v14.flac" &&
+            ffmpeg -y -v error -i "$work/note.flac" \
+                -af 'silenceremove=start_periods=1:start_threshold=-46dB:start_silence=0.002,atrim=0:12,afade=t=out:st=10.5:d=1.5' \
+                -ac 2 -ar 48000 -c:a libmp3lame -b:a 128k "$work/note.mp3" </dev/null; then
+            mv "$work/note.mp3" "$file"
+            fetched=$((fetched + 1))
+        else
+            echo "  could not make grand $note" >&2
+            failed=$((failed + 1))
+        fi
+    done
+    rm -rf "$work"
+else
+    echo "  ffmpeg is needed to make the grand piano; it will fall back on the small one" >&2
+fi
+
 cat > "$OUT/CREDITS.txt" <<'TXT'
 Sampled instruments played by the Music app.
 
-piano/  Salamander Grand Piano, by Alexander Holm. CC BY 3.0.
+piano/, grand/  Salamander Grand Piano, by Alexander Holm. CC BY 3.0.
         https://archive.org/details/SalamanderGrandPianoV3
 others  tonejs-instruments, by Nicholas Brosowsky, edited from public domain
         recordings. CC BY 3.0. https://github.com/nbrosowsky/tonejs-instruments

@@ -517,6 +517,7 @@ export class Studio {
         const notes = fingerprint(track.notes ?? []);
 
         if (notes !== played.notes) {
+            played.voice.need?.((track.notes ?? []).map((note) => note.p));
             played.part?.dispose();
             played.part = partOf(track.notes ?? [], played.voice);
             played.notes = notes;
