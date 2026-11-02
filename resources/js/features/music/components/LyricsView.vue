@@ -12,7 +12,7 @@ const props = defineProps<{ lyrics: Lyric[]; studio: StudioPlan }>();
 
 const placed = computed(() =>
     props.lyrics.filter(
-        (line): line is { t: number; text: string } => line.t !== null,
+        (line): line is Lyric & { t: number } => line.t !== null,
     ),
 );
 const at = ref(-1);
@@ -35,6 +35,7 @@ useRafFn(() => {
 });
 
 const line = computed(() => placed.value[at.value]?.text ?? '');
+const part = computed(() => placed.value[at.value]?.part ?? '');
 const next = computed(() => placed.value[at.value + 1]?.text ?? '');
 </script>
 
@@ -45,6 +46,13 @@ const next = computed(() => placed.value[at.value + 1]?.text ?? '');
         aria-live="polite"
         data-test="music-lyrics"
     >
+        <p
+            v-if="part"
+            class="text-muted-foreground text-xs font-semibold"
+            data-test="music-lyrics-part"
+        >
+            {{ part }}
+        </p>
         <p
             class="min-h-8 text-xl font-semibold sm:text-2xl"
             data-test="music-lyrics-now"

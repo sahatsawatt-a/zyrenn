@@ -76,7 +76,12 @@ export type SongContent = {
     tracks: Track[];
 };
 
-export type Lyric = { t: number | null; text: string };
+export type Lyric = {
+    t: number | null;
+    text: string;
+    /** The part it is in: "Verse 1", "Chorus". */
+    part?: string;
+};
 
 export type OpenSong = {
     ref_id: string;

@@ -358,8 +358,8 @@ final class SongContent
      */
     public static function lyrics(array $lines): array
     {
-        $placed = [];
-        $waiting = [];
+        // Each placed line with those waiting that were written after it
+        $groups = [];
 
         foreach (array_slice(array_values(array_filter($lines, 'is_array')), 0, self::MOST_LYRICS) as $line) {
             $text = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($line['text'] ?? '')) ?? ''), 0, 200);
@@ -368,16 +368,23 @@ final class SongContent
                 continue;
             }
 
-            if (is_numeric($line['t'] ?? null)) {
-                $placed[] = ['t' => self::number($line['t'], 0, 4096), 'text' => $text];
+            $part = mb_substr(trim((string) (is_scalar($line['part'] ?? null) ? $line['part'] : '')), 0, 60);
+            $kept = [
+                't' => is_numeric($line['t'] ?? null) ? self::number($line['t'], 0, 4096) : null,
+                'text' => $text,
+                ...($part !== '' ? ['part' => $part] : []),
+            ];
+
+            if ($kept['t'] === null && $groups !== []) {
+                $groups[count($groups) - 1][] = $kept;
             } else {
-                $waiting[] = ['t' => null, 'text' => $text];
+                $groups[] = [$kept];
             }
         }
 
-        usort($placed, fn (array $a, array $b) => $a['t'] <=> $b['t']);
+        usort($groups, fn (array $a, array $b) => ($a[0]['t'] ?? -1) <=> ($b[0]['t'] ?? -1));
 
-        return [...$placed, ...$waiting];
+        return array_merge(...($groups ?: [[]]));
     }
 
     /**

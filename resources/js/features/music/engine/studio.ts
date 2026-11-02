@@ -313,6 +313,7 @@ export class Studio {
     private fx: Effects;
     private buffers = new Map<string, Promise<AudioBuffer>>();
     readonly master: Tone.Channel;
+    private limiter: Tone.Limiter;
     /** Told as each recording is loaded: how long, how loud along it. */
     onHeard: (file: string, heard: Heard) => void = () => {};
     /** Whether the song goes round; off while a take is recorded. */
@@ -326,7 +327,10 @@ export class Studio {
     constructor(private srcOf: (file: string) => string) {
         context();
         // Two channels: a Channel on its own default sums everything to one
-        this.master = new Tone.Channel({ channelCount: 2 }).toDestination();
+        this.master = new Tone.Channel({ channelCount: 2 });
+        // A loud chorus is held under the top rather than clipped at the speakers
+        this.limiter = new Tone.Limiter(-0.5).toDestination();
+        this.master.connect(this.limiter);
         this.fx = effects(this.master);
         this.click = makeClick();
         this.click.output.connect(this.master);
@@ -664,6 +668,7 @@ export class Studio {
         this.click.dispose();
         this.fx.dispose();
         this.master.dispose();
+        this.limiter.dispose();
     }
 }
 

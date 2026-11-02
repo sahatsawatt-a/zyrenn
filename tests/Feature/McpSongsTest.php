@@ -155,8 +155,23 @@ class McpSongsTest extends TestCase
         ])->assertOk();
 
         $this->assertSame(
-            [[0.0, 'First line'], [8.0, 'Third'], [null, 'Not placed yet']],
+            // One waiting stays after the line it was written after
+            [[0.0, 'First line'], [null, 'Not placed yet'], [8.0, 'Third']],
             array_map(fn ($line) => [$line['t'] === null ? null : (float) $line['t'], $line['text']], $song->refresh()->content['lyrics']),
+        );
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'lyrics' => ['set' => [
+                ['text' => 'Sung later', 't' => 8, 'part' => 'Chorus'],
+                ['text' => 'Waits with it', 'part' => 'Chorus'],
+                ['text' => 'Sung first', 't' => 0, 'part' => 'Verse 1'],
+            ]],
+        ])->assertOk();
+
+        $this->assertSame(
+            [['Sung first', 'Verse 1'], ['Sung later', 'Chorus'], ['Waits with it', 'Chorus']],
+            array_map(fn ($line) => [$line['text'], $line['part']], $song->refresh()->content['lyrics']),
         );
     }
 

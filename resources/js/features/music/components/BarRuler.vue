@@ -72,12 +72,14 @@ const move = (event: PointerEvent) => {
     }
 };
 
-const up = () => {
+const up = (event: PointerEvent) => {
     if (!dragging.value) {
         return;
     }
 
-    const [from, to] = dragging.value;
+    // Where it was let go, whether or not a move was heard on the way there
+    const from = dragging.value[0];
+    const to = barAt(event);
     dragging.value = null;
 
     if (from === to) {

@@ -506,14 +506,14 @@ const failedDesk = await runBoard(
             async () => (await byTest('music-position').innerText()) === '3.1',
         );
 
-        await page.mouse.move(
-            across.x + barWide * 1.5,
-            across.y + across.height / 2,
-        );
+        // Measured again: clicking Play may have scrolled the page
+        await ruler.scrollIntoViewIfNeeded();
+        const here = await ruler.boundingBox();
+        await page.mouse.move(here.x + barWide * 1.5, here.y + here.height / 2);
         await page.mouse.down();
         await page.mouse.move(
-            across.x + barWide * 2.5,
-            across.y + across.height / 2,
+            here.x + barWide * 2.5,
+            here.y + here.height / 2,
             { steps: 4 },
         );
         await page.mouse.up();
@@ -564,6 +564,58 @@ const failedDesk = await runBoard(
             async () => JSON.stringify(contentOf(ref).lyrics),
             { timeout: 10000 },
         );
+        // Each line where it is: typed, nudged, or all spread evenly
+        const lyricsOf = () => contentOf(ref).lyrics ?? [];
+        await byTest('music-lyrics-place-at').nth(2).fill('3.1');
+        await byTest('music-lyrics-place-at').nth(2).press('Tab');
+        await byTest('music-lyrics-later').nth(2).click();
+        await soon(
+            'a line’s place typed as bar and beat, then nudged, is kept',
+            async () => lyricsOf()[2]?.t === 8.25,
+            async () => JSON.stringify(lyricsOf()),
+            { timeout: 10000 },
+        );
+        await byTest('music-lyrics-spread').click();
+        await byTest('music-lyrics-spread-every').fill('1');
+        await byTest('music-lyrics-spread-go').click();
+        await soon(
+            'spread evenly, the lines go a bar apart without a tap',
+            async () =>
+                JSON.stringify(lyricsOf().map((line) => line.t)) === '[0,4,8]',
+            async () => JSON.stringify(lyricsOf()),
+            { timeout: 10000 },
+        );
+        // Parts written in, the lines kept keeping their places
+        await byTest('music-lyrics-tab-write').click();
+        await byTest('music-lyrics-text').fill(
+            '[Verse]\nLine one\n\n[Chorus]\nLine two\nLine three',
+        );
+        await byTest('music-lyrics-tab-place').click();
+        await soon(
+            'written in parts, each line is in its part and keeps its place',
+            async () =>
+                JSON.stringify(
+                    lyricsOf().map((line) => [line.part, line.t]),
+                ) === '[["Verse",0],["Chorus",4],["Chorus",8]]',
+            async () => JSON.stringify(lyricsOf()),
+            { timeout: 10000 },
+        );
+        check(
+            'and the parts show by name',
+            (await byTest('music-lyrics-part-name').allInnerTexts()).join() ===
+                'Verse,Chorus',
+        );
+        // Tapped from a line, a tap taken back
+        await byTest('music-lyrics-tap-from').nth(1).click();
+        await byTest('music-lyrics-tap').dispatchEvent('pointerdown');
+        await soon('tapping from a line starts at that line', async () =>
+            (await byTest('music-lyrics-tap').innerText()).includes('2 of 3'),
+        );
+        await byTest('music-lyrics-undo-tap').click();
+        await soon('a tap taken back goes back a line', async () =>
+            (await byTest('music-lyrics-tap').innerText()).includes('1 of 3'),
+        );
+        await page.getByRole('button', { name: 'Stop here' }).click();
         await page.keyboard.press('Escape');
         await byTest('music-play').click();
         await soon(

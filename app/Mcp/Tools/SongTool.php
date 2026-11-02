@@ -181,7 +181,7 @@ abstract class SongTool extends FiledTool
                 ? ((int) $line['bar'] - 1) * $beats + ((float) ($line['beat'] ?? 1) - 1)
                 : (is_numeric($line['t'] ?? null) ? (float) $line['t'] : null);
 
-            return ['t' => $t, 'text' => (string) ($line['text'] ?? '')];
+            return ['t' => $t, 'text' => (string) ($line['text'] ?? ''), 'part' => $line['part'] ?? null];
         }, array_values($lines));
     }
 
@@ -361,7 +361,8 @@ TEXT;
     protected const LYRICS_HELP = <<<'TEXT'
 "lyrics": the words to sing, written by the song's people -- never words of a song that isn't
 theirs -- a line each: {"text", "t"} or {"text", "bar", "beat"} where it starts, or a bare string not
-placed yet (placed later in the app by tapping along). The app shows the line being sung, karaoke-style.
+placed yet (placed later in the app by tapping along), with "part" for the part it is in ("Chorus"). The
+app shows the line being sung, karaoke-style.
 TEXT;
 
     /** How notes are written, for the tools that take them. */
