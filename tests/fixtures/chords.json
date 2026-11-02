@@ -1,0 +1,24 @@
+{
+    "about": "Chord names as the Music app reads them (App\\Support\\Music\\Chords and resources/js/features/music/lib/chords.ts), each with the notes it is voiced as -- close around middle C, root from G3 up -- and the bass note under it. Both sides are tested on these.",
+    "cases": [
+        { "name": "C", "pitches": [60, 64, 67], "bass": 48 },
+        { "name": "F", "pitches": [65, 69, 72], "bass": 53 },
+        { "name": "Dm", "pitches": [62, 65, 69], "bass": 50 },
+        { "name": "Bb", "pitches": [58, 62, 65], "bass": 46 },
+        { "name": "G7", "pitches": [55, 59, 62, 65], "bass": 43 },
+        { "name": "Cmaj7", "pitches": [60, 64, 67, 71], "bass": 48 },
+        { "name": "Am7", "pitches": [57, 60, 64, 67], "bass": 45 },
+        { "name": "F#m", "pitches": [66, 69, 73], "bass": 54 },
+        { "name": "Ebdim", "pitches": [63, 66, 69], "bass": 51 },
+        { "name": "Caug", "pitches": [60, 64, 68], "bass": 48 },
+        { "name": "Dsus4", "pitches": [62, 67, 69], "bass": 50 },
+        { "name": "Esus2", "pitches": [64, 66, 71], "bass": 52 },
+        { "name": "Cadd9", "pitches": [60, 64, 67, 74], "bass": 48 },
+        { "name": "Bm7b5", "pitches": [59, 62, 65, 69], "bass": 47 },
+        { "name": "C/E", "pitches": [60, 64, 67], "bass": 52 },
+        { "name": "G/B", "pitches": [55, 59, 62], "bass": 47 },
+        { "name": "Abm6", "pitches": [56, 59, 63, 65], "bass": 44 },
+        { "name": "D9", "pitches": [62, 66, 69, 72, 76], "bass": 50 }
+    ],
+    "refused": ["H", "Cx", "", "C/Q", "m7"]
+}

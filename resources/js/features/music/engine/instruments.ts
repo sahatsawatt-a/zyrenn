@@ -1,0 +1,684 @@
+import * as Tone from 'tone';
+
+// The instruments a track plays, all made by synthesis here -- nothing to
+// download, nothing to license, ready the moment the page is. Each is a
+// Voice: hit() for a note the song plays at a time on the audio clock,
+// down() and up() for a key held now, played at once (never through the
+// song's scheduler, whose look-ahead would be heard as lag). The names are
+// SongContent::INSTRUMENTS's.
+
+export type Voice = {
+    output: Tone.ToneAudioNode;
+    hit(p: number, time: number, duration: number, velocity: number): void;
+    down(p: number, velocity: number): void;
+    up(p: number): void;
+    allOff(): void;
+    dispose(): void;
+    /** Settled once it can sound: a sampled one has its notes loaded. */
+    ready?: Promise<void>;
+};
+
+const freq = (p: number) => Tone.Frequency(p, 'midi').toFrequency();
+
+/** One of a synth's notes held now, on the audio clock with no look-ahead. */
+const now = () => Tone.immediate();
+
+// ------------------------------------------------------------------ Tuned
+
+type Poly = Tone.PolySynth;
+
+function tuned(synth: Poly, ...chain: Tone.ToneAudioNode[]): Voice {
+    const output = new Tone.Gain(1);
+    synth.chain(...chain, output);
+    synth.maxPolyphony = 24;
+
+    return {
+        output,
+        hit: (p, time, duration, velocity) =>
+            synth.triggerAttackRelease(freq(p), duration, time, velocity),
+        down: (p, velocity) => synth.triggerAttack(freq(p), now(), velocity),
+        up: (p) => synth.triggerRelease(freq(p), now()),
+        allOff: () => synth.releaseAll(now()),
+        dispose: () => {
+            synth.dispose();
+            chain.forEach((node) => node.dispose());
+            output.dispose();
+        },
+    };
+}
+
+const TUNED: Record<string, () => Voice> = {
+    // Voices sung on "ooh", slow to swell: a choir behind the song
+    choir: () =>
+        tuned(
+            new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'fatsine', count: 4, spread: 30 },
+                envelope: {
+                    attack: 0.45,
+                    decay: 0.3,
+                    sustain: 0.85,
+                    release: 1.6,
+                },
+                volume: -14,
+            }),
+            new Tone.Vibrato(5, 0.08),
+            new Tone.Filter(1400, 'lowpass'),
+        ),
+    timpani: () =>
+        tuned(
+            new Tone.PolySynth(Tone.MembraneSynth, {
+                pitchDecay: 0.04,
+                octaves: 1.5,
+                envelope: {
+                    attack: 0.002,
+                    decay: 1.4,
+                    sustain: 0,
+                    release: 1.2,
+                },
+                volume: -4,
+            }),
+            new Tone.Filter(900, 'lowpass'),
+        ),
+    // The synthesised piano: the stand-in until the sampled one is fetched
+    'fm-piano': () =>
+        tuned(
+            new Tone.PolySynth(Tone.FMSynth, {
+                harmonicity: 2,
+                modulationIndex: 1.6,
+                oscillator: { type: 'sine' },
+                modulation: { type: 'triangle' },
+                envelope: {
+                    attack: 0.002,
+                    decay: 1.6,
+                    sustain: 0.08,
+                    release: 0.9,
+                },
+                modulationEnvelope: {
+                    attack: 0.002,
+                    decay: 0.5,
+                    sustain: 0.1,
+                    release: 0.5,
+                },
+                volume: -6,
+            }),
+            new Tone.Filter(4200, 'lowpass'),
+        ),
+    keys: () =>
+        tuned(
+            new Tone.PolySynth(Tone.FMSynth, {
+                harmonicity: 3.01,
+                modulationIndex: 14,
+                oscillator: { type: 'sine' },
+                modulation: { type: 'sine' },
+                envelope: {
+                    attack: 0.002,
+                    decay: 2,
+                    sustain: 0.2,
+                    release: 0.8,
+                },
+                modulationEnvelope: {
+                    attack: 0.002,
+                    decay: 0.25,
+                    sustain: 0,
+                    release: 0.2,
+                },
+                volume: -10,
+            }),
+            new Tone.Tremolo(4, 0.25).start(),
+        ),
+    bass: () =>
+        tuned(
+            new Tone.PolySynth(Tone.MonoSynth, {
+                oscillator: { type: 'sawtooth' },
+                filter: { Q: 2, type: 'lowpass', rolloff: -24 },
+                filterEnvelope: {
+                    attack: 0.001,
+                    decay: 0.2,
+                    sustain: 0.3,
+                    release: 0.2,
+                    baseFrequency: 110,
+                    octaves: 2.6,
+                },
+                envelope: {
+                    attack: 0.004,
+                    decay: 0.3,
+                    sustain: 0.6,
+                    release: 0.2,
+                },
+                volume: -6,
+            }),
+        ),
+    lead: () =>
+        tuned(
+            new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'fatsawtooth', count: 3, spread: 24 },
+                envelope: {
+                    attack: 0.01,
+                    decay: 0.2,
+                    sustain: 0.6,
+                    release: 0.3,
+                },
+                volume: -14,
+            }),
+            new Tone.Filter(3500, 'lowpass'),
+        ),
+    pad: () =>
+        tuned(
+            new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'fattriangle', count: 3, spread: 40 },
+                envelope: {
+                    attack: 0.5,
+                    decay: 0.5,
+                    sustain: 0.8,
+                    release: 2.5,
+                },
+                volume: -14,
+            }),
+            new Tone.Filter(2400, 'lowpass'),
+        ),
+    pluck: () =>
+        tuned(
+            new Tone.PolySynth(Tone.Synth, {
+                oscillator: { type: 'triangle' },
+                envelope: {
+                    attack: 0.001,
+                    decay: 0.35,
+                    sustain: 0,
+                    release: 0.2,
+                },
+                volume: -6,
+            }),
+        ),
+    bell: () =>
+        tuned(
+            new Tone.PolySynth(Tone.FMSynth, {
+                harmonicity: 3.5,
+                modulationIndex: 12,
+                envelope: {
+                    attack: 0.001,
+                    decay: 2.5,
+                    sustain: 0,
+                    release: 2,
+                },
+                modulationEnvelope: {
+                    attack: 0.001,
+                    decay: 1.5,
+                    sustain: 0,
+                    release: 1,
+                },
+                volume: -12,
+            }),
+        ),
+};
+
+// ------------------------------------------------------------------ Drums
+
+/** A drum: struck at a time, louder or softer. */
+type Drum = {
+    strike(time: number, velocity: number): void;
+    nodes: Tone.ToneAudioNode[];
+};
+
+/**
+ * A synth that plays one sound at a time, struck at `time` -- never at or
+ * before the last time it was struck, which it refuses.
+ */
+function once(strike: (time: number, velocity: number) => void) {
+    let last = -1;
+
+    return (time: number, velocity: number) => {
+        const at = time <= last ? last + 0.001 : time;
+        last = at;
+        strike(at, velocity);
+    };
+}
+
+function membrane(
+    note: string,
+    options: ConstructorParameters<typeof Tone.MembraneSynth>[0],
+    out: Tone.ToneAudioNode,
+): Drum {
+    const synth = new Tone.MembraneSynth(options).connect(out);
+
+    return {
+        strike: once((time, velocity) =>
+            synth.triggerAttackRelease(note, 0.3, time, velocity),
+        ),
+        nodes: [synth],
+    };
+}
+
+function noise(
+    options: ConstructorParameters<typeof Tone.NoiseSynth>[0],
+    filter: Tone.Filter,
+    out: Tone.ToneAudioNode,
+    body?: Drum,
+): Drum {
+    const synth = new Tone.NoiseSynth(options).chain(filter, out);
+
+    return {
+        strike: once((time, velocity) => {
+            synth.triggerAttackRelease(0.2, time, velocity);
+            body?.strike(time, velocity * 0.6);
+        }),
+        nodes: [synth, filter, ...(body?.nodes ?? [])],
+    };
+}
+
+function metal(
+    frequency: number,
+    options: ConstructorParameters<typeof Tone.MetalSynth>[0],
+    out: Tone.ToneAudioNode,
+): Drum {
+    const synth = new Tone.MetalSynth(options).connect(out);
+
+    return {
+        strike: once((time, velocity) =>
+            synth.triggerAttackRelease(frequency, 0.1, time, velocity),
+        ),
+        nodes: [synth],
+    };
+}
+
+function kit(electro: boolean): Voice {
+    const output = new Tone.Gain(1);
+    const hat = (decay: number, volume: number) =>
+        metal(
+            electro ? 520 : 400,
+            {
+                envelope: { attack: 0.001, decay, release: 0.01 },
+                harmonicity: 5.1,
+                modulationIndex: 32,
+                resonance: electro ? 7500 : 6000,
+                octaves: 1.5,
+                volume,
+            },
+            output,
+        );
+    const tom = (note: string) =>
+        membrane(
+            note,
+            {
+                pitchDecay: 0.02,
+                octaves: electro ? 3 : 2,
+                envelope: { attack: 0.001, decay: 0.35, sustain: 0 },
+                volume: -6,
+            },
+            output,
+        );
+
+    const drums: Record<number, Drum> = {
+        36: membrane(
+            'C1',
+            electro
+                ? {
+                      pitchDecay: 0.2,
+                      octaves: 8,
+                      envelope: { attack: 0.001, decay: 0.9, sustain: 0 },
+                  }
+                : {
+                      pitchDecay: 0.05,
+                      octaves: 6,
+                      envelope: { attack: 0.001, decay: 0.4, sustain: 0 },
+                  },
+            output,
+        ),
+        38: noise(
+            {
+                noise: { type: 'white' },
+                envelope: {
+                    attack: 0.001,
+                    decay: electro ? 0.25 : 0.18,
+                    sustain: 0,
+                },
+                volume: -8,
+            },
+            new Tone.Filter(electro ? 1800 : 1200, 'highpass'),
+            output,
+            membrane(
+                'G2',
+                {
+                    pitchDecay: 0.01,
+                    octaves: 2,
+                    envelope: { attack: 0.001, decay: 0.1, sustain: 0 },
+                    volume: -10,
+                },
+                output,
+            ),
+        ),
+        39: noise(
+            {
+                noise: { type: 'pink' },
+                envelope: { attack: 0.001, decay: 0.12, sustain: 0 },
+                volume: -6,
+            },
+            new Tone.Filter({ frequency: 1500, type: 'bandpass', Q: 1 }),
+            output,
+        ),
+        42: hat(0.05, -16),
+        46: hat(0.35, -18),
+        45: tom('G2'),
+        48: tom('C3'),
+        50: tom('E3'),
+        49: metal(
+            300,
+            {
+                envelope: { attack: 0.001, decay: 1.4, release: 0.2 },
+                harmonicity: 5.1,
+                modulationIndex: 40,
+                resonance: 5000,
+                octaves: 1.5,
+                volume: -20,
+            },
+            output,
+        ),
+        51: metal(
+            500,
+            {
+                envelope: { attack: 0.001, decay: 0.9, release: 0.2 },
+                harmonicity: 3.1,
+                modulationIndex: 20,
+                resonance: 7000,
+                octaves: 1,
+                volume: -22,
+            },
+            output,
+        ),
+    };
+
+    const strike = (p: number, time: number, velocity: number) =>
+        drums[p]?.strike(time, velocity);
+
+    return {
+        output,
+        hit: (p, time, _duration, velocity) => strike(p, time, velocity),
+        down: (p, velocity) => strike(p, now(), velocity),
+        up: () => {},
+        allOff: () => {},
+        dispose: () => {
+            Object.values(drums).forEach((drum) =>
+                drum.nodes.forEach((node) => node.dispose()),
+            );
+            output.dispose();
+        },
+    };
+}
+
+// ------------------------------------------------------------------ Sampled
+
+/**
+ * Recorded instruments, a note every few semitones, the notes between
+ * played from the nearest (bin/music-samples fetches them into
+ * public/music-samples). Salamander Grand Piano by Alexander Holm, and
+ * tonejs-instruments by Nicholas Brosowsky from public domain recordings:
+ * both CC BY 3.0. Each falls back to a synthesised stand-in when its files
+ * aren't there.
+ */
+type Sampled = {
+    /** Folder and the notes in it, as the files are named ("Ds4"). */
+    sets: { folder: string; notes: string[]; below?: number; from?: number }[];
+    release: number;
+    volume: number;
+    /** What it plays when its notes can't be loaded. */
+    standIn: string;
+};
+
+const SAMPLES = '/music-samples';
+
+const SAMPLED: Record<string, Sampled> = {
+    piano: {
+        sets: [
+            {
+                folder: 'piano',
+                notes: 'A0 C1 Ds1 Fs1 A1 C2 Ds2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6 Ds6 Fs6 A6 C7 Ds7 Fs7 A7 C8'.split(
+                    ' ',
+                ),
+            },
+        ],
+        release: 1.2,
+        volume: 1,
+        standIn: 'fm-piano',
+    },
+    // A section: cellos below middle C, violins from it up
+    strings: {
+        sets: [
+            {
+                folder: 'cello',
+                notes: 'C2 Ds2 F2 A2 C3 Ds3 Fs3 A3'.split(' '),
+                below: 60,
+            },
+            {
+                folder: 'violin',
+                notes: 'C4 E4 G4 A4 C5 E5 G5 A5 C6 E6 G6 A6 C7'.split(' '),
+                from: 60,
+            },
+        ],
+        release: 1.4,
+        volume: -1,
+        standIn: 'pad',
+    },
+    cello: {
+        sets: [
+            {
+                folder: 'cello',
+                notes: 'C2 Ds2 F2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5'.split(' '),
+            },
+        ],
+        release: 1.2,
+        volume: -1,
+        standIn: 'pad',
+    },
+    contrabass: {
+        sets: [
+            {
+                folder: 'contrabass',
+                notes: 'Fs1 As1 C2 D2 E2 Fs2 Gs2 A2 Cs3 E3 Gs3 B3'.split(' '),
+            },
+        ],
+        release: 1,
+        volume: 1,
+        standIn: 'bass',
+    },
+    violin: {
+        sets: [
+            {
+                folder: 'violin',
+                notes: 'A3 C4 E4 G4 A4 C5 E5 G5 A5 C6 E6 G6 A6 C7'.split(' '),
+            },
+        ],
+        release: 1.2,
+        volume: -3,
+        standIn: 'lead',
+    },
+    guitar: {
+        sets: [
+            {
+                folder: 'guitar',
+                notes: 'E2 G2 As2 Cs3 E3 G3 As3 Cs4 E4 G4 As4 Cs5 D5'.split(
+                    ' ',
+                ),
+            },
+        ],
+        release: 1,
+        volume: 1,
+        standIn: 'pluck',
+    },
+    harp: {
+        sets: [
+            {
+                folder: 'harp',
+                notes: 'B1 D2 F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5 G5 B5 D6 F6 A6 D7'.split(
+                    ' ',
+                ),
+            },
+        ],
+        release: 2,
+        volume: -1,
+        standIn: 'pluck',
+    },
+    horn: {
+        sets: [
+            {
+                folder: 'horn',
+                notes: 'A1 C2 Ds2 G2 D3 F3 A3 C4 D5 F5'.split(' '),
+            },
+        ],
+        release: 1,
+        volume: -3,
+        standIn: 'pad',
+    },
+    trumpet: {
+        sets: [
+            {
+                folder: 'trumpet',
+                notes: 'F3 A3 C4 Ds4 F4 G4 As4 D5 F5 A5 C6'.split(' '),
+            },
+        ],
+        release: 0.8,
+        volume: -5,
+        standIn: 'lead',
+    },
+    flute: {
+        sets: [
+            {
+                folder: 'flute',
+                notes: 'C4 E4 A4 C5 E5 A5 C6 E6 A6 C7'.split(' '),
+            },
+        ],
+        release: 0.8,
+        volume: -3,
+        standIn: 'lead',
+    },
+    ebass: {
+        sets: [
+            {
+                folder: 'ebass',
+                notes: 'E1 G1 As1 Cs2 E2 G2 As2 Cs3 E3 G3 As3 Cs4 E4 G4'.split(
+                    ' ',
+                ),
+            },
+        ],
+        release: 0.6,
+        volume: 1,
+        standIn: 'bass',
+    },
+};
+
+/** "Ds4" as a note's name, "D#4". */
+const noteOf = (file: string) => file.replace('s', '#');
+
+/**
+ * A sampled instrument as a Voice: each of its sets a Sampler over its
+ * range of pitches, loaded once (the browser keeps the files), and if any
+ * can't be, its stand-in plays instead -- so a song never goes silent.
+ */
+function sampled(kept: Sampled): Voice {
+    const output = new Tone.Gain(1);
+    let standIn: Voice | null = null;
+    const loads: Promise<void>[] = [];
+
+    const parts = kept.sets.map((set) => {
+        let loaded: () => void = () => {};
+        let failed: () => void = () => {};
+        loads.push(
+            new Promise<void>((resolve, reject) => {
+                loaded = resolve;
+                failed = reject;
+            }),
+        );
+
+        const sampler = new Tone.Sampler({
+            urls: Object.fromEntries(
+                set.notes.map((file) => [noteOf(file), `${file}.mp3`]),
+            ),
+            baseUrl: `${SAMPLES}/${set.folder}/`,
+            release: kept.release,
+            volume: kept.volume,
+            onload: () => loaded(),
+            onerror: () => failed(),
+        }).connect(output);
+
+        return { set, sampler };
+    });
+
+    const ready = Promise.all(loads)
+        .then(() => {})
+        .catch(() => {
+            standIn = (TUNED[kept.standIn] ?? TUNED['fm-piano'])();
+            standIn.output.connect(output);
+        });
+
+    /** The sampler that plays `p`: the set whose range it is in. */
+    const of = (p: number) =>
+        parts.find(
+            ({ set }) =>
+                (set.below === undefined || p < set.below) &&
+                (set.from === undefined || p >= set.from),
+        )?.sampler ?? parts[0].sampler;
+
+    const name = (p: number) => Tone.Frequency(p, 'midi').toNote();
+
+    return {
+        output,
+        ready,
+        hit: (p, time, duration, velocity) =>
+            standIn
+                ? standIn.hit(p, time, duration, velocity)
+                : of(p).loaded &&
+                  of(p).triggerAttackRelease(name(p), duration, time, velocity),
+        down: (p, velocity) =>
+            standIn
+                ? standIn.down(p, velocity)
+                : of(p).loaded && of(p).triggerAttack(name(p), now(), velocity),
+        up: (p) =>
+            standIn
+                ? standIn.up(p)
+                : of(p).loaded && of(p).triggerRelease(name(p), now()),
+        allOff: () =>
+            standIn
+                ? standIn.allOff()
+                : parts.forEach(({ sampler }) => sampler.releaseAll(now())),
+        dispose: () => {
+            standIn?.dispose();
+            parts.forEach(({ sampler }) => sampler.dispose());
+            output.dispose();
+        },
+    };
+}
+
+/** The voice for an instrument; an unknown one plays the piano. */
+export function makeVoice(instrument: string): Voice {
+    if (instrument === 'kit' || instrument === 'electro') {
+        return kit(instrument === 'electro');
+    }
+
+    const kept = SAMPLED[instrument];
+
+    if (kept) {
+        return sampled(kept);
+    }
+
+    return (TUNED[instrument] ?? TUNED['fm-piano'])();
+}
+
+/** The metronome: a high click on the bar, a lower one on each beat. */
+export function makeClick(): {
+    output: Tone.ToneAudioNode;
+    click(time: number, first: boolean): void;
+    dispose(): void;
+} {
+    const synth = new Tone.Synth({
+        oscillator: { type: 'square' },
+        envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.01 },
+        volume: -14,
+    });
+    const strike = once((time, first) =>
+        synth.triggerAttackRelease(first ? 1760 : 1320, 0.03, time),
+    );
+
+    return {
+        output: synth,
+        click: (time, first) => strike(time, first ? 1 : 0),
+        dispose: () => synth.dispose(),
+    };
+}

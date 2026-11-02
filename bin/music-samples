@@ -1,0 +1,75 @@
+#!/usr/bin/env bash
+# Fetches the sampled instruments the Music app plays into public/music-samples
+# (kept out of git, like the build): a chosen set of notes each -- the app
+# fills the notes between -- about 10 MB in all. Run once on a new machine;
+# again only to add instruments. Without them, those instruments play
+# their synthesised stand-ins.
+#
+#   Salamander Grand Piano, by Alexander Holm -- CC BY 3.0
+#   tonejs-instruments, by Nicholas Brosowsky (from public domain
+#   recordings) -- CC BY 3.0
+#
+#   bin/music-samples
+set -uo pipefail
+
+cd "$(dirname "$0")/.."
+OUT=public/music-samples
+SALAMANDER=https://tonejs.github.io/audio/salamander
+INSTRUMENTS=https://nbrosowsky.github.io/tonejs-instruments/samples
+
+# name:source-folder:notes (sharps as "s", as the files are named)
+SETS=(
+    "piano:salamander:A0 C1 Ds1 Fs1 A1 C2 Ds2 Fs2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5 Ds5 Fs5 A5 C6 Ds6 Fs6 A6 C7 Ds7 Fs7 A7 C8"
+    "cello:cello:C2 Ds2 F2 A2 C3 Ds3 Fs3 A3 C4 Ds4 Fs4 A4 C5"
+    "contrabass:contrabass:Fs1 As1 C2 D2 E2 Fs2 Gs2 A2 Cs3 E3 Gs3 B3"
+    "violin:violin:A3 C4 E4 G4 A4 C5 E5 G5 A5 C6 E6 G6 A6 C7"
+    "guitar:guitar-acoustic:E2 G2 As2 Cs3 E3 G3 As3 Cs4 E4 G4 As4 Cs5 D5"
+    "harp:harp:B1 D2 F2 A2 C3 E3 G3 B3 D4 F4 A4 C5 E5 G5 B5 D6 F6 A6 D7"
+    "horn:french-horn:A1 C2 Ds2 G2 D3 F3 A3 C4 D5 F5"
+    "trumpet:trumpet:F3 A3 C4 Ds4 F4 G4 As4 D5 F5 A5 C6"
+    "flute:flute:C4 E4 A4 C5 E5 A5 C6 E6 A6 C7"
+    "ebass:bass-electric:E1 G1 As1 Cs2 E2 G2 As2 Cs3 E3 G3 As3 Cs4 E4 G4"
+)
+
+fetched=0
+failed=0
+
+for set in "${SETS[@]}"; do
+    name=${set%%:*}
+    rest=${set#*:}
+    source=${rest%%:*}
+    notes=${rest#*:}
+    mkdir -p "$OUT/$name"
+
+    for note in $notes; do
+        file="$OUT/$name/$note.mp3"
+        [ -s "$file" ] && continue
+
+        if [ "$source" = salamander ]; then
+            url="$SALAMANDER/$note.mp3"
+        else
+            url="$INSTRUMENTS/$source/$note.mp3"
+        fi
+
+        if curl -fsSL --retry 2 -m 60 -o "$file.part" "$url"; then
+            mv "$file.part" "$file"
+            fetched=$((fetched + 1))
+        else
+            rm -f "$file.part"
+            echo "  could not fetch $name $note ($url)" >&2
+            failed=$((failed + 1))
+        fi
+    done
+done
+
+cat > "$OUT/CREDITS.txt" <<'TXT'
+Sampled instruments played by the Music app.
+
+piano/  Salamander Grand Piano, by Alexander Holm. CC BY 3.0.
+        https://archive.org/details/SalamanderGrandPianoV3
+others  tonejs-instruments, by Nicholas Brosowsky, edited from public domain
+        recordings. CC BY 3.0. https://github.com/nbrosowsky/tonejs-instruments
+TXT
+
+echo "Music samples: $fetched fetched, $failed missing, in $OUT ($(du -sh "$OUT" | cut -f1))."
+[ "$failed" -eq 0 ]

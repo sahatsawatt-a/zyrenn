@@ -9,7 +9,7 @@ import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import type { Activity } from '@/features/audit/ActivityList.vue';
-import ConflictDialog from '@/features/workflow/components/editor/ConflictDialog.vue';
+import ConflictDialog from '@/components/common/ConflictDialog.vue';
 import ProblemsButton from '@/features/workflow/components/editor/ProblemsButton.vue';
 import PublishedBadge from '@/features/workflow/components/editor/PublishedBadge.vue';
 import RunPanel from '@/features/workflow/components/editor/RunPanel.vue';

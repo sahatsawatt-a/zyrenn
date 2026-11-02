@@ -21,6 +21,7 @@ export type AppKey =
     | 'circuits'
     | 'parts'
     | 'media'
+    | 'music'
     | 'workflows'
     | 'agents'
     | 'knowledge'

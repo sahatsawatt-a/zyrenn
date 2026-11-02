@@ -84,6 +84,7 @@ require __DIR__.'/features/tables.php';
 require __DIR__.'/features/exercises.php';
 require __DIR__.'/features/maps.php';
 require __DIR__.'/features/designs.php';
+require __DIR__.'/features/music.php';
 require __DIR__.'/features/cad.php';
 require __DIR__.'/features/circuits.php';
 require __DIR__.'/features/parts.php';

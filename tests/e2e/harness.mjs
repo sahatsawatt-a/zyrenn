@@ -413,9 +413,10 @@ export async function saved(page, timeout = 15000) {
 }
 
 // What Chrome says of itself, never of the app: its graphics drawing without a
-// GPU, headless, and the dev server's font preloads on a busy machine
+// GPU, headless, the dev server's font preloads on a busy machine, and its
+// autoplay rule for a page whose sound waits for a click (the Music studio)
 const BROWSER_NOISE =
-    /GL Driver Message|GPU stall due to ReadPixels|WebGL: CONTEXT_LOST_WEBGL: loseContext|__laravel_vite_plugin__\/fonts\/.* was preloaded using link preload but not used/;
+    /GL Driver Message|GPU stall due to ReadPixels|WebGL: CONTEXT_LOST_WEBGL: loseContext|__laravel_vite_plugin__\/fonts\/.* was preloaded using link preload but not used|The AudioContext was not allowed to start/;
 
 // What the dev server's own client says when a file is edited while a suite
 // runs -- someone else at work in the same checkout, not the app going wrong

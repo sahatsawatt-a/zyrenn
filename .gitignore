@@ -49,6 +49,7 @@ tools/mcp/zyrenn-mcp.sh
 .plan
 # Models the Lab loads in the browser, fetched once (resources/js/features/lab/live/hands.ts says where from)
 /public/models/
+/public/music-samples/
 
 # Python caches and core dumps
 __pycache__/

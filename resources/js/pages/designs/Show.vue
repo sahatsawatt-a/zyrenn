@@ -5,6 +5,7 @@ import { useMediaQuery } from '@vueuse/core';
 import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import FoldSection from '@/components/common/FoldSection.vue';
+import SaveState from '@/components/common/SaveState.vue';
 import Tip from '@/components/common/Tip.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import { Button } from '@/components/ui/button';
@@ -14,7 +15,6 @@ import DesignPalette from '@/features/designs/components/DesignPalette.vue';
 import DesignPickerDialog from '@/features/designs/components/DesignPickerDialog.vue';
 import DesignPreview from '@/features/designs/components/DesignPreview.vue';
 import DesignProblems from '@/features/designs/components/DesignProblems.vue';
-import DesignSaveState from '@/features/designs/components/DesignSaveState.vue';
 import DesignSliders from '@/features/designs/components/DesignSliders.vue';
 import DesignViews from '@/features/designs/components/DesignViews.vue';
 import DesignViewTools from '@/features/designs/components/DesignViewTools.vue';
@@ -332,7 +332,7 @@ useDesignLive(() => props.design, plan, index);
                     aria-label="Title"
                     data-test="design-title"
                 />
-                <DesignSaveState :plan="plan" />
+                <SaveState :plan="plan" />
                 <DesignExport :plan="plan" />
             </div>
 

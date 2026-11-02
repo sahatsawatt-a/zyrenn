@@ -11,6 +11,7 @@ export type ListKind =
     | 'tables'
     | 'trips'
     | 'designs'
+    | 'songs'
     | 'exercises'
     | 'workflows'
     | 'drive'

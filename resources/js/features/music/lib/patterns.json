@@ -1,0 +1,69 @@
+{
+    "about": "Drum patterns to start from, a bar of sixteenths each: x a hit, X a loud one, by General MIDI drum. Read by resources/js/features/music/lib/patterns.ts and App\\Support\\Music\\Patterns.",
+    "fill": {
+        "36": "X.......x.......",
+        "38": "........x.xxXxxx",
+        "45": "..............xx",
+        "48": "............x...",
+        "49": "................"
+    },
+    "patterns": [
+        {
+            "name": "Rock",
+            "drums": {
+                "36": "X.....x.X.......",
+                "38": "....X.......X...",
+                "42": "x.x.x.x.x.x.x.x."
+            }
+        },
+        {
+            "name": "Pop",
+            "drums": {
+                "36": "X.......X.x.....",
+                "38": "....X.......X...",
+                "39": "............x...",
+                "42": "x.x.x.x.x.x.x.xx"
+            }
+        },
+        {
+            "name": "Four on the floor",
+            "drums": {
+                "36": "X...X...X...X...",
+                "39": "....x.......x...",
+                "46": "..x...x...x...x."
+            }
+        },
+        {
+            "name": "Funk",
+            "drums": {
+                "36": "X..x..x...X..x..",
+                "38": "....X..x.x..X...",
+                "42": "xxxxxxxxxxxxxxxx"
+            }
+        },
+        {
+            "name": "Hip-hop",
+            "drums": {
+                "36": "X......x.xX.....",
+                "38": "....X.......X...",
+                "42": "x.x.x.x.x.x.x.x."
+            }
+        },
+        {
+            "name": "Half-time",
+            "drums": {
+                "36": "X.........x.....",
+                "38": "........X.......",
+                "42": "x.x.x.x.x.x.x.x."
+            }
+        },
+        {
+            "name": "Shuffle",
+            "drums": {
+                "36": "X.....x.X.....x.",
+                "38": "....X.......X...",
+                "51": "x..xx..xx..xx..x"
+            }
+        }
+    ]
+}

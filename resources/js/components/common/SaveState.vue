@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import { Check, CloudOff, LoaderCircle } from '@lucide/vue';
 import Tip from '@/components/common/Tip.vue';
-import type { DesignPlan } from '../composables/useDesign';
+import type { Ref } from 'vue';
+import type { SaveStatus } from '@/composables/useRevisionedSave';
 
-// Whether a design is saved, by its title: a tick, a spinner while it
-// saves, or a cloud struck through -- clicked, it tries again.
-defineProps<{ plan: DesignPlan }>();
+// Whether what is open -- a design, a song -- is saved, by its title: a
+// tick, a spinner while it saves, or a cloud struck through -- clicked, it
+// tries again.
+withDefaults(
+    defineProps<{
+        plan: {
+            status: Ref<SaveStatus>;
+            saveError: Ref<string>;
+            retry: () => void;
+        };
+        // Its name for a test: data-test
+        test?: string;
+    }>(),
+    { test: 'design-save-state' },
+);
 </script>
 
 <template>
@@ -22,7 +35,7 @@ defineProps<{ plan: DesignPlan }>();
             type="button"
             class="text-muted-foreground flex size-7 items-center justify-center"
             :aria-label="plan.status.value"
-            data-test="design-save-state"
+            :data-test="test"
             :data-state="plan.status.value"
             @click="plan.status.value === 'error' && plan.retry()"
         >

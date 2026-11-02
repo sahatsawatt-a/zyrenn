@@ -12,6 +12,7 @@ import {
     Inbox,
     ListTree,
     Map as MapIcon,
+    Music,
     MessagesSquare,
     MonitorCheck,
     MousePointerClick,
@@ -37,6 +38,7 @@ import { index as knowledgeIndex } from '@/routes/knowledge';
 import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as mediaIndex } from '@/routes/media';
+import { index as songsIndex } from '@/routes/songs';
 import { index as notesIndex } from '@/routes/notes';
 import { index as partsIndex } from '@/routes/parts';
 import { chat as projectChat, inbox as projectInbox } from '@/routes/projects';
@@ -51,6 +53,7 @@ import { index as projectExercisesIndex } from '@/routes/projects/exercises';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
 import { index as projectMediaIndex } from '@/routes/projects/media';
+import { index as projectSongsIndex } from '@/routes/projects/songs';
 import { index as projectNotesIndex } from '@/routes/projects/notes';
 import { index as projectProduct } from '@/routes/projects/product';
 import { index as projectPrototypes } from '@/routes/projects/prototypes';
@@ -141,6 +144,12 @@ export const APPS: Record<AppKey, App> = {
         icon: Clapperboard,
         about: 'Videos and sounds cut, joined, captioned and scored; photos edited.',
         href: owned(mediaIndex, projectMediaIndex),
+    },
+    music: {
+        title: 'Music',
+        icon: Music,
+        about: 'Songs made and recorded: drums, instruments, takes.',
+        href: owned(songsIndex, projectSongsIndex),
     },
     maps: {
         title: 'Maps',

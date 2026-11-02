@@ -652,6 +652,23 @@ export const commandItems: SlashCommandItem[] = [
                 .run(),
     },
     {
+        title: 'Song',
+        description: 'One of your songs from Music, played here.',
+        icon: '🎵',
+        keywords: ['song', 'music', 'beat', 'audio', 'track', 'tune'],
+        // Chosen in the block itself (see SongBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'song' },
+                })
+                .run(),
+    },
+    {
         title: 'Reveal',
         description: 'Kept out of sight until it is clicked: an answer.',
         icon: '▸',

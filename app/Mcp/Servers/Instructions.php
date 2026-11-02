@@ -60,7 +60,7 @@ TEXT,
 
     /** Each part's line, by the words it starts with. */
     private const LINES = [
-        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs',
+        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs', 'songs' => 'Songs',
         'places' => 'Saved places', 'workflows' => 'Workflows', 'checks' => 'Browser checks',
         'tickets' => 'Tickets', 'product' => 'Product', 'chats' => 'Chats with customers', 'drive' => 'Drive',
     ];
@@ -123,15 +123,16 @@ descriptions.
 - Trips: days of stops, hotels, flights; every place needs "lat" and "lng" from search-places.
   list-trips, get-trip, create-trip, update-trip, list-trip-folders.
 - Designs: 3D parts as text, a part a line. list-designs, get-design, create-design, update-design.
+- Songs: notes by name. list-songs, get-song, create-song, update-song.
 - Saved places: map pins in lists. list-places, save-place, delete-place.
-- Workflows: steps that run by themselves; list-workflow-steps says what steps there are.
+- Workflows: steps that run by themselves; list-workflow-steps lists them.
   create-workflow, update-workflow (the draft, by step key), publish-workflow, then switch-workflow to
   turn it on; run-workflow, get-workflow-run. Steps that send messages or change tables do so for real.
 - Browser checks: steps a real browser does on a public site, going by what a person reads there.
   Asked to test a site: open-browser-page, do-browser-step with "keep" until the check is whole,
   close-browser-page, then run-browser-suite with "wait". look-at-page lists what a page offers.
 - Tickets (always "project"): bugs and features by number. list-tickets, get-ticket, create-ticket,
-  update-ticket -- "in_progress" while one is being done, "done" when it is; "on_hold" (waits on something) and "dropped" take a "reason".
+  update-ticket ("in_progress", "done"; "on_hold" and "dropped" take a "reason").
 - Product (always "project"): components (CMP-n) with capabilities (CAP-n), requests (RQ-n, word for
   word) and requirements (REQ-n). get-product, get-product-part (read its "impact" before changing a
   shared part), update-product, list-product-requests, save-product-request, list-requirements,

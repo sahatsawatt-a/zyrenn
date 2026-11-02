@@ -15,6 +15,8 @@ use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
 use App\Models\Map\TripFolder;
+use App\Models\Music\Song;
+use App\Models\Music\SongFolder;
 use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
 use App\Models\Table\Table;
@@ -117,6 +119,16 @@ interface Owner
      * @return HasMany<DesignFolder, covariant Model&Owner>
      */
     public function designFolders(): HasMany;
+
+    /**
+     * @return HasMany<Song, covariant Model&Owner>
+     */
+    public function songs(): HasMany;
+
+    /**
+     * @return HasMany<SongFolder, covariant Model&Owner>
+     */
+    public function songFolders(): HasMany;
 
     /**
      * @return HasMany<Exercise, covariant Model&Owner>

@@ -17,6 +17,8 @@ use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
 use App\Models\Map\TripFolder;
+use App\Models\Music\Song;
+use App\Models\Music\SongFolder;
 use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
 use App\Models\Owner;
@@ -170,6 +172,22 @@ trait OwnsContent
     public function designFolders(): HasMany
     {
         return $this->hasMany(DesignFolder::class);
+    }
+
+    /**
+     * @return HasMany<Song, $this>
+     */
+    public function songs(): HasMany
+    {
+        return $this->hasMany(Song::class);
+    }
+
+    /**
+     * @return HasMany<SongFolder, $this>
+     */
+    public function songFolders(): HasMany
+    {
+        return $this->hasMany(SongFolder::class);
     }
 
     /**

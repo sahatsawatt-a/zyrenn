@@ -1,0 +1,443 @@
+<?php
+
+namespace App\Support\Music;
+
+/**
+ * What a song holds, cleaned and kept within bounds before it is saved: its
+ * tempo, beats to a bar, bars, and tracks -- drums and instruments with their
+ * notes, audio with its takes. Times are in beats (quarter notes); a drum hit
+ * is a note on its General MIDI pitch, so the step grid is a view of the same
+ * notes. The instruments are built in the browser
+ * (resources/js/features/music/engine/instruments.ts) by the same names.
+ */
+final class SongContent
+{
+    public const KINDS = ['drums', 'notes', 'audio'];
+
+    /** What each kind of track may play. */
+    public const INSTRUMENTS = [
+        'drums' => ['kit', 'electro'],
+        'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
+        'audio' => ['audio'],
+    ];
+
+    /** The keys a song may be in; its chord strip plays their chords. */
+    public const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+    public const MOST_TRACKS = 24;
+
+    public const MOST_NOTES = 20000;
+
+    public const MOST_TAKES = 200;
+
+    public const MOST_LYRICS = 2000;
+
+    /**
+     * A new song: a drum kit and a piano, four bars at 100.
+     *
+     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, tracks: list<array<string, mixed>>}
+     */
+    public static function starter(): array
+    {
+        return self::clean([
+            'tempo' => 100,
+            'beats' => 4,
+            'bars' => 4,
+            'tracks' => [
+                ['id' => 'drums', 'name' => 'Drums', 'kind' => 'drums', 'instrument' => 'kit', 'notes' => []],
+                ['id' => 'piano', 'name' => 'Piano', 'kind' => 'notes', 'instrument' => 'piano', 'notes' => []],
+            ],
+        ]);
+    }
+
+    /**
+     * `$content` with only what a song has, each value in its range.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, tracks: list<array<string, mixed>>}
+     */
+    public static function clean(array $content): array
+    {
+        $tracks = [];
+        $notes = 0;
+        $ids = [];
+
+        foreach (array_slice(array_values(array_filter((array) ($content['tracks'] ?? []), 'is_array')), 0, self::MOST_TRACKS) as $at => $track) {
+            $kind = in_array($track['kind'] ?? null, self::KINDS, true) ? $track['kind'] : 'notes';
+            $id = self::id($track['id'] ?? null) ?? 't'.($at + 1);
+
+            // Two tracks with one id would be edited as one
+            while (isset($ids[$id])) {
+                $id .= 'x';
+            }
+
+            $ids[$id] = true;
+            $instrument = in_array($track['instrument'] ?? null, self::INSTRUMENTS[$kind], true) ? $track['instrument'] : self::INSTRUMENTS[$kind][0];
+
+            $clean = [
+                'id' => $id,
+                'name' => mb_substr(trim((string) ($track['name'] ?? '')), 0, 60) ?: ucfirst($instrument),
+                'kind' => $kind,
+                'instrument' => $instrument,
+                'volume' => self::number($track['volume'] ?? 0, -60, 6),
+                'pan' => self::number($track['pan'] ?? 0, -1, 1),
+                // How much of it goes to the shared reverb and delay, 0 to 1
+                'reverb' => self::number($track['reverb'] ?? 0, 0, 1),
+                'delay' => self::number($track['delay'] ?? 0, 0, 1),
+                'mute' => (bool) ($track['mute'] ?? false),
+                'solo' => (bool) ($track['solo'] ?? false),
+            ];
+
+            if ($kind === 'audio') {
+                $clean['takes'] = self::takes((array) ($track['takes'] ?? []));
+            } else {
+                $clean['notes'] = self::notes((array) ($track['notes'] ?? []), self::MOST_NOTES - $notes);
+                $notes += count($clean['notes']);
+            }
+
+            $tracks[] = $clean;
+        }
+
+        return [
+            'tempo' => self::number($content['tempo'] ?? 100, 30, 300),
+            'beats' => (int) self::number($content['beats'] ?? 4, 2, 7),
+            'bars' => (int) self::number($content['bars'] ?? 4, 1, 256),
+            'metronome' => (bool) ($content['metronome'] ?? true),
+            'key' => in_array($content['key'] ?? null, self::KEYS, true) ? $content['key'] : 'C',
+            'scale' => ($content['scale'] ?? null) === 'minor' ? 'minor' : 'major',
+            'lyrics' => self::lyrics((array) ($content['lyrics'] ?? [])),
+            'tempos' => self::tempos((array) ($content['tempos'] ?? []), (int) self::number($content['bars'] ?? 4, 1, 256)),
+            'swing' => self::number($content['swing'] ?? 0, 0, 1),
+            'sections' => self::sections((array) ($content['sections'] ?? []), (int) self::number($content['bars'] ?? 4, 1, 256)),
+            'tracks' => $tracks,
+        ];
+    }
+
+    /**
+     * Notes in time order: pitch, start, length, loudness.
+     *
+     * @param  array<mixed>  $notes
+     * @return list<array{p: int, t: float, d: float, v: float}>
+     */
+    private static function notes(array $notes, int $room): array
+    {
+        $kept = [];
+
+        foreach ($notes as $note) {
+            if (count($kept) >= $room) {
+                break;
+            }
+
+            if (! is_array($note) || ! is_numeric($note['p'] ?? null) || ! is_numeric($note['t'] ?? null)) {
+                continue;
+            }
+
+            $kept[] = [
+                'p' => (int) self::number($note['p'], 0, 127),
+                't' => self::number($note['t'], 0, 4096),
+                'd' => self::number($note['d'] ?? 0.25, 0.01, 1024),
+                'v' => self::number($note['v'] ?? 0.8, 0, 1),
+            ];
+        }
+
+        usort($kept, fn (array $a, array $b) => [$a['t'], $a['p']] <=> [$b['t'], $b['p']]);
+
+        return $kept;
+    }
+
+    /**
+     * Its tempo changing from a bar: at once, or gliding there beat by beat
+     * from the change before (resources/js/features/music/lib/tempo.ts).
+     *
+     * @param  array<mixed>  $tempos
+     * @return list<array{bar: int, bpm: float, ramp: bool}>
+     */
+    public static function tempos(array $tempos, int $bars): array
+    {
+        $kept = [];
+
+        foreach (array_slice(array_values(array_filter($tempos, 'is_array')), 0, 200) as $tempo) {
+            if (is_numeric($tempo['bar'] ?? null) && is_numeric($tempo['bpm'] ?? null)) {
+                $bar = (int) self::number($tempo['bar'], 2, max(2, $bars));
+                // One change a bar: the last given
+                $kept[$bar] = ['bar' => $bar, 'bpm' => self::number($tempo['bpm'], 30, 300), 'ramp' => (bool) ($tempo['ramp'] ?? false)];
+            }
+        }
+
+        ksort($kept);
+
+        return array_values($kept);
+    }
+
+    /**
+     * How long the song plays, in seconds, its tempo stepped a beat at a
+     * time as the player steps it.
+     *
+     * @param  array<string, mixed>  $content
+     */
+    public static function seconds(array $content): float
+    {
+        $beats = (int) ($content['beats'] ?? 4);
+        $total = (int) ($content['bars'] ?? 4) * $beats;
+        $points = [['beat' => 0, 'bpm' => (float) ($content['tempo'] ?? 100), 'ramp' => false]];
+
+        foreach ($content['tempos'] ?? [] as $tempo) {
+            $points[] = ['beat' => ($tempo['bar'] - 1) * $beats, 'bpm' => (float) $tempo['bpm'], 'ramp' => (bool) $tempo['ramp']];
+        }
+
+        $seconds = 0.0;
+
+        for ($beat = 0; $beat < $total; $beat++) {
+            $bpm = $points[0]['bpm'];
+
+            foreach ($points as $i => $point) {
+                if ($beat >= $point['beat']) {
+                    $bpm = $point['bpm'];
+                } elseif ($point['ramp'] && $beat >= $points[$i - 1]['beat']) {
+                    $from = $points[$i - 1];
+                    $bpm = $from['bpm'] + ($point['bpm'] - $from['bpm']) * ($beat - $from['beat']) / ($point['beat'] - $from['beat']);
+
+                    break;
+                } else {
+                    break;
+                }
+            }
+
+            $seconds += 60 / $bpm;
+        }
+
+        return $seconds;
+    }
+
+    /**
+     * Notes loosened as a player would play them: each a little early or
+     * late (up to `$timing` of a sixteenth) and a little louder or softer
+     * (up to `$loudness`).
+     *
+     * @param  list<array{p: int, t: float, d: float, v: float}>  $notes
+     * @return list<array{p: int, t: float, d: float, v: float}>
+     */
+    public static function humanize(array $notes, float $timing, float $loudness): array
+    {
+        $wobble = fn (float $most) => (mt_rand(-1000, 1000) / 1000) * $most;
+
+        return array_map(fn (array $note) => [
+            ...$note,
+            't' => round(max(0, $note['t'] + $wobble(0.25 * $timing * 0.5)), 4),
+            'v' => round(max(0.05, min(1, $note['v'] + $wobble(0.25 * $loudness))), 4),
+        ], $notes);
+    }
+
+    /**
+     * Its sections -- "Intro", "Verse", "Chorus" -- each from a bar, in bar
+     * order.
+     *
+     * @param  array<mixed>  $sections
+     * @return list<array{bar: int, name: string}>
+     */
+    public static function sections(array $sections, int $bars): array
+    {
+        $kept = [];
+
+        foreach (array_slice(array_values(array_filter($sections, 'is_array')), 0, 100) as $section) {
+            $name = mb_substr(trim((string) ($section['name'] ?? '')), 0, 40);
+
+            if ($name !== '' && is_numeric($section['bar'] ?? null)) {
+                $kept[] = ['bar' => (int) self::number($section['bar'], 1, $bars), 'name' => $name];
+            }
+        }
+
+        usort($kept, fn (array $a, array $b) => $a['bar'] <=> $b['bar']);
+
+        return $kept;
+    }
+
+    /**
+     * Bars `$from` to `$to` (from 1, both in) copied to bar `$target`,
+     * `$times` over, on `$tracks` (ids; all when null): what was in the bars
+     * copied onto is replaced, and the song made long enough. As the page
+     * does it (resources/js/features/music/lib/edits.ts).
+     *
+     * @param  array<string, mixed>  $content
+     * @param  list<string>|null  $tracks
+     * @return array<string, mixed>
+     */
+    public static function copy(array $content, int $from, int $to, int $target, int $times = 1, ?array $tracks = null): array
+    {
+        $beats = (int) ($content['beats'] ?? 4);
+        $start = ($from - 1) * $beats;
+        $end = $to * $beats;
+        $length = ($to - $from + 1) * $beats;
+
+        foreach ($content['tracks'] as &$track) {
+            if ($tracks !== null && ! in_array($track['id'] ?? null, $tracks, true)) {
+                continue;
+            }
+
+            for ($n = 0; $n < $times; $n++) {
+                $shift = ($target - $from) * $beats + $n * $length;
+
+                foreach (['notes' => 't', 'takes' => 'at'] as $list => $when) {
+                    if (! isset($track[$list])) {
+                        continue;
+                    }
+
+                    $copied = [];
+
+                    foreach ($track[$list] as $i => $one) {
+                        if ($one[$when] >= $start && $one[$when] < $end) {
+                            $copy = [...$one, $when => round($one[$when] + $shift, 3)];
+
+                            if ($list === 'takes') {
+                                $copy['id'] = mb_substr($one['id'].'c'.$n.$i, 0, 40);
+                            }
+
+                            $copied[] = $copy;
+                        }
+                    }
+
+                    $track[$list] = [
+                        ...array_values(array_filter($track[$list], fn (array $one) => $one[$when] < $start + $shift || $one[$when] >= $end + $shift)),
+                        ...$copied,
+                    ];
+                }
+            }
+        }
+
+        unset($track);
+        $content['bars'] = max((int) $content['bars'], $target + ($to - $from + 1) * $times - 1);
+
+        return $content;
+    }
+
+    /**
+     * The words to sing, the song's own as its people write them: lines in
+     * time order, each where it starts (beats) -- or not placed yet (null),
+     * kept in the order written, after the placed ones.
+     *
+     * @param  array<mixed>  $lines
+     * @return list<array{t: float|null, text: string}>
+     */
+    public static function lyrics(array $lines): array
+    {
+        $placed = [];
+        $waiting = [];
+
+        foreach (array_slice(array_values(array_filter($lines, 'is_array')), 0, self::MOST_LYRICS) as $line) {
+            $text = mb_substr(trim(preg_replace('/\s+/u', ' ', (string) ($line['text'] ?? '')) ?? ''), 0, 200);
+
+            if ($text === '') {
+                continue;
+            }
+
+            if (is_numeric($line['t'] ?? null)) {
+                $placed[] = ['t' => self::number($line['t'], 0, 4096), 'text' => $text];
+            } else {
+                $waiting[] = ['t' => null, 'text' => $text];
+            }
+        }
+
+        usort($placed, fn (array $a, array $b) => $a['t'] <=> $b['t']);
+
+        return [...$placed, ...$waiting];
+    }
+
+    /**
+     * Recorded takes: the Drive file, where it starts in the song (beats),
+     * how much of the file's start is left out and how long it plays
+     * (seconds), and its loudness.
+     *
+     * @param  array<mixed>  $takes
+     * @return list<array<string, mixed>>
+     */
+    private static function takes(array $takes): array
+    {
+        $kept = [];
+
+        foreach (array_slice(array_values(array_filter($takes, 'is_array')), 0, self::MOST_TAKES) as $take) {
+            $file = self::id($take['file'] ?? null);
+
+            if ($file === null) {
+                continue;
+            }
+
+            $kept[] = [
+                'id' => self::id($take['id'] ?? null) ?? $file,
+                'file' => $file,
+                'at' => self::number($take['at'] ?? 0, 0, 4096),
+                'offset' => self::number($take['offset'] ?? 0, 0, 36000),
+                'length' => self::number($take['length'] ?? 1, 0.01, 36000),
+                'gain' => self::number($take['gain'] ?? 0, -60, 12),
+            ];
+        }
+
+        return $kept;
+    }
+
+    /** The drums of a kit by name, as the step grid names them, on their General MIDI pitches. */
+    public const DRUMS = [
+        'kick' => 36, 'snare' => 38, 'clap' => 39, 'closed hi-hat' => 42, 'open hi-hat' => 46,
+        'low tom' => 45, 'mid tom' => 48, 'high tom' => 50, 'crash' => 49, 'ride' => 51,
+    ];
+
+    private const NOTES = ['c' => 0, 'd' => 2, 'e' => 4, 'f' => 5, 'g' => 7, 'a' => 9, 'b' => 11];
+
+    /**
+     * A pitch from what an agent may write: a MIDI number, a note's name
+     * ("C4" is 60, "F#3", "Bb2") or a drum's ("kick", "snare", "hi-hat").
+     * Null when it is none of them.
+     */
+    public static function pitch(mixed $said): ?int
+    {
+        if (is_int($said) || (is_string($said) && ctype_digit($said))) {
+            $p = (int) $said;
+
+            return $p >= 0 && $p <= 127 ? $p : null;
+        }
+
+        if (! is_string($said)) {
+            return null;
+        }
+
+        $name = mb_strtolower(trim($said));
+        $name = ['hi-hat' => 'closed hi-hat', 'hihat' => 'closed hi-hat', 'hat' => 'closed hi-hat', 'open hat' => 'open hi-hat', 'bass drum' => 'kick', 'tom' => 'mid tom'][$name] ?? $name;
+
+        if (isset(self::DRUMS[$name])) {
+            return self::DRUMS[$name];
+        }
+
+        if (preg_match('/^([a-g])(#|♯|b|♭)?(-?\d)$/u', $name, $m) !== 1) {
+            return null;
+        }
+
+        $p = (int) $m[3] * 12 + 12 + self::NOTES[$m[1]] + match ($m[2]) {
+            '#', '♯' => 1,
+            'b', '♭' => -1,
+            default => 0,
+        };
+
+        return $p >= 0 && $p <= 127 ? $p : null;
+    }
+
+    /** "C4" for 60; a drum's name on a drum track. */
+    public static function nameOf(int $p, bool $drums = false): string
+    {
+        if ($drums && ($drum = array_search($p, self::DRUMS, true)) !== false) {
+            return $drum;
+        }
+
+        return ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'][$p % 12].(intdiv($p, 12) - 1);
+    }
+
+    private static function id(mixed $id): ?string
+    {
+        return is_string($id) && preg_match('/^[A-Za-z0-9_-]{1,40}$/', $id) === 1 ? $id : null;
+    }
+
+    private static function number(mixed $value, float $least, float $most): float
+    {
+        $number = is_numeric($value) ? (float) $value : $least;
+
+        return round(max($least, min($most, $number)), 4);
+    }
+}

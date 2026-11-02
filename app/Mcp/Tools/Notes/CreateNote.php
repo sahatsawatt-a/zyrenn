@@ -64,6 +64,8 @@ Fences a note draws, each a ``` block of lines:
   put its fence below in the note. An older ```quiz fence still shows, but write new ones as exercises.
 - ```exercise: one of the Exercises app's (create-exercise), done in the note and checked by the app,
   each try kept: "ref: <ref_id>", and "title: <its title>" for whoever reads the Markdown.
+- ```song: one of the Music app's songs (create-song), played in the note: "ref: <ref_id>", and
+  "title: <its title>" for whoever reads the Markdown.
 TEXT)]
 class CreateNote extends NoteTool
 {

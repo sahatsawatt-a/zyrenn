@@ -6,6 +6,7 @@ use App\Models\Design\Design;
 use App\Models\Exercise\Exercise;
 use App\Models\Folder;
 use App\Models\Map\Trip;
+use App\Models\Music\Song;
 use App\Models\Note\Note;
 use App\Models\Owner;
 use App\Models\Project;
@@ -203,7 +204,7 @@ trait BrowsesFolders
     /**
      * One of them deleted, and back to the folder it was in, saying so.
      */
-    protected static function deleted(Note|Table|Trip|Design|Workflow|Exercise $thing, string $index, string $message): RedirectResponse
+    protected static function deleted(Note|Table|Trip|Design|Song|Workflow|Exercise $thing, string $index, string $message): RedirectResponse
     {
         $owner = $thing->owner();
         $folder = $thing->folder;

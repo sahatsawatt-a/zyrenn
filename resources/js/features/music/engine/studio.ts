@@ -1,0 +1,687 @@
+import * as Tone from 'tone';
+import { heard } from '../lib/song';
+import { songSeconds, tempoAt, tempoSteps } from '../lib/tempo';
+import type { Note, SongContent, Take, Track } from '../lib/song';
+import { makeClick, makeVoice } from './instruments';
+import type { Voice } from './instruments';
+
+// The song as it sounds: a channel per track (volume, pan, mute, solo, how
+// much goes to the shared reverb and delay) with its instrument and its
+// notes as a Part on the Transport, or its recorded takes as players kept
+// in step with the Transport; and a metronome. Kept in step with the song as
+// it is edited (sync), played from a beat, looped over its bars. Live notes
+// go straight to a track's instrument; the Transport's look-ahead is kept
+// short, and is never in their way.
+//
+// What the device adds -- its buffer and its way to the speakers -- is read
+// from the audio context (latency()); a key's note is placed in the song
+// where the player heard the song when they pressed it (heardBeat()).
+
+/**
+ * How far ahead the song's notes are scheduled, in seconds: room for the
+ * page to be busy a moment without a note coming late. Keys played live
+ * never wait on it (Tone.immediate), nor do notes recorded, which are
+ * placed by the audio clock.
+ */
+const LOOK_AHEAD = 0.1;
+
+/**
+ * How the page's sound is set up, chosen in the studio and kept for the
+ * device: "smooth", the default, works the sound in larger pieces and
+ * schedules further ahead, so a busy computer doesn't crackle; "quick" the
+ * smallest pieces, for playing keys live. Recordings land on the beat
+ * either way: they are placed by the delay the device reports.
+ */
+export type SoundMode = 'smooth' | 'quick';
+
+const MODE_KEY = 'zyrenn.music.mode';
+
+export function soundMode(): SoundMode {
+    try {
+        return localStorage.getItem(MODE_KEY) === 'quick' ? 'quick' : 'smooth';
+    } catch {
+        return 'smooth';
+    }
+}
+
+/** Kept for the next time the page opens; the sound is made then. */
+export function keepSoundMode(mode: SoundMode): void {
+    try {
+        localStorage.setItem(MODE_KEY, mode);
+    } catch {
+        // Storage blocked: smooth, as ever
+    }
+}
+
+let ready = false;
+
+/**
+ * The page's audio context, made once as the sound mode says -- before any
+ * instrument, which would otherwise make the default one.
+ */
+function context(): void {
+    if (ready) {
+        return;
+    }
+
+    ready = true;
+    const quick = soundMode() === 'quick';
+    // The browser's own context, so it can be pointed at another output
+    // (follow()) -- Tone works on it as on its own
+    Tone.setContext(
+        new Tone.Context({
+            context: new AudioContext({
+                latencyHint: quick ? 'interactive' : 'playback',
+            }),
+            lookAhead: quick ? LOOK_AHEAD : 0.2,
+        }),
+    );
+}
+
+/**
+ * Sound going on to whatever is the computer's output now. When headphones
+ * are plugged in or out, or the sound system restarts, a page's sound can
+ * be left on an output that is gone, silent, while other pages carry on;
+ * this points it at the current default again and wakes it. True when it
+ * is running after.
+ */
+export async function follow(): Promise<boolean> {
+    const raw = Tone.getContext().rawContext as AudioContext & {
+        setSinkId?: (id: string) => Promise<void>;
+    };
+
+    try {
+        await raw.setSinkId?.('');
+    } catch {
+        // Not offered by this browser, or the output still settling
+    }
+
+    if (raw.state !== 'running') {
+        await raw.resume().catch(() => {});
+    }
+
+    return raw.state === 'running';
+}
+
+/** A note's start on the Transport, in its ticks. */
+const ticks = (beats: number) =>
+    `${Math.round(beats * Tone.getTransport().PPQ)}i`;
+
+/**
+ * The notes summed up in a few characters, to tell cheaply whether a
+ * track's notes changed: a long song's thousands are not written out as
+ * text on every edit.
+ */
+function fingerprint(notes: Note[]): string {
+    let hash = notes.length;
+
+    for (const note of notes) {
+        hash =
+            (hash * 31 +
+                note.p * 7919 +
+                Math.round(note.t * 960) * 104729 +
+                Math.round(note.d * 960) * 13 +
+                Math.round(note.v * 127)) |
+            0;
+    }
+
+    return `${notes.length}:${hash}`;
+}
+
+/** A recording as its list draws it: how long, and how loud along it. */
+export type Heard = { duration: number; peaks: Float32Array };
+
+/** How many loudness marks a second of a recording is drawn with. */
+const PEAKS_A_SECOND = 100;
+
+function peaksOf(buffer: AudioBuffer): Float32Array {
+    const samples = buffer.getChannelData(0);
+    const size = Math.max(1, Math.round(buffer.sampleRate / PEAKS_A_SECOND));
+    const peaks = new Float32Array(Math.ceil(samples.length / size));
+
+    for (let at = 0; at < peaks.length; at++) {
+        let loudest = 0;
+
+        for (
+            let i = at * size;
+            i < Math.min(samples.length, (at + 1) * size);
+            i++
+        ) {
+            loudest = Math.max(loudest, Math.abs(samples[i]));
+        }
+
+        peaks[at] = loudest;
+    }
+
+    return peaks;
+}
+
+/** The shared reverb and delay, each fed by what the tracks send it. */
+function effects(out: Tone.ToneAudioNode) {
+    const reverb = new Tone.Reverb({ decay: 2.8, preDelay: 0.01, wet: 1 });
+    const delay = new Tone.FeedbackDelay({
+        delayTime: '8n',
+        feedback: 0.3,
+        wet: 1,
+    });
+    const reverbIn = new Tone.Gain(1).chain(reverb, out);
+    const delayIn = new Tone.Gain(1).chain(delay, out);
+
+    return {
+        reverbIn,
+        delayIn,
+        ready: reverb.ready,
+        dispose: () =>
+            [reverb, delay, reverbIn, delayIn].forEach((node) =>
+                node.dispose(),
+            ),
+    };
+}
+
+type Effects = ReturnType<typeof effects>;
+
+/** A track's channel, sending to the effects as much as it is set to. */
+function channelOf(track: Track, out: Tone.ToneAudioNode, fx: Effects) {
+    const channel = new Tone.Channel({
+        volume: track.volume,
+        pan: track.pan,
+    }).connect(out);
+    const reverb = new Tone.Gain(track.reverb ?? 0).connect(fx.reverbIn);
+    const delay = new Tone.Gain(track.delay ?? 0).connect(fx.delayIn);
+    channel.connect(reverb);
+    channel.connect(delay);
+
+    return { channel, reverb, delay };
+}
+
+/**
+ * A track's notes as a Part on the Transport of the context in use -- the
+ * page's, or the one a song is rendered in -- each struck by `voice`.
+ */
+export function partOf(
+    notes: Note[],
+    voice: Voice,
+    transport = Tone.getTransport(),
+): Tone.Part {
+    const part = new Tone.Part<{ time: string; note: Note }>(
+        (time, { note }) =>
+            voice.hit(
+                note.p,
+                time,
+                (note.d * 60) / transport.bpm.value,
+                note.v,
+            ),
+        notes.map((note) => ({
+            time: `${Math.round(note.t * transport.PPQ)}i`,
+            note,
+        })),
+    );
+    part.start(0);
+
+    return part;
+}
+
+/**
+ * The song's swing, and its tempo stepped a beat at a time where it changes
+ * (lib/tempo.ts), put on `transport` -- the events of the last time cleared.
+ */
+function shape(
+    transport: ReturnType<typeof Tone.getTransport>,
+    song: SongContent,
+    events: number[],
+): void {
+    transport.swing = Math.max(0, Math.min(1, song.swing ?? 0));
+    transport.swingSubdivision = '8n';
+
+    events.splice(0).forEach((event) => transport.clear(event));
+
+    for (const step of tempoSteps(song)) {
+        events.push(
+            transport.schedule(
+                (time) => transport.bpm.setValueAtTime(step.bpm, time),
+                `${Math.round(step.beat * transport.PPQ)}i`,
+            ),
+        );
+    }
+}
+
+/** A take as a player on the Transport: from its place, its part of the file. */
+function playerOf(
+    take: Take,
+    buffer: AudioBuffer,
+    transport: ReturnType<typeof Tone.getTransport>,
+    out: Tone.ToneAudioNode,
+): Tone.Player {
+    const player = new Tone.Player(buffer).connect(out);
+    player.volume.value = take.gain;
+    // Placed by the Transport's ticks: on its beat whatever the tempo does
+    player
+        .sync()
+        .start(
+            `${Math.round(take.at * transport.PPQ)}i`,
+            take.offset,
+            Math.max(0.01, take.length),
+        );
+
+    return player;
+}
+
+type Played = {
+    kind: Track['kind'];
+    channel: Tone.Channel;
+    reverb: Tone.Gain;
+    delay: Tone.Gain;
+    voice: Voice | null;
+    instrument: string;
+    part: Tone.Part | null;
+    notes: string;
+    // Each take's player, once its file is loaded, and what it was made for
+    players: Map<string, { player: Tone.Player | null; key: string }>;
+};
+
+export class Studio {
+    private played = new Map<string, Played>();
+    private click: ReturnType<typeof makeClick>;
+    private clickEvent: number | null = null;
+    private metronome = true;
+    private beats = 4;
+    private fx: Effects;
+    private buffers = new Map<string, Promise<AudioBuffer>>();
+    readonly master: Tone.Channel;
+    /** Told as each recording is loaded: how long, how loud along it. */
+    onHeard: (file: string, heard: Heard) => void = () => {};
+    /** Whether the song goes round; off while a take is recorded. */
+    looping = true;
+    private song: SongContent | null = null;
+    // The Transport's tempo steps and swing, as last set for the song
+    private tempoEvents: number[] = [];
+    /** Beats it goes round between, picked on the ruler; null for all of it. */
+    range: [number, number] | null = null;
+
+    constructor(private srcOf: (file: string) => string) {
+        context();
+        this.master = new Tone.Channel().toDestination();
+        this.fx = effects(this.master);
+        this.click = makeClick();
+        this.click.output.connect(this.master);
+    }
+
+    /** Sound on: a browser keeps audio off until the page is touched. */
+    async wake(): Promise<void> {
+        await Tone.start();
+    }
+
+    get running(): boolean {
+        return Tone.getContext().state === 'running';
+    }
+
+    /**
+     * What the device adds, in seconds: the buffer the audio is worked in,
+     * and the way from there to the speakers.
+     */
+    latency(): { base: number; output: number; rate: number } {
+        const raw = Tone.getContext().rawContext as AudioContext;
+
+        return {
+            base: raw.baseLatency ?? 0,
+            output: raw.outputLatency ?? 0,
+            rate: raw.sampleRate,
+        };
+    }
+
+    // ------------------------------------------------------------ Recordings
+
+    /** A recording's sound, loaded once. */
+    buffer(file: string): Promise<AudioBuffer> {
+        let loading = this.buffers.get(file);
+
+        if (!loading) {
+            loading = fetch(this.srcOf(file), { credentials: 'same-origin' })
+                .then((response) => {
+                    if (!response.ok) {
+                        throw new Error(
+                            `The recording answered ${response.status}`,
+                        );
+                    }
+
+                    return response.arrayBuffer();
+                })
+                .then((bytes) => Tone.getContext().decodeAudioData(bytes))
+                .then((buffer) => {
+                    this.onHeard(file, {
+                        duration: buffer.duration,
+                        peaks: peaksOf(buffer),
+                    });
+
+                    return buffer;
+                });
+            loading.catch(() => this.buffers.delete(file));
+            this.buffers.set(file, loading);
+        }
+
+        return loading;
+    }
+
+    /** A take just recorded, kept so it is not fetched back. */
+    keep(file: string, buffer: AudioBuffer): void {
+        this.buffers.set(file, Promise.resolve(buffer));
+        this.onHeard(file, {
+            duration: buffer.duration,
+            peaks: peaksOf(buffer),
+        });
+    }
+
+    // ------------------------------------------------------------ In step
+
+    /** The song, as it now is: tempo, loop, tracks, notes, takes. */
+    sync(song: SongContent, playAll = false): void {
+        const transport = Tone.getTransport();
+        this.song = song;
+        transport.bpm.value = song.tempo;
+        transport.timeSignature = song.beats;
+        shape(transport, song, this.tempoEvents);
+        transport.loop = this.looping;
+        // A range picked on the ruler goes round; otherwise the whole song
+        const [from, to] = this.range ?? [0, song.bars * song.beats];
+        transport.loopStart = ticks(Math.max(0, from));
+        transport.loopEnd = ticks(Math.min(song.bars * song.beats, to));
+        this.metronome = song.metronome;
+        this.beats = song.beats;
+
+        const kept = new Set<string>();
+
+        for (const track of song.tracks) {
+            kept.add(track.id);
+            this.track(track, song, playAll);
+        }
+
+        for (const [id, played] of this.played) {
+            if (!kept.has(id)) {
+                this.drop(played);
+                this.played.delete(id);
+            }
+        }
+
+        this.listen();
+    }
+
+    private track(track: Track, song: SongContent, playAll: boolean): void {
+        let played = this.played.get(track.id);
+
+        // Another instrument: a new voice on the same channel
+        if (played && played.instrument !== track.instrument) {
+            played.part?.dispose();
+            played.voice?.dispose();
+            played.voice = null;
+            played.instrument = track.instrument;
+            played.part = null;
+            played.notes = '';
+        }
+
+        if (!played) {
+            const { channel, reverb, delay } = channelOf(
+                track,
+                this.master,
+                this.fx,
+            );
+            played = {
+                kind: track.kind,
+                channel,
+                reverb,
+                delay,
+                voice: null,
+                instrument: track.instrument,
+                part: null,
+                notes: '',
+                players: new Map(),
+            };
+            this.played.set(track.id, played);
+        }
+
+        played.channel.volume.value = track.volume;
+        played.channel.pan.value = track.pan;
+        played.reverb.gain.value = track.reverb ?? 0;
+        played.delay.gain.value = track.delay ?? 0;
+        // Muted or left out by a solo elsewhere; every one heard when playing all
+        played.channel.mute = !playAll && !heard(track, song.tracks);
+
+        if (track.kind === 'audio') {
+            this.takes(track, song, played);
+
+            return;
+        }
+
+        if (!played.voice) {
+            played.voice = makeVoice(track.instrument);
+            played.voice.output.connect(played.channel);
+        }
+
+        const notes = fingerprint(track.notes ?? []);
+
+        if (notes !== played.notes) {
+            played.part?.dispose();
+            played.part = partOf(track.notes ?? [], played.voice);
+            played.notes = notes;
+        }
+    }
+
+    /** Each take a player, made again only when it moved or changed. */
+    private takes(track: Track, song: SongContent, played: Played): void {
+        const wanted = new Set<string>();
+
+        for (const take of track.takes ?? []) {
+            const key = JSON.stringify([take, song.tempo]);
+            wanted.add(take.id);
+
+            if (played.players.get(take.id)?.key === key) {
+                continue;
+            }
+
+            played.players.get(take.id)?.player?.dispose();
+            const slot: { player: Tone.Player | null; key: string } = {
+                player: null,
+                key,
+            };
+            played.players.set(take.id, slot);
+
+            void this.buffer(take.file)
+                .then((buffer) => {
+                    // Still the take as it was asked for, and still here
+                    if (played.players.get(take.id) === slot) {
+                        slot.player = playerOf(
+                            take,
+                            buffer,
+                            Tone.getTransport(),
+                            played.channel,
+                        );
+                    }
+                })
+                .catch(() => {});
+        }
+
+        for (const [id, slot] of played.players) {
+            if (!wanted.has(id)) {
+                slot.player?.dispose();
+                played.players.delete(id);
+            }
+        }
+    }
+
+    private drop(played: Played): void {
+        played.part?.dispose();
+        played.voice?.dispose();
+        played.players.forEach((slot) => slot.player?.dispose());
+        played.reverb.dispose();
+        played.delay.dispose();
+        played.channel.dispose();
+    }
+
+    /** The metronome on the Transport: a click a beat, higher on the bar. */
+    private listen(): void {
+        const transport = Tone.getTransport();
+
+        if (this.clickEvent !== null) {
+            transport.clear(this.clickEvent);
+        }
+
+        this.clickEvent = transport.scheduleRepeat(
+            (time) => {
+                if (!this.metronome && !this.counting) {
+                    return;
+                }
+
+                const beat = Math.round(
+                    transport.getTicksAtTime(time) / transport.PPQ,
+                );
+                this.click.click(time, beat % this.beats === 0);
+            },
+            '4n',
+            0,
+        );
+    }
+
+    /**
+     * Once every track's instrument can sound -- the sampled ones loaded --
+     * or `most` milliseconds, whichever is first.
+     */
+    async ready(most = 10000): Promise<void> {
+        await Promise.race([
+            Promise.all(
+                [...this.played.values()].map(
+                    (played) => played.voice?.ready ?? Promise.resolve(),
+                ),
+            ),
+            new Promise((resolve) => setTimeout(resolve, most)),
+        ]);
+    }
+
+    // ------------------------------------------------------------ Playing
+
+    /** Whether the metronome is heard anyway, while recording. */
+    counting = false;
+
+    get playing(): boolean {
+        return Tone.getTransport().state === 'started';
+    }
+
+    /**
+     * Play from `beat`, after `countIn` bars of clicks; the time on the
+     * audio clock the song starts at.
+     */
+    play(beat = 0, countIn = 0): number {
+        const transport = Tone.getTransport();
+        // At the tempo of the bar it starts in
+        if (this.song) {
+            transport.bpm.value = tempoAt(this.song, beat);
+        }
+
+        const beatTime = 60 / transport.bpm.value;
+        const start = Tone.now() + countIn * this.beats * beatTime;
+
+        for (let at = 0; at < countIn * this.beats; at++) {
+            this.click.click(Tone.now() + at * beatTime, at % this.beats === 0);
+        }
+
+        transport.start(start, ticks(beat));
+
+        return start;
+    }
+
+    stop(): void {
+        const transport = Tone.getTransport();
+        transport.stop();
+        this.played.forEach((played) => played.voice?.allOff());
+    }
+
+    /** Where the song is now, in beats, as it is being worked out. */
+    beat(): number {
+        const transport = Tone.getTransport();
+
+        return transport.getTicksAtTime(Tone.immediate()) / transport.PPQ;
+    }
+
+    /**
+     * Where the song was as the player heard it at this moment: the sound
+     * reaching their ears now left the page `output` seconds ago.
+     */
+    heardBeat(): number {
+        const transport = Tone.getTransport();
+        const { base, output } = this.latency();
+        const at = Tone.immediate() - base - output;
+
+        return Math.max(0, transport.getTicksAtTime(at) / transport.PPQ);
+    }
+
+    // ------------------------------------------------------------ Live
+
+    down(track: string, p: number, velocity = 0.8): void {
+        this.played.get(track)?.voice?.down(p, velocity);
+    }
+
+    up(track: string, p: number): void {
+        this.played.get(track)?.voice?.up(p);
+    }
+
+    dispose(): void {
+        const transport = Tone.getTransport();
+        transport.stop();
+        transport.cancel();
+        this.clickEvent = null;
+        this.played.forEach((played) => this.drop(played));
+        this.played.clear();
+        this.click.dispose();
+        this.fx.dispose();
+        this.master.dispose();
+    }
+}
+
+/**
+ * The whole song played once, from its start, as sound: every track as it
+ * is set (mute and solo, reverb and delay too), its takes from `buffer`,
+ * and a moment after for the last notes to ring out.
+ */
+export async function renderSong(
+    song: SongContent,
+    buffer: (file: string) => Promise<AudioBuffer>,
+): Promise<AudioBuffer> {
+    const seconds = songSeconds(song);
+    const playing = song.tracks.filter((track) => heard(track, song.tracks));
+    const sounds = new Map<string, AudioBuffer>();
+
+    for (const track of playing) {
+        for (const take of track.takes ?? []) {
+            sounds.set(take.file, await buffer(take.file));
+        }
+    }
+
+    const rendered = await Tone.Offline(async ({ transport }) => {
+        transport.bpm.value = song.tempo;
+        transport.timeSignature = song.beats;
+        shape(transport, song, []);
+        const out = new Tone.Gain(1).toDestination();
+        const fx = effects(out);
+        await fx.ready;
+
+        for (const track of playing) {
+            const { channel } = channelOf(track, out, fx);
+
+            if (track.kind === 'audio') {
+                for (const take of track.takes ?? []) {
+                    playerOf(take, sounds.get(take.file)!, transport, channel);
+                }
+
+                continue;
+            }
+
+            const voice = makeVoice(track.instrument);
+            voice.output.connect(channel);
+            partOf(track.notes ?? [], voice, transport);
+        }
+
+        // Sampled instruments' notes loaded here too, before a note is played
+        await Tone.loaded();
+        transport.start(0);
+    }, seconds + 3);
+
+    return rendered.get() as AudioBuffer;
+}

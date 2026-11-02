@@ -43,6 +43,7 @@ import LinkCard from '@/features/notes/components/LinkCard.vue';
 import QuizBlock from '@/features/notes/components/QuizBlock.vue';
 // A 3D model from the Drive, to turn
 import ModelBlock from '@/features/notes/components/ModelBlock.vue';
+import SongBlock from '@/features/notes/components/SongBlock.vue';
 // A part from the Parts page: its 3D, seen working, and what it is rated for
 import PartBlock from '@/features/notes/components/PartBlock.vue';
 // One of the Exercises app's exercises, done in the note
@@ -84,6 +85,8 @@ lowlight.register('model', plaintext);
 lowlight.register('part', plaintext);
 // An exercise is named by its ref: "ref: …", "title: …"
 lowlight.register('exercise', plaintext);
+// A song is named by its ref too: "ref: …", "title: …"
+lowlight.register('song', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -153,6 +156,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'model',
             'part',
             'exercise',
+            'song',
         ] as const;
         // Those whose text is not on the page, only what it names
         const OUT_OF_SIGHT = new Set<string>([
@@ -164,6 +168,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'model',
             'part',
             'exercise',
+            'song',
         ]);
         const kindOf = (
             node: ProseMirrorNode,
@@ -215,6 +220,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 model: ModelBlock,
                 part: PartBlock,
                 exercise: ExerciseBlock,
+                song: SongBlock,
                 code: CodeBlockView,
             } as const;
 
@@ -224,7 +230,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             const kind = kindOf(props.node);
             const kept =
                 publicNote.value !== null &&
-                (['board', 'trip', 'table', 'map'].includes(kind) ||
+                (['board', 'trip', 'table', 'map', 'song'].includes(kind) ||
                     (kind === 'model' &&
                         /^design:/m.test(props.node.textContent)));
 

@@ -15,6 +15,7 @@ const KINDS: Record<string, string> = {
     table: 'A table',
     map: 'A map',
     model: 'A 3D design',
+    song: 'A song',
 };
 
 const what = computed(

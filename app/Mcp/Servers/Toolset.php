@@ -85,6 +85,12 @@ use App\Mcp\Tools\Product\UpdateProduct;
 use App\Mcp\Tools\Projects\CreateProject;
 use App\Mcp\Tools\Projects\InviteToProject;
 use App\Mcp\Tools\Projects\ListProjects;
+use App\Mcp\Tools\Songs\CreateSong;
+use App\Mcp\Tools\Songs\DeleteSong;
+use App\Mcp\Tools\Songs\GetSong;
+use App\Mcp\Tools\Songs\ListSongFolders;
+use App\Mcp\Tools\Songs\ListSongs;
+use App\Mcp\Tools\Songs\UpdateSong;
 use App\Mcp\Tools\Tables\CreateTable;
 use App\Mcp\Tools\Tables\DeleteTable;
 use App\Mcp\Tools\Tables\GetTable;
@@ -187,6 +193,12 @@ final class Toolset
         CreateDesign::class,
         UpdateDesign::class,
         DeleteDesign::class,
+        ListSongs::class,
+        ListSongFolders::class,
+        GetSong::class,
+        CreateSong::class,
+        UpdateSong::class,
+        DeleteSong::class,
         ListExercises::class,
         ListExerciseFolders::class,
         GetExercise::class,

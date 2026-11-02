@@ -17,6 +17,8 @@ use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
 use App\Models\Map\TripFolder;
+use App\Models\Music\Song;
+use App\Models\Music\SongFolder;
 use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
 use App\Models\Owner;
@@ -55,6 +57,8 @@ final class Listed
         TripFolder::class => 'trips',
         Design::class => 'designs',
         DesignFolder::class => 'designs',
+        Song::class => 'songs',
+        SongFolder::class => 'songs',
         Exercise::class => 'exercises',
         ExerciseFolder::class => 'exercises',
         Workflow::class => 'workflows',
