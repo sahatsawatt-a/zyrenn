@@ -222,6 +222,20 @@ export function partOf(
 }
 
 /**
+ * The Transport's tempo set from the audio clock's start. Setting
+ * `bpm.value` would set it from a moment ahead (the look-ahead) and drop
+ * what came before, leaving the Transport no tempo to work out where it is
+ * now -- it then can't, and playing from anywhere but the start stalls.
+ */
+function steady(
+    transport: ReturnType<typeof Tone.getTransport>,
+    bpm: number,
+): void {
+    transport.bpm.cancelScheduledValues(0);
+    transport.bpm.setValueAtTime(bpm, 0);
+}
+
+/**
  * The song's swing, and its tempo stepped a beat at a time where it changes
  * (lib/tempo.ts), put on `transport` -- the events of the last time cleared.
  */
@@ -377,7 +391,12 @@ export class Studio {
     sync(song: SongContent, playAll = false): void {
         const transport = Tone.getTransport();
         this.song = song;
-        transport.bpm.value = song.tempo;
+
+        // While playing, the tempo is the song's own to change as it goes
+        if (transport.state !== 'started') {
+            steady(transport, song.tempo);
+        }
+
         transport.timeSignature = song.beats;
         shape(transport, song, this.tempoEvents);
         transport.loop = this.looping;
@@ -572,7 +591,7 @@ export class Studio {
         const transport = Tone.getTransport();
         // At the tempo of the bar it starts in
         if (this.song) {
-            transport.bpm.value = tempoAt(this.song, beat);
+            steady(transport, tempoAt(this.song, beat));
         }
 
         const beatTime = 60 / transport.bpm.value;
@@ -607,7 +626,8 @@ export class Studio {
     heardBeat(): number {
         const transport = Tone.getTransport();
         const { base, output } = this.latency();
-        const at = Tone.immediate() - base - output;
+        // Not before the audio clock began, which the Transport knows nothing of
+        const at = Math.max(0, Tone.immediate() - base - output);
 
         return Math.max(0, transport.getTicksAtTime(at) / transport.PPQ);
     }
@@ -655,7 +675,7 @@ export async function renderSong(
     }
 
     const rendered = await Tone.Offline(async ({ transport }) => {
-        transport.bpm.value = song.tempo;
+        steady(transport, song.tempo);
         transport.timeSignature = song.beats;
         shape(transport, song, []);
         const out = new Tone.Gain(1).toDestination();

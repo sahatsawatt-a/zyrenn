@@ -589,7 +589,7 @@ const failedDesk = await runBoard(
 const failedPhone = await runBoard(
     '/songs',
     async (ctx) => {
-        const { page, check, afterwards } = ctx;
+        const { page, check, soon, afterwards } = ctx;
         const byTest = (id) => page.locator(`[data-test="${id}"]`);
 
         await page.getByRole('button', { name: 'New song' }).first().click();
@@ -597,6 +597,19 @@ const failedPhone = await runBoard(
         const ref = page.url().split('/').pop();
         afterwards(() => removeAt(page, `/songs/${ref}`));
         await byTest('music-steps').waitFor();
+
+        // The very first play of the page from a later bar: it plays on
+        await byTest('music-position').click();
+        await byTest('music-position-input').fill('3');
+        await page.keyboard.press('Enter');
+        await byTest('music-play').click();
+        await soon(
+            'played first from bar 3, it plays on from there',
+            async () =>
+                /^3\.[2-4]$/.test(await byTest('music-position').innerText()),
+            () => byTest('music-position').innerText(),
+        );
+        await byTest('music-stop').click();
 
         const wide = await steady(() =>
             page.evaluate(() => document.documentElement.scrollWidth),
