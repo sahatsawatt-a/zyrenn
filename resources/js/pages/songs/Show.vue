@@ -233,13 +233,23 @@ const exportMidi = () => {
 
 // ---- out to the Drive ----
 const exporting = ref(false);
+// How many bars are done, and how to stop it, while it is working
+const exportedBars = ref(0);
+let stopExport: AbortController | null = null;
 
 const exportWav = async () => {
     exporting.value = true;
+    exportedBars.value = 0;
+    stopExport = new AbortController();
 
     try {
-        const sound = await renderSong(song.content.value, (file) =>
-            studio.studio.buffer(file),
+        const sound = await renderSong(
+            song.content.value,
+            (file) => studio.studio.buffer(file),
+            {
+                progress: (bars) => (exportedBars.value = bars),
+                signal: stopExport.signal,
+            },
         );
         const file = await uploadToDrive(
             toWav(sound, `${song.title.value.trim() || 'Untitled song'}.wav`),
@@ -251,9 +261,14 @@ const exportWav = async () => {
             },
         });
     } catch (error) {
-        toast.error((error as Error).message || 'Couldn’t export the song.');
+        if ((error as Error).name !== 'AbortError') {
+            toast.error(
+                (error as Error).message || 'Couldn’t export the song.',
+            );
+        }
     } finally {
         exporting.value = false;
+        stopExport = null;
     }
 };
 </script>
@@ -301,7 +316,9 @@ const exportWav = async () => {
             :studio="studio"
             :editable="editable"
             :exporting="exporting"
+            :exported-bars="exportedBars"
             @export="$event === 'midi' ? exportMidi() : exportWav()"
+            @stop-export="stopExport?.abort()"
             @mode="changeMode"
         />
 

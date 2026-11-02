@@ -47,6 +47,8 @@ const props = defineProps<{
     studio: StudioPlan;
     editable: boolean;
     exporting: boolean;
+    /** How many of its bars an export has done. */
+    exportedBars?: number;
 }>();
 
 // Simple shows what a song needs; Full every setting
@@ -54,6 +56,7 @@ const full = computed(() => useLevel().value === 'full');
 
 const emit = defineEmits<{
     export: [kind: 'wav' | 'midi'];
+    stopExport: [];
     mode: [mode: SoundMode];
 }>();
 
@@ -439,17 +442,30 @@ const setTempo = (value: string | number) =>
                 </Tip>
             </template>
             <!-- The song out: its sound to the Drive, or a MIDI file -->
-            <DropdownMenu>
+            <Button
+                v-if="exporting"
+                variant="outline"
+                size="sm"
+                aria-label="Stop the export"
+                data-test="music-export-stop"
+                @click="emit('stopExport')"
+            >
+                <LoaderCircle class="animate-spin" />
+                <span data-test="music-export-progress"
+                    >{{ exportedBars ?? 0 }} /
+                    {{ song.content.value.bars }} bars</span
+                >
+                <X />
+            </Button>
+            <DropdownMenu v-else>
                 <DropdownMenuTrigger as-child>
                     <Button
                         variant="outline"
                         size="sm"
                         aria-label="Export"
-                        :disabled="exporting"
                         data-test="music-export"
                     >
-                        <LoaderCircle v-if="exporting" class="animate-spin" />
-                        <Download v-else />
+                        <Download />
                         <span class="max-sm:sr-only">Export</span>
                     </Button>
                 </DropdownMenuTrigger>

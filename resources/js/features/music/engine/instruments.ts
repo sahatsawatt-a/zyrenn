@@ -617,12 +617,73 @@ const SAMPLED: Record<string, Sampled> = {
 /** "Ds4" as a note's name, "D#4". */
 const noteOf = (file: string) => file.replace('s', '#');
 
+/** A sampled instrument's set that plays `p`: the one whose range it is in. */
+const setOf = (kept: Sampled, p: number) =>
+    kept.sets.find(
+        (set) =>
+            (set.below === undefined || p < set.below) &&
+            (set.from === undefined || p >= set.from),
+    ) ?? kept.sets[0];
+
+/** Recordings already decoded, by folder and file; none: use the stand-in. */
+export type Samples = Map<string, AudioBuffer>;
+
+/**
+ * The recordings a sampled instrument needs for `pitches`, decoded -- the
+ * nearest to each, as its Sampler would choose (the one above on a tie) --
+ * or undefined for an instrument that isn't sampled.
+ */
+export async function samplesFor(
+    instrument: string,
+    pitches: Iterable<number>,
+): Promise<Samples | undefined> {
+    const kept = SAMPLED[instrument];
+
+    if (!kept) {
+        return undefined;
+    }
+
+    const wanted = new Set<string>();
+
+    for (const p of pitches) {
+        const set = setOf(kept, p);
+        const nearest = (file: string) => {
+            const away = Tone.Frequency(noteOf(file)).toMidi() - p;
+
+            return Math.abs(away) * 2 - (away > 0 ? 1 : 0);
+        };
+        wanted.add(
+            `${set.folder}/${set.notes.reduce((best, file) =>
+                nearest(file) < nearest(best) ? file : best,
+            )}`,
+        );
+    }
+
+    const samples: Samples = new Map();
+
+    try {
+        await Promise.all(
+            [...wanted].map(async (key) =>
+                samples.set(
+                    key,
+                    await Tone.ToneAudioBuffer.load(`${SAMPLES}/${key}.mp3`),
+                ),
+            ),
+        );
+    } catch {
+        return new Map();
+    }
+
+    return samples;
+}
+
 /**
  * A sampled instrument as a Voice: each of its sets a Sampler over its
  * range of pitches, loaded once (the browser keeps the files), and if any
  * can't be, its stand-in plays instead -- so a song never goes silent.
+ * Given `samples`, it plays those at once and fetches nothing.
  */
-function sampled(kept: Sampled): Voice {
+function sampled(kept: Sampled, samples?: Samples): Voice {
     const output = new Tone.Gain(1);
     // Its effects between its samplers and its way out
     const effects = kept.through?.() ?? [];
@@ -645,9 +706,17 @@ function sampled(kept: Sampled): Voice {
         );
 
         const sampler = new Tone.Sampler({
-            urls: Object.fromEntries(
-                set.notes.map((file) => [noteOf(file), `${file}.mp3`]),
-            ),
+            urls: samples
+                ? Object.fromEntries(
+                      set.notes.flatMap((file) => {
+                          const sample = samples.get(`${set.folder}/${file}`);
+
+                          return sample ? [[noteOf(file), sample]] : [];
+                      }),
+                  )
+                : Object.fromEntries(
+                      set.notes.map((file) => [noteOf(file), `${file}.mp3`]),
+                  ),
             baseUrl: `${SAMPLES}/${set.folder}/`,
             release: kept.release,
             volume: kept.volume,
@@ -658,20 +727,24 @@ function sampled(kept: Sampled): Voice {
         return { set, sampler };
     });
 
-    const ready = Promise.all(loads)
-        .then(() => {})
-        .catch(() => {
-            standIn = (TUNED[kept.standIn] ?? TUNED['fm-piano'])();
-            standIn.output.connect(output);
-        });
+    const useStandIn = () => {
+        standIn = (TUNED[kept.standIn] ?? TUNED['fm-piano'])();
+        standIn.output.connect(output);
+    };
 
-    /** The sampler that plays `p`: the set whose range it is in. */
+    if (samples && !samples.size) {
+        useStandIn();
+    }
+
+    const ready = samples
+        ? Promise.resolve()
+        : Promise.all(loads)
+              .then(() => {})
+              .catch(useStandIn);
+
+    /** The sampler that plays `p`. */
     const of = (p: number) =>
-        parts.find(
-            ({ set }) =>
-                (set.below === undefined || p < set.below) &&
-                (set.from === undefined || p >= set.from),
-        )?.sampler ?? parts[0].sampler;
+        parts.find(({ set }) => set === setOf(kept, p))!.sampler;
 
     const name = (p: number) => Tone.Frequency(p, 'midi').toNote();
 
@@ -704,8 +777,11 @@ function sampled(kept: Sampled): Voice {
     };
 }
 
-/** The voice for an instrument; an unknown one plays the piano. */
-export function makeVoice(instrument: string): Voice {
+/**
+ * The voice for an instrument; an unknown one plays the piano. Given
+ * `samples` (samplesFor), a sampled one uses those and fetches nothing.
+ */
+export function makeVoice(instrument: string, samples?: Samples): Voice {
     if (instrument === 'kit' || instrument === 'electro') {
         return kit(instrument === 'electro');
     }
@@ -713,7 +789,7 @@ export function makeVoice(instrument: string): Voice {
     const kept = SAMPLED[instrument];
 
     if (kept) {
-        return sampled(kept);
+        return sampled(kept, samples);
     }
 
     return (TUNED[instrument] ?? TUNED['fm-piano'])();

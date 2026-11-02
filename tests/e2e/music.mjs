@@ -665,6 +665,34 @@ const failedDesk = await runBoard(
             '',
             { timeout: 10000 },
         );
+
+        // ------------------------------------- A long song: how far, and stop
+        tinker(
+            `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = 64; $content['tracks'][1]['notes'] = array_map(fn ($beat) => ['p' => 60, 't' => $beat, 'd' => 1, 'v' => 0.8], range(0, 255)); $song->update(['content' => $content]); echo 'ok';`,
+        );
+        await page.reload();
+        await byTest('music-export').click();
+        await byTest('music-export-wav').click();
+        await soon(
+            'an export says how far it is',
+            async () =>
+                /^[1-9]\d* \/ 64 bars/.test(
+                    (await byTest('music-export-progress').innerText()).trim(),
+                ),
+            '',
+            { timeout: 30000 },
+        );
+        await byTest('music-export-stop').click();
+        await soon(
+            'stopped, it is ready to export again',
+            async () => (await byTest('music-export').count()) === 1,
+            '',
+            { timeout: 20000 },
+        );
+        check(
+            'and what was stopped is not saved',
+            (await page.getByText('Saved “', { exact: false }).count()) === 0,
+        );
     },
     { canvas: false },
 );

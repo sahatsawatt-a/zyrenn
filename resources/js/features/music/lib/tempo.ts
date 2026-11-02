@@ -110,3 +110,40 @@ export function beatAt(song: SongContent, seconds: number): number {
 /** How long the whole song plays, in seconds. */
 export const songSeconds = (song: SongContent) =>
     secondsAt(song, song.bars * song.beats);
+
+/**
+ * Where a note at `beat` is heard, in seconds: moved late as the Transport's
+ * swing moves it, most on the off-beat eighth, nothing on the beat.
+ */
+export function heardAt(song: SongContent, beat: number): number {
+    const swing = Math.max(0, Math.min(1, song.swing ?? 0));
+    const within = beat - Math.floor(beat);
+
+    return secondsAt(song, beat + (Math.sin(within * Math.PI) * swing) / 3);
+}
+
+/**
+ * The song cut into runs of whole bars, each at least `seconds` long (the
+ * last whatever is left), to be worked on a piece at a time.
+ */
+export function piecesOf(
+    song: SongContent,
+    seconds = 4,
+): { from: number; to: number; toBar: number }[] {
+    const pieces: { from: number; to: number; toBar: number }[] = [];
+    let from = 0;
+
+    for (let bar = 1; bar <= song.bars; bar++) {
+        const to = bar * song.beats;
+
+        if (
+            bar === song.bars ||
+            secondsAt(song, to) - secondsAt(song, from) >= seconds
+        ) {
+            pieces.push({ from, to, toBar: bar });
+            from = to;
+        }
+    }
+
+    return pieces;
+}

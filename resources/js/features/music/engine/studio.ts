@@ -1,9 +1,16 @@
 import * as Tone from 'tone';
 import { heard } from '../lib/song';
-import { songSeconds, tempoAt, tempoSteps } from '../lib/tempo';
+import {
+    heardAt,
+    piecesOf,
+    secondsAt,
+    songSeconds,
+    tempoAt,
+    tempoSteps,
+} from '../lib/tempo';
 import type { Note, SongContent, Take, Track } from '../lib/song';
-import { makeClick, makeVoice } from './instruments';
-import type { Voice } from './instruments';
+import { makeClick, makeVoice, samplesFor } from './instruments';
+import type { Samples, Voice } from './instruments';
 
 // The song as it sounds: a channel per track (volume, pan, mute, solo, how
 // much goes to the shared reverb and delay) with its instrument and its
@@ -655,16 +662,40 @@ export class Studio {
     }
 }
 
+/** How long a piece of a rendered song goes on after its last note ends. */
+const RING_OUT = 3;
+
 /**
  * The whole song played once, from its start, as sound: every track as it
  * is set (mute and solo, reverb and delay too), its takes from `buffer`,
  * and a moment after for the last notes to ring out.
+ *
+ * Worked a few bars at a time and added together, each piece's notes ringing
+ * on past its end. An offline context builds every note before it renders
+ * any sound, then works all of them for every moment, so one song-long
+ * render takes four times as long each time the song doubles -- a full song
+ * never finishes. Adding pieces is the same sound because all that follows a
+ * note is linear (an effect that isn't, a master limiter, would go after).
+ * Takes are few and long, so they are one piece of their own.
  */
 export async function renderSong(
-    song: SongContent,
+    edited: SongContent,
     buffer: (file: string) => Promise<AudioBuffer>,
+    {
+        progress,
+        signal,
+        pieceSeconds = 4,
+    }: {
+        /** Told how many of the song's bars are done. */
+        progress?: (bars: number) => void;
+        /** Stops it between pieces, with an AbortError. */
+        signal?: AbortSignal;
+        /** How long a piece is, at least. */
+        pieceSeconds?: number;
+    } = {},
 ): Promise<AudioBuffer> {
-    const seconds = songSeconds(song);
+    // As it is now: it may be edited while this works
+    const song: SongContent = JSON.parse(JSON.stringify(edited));
     const playing = song.tracks.filter((track) => heard(track, song.tracks));
     const sounds = new Map<string, AudioBuffer>();
 
@@ -674,34 +705,132 @@ export async function renderSong(
         }
     }
 
-    const rendered = await Tone.Offline(async ({ transport }) => {
-        steady(transport, song.tempo);
-        transport.timeSignature = song.beats;
-        shape(transport, song, []);
-        const out = new Tone.Gain(1).toDestination();
-        const fx = effects(out);
-        await fx.ready;
+    const samples = new Map<string, Samples | undefined>();
 
-        for (const track of playing) {
-            const { channel } = channelOf(track, out, fx);
+    for (const instrument of new Set(
+        playing
+            .filter((track) => track.kind !== 'audio')
+            .map((track) => track.instrument),
+    )) {
+        samples.set(
+            instrument,
+            await samplesFor(
+                instrument,
+                new Set(
+                    playing
+                        .filter((track) => track.instrument === instrument)
+                        .flatMap((track) => track.notes ?? [])
+                        .map((note) => note.p),
+                ),
+            ),
+        );
+    }
 
-            if (track.kind === 'audio') {
-                for (const take of track.takes ?? []) {
-                    playerOf(take, sounds.get(take.file)!, transport, channel);
-                }
+    const sampleRate = Tone.getContext().sampleRate;
+    const mix = new AudioBuffer({
+        numberOfChannels: 2,
+        length: Math.ceil((songSeconds(song) + RING_OUT) * sampleRate),
+        sampleRate,
+    });
 
-                continue;
+    /** `seconds` of sound from `build`, added into the mix from `at` on. */
+    const addIn = async (
+        at: number,
+        seconds: number,
+        build: (out: Tone.ToneAudioNode, fx: Effects) => void,
+    ) => {
+        const rendered = await Tone.Offline(async () => {
+            const out = new Tone.Gain(1).toDestination();
+            const fx = effects(out);
+            await fx.ready;
+            build(out, fx);
+        }, seconds);
+        const sound = rendered.get() as AudioBuffer;
+        const start = Math.round(at * sampleRate);
+
+        for (let c = 0; c < 2; c++) {
+            const into = mix.getChannelData(c);
+            const from = sound.getChannelData(c);
+            const length = Math.min(from.length, into.length - start);
+
+            for (let i = 0; i < length; i++) {
+                into[start + i] += from[i];
             }
+        }
+    };
 
-            const voice = makeVoice(track.instrument);
-            voice.output.connect(channel);
-            partOf(track.notes ?? [], voice, transport);
+    if (sounds.size) {
+        await addIn(0, mix.duration, (out, fx) => {
+            for (const track of playing) {
+                if (track.kind === 'audio') {
+                    const { channel } = channelOf(track, out, fx);
+
+                    for (const take of track.takes ?? []) {
+                        new Tone.Player(sounds.get(take.file)!)
+                            .connect(channel)
+                            .set({ volume: take.gain })
+                            .start(
+                                secondsAt(song, take.at),
+                                take.offset,
+                                Math.max(0.01, take.length),
+                            );
+                    }
+                }
+            }
+        });
+    }
+
+    const pieces = piecesOf(song, pieceSeconds);
+
+    for (const piece of pieces) {
+        signal?.throwIfAborted();
+
+        const at = Math.round(secondsAt(song, piece.from) * sampleRate);
+        const start = at / sampleRate;
+        const tracks = playing
+            .filter((track) => track.kind !== 'audio')
+            .map((track) => ({
+                track,
+                notes: (track.notes ?? [])
+                    .filter((n) => n.t >= piece.from && n.t < piece.to)
+                    .sort((a, b) => a.t - b.t),
+            }))
+            .filter(({ notes }) => notes.length);
+
+        if (tracks.length) {
+            const last = Math.max(
+                ...tracks.flatMap(({ notes }) =>
+                    notes.map((n) => heardAt(song, n.t) + secondsOf(song, n)),
+                ),
+            );
+
+            await addIn(start, last - start + RING_OUT, (out, fx) => {
+                for (const { track, notes } of tracks) {
+                    const { channel } = channelOf(track, out, fx);
+                    const voice = makeVoice(
+                        track.instrument,
+                        samples.get(track.instrument),
+                    );
+                    voice.output.connect(channel);
+
+                    for (const note of notes) {
+                        voice.hit(
+                            note.p,
+                            heardAt(song, note.t) - start,
+                            secondsOf(song, note),
+                            note.v,
+                        );
+                    }
+                }
+            });
         }
 
-        // Sampled instruments' notes loaded here too, before a note is played
-        await Tone.loaded();
-        transport.start(0);
-    }, seconds + 3);
+        progress?.(piece.toBar);
+    }
 
-    return rendered.get() as AudioBuffer;
+    return mix;
 }
+
+/** How long a note lasts where it is in the song, in seconds. */
+const secondsOf = (song: SongContent, note: Note) =>
+    secondsAt(song, note.t + note.d) - secondsAt(song, note.t);
