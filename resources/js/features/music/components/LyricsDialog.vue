@@ -38,6 +38,7 @@ import {
     applyFit,
     groupsOf,
     ordered,
+    partPlace,
     partsOf,
     placeOf,
     planFit,
@@ -183,7 +184,8 @@ const fitToSong = () => {
         plan: planFit(groups, spans.value),
     };
     applyPlan();
-    hearFrom(0);
+    heardLast.value = -1;
+    moved.value = '';
 };
 
 const NO_SECTION = '-1';
@@ -195,28 +197,35 @@ const changePlan = (group: number, section: string) => {
     }
 };
 
-/** A section's bars and how long its lines get, to see if they fit. */
+/** A part's own bars and how long its lines get, to see if they fit. */
 const planNote = (group: number) => {
     const plan = fitting.value;
-    const at = plan?.plan[group] ?? -1;
-    const span = spans.value[at];
+    const place =
+        plan &&
+        partPlace(
+            plan.lines,
+            plan.groups,
+            plan.plan,
+            spans.value,
+            props.content.beats,
+            group,
+        );
 
-    if (!plan || !span) {
-        return { text: 'Won’t show while playing', tight: false };
+    if (!plan || !place) {
+        return { text: 'Won’t show while playing', warn: '' };
     }
 
-    const count = plan.groups.reduce(
-        (sum, one, g) => sum + (plan.plan[g] === at ? one.count : 0),
-        0,
-    );
+    const start = (place.fromBar - 1) * props.content.beats;
     const seconds =
-        (secondsAt(props.content, span.toBar * props.content.beats) -
-            secondsAt(props.content, (span.bar - 1) * props.content.beats)) /
-        count;
+        secondsAt(props.content, start + place.slot) -
+        secondsAt(props.content, start);
 
     return {
-        text: `Bars ${span.bar}–${span.toBar} · about ${seconds.toFixed(1)} s a line`,
-        tight: seconds < 2,
+        text:
+            place.fromBar === place.toBar
+                ? `Bar ${place.fromBar} · about ${seconds.toFixed(1)} s a line`
+                : `Bars ${place.fromBar}–${place.toBar} · about ${seconds.toFixed(1)} s a line`,
+        warn: seconds < 2.5 ? 'tight' : seconds > 12 ? 'very long' : '',
     };
 };
 
@@ -226,26 +235,25 @@ const unsung = computed(() =>
         .map((span) => span.name),
 );
 
+/** A chorus with no words is most likely a part in the wrong place. */
+const emptyChoruses = computed(() =>
+    unsung.value.filter((name) => /chorus|hook|ฮุค|ฮุก/iu.test(name)),
+);
+const noSections = computed(() => !props.content.sections?.length);
+
 /** What is being sung, listened to: nudged by ear, not by numbers. */
+const heardLast = ref(-1);
 const nowAt = computed(() =>
     singing.value >= 0 ? singing.value : heardLast.value,
 );
-const heardLast = ref(-1);
-
-const hearFrom = (at: number) => {
-    const first = lines.value.findIndex((line) => line.t !== null);
-    const from = lines.value[at]?.t !== null ? at : first;
-
-    if (from >= 0) {
-        heardLast.value = from;
-    }
-};
+const moved = ref('');
 
 const listen = () => {
     const first = lines.value.find((line) => line.t !== null);
 
     if (first) {
-        // A beat or two early, to hear the line come in
+        moved.value = '';
+        // A bar early, to hear the first line come in
         props.studio.play(Math.max(0, (first.t ?? 0) - props.content.beats));
     }
 };
@@ -254,7 +262,10 @@ const earlierLater = (by: number) => {
     const at = nowAt.value;
 
     if (at >= 0 && lines.value[at]?.t !== null) {
-        moveLine(at, (lines.value[at].t ?? 0) + by);
+        const line = lines.value[at];
+        moveLine(at, (line.t ?? 0) + by);
+        const t = lines.value.find((one) => one.text === line.text)?.t ?? 0;
+        moved.value = `Moved ${by < 0 ? 'earlier' : 'later'}, to bar ${placeOf(t, props.content.beats).replace('.', ', beat ')}`;
         startFit();
     }
 };
@@ -557,7 +568,7 @@ const placedCount = computed(
                                 <p
                                     class="text-xs"
                                     :class="
-                                        planNote(g).tight
+                                        planNote(g).warn
                                             ? 'text-amber-600 dark:text-amber-400'
                                             : 'text-muted-foreground'
                                     "
@@ -565,12 +576,9 @@ const placedCount = computed(
                                 >
                                     {{ group.count }}
                                     {{ group.count === 1 ? 'line' : 'lines' }}
-                                    <template v-if="group.repeated">
-                                        · sung again</template
-                                    >
                                     · {{ planNote(g).text
-                                    }}<template v-if="planNote(g).tight">
-                                        · tight</template
+                                    }}<template v-if="planNote(g).warn">
+                                        · {{ planNote(g).warn }}</template
                                     >
                                 </p>
                             </div>
@@ -605,8 +613,24 @@ const placedCount = computed(
                         </div>
                     </div>
                     <p
-                        v-if="lines.length && unsung.length"
-                        class="text-muted-foreground text-xs"
+                        v-if="lines.length && emptyChoruses.length"
+                        class="shrink-0 text-xs font-medium text-amber-600 dark:text-amber-400"
+                        data-test="music-lyrics-empty-chorus"
+                    >
+                        No words on the song’s {{ emptyChoruses.join(', ') }}.
+                        If a part belongs there, choose it above.
+                    </p>
+                    <p
+                        v-if="lines.length && noSections"
+                        class="text-muted-foreground shrink-0 text-xs"
+                        data-test="music-lyrics-no-sections"
+                    >
+                        This song has no sections yet, so the words are spread
+                        over all of it. Name its sections to fit them better.
+                    </p>
+                    <p
+                        v-else-if="lines.length && unsung.length"
+                        class="text-muted-foreground shrink-0 text-xs"
                     >
                         No words in: {{ unsung.join(', ') }}.
                     </p>
@@ -617,45 +641,54 @@ const placedCount = computed(
                         class="bg-muted/40 grid shrink-0 gap-2 rounded-md p-2"
                         data-test="music-lyrics-listen"
                     >
-                        <p class="truncate text-center text-sm font-medium">
+                        <template v-if="nowAt >= 0">
+                            <p
+                                class="truncate text-center text-sm font-medium"
+                                data-test="music-lyrics-listen-line"
+                            >
+                                {{ lines[nowAt]?.text }}
+                            </p>
+                            <p
+                                v-if="moved"
+                                class="text-muted-foreground text-center text-xs"
+                                data-test="music-lyrics-moved"
+                            >
+                                {{ moved }}
+                            </p>
+                            <div class="grid grid-cols-2 gap-1">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    data-test="music-lyrics-too-early"
+                                    @click="earlierLater(0.5)"
+                                >
+                                    Line came early
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    data-test="music-lyrics-too-late"
+                                    @click="earlierLater(-0.5)"
+                                >
+                                    Line came late
+                                </Button>
+                            </div>
+                        </template>
+                        <Button
+                            size="sm"
+                            data-test="music-lyrics-listen-go"
+                            @click="
+                                studio.playing.value ? studio.stop() : listen()
+                            "
+                        >
+                            <Square v-if="studio.playing.value" />
+                            <Ear v-else />
                             {{
-                                lines[nowAt]?.text ??
-                                'Listen, and fix any line that’s off'
+                                studio.playing.value
+                                    ? 'Stop'
+                                    : 'Listen from the first line'
                             }}
-                        </p>
-                        <div class="grid grid-cols-3 gap-1">
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                :disabled="nowAt < 0"
-                                data-test="music-lyrics-too-late"
-                                @click="earlierLater(-0.5)"
-                            >
-                                Too late
-                            </Button>
-                            <Button
-                                size="sm"
-                                data-test="music-lyrics-listen-go"
-                                @click="
-                                    studio.playing.value
-                                        ? studio.stop()
-                                        : listen()
-                                "
-                            >
-                                <Square v-if="studio.playing.value" />
-                                <Ear v-else />
-                                {{ studio.playing.value ? 'Stop' : 'Listen' }}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                :disabled="nowAt < 0"
-                                data-test="music-lyrics-too-early"
-                                @click="earlierLater(0.5)"
-                            >
-                                Too early
-                            </Button>
-                        </div>
+                        </Button>
                     </div>
                 </template>
 
@@ -857,12 +890,13 @@ const placedCount = computed(
                 </template>
 
                 <p class="text-muted-foreground shrink-0 text-xs">
-                    {{ placedCount }} of {{ lines.length }} lines placed.
+                    {{ placedCount }} of {{ lines.length }} lines placed. Saved
+                    as you go.
                 </p>
-                <div class="grid shrink-0 grid-cols-2 gap-2">
+                <div class="flex shrink-0 flex-wrap items-center gap-2">
                     <Button
                         v-if="tab !== 'write'"
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
                         :disabled="!lines.length"
                         data-test="music-lyrics-fit-again"
@@ -871,9 +905,8 @@ const placedCount = computed(
                         <Wand2 /> Fit again
                     </Button>
                     <Button
-                        variant="outline"
+                        variant="ghost"
                         size="sm"
-                        :class="{ 'col-span-2': tab === 'write' }"
                         :disabled="
                             tab === 'write' ? !text.trim() : !lines.length
                         "
@@ -881,6 +914,15 @@ const placedCount = computed(
                         @click="startPlacing()"
                     >
                         <Hand /> Tap along instead
+                    </Button>
+                    <Button
+                        v-if="tab !== 'write'"
+                        size="sm"
+                        class="ml-auto"
+                        data-test="music-lyrics-done"
+                        @click="open = false"
+                    >
+                        Done
                     </Button>
                 </div>
             </template>

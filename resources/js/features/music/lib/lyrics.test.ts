@@ -3,6 +3,7 @@ import {
     applyFit,
     groupsOf,
     ordered,
+    partPlace,
     partsOf,
     placeOf,
     planFit,
@@ -154,6 +155,81 @@ describe('words fitted to the song', () => {
             'Verse 2',
             'Chorus',
         ]);
+    });
+
+    it('puts the one part that comes back on the chorus, not the pre-chorus', () => {
+        const { plan } = fit('a\nb\n\nsame\nagain\n\nc\nd\n\nsame\nagain');
+
+        expect(names(plan)).toEqual(['Verse 1', 'Chorus', 'Verse 2', 'Chorus']);
+    });
+
+    it('takes two that come back in a row as a pre-chorus and a chorus', () => {
+        const { groups, plan } = fit(
+            'a\nb\n\nlead\nin\n\nsame\nagain\n\nc\nd\n\nlead\nin\n\nsame\nagain',
+        );
+
+        expect(groups.map((group) => group.role)).toEqual([
+            'verse',
+            'pre',
+            'chorus',
+            'verse',
+            'pre',
+            'chorus',
+        ]);
+        expect(names(plan).slice(0, 3)).toEqual([
+            'Verse 1',
+            'Pre-chorus',
+            'Chorus',
+        ]);
+    });
+
+    it('knows a chorus split by a blank line, echoes and all, as one', () => {
+        const spansHere = spansOf(
+            [
+                { bar: 1, name: 'Verse 1' },
+                { bar: 9, name: 'Chorus' },
+                { bar: 17, name: 'Bridge' },
+                { bar: 21, name: 'Last chorus' },
+            ],
+            28,
+        );
+        const lines = readLyrics(
+            'a\nb\n\none\ntwo\nthree\nfour\n\none\n(echo)\ntwo\n\nthree\n(echo)\nfour',
+            [],
+        );
+        const groups = groupsOf(lines);
+        const plan = planFit(groups, spansHere);
+
+        expect(plan.map((at) => spansHere[at].name)).toEqual([
+            'Verse 1',
+            'Chorus',
+            'Last chorus',
+            'Last chorus',
+        ]);
+    });
+
+    it('gives an echo no slot of its own, just after the line before it', () => {
+        const here = spansOf([{ bar: 1, name: 'Verse' }], 2);
+        const lines = readLyrics('one\n(echo)\ntwo', []);
+        const groups = groupsOf(lines);
+
+        expect(
+            applyFit(lines, groups, [0], here, 4).map((line) => line.t),
+        ).toEqual([0, 2, 4]);
+    });
+
+    it('says the part’s own bars, not its section’s', () => {
+        const { lines, groups } = fit('a\nb\n\nc\nd');
+        const plan = [1, 1];
+
+        expect(partPlace(lines, groups, plan, spans, 4, 0)).toMatchObject({
+            fromBar: 5,
+            toBar: 8,
+        });
+        expect(partPlace(lines, groups, plan, spans, 4, 1)).toMatchObject({
+            fromBar: 9,
+            toBar: 12,
+        });
     });
 
     it('never places words in a section nobody sings in', () => {

@@ -660,10 +660,14 @@ const failedDesk = await runBoard(
         await byTest('music-lyrics-listen-go').click();
         await soon(
             'listening, the line sung shows, and can be put right by ear',
-            async () => await byTest('music-lyrics-too-early').isEnabled(),
+            async () => (await byTest('music-lyrics-too-early').count()) > 0,
+        );
+        await byTest('music-lyrics-too-early').click();
+        await soon('it says where the line went', async () =>
+            /Moved later/.test(await byTest('music-lyrics-moved').innerText()),
         );
         await byTest('music-lyrics-listen-go').click();
-        await page.keyboard.press('Escape');
+        await byTest('music-lyrics-done').click();
         // The song as it was, for what comes after
         tinker(
             `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = ${barsBefore}; $content['sections'] = []; $song->update(['content' => $content]); echo 'ok';`,
