@@ -401,8 +401,67 @@ const failedDesk = await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/music-chords.png` });
 
+        // ------------------------------------------- Strummed, as a guitar plays
+        await byTest('music-write-chords').click();
+        await byTest('music-played').first().click();
+        await page.getByRole('option', { name: /^Ballad\s*D-DU-UDU/ }).click();
+        await soon(
+            'a strum shows its steps on a grid',
+            async () => (await byTest('music-strum-cell').count()) === 8,
+        );
+        // Its second step tapped from a rest to a down: D D DU-UDU
+        await byTest('music-strum-cell').nth(1).click();
+        check(
+            'a step tapped changes the pattern’s text',
+            (await byTest('music-pattern-text').first().inputValue()) ===
+                'DDDU-UDU',
+            await byTest('music-pattern-text').first().inputValue(),
+        );
+        await page.getByPlaceholder('Name it').first().fill(`Push ${RUN}`);
+        await byTest('music-pattern-save').first().click();
+        await soon(
+            'it is kept in My patterns',
+            async () =>
+                tinker(
+                    `echo App\\Models\\Music\\SongPattern::where('name', 'Push ${RUN}')->value('text');`,
+                ) === 'DDDU-UDU',
+        );
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Music\\SongPattern::where('name', 'Push ${RUN}')->delete(); echo 'ok';`,
+            ),
+        );
+        const tracksBefore = contentOf(ref).tracks.length;
+        await byTest('music-write-chords-go').click();
+        await soon(
+            'written in, the chords are strummed on a guitar, down and up',
+            async () => {
+                const tracks = contentOf(ref).tracks;
+                const guitar =
+                    tracks.length > tracksBefore ? tracks[tracksBefore] : null;
+                const starts = new Set(
+                    guitar?.notes?.map((note) => Math.floor(note.t * 2) / 2),
+                );
+
+                return (
+                    guitar?.instrument === 'guitar' &&
+                    starts.has(0) &&
+                    starts.has(0.5) &&
+                    starts.has(1.5)
+                );
+            },
+            async () =>
+                JSON.stringify(
+                    contentOf(ref).tracks.at(-2)?.notes?.slice(0, 8),
+                ),
+            { timeout: 10000 },
+        );
+
+        await page.screenshot({ path: `${SHOTS}/music-strummed.png` });
+
         // ------------------------------------------- Where to start, going round
         const ruler = byTest('music-ruler').first();
+        await ruler.scrollIntoViewIfNeeded();
         const across = await ruler.boundingBox();
         const barWide = across.width / 4;
         await page.mouse.click(

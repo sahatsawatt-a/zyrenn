@@ -96,7 +96,7 @@ class CreateSong extends SongTool
 
                 $new = [...$track, 'id' => $id, 'kind' => $kind, 'notes' => $notes];
 
-                if ($wrong = $this->writeInto($new, $track, (int) $content['beats'], (int) $content['bars'])) {
+                if ($wrong = $this->writeInto($new, $track, (int) $content['beats'], (int) $content['bars'], $owner, (float) $content['tempo'])) {
                     return Response::error('Nothing was kept: track '.($at + 1).", {$wrong}");
                 }
 

@@ -4,6 +4,7 @@ namespace App\Mcp\Tools\Songs;
 
 use App\Mcp\Tools\SongTool;
 use App\Models\Music\Song;
+use App\Models\Owner;
 use App\Support\Music\SongContent;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -34,6 +35,9 @@ takes the change at once.
 TEXT)]
 class UpdateSong extends SongTool
 {
+    /** Whose song it is, for the patterns saved there by name. */
+    private ?Owner $owner = null;
+
     protected function arguments(JsonSchema $schema): array
     {
         return [
@@ -59,6 +63,7 @@ class UpdateSong extends SongTool
     {
         $user = $this->targetUser($request);
         $owner = $this->targetOwner($request, changes: true);
+        $this->owner = $owner;
 
         $validated = $request->validate([
             'ref_id' => ['required', 'string', 'max:16'],
@@ -203,7 +208,7 @@ class UpdateSong extends SongTool
 
             $new = [...$track, 'id' => $id, 'kind' => $kind, 'notes' => $notes];
 
-            if ($wrong = $this->writeInto($new, $track, $beats, (int) $content['bars'])) {
+            if ($wrong = $this->writeInto($new, $track, $beats, (int) $content['bars'], $this->owner, (float) $content['tempo'])) {
                 return $wrong;
             }
 
@@ -256,7 +261,7 @@ class UpdateSong extends SongTool
             $track['notes'] = array_values(array_filter($track['notes'] ?? [], fn (array $note) => $note['t'] < $from || $note['t'] >= $to || ($pitches !== [] && ! in_array($note['p'], $pitches, true))));
         }
 
-        if ($wrong = $this->writeInto($track, $change, $beats, (int) $content['bars'])) {
+        if ($wrong = $this->writeInto($track, $change, $beats, (int) $content['bars'], $this->owner, (float) $content['tempo'])) {
             return $wrong;
         }
 

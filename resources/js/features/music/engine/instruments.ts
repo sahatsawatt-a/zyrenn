@@ -20,6 +20,21 @@ export type Voice = {
 
 const freq = (p: number) => Tone.Frequency(p, 'midi').toFrequency();
 
+/**
+ * A note played, or let go of quietly when Tone won't: it refuses to start
+ * one of a synth's voices again at the very moment it last started, which a
+ * busy page can come to -- that one note is lost, not the song.
+ */
+function safely(play: () => unknown): void {
+    try {
+        play();
+    } catch (error) {
+        if (!String(error).includes('strictly greater')) {
+            throw error;
+        }
+    }
+}
+
 /** One of a synth's notes held now, on the audio clock with no look-ahead. */
 const now = () => Tone.immediate();
 
@@ -35,9 +50,12 @@ function tuned(synth: Poly, ...chain: Tone.ToneAudioNode[]): Voice {
     return {
         output,
         hit: (p, time, duration, velocity) =>
-            synth.triggerAttackRelease(freq(p), duration, time, velocity),
-        down: (p, velocity) => synth.triggerAttack(freq(p), now(), velocity),
-        up: (p) => synth.triggerRelease(freq(p), now()),
+            safely(() =>
+                synth.triggerAttackRelease(freq(p), duration, time, velocity),
+            ),
+        down: (p, velocity) =>
+            safely(() => synth.triggerAttack(freq(p), now(), velocity)),
+        up: (p) => safely(() => synth.triggerRelease(freq(p), now())),
         allOff: () => synth.releaseAll(now()),
         dispose: () => {
             synth.dispose();
@@ -229,7 +247,7 @@ function once(strike: (time: number, velocity: number) => void) {
     return (time: number, velocity: number) => {
         const at = time <= last ? last + 0.001 : time;
         last = at;
-        strike(at, velocity);
+        safely(() => strike(at, velocity));
     };
 }
 

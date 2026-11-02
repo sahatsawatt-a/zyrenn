@@ -26,6 +26,9 @@ import { KEYS, PROGRESSIONS, chordsOf } from '../lib/theory';
 import type { Scale } from '../lib/theory';
 import { chordNotes, readLine } from '../lib/chords';
 import type { ChordStyle } from '../lib/chords';
+import { patternNotes } from '../lib/strums';
+import type { Pattern } from '../lib/strums';
+import PatternPicker from './PatternPicker.vue';
 
 // The song's key and its seven chords, a pad each: pressed, a chord sounds
 // at once on the chosen track -- and while recording is written into it,
@@ -62,8 +65,63 @@ const release = (at: number) => {
 // Chords by name, a bar each -- typed, or a well-worn way round the key's
 const progression = ref('0');
 const line = ref('');
-const style = ref<ChordStyle>('sustain');
+// How the chords are played -- a keyboard style or a guitar pattern -- and the bass under them
+const played = ref<{ style: ChordStyle | null; pattern: Pattern | null }>({
+    style: 'sustain',
+    pattern: null,
+});
+const bassPlayed = ref<{ style: ChordStyle | null; pattern: Pattern | null }>({
+    style: null,
+    pattern: null,
+});
 const withBass = ref(true);
+
+/** The chords, placed by bar, played as chosen. */
+const writeOut = (
+    placed: [number, string][],
+    how: { style: ChordStyle | null; pattern: Pattern | null },
+    toBar: number,
+    bass = false,
+) =>
+    how.pattern
+        ? patternNotes(
+              placed.map(([bar, name]) => ({ bar, name })),
+              how.pattern,
+              props.content.beats,
+              toBar,
+              props.content.tempo,
+          )
+        : chordNotes(
+              placed,
+              how.style ?? 'sustain',
+              props.content.beats,
+              toBar,
+              bass,
+          );
+
+/** A pattern's bar, heard on the first chord written, at the song's tempo. */
+const hear = (pattern: Pattern) => {
+    const { chords: read } = readLine(line.value, 1);
+    const notes = patternNotes(
+        [{ bar: 1, name: read[0]?.[1] ?? 'C' }],
+        pattern,
+        props.content.beats,
+        1,
+        props.content.tempo,
+    );
+    const beat = 60 / props.content.tempo;
+
+    notes.forEach((note) => {
+        setTimeout(
+            () => void props.studio.down(note.p, note.v),
+            note.t * beat * 1000,
+        );
+        setTimeout(
+            () => props.studio.up(note.p),
+            (note.t + note.d) * beat * 1000,
+        );
+    });
+};
 const writing = ref(false);
 
 const fromKey = () => {
@@ -111,19 +169,19 @@ const write = () => {
     const chordTrack = newTrack('notes', props.content.tracks);
     chordTrack.name = 'Chords';
     chordTrack.instrument =
-        style.value === 'strum'
+        played.value.pattern || played.value.style === 'strum'
             ? 'guitar'
-            : style.value === 'arpeggio'
+            : played.value.style === 'arpeggio'
               ? 'harp'
               : 'piano';
-    chordTrack.notes = chordNotes(placed, style.value, beats, toBar);
+    chordTrack.notes = writeOut(placed, played.value, toBar);
     props.content.tracks.push(chordTrack);
 
     if (withBass.value) {
         const bass = newTrack('notes', props.content.tracks);
         bass.name = 'Bass';
         bass.instrument = 'contrabass';
-        bass.notes = chordNotes(placed, 'sustain', beats, toBar, true);
+        bass.notes = writeOut(placed, bassPlayed.value, toBar, true);
         props.content.tracks.push(bass);
     }
 
@@ -218,31 +276,18 @@ const write = () => {
                     </div>
                     <div class="grid gap-1">
                         <Label>Played</Label>
-                        <Select v-model="style">
-                            <SelectTrigger
-                                class="w-full"
-                                data-test="music-chord-style"
-                            >
-                                <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="sustain">Held</SelectItem>
-                                <SelectItem value="block"
-                                    >On every beat</SelectItem
-                                >
-                                <SelectItem value="arpeggio"
-                                    >Rising, note by note</SelectItem
-                                >
-                                <SelectItem value="strum"
-                                    >Strummed, down and up</SelectItem
-                                >
-                            </SelectContent>
-                        </Select>
+                        <PatternPicker v-model="played" :hear="hear" />
                     </div>
                     <label class="flex items-center justify-between gap-2">
                         <span>And a bass under them</span>
                         <Switch v-model="withBass" />
                     </label>
+                    <PatternPicker
+                        v-if="withBass"
+                        v-model="bassPlayed"
+                        for="bass"
+                        :hear="hear"
+                    />
                     <p class="text-muted-foreground text-xs">
                         Into new tracks,
                         {{

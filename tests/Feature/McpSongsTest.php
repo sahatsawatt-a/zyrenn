@@ -10,6 +10,7 @@ use App\Mcp\Tools\Songs\GetSong;
 use App\Mcp\Tools\Songs\ListSongs;
 use App\Mcp\Tools\Songs\UpdateSong;
 use App\Models\Music\Song;
+use App\Models\Music\SongPattern;
 use App\Models\Project;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -222,6 +223,45 @@ class McpSongsTest extends TestCase
             $this->assertSame(intdiv($at, 12), (int) floor($note['t'] / 4), "note {$at} at {$note['t']}");
             $this->assertLessThan(16, $note['t']);
         }
+    }
+
+    public function test_chords_are_strummed_picked_and_walked_as_a_guitar_and_a_bass_play_them()
+    {
+        $user = User::factory()->create();
+        UserServer::actingAs($user)->tool(CreateSong::class, ['title' => 'Acoustic', 'bars' => 4, 'tempo' => 80])->assertOk();
+        $song = $user->songs()->sole();
+        // One of their own, saved in the app by name
+        (new SongPattern(['kind' => 'strum', 'name' => 'My push', 'text' => 'D--U-UDU', 'options' => ['ring' => 'next']]))->ownedBy($user, $user)->save();
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'tracks' => [
+                ['id' => 'piano', 'instrument' => 'guitar', 'chords' => [
+                    ['bar' => 1, 'chord' => 'C'],
+                    ['bar' => 2, 'chord' => 'G', 'pick' => 'Travis'],
+                    ['bar' => 3, 'chord' => 'Am', 'strum' => 'my push'],
+                    ['bar' => 4, 'chord' => 'F'],
+                ], 'strum' => 'Ballad', 'intensity' => 0.9],
+                ['add' => ['name' => 'Bass', 'instrument' => 'contrabass', 'chords' => 'C G Am F', 'bass_pattern' => 'Walk-up']],
+            ],
+        ])->assertOk();
+
+        [, $guitar, $bass] = $song->refresh()->content['tracks'];
+        // Bar 1 strummed across the C shape, x32010: five strings, low to high
+        $this->assertSame([48, 52, 55, 60, 64], array_column(array_slice($guitar['notes'], 0, 5), 'p'));
+        $this->assertGreaterThan(0.85, $guitar['notes'][0]['v']);
+        // Bar 2 picked, a note at a time on the eighths
+        $bar2 = array_values(array_filter($guitar['notes'], fn ($n) => $n['t'] >= 4 && $n['t'] < 8));
+        $this->assertCount(8, $bar2);
+        // Bar 3 their own, "D--U-UDU": a down on 1, nothing until an up on the and of 2
+        $bar3 = array_map(fn ($n) => (float) $n['t'], array_filter($guitar['notes'], fn ($n) => $n['t'] >= 8 && $n['t'] < 12));
+        $this->assertEmpty(array_filter($bar3, fn ($t) => $t > 8.2 && $t < 9.5));
+        $this->assertNotEmpty(array_filter($bar3, fn ($t) => $t >= 9.5 && $t < 9.6));
+        // The bass walks into each next chord: C G C, then a step next to the G below
+        $this->assertSame([36, 43, 48, 32], array_column(array_slice($bass['notes'], 0, 4), 'p'));
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, ['ref_id' => $song->ref_id, 'tracks' => [['id' => 'drums', 'chords' => 'C', 'strum' => '---']]])
+            ->assertHasErrors(['has nothing to play']);
     }
 
     public function test_what_cant_be_read_is_refused_by_name_and_nothing_changes()

@@ -4,10 +4,12 @@ namespace App\Mcp\Tools;
 
 use App\Models\Music\Song;
 use App\Models\Music\SongFolder;
+use App\Models\Music\SongPattern;
 use App\Models\Owner;
 use App\Support\Music\Chords;
 use App\Support\Music\Patterns;
 use App\Support\Music\SongContent;
+use App\Support\Music\Strums;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
@@ -188,7 +190,7 @@ abstract class SongTool extends FiledTool
      * @param  array<string, mixed>  $track
      * @param  array<string, mixed>  $change  "pattern" and/or "chords", "style", "from_bar", "to_bar", "bass"
      */
-    protected function writeInto(array &$track, array $change, int $beats, int $bars): ?string
+    protected function writeInto(array &$track, array $change, int $beats, int $bars, ?Owner $owner = null, float $tempo = 100): ?string
     {
         if (isset($change['pattern'])) {
             if ($track['kind'] !== 'drums') {
@@ -219,6 +221,13 @@ abstract class SongTool extends FiledTool
             }
 
             $chords = [];
+            // A way to play them all, and any a chord has of its own
+            $played = $this->playedAs($change, $owner);
+            $own = [];
+
+            if (is_string($played)) {
+                return $played;
+            }
 
             if (is_string($change['chords'])) {
                 $bar = max(1, (int) ($change['from_bar'] ?? 1));
@@ -230,7 +239,17 @@ abstract class SongTool extends FiledTool
                 }
             } else {
                 foreach ((array) $change['chords'] as $one) {
-                    $chords[] = [max(1, (int) ($one['bar'] ?? 1)), (string) ($one['chord'] ?? '')];
+                    $bar = max(1, (int) ($one['bar'] ?? 1));
+                    $chords[] = [$bar, (string) ($one['chord'] ?? '')];
+                    $mine = is_array($one) ? $this->playedAs([...$change, ...$one, 'strum' => $one['strum'] ?? null, 'pick' => $one['pick'] ?? null, 'bass_pattern' => $one['bass_pattern'] ?? null], $owner) : null;
+
+                    if (is_string($mine)) {
+                        return $mine;
+                    }
+
+                    if ($mine !== null) {
+                        $own[$bar] = $mine;
+                    }
                 }
             }
 
@@ -246,8 +265,54 @@ abstract class SongTool extends FiledTool
 
             $first = min(array_column($chords, 0));
             $to = min($bars, (int) ($change['to_bar'] ?? $bars));
-            $notes = Chords::notes($chords, $style, $beats, $to, (bool) ($change['bass'] ?? false));
+
+            if ($played !== null || $own !== []) {
+                // Played as a guitar or a bass would, in patterns
+                $notes = Strums::notes(
+                    array_map(fn (array $one) => ['bar' => $one[0], 'name' => $one[1], 'pattern' => $own[$one[0]] ?? null], $chords),
+                    $played ?? Strums::pattern('strum', 'Ballad', ['intensity' => $change['intensity'] ?? null]),
+                    $beats,
+                    $to,
+                    $tempo,
+                    max(0, min(7, (int) ($change['capo'] ?? 0))),
+                );
+            } else {
+                $notes = Chords::notes($chords, $style, $beats, $to, (bool) ($change['bass'] ?? false));
+            }
             $track['notes'] = $this->replaced($track['notes'] ?? [], ($first - 1) * $beats, $to * $beats, $notes);
+        }
+
+        return null;
+    }
+
+    /**
+     * The way a change asks chords to be played -- "strum", "pick" or
+     * "bass_pattern": a preset, one of the space's own patterns by name, or
+     * the pattern's text -- with its options; null when it asks for none,
+     * what is wrong when it can't be played.
+     *
+     * @param  array<string, mixed>  $change
+     * @return array<string, mixed>|string|null
+     */
+    private function playedAs(array $change, ?Owner $owner): array|string|null
+    {
+        foreach (['strum' => 'strum', 'pick' => 'pick', 'bass_pattern' => 'bass'] as $key => $kind) {
+            if (! is_string($change[$key] ?? null) || trim($change[$key]) === '') {
+                continue;
+            }
+
+            $said = trim($change[$key]);
+            $options = array_intersect_key($change, array_flip(['speed', 'strings', 'ring', 'intensity']));
+            $saved = $owner ? SongPattern::query()->of($owner)->where('kind', $kind)->whereRaw('lower(name) = ?', [mb_strtolower($said)])->first() : null;
+            $pattern = $saved
+                ? ['kind' => $kind, 'text' => $saved->text, ...$saved->options, ...array_filter($options, fn ($value) => $value !== null)]
+                : Strums::pattern($kind, $said, $options);
+
+            if (trim((string) preg_replace('/[\s>-]+/', '', (string) $pattern['text'])) === '') {
+                return "the {$key} \"{$said}\" has nothing to play. Presets: ".implode(', ', array_column(Strums::presets()[$kind], 'name')).'.';
+            }
+
+            return $pattern;
         }
 
         return null;
@@ -270,7 +335,16 @@ abstract class SongTool extends FiledTool
     protected const WRITE_HELP = <<<'TEXT'
 On a drum track, "pattern": {"name": "Rock" (or Pop, Four on the floor, Funk, Hip-hop, Half-time,
 Shuffle), "from_bar", "to_bar", "fill": true for a fill in its last bar} replaces what is in those
-bars. On an instrument track, "chords": "F Dm Bb C" (a bar each from "from_bar", "-" keeps the last
+bars. Chords are played as a guitar or a bass plays them with "strum", "pick" or "bass_pattern":
+a preset (strums: Ballad, Folk eighths, Pop sixteenths, Slow roll, Stabs, Palm-muted eighths,
+Off-beat, Waltz, Half-time; picks: Travis, Ballad pick, Arpeggio up, Arpeggio down, Pinch, Waltz pick;
+bass: Root, Root and fifth, Walk-up, Octaves, Eighths, Ballad bass), a pattern saved in the app by
+name, or the text: a strum a bar like "D-DU-UDU" (D down, U up, x muted, - rest, > before one
+louder), a pick like "T1 3 T2 2 T1 3 T2 2" (T the bass string, T2 the next, 1-6 strings from the high
+E, + together), a bass like "R - 5 >" (R root, 3, 5, 8 octave, > walking into the next chord); with
+"intensity" 0-1 (how hard), "speed" (ms between strings), "strings" (all, low, high), "ring" (ring,
+next, short), "capo". A chord in a list may have its own: {"bar": 17, "chord": "F", "strum": "Folk
+eighths"}. On an instrument track, "chords": "F Dm Bb C" (a bar each from "from_bar", "-" keeps the last
 another bar) or [{"bar": 1, "chord": "F"}, {"bar": 3, "chord": "Dm"}] (each until the next), with
 "style": "sustain" (held), "block" (on each beat), "arpeggio" (rising eighths) or "strum" (down and
 up), up to "to_bar"; "bass": true writes the bass notes under them instead, on each beat -- for a bass

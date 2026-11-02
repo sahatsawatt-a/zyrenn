@@ -1,0 +1,49 @@
+{
+    "about": "Ways to play a chord on a guitar or a bass, a bar each. Strums: D down, U up, x a muted chuck, - nothing, > before one makes it louder; as many as fit the bar evenly (8 in 4/4 are eighths, 16 sixteenths). Picks: one step a word -- T or T1 the bass string, T2 the next string up, 1 to 6 a string (1 the high E), joined by + to play together, - nothing. Bass: one step a word -- R the root (the chord's bass note), 3 its third, 5 its fifth, 8 its octave, > a step below the next chord's root (walking up into it), - nothing. Options: speed (ms between strings in a strum), strings (all, low, high), ring (ring, next, short). Read by resources/js/features/music/lib/strums.ts and App\\Support\\Music\\Strums.",
+    "strum": [
+        { "name": "Ballad", "text": "D-DU-UDU", "ring": "next" },
+        { "name": "Folk eighths", "text": "DUDUDUDU", "ring": "next" },
+        {
+            "name": "Pop sixteenths",
+            "text": "D-xU-UxUD-xU-UxU",
+            "ring": "next"
+        },
+        {
+            "name": "Slow roll",
+            "text": "D-------",
+            "ring": "ring",
+            "speed": 60
+        },
+        { "name": "Stabs", "text": ">D--D--D-", "ring": "short" },
+        {
+            "name": "Palm-muted eighths",
+            "text": ">DDDDDDDD",
+            "ring": "short",
+            "strings": "low"
+        },
+        {
+            "name": "Off-beat",
+            "text": "-D-D-D-D",
+            "ring": "short",
+            "strings": "high"
+        },
+        { "name": "Waltz", "text": "D-DUDU", "ring": "next" },
+        { "name": "Half-time", "text": "D---D-DU", "ring": "next" }
+    ],
+    "pick": [
+        { "name": "Travis", "text": "T1 3 T2 2 T1 3 T2 2" },
+        { "name": "Ballad pick", "text": "T 3 2 1 2 3 2 1" },
+        { "name": "Arpeggio up", "text": "T 4 3 2 1 2 3 4" },
+        { "name": "Arpeggio down", "text": "1 2 3 4 T 4 3 2" },
+        { "name": "Pinch", "text": "T+1 3 2 3 T2+1 3 2 3" },
+        { "name": "Waltz pick", "text": "T 3+2+1 3+2+1" }
+    ],
+    "bass": [
+        { "name": "Root", "text": "R" },
+        { "name": "Root and fifth", "text": "R - 5 -" },
+        { "name": "Walk-up", "text": "R 5 8 >" },
+        { "name": "Octaves", "text": "R 8 R 8" },
+        { "name": "Eighths", "text": "R R R R R R R R" },
+        { "name": "Ballad bass", "text": "R - - 5 R - - -" }
+    ]
+}
