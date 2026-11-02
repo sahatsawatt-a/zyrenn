@@ -31,7 +31,8 @@ export const GRAND_TOUCH: Touch = {
         [0.85, 20000],
     ],
     power: 1.3,
-    floor: (p) => (hertz(p) * Math.max(0, p - 84)) / 6,
+    // Never below the note itself, or a very soft C6 would all but go
+    floor: (p) => hertz(p) * Math.max(1, (p - 84) / 6),
 };
 
 /**

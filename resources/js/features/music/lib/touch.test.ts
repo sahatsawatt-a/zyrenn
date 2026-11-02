@@ -31,6 +31,8 @@ describe('touch', () => {
         // Fitted on the real layers: about 2 x C7, 4 x C8
         expect(cutoffFor(GRAND_TOUCH, 0.24, 96)).toBeCloseTo(2093 * 2, -1);
         expect(cutoffFor(GRAND_TOUCH, 0.24, 108)).toBeCloseTo(4186 * 4, -2);
+        // Nor does a very soft C6 lose its own pitch
+        expect(cutoffFor(GRAND_TOUCH, 0.1, 84)).toBeCloseTo(1046.5, 0);
         // And never loses the note on the others
         expect(cutoffFor(PLAYED_TOUCH, 0.1, 96)).toBeCloseTo(2093 * 2, -1);
     });
