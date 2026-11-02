@@ -785,8 +785,9 @@ export async function renderSong(
     for (const piece of pieces) {
         signal?.throwIfAborted();
 
-        const at = Math.round(secondsAt(song, piece.from) * sampleRate);
-        const start = at / sampleRate;
+        // On a sample, never after its first note: a time before now is refused
+        const start =
+            Math.floor(secondsAt(song, piece.from) * sampleRate) / sampleRate;
         const tracks = playing
             .filter((track) => track.kind !== 'audio')
             .map((track) => ({
@@ -816,7 +817,7 @@ export async function renderSong(
                     for (const note of notes) {
                         voice.hit(
                             note.p,
-                            heardAt(song, note.t) - start,
+                            Math.max(0, heardAt(song, note.t) - start),
                             secondsOf(song, note),
                             note.v,
                         );

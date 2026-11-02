@@ -668,19 +668,20 @@ const failedDesk = await runBoard(
 
         // ------------------------------------- A long song: how far, and stop
         tinker(
-            `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = 64; $content['tracks'][1]['notes'] = array_map(fn ($beat) => ['p' => 60, 't' => $beat, 'd' => 1, 'v' => 0.8], range(0, 255)); $song->update(['content' => $content]); echo 'ok';`,
+            `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = 64; $content['tempo'] = 137; $content['tempos'] = [['bar' => 5, 'bpm' => 123.5, 'ramp' => true]]; $content['tracks'][1]['notes'] = array_map(fn ($beat) => ['p' => 60, 't' => $beat, 'd' => 1, 'v' => 0.8], range(0, 255)); $song->update(['content' => $content]); echo 'ok';`,
         );
         await page.reload();
         await byTest('music-export').click();
         await byTest('music-export-wav').click();
         await soon(
-            'an export says how far it is',
+            'an export says how far it is, past pieces at any tempo',
             async () =>
-                /^[1-9]\d* \/ 64 bars/.test(
-                    (await byTest('music-export-progress').innerText()).trim(),
-                ),
+                parseInt(
+                    await byTest('music-export-progress').innerText(),
+                    10,
+                ) >= 8,
             '',
-            { timeout: 30000 },
+            { timeout: 60000 },
         );
         await byTest('music-export-stop').click();
         await soon(
