@@ -1,3 +1,4 @@
+import { accentOf, flatDrums } from './patterns';
 import type { Note, SongContent } from './song';
 
 // Changes made to a whole song at once. Its sections -- "Intro", "Verse",
@@ -92,11 +93,30 @@ export function copyBars(
     content.bars = Math.max(content.bars, target + (to - from + 1) * times - 1);
 }
 
+/** At full, how far a note is from its place, in ms (one standard deviation). */
+const TIMING_MS = 15;
+/** At full, how far from its strength, of 1. */
+const LOUDNESS = 0.12;
+/** How much more loosely a drum is played than a cymbal, by General MIDI drum. */
+const LOOSER: Record<number, number> = { 36: 1.2, 38: 1.4 };
+
+/** A number around 0, usually within 1 of it either way. */
+function bell(random: () => number): number {
+    return (
+        Math.sqrt(-2 * Math.log(1 - random())) *
+        Math.cos(2 * Math.PI * random())
+    );
+}
+
 /**
- * Notes loosened as a player would play them: each a little early or late
- * (up to `timing` of a thirty-second) and a little louder or softer (up to
- * `loudness` of a quarter) -- never out of the bar it is in, so a downbeat
- * isn't pulled into the bar before, nor past the song's end. As
+ * Notes loosened as a player would play them, measured from 13 hours of real
+ * drummers (the Groove MIDI Dataset). Half of a note's lean carries over from
+ * the note before and half is its own, which gives the correlation they show:
+ * 0.45 from one hit to the next, fading over a bar or two. Listeners hear that
+ * as more precise than the same amount of plain randomness. In ms, so a slow
+ * song isn't looser than a fast one; notes struck together lean together. At
+ * `timing` 1 it is as loose as those drummers; never out of the bar it is in.
+ * A drum with every hit as strong as the last gets their accents too. As
  * App\Support\Music\SongContent::humanize.
  */
 export function humanize(
@@ -105,21 +125,52 @@ export function humanize(
     bars: number,
     timing = 0.5,
     loudness = 0.5,
+    tempo = 120,
+    drums = false,
+    random: () => number = Math.random,
 ): Note[] {
-    const wobble = (most: number) => (Math.random() * 2 - 1) * most;
     const round = (value: number) => Math.round(value * 10000) / 10000;
+    const flat = drums ? flatDrums(notes) : new Set<number>();
+    const leans = new Map<number, number>();
+    let drift = 0;
+
+    for (const t of [...new Set(notes.map((note) => note.t))].sort(
+        (a, b) => a - b,
+    )) {
+        drift = 0.9 * drift + Math.sqrt(1 - 0.81) * bell(random);
+        leans.set(t, Math.SQRT1_2 * drift + Math.SQRT1_2 * bell(random));
+    }
 
     return notes.map((note) => {
         const start = Math.floor(note.t / beats) * beats;
         const end = Math.min(start + beats, bars * beats) - 0.001;
+        const looser = drums ? (LOOSER[note.p] ?? 1) : 1;
+        // A little apart even when struck together
+        const ms =
+            timing *
+            (TIMING_MS * looser * (leans.get(note.t) ?? 0) + 3 * bell(random));
+        const held = Math.max(-40 * timing, Math.min(40 * timing, ms));
+        const accent = flat.has(note.p)
+            ? 1 +
+              Math.min(1, loudness * 2) * (accentOf(note.p, note.t, beats) - 1)
+            : 1;
 
         return {
             ...note,
             t: round(
-                Math.max(start, Math.min(end, note.t + wobble(0.125 * timing))),
+                Math.max(
+                    start,
+                    Math.min(end, note.t + (held / 1000) * (tempo / 60)),
+                ),
             ),
             v: round(
-                Math.max(0.05, Math.min(1, note.v + wobble(0.25 * loudness))),
+                Math.max(
+                    0.05,
+                    Math.min(
+                        1,
+                        note.v * accent + bell(random) * LOUDNESS * loudness,
+                    ),
+                ),
             ),
         };
     });

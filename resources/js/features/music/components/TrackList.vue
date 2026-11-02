@@ -183,6 +183,10 @@ const loosen = (track: Track) => {
         track.notes ?? [],
         props.content.beats,
         props.content.bars,
+        0.5,
+        0.5,
+        props.content.tempo,
+        track.kind === 'drums',
     );
     toast.success(`${track.name} loosened. Ctrl+Z takes it back.`);
 };

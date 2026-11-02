@@ -12,6 +12,15 @@ namespace App\Support\Music;
  */
 final class SongContent
 {
+    /** At full, how far a note is from its place, in ms. */
+    private const TIMING_MS = 15;
+
+    /** At full, how far from its strength, of 1. */
+    private const LOUDNESS = 0.12;
+
+    /** How much more loosely a drum is played than a cymbal, by General MIDI drum. */
+    private const LOOSER = [36 => 1.2, 38 => 1.4];
+
     public const KINDS = ['drums', 'notes', 'audio', 'noise'];
 
     /** What each kind of track may play. */
@@ -247,25 +256,42 @@ final class SongContent
     /**
      * Notes loosened as a player would play them: each a little early or
      * late (up to `$timing` of a thirty-second) and a little louder or
-     * softer (up to `$loudness` of a quarter) -- never out of the bar it is
-     * in, so a downbeat isn't pulled into the bar before, nor past the
-     * song's end. As resources/js/features/music/lib/edits.ts.
+     * softer, as real drummers play: half of a note's lean carried over from
+     * the note before, in ms, notes struck together leaning together, never
+     * out of the bar it is in. As resources/js/features/music/lib/edits.ts,
+     * which says what it was measured from.
      *
      * @param  list<array{p: int, t: float, d: float, v: float}>  $notes
      * @return list<array{p: int, t: float, d: float, v: float}>
      */
-    public static function humanize(array $notes, float $timing, float $loudness, int $beats, int $bars): array
+    public static function humanize(array $notes, float $timing, float $loudness, int $beats, int $bars, float $tempo = 120, bool $drums = false): array
     {
-        $wobble = fn (float $most) => (mt_rand(-1000, 1000) / 1000) * $most;
+        $bell = fn () => sqrt(-2 * log(1 - mt_rand(0, mt_getrandmax() - 1) / mt_getrandmax())) * cos(2 * M_PI * mt_rand() / mt_getrandmax());
+        $round = fn (float $value) => round($value, 4);
+        $flat = $drums ? Patterns::flatDrums($notes) : [];
+        $times = array_unique(array_column($notes, 't'));
+        sort($times);
+        $leans = [];
+        $drift = 0.0;
 
-        return array_map(function (array $note) use ($wobble, $timing, $loudness, $beats, $bars) {
+        foreach ($times as $t) {
+            $drift = 0.9 * $drift + sqrt(1 - 0.81) * $bell();
+            $leans[(string) $t] = M_SQRT1_2 * $drift + M_SQRT1_2 * $bell();
+        }
+
+        return array_map(function (array $note) use ($bell, $round, $timing, $loudness, $beats, $bars, $tempo, $drums, $flat, $leans) {
             $start = floor($note['t'] / $beats) * $beats;
             $end = min($start + $beats, $bars * $beats) - 0.001;
+            $looser = $drums ? (self::LOOSER[$note['p']] ?? 1) : 1;
+            // A little apart even when struck together
+            $ms = $timing * (self::TIMING_MS * $looser * ($leans[(string) $note['t']] ?? 0) + 3 * $bell());
+            $held = max(-40 * $timing, min(40 * $timing, $ms));
+            $accent = in_array($note['p'], $flat, true) ? 1 + min(1, $loudness * 2) * (Patterns::accent($note['p'], $note['t'], $beats) - 1) : 1;
 
             return [
                 ...$note,
-                't' => round(max($start, min($end, $note['t'] + $wobble(0.125 * $timing))), 4),
-                'v' => round(max(0.05, min(1, $note['v'] + $wobble(0.25 * $loudness))), 4),
+                't' => $round(max($start, min($end, $note['t'] + ($held / 1000) * ($tempo / 60)))),
+                'v' => $round(max(0.05, min(1, $note['v'] * $accent + $bell() * self::LOUDNESS * $loudness))),
             ];
         }, $notes);
     }

@@ -1,5 +1,5 @@
 {
-    "about": "Drum patterns to start from, a bar of sixteenths each: x a hit, X a loud one, by General MIDI drum. Read by resources/js/features/music/lib/patterns.ts and App\\Support\\Music\\Patterns.",
+    "about": "Drum patterns to start from, a bar of sixteenths each: x a hit, X a loud one, g a ghost, by General MIDI drum. Read by resources/js/features/music/lib/patterns.ts and App\\Support\\Music\\Patterns.",
     "fill": {
         "36": "X.......x.......",
         "38": "........x.xxXxxx",
@@ -37,7 +37,7 @@
             "name": "Funk",
             "drums": {
                 "36": "X..x..x...X..x..",
-                "38": "....X..x.x..X...",
+                "38": "....X..g.g..X..g",
                 "42": "xxxxxxxxxxxxxxxx"
             }
         },
