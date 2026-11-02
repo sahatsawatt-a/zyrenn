@@ -100,7 +100,7 @@ Each feature keeps the same shape front and back:
     - `components/` (TransportBar, TrackList, StepGrid with its patterns, PianoRoll, TakeLane with Turn into notes, CalibrateDialog, PlayKeys, ChordStrip, LatencyInfo)
     - `lib/theory.ts` (a key's chords, progressions, a bass under them), `lib/patterns.ts` (drum patterns and a fill), `engine/pitch.ts` (a sung tune as notes, by YIN)
     - `lib/midi.ts` (Standard MIDI Files out and in), `lib/edits.ts` (sections, copying bars, humanize), `lib/tempo.ts` (tempo changes stepped a beat at a time), `lib/chords.ts`; `composables/useLevel` (Simple or Full, per device) with `LearnGuide.vue`; `SongParts.vue` (sections, copy bars)
-    - Sampled instruments in `engine/instruments.ts` (`SAMPLED`, Tone.Sampler per set, a synth stand-in when missing) from `public/music-samples`, fetched by `bin/music-samples` (kept out of git; CC BY 3.0, credited in the track settings); `Playhead.vue` moves itself, `BarRuler.vue` sets the start or a loop, `LyricsView`/`LyricsDialog` the words to sing (`content.lyrics`)
+    - Sampled instruments in `engine/instruments.ts` (`SAMPLED`; each note a buffer source through a low-pass as dark as `lib/touch.ts` says, only the recordings a song needs fetched, each decoded once for the page; a synth stand-in, and a warning, when missing; background rain and noise from `lib/noise.ts`, made in `engine/noise.worker.ts`) from `public/music-samples`, fetched by `bin/music-samples` (kept out of git; CC BY 3.0, credited in the track settings); `Playhead.vue` moves itself, `BarRuler.vue` sets the start or a loop, `LyricsView`/`LyricsDialog` the words to sing (`content.lyrics`)
 
 ### Laser CAD (CMP-50)
 
