@@ -178,7 +178,11 @@ const importMidi = async (event: Event) => {
 
 /** Its notes a little early or late, louder or softer, as a person plays. */
 const loosen = (track: Track) => {
-    track.notes = humanize(track.notes ?? []);
+    track.notes = humanize(
+        track.notes ?? [],
+        props.content.beats,
+        props.content.bars,
+    );
     toast.success(`${track.name} loosened. Ctrl+Z takes it back.`);
 };
 

@@ -211,21 +211,28 @@ final class SongContent
 
     /**
      * Notes loosened as a player would play them: each a little early or
-     * late (up to `$timing` of a sixteenth) and a little louder or softer
-     * (up to `$loudness`).
+     * late (up to `$timing` of a thirty-second) and a little louder or
+     * softer (up to `$loudness` of a quarter) -- never out of the bar it is
+     * in, so a downbeat isn't pulled into the bar before, nor past the
+     * song's end. As resources/js/features/music/lib/edits.ts.
      *
      * @param  list<array{p: int, t: float, d: float, v: float}>  $notes
      * @return list<array{p: int, t: float, d: float, v: float}>
      */
-    public static function humanize(array $notes, float $timing, float $loudness): array
+    public static function humanize(array $notes, float $timing, float $loudness, int $beats, int $bars): array
     {
         $wobble = fn (float $most) => (mt_rand(-1000, 1000) / 1000) * $most;
 
-        return array_map(fn (array $note) => [
-            ...$note,
-            't' => round(max(0, $note['t'] + $wobble(0.25 * $timing * 0.5)), 4),
-            'v' => round(max(0.05, min(1, $note['v'] + $wobble(0.25 * $loudness))), 4),
-        ], $notes);
+        return array_map(function (array $note) use ($wobble, $timing, $loudness, $beats, $bars) {
+            $start = floor($note['t'] / $beats) * $beats;
+            $end = min($start + $beats, $bars * $beats) - 0.001;
+
+            return [
+                ...$note,
+                't' => round(max($start, min($end, $note['t'] + $wobble(0.125 * $timing))), 4),
+                'v' => round(max(0.05, min(1, $note['v'] + $wobble(0.25 * $loudness))), 4),
+            ];
+        }, $notes);
     }
 
     /**

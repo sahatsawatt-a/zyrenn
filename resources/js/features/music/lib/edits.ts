@@ -95,15 +95,32 @@ export function copyBars(
 /**
  * Notes loosened as a player would play them: each a little early or late
  * (up to `timing` of a thirty-second) and a little louder or softer (up to
- * `loudness` of a quarter). As App\Support\Music\SongContent::humanize.
+ * `loudness` of a quarter) -- never out of the bar it is in, so a downbeat
+ * isn't pulled into the bar before, nor past the song's end. As
+ * App\Support\Music\SongContent::humanize.
  */
-export function humanize(notes: Note[], timing = 0.5, loudness = 0.5): Note[] {
+export function humanize(
+    notes: Note[],
+    beats: number,
+    bars: number,
+    timing = 0.5,
+    loudness = 0.5,
+): Note[] {
     const wobble = (most: number) => (Math.random() * 2 - 1) * most;
     const round = (value: number) => Math.round(value * 10000) / 10000;
 
-    return notes.map((note) => ({
-        ...note,
-        t: round(Math.max(0, note.t + wobble(0.125 * timing))),
-        v: round(Math.max(0.05, Math.min(1, note.v + wobble(0.25 * loudness)))),
-    }));
+    return notes.map((note) => {
+        const start = Math.floor(note.t / beats) * beats;
+        const end = Math.min(start + beats, bars * beats) - 0.001;
+
+        return {
+            ...note,
+            t: round(
+                Math.max(start, Math.min(end, note.t + wobble(0.125 * timing))),
+            ),
+            v: round(
+                Math.max(0.05, Math.min(1, note.v + wobble(0.25 * loudness))),
+            ),
+        };
+    });
 }

@@ -217,6 +217,11 @@ class McpSongsTest extends TestCase
         $this->assertCount(48, $notes);
         // Loosened: not every one on its beat any more
         $this->assertNotEmpty(array_filter($notes, fn ($note) => fmod((float) $note['t'], 1.0) !== 0.0));
+        // Never out of the bar it was written in, nor past the song's end
+        foreach ($notes as $at => $note) {
+            $this->assertSame(intdiv($at, 12), (int) floor($note['t'] / 4), "note {$at} at {$note['t']}");
+            $this->assertLessThan(16, $note['t']);
+        }
     }
 
     public function test_what_cant_be_read_is_refused_by_name_and_nothing_changes()
