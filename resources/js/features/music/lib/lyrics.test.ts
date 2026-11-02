@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+    applyFit,
+    groupsOf,
     ordered,
     partsOf,
     placeOf,
+    planFit,
     readLyrics,
     readPlace,
+    spansOf,
     spread,
     writeLyrics,
 } from './lyrics';
@@ -109,5 +113,99 @@ describe('placing the words', () => {
             0, 4, 8,
         ]);
         expect(partsOf(lines)).toEqual(['Verse', 'Chorus']);
+    });
+});
+
+describe('words fitted to the song', () => {
+    const SECTIONS = [
+        { bar: 1, name: 'Intro' },
+        { bar: 5, name: 'Verse 1' },
+        { bar: 13, name: 'Pre-chorus' },
+        { bar: 17, name: 'Chorus' },
+        { bar: 25, name: 'Break' },
+        { bar: 29, name: 'Verse 2' },
+        { bar: 37, name: 'Chorus' },
+        { bar: 45, name: 'Ending' },
+    ];
+    const spans = spansOf(SECTIONS, 48);
+    const fit = (text: string) => {
+        const lines = readLyrics(text, []);
+        const groups = groupsOf(lines);
+        const plan = planFit(groups, spans);
+
+        return {
+            lines,
+            groups,
+            plan,
+            placed: applyFit(lines, groups, plan, spans, 4),
+        };
+    };
+    const names = (plan: number[]) => plan.map((at) => spans[at]?.name);
+
+    it('sends what is sung again to the choruses, the rest to the verses', () => {
+        const { plan } = fit(
+            'a\nb\n\nc\nd\n\nsame\nagain\n\ne\nf\n\nsame\nagain',
+        );
+
+        expect(names(plan)).toEqual([
+            'Verse 1',
+            'Pre-chorus',
+            'Chorus',
+            'Verse 2',
+            'Chorus',
+        ]);
+    });
+
+    it('never places words in a section nobody sings in', () => {
+        const { placed } = fit('a\nb\nc');
+
+        expect(placed.every((line) => (line.t ?? 0) >= 16)).toBe(true);
+    });
+
+    it('takes a heading at its word over its place in the order', () => {
+        const { plan } = fit('[Chorus]\na\nb\n\n[Verse 2]\nc');
+
+        expect(names(plan)).toEqual(['Chorus', 'Verse 2']);
+    });
+
+    it('gives more parts than sections a section to share', () => {
+        const { plan, placed } = fit(
+            Array.from({ length: 12 }, (_, i) => `line ${i}`).join('\n\n'),
+        );
+
+        expect(plan).toHaveLength(12);
+        expect(placed.every((line) => line.t !== null)).toBe(true);
+    });
+
+    it('spreads a section’s lines evenly on the beat, in order', () => {
+        const { placed } = fit('[Verse 1]\na\nb\nc\nd');
+
+        expect(placed.map((line) => line.t)).toEqual([16, 24, 32, 40]);
+    });
+
+    it('names a part with no name after its section, and keeps one with a name', () => {
+        expect(fit('a\nb').placed[0].part).toBe('Verse 1');
+        expect(fit('[Hook]\na').placed[0].part).toBe('Hook');
+    });
+
+    it('with no sections, spreads over the whole song', () => {
+        const whole = spansOf([], 8);
+        const lines = readLyrics('a\nb', []);
+        const groups = groupsOf(lines);
+
+        expect(
+            applyFit(lines, groups, planFit(groups, whole), whole, 4).map(
+                (line) => line.t,
+            ),
+        ).toEqual([0, 16]);
+    });
+
+    it('leaves a part without a place when told', () => {
+        const lines = readLyrics('a\n\nb', []);
+        const groups = groupsOf(lines);
+
+        expect(
+            applyFit(lines, groups, [1, -1], spans, 4).map((line) => line.t),
+        ).toEqual([16, null]);
     });
 });

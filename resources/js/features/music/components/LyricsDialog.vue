@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import { useRafFn } from '@vueuse/core';
-import { Hand, Minus, Play, Plus, Square, Undo2, X } from '@lucide/vue';
+import {
+    Ear,
+    Hand,
+    Minus,
+    Play,
+    Plus,
+    Square,
+    Undo2,
+    Wand2,
+    X,
+} from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,29 +32,39 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { useLevel } from '../composables/useLevel';
 import type { StudioPlan } from '../composables/useStudio';
 import {
+    applyFit,
+    groupsOf,
     ordered,
     partsOf,
     placeOf,
+    planFit,
     readLyrics,
     readPlace,
+    spansOf,
     spread,
     writeLyrics,
 } from '../lib/lyrics';
-import { barBeat } from '../lib/song';
+import type { LyricGroup } from '../lib/lyrics';
 import type { Lyric, SongContent } from '../lib/song';
+import { secondsAt } from '../lib/tempo';
 
 // The words to sing -- the song's people's own -- written or pasted here a
-// line each, in parts by "[Chorus]" or a blank line. Then placed: by tapping
-// along as the song plays (from any line, a tap taken back if it was wrong),
-// spread evenly over the bars, or each line by its bar and beat and nudged.
-// Any line can be heard from where it is. A line kept as it was keeps its
-// place; a new or changed one waits to be placed.
+// line each, in parts by "[Chorus]" or a blank line. Then one press fits them
+// to the song: each part to a section, said in plain words and changed if it
+// is wrong, then listened to and each line nudged by ear. By hand too, in Full:
+// tapping along as the song plays (from any line, a tap taken back if it was
+// wrong), spread evenly, or each line by its bar and beat. A line kept as it
+// was keeps its place; a new one waits to be placed.
 const props = defineProps<{ content: SongContent; studio: StudioPlan }>();
 const open = defineModel<boolean>('open', { required: true });
 
-const tab = ref<'write' | 'place'>('write');
+type Tab = 'write' | 'fit' | 'place';
+
+const tab = ref<Tab>('write');
+const full = computed(() => useLevel().value === 'full');
 const text = ref('');
 const field = ref<HTMLTextAreaElement | null>(null);
 
@@ -54,23 +75,43 @@ const keepLines = (now: Lyric[]) => {
 
 /** What is written taken in: its lines, those unchanged keeping their places. */
 const keep = () => {
-    if (tab.value === 'write') {
-        keepLines(readLyrics(text.value, props.content.lyrics));
+    if (tab.value !== 'write') {
+        return;
     }
+
+    const before = props.content.lyrics;
+    const now = readLyrics(text.value, before);
+    const stayed = now.filter((line) =>
+        before.some((one) => one.text === line.text),
+    ).length;
+
+    // Said once, when most of what was there has just gone
+    if (before.length >= 3 && stayed < before.length / 2) {
+        toast.info(
+            `That replaced your ${before.length} earlier lines. Undo brings them back.`,
+        );
+    }
+
+    keepLines(now);
 };
+
+const written = computed(() => readLyrics(text.value, []));
+const writtenParts = computed(() => partsOf(written.value).length);
 
 watch(
     open,
     (now) => {
         if (now) {
             text.value = writeLyrics(props.content.lyrics);
-            tab.value = props.content.lyrics.length ? 'place' : 'write';
+            fitting.value = null;
+            tab.value = props.content.lyrics.length ? 'fit' : 'write';
+            startFit();
         }
     },
     { immediate: true },
 );
 
-const showTab = (now: 'write' | 'place') => {
+const showTab = (now: Tab) => {
     if (now === tab.value) {
         return;
     }
@@ -78,6 +119,144 @@ const showTab = (now: 'write' | 'place') => {
     keep();
     text.value = writeLyrics(props.content.lyrics);
     tab.value = now;
+
+    if (now === 'fit') {
+        startFit();
+    }
+};
+
+// ---- fitted to the song, each part to a section ----
+const spans = computed(() =>
+    spansOf(props.content.sections ?? [], props.content.bars),
+);
+/** The lines as they came, the plan changed against them and applied again. */
+const fitting = ref<{
+    lines: Lyric[];
+    groups: LyricGroup[];
+    plan: number[];
+} | null>(null);
+
+/** What is there now, its parts read: a plan from where each line already is. */
+function startFit() {
+    const lines = props.content.lyrics.map((line) => ({ ...line }));
+    const groups = groupsOf(lines);
+    const inSpan = (group: LyricGroup) => {
+        const t = lines[group.from].t;
+
+        return t === null
+            ? -1
+            : spans.value.findIndex(
+                  (span) =>
+                      t >= (span.bar - 1) * props.content.beats &&
+                      t < span.toBar * props.content.beats,
+              );
+    };
+
+    fitting.value = { lines, groups, plan: groups.map(inSpan) };
+}
+
+const applyPlan = () => {
+    if (fitting.value) {
+        keepLines(
+            applyFit(
+                fitting.value.lines,
+                fitting.value.groups,
+                fitting.value.plan,
+                spans.value,
+                props.content.beats,
+            ),
+        );
+    }
+};
+
+/** One press: what is written, each part in the section it most likely is. */
+const fitToSong = () => {
+    keep();
+    tab.value = 'fit';
+    text.value = writeLyrics(props.content.lyrics);
+    const lines = props.content.lyrics.map((line) => ({ ...line }));
+    const groups = groupsOf(lines);
+
+    fitting.value = {
+        lines,
+        groups,
+        plan: planFit(groups, spans.value),
+    };
+    applyPlan();
+    hearFrom(0);
+};
+
+const NO_SECTION = '-1';
+
+const changePlan = (group: number, section: string) => {
+    if (fitting.value) {
+        fitting.value.plan[group] = Number(section);
+        applyPlan();
+    }
+};
+
+/** A section's bars and how long its lines get, to see if they fit. */
+const planNote = (group: number) => {
+    const plan = fitting.value;
+    const at = plan?.plan[group] ?? -1;
+    const span = spans.value[at];
+
+    if (!plan || !span) {
+        return { text: 'Won’t show while playing', tight: false };
+    }
+
+    const count = plan.groups.reduce(
+        (sum, one, g) => sum + (plan.plan[g] === at ? one.count : 0),
+        0,
+    );
+    const seconds =
+        (secondsAt(props.content, span.toBar * props.content.beats) -
+            secondsAt(props.content, (span.bar - 1) * props.content.beats)) /
+        count;
+
+    return {
+        text: `Bars ${span.bar}–${span.toBar} · about ${seconds.toFixed(1)} s a line`,
+        tight: seconds < 2,
+    };
+};
+
+const unsung = computed(() =>
+    spans.value
+        .filter((_, at) => !fitting.value?.plan.includes(at))
+        .map((span) => span.name),
+);
+
+/** What is being sung, listened to: nudged by ear, not by numbers. */
+const nowAt = computed(() =>
+    singing.value >= 0 ? singing.value : heardLast.value,
+);
+const heardLast = ref(-1);
+
+const hearFrom = (at: number) => {
+    const first = lines.value.findIndex((line) => line.t !== null);
+    const from = lines.value[at]?.t !== null ? at : first;
+
+    if (from >= 0) {
+        heardLast.value = from;
+    }
+};
+
+const listen = () => {
+    const first = lines.value.find((line) => line.t !== null);
+
+    if (first) {
+        // A beat or two early, to hear the line come in
+        props.studio.play(Math.max(0, (first.t ?? 0) - props.content.beats));
+    }
+};
+
+const earlierLater = (by: number) => {
+    const at = nowAt.value;
+
+    if (at >= 0 && lines.value[at]?.t !== null) {
+        moveLine(at, (lines.value[at].t ?? 0) + by);
+        startFit();
+    }
 };
 
 /** The song's own parts, to start a part with one tap. */
@@ -155,6 +334,12 @@ useRafFn(() => {
         }
     });
     singing.value = now;
+});
+
+watch(singing, (now) => {
+    if (now >= 0) {
+        heardLast.value = now;
+    }
 });
 
 const hear = (at: number) => props.studio.play(lines.value[at].t ?? 0);
@@ -236,7 +421,8 @@ const stopPlacing = () => {
     placing.value = false;
     keepLines(order);
     text.value = writeLyrics(props.content.lyrics);
-    tab.value = 'place';
+    tab.value = full.value ? 'place' : 'fit';
+    startFit();
 };
 
 const placedCount = computed(
@@ -258,29 +444,40 @@ const placedCount = computed(
             <DialogHeader>
                 <DialogTitle>Words to sing</DialogTitle>
                 <DialogDescription>
-                    Write or paste them a line each, then place them along the
-                    song.
+                    Paste your words, press Fit to the song, listen, and fix any
+                    line that’s off.
                 </DialogDescription>
             </DialogHeader>
 
             <template v-if="!placing">
-                <SegmentTabs
-                    :model-value="tab"
-                    :options="[
-                        {
-                            value: 'write',
-                            label: 'Write',
-                            test: 'music-lyrics-tab-write',
-                        },
-                        {
-                            value: 'place',
-                            label: 'Place',
-                            test: 'music-lyrics-tab-place',
-                        },
-                    ]"
-                    label="Write the words, or place them"
-                    @update:model-value="showTab($event as 'write' | 'place')"
-                />
+                <div class="shrink-0">
+                    <SegmentTabs
+                        :model-value="tab"
+                        :options="[
+                            {
+                                value: 'write',
+                                label: 'Write',
+                                test: 'music-lyrics-tab-write',
+                            },
+                            {
+                                value: 'fit',
+                                label: 'Fit',
+                                test: 'music-lyrics-tab-fit',
+                            },
+                            ...(full
+                                ? [
+                                      {
+                                          value: 'place' as const,
+                                          label: 'Each line',
+                                          test: 'music-lyrics-tab-place',
+                                      },
+                                  ]
+                                : []),
+                        ]"
+                        label="Write the words, or place them"
+                        @update:model-value="showTab($event as Tab)"
+                    />
+                </div>
 
                 <!-- Writing -->
                 <template v-if="tab === 'write'">
@@ -313,6 +510,153 @@ const placedCount = computed(
                         data-test="music-lyrics-text"
                         @blur="keep"
                     />
+                    <p
+                        v-if="written.length"
+                        class="text-muted-foreground text-xs"
+                        data-test="music-lyrics-written"
+                    >
+                        {{ written.length }}
+                        {{ written.length === 1 ? 'line' : 'lines' }} in
+                        {{ writtenParts }}
+                        {{ writtenParts === 1 ? 'part' : 'parts' }}. They show
+                        while playing once they have a place.
+                    </p>
+                    <Button
+                        :disabled="!text.trim()"
+                        data-test="music-lyrics-fit"
+                        @click="fitToSong"
+                    >
+                        <Wand2 /> Fit to the song
+                    </Button>
+                </template>
+
+                <!-- Each part to a section -->
+                <template v-else-if="tab === 'fit'">
+                    <div
+                        class="-mx-1 flex min-h-40 flex-1 flex-col gap-1 overflow-y-auto px-1"
+                        data-test="music-lyrics-plan"
+                    >
+                        <p
+                            v-if="!lines.length"
+                            class="text-muted-foreground py-6 text-center text-sm"
+                        >
+                            No words yet. Write or paste them first.
+                        </p>
+                        <div
+                            v-for="(group, g) in fitting?.groups ?? []"
+                            :key="g"
+                            class="grid gap-1 rounded-md border p-2 sm:grid-cols-[1fr_11rem] sm:items-center"
+                            data-test="music-lyrics-plan-row"
+                        >
+                            <div class="min-w-0">
+                                <p
+                                    class="line-clamp-2 text-sm font-medium break-words"
+                                >
+                                    {{ fitting?.lines[group.from].text }}
+                                </p>
+                                <p
+                                    class="text-xs"
+                                    :class="
+                                        planNote(g).tight
+                                            ? 'text-amber-600 dark:text-amber-400'
+                                            : 'text-muted-foreground'
+                                    "
+                                    data-test="music-lyrics-plan-note"
+                                >
+                                    {{ group.count }}
+                                    {{ group.count === 1 ? 'line' : 'lines' }}
+                                    <template v-if="group.repeated">
+                                        · sung again</template
+                                    >
+                                    · {{ planNote(g).text
+                                    }}<template v-if="planNote(g).tight">
+                                        · tight</template
+                                    >
+                                </p>
+                            </div>
+                            <Select
+                                :model-value="String(fitting?.plan[g] ?? -1)"
+                                @update:model-value="
+                                    changePlan(g, String($event))
+                                "
+                            >
+                                <SelectTrigger
+                                    class="h-8 w-full"
+                                    data-test="music-lyrics-plan-section"
+                                    :aria-label="`Where “${fitting?.lines[group.from].text}” goes`"
+                                >
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem
+                                        v-for="(span, at) in spans"
+                                        :key="at"
+                                        :value="String(at)"
+                                    >
+                                        {{ span.name }} ({{ span.bar }}–{{
+                                            span.toBar
+                                        }})
+                                    </SelectItem>
+                                    <SelectItem :value="NO_SECTION"
+                                        >Don’t place it</SelectItem
+                                    >
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
+                    <p
+                        v-if="lines.length && unsung.length"
+                        class="text-muted-foreground text-xs"
+                    >
+                        No words in: {{ unsung.join(', ') }}.
+                    </p>
+
+                    <!-- Listen, and put a line right by ear -->
+                    <div
+                        v-if="placedCount"
+                        class="bg-muted/40 grid shrink-0 gap-2 rounded-md p-2"
+                        data-test="music-lyrics-listen"
+                    >
+                        <p class="truncate text-center text-sm font-medium">
+                            {{
+                                lines[nowAt]?.text ??
+                                'Listen, and fix any line that’s off'
+                            }}
+                        </p>
+                        <div class="grid grid-cols-3 gap-1">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                :disabled="nowAt < 0"
+                                data-test="music-lyrics-too-late"
+                                @click="earlierLater(-0.5)"
+                            >
+                                Too late
+                            </Button>
+                            <Button
+                                size="sm"
+                                data-test="music-lyrics-listen-go"
+                                @click="
+                                    studio.playing.value
+                                        ? studio.stop()
+                                        : listen()
+                                "
+                            >
+                                <Square v-if="studio.playing.value" />
+                                <Ear v-else />
+                                {{ studio.playing.value ? 'Stop' : 'Listen' }}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                :disabled="nowAt < 0"
+                                data-test="music-lyrics-too-early"
+                                @click="earlierLater(0.5)"
+                            >
+                                Too early
+                            </Button>
+                        </div>
+                    </div>
                 </template>
 
                 <!-- Each line where it is -->
@@ -512,25 +856,40 @@ const placedCount = computed(
                     </div>
                 </template>
 
-                <p class="text-muted-foreground text-xs">
+                <p class="text-muted-foreground shrink-0 text-xs">
                     {{ placedCount }} of {{ lines.length }} lines placed.
-                    Tapping starts from bar
-                    {{ barBeat(studio.startAt.value, content.beats) }}, or the
-                    line before the one you tap from.
                 </p>
-                <Button
-                    :disabled="tab === 'write' ? !text.trim() : !lines.length"
-                    data-test="music-lyrics-place"
-                    @click="startPlacing()"
-                >
-                    <Hand /> Tap along to place them
-                </Button>
+                <div class="grid shrink-0 grid-cols-2 gap-2">
+                    <Button
+                        v-if="tab !== 'write'"
+                        variant="outline"
+                        size="sm"
+                        :disabled="!lines.length"
+                        data-test="music-lyrics-fit-again"
+                        @click="fitToSong"
+                    >
+                        <Wand2 /> Fit again
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :class="{ 'col-span-2': tab === 'write' }"
+                        :disabled="
+                            tab === 'write' ? !text.trim() : !lines.length
+                        "
+                        data-test="music-lyrics-place"
+                        @click="startPlacing()"
+                    >
+                        <Hand /> Tap along instead
+                    </Button>
+                </div>
             </template>
 
             <!-- Tapping along -->
             <template v-else>
                 <p class="text-muted-foreground text-center text-sm">
-                    Tap as each line starts
+                    Tap when each line starts. The song keeps playing; Take back
+                    steps back one line.
                 </p>
                 <p
                     v-if="order[next]?.part"

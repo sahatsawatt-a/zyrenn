@@ -540,6 +540,7 @@ const failedDesk = await runBoard(
         await page.keyboard.press('Enter');
 
         // ------------------------------------------------- Words to sing
+        await byTest('music-level-full').click();
         await byTest('music-lyrics-edit').click();
         await byTest('music-lyrics-text').fill(
             'Line one\nLine two\nLine three',
@@ -616,20 +617,73 @@ const failedDesk = await runBoard(
             (await byTest('music-lyrics-tap').innerText()).includes('1 of 3'),
         );
         await page.getByRole('button', { name: 'Stop here' }).click();
+        // One press, for someone who doesn't know any of that: pasted, fitted
+        const barsBefore = contentOf(ref).bars;
+        tinker(
+            `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = 16; $content['sections'] = [['bar' => 1, 'name' => 'Intro'], ['bar' => 3, 'name' => 'Verse'], ['bar' => 7, 'name' => 'Chorus'], ['bar' => 11, 'name' => 'Verse 2'], ['bar' => 13, 'name' => 'Chorus']]; $song->update(['content' => $content]); echo 'ok';`,
+        );
+        await page.reload();
+        await byTest('music-lyrics-edit').click();
+        await byTest('music-lyrics-tab-write').click();
+        await byTest('music-lyrics-text').fill(
+            'First\nSecond\n\nSame\nAgain\n\nThird\n\nSame\nAgain',
+        );
+        await byTest('music-lyrics-fit').click();
+        await soon(
+            'one press puts each part in its section, the ones sung again in the choruses',
+            async () =>
+                JSON.stringify(
+                    (contentOf(ref).lyrics ?? []).map((line) => [
+                        line.part,
+                        line.t,
+                    ]),
+                ) ===
+                JSON.stringify([
+                    ['Verse', 8],
+                    ['Verse', 16],
+                    ['Chorus', 24],
+                    ['Chorus', 32],
+                    ['Verse 2', 40],
+                    ['Chorus', 48],
+                    ['Chorus', 56],
+                ]),
+            async () => JSON.stringify(contentOf(ref).lyrics),
+            { timeout: 10000 },
+        );
+        check(
+            'it says where each part went, in bars',
+            /Bars 3–6/.test(
+                await byTest('music-lyrics-plan-note').first().innerText(),
+            ),
+            await byTest('music-lyrics-plan-note').first().innerText(),
+        );
+        await byTest('music-lyrics-listen-go').click();
+        await soon(
+            'listening, the line sung shows, and can be put right by ear',
+            async () => await byTest('music-lyrics-too-early').isEnabled(),
+        );
+        await byTest('music-lyrics-listen-go').click();
         await page.keyboard.press('Escape');
+        // The song as it was, for what comes after
+        tinker(
+            `$song = App\\Models\\Music\\Song::where('ref_id', '${ref}')->first(); $content = $song->content; $content['bars'] = ${barsBefore}; $content['sections'] = []; $song->update(['content' => $content]); echo 'ok';`,
+        );
+        await page.reload();
         await byTest('music-play').click();
         await soon(
             'playing, the line being sung shows, the next under it',
             async () =>
-                /Line (one|two|three)/.test(
+                /First|Second|Same|Again|Third/.test(
                     await byTest('music-lyrics-now').innerText(),
                 ),
         );
         await byTest('music-stop').click();
         check(
             'the words have their own lane, a mark a line',
-            (await byTest('music-lyric').count()) === 3,
+            (await byTest('music-lyric').count()) === 7,
         );
+
+        await byTest('music-level-simple').click();
 
         // ---------------------------------- Full: every setting, for the practised
         // The guide ticked off what was done -- a beat, chords -- and is on the tune

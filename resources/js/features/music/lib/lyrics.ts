@@ -172,3 +172,202 @@ export function spread(
 export const partsOf = (lines: Lyric[]) => [
     ...new Set(lines.map((line) => line.part ?? '')),
 ];
+
+// ------------------------------------------------- Fitted to the song
+
+/** A run of lines in one part, as they were written. */
+export type LyricGroup = {
+    part: string;
+    from: number;
+    count: number;
+    /** A part sung again later, word for word: most likely a chorus. */
+    repeated: boolean;
+};
+
+/** A section of the song, in beats along it. */
+export type SongSpan = { name: string; bar: number; toBar: number };
+
+const SILENT = /intro|break|interlude|solo|instrument|outro|ending|ท่อนดนตรี/iu;
+const CHORUS = /chorus|hook|refrain|ฮุค|ฮุก|คอรัส/iu;
+const PLAIN_VERSE = /verse|pre|ท่อน/iu;
+const AUTO_PART = /^Part \d+$/;
+
+const named = (part: string) => !!part && !AUTO_PART.test(part);
+const bare = (name: string) =>
+    name
+        .toLowerCase()
+        .replace(/[\d\s]+/g, ' ')
+        .trim();
+
+/** The lines in runs by part, each said whether it is sung again. */
+export function groupsOf(lines: Lyric[]): LyricGroup[] {
+    const groups: LyricGroup[] = [];
+
+    lines.forEach((line, at) => {
+        const part = line.part ?? '';
+        const last = groups[groups.length - 1];
+
+        if (last && last.part === part) {
+            last.count++;
+        } else {
+            groups.push({ part, from: at, count: 1, repeated: false });
+        }
+    });
+
+    const words = groups.map((group) =>
+        lines
+            .slice(group.from, group.from + group.count)
+            .map((line) => line.text)
+            .join('\n'),
+    );
+    groups.forEach((group, at) => {
+        group.repeated = words.filter((one) => one === words[at]).length > 1;
+    });
+
+    return groups;
+}
+
+/** The song's sections with where each ends; the whole song if it has none. */
+export function spansOf(
+    sections: { bar: number; name: string }[],
+    bars: number,
+): SongSpan[] {
+    const sorted = [...sections]
+        .filter((one) => one.bar <= bars)
+        .sort((a, b) => a.bar - b.bar);
+
+    return sorted.length
+        ? sorted.map((one, at) => ({
+              name: one.name,
+              bar: one.bar,
+              toBar: (sorted[at + 1]?.bar ?? bars + 1) - 1,
+          }))
+        : [{ name: 'The whole song', bar: 1, toBar: bars }];
+}
+
+/**
+ * Which section each group goes to (an index into `spans`), in order along
+ * the song: named parts to sections of that name, parts sung again to
+ * choruses, the rest to verses, leaving out sections nobody sings in unless
+ * there are no others; a section may hold more than one part, and may be left
+ * without words. The cheapest way through, so one odd part doesn't push all
+ * those after it into the wrong places.
+ */
+export function planFit(groups: LyricGroup[], spans: SongSpan[]): number[] {
+    const sung = spans
+        .map((span, at) => ({ span, at }))
+        .filter(({ span }) => !SILENT.test(span.name));
+    const usable = sung.length ? sung : spans.map((span, at) => ({ span, at }));
+    const memo = new Map<string, { cost: number; path: number[] }>();
+
+    const fits = (group: LyricGroup, span: SongSpan) => {
+        if (named(group.part)) {
+            if (bare(group.part) === bare(span.name)) {
+                return -1;
+            }
+
+            return CHORUS.test(group.part) === CHORUS.test(span.name) ? 0.8 : 2;
+        }
+
+        if (group.repeated) {
+            return CHORUS.test(span.name) ? 0 : 1.2;
+        }
+
+        return CHORUS.test(span.name)
+            ? 1
+            : PLAIN_VERSE.test(span.name)
+              ? 0
+              : 0.3;
+    };
+
+    const walk = (g: number, s: number): { cost: number; path: number[] } => {
+        const key = `${g}:${s}`;
+        const known = memo.get(key);
+
+        if (known) {
+            return known;
+        }
+
+        const here = usable[s];
+        const after = (from: number) => (usable.length - from) * 0.25;
+        const cost = fits(groups[g], here.span);
+        let best: { cost: number; path: number[] };
+
+        if (g === groups.length - 1) {
+            best = { cost: cost + after(s + 1), path: [here.at] };
+        } else {
+            const share = walk(g + 1, s);
+            best = {
+                cost: cost + 0.9 + share.cost,
+                path: [here.at, ...share.path],
+            };
+
+            if (s + 1 < usable.length) {
+                const on = walk(g + 1, s + 1);
+
+                if (cost + on.cost <= best.cost) {
+                    best = {
+                        cost: cost + on.cost,
+                        path: [here.at, ...on.path],
+                    };
+                }
+            }
+        }
+
+        // Or this section is left without words
+        if (s + 1 < usable.length) {
+            const skip = walk(g, s + 1);
+            const left = /bridge|สะพาน/iu.test(here.span.name) ? 0.3 : 1;
+
+            if (skip.cost + left < best.cost) {
+                best = { cost: skip.cost + left, path: skip.path };
+            }
+        }
+
+        memo.set(key, best);
+
+        return best;
+    };
+
+    return groups.length && usable.length ? walk(0, 0).path : [];
+}
+
+/**
+ * `lines` placed by a plan (a section for each group, or -1 for none): each
+ * section's lines evenly over its bars, on the beat. A part with no name of
+ * its own takes its section's.
+ */
+export function applyFit(
+    lines: Lyric[],
+    groups: LyricGroup[],
+    plan: number[],
+    spans: SongSpan[],
+    beats: number,
+): Lyric[] {
+    const out = lines.map((line) => ({ ...line }));
+
+    spans.forEach((span, at) => {
+        const members = groups.flatMap((group, g) =>
+            plan[g] === at
+                ? out.slice(group.from, group.from + group.count)
+                : [],
+        );
+        const start = (span.bar - 1) * beats;
+        const room = (span.toBar - span.bar + 1) * beats;
+
+        members.forEach((line, n) => {
+            line.t = Math.round(start + (n * room) / members.length);
+        });
+    });
+    groups.forEach((group, g) => {
+        for (let i = group.from; i < group.from + group.count; i++) {
+            if (plan[g] < 0) {
+                out[i].t = null;
+            } else if (!named(group.part) && spans[plan[g]]) {
+                out[i].part = spans[plan[g]].name;
+            }
+        }
+    });
+
+    return out;
+}

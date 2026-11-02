@@ -325,6 +325,8 @@ const exportWav = async () => {
         <LyricsView
             :lyrics="song.content.value.lyrics ?? []"
             :studio="studio"
+            :editable="editable"
+            @place="writingLyrics = true"
         />
 
         <TrackList

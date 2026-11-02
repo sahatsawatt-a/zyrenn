@@ -8,7 +8,15 @@ import type { Lyric } from '../lib/song';
 // after it under it -- following what is heard, from wherever Play starts,
 // while playing and recording alike. Only the line's number changes as the
 // song plays, not each frame.
-const props = defineProps<{ lyrics: Lyric[]; studio: StudioPlan }>();
+const props = defineProps<{
+    lyrics: Lyric[];
+    studio: StudioPlan;
+    editable?: boolean;
+}>();
+const emit = defineEmits<{ place: [] }>();
+const waiting = computed(
+    () => props.lyrics.filter((line) => line.t === null).length,
+);
 
 const placed = computed(() =>
     props.lyrics.filter(
@@ -40,8 +48,18 @@ const next = computed(() => placed.value[at.value + 1]?.text ?? '');
 </script>
 
 <template>
+    <button
+        v-if="!placed.length && waiting && editable"
+        type="button"
+        class="bg-muted/40 text-muted-foreground rounded-xl px-4 py-2 text-center text-sm"
+        data-test="music-lyrics-unplaced"
+        @click="emit('place')"
+    >
+        {{ waiting }} {{ waiting === 1 ? 'line' : 'lines' }} of words have no
+        place yet, so they won’t show. Fit them to the song.
+    </button>
     <div
-        v-if="placed.length"
+        v-else-if="placed.length"
         class="bg-muted/40 rounded-xl px-4 py-3 text-center"
         aria-live="polite"
         data-test="music-lyrics"

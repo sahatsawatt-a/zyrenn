@@ -254,6 +254,11 @@ const drawn = computed(() => {
 
     return paths;
 });
+
+/** Lines of words with no place yet: they won't show until they have one. */
+const waitingLines = computed(
+    () => (props.content.lyrics ?? []).filter((line) => line.t === null).length,
+);
 </script>
 
 <template>
@@ -533,6 +538,15 @@ const drawn = computed(() => {
                         class="text-muted-foreground size-4 shrink-0 max-sm:hidden"
                     />
                     <span class="flex-1 font-medium">Words</span>
+                    <button
+                        v-if="editable && waitingLines"
+                        type="button"
+                        class="rounded bg-amber-500/15 px-1.5 py-0.5 text-[11px] text-amber-700 dark:text-amber-400"
+                        data-test="music-lyrics-waiting"
+                        @click="emit('lyrics')"
+                    >
+                        {{ waitingLines }} not placed
+                    </button>
                     <Button
                         v-if="editable"
                         variant="ghost"
