@@ -667,6 +667,36 @@ const failedDesk = await runBoard(
             /Moved later/.test(await byTest('music-lyrics-moved').innerText()),
         );
         await byTest('music-lyrics-listen-go').click();
+        // A line fixed by ear isn't lost to Fit again without asking
+        const fixedAt = () => contentOf(ref).lyrics?.map((line) => line.t);
+        await until(
+            async () =>
+                fixedAt()?.includes(24.5) ||
+                fixedAt()?.includes(16.5) ||
+                fixedAt()?.includes(8.5),
+            { timeout: 10000 },
+        );
+        const fixed = JSON.stringify(fixedAt());
+        await byTest('music-lyrics-fit-again').click();
+        await soon(
+            'Fit again says what it would move, and asks',
+            async () => (await byTest('music-lyrics-refit').count()) === 1,
+        );
+        await byTest('music-lyrics-refit-no').click();
+        await steady(async () => JSON.stringify(fixedAt()));
+        check(
+            'kept, the line fixed by ear stays',
+            JSON.stringify(fixedAt()) === fixed,
+            JSON.stringify(fixedAt()),
+        );
+        await byTest('music-lyrics-fit-again').click();
+        await byTest('music-lyrics-refit-yes').click();
+        await soon(
+            'told yes, the lines go back to the fit',
+            async () => JSON.stringify(fixedAt()) !== fixed,
+            async () => JSON.stringify(fixedAt()),
+            { timeout: 10000 },
+        );
         await byTest('music-lyrics-done').click();
         // The song as it was, for what comes after
         tinker(

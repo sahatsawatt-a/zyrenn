@@ -106,6 +106,7 @@ watch(
         if (now) {
             text.value = writeLyrics(props.content.lyrics);
             fitting.value = null;
+            refitting.value = null;
             tab.value = props.content.lyrics.length ? 'fit' : 'write';
             startFit();
         }
@@ -178,16 +179,35 @@ const fitToSong = () => {
     text.value = writeLyrics(props.content.lyrics);
     const lines = props.content.lyrics.map((line) => ({ ...line }));
     const groups = groupsOf(lines);
-
-    fitting.value = {
+    const plan = planFit(groups, spans.value);
+    const next = applyFit(
         lines,
         groups,
-        plan: planFit(groups, spans.value),
+        plan,
+        spans.value,
+        props.content.beats,
+    );
+    // Places already there, some set by ear: asked before they go
+    const moving = lines.filter(
+        (line, at) => line.t !== null && line.t !== next[at].t,
+    ).length;
+    const go = () => {
+        fitting.value = { lines, groups, plan };
+        applyPlan();
+        heardLast.value = -1;
+        moved.value = '';
+        refitting.value = null;
     };
-    applyPlan();
-    heardLast.value = -1;
-    moved.value = '';
+
+    if (moving) {
+        refitting.value = { moving, go };
+    } else {
+        go();
+    }
 };
+
+/** A fit waiting on a yes, because it would move lines already placed. */
+const refitting = ref<{ moving: number; go: () => void } | null>(null);
 
 const NO_SECTION = '-1';
 
@@ -609,6 +629,35 @@ const placedCount = computed(
                                     >
                                 </SelectContent>
                             </Select>
+                        </div>
+                    </div>
+                    <div
+                        v-if="refitting"
+                        class="grid shrink-0 gap-2 rounded-md border border-amber-500/50 bg-amber-500/10 p-2 text-xs"
+                        data-test="music-lyrics-refit"
+                    >
+                        <p>
+                            This moves {{ refitting.moving }}
+                            {{ refitting.moving === 1 ? 'line' : 'lines' }}
+                            from where you have them now, any you fixed by ear
+                            too. Undo brings them back.
+                        </p>
+                        <div class="flex justify-end gap-1">
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                data-test="music-lyrics-refit-no"
+                                @click="refitting = null"
+                            >
+                                Keep them where they are
+                            </Button>
+                            <Button
+                                size="sm"
+                                data-test="music-lyrics-refit-yes"
+                                @click="refitting.go()"
+                            >
+                                Fit again
+                            </Button>
                         </div>
                     </div>
                     <p
