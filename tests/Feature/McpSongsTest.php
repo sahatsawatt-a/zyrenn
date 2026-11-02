@@ -80,6 +80,32 @@ class McpSongsTest extends TestCase
             ->assertStructuredContent(fn (AssertableJson $json) => $json->where('songs.0.summary', '2 tracks · 0:05')->etc());
     }
 
+    public function test_a_note_keeps_how_its_pitch_moves()
+    {
+        $user = User::factory()->create();
+
+        UserServer::actingAs($user)->tool(CreateSong::class, [
+            'title' => 'Bent',
+            'tracks' => [[
+                'name' => 'Lead',
+                'instrument' => 'rockguitar',
+                'notes' => [
+                    ['p' => 'G5', 't' => 0, 'd' => 2, 'bend' => [[1, 2], [0.25, 2], ['x', 1]], 'vib' => 0.4],
+                    ['p' => 'A5', 't' => 2, 'd' => 1, 'vib' => 9],
+                    ['p' => 'C6', 't' => 3, 'd' => 1, 'bend' => 'up', 'vib' => 0],
+                ],
+            ]],
+        ])->assertOk();
+
+        $notes = Song::where('user_id', $user->id)->sole()->content['tracks'][0]['notes'];
+
+        $this->assertEquals([[0.25, 2], [1, 2]], $notes[0]['bend']);
+        $this->assertEquals(0.4, $notes[0]['vib']);
+        $this->assertEquals(2, $notes[1]['vib']);
+        $this->assertArrayNotHasKey('bend', $notes[2]);
+        $this->assertArrayNotHasKey('vib', $notes[2]);
+    }
+
     public function test_tracks_are_changed_one_at_a_time_and_the_open_page_is_told()
     {
         Event::fake([SongChanged::class]);

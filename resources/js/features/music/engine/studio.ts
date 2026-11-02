@@ -9,7 +9,7 @@ import {
     tempoSteps,
 } from '../lib/tempo';
 import type { Note, SongContent, Take, Track } from '../lib/song';
-import { makeClick, makeVoice, samplesFor } from './instruments';
+import { makeClick, makeVoice, movingOf, samplesFor } from './instruments';
 import type { Samples, Voice } from './instruments';
 
 // The song as it sounds: a channel per track (volume, pan, mute, solo, how
@@ -128,7 +128,13 @@ function fingerprint(notes: Note[]): string {
                 note.p * 7919 +
                 Math.round(note.t * 960) * 104729 +
                 Math.round(note.d * 960) * 13 +
-                Math.round(note.v * 127)) |
+                Math.round(note.v * 127) +
+                Math.round((note.vib ?? 0) * 100) * 31 +
+                (note.bend ?? []).reduce(
+                    (sum, [at, by]) =>
+                        sum + Math.round(at * 960) * 17 + Math.round(by * 100),
+                    0,
+                )) |
             0;
     }
 
@@ -211,13 +217,11 @@ export function partOf(
     transport = Tone.getTransport(),
 ): Tone.Part {
     const part = new Tone.Part<{ time: string; note: Note }>(
-        (time, { note }) =>
-            voice.hit(
-                note.p,
-                time,
-                (note.d * 60) / transport.bpm.value,
-                note.v,
-            ),
+        (time, { note }) => {
+            const seconds = (note.d * 60) / transport.bpm.value;
+
+            voice.hit(note.p, time, seconds, note.v, movingOf(note, seconds));
+        },
         notes.map((note) => ({
             time: `${Math.round(note.t * transport.PPQ)}i`,
             note,
@@ -820,6 +824,7 @@ export async function renderSong(
                             Math.max(0, heardAt(song, note.t) - start),
                             secondsOf(song, note),
                             note.v,
+                            movingOf(note, secondsOf(song, note)),
                         );
                     }
                 }

@@ -16,6 +16,13 @@ export type Note = {
     d: number;
     /** How loud, 0 to 1. */
     v: number;
+    /**
+     * Its pitch moving as a string is bent or slid: [beats into the note,
+     * semitones from its own pitch], gliding from one to the next.
+     */
+    bend?: [number, number][];
+    /** Vibrato, how wide in semitones, coming in once the note has sounded. */
+    vib?: number;
 };
 
 export type Take = {
@@ -97,6 +104,7 @@ export const INSTRUMENTS: Record<
         { value: 'eguitar', label: 'Electric guitar, clean' },
         { value: 'jazzguitar', label: 'Jazz guitar' },
         { value: 'overdrive', label: 'Electric guitar, overdriven' },
+        { value: 'rockguitar', label: 'Electric guitar, rock lead' },
         { value: 'harp', label: 'Harp' },
         { value: 'horn', label: 'French horn' },
         { value: 'trumpet', label: 'Trumpet' },
@@ -131,6 +139,7 @@ export const SAMPLED = [
     'eguitar',
     'jazzguitar',
     'overdrive',
+    'rockguitar',
 ];
 
 /** The drums of a kit, top to bottom as the step grid shows them. */

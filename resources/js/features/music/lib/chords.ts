@@ -18,6 +18,7 @@ const ROOTS: Record<string, number> = {
 
 const QUALITIES: Record<string, number[]> = {
     '': [0, 4, 7],
+    '5': [0, 7, 12],
     maj: [0, 4, 7],
     M: [0, 4, 7],
     m: [0, 3, 7],

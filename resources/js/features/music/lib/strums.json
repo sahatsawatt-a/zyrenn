@@ -48,6 +48,20 @@
             "name": "Half-time",
             "text": "D---D-DU",
             "ring": "next"
+        },
+        {
+            "name": "Power chords",
+            "text": "D-D-D-D-",
+            "strings": "low",
+            "ring": "short",
+            "intensity": 0.8
+        },
+        {
+            "name": "Power eighths",
+            "text": "DDDDDDDD",
+            "strings": "low",
+            "ring": "next",
+            "intensity": 0.8
         }
     ],
     "pick": [

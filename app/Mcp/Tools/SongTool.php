@@ -116,6 +116,7 @@ abstract class SongTool extends FiledTool
                 'at' => (intdiv((int) floor($note['t']), $beats) + 1).'.'.round(fmod($note['t'], $beats) + 1, 3),
                 'd' => $note['d'],
                 'v' => $note['v'],
+                ...array_intersect_key($note, array_flip(['bend', 'vib'])),
             ], array_filter($found['notes'] ?? [], fn (array $note) => ($start === null || $note['t'] >= $start) && ($end === null || $note['t'] < $end)))),
         ]];
     }
@@ -155,6 +156,7 @@ abstract class SongTool extends FiledTool
                 't' => max(0, $t),
                 'd' => is_numeric($note['d'] ?? null) ? (float) $note['d'] : ($kind === 'drums' ? 0.25 : 1),
                 'v' => is_numeric($note['v'] ?? null) ? (float) $note['v'] : 0.8,
+                ...array_intersect_key($note, array_flip(['bend', 'vib'])),
             ];
         }
 
@@ -337,7 +339,7 @@ On a drum track, "pattern": {"name": "Rock" (or Pop, Four on the floor, Funk, Hi
 Shuffle, Jazz ride, Bossa nova, Jazz waltz), "from_bar", "to_bar", "fill": true for a fill in its last
 bar} replaces what is in those bars. Chords are played as a guitar or a bass plays them with "strum", "pick" or "bass_pattern":
 a preset (strums: Ballad, Folk eighths, Pop sixteenths, Slow roll, Stabs, Palm-muted eighths,
-Off-beat, Waltz, Half-time; picks: Travis, Ballad pick, Arpeggio up, Arpeggio down, Pinch, Waltz pick;
+Off-beat, Waltz, Half-time, Power chords, Power eighths; picks: Travis, Ballad pick, Arpeggio up, Arpeggio down, Pinch, Waltz pick;
 bass: Root, Root and fifth, Walk-up, Octaves, Eighths, Ballad bass, Walking, Walking up, Walking down,
 Bossa bass; comp -- chords hit as a piano, "comp": Charleston, On 2 and 4, Freddie Green, Anticipation,
 Bossa comp, Ballad pads; more picks: Fingerstyle ballad, Folk fingerpicking, Alternating bass melody,
@@ -352,7 +354,7 @@ eighths"}. On an instrument track, "chords": "F Dm Bb C" (a bar each from "from_
 another bar) or [{"bar": 1, "chord": "F"}, {"bar": 3, "chord": "Dm"}] (each until the next), with
 "style": "sustain" (held), "block" (on each beat), "arpeggio" (rising eighths) or "strum" (down and
 up), up to "to_bar"; "bass": true writes the bass notes under them instead, on each beat -- for a bass
-track. Chord names: C, Dm, Bb7, Ebmaj7, F#m7b5, G/B, Csus4, Eadd9, Am6, D9, Bdim, Caug.
+track. Chord names: C, E5 (a power chord), Dm, Bb7, Ebmaj7, F#m7b5, G/B, Csus4, Eadd9, Am6, D9, Bdim, Caug.
 TEXT;
 
     /** How lyrics are written, for the tools that take them. */
@@ -369,6 +371,9 @@ C, "F#3", "Bb2"), a MIDI number (60), or on drums a drum ("kick", "snare", "clap
 "open hi-hat", "low tom", "mid tom", "high tom", "crash", "ride"); BEATS where it starts, in quarter
 notes from the song's start (0 is the first beat; in 4/4 bar 2 starts at 4) -- or "bar" and "beat"
 instead, both counted from 1 (beat 2.5 is the "and" of 2); LENGTH in beats (default 1, drums 0.25:
-a sixteenth); LOUDNESS 0 to 1 (default 0.8).
+a sixteenth); LOUDNESS 0 to 1 (default 0.8). On a recorded instrument a note may also move: "bend":
+[[0.25, 2], [1, 2], [1.25, 0]] is its pitch, [beats into the note, semitones from its own], gliding
+between (that one bends up a tone and lets it back; [[0, -2], [0.1, 0]] slides in), and "vib": 0.4 is
+vibrato that wide in semitones.
 TEXT;
 }

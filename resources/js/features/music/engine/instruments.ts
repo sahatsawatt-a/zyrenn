@@ -9,7 +9,13 @@ import * as Tone from 'tone';
 
 export type Voice = {
     output: Tone.ToneAudioNode;
-    hit(p: number, time: number, duration: number, velocity: number): void;
+    hit(
+        p: number,
+        time: number,
+        duration: number,
+        velocity: number,
+        moving?: Moving,
+    ): void;
     down(p: number, velocity: number): void;
     up(p: number): void;
     allOff(): void;
@@ -17,6 +23,52 @@ export type Voice = {
     /** Settled once it can sound: a sampled one has its notes loaded. */
     ready?: Promise<void>;
 };
+
+/** A note's pitch moving (lib/song.ts), with how long a beat lasts there. */
+export type Moving = {
+    bend?: [number, number][];
+    vib?: number;
+    beat: number;
+};
+
+/** How a note moves, played over `seconds`; undefined when it doesn't. */
+export const movingOf = (
+    note: { d: number; bend?: [number, number][]; vib?: number },
+    seconds: number,
+): Moving | undefined =>
+    note.bend?.length || note.vib
+        ? { bend: note.bend, vib: note.vib, beat: seconds / note.d }
+        : undefined;
+
+/** Semitones from its own pitch, `at` seconds into the note. */
+export function movedAt(moving: Moving, at: number): number {
+    const points = moving.bend ?? [];
+    let bent = 0;
+    let from: [number, number] = [0, 0];
+
+    for (const [beat, semitones] of points) {
+        const seconds = beat * moving.beat;
+
+        if (at >= seconds) {
+            bent = semitones;
+            from = [seconds, semitones];
+            continue;
+        }
+
+        bent =
+            seconds > from[0]
+                ? from[1] +
+                  ((semitones - from[1]) * (at - from[0])) / (seconds - from[0])
+                : semitones;
+        break;
+    }
+
+    // Vibrato comes in once the note has sounded a moment, as a player's does
+    const width =
+        (moving.vib ?? 0) * Math.max(0, Math.min(1, (at - 0.1) / 0.2));
+
+    return bent + width * Math.sin(2 * Math.PI * 5.5 * at);
+}
 
 const freq = (p: number) => Tone.Frequency(p, 'midi').toFrequency();
 
@@ -592,11 +644,24 @@ const SAMPLED: Record<string, Sampled> = {
     overdrive: {
         sets: [{ folder: 'eguitar', notes: ELECTRIC }],
         release: 0.6,
-        volume: -12,
+        volume: -6,
         standIn: 'lead',
         through: () => [
             new Tone.Distortion({ distortion: 0.55, wet: 1 }),
             new Tone.Filter(3200, 'lowpass'),
+        ],
+    },
+    // Driven harder for a lead: no mud below, its middle pushed forward
+    rockguitar: {
+        sets: [{ folder: 'eguitar', notes: ELECTRIC }],
+        release: 0.25,
+        volume: -9,
+        standIn: 'lead',
+        through: () => [
+            new Tone.Filter(180, 'highpass'),
+            new Tone.Distortion({ distortion: 0.85, oversample: '2x', wet: 1 }),
+            new Tone.EQ3(-3, 4, -1),
+            new Tone.Filter(5000, 'lowpass'),
         ],
     },
     ebass: {
@@ -748,14 +813,57 @@ function sampled(kept: Sampled, samples?: Samples): Voice {
 
     const name = (p: number) => Tone.Frequency(p, 'midi').toNote();
 
+    /**
+     * A note whose pitch moves. A Sampler's notes hold one pitch, so it is the
+     * Sampler's own recording, played as the Sampler would but for its rate,
+     * which goes along the note a little at a time.
+     */
+    const moved = (
+        p: number,
+        time: number,
+        duration: number,
+        velocity: number,
+        moving: Moving,
+    ) => {
+        const sampler = of(p);
+        const nearest = p - sampler['_findClosest'](p);
+        const rate = (at: number) =>
+            2 ** ((p - nearest + movedAt(moving, at)) / 12);
+        const source = new Tone.ToneBufferSource({
+            url: sampler['_buffers'].get(nearest),
+            curve: 'exponential',
+            fadeIn: 0.002,
+            fadeOut: kept.release,
+            playbackRate: rate(0),
+        }).connect(sampler.output);
+        // Tone lets it go itself once told it ended, when playing live; offline
+        // this runs before any sound is made, so it must not dispose it here
+        source.onended = () => undefined;
+        source.playbackRate.setValueAtTime(rate(0), time);
+
+        for (let at = 0.02; at < duration; at += 0.02) {
+            source.playbackRate.linearRampToValueAtTime(rate(at), time + at);
+        }
+
+        source.start(time, 0, undefined, velocity);
+        source.stop(time + duration);
+    };
+
     return {
         output,
         ready,
-        hit: (p, time, duration, velocity) =>
+        hit: (p, time, duration, velocity, moving) =>
             standIn
                 ? standIn.hit(p, time, duration, velocity)
                 : of(p).loaded &&
-                  of(p).triggerAttackRelease(name(p), duration, time, velocity),
+                  (moving
+                      ? moved(p, time, duration, velocity, moving)
+                      : of(p).triggerAttackRelease(
+                            name(p),
+                            duration,
+                            time,
+                            velocity,
+                        )),
         down: (p, velocity) =>
             standIn
                 ? standIn.down(p, velocity)

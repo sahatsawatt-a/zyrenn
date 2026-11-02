@@ -20,6 +20,7 @@ const PROGRAMS: Record<string, number> = {
     jazzguitar: 26,
     eguitar: 27,
     overdrive: 29,
+    rockguitar: 30,
     ebass: 33,
     bass: 38,
     violin: 40,

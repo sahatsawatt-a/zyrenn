@@ -17,7 +17,7 @@ final class SongContent
     /** What each kind of track may play. */
     public const INSTRUMENTS = [
         'drums' => ['kit', 'electro'],
-        'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'eguitar', 'jazzguitar', 'overdrive', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
+        'notes' => ['piano', 'strings', 'cello', 'contrabass', 'violin', 'guitar', 'eguitar', 'jazzguitar', 'overdrive', 'rockguitar', 'harp', 'horn', 'trumpet', 'flute', 'ebass', 'choir', 'timpani', 'keys', 'bass', 'lead', 'pad', 'pluck', 'bell', 'fm-piano'],
         'audio' => ['audio'],
     ];
 
@@ -114,10 +114,40 @@ final class SongContent
     }
 
     /**
+     * How a note's pitch moves, if it does: its bend's points in order and
+     * its vibrato (lib/song.ts).
+     *
+     * @param  array<mixed>  $note
+     * @return array{bend?: list<array{0: float, 1: float}>, vib?: float}
+     */
+    private static function moved(array $note): array
+    {
+        $kept = [];
+        $points = [];
+
+        foreach (array_slice(is_array($note['bend'] ?? null) ? $note['bend'] : [], 0, 32) as $point) {
+            if (is_array($point) && is_numeric($point[0] ?? null) && is_numeric($point[1] ?? null)) {
+                $points[] = [self::number($point[0], 0, 1024), self::number($point[1], -24, 24)];
+            }
+        }
+
+        if ($points !== []) {
+            usort($points, fn (array $a, array $b) => $a[0] <=> $b[0]);
+            $kept['bend'] = $points;
+        }
+
+        if (is_numeric($note['vib'] ?? null) && $note['vib'] > 0) {
+            $kept['vib'] = self::number($note['vib'], 0, 2);
+        }
+
+        return $kept;
+    }
+
+    /**
      * Notes in time order: pitch, start, length, loudness.
      *
      * @param  array<mixed>  $notes
-     * @return list<array{p: int, t: float, d: float, v: float}>
+     * @return list<array<string, mixed>>
      */
     private static function notes(array $notes, int $room): array
     {
@@ -137,6 +167,7 @@ final class SongContent
                 't' => self::number($note['t'], 0, 4096),
                 'd' => self::number($note['d'] ?? 0.25, 0.01, 1024),
                 'v' => self::number($note['v'] ?? 0.8, 0, 1),
+                ...self::moved($note),
             ];
         }
 

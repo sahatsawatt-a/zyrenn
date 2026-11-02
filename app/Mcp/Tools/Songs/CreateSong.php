@@ -16,7 +16,7 @@ Create a song in the Music app: its tempo (beats a minute), beats to a bar, how 
 over, its key ("key" C to B, "scale" major or minor), and its tracks. Without "tracks" it starts with a drum kit and a piano, empty. Each track is
 {"name", "kind": "drums" or "notes", "instrument", "notes": [...]}; drums play "kit" or "electro";
 notes play the recorded "piano" (a grand), "strings" (cellos low, violins high), "cello",
-"contrabass", "violin", "guitar" (acoustic), "eguitar" (electric, clean), "jazzguitar", "overdrive" (electric, driven), "harp", "horn", "trumpet", "flute", "ebass" (electric
+"contrabass", "violin", "guitar" (acoustic), "eguitar" (electric, clean), "jazzguitar", "overdrive" (electric, driven), "rockguitar" (electric, a rock lead), "harp", "horn", "trumpet", "flute", "ebass" (electric
 bass), or the synthesised "choir", "timpani", "keys" (electric piano), "bass", "lead", "pad", "pluck",
 "bell", "fm-piano". A track of "kind": "audio" is made empty, for recording in the app (a vocal).
 

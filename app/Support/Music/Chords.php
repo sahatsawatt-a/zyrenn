@@ -15,7 +15,7 @@ final class Chords
 
     /** Each kind of chord by what follows its root, as steps above it. */
     public const QUALITIES = [
-        '' => [0, 4, 7], 'maj' => [0, 4, 7], 'M' => [0, 4, 7],
+        '' => [0, 4, 7], '5' => [0, 7, 12], 'maj' => [0, 4, 7], 'M' => [0, 4, 7],
         'm' => [0, 3, 7], 'min' => [0, 3, 7], '-' => [0, 3, 7],
         '7' => [0, 4, 7, 10], 'maj7' => [0, 4, 7, 11], 'M7' => [0, 4, 7, 11],
         'm7' => [0, 3, 7, 10], 'min7' => [0, 3, 7, 10],
