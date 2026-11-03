@@ -183,6 +183,9 @@ watchEffect(() => {
 });
 
 function onTitleInput(): void {
+    // One line of words, however it wraps: a line break pasted in is a space
+    title.value = title.value.replace(/\s*[\r\n]+\s*/g, ' ');
+
     if (meta) {
         meta.set('title', title.value);
 
@@ -423,21 +426,22 @@ const statusLabel = computed(() => {
             :class="isWide ? 'max-w-none' : 'max-w-[800px]'"
         >
             <NoteSequence v-if="sequence" :sequence="sequence" at="top" />
-            <input
+            <!-- Grows with its words: a long title wraps rather than being cut -->
+            <textarea
                 ref="titleInput"
                 v-model="title"
-                type="text"
+                rows="1"
                 maxlength="255"
                 placeholder="Untitled"
                 aria-label="Note title"
                 :readonly="
                     !editable || (shared !== null && !shared.synced.value)
                 "
-                class="placeholder:text-muted-foreground/60 w-full bg-transparent text-3xl font-bold tracking-tight outline-none sm:text-4xl print:hidden"
+                class="placeholder:text-muted-foreground/60 field-sizing-content w-full resize-none overflow-hidden bg-transparent text-3xl font-bold tracking-tight break-words outline-none sm:text-4xl print:hidden"
                 @input="onTitleInput"
                 @keydown.enter.prevent="focusEditor"
             />
-            <!-- An input is one line and clips a long title on paper; this wraps -->
+            <!-- The title on paper -->
             <h1
                 class="note-print-title hidden text-4xl font-bold tracking-tight break-words print:block"
             >

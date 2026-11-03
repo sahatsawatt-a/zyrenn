@@ -60,7 +60,7 @@ const failedDesk = await runBoard(
         await saved(page);
         // The shared copy in: arriving later, it puts the cursor back at the start
         await page
-            .locator('input[aria-label="Note title"]:not([readonly])')
+            .locator('[aria-label="Note title"]:not([readonly])')
             .waitFor();
 
         // ---------------------------------------- Written as a bare link
