@@ -83,6 +83,9 @@ const copy = async () => {
                 />
             </label>
 
+            <!-- What only some kinds ask, once it is shared -->
+            <slot v-if="url" />
+
             <div v-if="url" class="flex items-center gap-2">
                 <input
                     :value="url"

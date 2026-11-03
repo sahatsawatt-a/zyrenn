@@ -10,6 +10,7 @@ use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Settings;
+use App\Support\PublicLink;
 use Database\Factories\Exercise\ExerciseFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -73,7 +74,17 @@ class Exercise extends Model
         ];
     }
 
-    /** Its public link, while it is shared. */
+    /** The link it is being done through, while it is. */
+    private ?string $reachedBy = null;
+
+    /** Done through this link: its own, or a shared folder's. */
+    public function reachedThrough(string $token): static
+    {
+        $this->reachedBy = $token;
+
+        return $this;
+    }
+
     /**
      * What is sent to someone doing it by its link, its Drive pictures (in a
      * question, a why, a model answer) at the link's own address: they are not
@@ -84,12 +95,14 @@ class Exercise extends Model
      */
     public function sharedPayload(array $payload): array
     {
-        if ($this->share_token === null) {
+        $token = $this->reachedBy ?? $this->share_token;
+
+        if ($token === null) {
             return $payload;
         }
 
         $json = (string) json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
-        $shared = (string) preg_replace('#(?<![\w/])/drive/files/([A-Za-z0-9]+)(?:/(?:original|raw))?#', '/shared/exercises/'.$this->share_token.'/files/$1', $json);
+        $shared = (string) preg_replace('#(?<![\w/])/drive/files/([A-Za-z0-9]+)(?:/(?:original|raw))?#', '/shared/exercises/'.$token.'/files/$1', $json);
 
         return (array) json_decode($shared, true);
     }
@@ -100,9 +113,10 @@ class Exercise extends Model
         return str_contains((string) json_encode([$this->intro, $this->questions], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '/drive/files/'.$fileRef);
     }
 
+    /** Its public link, while it is shared. */
     public function shareUrl(): ?string
     {
-        return $this->share_token !== null ? route('exercises.public', $this->share_token) : null;
+        return $this->share_token !== null ? PublicLink::to('exercises.public', $this->share_token) : null;
     }
 
     protected function revisedBy(): array

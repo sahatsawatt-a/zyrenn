@@ -13,6 +13,7 @@ use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Results;
 use App\Support\Exercise\Settings;
+use App\Support\Folders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,14 +35,19 @@ class ExerciseController extends Controller
      */
     public function index(Request $request): Response
     {
+        $owner = $this->owner($request);
+        $folder = $request->filled('folder') ? Folders::open(ExerciseFolder::class, $owner, (string) $request->input('folder')) : null;
+
         return $this->browse(
             $request,
             'exercises/Index',
             'exercises',
-            $this->owner($request)->exercises(),
+            $owner->exercises(),
             ['title', 'intro'],
             fn (Exercise $exercise) => ['questions' => count($exercise->live())],
-        );
+        )->with('folderShare', $folder && $request->user()->can('update', $folder)
+            ? ['ref_id' => $folder->ref_id, 'url' => $folder->shareUrl(), 'later' => $folder->share_later]
+            : null);
     }
 
     /**

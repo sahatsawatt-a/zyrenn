@@ -3,6 +3,7 @@
 use App\Http\Controllers\Exercise\ExerciseAttemptController;
 use App\Http\Controllers\Exercise\ExerciseController;
 use App\Http\Controllers\Exercise\ExerciseFolderController;
+use App\Http\Controllers\Exercise\ExerciseFolderShareController;
 use App\Http\Controllers\Exercise\ExerciseShareController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
 use Illuminate\Support\Facades\Route;
@@ -19,6 +20,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('exercise-folders', ExerciseFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['exercise-folders' => 'folder']);
+
+    // A folder's public link, switched on and off by them
+    Route::prefix('exercise-folders/{folder}')->name('exercise-folders.share.')->group(function () {
+        Route::post('share', [ExerciseFolderShareController::class, 'store'])->name('store');
+        Route::put('share', [ExerciseFolderShareController::class, 'update'])->name('update');
+        Route::delete('share', [ExerciseFolderShareController::class, 'destroy'])->name('destroy');
+    });
 
     Route::prefix('exercises/{exercise}')->name('exercises.')->group(function () {
         // Done somewhere other than its page: a note's block
@@ -45,8 +53,13 @@ Route::middleware('throttle:120,1')->group(function () {
     Route::post('shared/notes/{token}/exercises/{exercise}/check', [SharedExerciseController::class, 'check'])->name('notes.public.exercises.check');
 });
 
-// An exercise shared with anyone who has its link: done signed in, or as a
-// guest by a name kept on their browser, each try kept for its owners
+// A folder of exercises shared by one link: the page of what it holds
+Route::get('shared/exercise-folders/{token}', [ExerciseFolderShareController::class, 'show'])
+    ->middleware('throttle:120,1')->name('exercise-folders.public');
+
+// An exercise shared with anyone who has its link, its own or its folder's:
+// done signed in, or as a guest by a name kept on their browser, each try kept
+// for its owners
 Route::middleware('throttle:120,1')->prefix('shared/exercises/{token}')->name('exercises.public')->group(function () {
     Route::get('/', [ExerciseShareController::class, 'show']);
     Route::get('doing', [ExerciseShareController::class, 'doing'])->name('.doing');

@@ -14,6 +14,7 @@ use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\NoteOrder;
 use App\Support\Note\PageLinks;
+use App\Support\PublicLink;
 use Carbon\CarbonInterface;
 use Database\Factories\Note\NoteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -137,7 +138,7 @@ class Note extends Model
     /** Its public link, while it is shared; null while it isn't. */
     public function shareUrl(): ?string
     {
-        return $this->share_token !== null ? route('notes.public', $this->share_token) : null;
+        return $this->share_token !== null ? PublicLink::to('notes.public', $this->share_token) : null;
     }
 
     /**

@@ -54,7 +54,7 @@ class NoteShareTest extends TestCase
 
         $url = $this->actingAs($owner)->postJson(route('notes.share.store', $note))->assertOk()->json('url');
         $token = $note->fresh()->share_token;
-        $this->assertSame(route('notes.public', $token), $url);
+        $this->assertStringEndsWith(route('notes.public', $token, false), $url);
         // Asked again: the same link
         $this->actingAs($owner)->postJson(route('notes.share.store', $note))->assertJsonPath('url', $url);
         $this->actingAs($owner)->get(route('notes.show', $note))->assertInertia(fn (Assert $page) => $page->where('note.share_url', $url));

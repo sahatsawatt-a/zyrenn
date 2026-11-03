@@ -42,7 +42,9 @@ await runBoard(
         await test('note-share-dialog').waitFor();
         await test('note-share-switch').click();
         await test('note-share-url').waitFor();
-        const url = await test('note-share-url').inputValue();
+        // Given at the public address when there is one; here, this one
+        const given = await test('note-share-url').inputValue();
+        const url = base + new URL(given).pathname;
         check(
             'switched on, it has a link of its own to copy',
             /\/shared\/notes\/[A-Za-z0-9]{40}$/.test(url),

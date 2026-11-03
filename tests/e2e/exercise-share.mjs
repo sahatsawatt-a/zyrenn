@@ -51,7 +51,9 @@ const failedDesk = await runBoard(
         await test('exercise-share-dialog').waitFor();
         await test('exercise-share-switch').click();
         await test('exercise-share-url').waitFor();
-        const url = await test('exercise-share-url').inputValue();
+        // Given at the public address when there is one; here, this one
+        const given = await test('exercise-share-url').inputValue();
+        const url = base + new URL(given).pathname;
         check(
             'switched on, it has a link of its own to copy',
             /\/shared\/exercises\/[A-Za-z0-9]{40}$/.test(url),

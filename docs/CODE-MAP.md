@@ -53,7 +53,7 @@ Each feature keeps the same shape front and back:
 ### Exercises
 
 - **Backend:**
-    - `Http/Controllers/Exercise` (list, page with Do it / Edit / Results, `doing` for a note's block, `pick`; tries in `ExerciseAttemptController`; a public note's in `SharedExerciseController`, checked and nothing kept; shared by a link and done by a guest or someone signed in in `ExerciseShareController`), `Models/Exercise` (exercises, folders, `ExerciseAttempt`), `Support/Exercise` (`Questions` each kind kept, shown without its answer, drafts; `Marking` checks an answer; `Attempts` a try started, answered, handed in; `Doing` what a page doing it is sent; `Results`; `Portable` for a note's export; `Guest` who a guest is, by cookie; `FromQuiz` a note's quiz made one)
+    - `Http/Controllers/Exercise` (list, page with Do it / Edit / Results, `doing` for a note's block, `pick`; tries in `ExerciseAttemptController`; a public note's in `SharedExerciseController`, checked and nothing kept; shared by a link and done by a guest or someone signed in in `ExerciseShareController`, a whole folder by one link in `ExerciseFolderShareController`; such links at the public address through `Support/PublicLink`), `Models/Exercise` (exercises, folders, `ExerciseAttempt`), `Support/Exercise` (`Questions` each kind kept, shown without its answer, drafts; `Marking` checks an answer; `Attempts` a try started, answered, handed in; `Doing` what a page doing it is sent; `Results`; `Portable` for a note's export; `Guest` who a guest is, by cookie; `FromQuiz` a note's quiz made one)
     - `routes/features/exercises.php`
     - MCP `Mcp/Tools/Exercises`
 - **Frontend:**

@@ -7,6 +7,7 @@ use App\Http\Controllers\Drive\DriveFileController;
 use App\Models\Drive\DriveFile;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseAttempt;
+use App\Models\Exercise\ExerciseFolder;
 use App\Models\User;
 use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
@@ -29,7 +30,9 @@ use Symfony\Component\HttpFoundation\Response;
  * the name they give, kept on their browser (Guest). Either way each try is
  * kept, its settings hold as on its own page, and its owners see it among
  * the results. A try is found by the link and by who is asking, never by
- * its number alone.
+ * its number alone. The same goes for an exercise reached through a shared
+ * folder (ExerciseFolderShareController), whose token is the folder's secret
+ * and its ref_id: nothing here depends on which kind of link it is.
  */
 class ExerciseShareController extends Controller
 {
@@ -66,6 +69,7 @@ class ExerciseShareController extends Controller
             'title' => $exercise->title,
             'doing' => $exercise->sharedPayload(Doing::of($exercise, $who, false)),
             'who' => self::said($who),
+            'folder' => self::folderOf($token),
         ])->toResponse($request);
 
         // Not for search engines: a link someone was given, not a page to find
@@ -174,7 +178,31 @@ class ExerciseShareController extends Controller
     {
         abort_if(strlen($token) < 32, 404);
 
-        return Exercise::query()->where('share_token', $token)->firstOrFail();
+        if (str_contains($token, '-')) {
+            [$secret, $ref] = explode('-', $token, 2);
+            $folder = ExerciseFolder::query()->where('share_token', $secret)->firstOrFail();
+
+            return $folder->sharedExercises()->where('ref_id', $ref)->firstOrFail()->reachedThrough($token);
+        }
+
+        return Exercise::query()->where('share_token', $token)->firstOrFail()->reachedThrough($token);
+    }
+
+    /**
+     * The folder an exercise was reached through, to go back to.
+     *
+     * @return array{title: string, url: string}|null
+     */
+    private static function folderOf(string $token): ?array
+    {
+        if (! str_contains($token, '-')) {
+            return null;
+        }
+
+        $secret = explode('-', $token, 2)[0];
+        $name = (string) ExerciseFolder::query()->where('share_token', $secret)->value('name');
+
+        return ['title' => $name, 'url' => route('exercise-folders.public', $secret, false)];
     }
 
     /** Who is doing it: signed in, or the guest this browser is; nobody yet. */

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { Head } from '@inertiajs/vue3';
-import { LogIn } from '@lucide/vue';
+import { Head, Link } from '@inertiajs/vue3';
+import { ArrowLeft, LogIn } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -21,6 +21,8 @@ const props = defineProps<{
     title: string;
     doing: Doing;
     who: Who | null;
+    // Reached through a shared folder: where to go back to
+    folder: { title: string; url: string } | null;
 }>();
 
 const who = ref<Who | null>(props.who);
@@ -62,6 +64,14 @@ const start = async () => {
             class="mx-auto grid w-full max-w-3xl flex-1 content-start gap-4 px-4 py-6 sm:py-10"
             data-test="shared-exercise"
         >
+            <Link
+                v-if="folder"
+                :href="folder.url"
+                class="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-sm"
+                data-test="shared-exercise-back"
+            >
+                <ArrowLeft class="size-3.5" /> {{ folder.title }}
+            </Link>
             <h1 class="text-xl font-semibold break-words sm:text-2xl">
                 {{ title || 'Exercise' }}
             </h1>
