@@ -156,12 +156,13 @@ usePresence(
                 toast.info('Someone deleted this exercise.');
                 router.visit(index());
             } else if (
+                // Not in its editor (doing it, or its results): nothing of
+                // theirs to lose, and what they see must be what is marked
+                !editor.value ||
                 !props.editable ||
-                editor.value?.canCatchUp(change.revision)
+                editor.value.canCatchUp(change.revision)
             ) {
                 theirs();
-            } else if (!editor.value) {
-                stale = true;
             }
         },
     },

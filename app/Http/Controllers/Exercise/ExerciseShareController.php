@@ -13,6 +13,7 @@ use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Guest;
+use App\Support\Exercise\QuestionChanged;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -141,10 +142,12 @@ class ExerciseShareController extends Controller
     {
         $exercise = self::shared($token);
         $try = self::theirTry($request, $exercise, $attempt);
-        $request->validate(['answer' => ['present']]);
+        $request->validate(['answer' => ['present'], 'asked' => ['sometimes', 'string', 'max:32']]);
 
         try {
-            return response()->json($exercise->sharedPayload(Attempts::answer($try, $exercise, $question, $request->input('answer'))));
+            return response()->json($exercise->sharedPayload(Attempts::answer($try, $exercise, $question, $request->input('answer'), $request->input('asked'))));
+        } catch (QuestionChanged $changed) {
+            return response()->json(['message' => $changed->getMessage(), 'changed' => true], 409);
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }

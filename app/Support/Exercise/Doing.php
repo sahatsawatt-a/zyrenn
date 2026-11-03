@@ -25,7 +25,8 @@ final class Doing
         // A try's own order; before one, the order it will have (one nobody
         // keeps, a new one each time it is opened)
         $seed = $open !== null ? $open->seed : ($who ? Attempts::seed($exercise, $who) : random_int(1, 2_000_000_000));
-        $questions = $exercise->live();
+        // Those whose values change, filled in as this try asks them
+        $questions = Values::allAsked($exercise->live(), $seed, $open->drawn ?? []);
 
         if ($rules['shuffle']) {
             $questions = Questions::shuffled($questions, $seed, 'questions');
@@ -40,7 +41,9 @@ final class Doing
             'questions' => array_map(fn (array $question) => Questions::shown($question, $seed, $rules['shuffle_options']), $questions),
             'attempt' => $open ? Attempts::going($open, $exercise) : null,
             'mine' => $who ? self::mine($exercise, $who) : null,
-            'key' => $editable ? self::key($exercise) : null,
+            'key' => $editable ? self::key($questions) : null,
+            // With no try to keep them, its numbers are told apart by this
+            ...($who === null ? ['seed' => $seed] : []),
         ];
     }
 
@@ -71,13 +74,14 @@ final class Doing
     /**
      * Every question's answer and why, by id, for paper.
      *
+     * @param  list<array<string, mixed>>  $questions  as they are shown
      * @return array<string, array{right: mixed, words: string, why: array<string, mixed>|null}>
      */
-    public static function key(Exercise $exercise): array
+    public static function key(array $questions): array
     {
         $key = [];
 
-        foreach ($exercise->live() as $question) {
+        foreach ($questions as $question) {
             $key[$question['id']] = Questions::solution($question);
         }
 

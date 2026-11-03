@@ -8,6 +8,7 @@ use App\Models\Exercise\ExerciseAttempt;
 use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
+use App\Support\Exercise\QuestionChanged;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -42,10 +43,12 @@ class ExerciseAttemptController extends Controller
     public function answer(Request $request, Exercise $exercise, ExerciseAttempt $attempt, string $question): JsonResponse
     {
         $this->theirs($request, $exercise, $attempt);
-        $request->validate(['answer' => ['present']]);
+        $request->validate(['answer' => ['present'], 'asked' => ['sometimes', 'string', 'max:32']]);
 
         try {
-            return response()->json(Attempts::answer($attempt, $exercise, $question, $request->input('answer')));
+            return response()->json(Attempts::answer($attempt, $exercise, $question, $request->input('answer'), $request->input('asked')));
+        } catch (QuestionChanged $changed) {
+            return response()->json(['message' => $changed->getMessage(), 'changed' => true], 409);
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }

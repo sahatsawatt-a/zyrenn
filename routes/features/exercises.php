@@ -33,6 +33,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('doing', [ExerciseController::class, 'doing'])->name('doing');
         // How everyone did, for its owners and editors
         Route::get('results', [ExerciseController::class, 'results'])->name('results');
+        // A question as it would come out, for its writer
+        Route::post('preview', [ExerciseController::class, 'preview'])->name('preview');
         // Its public link, switched on and off by them
         Route::post('share', [ExerciseShareController::class, 'store'])->name('share.store');
         Route::delete('share', [ExerciseShareController::class, 'destroy'])->name('share.destroy');

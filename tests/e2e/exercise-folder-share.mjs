@@ -172,6 +172,10 @@ const failedDesk = await runBoard(
         } finally {
             await stranger.close();
         }
+
+        // Off the folder before it is cleared away: its exercises going tell
+        // this page to load again, and the folder would be gone by then
+        await open(page, `${base}/exercises`);
     },
     { canvas: false },
 );

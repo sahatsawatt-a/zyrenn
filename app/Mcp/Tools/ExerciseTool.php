@@ -8,6 +8,7 @@ use App\Models\Owner;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Settings;
+use App\Support\Exercise\Values;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -35,6 +36,18 @@ A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas
   written   "answer": "model answer, Markdown"   the doer writes theirs, sees this, says if they had it
   order     "items": ["first", "second", "third"]   written in the right order; shown shuffled
   match     "pairs": [{"left": "LED", "right": "Light"}, ...]   right-hand side shown shuffled
+"choice"/"choices" may add "shuffle": true or false, its options shuffled or as written whatever the
+exercise's settings say.
+Values that change each try: "vars" names ranges {"from": 3, "to": 24, "step": 1} and lists
+{"pick": [1, 2.2, "Mali"]}; "where" (optional) is a formula saying which draws to use. Then {{V}} and
+{{= V / R}} work in the prompt, hint, why, unit, options, items, pairs, accepted and a model answer, and
+a number's or truefalse's "answer" may be a formula: "answer": "V / R", "answer": "V > 12". Formulas have
++ - * / % ^, = != < <= > >=, and or not, if, round, floor, ceil, abs, min, max, sum, sqrt, exp, ln, log,
+sin cos tan (radians), sind cosd tand (degrees), asin asind and so on, gcd, lcm, fact, comb, perm, pi, e.
+Each try draws its own, kept for that try; only the filled-in question reaches the page. Draws whose
+options come out alike are skipped. Without "vars" a question is fixed and its words stay as written.
+On saving it is drawn many times and refused by number on a formula error, an impossible "where", or an
+answer too long to type with no "tolerance" ("tolerance" stays a number; round() the formula or give one).
 TEXT;
 
     protected function noun(): string
@@ -131,6 +144,7 @@ TEXT;
             'items' => isset($question['items']) ? array_column(Questions::shuffled($question['items'], 1, $question['id']), 'text') : null,
             'left' => isset($question['pairs']) ? array_column($question['pairs'], 'left') : null,
             'right' => isset($question['pairs']) ? array_column(Questions::shuffled($question['pairs'], 1, $question['id']), 'right') : null,
-        ], fn ($value) => $value !== null && $value !== ''), $exercise->live());
+            // One draw of any whose values change: never a formula
+        ], fn ($value) => $value !== null && $value !== ''), Values::allAsked($exercise->live(), 1));
     }
 }

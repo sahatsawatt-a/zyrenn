@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $guest_key
  * @property array<string, mixed> $answers
  * @property array<string, array{right: bool, points: int}> $marks
+ * @property array<string, array<string, mixed>>|null $drawn the values its changing questions came out with, by question id
  * @property int $seed
  * @property int $score
  * @property int $total
@@ -59,6 +60,7 @@ class ExerciseAttempt extends Model
         return [
             'answers' => 'array',
             'marks' => 'array',
+            'drawn' => 'array',
             'seed' => 'integer',
             'score' => 'integer',
             'total' => 'integer',

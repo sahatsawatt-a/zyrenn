@@ -5,6 +5,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import DocView from '@/features/chat/components/DocView.vue';
+import { ExerciseError } from '../lib/exercises';
 import type {
     Answer,
     Doc,
@@ -147,10 +148,35 @@ async function ensureAttempt(): Promise<number | null> {
     return attemptId.value;
 }
 
-const fail = (thrown: unknown) =>
+/**
+ * The question changed since this page was sent it: nothing was kept, so it is
+ * loaded again and they answer what is there now.
+ */
+const loadAgain = async (thrown: ExerciseError) => {
+    toast.info(thrown.message);
+
+    try {
+        emit('reloaded', await props.doer.load());
+    } catch (again) {
+        toast.error(
+            again instanceof Error ? again.message : 'That didn’t go through.',
+        );
+    }
+};
+
+const fail = (thrown: unknown) => {
+    if (
+        thrown instanceof ExerciseError &&
+        thrown.status === 409 &&
+        (thrown.answer as { changed?: boolean } | null)?.changed
+    ) {
+        return loadAgain(thrown);
+    }
+
     toast.error(
         thrown instanceof Error ? thrown.message : 'That didn’t go through.',
     );
+};
 
 /** Checked now: marked, with the right answer and why. */
 async function check(question: ShownQuestion) {
@@ -167,6 +193,7 @@ async function check(question: ShownQuestion) {
             question.id,
             answer,
             answers,
+            question.asked,
         );
 
         if ('right' in mark) {
@@ -212,6 +239,7 @@ const keep = (question: ShownQuestion) => {
                         question.id,
                         answers[question.id],
                         answers,
+                        question.asked,
                     );
                 } catch (thrown) {
                     fail(thrown);
@@ -268,12 +296,21 @@ async function handIn() {
                             q.id,
                             answers[q.id],
                             answers,
+                            q.asked,
                         ),
                     ),
             );
         }
 
-        const done = await props.doer.finish(attempt, answers);
+        const done = await props.doer.finish(
+            attempt,
+            answers,
+            Object.fromEntries(
+                props.doing.questions.flatMap((q) =>
+                    q.asked ? [[q.id, q.asked]] : [],
+                ),
+            ),
+        );
         result.value = done;
 
         if (done.mine) {

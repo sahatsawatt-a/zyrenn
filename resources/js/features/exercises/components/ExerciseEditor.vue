@@ -430,7 +430,7 @@ const textArea =
                     Left out until it is whole: {{ drafts[question.id] }}
                 </p>
                 <div v-if="open === question.id" class="border-t px-3 py-3">
-                    <QuestionForm :question="question" />
+                    <QuestionForm :question="question" :ref-id="refId" />
                 </div>
             </li>
         </ol>

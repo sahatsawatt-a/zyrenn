@@ -105,6 +105,7 @@ final class Attempts
             }
 
             $attempt->seed = self::seed($exercise, $who);
+            $attempt->drawn = Values::drawnFor($exercise->live(), $attempt->seed) ?: null;
             $attempt->total = $exercise->total();
             $attempt->started_at = Carbon::now();
             $attempt->save();
@@ -117,17 +118,25 @@ final class Attempts
      * An answer to one question, kept. When answers show after each
      * question, it is marked at once and can't be changed; what it came to
      * goes back with the right answer and why. Otherwise it can be changed
-     * until the try is handed in, and nothing is said of it yet.
+     * until the try is handed in, and nothing is said of it yet. Given what the
+     * page was showing, an answer to something else is refused and not kept.
      *
+     * @param  string|null  $asked  the mark of what the page was showing (Questions::asked)
      * @return array<string, mixed> what the page is told of it
+     *
+     * @throws QuestionChanged
      */
-    public static function answer(ExerciseAttempt $attempt, Exercise $exercise, string $questionId, mixed $answer): array
+    public static function answer(ExerciseAttempt $attempt, Exercise $exercise, string $questionId, mixed $answer, ?string $asked = null): array
     {
         if ($attempt->finished()) {
             throw new ExerciseProblem('This try has been handed in.');
         }
 
-        $question = self::question($exercise, $questionId);
+        $question = self::question(self::asked($attempt, $exercise), $questionId);
+
+        if ($asked !== null && ! hash_equals(Questions::asked($question), $asked)) {
+            throw new QuestionChanged;
+        }
 
         if (! Marking::fits($question, $answer)) {
             throw new ExerciseProblem('That isn\'t an answer this question takes.');
@@ -226,7 +235,7 @@ final class Attempts
             $answers = $attempt->answers ?? [];
             $marks = [];
 
-            foreach ($exercise->live() as $question) {
+            foreach (self::asked($attempt, $exercise) as $question) {
                 $marks[$question['id']] = Marking::mark($question, $answers[$question['id']] ?? null);
             }
 
@@ -258,7 +267,7 @@ final class Attempts
         $marks = $attempt->marks ?? [];
         $byId = [];
 
-        foreach ($exercise->live() as $question) {
+        foreach (self::asked($attempt, $exercise) as $question) {
             if (isset($marks[$question['id']])) {
                 $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $reveal, finished: true);
             }
@@ -284,7 +293,7 @@ final class Attempts
         $byId = [];
         $models = [];
 
-        foreach ($exercise->live() as $question) {
+        foreach (self::asked($attempt, $exercise) as $question) {
             if (isset($marks[$question['id']])) {
                 $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal']);
             }
@@ -300,19 +309,29 @@ final class Attempts
     /**
      * Answers checked without keeping anything: for a note read through its
      * public link, by someone who may not be signed in. Each answer given is
-     * marked; once `finished`, the rest are too, and the score said.
+     * marked; once `finished`, the rest are too, and the score said. With no
+     * try to keep its values, the page says which seed it was sent: nothing
+     * here is kept, so nothing is gained by naming another. An answer to
+     * something other than what is asked now is refused.
      *
      * @param  array<array-key, mixed>  $answers  by question id
+     * @param  array<array-key, mixed>  $shown  the mark of what the page was showing, by question id
      * @return array<string, mixed>
+     *
+     * @throws QuestionChanged
      */
-    public static function check(Exercise $exercise, array $answers, bool $finished): array
+    public static function check(Exercise $exercise, array $answers, bool $finished, int $seed = 1, array $shown = []): array
     {
         $rules = $exercise->rules();
         $marks = [];
         $score = 0;
 
-        foreach ($exercise->live() as $question) {
+        foreach (Values::allAsked($exercise->live(), $seed) as $question) {
             $given = $answers[$question['id']] ?? null;
+
+            if ($given !== null && is_string($shown[$question['id']] ?? null) && ! hash_equals(Questions::asked($question), $shown[$question['id']])) {
+                throw new QuestionChanged;
+            }
 
             if (! $finished && $given === null) {
                 continue;
@@ -366,11 +385,22 @@ final class Attempts
     }
 
     /**
+     * The questions as this try asks them, with the values it came out with.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private static function asked(ExerciseAttempt $attempt, Exercise $exercise): array
+    {
+        return Values::allAsked($exercise->live(), $attempt->seed, $attempt->drawn ?? []);
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $questions
      * @return array<string, mixed>
      */
-    private static function question(Exercise $exercise, string $id): array
+    private static function question(array $questions, string $id): array
     {
-        foreach ($exercise->live() as $question) {
+        foreach ($questions as $question) {
             if ($question['id'] === $id) {
                 return $question;
             }

@@ -49,6 +49,8 @@ export type ShownQuestion = {
     prompt: Doc;
     points: number;
     hint: Doc;
+    // A mark of what it asks, sent back with an answer
+    asked?: string;
     options?: Choice[];
     unit?: string;
     items?: Choice[];
@@ -114,6 +116,8 @@ export type Doing = {
     // Every answer, for paper: only for those who may change it
     key: Record<string, Solution> | null;
     editable?: boolean;
+    // With no try to keep them, which values it was sent
+    seed?: number;
 };
 
 export type Finished = {
@@ -128,6 +132,11 @@ export type Option = { id: string; text: string; right: boolean };
 export type Item = { id: string; text: string };
 export type Pair = { id: string; left: string; right: string; rid?: string };
 
+/** A value that changes each try: a range, or a list to pick from. */
+export type Var =
+    | { from: number; to: number; step?: number }
+    | { pick: (number | string)[] };
+
 export type Question = {
     id: string;
     kind: QuestionKind;
@@ -135,8 +144,16 @@ export type Question = {
     points: number;
     hint: string;
     why: string;
+    // Values drawn each try, written in its words as {{V}} or {{= V / R}}
+    // (App\Support\Exercise\Values); none, and it stays as written
+    vars?: Record<string, Var>;
+    // A formula saying which draws to use
+    where?: string;
     options?: Option[];
-    // True or false, a number, or a written question's model answer
+    // Its options shuffled or as written, whatever the exercise says
+    shuffle?: boolean;
+    // True or false, a number, or a written question's model answer; with
+    // values, a number's or true or false's may be a formula
     answer?: boolean | number | string;
     tolerance?: number;
     tolerance_kind?: 'amount' | 'percent';
@@ -295,10 +312,14 @@ export type Doer = {
         question: string,
         answer: Answer,
         all: Record<string, Answer>,
+        // What the page was showing: changed since, it is refused (409)
+        asked?: string,
     ) => Promise<Mark | { kept: true } | Asked>;
     finish: (
         attempt: number | null,
         all: Record<string, Answer>,
+        // What the page was showing, by question
+        asked?: Record<string, string>,
     ) => Promise<Finished>;
     kept: boolean;
 };
@@ -308,7 +329,7 @@ export const signedIn = (ref: string): Doer => ({
     kept: true,
     load: () => call<Doing>(exerciseRoutes.doing.url(ref)),
     start: () => call(attemptRoutes.store.url(ref), 'POST', {}),
-    answer: (attempt, question, answer) =>
+    answer: (attempt, question, answer, _all, asked) =>
         call(
             attemptRoutes.answer.url({
                 exercise: ref,
@@ -316,7 +337,7 @@ export const signedIn = (ref: string): Doer => ({
                 question,
             }),
             'PUT',
-            { answer },
+            { answer, asked },
         ),
     finish: (attempt) =>
         call(
@@ -338,7 +359,7 @@ export const throughShare = (token: string): Doer => ({
     kept: true,
     load: () => call<Doing>(sharedRoutes.doing.url(token)),
     start: () => call(sharedRoutes.attempts.store.url(token), 'POST', {}),
-    answer: (attempt, question, answer) =>
+    answer: (attempt, question, answer, _all, asked) =>
         call(
             sharedRoutes.attempts.answer.url({
                 token,
@@ -346,7 +367,7 @@ export const throughShare = (token: string): Doer => ({
                 question,
             }),
             'PUT',
-            { answer },
+            { answer, asked },
         ),
     finish: (attempt) =>
         call(
@@ -365,24 +386,46 @@ export const nameGuest = (token: string, name: string) =>
 /** Doing it through a note's public link: checked, nothing kept. */
 export const throughLink = (token: string, ref: string): Doer => {
     const at = { token, exercise: ref };
-    const check = (answers: Record<string, Answer>, finished: boolean) =>
+    // Nothing is kept here, so the numbers it was sent are marked by its seed
+    let seed: number | undefined;
+    const check = (
+        answers: Record<string, Answer>,
+        finished: boolean,
+        asked: Record<string, string> = {},
+    ) =>
         call<{
             marks: Record<string, Mark | { kept: true } | Asked>;
             attempt?: AttemptShown;
-        }>(publicRoutes.check.url(at), 'POST', { answers, finished });
+        }>(publicRoutes.check.url(at), 'POST', {
+            answers,
+            finished,
+            seed,
+            asked,
+        });
 
     return {
         kept: false,
-        load: () => call<Doing>(publicRoutes.show.url(at)),
+        load: async () => {
+            const doing = await call<Doing>(publicRoutes.show.url(at));
+            seed = doing.seed;
+
+            return doing;
+        },
         start: async () => {
             throw new Error('Nothing is kept through a public link.');
         },
-        answer: async (_attempt, question, answer) =>
-            (await check({ [question]: answer }, false)).marks[question] ?? {
+        answer: async (_attempt, question, answer, _all, asked) =>
+            (
+                await check(
+                    { [question]: answer },
+                    false,
+                    asked ? { [question]: asked } : {},
+                )
+            ).marks[question] ?? {
                 kept: true,
             },
-        finish: async (_attempt, all) => {
-            const done = await check(all, true);
+        finish: async (_attempt, all, asked) => {
+            const done = await check(all, true, asked);
 
             return {
                 attempt: done.attempt!,
@@ -491,6 +534,16 @@ export async function saveExercise(
         };
     }
 }
+
+/** One question as it would come out, with new values each time. */
+export type Preview = {
+    values: string | null;
+    question: ShownQuestion;
+    solution: Solution;
+};
+
+export const previewQuestion = (ref: string, question: Question) =>
+    call<Preview>(exerciseRoutes.preview.url(ref), 'POST', { question });
 
 export type Results = {
     people: {

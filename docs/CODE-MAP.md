@@ -53,12 +53,12 @@ Each feature keeps the same shape front and back:
 ### Exercises
 
 - **Backend:**
-    - `Http/Controllers/Exercise` (list, page with Do it / Edit / Results, `doing` for a note's block, `pick`; tries in `ExerciseAttemptController`; a public note's in `SharedExerciseController`, checked and nothing kept; shared by a link and done by a guest or someone signed in in `ExerciseShareController`, a whole folder by one link in `ExerciseFolderShareController`; such links at the public address through `Support/PublicLink`), `Models/Exercise` (exercises, folders, `ExerciseAttempt`), `Support/Exercise` (`Questions` each kind kept, shown without its answer, drafts; `Marking` checks an answer; `Attempts` a try started, answered, handed in; `Doing` what a page doing it is sent; `Results`; `Portable` for a note's export; `Guest` who a guest is, by cookie; `FromQuiz` a note's quiz made one)
+    - `Http/Controllers/Exercise` (list, page with Do it / Edit / Results, `doing` for a note's block, `pick`; tries in `ExerciseAttemptController`; a public note's in `SharedExerciseController`, checked and nothing kept; shared by a link and done by a guest or someone signed in in `ExerciseShareController`, a whole folder by one link in `ExerciseFolderShareController`; such links at the public address through `Support/PublicLink`), `Models/Exercise` (exercises, folders, `ExerciseAttempt`), `Support/Exercise` (`Questions` each kind kept, shown without its answer, drafts; `Values` numbers and names that change each try, drawn and filled in before anything else sees a question, `Maths` what its formulas add to `Support/Formula`; `Marking` checks an answer; `Attempts` a try started, answered, handed in; `Doing` what a page doing it is sent; `Results`; `Portable` for a note's export; `Guest` who a guest is, by cookie; `FromQuiz` a note's quiz made one)
     - `routes/features/exercises.php`
     - MCP `Mcp/Tools/Exercises`
 - **Frontend:**
     - `pages/exercises`
-    - `features/exercises` (`ExerciseRunner` doing one, `QuestionAnswer` each kind's answer, `ExerciseEditor` + `QuestionForm`, `ExerciseResults`, `ExercisePrint`, `ExercisePickerDialog`; `lib/exercises.ts` the calls; `pages/exercises/Shared.vue` its share link's page; `components/common/ShareLinkDialog.vue`, shared with notes)
+    - `features/exercises` (`ExerciseRunner` doing one, `QuestionAnswer` each kind's answer, `ExerciseEditor` + `QuestionForm` + `QuestionValues`, `ExerciseResults`, `ExercisePrint`, `ExercisePickerDialog`; `lib/exercises.ts` the calls; `pages/exercises/Shared.vue` its share link's page; `components/common/ShareLinkDialog.vue`, shared with notes)
     - a ```exercise block in a note (`features/notes/components/ExerciseBlock.vue`); words drawn by `features/chat/components/DocView.vue` (`full`: pictures and formulas)
 
 ### Maps, Trips (CMP-6, 7)

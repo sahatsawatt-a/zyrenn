@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Check, Plus, X } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,13 +13,14 @@ import {
 } from '@/components/ui/select';
 import { newId } from '../lib/exercises';
 import type { Question } from '../lib/exercises';
+import QuestionValues from './QuestionValues.vue';
 
 // One question as its writer changes it, each kind with its own fields: the
 // options and which are right, true or false, a number with its tolerance
 // and unit, the answers taken, an order, pairs, a model answer. What it asks
 // and why come first; points and a hint wait behind "More". Changed in
 // place: the editor saves the whole a moment later.
-const props = defineProps<{ question: Question }>();
+const props = defineProps<{ question: Question; refId: string }>();
 
 const more = ref(props.question.points !== 1 || props.question.hint !== '');
 
@@ -57,6 +58,42 @@ const moveIn = <T>(list: T[] | undefined, at: number, by: number) => {
 
     [list[at], list[to]] = [list[to], list[at]];
 };
+
+// ---- its options' order ----
+
+const OPTION_ORDERS = [
+    { value: 'follow', label: 'As the exercise says' },
+    { value: 'written', label: 'As written' },
+    { value: 'shuffled', label: 'Shuffled' },
+];
+
+const optionOrder = computed(() =>
+    props.question.shuffle === undefined
+        ? 'follow'
+        : props.question.shuffle
+          ? 'shuffled'
+          : 'written',
+);
+
+const setOptionOrder = (value: unknown) => {
+    if (value === 'follow') {
+        delete props.question.shuffle;
+    } else {
+        props.question.shuffle = value === 'shuffled';
+    }
+};
+
+// ---- values that change each try ----
+
+// Its answer may then be a formula, written as text
+const changing = computed(
+    () => Object.keys(props.question.vars ?? {}).length > 0,
+);
+
+// A true or false answer worked out from them, rather than one of the two
+const truthFormula = computed(() =>
+    typeof props.question.answer === 'string' ? props.question.answer : '',
+);
 
 // ---- a number ----
 
@@ -133,22 +170,47 @@ const addAccepted = () => props.question.accepted?.push('');
                     <X />
                 </Button>
             </div>
-            <Button
-                v-if="(question.options?.length ?? 0) < MAX"
-                variant="ghost"
-                size="sm"
-                class="justify-self-start"
-                data-test="question-add-option"
-                @click="addOption"
-            >
-                <Plus /> Option
-            </Button>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <Button
+                    v-if="(question.options?.length ?? 0) < MAX"
+                    variant="ghost"
+                    size="sm"
+                    data-test="question-add-option"
+                    @click="addOption"
+                >
+                    <Plus /> Option
+                </Button>
+                <label
+                    class="ml-auto flex items-center gap-2 text-xs font-medium"
+                >
+                    Their order
+                    <Select
+                        :model-value="optionOrder"
+                        @update:model-value="setOptionOrder"
+                    >
+                        <SelectTrigger
+                            class="w-44"
+                            data-test="question-option-order"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="order in OPTION_ORDERS"
+                                :key="order.value"
+                                :value="order.value"
+                                >{{ order.label }}</SelectItem
+                            >
+                        </SelectContent>
+                    </Select>
+                </label>
+            </div>
         </div>
 
         <!-- True or false -->
         <div
             v-else-if="question.kind === 'truefalse'"
-            class="flex items-center gap-2"
+            class="flex flex-wrap items-center gap-2"
         >
             <span class="text-xs font-medium">The answer</span>
             <Button
@@ -161,6 +223,18 @@ const addAccepted = () => props.question.accepted?.push('');
             >
                 {{ truth ? 'True' : 'False' }}
             </Button>
+            <Input
+                v-if="changing"
+                :model-value="truthFormula"
+                class="min-w-40 flex-1"
+                placeholder="Or a formula: V > 12"
+                data-test="question-truth-formula"
+                @update:model-value="
+                    question.answer = String($event).trim()
+                        ? String($event)
+                        : true
+                "
+            />
         </div>
 
         <!-- A number, its tolerance and unit -->
@@ -171,6 +245,14 @@ const addAccepted = () => props.question.accepted?.push('');
             <label class="grid gap-1 text-xs font-medium">
                 The answer
                 <Input
+                    v-if="changing"
+                    :model-value="String(question.answer ?? '')"
+                    placeholder="A formula: V / R"
+                    data-test="question-number-formula"
+                    @update:model-value="question.answer = String($event)"
+                />
+                <Input
+                    v-else
                     :model-value="String(question.answer ?? 0)"
                     inputmode="decimal"
                     data-test="question-number"
@@ -194,7 +276,7 @@ const addAccepted = () => props.question.accepted?.push('');
                         :model-value="question.tolerance_kind ?? 'amount'"
                         @update:model-value="toleranceKind"
                     >
-                        <SelectTrigger class="w-24">
+                        <SelectTrigger class="w-28">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -389,6 +471,8 @@ const addAccepted = () => props.question.accepted?.push('');
                 data-test="question-why"
             />
         </label>
+
+        <QuestionValues :question="question" :ref-id="refId" />
 
         <button
             v-if="!more"

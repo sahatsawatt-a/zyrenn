@@ -13,6 +13,7 @@ use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Results;
 use App\Support\Exercise\Settings;
+use App\Support\Exercise\Values;
 use App\Support\Folders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -130,6 +131,33 @@ class ExerciseController extends Controller
         Gate::authorize('update', $exercise);
 
         return response()->json(Results::of($exercise));
+    }
+
+    /**
+     * One question as it would come out, not yet saved, with new values each
+     * time asked: for its writer to look at. Refused saying what is wrong.
+     */
+    public function preview(Request $request, Exercise $exercise): JsonResponse
+    {
+        Gate::authorize('update', $exercise);
+
+        $validated = $request->validate(['question' => ['required', 'array']]);
+
+        try {
+            $question = Questions::one($validated['question']);
+        } catch (ExerciseProblem $problem) {
+            return response()->json(['message' => (string) preg_replace('/^Question \d+: /', '', $problem->getMessage())], 422);
+        }
+
+        $seed = random_int(1, 2_000_000_000);
+        $values = Values::drawnFor([$question], $seed)[$question['id']] ?? [];
+        $asked = Values::asked($question, $seed);
+
+        return response()->json([
+            'values' => $values !== [] ? Values::said($values) : null,
+            'question' => Questions::shown($asked, $seed, $exercise->rules()['shuffle_options']),
+            'solution' => Questions::solution($asked),
+        ]);
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Models\Exercise\Exercise;
 use App\Models\Note\Note;
 use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
+use App\Support\Exercise\QuestionChanged;
 use App\Support\Note\NoteExercises;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,9 +35,17 @@ class SharedExerciseController extends Controller
         $validated = $request->validate([
             'answers' => ['present', 'array', 'max:200'],
             'finished' => ['required', 'boolean'],
+            // Which numbers it was sent, for a question whose values change
+            'seed' => ['sometimes', 'integer'],
+            // What it was showing, to be sure it is still what is asked
+            'asked' => ['sometimes', 'array', 'max:200'],
         ]);
 
-        return response()->json(Attempts::check($exercise, $validated['answers'], $validated['finished']));
+        try {
+            return response()->json(Attempts::check($exercise, $validated['answers'], $validated['finished'], $validated['seed'] ?? 1, $validated['asked'] ?? []));
+        } catch (QuestionChanged $changed) {
+            return response()->json(['message' => $changed->getMessage(), 'changed' => true], 409);
+        }
     }
 
     private static function shown(string $token, Exercise $exercise): void

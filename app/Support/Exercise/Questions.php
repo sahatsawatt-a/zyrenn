@@ -2,6 +2,7 @@
 
 namespace App\Support\Exercise;
 
+use App\Support\Formula\Parser;
 use App\Support\Markdown\TiptapMarkdown;
 use Illuminate\Support\Str;
 
@@ -50,6 +51,7 @@ final class Questions
 
         $kept = [];
         $ids = [];
+        $samples = Values::samplesFor($questions);
 
         foreach (array_values($questions) as $at => $question) {
             $number = $at + 1;
@@ -59,7 +61,7 @@ final class Questions
             }
 
             try {
-                $one = self::one($question, $number);
+                $one = self::one($question, $number, $samples);
             } catch (ExerciseProblem $problem) {
                 if (! $drafts) {
                     throw $problem;
@@ -116,11 +118,17 @@ final class Questions
             'points' => max(0, min(100, (int) (is_numeric($question['points'] ?? null) ? $question['points'] : 1))),
             'hint' => self::words($question['hint'] ?? '', 2000),
             'why' => self::words($question['why'] ?? '', 5000),
+            ...self::changingDraft($question),
             ...match ($kind) {
-                'choice', 'choices' => ['options' => $list('options', ['id', 'text', 'right'])],
-                'truefalse' => ['answer' => (bool) filter_var($question['answer'] ?? true, FILTER_VALIDATE_BOOL)],
+                'choice', 'choices' => ['options' => $list('options', ['id', 'text', 'right']), ...self::optionOrder($question)],
+                // A formula half written stays, in a question that has values to work from
+                'truefalse' => ['answer' => is_string($question['answer'] ?? null) && Values::changes($question) && filter_var($question['answer'], FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE) === null
+                    ? self::words($question['answer'], Parser::MAX_LENGTH)
+                    : (bool) filter_var($question['answer'] ?? true, FILTER_VALIDATE_BOOL)],
                 'number' => [
-                    'answer' => is_numeric($question['answer'] ?? null) ? $question['answer'] + 0 : 0,
+                    'answer' => is_numeric($question['answer'] ?? null)
+                        ? $question['answer'] + 0
+                        : (is_string($question['answer'] ?? null) && Values::changes($question) ? self::words($question['answer'], Parser::MAX_LENGTH) : 0),
                     'tolerance' => is_numeric($question['tolerance'] ?? null) ? abs($question['tolerance'] + 0) : 0,
                     'tolerance_kind' => in_array($question['tolerance_kind'] ?? null, self::TOLERANCES, true) ? $question['tolerance_kind'] : 'amount',
                     'unit' => self::words($question['unit'] ?? '', 32),
@@ -135,12 +143,49 @@ final class Questions
     }
 
     /**
-     * One question, cleaned.
+     * What a draft's values were written as, kept as near as they can be.
      *
      * @param  array<array-key, mixed>  $question
      * @return array<string, mixed>
      */
-    public static function one(array $question, int $number = 1): array
+    private static function changingDraft(array $question): array
+    {
+        if (! Values::changes($question)) {
+            return [];
+        }
+
+        $vars = [];
+
+        foreach (array_slice($question['vars'], 0, Values::MAX_VARS, true) as $name => $var) {
+            $vars[$name] = is_array($var) ? array_intersect_key($var, ['from' => true, 'to' => true, 'step' => true, 'pick' => true]) : [];
+        }
+
+        return [
+            'vars' => $vars,
+            ...(is_string($question['where'] ?? null) ? ['where' => self::words($question['where'], Parser::MAX_LENGTH)] : []),
+        ];
+    }
+
+    /**
+     * Whether this question's options stay as written or shuffle, when it says
+     * so itself; otherwise it follows its exercise.
+     *
+     * @param  array<array-key, mixed>  $question
+     * @return array{shuffle?: bool}
+     */
+    private static function optionOrder(array $question): array
+    {
+        return is_bool($question['shuffle'] ?? null) ? ['shuffle' => $question['shuffle']] : [];
+    }
+
+    /**
+     * One question, cleaned.
+     *
+     * @param  array<array-key, mixed>  $question
+     * @param  int  $samples  how many draws to try, for one whose values change
+     * @return array<string, mixed>
+     */
+    public static function one(array $question, int $number = 1, int $samples = Values::SAMPLES): array
     {
         $kind = $question['kind'] ?? null;
         $say = fn (string $problem) => throw new ExerciseProblem("Question {$number}: {$problem}");
@@ -170,15 +215,37 @@ final class Questions
             'why' => self::words($question['why'] ?? '', 5000),
         ];
 
-        return match ($kind) {
-            'choice', 'choices' => [...$kept, 'options' => self::options($question['options'] ?? null, $kind, $say)],
-            'truefalse' => [...$kept, 'answer' => self::truth($question['answer'] ?? null, $say)],
-            'number' => [...$kept, ...self::number($question, $say)],
+        $changes = Values::changes($question);
+
+        if (isset($question['where']) && ! $changes && trim((string) (is_scalar($question['where']) ? $question['where'] : '')) !== '') {
+            $say('"where" says which values to use, and it has no "vars".');
+        }
+
+        if ($changes) {
+            $kept['vars'] = Values::clean($question['vars'], $say);
+
+            $where = self::words($question['where'] ?? '', Parser::MAX_LENGTH);
+
+            if ($where !== '') {
+                $kept['where'] = $where;
+            }
+        }
+
+        $one = match ($kind) {
+            'choice', 'choices' => [...$kept, 'options' => self::options($question['options'] ?? null, $kind, $say), ...self::optionOrder($question)],
+            'truefalse' => [...$kept, 'answer' => self::truth($question['answer'] ?? null, $say, $changes)],
+            'number' => [...$kept, ...self::number($question, $say, $changes)],
             'text' => [...$kept, 'accepted' => self::accepted($question, $say)],
             'order' => [...$kept, 'items' => self::items($question['items'] ?? null, $say)],
             'match' => [...$kept, 'pairs' => self::pairs($question['pairs'] ?? null, $say)],
             'written' => [...$kept, 'answer' => self::model($question['answer'] ?? null, $say)],
         };
+
+        if ($changes) {
+            Values::check($one, $samples, $say);
+        }
+
+        return $one;
     }
 
     /**
@@ -236,13 +303,18 @@ final class Questions
 
     /**
      * @param  callable(string): never  $say
+     * @param  bool  $changes  its values change, so it may be a formula
      */
-    private static function truth(mixed $answer, callable $say): bool
+    private static function truth(mixed $answer, callable $say, bool $changes = false): bool|string
     {
         $read = filter_var($answer, FILTER_VALIDATE_BOOL, FILTER_NULL_ON_FAILURE);
 
-        if ($read === null) {
-            $say('"answer" is true or false.');
+        if ($read === null || (is_string($answer) && trim($answer) === '')) {
+            if ($changes && is_string($answer) && trim($answer) !== '') {
+                return self::words($answer, Parser::MAX_LENGTH);
+            }
+
+            $say($changes ? '"answer" is true, false or a formula that comes to one of them.' : '"answer" is true or false.');
         }
 
         return $read;
@@ -251,14 +323,15 @@ final class Questions
     /**
      * @param  array<array-key, mixed>  $question
      * @param  callable(string): never  $say
-     * @return array{answer: float|int, tolerance: float|int, tolerance_kind: string, unit: string}
+     * @param  bool  $changes  its values change, so it may be a formula
+     * @return array{answer: float|int|string, tolerance: float|int, tolerance_kind: string, unit: string}
      */
-    private static function number(array $question, callable $say): array
+    private static function number(array $question, callable $say, bool $changes = false): array
     {
         $answer = $question['answer'] ?? null;
 
-        if (! is_numeric($answer)) {
-            $say('"answer" is a number.');
+        if (! is_numeric($answer) && ! ($changes && is_string($answer) && trim($answer) !== '')) {
+            $say($changes ? '"answer" is a number or a formula.' : '"answer" is a number.');
         }
 
         $tolerance = $question['tolerance'] ?? 0;
@@ -274,7 +347,7 @@ final class Questions
         }
 
         return [
-            'answer' => $answer + 0,
+            'answer' => is_numeric($answer) ? $answer + 0 : self::words($answer, Parser::MAX_LENGTH),
             'tolerance' => $tolerance + 0,
             'tolerance_kind' => $kind,
             'unit' => self::words($question['unit'] ?? '', 32),
@@ -420,8 +493,10 @@ final class Questions
     /**
      * A question as someone doing it is sent it: what it asks and what to
      * choose from, not which is right. What to put in order and the right-
-     * hand side of pairs always come shuffled; the options of a choice only
-     * when the exercise shuffles. The same seed shuffles the same way.
+     * hand side of pairs always come shuffled; the options of a choice when
+     * the question says so, or else when the exercise shuffles. The same seed
+     * shuffles the same way. One whose values change comes here filled in
+     * (Values::asked), as a fixed question.
      *
      * @param  array<string, mixed>  $question
      * @return array<string, mixed>
@@ -434,11 +509,12 @@ final class Questions
             'prompt' => self::doc($question['prompt']),
             'points' => $question['points'],
             'hint' => self::doc($question['hint'] ?? ''),
+            'asked' => self::asked($question),
         ];
 
         return match ($question['kind']) {
             'choice', 'choices' => [...$shown, 'options' => self::each(
-                $shuffle ? self::shuffled($question['options'], $seed, $question['id']) : $question['options'],
+                ($question['shuffle'] ?? $shuffle) ? self::shuffled($question['options'], $seed, $question['id']) : $question['options'],
                 fn (array $option) => ['id' => $option['id'], 'text' => self::doc($option['text'])],
             )],
             'number' => [...$shown, 'unit' => $question['unit']],
@@ -456,6 +532,34 @@ final class Questions
             ],
             default => $shown,
         };
+    }
+
+    /**
+     * What a question asks, as a short mark the page sends back with its
+     * answer: changed, the page was showing something else. Only what is shown
+     * goes into it, whatever order it is shown in -- and each side of a pair
+     * apart, so it says nothing of which goes with which.
+     *
+     * @param  array<string, mixed>  $question  as it is asked (Values::asked)
+     */
+    public static function asked(array $question): string
+    {
+        $sorted = function (array $list, string ...$fields): array {
+            $read = array_map(fn (array $one) => implode(':', array_map(fn (string $field) => (string) $one[$field], $fields)), $list);
+            sort($read);
+
+            return $read;
+        };
+
+        return substr(hash('sha256', (string) json_encode([
+            $question['kind'],
+            $question['prompt'],
+            $question['unit'] ?? '',
+            $sorted($question['options'] ?? [], 'id', 'text'),
+            $sorted($question['items'] ?? [], 'id', 'text'),
+            $sorted($question['pairs'] ?? [], 'id', 'left'),
+            $sorted($question['pairs'] ?? [], 'rid', 'right'),
+        ])), 0, 16);
     }
 
     /**

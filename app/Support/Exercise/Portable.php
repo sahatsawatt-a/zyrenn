@@ -10,7 +10,9 @@ use App\Support\Markdown\TiptapMarkdown;
  * its title (a link to it in the app) and pass mark, its intro, the
  * questions with what to choose from, then their answers and why -- as a
  * note's quiz goes out (Note\Quiz::portable). The answers only for whoever
- * may change the exercise: a student's own export has the questions alone.
+ * may change the exercise: a student's own export has the questions alone. A
+ * question whose values change is written with one draw of them; its values
+ * and formula go with the answers.
  */
 final class Portable
 {
@@ -35,7 +37,9 @@ final class Portable
             $lines[] = '';
         }
 
-        $questions = $exercise->live();
+        // One whose values change goes out as one draw of them: paper can't change
+        $written = $exercise->live();
+        $questions = Values::allAsked($written, 1);
 
         foreach ($questions as $at => $question) {
             $lines[] = ($at + 1).'. '.self::indented($question['prompt'], 3);
@@ -57,6 +61,11 @@ final class Portable
                     ? self::indented($question['answer'], 3)
                     : '**'.str_replace('*', '\*', Questions::answerWords($question)).'**';
                 $lines[] = ($at + 1).'. '.$answer.($why !== '' ? ' -- '.self::indented($why, 3) : '');
+
+                // How it is written, for those who may see its answers
+                if (Values::changes($written[$at])) {
+                    $lines[] = '   - Changes each try: '.Values::described($written[$at]);
+                }
             }
         }
 
