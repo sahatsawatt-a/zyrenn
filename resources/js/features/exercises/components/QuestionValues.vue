@@ -144,6 +144,14 @@ const setName = (row: Row, name: unknown) => {
 
 const firstName = computed(() => rows.value[0]?.name.trim() || 'a');
 
+// A formula's example names a number: a name picked from a list won't multiply
+const numberName = computed(
+    () =>
+        rows.value
+            .find((row) => row.kind === 'range' && row.name.trim() !== '')
+            ?.name.trim() || 'a',
+);
+
 const where = computed({
     get: () => props.question.where ?? '',
     set: (now: string) => {
@@ -195,7 +203,7 @@ const look = async () => {
                 class="text-muted-foreground block font-normal"
                 data-test="question-values-help"
                 >Write <code v-text="`{{${firstName}}}`" /> or a formula like
-                <code v-text="`{{= ${firstName} * 2}}`" /> in the question,
+                <code v-text="`{{= ${numberName} * 2}}`" /> in the question,
                 options or why.</span
             >
         </p>
@@ -302,7 +310,7 @@ const look = async () => {
                 >Only when
                 <span class="text-muted-foreground font-normal"
                     >· optional, a test on them, such as
-                    <code v-text="`${firstName} != 0`"
+                    <code v-text="`${numberName} != 0`"
                 /></span>
             </span>
             <Input v-model="where" data-test="question-where" />

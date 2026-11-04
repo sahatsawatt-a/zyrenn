@@ -43,6 +43,10 @@ const marked = (node: JSONContent): VNode | string => {
             case 'code':
                 drawn = h('code', { class: 'chat-doc-code' }, drawn);
                 break;
+            // A value that changes, as whoever writes the question sees it
+            case 'value':
+                drawn = h('span', { class: 'chat-doc-value' }, drawn);
+                break;
             case 'link':
                 drawn = SAFE.test(href)
                     ? h(
@@ -63,6 +67,8 @@ const marked = (node: JSONContent): VNode | string => {
     return drawn;
 };
 
+type TrustContext = { command: string; class?: string };
+
 // KaTeX, loaded the first time a formula is to be drawn; drawn again then
 const katex = shallowRef<typeof import('katex').default | null>(null);
 let loadingKatex = false;
@@ -82,6 +88,11 @@ const formula = (latex: string, display: boolean): VNode => {
               innerHTML: katex.value.renderToString(latex, {
                   displayMode: display,
                   throwOnError: false,
+                  // Maths may mark a value (Values::drawnByName), and nothing else of the kind
+                  trust: ({ command, class: name }: TrustContext) =>
+                      command === '\\htmlClass' && name === 'chat-doc-value',
+                  strict: (code: string) =>
+                      code === 'htmlExtension' ? 'ignore' : 'warn',
               }),
           })
         : h('code', latex);
@@ -246,6 +257,16 @@ export default defineComponent({
     max-width: 100%;
     max-height: 22rem;
     border-radius: 0.5em;
+}
+
+.chat-doc-value {
+    border-radius: 0.25em;
+    padding-inline: 0.2em;
+    background: color-mix(in oklab, var(--primary) 18%, transparent);
+    /* This much foreground keeps it readable in every theme, light and dark */
+    color: color-mix(in oklab, var(--primary) 60%, var(--foreground));
+    font-weight: 600;
+    box-decoration-break: clone;
 }
 
 .chat-doc-math {

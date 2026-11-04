@@ -452,6 +452,48 @@ class ExerciseValuesTest extends TestCase
         $this->actingAs(User::factory()->create())->postJson(route('exercises.preview', $exercise), ['question' => self::SUM])->assertForbidden();
     }
 
+    public function test_its_writer_sees_words_drawn_with_each_value_by_name()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user);
+        $this->actingAs($user);
+
+        $draw = fn (string $words, array $names = ['a', 'V', 'R', 'who', 'rate_pct']) => $this->postJson(route('exercises.words', $exercise), ['items' => [['words' => $words, 'names' => $names]]])
+            ->assertOk()->json('docs.0');
+        $first = fn (array $doc) => $doc['content'][0]['content'][0];
+        $read = fn (array $doc) => implode('', array_column($doc['content'][0]['content'], 'text'));
+
+        // A name, and a formula as itself: neither taken as Markdown
+        $this->assertSame('a and who', $read($draw('{{a}} and {{who}}')));
+        $this->assertSame('V * R * 2', $read($draw('{{= V * R * 2}}')));
+
+        // In maths, a letter as maths and the rest as words, whatever they hold
+        $mark = fn (string $latex) => '\htmlClass{chat-doc-value}{'.$latex.'}';
+        $this->assertSame('2^{ '.$mark('a').' }', $first($draw('$2^{ {{a}} }$'))['attrs']['latex']);
+        $this->assertSame($mark('\text{rate\_pct}'), $first($draw('${{rate_pct}}$'))['attrs']['latex']);
+        $this->assertSame('x = '.$mark('\text{V \% 2}'), $first($draw('$x = {{= V % 2}}$'))['attrs']['latex']);
+
+        // A value stands apart from the words round it, keeping theirs
+        $parts = $draw('Take **{{a}} now** and {{nope}}')['content'][0]['content'];
+        $this->assertSame(['Take ', 'a', ' now', ' and ', '{{nope}}'], array_column($parts, 'text'));
+        $this->assertSame([['type' => 'bold'], ['type' => 'value']], $parts[1]['marks']);
+        $this->assertSame([['type' => 'bold']], $parts[2]['marks']);
+        $this->assertArrayNotHasKey('marks', $parts[4]);
+
+        // A slip shows
+        $this->assertSame('{{nope}}', $read($draw('{{nope}}')));
+        $this->assertSame('{{= V +}}', $read($draw('{{= V +}}')));
+        $this->assertSame('{{a}}', $read($draw('{{a}}', [])));
+
+        // Money stays money, with or without a value in it
+        $this->assertSame('$6 million and $7 million', $read($draw('$6 million and $7 million')));
+        $this->assertSame('$a-$V', $read($draw('${{a}}-${{V}}')));
+
+        $this->assertNull($draw(''));
+
+        $this->actingAs(User::factory()->create())->postJson(route('exercises.words', $exercise), ['items' => [['words' => 'x']]])->assertForbidden();
+    }
+
     public function test_an_agent_writes_them_its_writers_read_the_formulas_and_a_viewer_never_does()
     {
         $owner = User::factory()->create();

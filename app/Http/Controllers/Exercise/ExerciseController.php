@@ -161,6 +161,30 @@ class ExerciseController extends Controller
     }
 
     /**
+     * Words as they are being written, drawn as they will be and with each
+     * changing value showing its name: for the preview under what its writer
+     * types. As many as one look at the page shows, in the order given.
+     */
+    public function words(Request $request, Exercise $exercise): JsonResponse
+    {
+        Gate::authorize('update', $exercise);
+
+        $validated = $request->validate([
+            'items' => ['required', 'array', 'max:'.(Questions::MAX + 50)],
+            'items.*.words' => ['nullable', 'string', 'max:'.self::MAX_INTRO],
+            'items.*.names' => ['sometimes', 'array', 'max:'.Values::MAX_VARS],
+            'items.*.names.*' => ['string', 'max:64'],
+        ]);
+
+        return response()->json([
+            'docs' => array_map(
+                fn (array $item) => Values::drawnByName((string) ($item['words'] ?? ''), array_values($item['names'] ?? [])),
+                array_values($validated['items']),
+            ),
+        ]);
+    }
+
+    /**
      * Autosave the exercise's title, intro, questions and settings, or move
      * it to another folder. Made from an older copy than the one kept, the
      * save is refused (409) with what is there now.

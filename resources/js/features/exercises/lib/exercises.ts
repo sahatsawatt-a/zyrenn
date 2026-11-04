@@ -545,6 +545,20 @@ export type Preview = {
 export const previewQuestion = (ref: string, question: Question) =>
     call<Preview>(exerciseRoutes.preview.url(ref), 'POST', { question });
 
+/**
+ * Words being written, drawn as they will be and each changing value by name.
+ * In the order given; null for none.
+ */
+export const drawWords = (
+    ref: string,
+    items: { words: string; names?: string[] }[],
+) =>
+    call<{ docs: (JSONContent | null)[] }>(
+        exerciseRoutes.words.url(ref),
+        'POST',
+        { items },
+    );
+
 export type Results = {
     people: {
         name: string;

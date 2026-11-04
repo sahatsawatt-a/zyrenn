@@ -28,6 +28,7 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
+import DocView from '@/features/chat/components/DocView.vue';
 import { blankQuestion, KINDS, saveExercise } from '../lib/exercises';
 import type {
     Question,
@@ -36,6 +37,8 @@ import type {
     Settings,
     StaleExercise,
 } from '../lib/exercises';
+import { useDrawnWords } from '../lib/useDrawnWords';
+import DrawnWords from './DrawnWords.vue';
 import QuestionForm from './QuestionForm.vue';
 
 // An exercise as its owners and editors change it: its title and intro, its
@@ -186,6 +189,19 @@ const kindLabel = (kind: QuestionKind) =>
 const firstLine = (question: Question) =>
     question.prompt.split('\n')[0].trim() || 'Not written yet';
 
+// The intro and each folded question's line, drawn
+const { drawn } = useDrawnWords(
+    () => props.refId,
+    () => [
+        { key: 'intro', words: plan.intro },
+        ...plan.questions.map((question) => ({
+            key: `line:${question.id}`,
+            words: question.prompt.split('\n')[0],
+            names: Object.keys(question.vars ?? {}),
+        })),
+    ],
+);
+
 // ---- settings ----
 
 const settingsOpen = ref(false);
@@ -249,16 +265,19 @@ const textArea =
             >
         </div>
 
-        <label class="grid gap-1 text-xs font-medium">
-            Intro
-            <textarea
-                v-model="plan.intro"
-                rows="2"
-                :class="textArea"
-                placeholder="Said before the questions (Markdown)"
-                data-test="exercise-intro"
-            />
-        </label>
+        <div class="grid gap-1.5">
+            <label class="grid gap-1 text-xs font-medium">
+                Intro
+                <textarea
+                    v-model="plan.intro"
+                    rows="2"
+                    :class="textArea"
+                    placeholder="Said before the questions (Markdown)"
+                    data-test="exercise-intro"
+                />
+            </label>
+            <DrawnWords :doc="drawn.intro" data-test="exercise-drawn-intro" />
+        </div>
 
         <!-- Settings, behind a click (min-w-0 here and on each question:
              their one-line summaries would widen the page on a phone) -->
@@ -385,9 +404,19 @@ const textArea =
                             class="bg-muted text-muted-foreground grid size-6 shrink-0 place-items-center rounded text-xs"
                             >{{ at + 1 }}</span
                         >
-                        <span class="min-w-0 truncate">{{
-                            firstLine(question)
-                        }}</span>
+                        <span
+                            class="min-w-0 truncate [&_.chat-doc]:contents [&_img]:inline [&_img]:max-h-5 [&_li]:inline [&_ol]:inline [&_p]:inline [&_ul]:inline"
+                            data-test="exercise-question-line"
+                        >
+                            <DocView
+                                v-if="drawn[`line:${question.id}`]"
+                                :doc="drawn[`line:${question.id}`]"
+                                full
+                            />
+                            <template v-else>{{
+                                firstLine(question)
+                            }}</template>
+                        </span>
                         <span
                             class="text-muted-foreground hidden shrink-0 text-xs sm:inline"
                             >{{ kindLabel(question.kind) }}</span

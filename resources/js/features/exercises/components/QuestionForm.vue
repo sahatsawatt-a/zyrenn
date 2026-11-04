@@ -13,6 +13,8 @@ import {
 } from '@/components/ui/select';
 import { newId } from '../lib/exercises';
 import type { Question } from '../lib/exercises';
+import { useDrawnWords } from '../lib/useDrawnWords';
+import DrawnWords from './DrawnWords.vue';
 import QuestionValues from './QuestionValues.vue';
 
 // One question as its writer changes it, each kind with its own fields: the
@@ -106,20 +108,57 @@ const toleranceKind = (value: unknown) => {
 // ---- answers taken ----
 
 const addAccepted = () => props.question.accepted?.push('');
+
+// ---- how the words will look ----
+
+const { drawn, unreachable } = useDrawnWords(
+    () => props.refId,
+    () => {
+        const { question } = props;
+        const names = Object.keys(question.vars ?? {});
+        const one = (key: string, words: unknown) => ({
+            key,
+            words: typeof words === 'string' ? words : '',
+            names,
+        });
+
+        return [
+            one('prompt', question.prompt),
+            one('why', question.why),
+            one('hint', question.hint),
+            ...(question.kind === 'written'
+                ? [one('model', question.answer)]
+                : []),
+            ...(question.options ?? []).map((option) =>
+                one(`option:${option.id}`, option.text),
+            ),
+            ...(question.items ?? []).map((item) =>
+                one(`item:${item.id}`, item.text),
+            ),
+            ...(question.pairs ?? []).flatMap((pair) => [
+                one(`left:${pair.id}`, pair.left),
+                one(`right:${pair.id}`, pair.right),
+            ]),
+        ];
+    },
+);
 </script>
 
 <template>
     <div class="grid gap-3" data-test="question-form">
-        <label class="grid gap-1 text-xs font-medium">
-            Question
-            <textarea
-                v-model="question.prompt"
-                rows="2"
-                :class="textArea"
-                placeholder="What it asks. Markdown: **bold**, $V = IR$, ![picture](link)"
-                data-test="question-prompt"
-            />
-        </label>
+        <div class="grid gap-1.5">
+            <label class="grid gap-1 text-xs font-medium">
+                Question
+                <textarea
+                    v-model="question.prompt"
+                    rows="2"
+                    :class="textArea"
+                    placeholder="What it asks. Markdown: **bold**, $V = IR$, ![picture](link)"
+                    data-test="question-prompt"
+                />
+            </label>
+            <DrawnWords :doc="drawn.prompt" data-test="question-drawn-prompt" />
+        </div>
 
         <!-- One right option, or several -->
         <div
@@ -134,42 +173,47 @@ const addAccepted = () => props.question.accepted?.push('');
                         : '· tick every right one'
                 }}</span></span
             >
-            <div
-                v-for="(option, at) in question.options"
-                :key="option.id"
-                class="flex items-center gap-1.5"
-                data-test="question-option"
-            >
-                <Button
-                    variant="outline"
-                    size="icon-sm"
-                    :class="
-                        option.right
-                            ? 'border-success bg-success/15 text-success'
-                            : 'text-muted-foreground'
-                    "
-                    :aria-pressed="option.right"
-                    :aria-label="option.right ? 'Right' : 'Mark right'"
-                    data-test="question-option-right"
-                    @click="markRight(option.id)"
+            <template v-for="(option, at) in question.options" :key="option.id">
+                <div
+                    class="flex items-center gap-1.5"
+                    data-test="question-option"
                 >
-                    <Check />
-                </Button>
-                <Input
-                    v-model="option.text"
-                    :placeholder="`Option ${at + 1}`"
-                    data-test="question-option-text"
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        :class="
+                            option.right
+                                ? 'border-success bg-success/15 text-success'
+                                : 'text-muted-foreground'
+                        "
+                        :aria-pressed="option.right"
+                        :aria-label="option.right ? 'Right' : 'Mark right'"
+                        data-test="question-option-right"
+                        @click="markRight(option.id)"
+                    >
+                        <Check />
+                    </Button>
+                    <Input
+                        v-model="option.text"
+                        :placeholder="`Option ${at + 1}`"
+                        data-test="question-option-text"
+                    />
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="(question.options?.length ?? 0) <= 2"
+                        aria-label="Remove option"
+                        @click="removeAt(question.options, at)"
+                    >
+                        <X />
+                    </Button>
+                </div>
+                <DrawnWords
+                    :doc="drawn[`option:${option.id}`]"
+                    class="lg:mx-9.5"
+                    data-test="question-drawn-option"
                 />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :disabled="(question.options?.length ?? 0) <= 2"
-                    aria-label="Remove option"
-                    @click="removeAt(question.options, at)"
-                >
-                    <X />
-                </Button>
-            </div>
+            </template>
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <Button
                     v-if="(question.options?.length ?? 0) < MAX"
@@ -339,33 +383,35 @@ const addAccepted = () => props.question.accepted?.push('');
         </div>
 
         <!-- Written: a model answer the doer checks theirs against -->
-        <label
-            v-else-if="question.kind === 'written'"
-            class="grid gap-1 text-xs font-medium"
-        >
-            <span
-                >Model answer
-                <span class="text-muted-foreground font-normal"
-                    >· shown once they check theirs, whatever the setting for
-                    answers, and they say whether they had it</span
-                ></span
-            >
-            <textarea
-                :value="
-                    typeof question.answer === 'string' ? question.answer : ''
-                "
-                rows="3"
-                maxlength="5000"
-                :class="textArea"
-                placeholder="What a good answer says. Markdown: **bold**, $V = IR$"
-                data-test="question-model"
-                @input="
-                    question.answer = (
-                        $event.target as HTMLTextAreaElement
-                    ).value
-                "
-            />
-        </label>
+        <div v-else-if="question.kind === 'written'" class="grid gap-1.5">
+            <label class="grid gap-1 text-xs font-medium">
+                <span
+                    >Model answer
+                    <span class="text-muted-foreground font-normal"
+                        >· shown once they check theirs, whatever the setting
+                        for answers, and they say whether they had it</span
+                    ></span
+                >
+                <textarea
+                    :value="
+                        typeof question.answer === 'string'
+                            ? question.answer
+                            : ''
+                    "
+                    rows="3"
+                    maxlength="5000"
+                    :class="textArea"
+                    placeholder="What a good answer says. Markdown: **bold**, $V = IR$"
+                    data-test="question-model"
+                    @input="
+                        question.answer = (
+                            $event.target as HTMLTextAreaElement
+                        ).value
+                    "
+                />
+            </label>
+            <DrawnWords :doc="drawn.model" data-test="question-drawn-model" />
+        </div>
 
         <!-- An order: written in the right one, shown shuffled -->
         <div v-else-if="question.kind === 'order'" class="grid gap-1.5">
@@ -375,43 +421,48 @@ const addAccepted = () => props.question.accepted?.push('');
                     >· shown shuffled</span
                 ></span
             >
-            <div
-                v-for="(item, at) in question.items"
-                :key="item.id"
-                class="flex items-center gap-1.5"
-            >
-                <span class="text-muted-foreground w-4 text-xs">{{
-                    at + 1
-                }}</span>
-                <Input v-model="item.text" :placeholder="`Step ${at + 1}`" />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :disabled="at === 0"
-                    aria-label="Up"
-                    @click="moveIn(question.items, at, -1)"
-                >
-                    <ArrowUp />
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :disabled="at === (question.items?.length ?? 0) - 1"
-                    aria-label="Down"
-                    @click="moveIn(question.items, at, 1)"
-                >
-                    <ArrowDown />
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :disabled="(question.items?.length ?? 0) <= 2"
-                    aria-label="Remove"
-                    @click="removeAt(question.items, at)"
-                >
-                    <X />
-                </Button>
-            </div>
+            <template v-for="(item, at) in question.items" :key="item.id">
+                <div class="flex items-center gap-1.5">
+                    <span class="text-muted-foreground w-4 text-xs">{{
+                        at + 1
+                    }}</span>
+                    <Input
+                        v-model="item.text"
+                        :placeholder="`Step ${at + 1}`"
+                    />
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="at === 0"
+                        aria-label="Up"
+                        @click="moveIn(question.items, at, -1)"
+                    >
+                        <ArrowUp />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="at === (question.items?.length ?? 0) - 1"
+                        aria-label="Down"
+                        @click="moveIn(question.items, at, 1)"
+                    >
+                        <ArrowDown />
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="(question.items?.length ?? 0) <= 2"
+                        aria-label="Remove"
+                        @click="removeAt(question.items, at)"
+                    >
+                        <X />
+                    </Button>
+                </div>
+                <DrawnWords
+                    :doc="drawn[`item:${item.id}`]"
+                    data-test="question-drawn-item"
+                />
+            </template>
             <Button
                 v-if="(question.items?.length ?? 0) < MAX"
                 variant="ghost"
@@ -431,23 +482,35 @@ const addAccepted = () => props.question.accepted?.push('');
                     >· the right side is shown shuffled</span
                 ></span
             >
-            <div
-                v-for="(pair, at) in question.pairs"
-                :key="pair.id"
-                class="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5"
-            >
-                <Input v-model="pair.left" placeholder="This…" />
-                <Input v-model="pair.right" placeholder="…goes with this" />
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :disabled="(question.pairs?.length ?? 0) <= 2"
-                    aria-label="Remove pair"
-                    @click="removeAt(question.pairs, at)"
+            <template v-for="(pair, at) in question.pairs" :key="pair.id">
+                <div class="grid grid-cols-[1fr_1fr_auto] items-center gap-1.5">
+                    <Input v-model="pair.left" placeholder="This…" />
+                    <Input v-model="pair.right" placeholder="…goes with this" />
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="(question.pairs?.length ?? 0) <= 2"
+                        aria-label="Remove pair"
+                        @click="removeAt(question.pairs, at)"
+                    >
+                        <X />
+                    </Button>
+                </div>
+                <div
+                    v-if="drawn[`left:${pair.id}`] || drawn[`right:${pair.id}`]"
+                    class="grid grid-cols-2 items-start gap-1.5"
+                    data-test="question-drawn-pair"
                 >
-                    <X />
-                </Button>
-            </div>
+                    <DrawnWords
+                        :doc="drawn[`left:${pair.id}`]"
+                        class="col-start-1"
+                    />
+                    <DrawnWords
+                        :doc="drawn[`right:${pair.id}`]"
+                        class="col-start-2"
+                    />
+                </div>
+            </template>
             <Button
                 v-if="(question.pairs?.length ?? 0) < MAX"
                 variant="ghost"
@@ -461,16 +524,27 @@ const addAccepted = () => props.question.accepted?.push('');
             </Button>
         </div>
 
-        <label class="grid gap-1 text-xs font-medium">
-            Why
-            <textarea
-                v-model="question.why"
-                rows="2"
-                :class="textArea"
-                placeholder="Shown once it is answered (unless answers are never shown)"
-                data-test="question-why"
-            />
-        </label>
+        <div class="grid gap-1.5">
+            <label class="grid gap-1 text-xs font-medium">
+                Why
+                <textarea
+                    v-model="question.why"
+                    rows="2"
+                    :class="textArea"
+                    placeholder="Shown once it is answered (unless answers are never shown)"
+                    data-test="question-why"
+                />
+            </label>
+            <DrawnWords :doc="drawn.why" data-test="question-drawn-why" />
+        </div>
+
+        <p
+            v-if="unreachable"
+            class="text-muted-foreground text-xs"
+            data-test="question-drawn-unreachable"
+        >
+            The preview can’t update right now. What you type is still saved.
+        </p>
 
         <QuestionValues :question="question" :ref-id="refId" />
 
@@ -493,13 +567,17 @@ const addAccepted = () => props.question.accepted?.push('');
                     compact
                 />
             </label>
-            <label class="grid gap-1 text-xs font-medium">
-                Hint
-                <Input
-                    v-model="question.hint"
-                    placeholder="Shown when asked for, before answering"
-                />
-            </label>
+            <div class="grid min-w-0 gap-1.5">
+                <label class="grid gap-1 text-xs font-medium">
+                    Hint
+                    <Input
+                        v-model="question.hint"
+                        placeholder="Shown when asked for, before answering"
+                        data-test="question-hint"
+                    />
+                </label>
+                <DrawnWords :doc="drawn.hint" data-test="question-drawn-hint" />
+            </div>
         </div>
     </div>
 </template>

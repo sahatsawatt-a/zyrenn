@@ -35,6 +35,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('results', [ExerciseController::class, 'results'])->name('results');
         // A question as it would come out, for its writer
         Route::post('preview', [ExerciseController::class, 'preview'])->name('preview');
+        // Words being written, drawn, for under what they type
+        Route::post('words', [ExerciseController::class, 'words'])->name('words');
         // Its public link, switched on and off by them
         Route::post('share', [ExerciseShareController::class, 'store'])->name('share.store');
         Route::delete('share', [ExerciseShareController::class, 'destroy'])->name('share.destroy');

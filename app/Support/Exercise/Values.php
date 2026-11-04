@@ -50,6 +50,13 @@ final class Values
 
     private const TEMPLATE = '/\{\{\s*=?\s*([^{}]*?)\s*\}\}/u';
 
+    /** Round a value's place in words being drawn by name: characters nothing else uses. */
+    private const MARK_OPEN = "\u{E000}";
+
+    private const MARK_CLOSE = "\u{E001}";
+
+    private const MARKED = "/0\u{E000}(\\d+)\u{E001}/u";
+
     /**
      * @param  array<array-key, mixed>  $question
      */
@@ -539,6 +546,139 @@ final class Values
     private static function scope(array $values): NamedValues
     {
         return new NamedValues($values, new Maths);
+    }
+
+    // ------------------------------------------------------------ By name
+
+    /**
+     * Words drawn as they will be, with each value showing its name and each
+     * formula itself, marked to stand out: {{a}} is a, {{= V / R}} is V / R. For
+     * whoever is writing them, to read what they wrote and see what changes.
+     * What names nothing it has keeps its braces, unmarked, so a slip shows.
+     *
+     * Marked first and swapped once they are read, so a formula's stars aren't
+     * taken as Markdown nor its % as LaTeX. A mark starts with a digit, as a
+     * number filled in would: "${{a}}-${{b}}" is money, not maths, either way.
+     *
+     * @param  list<string>  $names  the values the question has
+     * @return array<string, mixed>|null
+     */
+    public static function drawnByName(string $words, array $names): ?array
+    {
+        $known = [...array_map(mb_strtolower(...), $names), 'pi', 'e'];
+        $shown = [];
+
+        $marked = (string) preg_replace_callback(self::TEMPLATE, function (array $match) use (&$shown, $known) {
+            $value = self::namesOnly($match[1], $known);
+            $shown[] = ['words' => $value ? $match[1] : $match[0], 'value' => $value];
+
+            return '0'.self::MARK_OPEN.(count($shown) - 1).self::MARK_CLOSE;
+        }, $words);
+
+        $doc = Questions::doc($marked);
+
+        return $doc === null || $shown === [] ? $doc : self::swapped($doc, $shown);
+    }
+
+    /**
+     * A drawn node with the marks in it swapped for what they stand for: words
+     * apart from the words round them, to carry a mark of their own.
+     *
+     * @param  array<string, mixed>  $node
+     * @param  list<array{words: string, value: bool}>  $shown
+     * @return array<string, mixed>
+     */
+    private static function swapped(array $node, array $shown): array
+    {
+        foreach (['attrs', 'marks'] as $part) {
+            if (is_array($node[$part] ?? null)) {
+                array_walk_recursive($node[$part], function (mixed &$value, int|string $key) use ($shown) {
+                    if (is_string($value)) {
+                        $value = (string) preg_replace_callback(
+                            self::MARKED,
+                            fn (array $match) => $key === 'latex' ? self::inLatex($shown[(int) $match[1]]) : $shown[(int) $match[1]]['words'],
+                            $value,
+                        );
+                    }
+                });
+            }
+        }
+
+        if (is_array($node['content'] ?? null)) {
+            $node['content'] = array_merge(...array_map(
+                fn (array $child) => ($child['type'] ?? '') === 'text' ? self::textParts($child, $shown) : [self::swapped($child, $shown)],
+                $node['content'],
+            ) ?: [[]]);
+        }
+
+        return $node;
+    }
+
+    /**
+     * @param  array<string, mixed>  $text
+     * @param  list<array{words: string, value: bool}>  $shown
+     * @return list<array<string, mixed>>
+     */
+    private static function textParts(array $text, array $shown): array
+    {
+        $text = self::swapped($text, $shown);
+        $parts = [];
+
+        foreach (preg_split(self::MARKED, (string) $text['text'], flags: PREG_SPLIT_DELIM_CAPTURE) ?: [] as $at => $part) {
+            $one = $at % 2 === 1 ? $shown[(int) $part] : ['words' => $part, 'value' => false];
+
+            if ($one['words'] !== '') {
+                $parts[] = [
+                    ...$text,
+                    'text' => $one['words'],
+                    ...($one['value'] ? ['marks' => [...($text['marks'] ?? []), ['type' => 'value']]] : []),
+                ];
+            }
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Whether a formula reads, and names only what it may.
+     *
+     * @param  list<string>  $known  lower case
+     */
+    private static function namesOnly(string $formula, array $known): bool
+    {
+        if ($formula === '') {
+            return false;
+        }
+
+        try {
+            return array_diff(Formula::names($formula), $known) === [];
+        } catch (FormulaError) {
+            return false;
+        }
+    }
+
+    /**
+     * One letter as maths writes it (2^a), anything longer as words whatever it
+     * holds; a value marked to stand out as it does among words.
+     *
+     * @param  array{words: string, value: bool}  $shown
+     */
+    private static function inLatex(array $shown): string
+    {
+        $latex = preg_match('/^[A-Za-z]$/', $shown['words']) ? $shown['words'] : '\text{'.strtr($shown['words'], [
+            '\\' => '\textbackslash{}',
+            '{' => '\{',
+            '}' => '\}',
+            '%' => '\%',
+            '&' => '\&',
+            '#' => '\#',
+            '_' => '\_',
+            '$' => '\$',
+            '^' => '\textasciicircum{}',
+            '~' => '\textasciitilde{}',
+        ]).'}';
+
+        return $shown['value'] ? '\htmlClass{chat-doc-value}{'.$latex.'}' : $latex;
     }
 
     // -------------------------------------------------------------- Saying

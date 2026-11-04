@@ -58,7 +58,7 @@ Each feature keeps the same shape front and back:
     - MCP `Mcp/Tools/Exercises`
 - **Frontend:**
     - `pages/exercises`
-    - `features/exercises` (`ExerciseRunner` doing one, `QuestionAnswer` each kind's answer, `ExerciseEditor` + `QuestionForm` + `QuestionValues`, `ExerciseResults`, `ExercisePrint`, `ExercisePickerDialog`; `lib/exercises.ts` the calls; `pages/exercises/Shared.vue` its share link's page; `components/common/ShareLinkDialog.vue`, shared with notes)
+    - `features/exercises` (`ExerciseRunner` doing one, `QuestionAnswer` each kind's answer, `ExerciseEditor` + `QuestionForm` + `QuestionValues`, `DrawnWords` + `lib/useDrawnWords.ts` what's typed drawn beneath it, each value by name and marked, `ExerciseResults`, `ExercisePrint`, `ExercisePickerDialog`; `lib/exercises.ts` the calls; `pages/exercises/Shared.vue` its share link's page; `components/common/ShareLinkDialog.vue`, shared with notes)
     - a ```exercise block in a note (`features/notes/components/ExerciseBlock.vue`); words drawn by `features/chat/components/DocView.vue` (`full`: pictures and formulas)
 
 ### Maps, Trips (CMP-6, 7)

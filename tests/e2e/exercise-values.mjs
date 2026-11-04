@@ -1,8 +1,8 @@
 // Questions whose numbers or names change each try: the same numbers when the
 // page is opened again, marked by them, new ones for the next try; a stranger's
 // page never holds a formula; written in the editor with a look at how it comes
-// out, and told what is wrong; a question's options kept as written. Then on a
-// phone.
+// out, and told what is wrong; a question's options kept as written; its words
+// drawn as they are typed, each value by name. Then on a phone.
 import {
     SHOTS,
     makeExercise,
@@ -251,6 +251,224 @@ const failedDesk = await runBoard(
             (await test('question-value', page).count()) === 2,
         );
 
+        // ------------------------------------------------ True or false by formula
+        await test('exercise-add-question', page).click();
+        await test('exercise-add-truefalse', page).click();
+        await test('question-prompt', page).fill('Is {{n}} above 5?');
+        await test('question-values-add', page).click();
+        await test('question-value-name', page).last().fill('n');
+        await test('question-truth-formula', page).fill('n > 5');
+        await test('question-where', page).fill('n != 5');
+        await test('question-preview', page).click();
+        await soon(
+            'a true or false worked out by a formula comes out right',
+            async () => {
+                const text = await test('question-preview-shown', page)
+                    .innerText()
+                    .catch(() => '');
+                const n = /Is (\d+) above/.exec(text)?.[1];
+                const said = /Answer:\s*(True|False)/.exec(text)?.[1];
+
+                return n && said === (Number(n) > 5 ? 'True' : 'False');
+            },
+            () => test('question-preview-shown', page).innerText(),
+        );
+        await soon('and it is kept with its formula', async () => {
+            const all = JSON.parse(
+                tinker(
+                    `echo json_encode(App\\Models\\Exercise\\Exercise::where('ref_id', '${ref}')->first()->questions);`,
+                ),
+            );
+            const one = all[all.length - 1];
+
+            return one.answer === 'n > 5' && !one.draft;
+        });
+
+        // ------------------------------------------------ Drawn as it is typed
+        const typed = makeExercise(ctx, `Typed ${RUN}`, [
+            {
+                id: 'q-typed',
+                kind: 'choice',
+                vars: { a: { from: 2, to: 9 } },
+                prompt: 'Work out $2^{ {{a}} }$ and {{= a * 2 * 3}}',
+                options: [
+                    { text: '$x^{ {{a}} }$', right: true },
+                    { text: 'Just words' },
+                ],
+                why: 'Because **{{a}}**.',
+            },
+        ]);
+        await open(page, `${base}/exercises/${typed}`);
+        await test('tab-edit', page).click();
+        await test('exercise-editor', page).waitFor();
+        const math = (within) =>
+            within
+                .locator('.katex-html')
+                .first()
+                .innerText()
+                .then((text) => text.replace(/\s/g, ''))
+                .catch(() => '');
+        const line = test('exercise-question-line', page).first();
+        await soon(
+            'a folded question’s line is drawn, its value by name',
+            async () => (await math(line)) === '2a',
+            () => line.innerText(),
+        );
+        await test('exercise-editor-question', page)
+            .first()
+            .locator('button')
+            .first()
+            .click();
+        const drawnPrompt = test('question-drawn-prompt', page);
+        await soon(
+            'under the question, maths drawn and a value by its name',
+            async () =>
+                (await math(drawnPrompt)) === '2a' &&
+                /a \* 2 \* 3/.test(await drawnPrompt.innerText()) &&
+                !/\{\{/.test(await drawnPrompt.innerText()),
+            () => drawnPrompt.innerText(),
+        );
+        const standing = (within) =>
+            within.locator('.chat-doc-value').allInnerTexts();
+        await soon(
+            'a value stands out, among words and in maths, and the rest does not',
+            async () => {
+                const inPrompt = await standing(drawnPrompt);
+
+                return (
+                    inPrompt.length === 2 &&
+                    inPrompt[0].replace(/\s/g, '').endsWith('a') &&
+                    inPrompt[1] === 'a * 2 * 3' &&
+                    (await standing(line)).length === 2
+                );
+            },
+            () => standing(drawnPrompt),
+        );
+        await soon(
+            'under an option that needs it, and not one of plain words',
+            async () =>
+                (await test('question-drawn-option', page).count()) === 1 &&
+                (await math(test('question-drawn-option', page))) === 'xa',
+        );
+        await soon(
+            'under why, Markdown drawn',
+            async () =>
+                (await test('question-drawn-why', page)
+                    .locator('strong')
+                    .innerText()
+                    .catch(() => '')) === 'a',
+        );
+
+        const box = test('question-prompt', page);
+        await box.fill('');
+        await box.pressSequentially('$V = {{a}}$', { delay: 20 });
+        await soon(
+            'it follows what is typed',
+            async () => (await math(drawnPrompt)) === 'V=a',
+            () => drawnPrompt.innerText(),
+        );
+        check(
+            'and the box keeps its words and the caret',
+            (await box.inputValue()) === '$V = {{a}}$' &&
+                (await box.evaluate((el) => el === document.activeElement)),
+        );
+
+        await box.fill('It costs $6 million and $7 million');
+        await soon(
+            'money stays words, so there is nothing to show under them',
+            async () => (await drawnPrompt.count()) === 0,
+        );
+        await box.fill('Costs $6 and **more**');
+        await soon(
+            'and drawn among other things it is still money',
+            async () =>
+                /Costs \$6 and more/.test(
+                    await drawnPrompt.innerText().catch(() => ''),
+                ) && (await drawnPrompt.locator('.katex').count()) === 0,
+            () => drawnPrompt.innerText(),
+        );
+        await box.fill('**A slip:** {{nope}}');
+        await soon(
+            'a name it does not have keeps its braces',
+            async () =>
+                /\{\{nope\}\}/.test(
+                    await drawnPrompt.innerText().catch(() => ''),
+                ),
+            () => drawnPrompt.innerText(),
+        );
+
+        // The other boxes of words, one question of each kind
+        const others = makeExercise(ctx, `Others ${RUN}`, [
+            {
+                id: 'q-model',
+                kind: 'written',
+                vars: { a: { from: 2, to: 9 } },
+                prompt: 'Say what {{a}} is',
+                hint: 'Think of $y^{ {{a}} }$',
+                answer: 'It is $z^{ {{a}} }$',
+            },
+            {
+                id: 'q-steps',
+                kind: 'order',
+                prompt: 'Put them in order',
+                items: [{ text: '$p^2$' }, { text: 'Second' }],
+            },
+            {
+                id: 'q-pairs',
+                kind: 'match',
+                prompt: 'Match them',
+                pairs: [
+                    { left: '$q^2$', right: 'Words' },
+                    { left: 'More', right: '$r^2$' },
+                ],
+            },
+        ]);
+        await open(page, `${base}/exercises/${others}`);
+        await test('tab-edit', page).click();
+        await test('exercise-editor', page).waitFor();
+        const opened = (at) =>
+            test('exercise-editor-question', page)
+                .nth(at)
+                .locator('button')
+                .first()
+                .click();
+
+        await test('exercise-intro', page).fill('Before: $s^2$');
+        await soon(
+            'under the intro',
+            async () =>
+                (await math(test('exercise-drawn-intro', page))) === 's2',
+        );
+        await opened(0);
+        await soon(
+            'under the hint, a value by name',
+            async () =>
+                (await math(test('question-drawn-hint', page))) === 'ya',
+        );
+        await soon(
+            'under a model answer',
+            async () =>
+                (await math(test('question-drawn-model', page))) === 'za',
+        );
+        await opened(1);
+        await soon(
+            'under a step that needs it, and not the plain one',
+            async () =>
+                (await test('question-drawn-item', page).count()) === 1 &&
+                (await math(test('question-drawn-item', page))) === 'p2',
+        );
+        await opened(2);
+        await soon('under each side of a pair that needs it', async () => {
+            const rows = test('question-drawn-pair', page);
+
+            return (
+                (await rows.count()) === 2 &&
+                (await math(rows.first())) === 'q2' &&
+                (await math(rows.nth(1))) === 'r2' &&
+                (await rows.nth(1).locator('.katex').count()) === 1
+            );
+        });
+
         // ------------------------------------------------ Changed while open
         const moving = makeExercise(ctx, `Moving ${RUN}`, [
             {
@@ -346,7 +564,7 @@ const failedDesk = await runBoard(
 const failedPhone = await runBoard(
     '/exercises',
     async (ctx) => {
-        const { page, check } = ctx;
+        const { page, check, soon } = ctx;
         const base = new URL(page.url()).origin;
         const ref = makeExercise(ctx, `Phone ${RUN}`, [SUM, PICK]);
         const fits = () =>
@@ -376,6 +594,29 @@ const failedPhone = await runBoard(
             'its values, each row and how it comes out fit too',
             await fits(),
         );
+
+        // Long maths under the box scrolls inside its own place
+        await test('question-prompt', page).fill(
+            '$a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + {{a}}$ and\n\n$$\n\\frac{ {{a}} }{ {{b}} } + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a + a\n$$',
+        );
+        await test('question-why', page).fill(
+            'Add them: **{{a}}** and $b = {{b}}$, which is {{= a + b}}.',
+        );
+        await soon(
+            'long maths is drawn under its box',
+            async () =>
+                (await test('question-drawn-prompt', page)
+                    .locator('.katex')
+                    .count()) === 2 &&
+                (await test('question-drawn-why', page)
+                    .locator('.katex')
+                    .count()) === 1,
+        );
+        await page.screenshot({
+            path: `${SHOTS}/exercise-drawn-phone.png`,
+            fullPage: true,
+        });
+        check('what is drawn under the boxes fits', await fits());
 
         // A range's three numbers still show what is in them
         const field = test('question-value', page)
