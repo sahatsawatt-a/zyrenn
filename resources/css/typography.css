@@ -236,6 +236,8 @@
 
 .tiptap div[data-type='callout'] .callout-content {
     flex: 1;
+    /* Long maths scrolls in its own block, rather than widening the words */
+    min-width: 0;
     font-size: 15px;
     line-height: 1.5;
     color: var(--foreground);
