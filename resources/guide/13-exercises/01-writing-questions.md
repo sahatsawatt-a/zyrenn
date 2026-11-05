@@ -1,0 +1,60 @@
+# Writing questions
+
+**Where to find it:** Menu > **Exercises** > open one > the **Edit** tab at the top.
+
+## Kinds of question
+
+| Kind                               | The person…          | How it's marked                                                      |
+| ---------------------------------- | -------------------- | -------------------------------------------------------------------- |
+| **One choice**                     | picks one option     | Automatically                                                        |
+| **Several choices**                | picks all that apply | Automatically                                                        |
+| **True or false**                  | picks one            | Automatically                                                        |
+| **Number**                         | types a number       | Automatically, within a **Tolerance** you set, with an optional unit |
+| **Words**                          | types a short answer | Automatically, against the answers you allow                         |
+| **Order**                          | puts things in order | Automatically                                                        |
+| **Match**                          | pairs things up      | Automatically                                                        |
+| **Written, checked by themselves** | writes freely        | By the person themselves, against your model answer                  |
+
+## Examples of each kind
+
+| Kind                | Example question                        | Answer                          |
+| ------------------- | --------------------------------------- | ------------------------------- |
+| **One choice**      | Which part limits current?              | Resistor                        |
+| **Several choices** | Which of these are inputs?              | Button, sensor                  |
+| **True or false**   | An LED works in either direction.       | False                           |
+| **Number**          | What is 5 V across 220 Ω, in mA?        | 22.7, tolerance 0.1             |
+| **Words**           | What does LED stand for?                | Light-emitting diode            |
+| **Order**           | Put these in the order you'd wire them. | Power, resistor, LED, ground    |
+| **Match**           | Match each part to its job.             | Resistor: limits current        |
+| **Written**         | Explain why an LED needs a resistor.    | Compared with your model answer |
+
+## What goes in a question
+
+- **The question itself**, with formatting, maths and pictures from the Drive.
+- **The answer**, in the form its kind needs.
+- **A hint**, shown only when asked for, before answering.
+- **An explanation**, shown after answering. Say why the answer is right, and show the working.
+- **Points**, if some questions count for more.
+
+## See it as you write
+
+Under each box, what you type is drawn as it will look, including maths like `$x^2$`. Check it there as you go. On the exercise page, a dollar amount such as $45 million stays as plain text.
+
+## Shuffle
+
+Questions and options can be shuffled, so two tries don't look the same. You can turn this on or off for each question, which is useful when options like "All of the above" have to stay last.
+
+## Settings
+
+Under **Settings** you can set a **Pass mark**, and write the intro people see before they start.
+
+## Editing an exercise someone is doing
+
+If you reword a question while someone has it open, their answer isn't marked against wording they never saw. Their page shows the new wording and asks again. Fixing only the answer takes effect without that step.
+
+## Good questions
+
+- Test one thing at a time.
+- Only ask about what has already been taught.
+- Make wrong options believable, based on real mistakes.
+- Write an explanation for every question, because that's where much of the learning happens.

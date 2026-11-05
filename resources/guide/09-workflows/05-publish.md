@@ -1,9 +1,11 @@
 # Publish and switch on
 
+**Where to find it:** Menu > **Workflows** > open a workflow > the bar along the top: **Publish** is at its right end, and the **Off** / **On** switch is just before **Run** and **Publish**. Only people who can edit the workflow see them.
+
 A workflow is made as a **draft**. The editor keeps it as you go, every move and every change, but the draft never runs by itself.
 
-1. **Publish** freezes the draft as a numbered version. Until then the workflow says **Not published**.
-2. **Switch it on**, with the switch beside Publish, and its first step starts runs by itself: on its schedule, when a message comes, when its webhook is called.
+1. **Publish** freezes the draft as a numbered version. Until then the bar along the top says **Not published**, and afterwards a small label such as **v2 · published**, or **v2 · changed since** when the draft has moved on.
+2. **Switch it on**, with the **Off** / **On** switch beside Publish (it only shows on a workflow whose first step starts on its own, such as a schedule or a message, and stays grey until a version is published), and its first step starts runs by itself: on its schedule, when a message comes, when its webhook is called.
 
 Change the workflow afterwards and the change stays in the draft until it is published again; what is switched on is always what was published.
 

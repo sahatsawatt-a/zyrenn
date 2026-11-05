@@ -112,6 +112,34 @@ class GuideTest extends TestCase
         );
     }
 
+    public function test_topics_are_listed_by_section_and_read_in_that_order(): void
+    {
+        $topics = Guide::topics();
+
+        $this->assertSame('getting-started', $topics[0]['slug']);
+        $this->assertSame('Start here', $topics[0]['section']);
+
+        // A section's topics together, whatever their file names
+        $sections = array_values(array_unique(array_column($topics, 'section')));
+        $this->assertSame($sections, array_values(array_intersect(array_merge(array_keys(Guide::SECTIONS), ['More']), $sections)));
+        $this->assertNotContains('More', $sections, 'Every topic should be in a section of Guide::SECTIONS.');
+    }
+
+    public function test_search_has_every_page_and_only_comes_when_asked_for(): void
+    {
+        $user = User::factory()->create();
+        $pages = collect(Guide::searchable());
+
+        $this->assertSame(
+            collect(Guide::topics())->flatMap(fn (array $topic) => [$topic['slug'], ...array_column($topic['parts'], 'slug')])->all(),
+            $pages->pluck('slug')->all(),
+        );
+        $this->assertStringContainsString('whiteboard', $pages->firstWhere('slug', 'boards')['words']);
+        $this->assertSame('Notes', $pages->firstWhere('slug', 'notes/math')['in']);
+
+        $this->actingAs($user)->get('/guide')->assertInertia(fn (Assert $page) => $page->missing('search'));
+    }
+
     public function test_an_unknown_topic_is_not_found(): void
     {
         $this->actingAs(User::factory()->create())->get('/guide/nothing-here')->assertNotFound();

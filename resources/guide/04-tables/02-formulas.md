@@ -1,6 +1,8 @@
 # Formulas
 
-A **Formula** field works out a value for each row, the way a spreadsheet does. Name another field by its name, or in brackets by its label when the label has spaces in it:
+**Where to find it:** Menu > **Tables** > open a table > **Field** in the bar above the rows > choose the kind **Formula**. Parameters are in the line just under that bar.
+
+A **Formula** field works out a value for each row, the way a spreadsheet does. To write one, press **Field**, give it a **Name**, choose **Formula** as its **Kind**, then type in the **Formula** box. To change one later, click the field's name in the header row. Name another field by its name, or in brackets by its label when the label has spaces in it:
 
 ```markdown
 cost * nights
@@ -31,7 +33,7 @@ Comparisons (`>`, `<`, `=`), `and`, `or` and `not` work as you would expect.
 
 ## Parameters
 
-**Parameters**, above the table, are named values every formula in it can use: a rate, a tax, a date. Add one, such as `rate` with the value `5`, then write `cost * rate`. Change the parameter, and every row follows.
+**Parameters** are named values every formula in the table can use: a rate, a tax, a date. They sit in a line under the bar above the rows, after the word **Parameters**. Press **Add**, type a name such as `rate` and a value such as `5`, then press **Add parameter**. Now write `cost * rate`. To change or **Remove** one, click it in the line. Change the parameter, and every row follows. In a project where you are a viewer you can see the parameters but not change them.
 
 ## Other tables and trips
 
@@ -44,8 +46,8 @@ A formula can reach another table, or a trip, by its title:
 | `trip("Kyoto").total_cost`                | What the whole trip costs                   |
 | `trip("Kyoto").stay("Hotel Gion").nights` | Nights at one hotel                         |
 
-A note can show the same formulas in a sentence: see Notes, then Live values.
+A note can show the same formulas in a sentence: in a note, type **/value** and write the formula. See Notes, then Live values.
 
 :::callout 💡
-A formula that cannot be worked out for a row says what went wrong in its cell, such as a field it cannot find.
+A formula that cannot be worked out for a row says what went wrong in its cell, such as a field it cannot find. When you save a formula the table can't read, the box stays open and says why under the **Formula** box.
 :::

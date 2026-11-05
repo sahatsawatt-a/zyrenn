@@ -390,9 +390,9 @@ await runBoard(
         await page.locator('.konvajs-content canvas').first().waitFor();
         await page.getByText('Connecting').waitFor({ state: 'detached' });
         // The layers folded away, for the board to have the room
-        await page.locator('[title="Hide the layers"]').first().click();
+        await page.locator('[aria-label="Hide the layers"]').first().click();
         await settled(sidebarInset);
-        await page.locator('[title="Fit everything"]').first().click();
+        await page.locator('[aria-label="Fit everything"]').first().click();
         await settled(sidebarInset);
         await shot('boards', await inset());
 

@@ -1,5 +1,7 @@
 # Math
 
+**Where to find it:** Menu > Notes > open a note > type / and pick Inline Math or Equation.
+
 Formulas are written in LaTeX and drawn with KaTeX, either inside a line of text or as an equation of their own.
 
 ## In a line
@@ -22,7 +24,7 @@ $$
 \int_0^\infty e^{-x^2}\,dx = \frac{\sqrt{\pi}}{2}
 $$
 
-Click an equation to change it. It is drawn again as you type.
+Click an equation, or a formula in a line, and a small editor opens under it with the LaTeX and a **Syntax** link to every symbol KaTeX knows. The formula is drawn again as you type.
 
 ## What can be written
 
@@ -49,5 +51,5 @@ P &= V I = I^2 R
 $$
 
 :::callout 💡
-A board has formulas too: the **Formula** tool (**E**) puts one anywhere on the canvas.
+A board has formulas too: on a board (Menu > Boards > open a board), the **Formula** tool in the bar along the foot of the board (key **E**) puts one anywhere on the canvas.
 :::

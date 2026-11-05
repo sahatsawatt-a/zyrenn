@@ -1,16 +1,20 @@
 # Saved places
 
+**Where to find it:** Menu > **Maps**. The panel on the left (on a phone, the panel at the bottom, which you pull up or down) holds **Search places** and **Your places**.
+
 ## Find a place
 
-In **Maps**, type in **Search places**, or click anywhere on the map. The place's card opens with its name and address, its coordinates to copy, and a link to it in OpenStreetMap.
+In **Maps**, type in **Search places** at the top of the panel, or click anywhere on the map. The place's card opens in the panel, with its name and address, its coordinates with a **Copy** button, and the link **Open in OpenStreetMap** at the foot. The cross at the top right of the card closes it and brings back **Your places**. The arrow at the right of the panel's top folds the panel away to give the map room.
 
-**Opening hours & rating** asks Google for the place's hours, its stars and its website.
+**Opening hours & rating**, a button near the top of the card, asks Google for the place's hours, its stars and its website.
 
 ## Keep it
 
-Save a place to a list of your own: "Want to go", "Clients", "Coffee". **New list** starts one. Each list has its own colour and icon, and can be shown or hidden on the map with its eye.
+Press **Save** on the place's card and choose a list: "Want to go", "Clients", "Coffee". Once saved, the same button shows the list's name; press it to **Move to** another list or choose **Remove from saved**. Lists are in **Your places**, the panel you see when no card is open. The **New list** box, with **Add**, is below the lists. Each list has its own colour and icon (press the icon beside its name to change them), and can be shown or hidden on the map with its eye. The three dots at the right of a list give **Rename** and **Delete**. Press a list's name to open it and see its places.
 
-A saved place keeps a **Note**: the opening hours, who to ask for, the side entrance. Rename it on its card.
+A saved place keeps a **Note**: the opening hours, who to ask for, the side entrance. The **Note** box is on the card once the place is saved. Rename the place in the name at the top of its card.
+
+In a project where you are a viewer, you can look at the places but **Save**, **New list** and the list menus are not shown.
 
 ## Used everywhere, kept in one place
 
@@ -18,8 +22,8 @@ A saved place can be a stop on a trip, a value in a table's **Location** field, 
 
 ## Lists in and out
 
-**Export GeoJSON** saves your places as a file other map apps can read; **Import GeoJSON** brings places in from one.
+**Export GeoJSON** saves your places as a file other map apps can read; **Import GeoJSON** brings places in from one. Both are at the foot of **Your places**.
 
 ## Map styles
 
-The buttons at the top of the map change its look: **Map**, **Light**, **Dark** or **Satellite**.
+The buttons at the top right of the map, beside the layers picture, change its look: **Map**, **Light**, **Dark** or **Satellite**.

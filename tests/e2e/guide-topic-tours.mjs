@@ -16,7 +16,26 @@ const TOURS = [
     ['projects', 'projects'],
     ['workflow', 'workflows'],
     ['settings', 'settings'],
+    ['dashboard', 'dashboard'],
+    ['music', 'music'],
+    ['exercises', 'exercises'],
+    ['designs', 'designs'],
+    ['case', 'designs'],
+    ['laser-cad', 'laser-cad'],
+    ['circuits', 'circuits'],
+    ['parts', 'parts'],
+    ['media-editor', 'media-editor'],
+    ['ai-agents', 'ai-agents'],
+    ['knowledge', 'knowledge'],
+    ['browser-checks', 'browser-checks'],
+    ['lab', 'lab'],
+    ['prototypes', 'prototypes'],
+    ['inbox', 'inbox'],
+    ['product', 'product'],
 ];
+
+// Some of them alone, by name: all of them take over ten minutes
+const only = process.argv.slice(2);
 
 await runBoard(
     '/guide/getting-started',
@@ -26,7 +45,7 @@ await runBoard(
 
         afterwards(() =>
             tinker(
-                `${user}->boards()->where('title', 'Shapes from the tour')->get()->each->delete(); ${user}->tables()->where('title', 'A table from the tour')->get()->each->delete(); echo 'ok';`,
+                `${user}->boards()->where('title', 'Shapes from the tour')->get()->each->delete(); ${user}->tables()->where('title', 'A table from the tour')->get()->each->delete(); ${user}->songs()->where('title', 'A song from the tour')->get()->each->delete(); ${user}->exercises()->where('title', 'New exercise')->get()->each->delete(); ${user}->designs()->whereIn('title', ['A part from the tour', 'Case for ESP32 DevKit V1 (30 pins)'])->get()->each->delete(); ${user}->cads()->where('title', 'A drawing from the tour')->get()->each->delete(); ${user}->circuits()->where('title', 'A circuit from the tour')->get()->each->delete(); echo 'ok';`,
             ),
         );
 
@@ -37,6 +56,9 @@ await runBoard(
 
         const playAll = async (width) => {
             for (const [tour, topic] of TOURS) {
+                if (only.length && !only.includes(tour)) {
+                    continue;
+                }
                 await open(page, `${base}/guide/${topic}`);
                 await page.evaluate(() =>
                     sessionStorage.setItem('zyrenn:tour-pace', '0.15'),
@@ -46,7 +68,7 @@ await runBoard(
                     `at ${width}px, "${tour}" on ${topic} plays to its end`,
                     async () => test('tour-done').isVisible(),
                     whereItStopped,
-                    { timeout: 30000 },
+                    { timeout: 45000 },
                 );
                 await test('tour-stop').click();
                 await test('tour-card').waitFor({ state: 'detached' });
@@ -55,27 +77,28 @@ await runBoard(
 
         await playAll(1500);
 
-        await soon(
-            'the board tour leaves a rectangle and a sticky joined by a connector',
-            async () =>
+        if (!only.length) {
+            await soon(
+                'the board tour leaves a rectangle and a sticky joined by a connector',
+                async () =>
+                    tinker(
+                        `$items = collect(${user}->boards()->where('title', 'Shapes from the tour')->latest('id')->first()?->content['items'] ?? []); echo $items->pluck('kind')->sort()->values()->join(',');`,
+                    ) === 'arrow,rect,sticky',
+                () =>
+                    tinker(
+                        `echo json_encode(collect(${user}->boards()->where('title', 'Shapes from the tour')->latest('id')->first()?->content['items'] ?? [])->pluck('kind'));`,
+                    ),
+                { timeout: 10000 },
+            );
+            check(
+                'the table tour leaves a table of its name',
                 tinker(
-                    `$items = collect(${user}->boards()->where('title', 'Shapes from the tour')->latest('id')->first()?->content['items'] ?? []); echo $items->pluck('kind')->sort()->values()->join(',');`,
-                ) === 'arrow,rect,sticky',
-            () =>
-                tinker(
-                    `echo json_encode(collect(${user}->boards()->where('title', 'Shapes from the tour')->latest('id')->first()?->content['items'] ?? [])->pluck('kind'));`,
-                ),
-            { timeout: 10000 },
-        );
-        check(
-            'the table tour leaves a table of its name',
-            tinker(
-                `echo ${user}->tables()->where('title', 'A table from the tour')->count();`,
-            ) === '1',
-        );
+                    `echo ${user}->tables()->where('title', 'A table from the tour')->count();`,
+                ) === '1',
+            );
+        }
 
         await page.setViewportSize({ width: 390, height: 844 });
-
         await playAll(390);
     },
     { canvas: false },

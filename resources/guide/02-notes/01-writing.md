@@ -1,5 +1,7 @@
 # Text, headings and lists
 
+**Where to find it:** Menu > Notes > open a note > type / and pick Heading 1, Bullet List, To-do List, Quote or Callout.
+
 Most of a note is words. Write as you would anywhere: the note keeps itself as you go, and there is no Save button.
 
 ## Headings
@@ -20,7 +22,7 @@ Most of a note is words. Write as you would anywhere: the note keeps itself as y
 - [ ] Pack a charger
 - [ ] Ask Sam about the date
 
-The to-dos still open in your notes are on your **Dashboard**.
+The to-dos still open in your notes are on your **Dashboard** (Menu > Dashboard), under **Waiting on you**.
 
 ## Words that stand out
 
@@ -31,7 +33,7 @@ The to-dos still open in your notes are on your **Dashboard**.
 | `~~words~~`           | ~~struck through~~ |
 | `` `words` ``         | `code`             |
 
-Paste a web address to make a link, or paste it over words you have selected to link them. Click a link for its menu: edit it, copy it, or show it as a card with the page's title and picture.
+Paste a web address to make a link, or paste it over words you have selected to link them. Click a link and a small bar of buttons opens under it. Hover a button to read its name: **Copy link**, **Edit link**, **Show as a card** (the page's title and picture), **Remove link**, and for some addresses **Show as a map** or **Show as a video**.
 
 ## Quotes and callouts
 
@@ -41,10 +43,14 @@ Paste a web address to make a link, or paste it over words you have selected to 
 
 **/callout** puts them in a coloured box with a sign at its start, for a tip, a warning or a decision:
 
+Press the emoji at its start and a small panel opens with a **Background** row of colours and a list of emoji. Pick **Plain** to take the colour away. In Markdown, a colour goes last on its first line, such as `:::callout 🔥 blue`.
+
+![The panel on a callout's emoji: a Background row of colours above a list of emoji](/images/guide/notes-callout.png)
+
 :::callout ⚠️
 The venue closes at 22:00. Everything has to be out by then.
 :::
 
 ## Move, turn and copy blocks
 
-Hover a block for the handle to its left. Drag the handle to move the block; click it for the block's menu, to turn it into another kind, duplicate it, or delete it.
+Hover a block and look just to its left: a **+** and a grip made of dots. Drag the grip to move the block. Click it for the block's menu, where **Turn into** lists the other kinds, and there are also **Duplicate** and **Delete**. Only text blocks can be turned into another kind.

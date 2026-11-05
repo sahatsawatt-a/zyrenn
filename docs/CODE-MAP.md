@@ -28,6 +28,7 @@ Each feature keeps the same shape front and back:
     - `Models/Note`
     - `Support/Note` (blocks, PDF, Markdown export, page links, YouTube, tables shown in a note: `NoteTables`; a ```model goes out as its picture and its file; `NoteBlocks::changes` what changed between versions, by block id, and `NoteBlocks::same` a save that only fills in the editor's defaults, which the collaboration server's keeping ignores; versions say who saved them and how, `NoteVersion::VIAS` set through Laravel Context, and MCP's get-note `since`, `list-note-versions` and `base` read them in `Mcp/Tools/NoteTool`; `InsideBlocks` a table's rows and cells and words in a block, sent to the live copy as that block replaced; `NoteBlocks::found` where words are; `PageLinks::connectWaiting` links made before their note; edit-notes shares edit-note's `planEdit`/`writeEdit`; `NoteOrder` a folder's notes in an order of their own (notes.position), set by dragging in the list (`composables/useOwnOrder.ts`, the "Own order" sort in `BrowsesFolders`) or set-note-order, with previous/next on each note (`NoteSequence.vue`))
 - **Frontend:** `pages/notes`, `features/notes` (editor, nodes, diagram blocks: `plot/`, `timing/`, `lib/`; 3D models: `ModelBlock.vue`, `lib/model.ts`)
+    - callouts: `nodes/CalloutNode.ts`, their emoji and colour `components/CalloutPicker.vue` (the grid is shared, `components/common/EmojiGrid.vue`), tones in `resources/css/typography.css`
 
 ### Boards (CMP-2)
 
@@ -247,10 +248,16 @@ A board of kind `circuit`, at /circuits/{ref}.
     - `components/suite/` (the list, a suite's header, its checks -- `CheckRow` each -- and its runs), `components/build/` (Build by clicking: start, toolbar, page bar, steps so far), `components/steps/` (a step's fields, its film and timeout)
     - `ChecksPanel`, `BuildDialog` and `StepsEditor` put them together
 
+### What MCP reaches beyond each app's own tools
+
+- `Mcp/Tools/Knowledge`, `Agents`, `Connections`, `Guide` (bases `KnowledgeTool`, `AgentTool`, `SpaceTool`); `Drive/{GetTranscript,TranscribeFile}`, `Notes/ShareNote`, `Exercises/ShareExercise`. A new folder of tools needs its part in `Mcp/Scopes.php`, or a key with its parts chosen never sees it.
+
 ### Guide (CMP-45)
 
 - **Backend:** `GuideController`, `Support/Guide`
-- **Frontend:** `pages/guide`, `features/browser/tours.ts`
+- **Backend:** topics are `resources/guide/<order>-<slug>.md`, parts in a folder of that name, grouped by `Guide::SECTIONS`; a new topic goes in a section there
+- **Frontend:** `pages/guide`, `features/guide/GuideNav.vue` (search, sections, parts), `features/browser/tours.ts` + `tour.ts` (Show me, its pace)
+- **Pictures and films:** `public/images/guide`, taken by `tests/e2e/guide-shots-more.mjs`, `guide-examples.mjs` (finished things) and `guide-videos.mjs` (the tours), on guide@example.com
 
 ### Demos and labs
 

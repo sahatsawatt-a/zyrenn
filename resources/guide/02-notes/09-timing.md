@@ -1,5 +1,7 @@
 # Timing diagrams
 
+**Where to find it:** Menu > Notes > open a note > type / and pick Timing diagram.
+
 **/timing** draws signals over time: a clock, a bus, a chip-select. Each signal is a line, written as its name and then a character for each step of time.
 
 ```markdown

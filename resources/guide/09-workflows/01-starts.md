@@ -1,39 +1,61 @@
 # What starts a workflow
 
-The first step of a workflow says when it runs. Choose it when the workflow is made; change it from the step's settings.
+**Where to find it:** Menu > **Workflows** > open a workflow > the first step on the canvas. Press it, and its panel opens on the right.
+
+The first step of a workflow says when it runs. Choose it when the workflow is made: press **Add step** at the top left of the canvas, or use the step list on the left, and look under **Start a run** or type in **Find a step**. Change its settings in the panel on the right of the workflow, which opens when you press the step.
 
 ## Run by hand
 
-Runs when **Run** is pressed. Give it **Test data**, such as `{"customer": "Ada", "total": 120}`: the run starts with that, as if it had come in. Every workflow can be run this way while it is being made, whatever starts it once it is switched on.
+Runs when **Run** is pressed, in the bar along the top of the workflow. Give it **Test data**, in the step's panel, such as `{"customer": "Ada", "total": 120}`: the run starts with that, as if it had come in. Every workflow can be run this way while it is being made, whatever starts it once it is switched on.
 
 ## On a schedule
 
-Runs at a time: every hour, weekdays at 9:00, the first of the month. Write when as a cron line, such as `0 9 * * 1-5` for 9:00 on weekdays, and choose the **Time zone** it is read in.
+Runs at a time: every hour, weekdays at 9:00, the first of the month. Write when as a cron line, such as `0 9 * * 1-5` for 9:00 on weekdays, and choose the **Time zone** it is read in. Both are in the step's panel.
 
 ## Messages
 
-| Start             | Runs when                          | Set up with              |
-| ----------------- | ---------------------------------- | ------------------------ |
-| Chat message      | Someone writes in a chat room here | The room                 |
-| Telegram message  | Someone writes to your bot         | The bot's connection     |
-| LINE message      | Someone writes to your channel     | The channel's connection |
-| WhatsApp message  | Someone writes to your number      | The number's connection  |
-| Instagram message | A message comes to your account    | The account's connection |
-| Instagram comment | Someone comments on a post         | The account's connection |
-| Threads reply     | Someone replies on your profile    | The profile's connection |
+| Start             | Runs when                          | Set up with (in the step's panel) |
+| ----------------- | ---------------------------------- | --------------------------------- |
+| Chat message      | Someone writes in a chat room here | The room                          |
+| Telegram message  | Someone writes to your bot         | The bot's connection              |
+| LINE message      | Someone writes to your channel     | The channel's connection          |
+| WhatsApp message  | Someone writes to your number      | The number's connection           |
+| Instagram message | A message comes to your account    | The account's connection          |
+| Instagram comment | Someone comments on a post         | The account's connection          |
+| Threads reply     | Someone replies on your profile    | The profile's connection          |
 
-Telegram and LINE can also take messages only from groups, or only those starting with words of your own, such as `/order`.
+Telegram and LINE can also take messages only from groups, or only those starting with words of your own, such as `/order`. Both are choices in the step's panel.
 
-**When messages come quickly** chooses what happens when one person writes several at once: each starts a run at once; one at a time, in order; or only the latest, which stops the runs still going for that chat.
+**When messages come quickly**, in the same panel, chooses what happens when one person writes several at once: each starts a run at once; one at a time, in order; or only the latest, which stops the runs still going for that chat.
 
 ## Webhook
 
-Runs when another service calls the workflow's own address. Its settings show the address to give that service, and can check that a call really came from it with a signing secret.
+Runs when another service calls the workflow's own address. Its panel shows the address to give that service, and can check that a call really came from it with a signing secret.
 
 ## When run by another workflow
 
-Runs when another workflow hands it work, with **For each**: once for each item of a list. See Steps.
+Runs when another workflow hands it work, with **For each**: once for each item of a list. Add the **For each** step in the other workflow, from the step list on the left. See Steps.
 
 :::callout 💡
-Nothing but Run starts a workflow until it is **published** and **switched on**. See Publish and switch on.
+Nothing but Run starts a workflow until it is **published** and **switched on**, with **Publish** and the **Off** / **On** switch in the bar along the top. See Publish and switch on.
 :::
+
+## When a table changes
+
+**A row changes in a table** starts a run when a row is added, changed or deleted. Pick the table and which of those you want.
+
+The run gets `trigger.event`, `trigger.row` and `trigger.table`, so a later step can write `{{ trigger.row.name }}`. A deleted row is given as it was.
+
+A row added or changed counts after 20 seconds with no more typing, so filling in a row starts one run with what you typed in the end. A workflow writing to the table it watches doesn't start itself, so it can't loop.
+
+For example: when a row is added to **Orders**, make its receipt as a PDF and send it.
+
+## When a file comes in
+
+**A file comes into the Drive** starts a run when a file arrives, whether it was uploaded, saved by another workflow or taken from an email. Choose a folder to watch, which includes the folders inside it, and a kind of file if you only want pictures or PDFs. Leave the folder empty to watch the whole Drive, which also includes films of browser checks.
+
+The run gets `trigger.file`. Give `{{ trigger.file.ref_id }}` to **Read a file** to see what's in it.
+
+## Replacing the first step
+
+A new workflow begins with **Run by hand**, and the step list offers **Start a run** at its top until you've used that step. If you add another trigger while that first step is untouched, the new trigger takes its place. If you've joined **Run by hand** to a step or given it test data, it stays. **Run**, in the bar along the top, only shows on a workflow that has **Run by hand**, so add it back from the step list if you want to run the workflow yourself.

@@ -250,17 +250,26 @@ const failed = await runBoard(
         await saved();
         await repeats.focus();
         await page.keyboard.press('Control+z');
-        check('Ctrl+Z works straight after a slider', await until(async () => (await repeats.inputValue()) === '0.6'));
+        check(
+            'Ctrl+Z works straight after a slider',
+            await until(async () => (await repeats.inputValue()) === '0.6'),
+        );
 
         // ---- the panel follows a track picked anywhere ----
         await page.locator('[data-test="music-view-arrange"]').click();
         await page.locator('[data-test="music-track-pick"]').nth(1).click();
-        await page.locator('[data-test="music-side-panel"] [data-test="music-inspector"]').waitFor();
+        await page
+            .locator(
+                '[data-test="music-side-panel"] [data-test="music-inspector"]',
+            )
+            .waitFor();
         check('picking a track in Arrange leaves Master for that track', true);
         await page.locator('[data-test="music-view-mixer"]').click();
 
         // ---- a point on the lane: a dot takes the press, and never eats its neighbour ----
-        await page.locator('[data-test="music-channel-open"]', { hasText: 'Keys' }).click();
+        await page
+            .locator('[data-test="music-channel-open"]', { hasText: 'Keys' })
+            .click();
         await lane.scrollIntoViewIfNeeded();
         const laneBox = await steady(() => lane.boundingBox());
         const atBar = (bar) => laneBox.x + ((bar - 1) / 8) * laneBox.width;
@@ -279,8 +288,19 @@ const failed = await runBoard(
         await page.mouse.move(atBar(6), atDb(0), { steps: 6 });
         await page.mouse.up();
         await saved();
-        const afterDrag = await until(() => (levels().length === drawnBefore.length && levels().some((point) => point.bar === 6) ? levels() : null));
-        check('a dot can be dragged, and passes no neighbour', !!afterDrag && afterDrag.some((point) => point.bar === 8) && afterDrag.some((point) => point.bar === 2), JSON.stringify(afterDrag ?? levels()));
+        const afterDrag = await until(() =>
+            levels().length === drawnBefore.length &&
+            levels().some((point) => point.bar === 6)
+                ? levels()
+                : null,
+        );
+        check(
+            'a dot can be dragged, and passes no neighbour',
+            !!afterDrag &&
+                afterDrag.some((point) => point.bar === 8) &&
+                afterDrag.some((point) => point.bar === 2),
+            JSON.stringify(afterDrag ?? levels()),
+        );
 
         // ---- it plays, and the meters move ----
         await page.locator('[data-test="music-play"]').click();
@@ -299,12 +319,24 @@ const failed = await runBoard(
         const loud = async () => {
             let most = 0;
             for (let at = 0; at < 8; at += 1) {
-                most = Math.max(most, await page.locator('[data-test="music-meter"]').last().evaluate((bar) => Number(bar.style.transform.match(/[\d.]+/)?.[0] ?? 0)));
+                most = Math.max(
+                    most,
+                    await page
+                        .locator('[data-test="music-meter"]')
+                        .last()
+                        .evaluate((bar) =>
+                            Number(
+                                bar.style.transform.match(/[\d.]+/)?.[0] ?? 0,
+                            ),
+                        ),
+                );
                 await page.waitForTimeout(100); // Reads a moving meter over a beat's time
             }
             return most;
         };
-        const solo = page.locator('[data-test="music-channel"]', { hasText: 'Faint bells' }).locator('[data-test="music-channel-solo"]');
+        const solo = page
+            .locator('[data-test="music-channel"]', { hasText: 'Faint bells' })
+            .locator('[data-test="music-channel-solo"]');
         const before = await loud();
         let silent = 0;
         for (const wait of [250, 500, 750, 1000, 1250, 1500]) {
@@ -313,7 +345,11 @@ const failed = await runBoard(
             await solo.click();
             if ((await loud()) < before * 0.6) silent += 1;
         }
-        check('un-soloing while it plays always brings the song back', silent === 0, `${silent} silent of 6, level ${before}`);
+        check(
+            'un-soloing while it plays always brings the song back',
+            silent === 0,
+            `${silent} silent of 6, level ${before}`,
+        );
         await page.locator('[data-test="music-stop"]').click();
 
         // ---- each control changes the sound; none of them on changes nothing ----
@@ -445,7 +481,12 @@ const failed = await runBoard(
         await page.reload();
         await page.locator('[data-test="music-view-check"]').click();
         await page.locator('[data-test="music-check-notes"]').waitFor();
-        check('a reload changes nothing, so the check still holds', !(await page.locator('[data-test="music-check-changed"]').isVisible()));
+        check(
+            'a reload changes nothing, so the check still holds',
+            !(await page
+                .locator('[data-test="music-check-changed"]')
+                .isVisible()),
+        );
         await faint.locator('[data-test="music-check-go"]').click();
         await page
             .locator('[data-test="music-side-panel"]')
@@ -482,10 +523,22 @@ const failed = await runBoard(
         );
         const tracksBefore = kept(REF).tracks.length;
         // Add a track's own way in: the first of the page's file fields
-        await page.locator('[data-test="music-sound-file"]').first().setInputFiles(NOT_SOUND);
-        await soon('its message shows again', async () => (await page.getByText('couldn’t be read as sound').count()) >= 1);
+        await page
+            .locator('[data-test="music-sound-file"]')
+            .first()
+            .setInputFiles(NOT_SOUND);
+        await soon(
+            'its message shows again',
+            async () =>
+                (await page.getByText('couldn’t be read as sound').count()) >=
+                1,
+        );
         await page.waitForTimeout(800); // Proving no layer appears
-        check('and no empty layer is left behind from Add a track', (await page.locator('[data-test="music-track"]').count()) === tracksBefore);
+        check(
+            'and no empty layer is left behind from Add a track',
+            (await page.locator('[data-test="music-track"]').count()) ===
+                tracksBefore,
+        );
         await files.setInputFiles(SOUND);
         await page
             .locator('[data-test="music-take"]')

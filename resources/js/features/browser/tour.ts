@@ -34,6 +34,8 @@ export type Tour = {
     about: string;
     // What it leaves behind, said before it starts; nothing when left out
     makes?: string;
+    // Goes into a project of yours, so it is only offered if you have one
+    inProject?: boolean;
     steps: TourStep[];
 };
 
@@ -59,9 +61,12 @@ const pace = () => {
         return 1;
     }
 };
-const glide = () => 700 * pace();
-const typing = () => 45 * pace();
-const reading = (words: string) => (900 + words.length * 28) * pace();
+// About the pace of subtitles (18 characters a second), read while watching the
+// cursor too: a long caption is capped, so a step never drags.
+const glide = () => 900 * pace();
+const typing = () => 70 * pace();
+const reading = (words: string) =>
+    Math.min(7000, 1200 + words.length * 55) * pace();
 const FIND_MAX = 10_000;
 
 let playing = 0;

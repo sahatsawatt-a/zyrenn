@@ -1,5 +1,7 @@
 # Graphs
 
+**Where to find it:** Menu > Notes > open a note > type / and pick Graph.
+
 **/graph** draws curves from formulas. Give it what runs along the bottom, the values the formula uses, and a curve on each line. A value given a range gets a slider, so the reader can see what changing it does.
 
 ```markdown
@@ -35,4 +37,4 @@ The functions are `sin`, `cos`, `tan`, `atan`, `sqrt`, `abs`, `exp`, `ln` (natur
 
 ## A table's columns
 
-A graph can draw a table's numbers instead: `table: Budget`, then `x:` with the column along the bottom and `y:` with the columns to draw, by name.
+A graph can draw the numbers of a table from Menu > Tables instead: `table: Budget` (the table's title), then `x:` with the column along the bottom and `y:` with the columns to draw, by name.

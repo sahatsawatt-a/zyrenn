@@ -1,6 +1,8 @@
 # Code
 
-**/code** gives a block for code, coloured by its language. Choose the language from the bar at its top; **Copy** copies the whole block.
+**Where to find it:** Menu > Notes > open a note > type / and pick Code Block.
+
+**/code** gives a block for code, coloured by its language. Choose the language from the list at the top left of the block; **Copy**, at the top right of the block, copies the whole block.
 
 ```python
 def total(rows):

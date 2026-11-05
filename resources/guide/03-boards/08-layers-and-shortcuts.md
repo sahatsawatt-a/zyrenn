@@ -1,13 +1,19 @@
 # Layers, shortcuts and touch
 
+**Where to find it:** Menu > Boards > open a board. **Layers** is the list down the left side of the board. The keyboard button is in the bar along the top.
+
 ## Layers
 
-**Layers** lists everything on the board, frame by frame. From there:
+**Layers** lists everything on the board, frame by frame. It sits down the left side of the board. If it is put away, click the small button in the top left corner of the board (**Show the layers**). The button at the top of the list itself (**Hide the layers**) puts it away again, and clicking its **Layers** heading folds the list.
 
-- **Hide** something while you work around it, and **Show** it again.
-- **Lock** it, so it stays where it is however much is dragged around it.
-- Hide a frame **in PDF** only.
-- Drag a row to change what is in front of what.
+Each row has small icons at its right, and pointing at one tells you what it does:
+
+- The eye is **Hide** (and **Show** again): hide something while you work around it.
+- The padlock is **Lock** (and **Unlock**): it stays where it is however much is dragged around it.
+- The printer, on a frame's row only, is **Hide in PDF**: the frame stays on the board but is left out of the PDF.
+- Drag a row up or down to change what is in front of what.
+
+A frame is the heading of whatever sits on it. The small arrow at the left of a frame's row hides or shows the rows under it. Click a row to select that thing on the board.
 
 ## Keys
 
@@ -27,11 +33,11 @@
 | Ctrl + ], Ctrl + [         | Forward, backward              |
 | Ctrl + Z, Ctrl + Shift + Z | Undo, redo                     |
 
-The keyboard button at the top of the board lists them all.
+The keyboard button, in the bar along the top of the board (to the left of **New slide**), opens a list of them all. It is not there on a phone. Beyond this table, the list has **Right-drag** to move the board, and **Alt + drag a frame** to move the frame without what is on it.
 
 ## A phone or a tablet
 
-Drag the bare board with one finger to move it, and pinch with two to zoom. On a small screen the bar folds the tools it has no room for under **More**.
+Drag the bare board with one finger to move it, and pinch with two to zoom. On a small screen the bar along the foot of the board folds the tools it has no room for under the three dots at its right, and the layers and the panel start put away: the small buttons in the top left and top right corners of the board bring them up. **Export** and **Delete board** are under the three dots at the right of the bar along the top.
 
 ## In the dark
 

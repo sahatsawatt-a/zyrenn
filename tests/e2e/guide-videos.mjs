@@ -36,10 +36,16 @@ const TOURS = [
 const only = process.argv.slice(2);
 
 const user = `App\\Models\\User::where('email', 'guide@example.com')->first()`;
-const emptied = `$u = ${user}; foreach (['notes', 'boards', 'tables', 'workflows'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); }`;
+const emptied = `$u = ${user}; foreach (['notes', 'boards', 'tables', 'workflows', 'songs', 'exercises', 'designs'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); }`;
 
 tinker(
     `App\\Models\\User::firstOrCreate(['email' => 'guide@example.com'], ['name' => 'Alex Morgan', 'password' => Illuminate\\Support\\Facades\\Hash::make('password'), 'email_verified_at' => now()]); ${emptied}`,
+);
+
+// A project for the tours that go into one, with something on its pages
+const PROJECT = 'Greenhouse';
+tinker(
+    `$u = ${user}; $p = $u->projects()->where('name', '${PROJECT}')->first() ?? App\\Models\\Project::start($u, '${PROJECT}'); if (! $p->chatRooms()->exists()) { $r = App\\Models\\Chat\\ChatRoom::startGroup($p, $u, 'Ada'); $r->forceFill(['link' => ['service' => 'line', 'connection' => 'none', 'chat' => 'U1']])->save(); $r->becomeCustomers(); $r->messages()->create(['role' => 'workflow', 'content' => 'Hello, does the kit work with a 12 V pump?', 'meta' => ['name' => 'Ada (LINE)', 'outside' => true]]); } if (! $p->productElements()->exists()) { Illuminate\\Support\\Facades\\Auth::setUser($u); app(App\\Mcp\\Tools\\Product\\UpdateProduct::class)->handle(new Laravel\\Mcp\\Request(json_decode('{"project":"Greenhouse","add":[{"key":"s","kind":"component","name":"Sensors","summary":"Reads soil and air."},{"kind":"capability","under":"s","name":"Read soil moisture","status":"live"},{"kind":"capability","under":"s","name":"Warn when too dry","status":"building"},{"key":"p","kind":"component","name":"Phone app","summary":"What the grower sees."},{"kind":"capability","under":"p","name":"Today at a glance","status":"live"}]}', true))); } echo 'ok';`,
 );
 
 // The size a video is watched at in a topic: wide enough for the sidebar
@@ -48,7 +54,11 @@ const SIZE = { width: 1120, height: 700 };
 await runBoard(
     '/dashboard',
     async ({ browser, page, check, soon, afterwards }) => {
-        afterwards(() => tinker(emptied));
+        afterwards(() =>
+            tinker(
+                `${emptied} ${user}->projects()->where('name', '${PROJECT}')->get()->each->delete();`,
+            ),
+        );
         const base = new URL(page.url()).origin;
         const storageState = await page.context().storageState();
         const frames = join(tmpdir(), `guide-videos-${Date.now()}`);

@@ -1,22 +1,34 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { Head, Link } from '@inertiajs/vue3';
 import {
     ArrowLeft,
     ArrowRight,
     BookOpen,
+    ListTree,
     MousePointerClick,
 } from '@lucide/vue';
+import { useMediaQuery } from '@vueuse/core';
 import type { JSONContent } from '@tiptap/vue-3';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import { Button } from '@/components/ui/button';
+import {
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+} from '@/components/ui/sheet';
 import { play } from '@/features/browser/tour';
 import { toursFor } from '@/features/browser/tours';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import GuideNav from '@/features/guide/GuideNav.vue';
+import type { SearchedPage } from '@/features/guide/GuideNav.vue';
 import { guide } from '@/routes';
 
-// How the app is used: the topics down the side (along the top on a phone),
-// and the one being read. A topic is a Markdown file in resources/guide,
+// How the app is used: the topics by section with a search down the side (in a
+// sheet on a phone), and the one being read, with its headings to jump to. A topic is a Markdown file in resources/guide,
 // and its parts the files in a folder beside it, listed under it.
 // Where there is a tour for it, "Show me" does it in the app, with a cursor
 // to follow (features/browser/tours.ts).
@@ -25,10 +37,15 @@ type TopicRef = { slug: string; title: string };
 
 const props = defineProps<{
     // A topic can go deeper in parts of its own ("notes/math")
-    topics: (TopicRef & { parts: TopicRef[] })[];
+    topics: (TopicRef & { section: string; parts: TopicRef[] })[];
     // and a part says which topic it is in
     topic: TopicRef & { doc: JSONContent; in: TopicRef | null };
+    // Every page's words: only sent once someone goes to search
+    search?: SearchedPage[];
 }>();
+
+const wide = useMediaQuery('(min-width: 900px)');
+const contents = ref(false);
 
 // The topic being read, or the one the part being read is in, and its parts
 const home = computed(() => props.topic.in?.slug ?? props.topic.slug);
@@ -45,92 +62,87 @@ const at = computed(() =>
 );
 const before = computed(() => reading.value[at.value - 1] ?? null);
 const after = computed(() => reading.value[at.value + 1] ?? null);
-const tours = computed(() => toursFor(props.topic.slug));
+const page = usePage();
+const tours = computed(() =>
+    toursFor(props.topic.slug).filter(
+        (tour) => !tour.inProject || page.props.projects.length,
+    ),
+);
+
+// The page's own headings, to jump to on a long one
+const headings = computed(() =>
+    (props.topic.doc.content ?? [])
+        .filter((node) => node.type === 'heading' && node.attrs?.level === 2)
+        .map((node) =>
+            (node.content ?? []).map((part) => part.text ?? '').join(''),
+        ),
+);
+
+const article = ref<HTMLElement | null>(null);
+
+const jumpTo = (at: number) =>
+    article.value
+        ?.querySelectorAll('.tiptap h2')
+        [at]?.scrollIntoView({ behavior: 'smooth', block: 'start' });
 </script>
 
 <template>
     <Head :title="`${topic.title} · Guide`" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-col gap-6 p-4 md:p-6">
+    <div class="mx-auto flex w-full max-w-6xl flex-col gap-6 p-4 md:p-6">
         <PageHeader
             :icon="BookOpen"
             title="Guide"
             description="How each part of the app works."
         />
 
-        <div class="flex flex-col gap-6 md:flex-row md:gap-10">
-            <nav
-                class="-mx-4 flex shrink-0 gap-1 overflow-x-auto px-4 md:mx-0 md:w-48 md:flex-col md:overflow-visible md:px-0"
-                aria-label="Topics"
-                data-guide-topics
+        <div class="flex flex-col gap-4 min-[900px]:flex-row min-[900px]:gap-8">
+            <!-- Beside the page on a wide screen -->
+            <aside
+                v-if="wide"
+                class="sticky top-4 max-h-[calc(100dvh-2rem)] w-64 shrink-0 self-start overflow-y-auto pr-1"
             >
-                <template v-for="each in topics" :key="each.slug">
-                    <Link
-                        :href="guide(each.slug)"
-                        class="rounded-lg px-3 py-2 text-sm whitespace-nowrap"
-                        :class="
-                            each.slug === topic.slug
-                                ? 'bg-accent text-accent-foreground font-medium'
-                                : each.slug === home
-                                  ? 'text-foreground font-medium'
-                                  : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-                        "
-                        :aria-current="
-                            each.slug === topic.slug ? 'page' : undefined
-                        "
-                    >
-                        {{ each.title }}
-                    </Link>
-                    <!-- Its parts under it, on a wide screen; a phone has them in a row below -->
-                    <div
-                        v-if="each.slug === home && parts.length"
-                        class="mb-1 ml-3 hidden flex-col border-l pl-2 md:flex"
-                        data-guide-parts
-                    >
-                        <Link
-                            v-for="part in parts"
-                            :key="part.slug"
-                            :href="guide(part.slug)"
-                            class="rounded-md px-2 py-1 text-[13px]"
-                            :class="
-                                part.slug === topic.slug
-                                    ? 'bg-accent text-accent-foreground font-medium'
-                                    : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
-                            "
-                            :aria-current="
-                                part.slug === topic.slug ? 'page' : undefined
-                            "
-                        >
-                            {{ part.title }}
-                        </Link>
-                    </div>
-                </template>
-            </nav>
-            <nav
-                v-if="parts.length"
-                class="-mx-4 -mt-4 flex gap-1.5 overflow-x-auto px-4 md:hidden"
-                aria-label="Parts of this topic"
-                data-guide-parts-row
-            >
-                <Link
-                    v-for="part in [
-                        { slug: home, title: 'Overview' },
-                        ...parts,
-                    ]"
-                    :key="part.slug"
-                    :href="guide(part.slug)"
-                    class="rounded-full border px-3 py-1 text-xs whitespace-nowrap"
-                    :class="
-                        part.slug === topic.slug
-                            ? 'bg-accent text-accent-foreground border-transparent font-medium'
-                            : 'text-muted-foreground'
-                    "
-                >
-                    {{ part.title }}
-                </Link>
-            </nav>
+                <GuideNav
+                    :topics="topics"
+                    :at="topic.slug"
+                    :home="home"
+                    :search="search"
+                />
+            </aside>
 
-            <article class="min-w-0 flex-1" data-guide-topic>
+            <!-- In a sheet on a phone or a small tablet -->
+            <template v-else>
+                <Button
+                    variant="outline"
+                    class="w-full justify-start"
+                    data-guide-contents
+                    @click="contents = true"
+                >
+                    <ListTree />
+                    Contents and search
+                </Button>
+                <Sheet v-model:open="contents">
+                    <SheetContent side="left" class="w-80 max-w-[85vw]">
+                        <SheetHeader>
+                            <SheetTitle>Guide</SheetTitle>
+                            <SheetDescription class="sr-only">
+                                Search the guide, or pick a topic.
+                            </SheetDescription>
+                        </SheetHeader>
+                        <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+                            <GuideNav
+                                :topics="topics"
+                                :at="topic.slug"
+                                :home="home"
+                                :search="search"
+                                @go="contents = false"
+                            />
+                        </div>
+                    </SheetContent>
+                </Sheet>
+            </template>
+
+            <article ref="article" class="min-w-0 flex-1" data-guide-topic>
                 <Link
                     v-if="topic.in"
                     :href="guide(topic.in.slug)"
@@ -165,6 +177,27 @@ const tours = computed(() => toursFor(props.topic.slug));
                         }}</span>
                     </li>
                 </ul>
+                <nav
+                    v-if="headings.length >= 3"
+                    class="bg-muted/40 mb-6 rounded-lg border p-3"
+                    aria-label="On this page"
+                    data-guide-headings
+                >
+                    <h3 class="text-muted-foreground mb-1 text-xs font-medium">
+                        On this page
+                    </h3>
+                    <ul class="grid gap-x-4 gap-y-0.5 sm:grid-cols-2">
+                        <li v-for="(heading, at) in headings" :key="at">
+                            <button
+                                type="button"
+                                class="hover:text-primary py-0.5 text-left text-sm"
+                                @click="jumpTo(at)"
+                            >
+                                {{ heading }}
+                            </button>
+                        </li>
+                    </ul>
+                </nav>
                 <!-- The same reading surface as a chat answer: a note, only read -->
                 <TiptapEditor
                     :key="topic.slug"

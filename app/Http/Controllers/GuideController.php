@@ -22,6 +22,7 @@ class GuideController extends Controller
         return Inertia::render('guide/Show', [
             'topics' => $topics,
             'topic' => $reading,
+            'search' => Inertia::optional(fn () => Guide::searchable()),
         ]);
     }
 }
