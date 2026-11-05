@@ -5,6 +5,8 @@ namespace Tests\Feature;
 use App\Models\Chat\ChatMessage;
 use App\Models\Chat\ChatRoom;
 use App\Models\Connection;
+use App\Models\Drive\DriveFile;
+use App\Models\Drive\DriveFolder;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\Table\Table;
@@ -15,13 +17,16 @@ use App\Models\Workflow\WorkflowDelivery;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
+use App\Support\Folders;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Outside\RemoteDownload;
 use App\Support\Table\TableStorage;
 use App\Support\Workflow\Choices;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Inbound\Schedules;
+use App\Support\Workflow\Inbound\TableWatch;
 use App\Support\Workflow\Inbound\TelegramPoll;
+use App\Support\Workflow\Listeners;
 use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
@@ -30,6 +35,7 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -246,6 +252,164 @@ class WorkflowWorldTest extends TestCase
     }
 
     // --- tables ---
+
+    public function test_a_row_starts_a_run_once_it_settles_with_what_was_typed()
+    {
+        $user = User::factory()->create();
+        $table = $this->table($user);
+        $workflow = $this->watching($user, 'trigger.table', ['table' => $table->ref_id, 'on' => 'added']);
+
+        $id = TableStorage::insertRow($table, ['customer' => 'A']);
+        TableStorage::updateRow($table, $id, ['customer' => 'Ada']);
+        $this->work();
+        $this->assertSame(0, $workflow->runs()->count());
+
+        $this->travel(TableWatch::SETTLES_AFTER + 1)->seconds();
+        $this->work();
+
+        $run = $workflow->runs()->sole();
+        $this->assertSame('added', $run->trigger_data['event']);
+        $this->assertSame('Ada', $run->trigger_data['row']['customer']);
+        $this->assertSame($table->ref_id, $run->trigger_data['table']['ref_id']);
+
+        // Changed isn't what it listens for
+        TableStorage::updateRow($table, $id, ['customer' => 'Ada L']);
+        $this->travel(TableWatch::SETTLES_AFTER + 1)->seconds();
+        $this->work();
+        $this->assertSame(1, $workflow->runs()->count());
+    }
+
+    public function test_a_deleted_row_is_given_out_as_it_was()
+    {
+        $user = User::factory()->create();
+        $table = $this->table($user);
+        $id = TableStorage::insertRow($table, ['customer' => 'Ada']);
+        $workflow = $this->watching($user, 'trigger.table', ['table' => $table->ref_id, 'on' => 'deleted']);
+
+        TableStorage::deleteRows($table, [$id]);
+        $this->work();
+
+        $this->assertSame('Ada', $workflow->runs()->sole()->trigger_data['row']['customer']);
+    }
+
+    public function test_a_workflow_watching_someone_elses_table_hears_nothing()
+    {
+        $table = $this->table(User::factory()->create());
+        $stranger = User::factory()->create();
+        $workflow = $this->watching($stranger, 'trigger.table', ['table' => $table->ref_id, 'on' => 'any']);
+
+        TableStorage::deleteRows($table, [TableStorage::insertRow($table, ['customer' => 'Secret'])]);
+        $this->travel(TableWatch::SETTLES_AFTER + 1)->seconds();
+        $this->work();
+
+        $this->assertSame(0, $workflow->runs()->count());
+    }
+
+    public function test_a_workflow_writing_to_the_table_it_watches_does_not_start_itself()
+    {
+        $user = User::factory()->create();
+        $table = $this->table($user);
+        $workflow = $this->watching($user, 'trigger.table', ['table' => $table->ref_id, 'on' => 'any'], [
+            $this->node('more', 'table.add', ['table' => $table->ref_id, 'values' => [['name' => 'Customer', 'value' => 'Again']]]),
+        ]);
+
+        TableStorage::insertRow($table);
+
+        foreach (range(1, 3) as $round) {
+            $this->travel(TableWatch::SETTLES_AFTER + 1)->seconds();
+            $this->work();
+        }
+
+        $this->assertSame(1, $workflow->runs()->count());
+    }
+
+    public function test_a_file_in_the_folder_watched_starts_a_run()
+    {
+        $user = User::factory()->create();
+        $workflow = $this->watching($user, 'trigger.drive', ['folder' => 'Receipts', 'kind' => 'pdf']);
+        $in = fn (string $path) => Folders::ensure($user->driveFolders(), $path, $user);
+        $keep = function (string $name, ?DriveFolder $folder) use ($user) {
+            $temp = (string) tempnam(sys_get_temp_dir(), 'drive-');
+            file_put_contents($temp, 'bytes');
+
+            return DriveFile::keep($temp, $name, $user, $folder, $user);
+        };
+
+        $keep('elsewhere.pdf', null);
+        $keep('note.txt', $in('Receipts'));
+        $this->work();
+        $this->assertSame(0, $workflow->runs()->count());
+
+        $file = $keep('june.pdf', $in('Receipts/2026'));
+        $this->work();
+        $this->assertSame($file->ref_id, $workflow->runs()->sole()->trigger_data['file']['ref_id']);
+    }
+
+    public function test_a_page_of_html_becomes_a_pdf_in_the_drive()
+    {
+        Storage::fake(DriveFile::DISK);
+        Http::fake(['*/html-pdf' => Http::response('%PDF-1.7 made')]);
+        $user = User::factory()->create();
+
+        $run = $this->runChain($user, [
+            $this->node('pdf', 'drive.pdf', ['html' => '<h1>{{ trigger.who }}</h1>', 'name' => 'receipt', 'folder' => 'Receipts', 'paper' => 'letter', 'turned' => 'landscape']),
+        ], ['who' => '<script>x</script>']);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status, (string) json_encode($run->error));
+        $output = $this->step($run, 'pdf')->output;
+        $this->assertSame('receipt.pdf', $output['name']);
+        $this->assertSame('Receipts', $output['folder']);
+
+        Http::assertSent(fn (Request $sent) => str_ends_with($sent->url(), '/html-pdf')
+            && $sent['format'] === 'Letter'
+            && $sent['landscape'] === true
+            && str_contains($sent['html'], '&lt;script&gt;'));
+    }
+
+    /**
+     * A published, switched-on workflow starting from this trigger.
+     *
+     * @param  array<string, mixed>  $config
+     * @param  list<array<string, mixed>>  $then
+     */
+    private function watching(User $user, string $trigger, array $config, array $then = []): Workflow
+    {
+        $nodes = [$this->node('start', $trigger, $config), ...$then];
+        $edges = [];
+
+        foreach (array_slice($nodes, 1) as $at => $node) {
+            $edges[] = ['id' => "e{$at}", 'source' => $nodes[$at]['id'], 'sourceHandle' => 'out', 'target' => $node['id'], 'targetHandle' => 'in'];
+        }
+
+        $workflow = Workflow::factory()->for($user)->steps($nodes, $edges)->create();
+        $version = $workflow->freeze(WorkflowVersion::PUBLISHED, $user);
+        $workflow->forceFill(['published_version_id' => $version->id, 'enabled' => true])->save();
+        Listeners::rebuild($workflow->fresh());
+
+        return $workflow->fresh();
+    }
+
+    public function test_a_row_is_deleted_and_one_already_gone_fails_the_step()
+    {
+        $user = User::factory()->create();
+        $table = $this->table($user);
+
+        $run = $this->runChain($user, [
+            $this->node('add', 'table.add', ['table' => $table->ref_id, 'values' => [['name' => 'Customer', 'value' => 'Ada']]]),
+            $this->node('gone', 'table.delete', ['table' => $table->ref_id, 'row' => '{{ node("add").row.id }}']),
+            $this->node('find', 'table.find', ['table' => $table->ref_id, 'column' => 'Customer', 'value' => 'Ada', 'limit' => 10]),
+        ]);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status, (string) $run->error);
+        $this->assertSame($this->step($run, 'add')->output['row']['id'], $this->step($run, 'gone')->output['deleted']);
+        $this->assertSame(0, $this->step($run, 'find')->output['count']);
+
+        $again = $this->runChain($user, [
+            $this->node('bad', 'table.delete', ['table' => $table->ref_id, 'row' => '999999']),
+        ]);
+
+        $this->assertStringContainsString('no row 999999', (string) json_encode($this->step($again, 'bad')->error));
+    }
 
     public function test_rows_are_added_found_and_changed_by_their_columns_names()
     {

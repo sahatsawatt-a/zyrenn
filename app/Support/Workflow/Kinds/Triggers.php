@@ -465,6 +465,53 @@ final class Triggers
                 ],
             ],
 
+            [
+                'type' => 'trigger.table',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'A row changes in a table',
+                'group' => 'table',
+                'icon' => 'table-2',
+                'description' => 'Starts a run when a row is added, changed or deleted. A row added or changed counts after 20 seconds with no more typing, so a row typed into starts one run. A workflow writing to the table it watches does not start itself. Gives out event, row and table.',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [NodeTypes::OUT],
+                'config' => [
+                    ['name' => 'table', 'label' => 'Table', 'type' => 'table', 'required' => true],
+                    [
+                        'name' => 'on',
+                        'label' => 'When',
+                        'type' => 'choice',
+                        'required' => true,
+                        'default' => 'added',
+                        'options' => ['added' => 'A row is added', 'changed' => 'A row is changed', 'deleted' => 'A row is deleted', 'any' => 'Any of these'],
+                    ],
+                ],
+            ],
+            [
+                'type' => 'trigger.drive',
+                'runs' => Steps\GivenTrigger::class,
+                'version' => 1,
+                'label' => 'A file comes into the Drive',
+                'group' => 'drive',
+                'icon' => 'hard-drive-download',
+                'description' => 'Starts a run when a file comes into the Drive, however it came. A workflow saving a file does not start itself. Gives out file: its ref_id, name, kind, size and folder, ready for "Read a file".',
+                'trigger' => true,
+                'inputs' => [],
+                'outputs' => [NodeTypes::OUT],
+                'config' => [
+                    ['name' => 'folder', 'label' => 'In folder', 'type' => 'folder', 'required' => false, 'help' => 'And the folders inside it. Left empty, anywhere in the Drive, which includes films of browser checks.'],
+                    [
+                        'name' => 'kind',
+                        'label' => 'Only',
+                        'type' => 'choice',
+                        'required' => true,
+                        'default' => 'any',
+                        'options' => ['any' => 'Any file', 'image' => 'Pictures', 'pdf' => 'PDFs', 'doc' => 'Documents', 'audio' => 'Sounds', 'video' => 'Videos'],
+                    ],
+                ],
+            ],
+
             // --- Thai banks' word that a payment came in (zyrenn-62's) ---
             [
                 'type' => 'trigger.scb',

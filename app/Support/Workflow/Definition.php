@@ -62,6 +62,34 @@ final class Definition
     }
 
     /**
+     * The key of the "Run by hand" a new workflow starts with, while nobody has
+     * touched it: not joined to anything and its test data still empty. A real
+     * trigger takes its place, so it doesn't stay in the flow for nothing.
+     *
+     * @param  array<string, mixed>  $definition
+     */
+    public static function idleStart(array $definition): ?string
+    {
+        foreach ($definition['nodes'] ?? [] as $node) {
+            if (($node['key'] ?? null) !== 'start' || ($node['type'] ?? null) !== 'trigger.manual') {
+                continue;
+            }
+
+            foreach ($definition['edges'] ?? [] as $edge) {
+                if (in_array($node['id'], [$edge['source'] ?? null, $edge['target'] ?? null], true)) {
+                    return null;
+                }
+            }
+
+            $payload = preg_replace('/\s+/', '', (string) ($node['settings']['payload'] ?? '{}'));
+
+            return $payload === '{}' ? 'start' : null;
+        }
+
+        return null;
+    }
+
+    /**
      * The definition as it is kept: every step's settings filled in to their
      * defaults, anything unknown left out.
      *

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Connection;
+use App\Models\Note\Note;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowNodeRun;
@@ -10,6 +11,7 @@ use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowSeen;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Connections\Services;
+use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Outside\RemoteDownload;
 use App\Support\Outside\SmtpTransports;
 use App\Support\Workflow\Engine;
@@ -92,6 +94,69 @@ XML;
         $this->work();
 
         return $run->fresh();
+    }
+
+    public function test_a_list_is_filtered_sorted_cut_picked_and_added_up_without_code()
+    {
+        $user = User::factory()->create();
+        $orders = [
+            ['id' => 1, 'status' => 'Paid', 'total' => 300, 'who' => ['name' => 'Ann']],
+            ['id' => 2, 'status' => 'open', 'total' => 50, 'who' => ['name' => 'Bo']],
+            ['id' => 3, 'status' => 'paid', 'total' => '100', 'who' => ['name' => 'Cy']],
+            ['id' => 4, 'status' => null, 'total' => 'none', 'who' => ['name' => 'Di']],
+        ];
+        $list = fn (string $key, array $config) => $this->node($key, 'data.list', ['items' => 'trigger.orders', ...$config]);
+
+        $run = $this->runChain($user, [
+            $list('paid', ['do' => 'filter', 'by' => 'status', 'test' => 'is', 'value' => 'PAID']),
+            $list('big', ['do' => 'filter', 'by' => 'total', 'test' => 'more', 'value' => '75']),
+            $list('named', ['do' => 'filter', 'by' => 'who.name', 'test' => 'has', 'value' => 'o']),
+            $list('blank', ['do' => 'filter', 'by' => 'status', 'test' => 'empty']),
+            $list('sorted', ['do' => 'sort', 'by' => 'total', 'direction' => 'down']),
+            $list('two', ['do' => 'first', 'count' => 2]),
+            $list('parts', ['do' => 'pick', 'parts' => 'id, who.name']),
+            $list('sum', ['do' => 'total', 'by' => 'total', 'group' => 'status']),
+        ], ['orders' => $orders]);
+
+        $this->assertAllWentThrough($run);
+        $ids = fn (string $key) => array_column($this->step($run, $key)->output['items'], 'id');
+        $this->assertSame([1, 3], $ids('paid'));
+        $this->assertSame([1, 3], $ids('big'));
+        $this->assertSame([2], $ids('named'));
+        $this->assertSame([4], $ids('blank'));
+        $this->assertSame([1, 3, 2, 4], array_slice($ids('sorted'), 0, 4));
+        $this->assertSame([1, 2], $ids('two'));
+        $this->assertSame(['id' => 1, 'who.name' => 'Ann'], $this->step($run, 'parts')->output['items'][0]);
+        $sum = $this->step($run, 'sum')->output;
+        $this->assertEquals(450, $sum['total']);
+        $this->assertSame(4, $sum['count']);
+        $this->assertEquals(300, collect($sum['groups'])->firstWhere('group', 'Paid')['total']);
+    }
+
+    public function test_something_not_a_list_fails_the_step_by_name()
+    {
+        $run = $this->runChain(User::factory()->create(), [
+            $this->node('bad', 'data.list', ['items' => 'trigger.orders', 'do' => 'first', 'count' => 1]),
+        ], ['orders' => 'not a list']);
+
+        $this->assertStringContainsString('not a list', (string) json_encode($this->step($run, 'bad')->error));
+    }
+
+    public function test_notes_are_read_and_found_and_only_ones_own()
+    {
+        $user = User::factory()->create();
+        Note::factory()->for($user)->create(['title' => 'Weekly report', 'content' => TiptapMarkdown::toDoc('Sales went **up**.')]);
+        Note::factory()->for($user)->create(['title' => 'Shopping']);
+        Note::factory()->for(User::factory())->create(['title' => 'Weekly secret']);
+
+        $run = $this->runChain($user, [
+            $this->node('found', 'note.find', ['search' => 'weekly', 'limit' => 5]),
+            $this->node('read', 'note.read', ['note' => 'Weekly report']),
+        ]);
+
+        $this->assertAllWentThrough($run);
+        $this->assertSame(['Weekly report'], array_column($this->step($run, 'found')->output['notes'], 'title'));
+        $this->assertStringContainsString('Sales went **up**.', $this->step($run, 'read')->output['markdown']);
     }
 
     private function step(WorkflowRun $run, string $key): WorkflowNodeRun

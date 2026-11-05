@@ -136,6 +136,8 @@ import {
     FolderTree,
     Scissors,
     SmilePlus,
+    ListFilter,
+    FileSearch,
 } from '@lucide/vue';
 import type { Component } from 'vue';
 import type {
@@ -249,6 +251,8 @@ const ICONS: Record<string, Component> = {
     // Feeds, data, Slack, Discord, email (Workflow/Kinds/Common, Mail)
     rss: Rss,
     'list-checks': ListChecks,
+    'list-filter': ListFilter,
+    'file-search': FileSearch,
     sheet: Sheet,
     'calendar-clock': CalendarClock,
     calculator: Calculator,

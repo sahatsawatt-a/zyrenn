@@ -788,7 +788,7 @@ Reading and running: `list-workflows`, `list-workflow-folders`, `get-workflow`
 published, with data of its own, optionally waiting up to 60 s),
 `switch-workflow`.
 
-Building: `list-workflow-steps` (the kinds of step and their settings, and the
+Building: `list-workflow-steps` (asked by `group`, `search` or `type`, since there are hundreds: the kinds of step and their settings, and the
 connections, rooms, tables and workflows settings may point at, by ref_id),
 `create-workflow` (empty, from a template, or built at once),
 `update-workflow` and `publish-workflow`, `delete-workflow`. An update names
@@ -829,3 +829,9 @@ rollback) fails with a plain message rather than running wrongly.
 - Only when named, since they change the running containers or load them:
   `node tests/e2e/workflow-workers.mjs` (several workers, one killed) and
   `node tests/e2e/workflow-load.mjs` (a burst of webhooks).
+
+## A table's rows and the Drive as starts
+
+`trigger.table` and `trigger.drive` listen under kinds `table` (key: the table's ref) and `drive` (key: the owner's column and id). `TableStorage` and `DriveFile` tell `Inbound/TableWatch` and `Inbound/DriveWatch`, so every way a row or file arrives counts. A row added or changed waits `SETTLES_AFTER` seconds in a unique job, so a row typed into starts one run. `Engine::$stepping` is the run whose step is working: what it sets off carries that run as origin, so a workflow doesn't start itself and chains stop at `MAX_DEPTH`.
+
+`drive.pdf` posts to the chrome service's `/html-pdf`, which has no network and no scripts: what strangers typed into a page can't reach this machine's services.

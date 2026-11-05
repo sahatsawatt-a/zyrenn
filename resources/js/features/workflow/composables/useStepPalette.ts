@@ -1,5 +1,5 @@
 import { useVueFlow } from '@vue-flow/core';
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { clear } from '../canvas';
 import { outputsOf } from '../steps';
@@ -83,9 +83,38 @@ export function useStepPalette({
             : null;
     });
 
-    // Placed, and opened to be set up
+    // The "Run by hand" a new workflow starts with, while nobody has touched
+    // it: as Definition::idleStart says
+    function idleStart() {
+        const node = graph.nodes.value.find(
+            (one) =>
+                one.data?.step.key === 'start' &&
+                one.data?.step.type === 'trigger.manual',
+        );
+        const given = node?.data?.step.config?.payload;
+        const payload = typeof given === 'string' ? given : '{}';
+
+        return node &&
+            payload.replace(/\s+/g, '') === '{}' &&
+            !graph.edges.value.some(
+                (edge) => edge.source === node.id || edge.target === node.id,
+            )
+            ? node
+            : null;
+    }
+
+    // Placed, and opened to be set up. A real trigger takes the place of the
+    // untouched start, which would otherwise sit in the flow for nothing.
     function put(type: NodeType, position: { x: number; y: number }) {
-        const step = graph.place(type, position);
+        const idle =
+            type.trigger && type.type !== 'trigger.manual' ? idleStart() : null;
+        const step = graph.place(type, idle?.position ?? position);
+
+        // Once the canvas has the new one: both in one go, its list of steps
+        // misses the change, and what is saved keeps the old step
+        if (idle) {
+            void nextTick(() => graph.removeStep(idle.id));
+        }
 
         selectedId.value = step.id;
 
@@ -178,6 +207,7 @@ export function useStepPalette({
     }
 
     return {
+        idleStart,
         nextFrom,
         paletteShown,
         showPalette,

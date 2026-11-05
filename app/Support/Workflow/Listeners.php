@@ -4,6 +4,7 @@ namespace App\Support\Workflow;
 
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowListener;
+use App\Support\Workflow\Inbound\DriveWatch;
 use App\Support\Workflow\Inbound\Hooks;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -40,6 +41,8 @@ final class Listeners
         'trigger.twoc2p' => 'twoc2p',
         'trigger.gbprimepay' => 'gbprimepay',
         'trigger.mail' => 'mail',
+        'trigger.table' => 'table',
+        'trigger.drive' => 'drive',
     ];
 
     public static function rebuild(Workflow $workflow): void
@@ -70,6 +73,8 @@ final class Listeners
                     'kind' => $kind,
                     'key' => match ($kind) {
                         'chat_room' => (string) ($node['config']['room'] ?? ''),
+                        'table' => (string) ($node['config']['table'] ?? ''),
+                        'drive' => DriveWatch::key($workflow->owner()),
                         'webhook' => (string) ($node['config']['token'] ?? ''),
                         'telegram', 'line', 'whatsapp', 'instagram', 'instagram_message', 'threads', 'channel', 'github', 'stripe', 'scb', 'bbl', 'kbank', 'opn', 'twoc2p', 'gbprimepay', 'mail' => (string) ($node['config']['connection'] ?? ''),
                         default => '',

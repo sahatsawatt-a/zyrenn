@@ -16,6 +16,7 @@ use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\PublicFiles;
 use App\Support\Drive\Thumbnails;
 use App\Support\Drive\VideoMp4;
+use App\Support\Workflow\Inbound\DriveWatch;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -105,6 +106,8 @@ class DriveFile extends Model
     {
         // A WebM video is made MP4 once it is in, however it came
         static::created(function (DriveFile $file) {
+            DriveWatch::came($file);
+
             if (VideoMp4::wanted($file)) {
                 MakeVideoMp4::dispatch($file->id)->afterCommit();
             }

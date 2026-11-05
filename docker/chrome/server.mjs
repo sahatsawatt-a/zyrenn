@@ -16,6 +16,9 @@
  *                    X-Pdf-* headers describing the page at the moment it
  *                    printed. A pageSize prints edge to edge on pages that
  *                    size (a board's frames, App\Support\BoardRender).
+ *   POST /html-pdf -> {html, format, landscape} -> application/pdf of that page,
+ *                    with no network and no scripts: what is written into it
+ *                    can't reach anything (a workflow's "Make a PDF from HTML").
  *   POST /png     -> {url, cookies, width, height} -> image/png of what the
  *                    page drew at that size: a board, or one of its frames.
  *   POST /check   -> {steps:[{do, url|target|text|key}]} -> JSON of what each
@@ -44,6 +47,8 @@ const MAX_BODY = 1024 * 1024; // a URL and a cookie; anything bigger is a mistak
 // A check's or a look's: its files to upload come with it, each up to 10 MB
 // (BrowserCheck::MOST_FILE) and larger again as base64
 const CHECK_BODY = 64 * 1024 * 1024;
+// A page of HTML to print, sent whole (App\Support\Workflow\Steps\HtmlPdf)
+const HTML_BODY = 8 * 1024 * 1024;
 const NAV_TIMEOUT = 45_000;
 const PDF_TIMEOUT = 60_000;
 const READY_MAX = 10_000; // how long to wait for the page to say it has drawn the note
@@ -306,6 +311,42 @@ const renderPdf = (opts) =>
         }),
     );
 
+/**
+ * A page written by a workflow, which may hold what strangers typed. It can load
+ * nothing but what is inside it (data: isn't asked of the network), and runs no
+ * scripts, so it can't call this machine's own services.
+ */
+async function renderHtml(opts) {
+    const b = await browser();
+    const ctx = await b.newContext({
+        javaScriptEnabled: false,
+        offline: true,
+    });
+    try {
+        const page = await ctx.newPage();
+        await page.route('**/*', (route) => route.abort());
+        await page.setContent(opts.html, {
+            waitUntil: 'load',
+            timeout: NAV_TIMEOUT,
+        });
+
+        return await page.pdf({
+            format: opts.format === 'Letter' ? 'Letter' : 'A4',
+            landscape: opts.landscape === true,
+            margin: {
+                top: '15mm',
+                right: '15mm',
+                bottom: '15mm',
+                left: '15mm',
+            },
+            printBackground: true,
+            timeout: PDF_TIMEOUT,
+        });
+    } finally {
+        await ctx.close();
+    }
+}
+
 const renderPng = (opts) =>
     rendered(opts, 'screen', (page) =>
         page.screenshot({ type: 'png', timeout: PDF_TIMEOUT }),
@@ -375,6 +416,7 @@ const server = http.createServer(async (req, res) => {
         (!living &&
             ![
                 '/pdf',
+                '/html-pdf',
                 '/png',
                 '/shots',
                 '/check',
@@ -394,7 +436,9 @@ const server = http.createServer(async (req, res) => {
                         req,
                         path === '/check' || path === '/look'
                             ? CHECK_BODY
-                            : MAX_BODY,
+                            : path === '/html-pdf'
+                              ? HTML_BODY
+                              : MAX_BODY,
                     )
                 ).toString('utf8') || '{}',
             );
@@ -402,6 +446,20 @@ const server = http.createServer(async (req, res) => {
             if (e && e.status) throw e;
 
             return fail(res, 400, 'body is not valid JSON');
+        }
+
+        if (path === '/html-pdf') {
+            if (typeof body.html !== 'string' || body.html.trim() === '') {
+                return fail(res, 400, 'html is required');
+            }
+
+            const pdf = await renderHtml(body);
+            res.writeHead(200, {
+                'Content-Type': 'application/pdf',
+                'Content-Length': pdf.length,
+            });
+
+            return res.end(pdf);
         }
 
         if (living) {

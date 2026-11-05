@@ -45,6 +45,9 @@ use Throwable;
  */
 final class Engine
 {
+    /** The run whose step is working right now, for what that step sets off. */
+    public static ?WorkflowRun $stepping = null;
+
     /** The most steps one run may begin. */
     public const MAX_STEPS = 1000;
 
@@ -238,7 +241,14 @@ final class Engine
         [$run, $nodeRun, $node, $context] = $claimed;
 
         try {
-            $result = self::stepFor($node)->run($context);
+            self::$stepping = $run;
+
+            try {
+                $result = self::stepFor($node)->run($context);
+            } finally {
+                self::$stepping = null;
+            }
+
             $size = strlen((string) json_encode($result->output));
 
             if ($size > self::MAX_OUTPUT_BYTES) {

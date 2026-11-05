@@ -123,6 +123,10 @@ final class Zyrenn
                 ['name' => 'table', 'label' => 'Table', 'type' => 'table', 'required' => true],
                 ['name' => 'values', 'label' => 'Values', 'type' => 'fields', 'required' => true, 'default' => [], 'names' => 'columns'],
             ]),
+            Kind::of('table.delete', Steps\TableDelete::class, 'Delete a row', 'table-2', 'Deletes a row from a table, found by its id.', [
+                ['name' => 'table', 'label' => 'Table', 'type' => 'table', 'required' => true],
+                ['name' => 'row', 'label' => 'Row id', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("find").rows.id }}'],
+            ]),
             Kind::of('table.update', Steps\TableUpdate::class, 'Change a row', 'table-2', 'Writes values into a row, found by its id, and gives it out as row.', [
                 ['name' => 'table', 'label' => 'Table', 'type' => 'table', 'required' => true],
                 ['name' => 'row', 'label' => 'Row id', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("find").rows.id }}'],
@@ -174,6 +178,26 @@ final class Zyrenn
                         'help' => 'Only when it is given a name: the one there is given out, and nothing is fetched.',
                         'when' => ['name' => true],
                     ],
+                ],
+            ],
+            [
+                'type' => 'drive.pdf',
+                'runs' => Steps\HtmlPdf::class,
+                'version' => 1,
+                'empty' => ['ref_id' => null, 'name' => null, 'url' => null, 'kind' => null, 'mime' => null, 'size' => null],
+                'label' => 'Make a PDF from HTML',
+                'group' => 'drive',
+                'icon' => 'hard-drive-download',
+                'description' => 'Draws a page of HTML as a PDF and keeps it in the Drive: a receipt, a report, a letter. What a formula gives is escaped; {{ raw(...) }} puts HTML in as it is. Nothing outside the page loads and no scripts run, so a picture has to be in the page as data. Gives out the file.',
+                'trigger' => false,
+                'inputs' => [NodeTypes::IN],
+                'outputs' => [NodeTypes::OUT],
+                'config' => [
+                    ['name' => 'html', 'label' => 'HTML', 'type' => 'html', 'required' => true],
+                    ['name' => 'name', 'label' => 'Called', 'type' => 'template', 'required' => false, 'placeholder' => 'receipt-{{ trigger.id }}.pdf'],
+                    ['name' => 'folder', 'label' => 'In folder', 'type' => 'folder', 'required' => false],
+                    ['name' => 'paper', 'label' => 'Paper', 'type' => 'choice', 'required' => true, 'default' => 'a4', 'options' => ['a4' => 'A4', 'letter' => 'US Letter']],
+                    ['name' => 'turned', 'label' => 'Turned', 'type' => 'choice', 'required' => true, 'default' => 'portrait', 'options' => ['portrait' => 'Upright', 'landscape' => 'On its side']],
                 ],
             ],
             Kind::of('drive.find', Steps\DriveFind::class, 'Find files', 'folder-search', 'Gives out what is in the Drive, newest first, as files: in one folder or anywhere, by part of a name, of one kind.', [
@@ -333,6 +357,13 @@ final class Zyrenn
     private static function notes(): array
     {
         return [
+            Kind::of('note.read', Steps\NoteRead::class, 'Read a note', 'file-text', 'Gives out a note, found by its ref_id or title, as ref_id, title and markdown.', [
+                ['name' => 'note', 'label' => 'Note', 'type' => 'template', 'required' => true, 'placeholder' => 'Its title or ref_id'],
+            ], group: 'notes'),
+            Kind::of('note.find', Steps\NoteFind::class, 'Find notes', 'file-search', 'Gives out the notes whose title has these words, the latest changed first, as notes.', [
+                ['name' => 'search', 'label' => 'Title has', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.topic }}', 'help' => 'Left empty, the latest notes.'],
+                ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 20],
+            ], group: 'notes'),
             [
                 'type' => 'note.create',
                 'runs' => Steps\NoteCreate::class,

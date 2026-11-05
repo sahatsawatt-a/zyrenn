@@ -624,7 +624,10 @@ function takeTheirs() {
                     :headings="headings"
                     :after="palette.nextAfter.value"
                     :compact="compact"
-                    :started="kindsOf().some((type) => type?.trigger)"
+                    :started="
+                        kindsOf().some((type) => type?.trigger) &&
+                        !palette.idleStart()
+                    "
                     @add="palette.addInView"
                     @close="palette.showPalette(false)"
                     @forget="nextFrom = null"
