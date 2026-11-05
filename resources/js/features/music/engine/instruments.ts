@@ -437,7 +437,9 @@ function kit(electro: boolean): Voice {
                 {
                     noise: { type: 'pink' },
                     envelope: { attack: 0.001, decay: 0.12, sustain: 0 },
-                    volume: -6,
+                    // The narrow filter takes most of the noise away: this is
+                    // what brings a clap level with a snare at the same touch
+                    volume: 12,
                 },
                 new Tone.Filter({ frequency: 1500, type: 'bandpass', Q: 1 }),
                 output,
