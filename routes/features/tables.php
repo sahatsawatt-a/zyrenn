@@ -24,6 +24,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->whereNumber('row')->name('rows.update');
         Route::post('rows/{row}/duplicate', [TableRowController::class, 'duplicate'])
             ->whereNumber('row')->name('rows.duplicate');
+        Route::post('rows/restore', [TableRowController::class, 'restore'])->name('rows.restore');
         Route::delete('rows', [TableRowController::class, 'destroy'])->name('rows.destroy');
 
         // How this person looks at it: the grid or a view, kept for them alone

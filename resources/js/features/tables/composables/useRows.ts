@@ -2,11 +2,9 @@ import { computed } from 'vue';
 import type { RowData } from '@/types';
 import { rows, columns, selectedRowIds } from './useTableState';
 import { useTableFilters } from './useTableFilters';
-import { useTableHistory } from './useTableHistory';
 import { useTableSort } from './useTableSort';
 
 export function useRows() {
-    const history = useTableHistory();
     const { applyFiltering } = useTableFilters();
     const { applySorting } = useTableSort();
 
@@ -34,8 +32,6 @@ export function useRows() {
         rows.value.length ? Math.max(...rows.value.map((r) => r.id)) + 1 : 1;
 
     const addRow = (customData?: Partial<RowData>): RowData => {
-        history.commit();
-
         const newRow: RowData = { id: nextRowId(), ...customData };
 
         columns.value.forEach((col) => {
@@ -75,10 +71,8 @@ export function useRows() {
                 : rows.value.findIndex((r) => r.id === rowId);
         if (targetIdx === -1) return;
 
-        // Avoid pushing redundant history snapshots if old text state aligns perfectly
         if (rows.value[targetIdx][columnName] === newValue) return;
 
-        history.commit();
         rows.value[targetIdx][columnName] = newValue;
     };
 
@@ -86,7 +80,6 @@ export function useRows() {
         const targetRow = rows.value.find((r) => r.id === rowId);
         if (!targetRow) return;
 
-        history.commit();
         const clonedRow: RowData = {
             ...JSON.parse(JSON.stringify(targetRow)),
             id: nextRowId(),
@@ -99,7 +92,6 @@ export function useRows() {
     };
 
     const deleteRow = (rowId: number, rowIndex?: number): void => {
-        history.commit();
         if (rowIndex !== undefined && rows.value[rowIndex]?.id === rowId) {
             rows.value.splice(rowIndex, 1);
         } else {
@@ -114,7 +106,6 @@ export function useRows() {
     const deleteSelectedRows = (): void => {
         if (selectedRowIds.value.length === 0) return;
 
-        history.commit();
         const idsToDelete = new Set(selectedRowIds.value);
         rows.value = rows.value.filter((r) => !idsToDelete.has(r.id));
         selectedRowIds.value = [];

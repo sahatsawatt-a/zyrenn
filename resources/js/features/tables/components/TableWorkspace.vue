@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useEventListener } from '@vueuse/core';
 import {
     CalendarDays,
     ChartColumn,
@@ -31,6 +32,40 @@ import type { ColumnMeta, ColumnOption, ColumnType } from '@/types';
 // for a column. It works on the shared table state, so whichever page shows
 // it -- a saved table or the demo -- only has to load that state first.
 const store = useTableStore();
+
+// Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take a change back, from anywhere in the
+// grid. Boxes outside it, like the search or a dialog's fields, keep their own undo.
+useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+        return;
+    }
+
+    const key = event.key.toLowerCase();
+
+    if (key !== 'z' && key !== 'y') {
+        return;
+    }
+
+    const target = event.target as HTMLElement | null;
+    const typing = target?.closest(
+        'input, textarea, select, [contenteditable="true"]',
+    );
+
+    if (
+        target?.closest('[role="dialog"]') ||
+        (typing && !typing.closest('[data-table-cell]'))
+    ) {
+        return;
+    }
+
+    event.preventDefault();
+
+    if (key === 'y' || event.shiftKey) {
+        store.redo();
+    } else {
+        store.undo();
+    }
+});
 
 const emit = defineEmits<{
     // Formulas or parameters changed: only the server works the rows out again

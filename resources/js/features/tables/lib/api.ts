@@ -81,6 +81,11 @@ export const deleteRows = (table: string, ids: number[]) =>
         ids,
     });
 
+export const restoreRows = (table: string, rows: RowData[]) =>
+    send<{ rows: RowData[] }>(rowRoutes.restore.url(table), 'POST', {
+        rows: rows.map(({ id, ...values }) => ({ id, values })),
+    });
+
 export const createColumn = (
     table: string,
     column: ColumnChanges & Pick<ColumnMeta, 'label' | 'type'>,

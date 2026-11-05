@@ -23,10 +23,12 @@ export const people = ref<string[]>([]);
 // Named values the table's formulas share (rate = 5), as the server keeps them
 export const parameters = ref<TableParameter[]>([]);
 
-// 🌟 TRANSACTIONAL HISTORY STACKS MAPPED FROM BOARD CORE PATTERNS
-export interface TableHistorySnapshot {
-    columns: ColumnMeta[];
-    rows: RowData[];
+// One change of one's own, able to take itself back and do itself again
+export interface TableStep {
+    undo: () => void;
+    redo: () => void;
+    // Set on a cell's step while more typing there still joins it
+    typing?: { key: string; at: number };
 }
-export const pastStack = ref<TableHistorySnapshot[]>([]);
-export const futureStack = ref<TableHistorySnapshot[]>([]);
+export const pastSteps = ref<TableStep[]>([]);
+export const futureSteps = ref<TableStep[]>([]);

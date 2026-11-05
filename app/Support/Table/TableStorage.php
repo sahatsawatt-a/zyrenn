@@ -5,6 +5,7 @@ namespace App\Support\Table;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Support\Maps\PlaceRefs;
+use App\Support\Workflow\Inbound\TableWatch;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -341,6 +342,37 @@ class TableStorage
             'updated_at' => now(),
         ]);
         $table->touch();
+        TableWatch::written($table, $id, TableWatch::ADDED);
+
+        return $id;
+    }
+
+    /**
+     * Puts a deleted row back under the id it had, unless a row has that id.
+     * The database's own count of ids is moved past it, so it is never given
+     * out again.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    public static function restoreRow(Table $table, int $id, array $values): int
+    {
+        $name = self::physicalName($table);
+
+        if (! DB::table($name)->where('id', $id)->exists()) {
+            DB::table($name)->insert([
+                ...self::stored($table, $values),
+                'id' => $id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            if (DB::connection()->getDriverName() === 'pgsql') {
+                DB::statement('select setval(pg_get_serial_sequence(?, \'id\'), greatest((select max(id) from "'.$name.'"), nextval(pg_get_serial_sequence(?, \'id\'))))', [$name, $name]);
+            }
+
+            $table->touch();
+            TableWatch::written($table, $id, TableWatch::ADDED);
+        }
 
         return $id;
     }
@@ -361,6 +393,7 @@ class TableStorage
         }
 
         $table->touch();
+        TableWatch::written($table, $id, TableWatch::CHANGED);
 
         return true;
     }
@@ -372,6 +405,7 @@ class TableStorage
      */
     public static function deleteRows(Table $table, array $ids): int
     {
+        TableWatch::deleting($table, $ids);
         $deleted = DB::table(self::physicalName($table))->whereIn('id', $ids)->delete();
         $table->touch();
 

@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Table\Table;
 use App\Support\Live\Live;
 use App\Support\Table\TableStorage;
+use App\Support\Workflow\Inbound\TableWatch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -85,11 +86,37 @@ class TableRowController extends Controller
         $id = DB::table(TableStorage::physicalName($table))
             ->insertGetId([...$values, 'created_at' => now(), 'updated_at' => now()]);
         $table->touch();
+        TableWatch::written($table, $id, TableWatch::ADDED);
         $copy = TableStorage::row($table, $id);
 
         Live::tell(new TableChanged($table, 'row', ['row' => $copy]));
 
         return response()->json(['row' => $copy], 201);
+    }
+
+    /**
+     * Put back rows that were deleted, undone by the one who did it: under the
+     * ids they had, so they fall back into their places. A row already there
+     * is left as it is.
+     */
+    public function restore(Request $request, Table $table): JsonResponse
+    {
+        Gate::authorize('update', $table);
+
+        $validated = $request->validate([
+            'rows' => ['required', 'array', 'max:1000'],
+            'rows.*.id' => ['required', 'integer', 'min:1'],
+            'rows.*.values' => ['present', 'array'],
+        ]);
+
+        $ids = array_map(fn (array $row) => TableStorage::restoreRow($table, $row['id'], $row['values']), $validated['rows']);
+        $rows = array_values(array_filter(array_map(fn (int $id) => TableStorage::row($table, $id), $ids)));
+
+        foreach ($rows as $row) {
+            Live::tell(new TableChanged($table, 'row', ['row' => $row]));
+        }
+
+        return response()->json(['rows' => $rows], 201);
     }
 
     /**

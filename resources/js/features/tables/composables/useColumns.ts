@@ -1,10 +1,8 @@
 import { computed } from 'vue';
 import type { ColumnMeta, ColumnOption, ColumnType } from '@/types';
 import { columns } from './useTableState';
-import { useTableHistory } from './useTableHistory';
 
 export function useColumns() {
-    const history = useTableHistory();
     const visibleColumns = computed(() =>
         columns.value.filter((c) => !c.hidden),
     );
@@ -16,8 +14,6 @@ export function useColumns() {
         customOptions?: ColumnOption[],
         extra?: Partial<ColumnMeta>,
     ): void => {
-        history.commit();
-
         let sanitizedName = name.toLowerCase().trim().replace(/\s+/g, '_');
         if (!sanitizedName) {
             sanitizedName = `col_${Date.now()}`;
@@ -69,19 +65,16 @@ export function useColumns() {
         columnName: string,
         updates: Partial<ColumnMeta>,
     ): void => {
-        history.commit();
         const col = columns.value.find((c) => c.name === columnName);
         if (col) Object.assign(col, updates);
     };
 
     const toggleColumnVisibility = (columnName: string): void => {
-        history.commit();
         const col = columns.value.find((c) => c.name === columnName);
         if (col && !col.isPrimary) col.hidden = !col.hidden;
     };
 
     const showAllColumns = (): void => {
-        history.commit();
         columns.value.forEach((c) => (c.hidden = false));
     };
 
@@ -99,7 +92,6 @@ export function useColumns() {
         columnName: string,
         option: ColumnOption,
     ): void => {
-        history.commit();
         const targetCol = columns.value.find((c) => c.name === columnName);
         if (targetCol) {
             if (!targetCol.options) targetCol.options = [];
@@ -111,7 +103,6 @@ export function useColumns() {
         columnName: string,
         optionId: string,
     ): void => {
-        history.commit();
         const targetCol = columns.value.find((c) => c.name === columnName);
         if (targetCol && targetCol.options) {
             targetCol.options = targetCol.options.filter(

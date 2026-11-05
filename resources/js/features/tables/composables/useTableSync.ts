@@ -1,3 +1,4 @@
+import type { RowData } from '@/types';
 import { useDebounceFn } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import * as api from '@/features/tables/lib/api';
@@ -154,6 +155,8 @@ function createSync() {
             run(() => api.duplicateRow(activeTable.value, row)),
         deleteRows: (ids: number[]) =>
             run(() => api.deleteRows(activeTable.value, ids)),
+        restoreRows: (restored: RowData[]) =>
+            run(() => api.restoreRows(activeTable.value, restored)),
         createColumn: (column: Parameters<typeof api.createColumn>[1]) =>
             run(() => api.createColumn(activeTable.value, column)),
         updateColumn: (column: string, changes: ColumnChanges) =>

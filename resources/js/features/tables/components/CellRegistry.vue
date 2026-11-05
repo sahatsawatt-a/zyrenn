@@ -25,7 +25,10 @@ const WEBLINES = ['date', 'email', 'url', 'phone'];
 </script>
 
 <template>
-    <div class="group/cell relative flex h-full w-full items-center text-sm">
+    <div
+        class="group/cell relative flex h-full w-full items-center text-sm"
+        data-table-cell
+    >
         <span
             v-if="column.isPrimary"
             class="text-muted-foreground px-2 text-xs tabular-nums select-none"

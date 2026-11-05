@@ -76,14 +76,76 @@ export function useTableStore() {
         newValue: unknown,
         rowIndex?: number,
     ): void => {
+        const before = rows.value.find((row) => row.id === rowId)?.[columnName];
+
         rowModule.patchCellValue(rowId, columnName, newValue, rowIndex);
         sync.cell(rowId, columnName, newValue);
+
+        if (before !== newValue) {
+            history.recordCell(
+                `${rowId}:${columnName}`,
+                before,
+                newValue,
+                (value) => putInCell(rowId, columnName, value),
+            );
+        }
+    };
+
+    // A cell set from undo or redo; gone quietly if the row has since gone
+    const putInCell = (rowId: number, columnName: string, value: unknown) => {
+        const row = rows.value.find((item) => item.id === rowId);
+
+        if (row) {
+            row[columnName] = value;
+            sync.cell(rowId, columnName, value);
+        }
+    };
+
+    // Rows are taken away and put back in the order they were asked for, so
+    // an undo right after a delete can't reach the server before it
+    let rowsSaved: Promise<unknown> = Promise.resolve();
+
+    const removeRows = (ids: number[]): void => {
+        const gone = new Set(ids);
+
+        rows.value = rows.value.filter((row) => !gone.has(row.id));
+        selectedRowIds.value = selectedRowIds.value.filter(
+            (id) => !gone.has(id),
+        );
+
+        if (sync.saving.value) {
+            rowsSaved = rowsSaved.then(() => sync.deleteRows(ids));
+        }
+    };
+
+    // Rows back where they were, under the ids they had
+    const restoreRows = (taken: { row: RowData; at: number }[]): void => {
+        taken.forEach(({ row, at }) => {
+            if (!rows.value.some((item) => item.id === row.id)) {
+                rows.value.splice(Math.min(at, rows.value.length), 0, row);
+            }
+        });
+
+        if (sync.saving.value) {
+            rowsSaved = rowsSaved.then(() =>
+                sync.restoreRows(taken.map(({ row }) => row)),
+            );
+        }
+    };
+
+    const recordNewRow = (row: RowData): void => {
+        const at = rows.value.findIndex((item) => item.id === row.id);
+
+        history.record({
+            undo: () => removeRows([row.id]),
+            redo: () => restoreRows([{ row, at }]),
+        });
     };
 
     // ---------------------------------------------------------------- rows
     const addRow = async (): Promise<void> => {
         if (!sync.saving.value) {
-            rowModule.addRow();
+            recordNewRow(rowModule.addRow());
 
             return;
         }
@@ -93,7 +155,7 @@ export function useTableStore() {
 
         if (saved) {
             rows.value.push(saved.row);
-            history.clear();
+            recordNewRow(saved.row);
         }
     };
 
@@ -109,7 +171,7 @@ export function useTableStore() {
         if (saved) {
             const after = rows.value.findIndex((row) => row.id === rowId);
             rows.value.splice(after + 1, 0, saved.row);
-            history.clear();
+            recordNewRow(saved.row);
         }
     };
 
@@ -120,12 +182,16 @@ export function useTableStore() {
             return;
         }
 
-        rowModule.deleteSelectedRows();
+        const chosen = new Set(ids);
+        const taken = rows.value.flatMap((row, at) =>
+            chosen.has(row.id) ? [{ row: { ...row }, at }] : [],
+        );
 
-        if (sync.saving.value) {
-            void sync.deleteRows(ids);
-            history.clear();
-        }
+        removeRows(ids);
+        history.record({
+            undo: () => restoreRows(taken),
+            redo: () => removeRows(ids),
+        });
     };
 
     const deleteRow = (rowId: number): void => {
@@ -174,6 +240,17 @@ export function useTableStore() {
         const before = column && structuredClone(toRaw(column));
 
         colModule.updateColumn(columnName, updates);
+
+        // A change of kind rewrites what is stored, so it can't be taken back
+        if (
+            before &&
+            updates.type !== undefined &&
+            updates.type !== before.type
+        ) {
+            history.clear();
+        } else if (before) {
+            recordColumn(columnName, before, updates);
+        }
 
         if (!sync.saving.value) {
             return;
@@ -287,6 +364,37 @@ export function useTableStore() {
         }
     };
 
+    // A column's settings set from undo or redo, and saved
+    const putInColumn = (
+        columnName: string,
+        changes: Partial<ColumnMeta>,
+    ): void => {
+        const column = columns.value.find((item) => item.name === columnName);
+
+        if (column) {
+            Object.assign(column, changes);
+            void sync.updateColumn(columnName, changes);
+        }
+    };
+
+    const recordColumn = (
+        columnName: string,
+        before: ColumnMeta,
+        after: Partial<ColumnMeta>,
+    ): void => {
+        const wasThen = Object.fromEntries(
+            Object.keys(after).map((key) => [
+                key,
+                before[key as keyof ColumnMeta],
+            ]),
+        ) as Partial<ColumnMeta>;
+
+        history.record({
+            undo: () => putInColumn(columnName, wasThen),
+            redo: () => putInColumn(columnName, after),
+        });
+    };
+
     const toggleColumnVisibility = (columnName: string): void => {
         colModule.toggleColumnVisibility(columnName);
 
@@ -294,16 +402,31 @@ export function useTableStore() {
 
         if (column) {
             void sync.updateColumn(columnName, { hidden: column.hidden });
+
+            const hidden = column.hidden;
+
+            history.record({
+                undo: () => putInColumn(columnName, { hidden: !hidden }),
+                redo: () => putInColumn(columnName, { hidden }),
+            });
         }
     };
 
     const showAllColumns = (): void => {
         const hidden = columns.value.filter((column) => column.hidden);
 
+        const names = hidden.map((column) => column.name);
+
         colModule.showAllColumns();
-        hidden.forEach(
-            (column) => void sync.updateColumn(column.name, { hidden: false }),
+        names.forEach(
+            (name) => void sync.updateColumn(name, { hidden: false }),
         );
+        history.record({
+            undo: () =>
+                names.forEach((name) => putInColumn(name, { hidden: true })),
+            redo: () =>
+                names.forEach((name) => putInColumn(name, { hidden: false })),
+        });
     };
 
     const resizeColumnWidth = (columnName: string, width: number): void => {
@@ -321,56 +444,46 @@ export function useTableStore() {
         }
     };
 
+    const columnOptions = (columnName: string): ColumnOption[] =>
+        structuredClone(
+            toRaw(
+                columns.value.find((item) => item.name === columnName)
+                    ?.options ?? [],
+            ),
+        );
+
+    const recordOptions = (
+        columnName: string,
+        before: ColumnOption[],
+    ): void => {
+        const after = columnOptions(columnName);
+
+        history.record({
+            undo: () => putInColumn(columnName, { options: before }),
+            redo: () => putInColumn(columnName, { options: after }),
+        });
+    };
+
     const addOptionToColumn = (
         columnName: string,
         option: ColumnOption,
     ): void => {
+        const before = columnOptions(columnName);
+
         colModule.addOptionToColumn(columnName, option);
         saveOptions(columnName);
+        recordOptions(columnName, before);
     };
 
     const deleteOptionFromColumn = (
         columnName: string,
         optionId: string,
     ): void => {
+        const before = columnOptions(columnName);
+
         colModule.deleteOptionFromColumn(columnName, optionId);
         saveOptions(columnName);
-    };
-
-    // ---------------------------------------------------------- undo / redo
-    // Undo restores a snapshot; any cell it changes back is saved again, so
-    // what is on screen is what is stored.
-    const resaveChangedCells = (before: RowData[]) => {
-        const earlier = new Map(before.map((row) => [row.id, row]));
-
-        rows.value.forEach((row) => {
-            const was = earlier.get(row.id);
-
-            if (!was) {
-                return;
-            }
-
-            Object.keys(row).forEach((name) => {
-                if (
-                    name !== 'id' &&
-                    JSON.stringify(row[name]) !== JSON.stringify(was[name])
-                ) {
-                    sync.cell(row.id, name, row[name]);
-                }
-            });
-        });
-    };
-
-    const undo = (): void => {
-        const before = rows.value.map((row) => ({ ...row }));
-        history.undo();
-        resaveChangedCells(before);
-    };
-
-    const redo = (): void => {
-        const before = rows.value.map((row) => ({ ...row }));
-        history.redo();
-        resaveChangedCells(before);
+        recordOptions(columnName, before);
     };
 
     return {
@@ -405,8 +518,8 @@ export function useTableStore() {
         resizeColumnWidth,
         addOptionToColumn,
         deleteOptionFromColumn,
-        undo,
-        redo,
+        undo: history.undo,
+        redo: history.redo,
         canUndo: history.canUndo,
         canRedo: history.canRedo,
         filteredRows,

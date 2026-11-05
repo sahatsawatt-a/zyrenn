@@ -1,81 +1,89 @@
 import { computed } from 'vue';
-import {
-    columns,
-    rows,
-    pastStack,
-    futureStack,
-    selectedRowIds,
-} from './useTableState';
-import type { TableHistorySnapshot } from './useTableState';
+import { futureSteps, pastSteps } from './useTableState';
+import type { TableStep } from './useTableState';
 
+/** The most steps kept to go back through. */
+const MOST = 100;
+
+/** Typing into one cell within this long is one step, not one for each letter. */
+const TYPING_MS = 1000;
+
+// Undo takes back one's own changes, each as a step that knows how to undo and
+// redo itself, rather than putting back a picture of the whole table: in a table
+// shared live, a picture would also take back what everyone else did since.
 export function useTableHistory() {
-    // MATCH: Mirrors the board 'copy' and 'snapshot' methodology safely [8]
-    const captureSnapshot = (): TableHistorySnapshot => {
-        return {
-            columns: JSON.parse(JSON.stringify(columns.value)),
-            rows: JSON.parse(JSON.stringify(rows.value)),
-        };
-    };
+    const record = (step: TableStep) => {
+        pastSteps.value.push(step);
 
-    // MATCH: Same transactional history commitment tracking bounds as the board [8]
-    const commit = () => {
-        pastStack.value.push(captureSnapshot());
-
-        if (pastStack.value.length > 60) {
-            pastStack.value.shift();
+        if (pastSteps.value.length > MOST) {
+            pastSteps.value.shift();
         }
 
-        futureStack.value.length = 0;
+        futureSteps.value = [];
     };
 
-    // MATCH: Purely local reference replacement mapping block [8]
+    /**
+     * A cell changed from one value to another. `apply` puts a value in it and
+     * saves it. More typing in the same cell joins the step already there, which
+     * keeps the value it began with.
+     */
+    const recordCell = (
+        key: string,
+        before: unknown,
+        after: unknown,
+        apply: (value: unknown) => void,
+    ) => {
+        const last = pastSteps.value.at(-1);
+        const now = Date.now();
+
+        if (last?.typing?.key === key && now - last.typing.at < TYPING_MS) {
+            last.typing.at = now;
+            last.redo = () => apply(after);
+            futureSteps.value = [];
+
+            return;
+        }
+
+        record({
+            undo: () => apply(before),
+            redo: () => apply(after),
+            typing: { key, at: now },
+        });
+    };
+
     const undo = () => {
-        const previous = pastStack.value.pop();
+        const step = pastSteps.value.pop();
 
-        if (!previous) {
-            return;
+        if (step) {
+            step.typing = undefined;
+            step.undo();
+            futureSteps.value.push(step);
         }
-
-        futureStack.value.push(captureSnapshot());
-        columns.value = previous.columns;
-        rows.value = previous.rows;
-
-        // Sanitizes selection checked items arrays natively [8]
-        selectedRowIds.value = selectedRowIds.value.filter((id) =>
-            previous.rows.some((row) => row.id === id),
-        );
     };
 
-    // MATCH: Purely local redo reference replacement tracking block [8]
     const redo = () => {
-        const next = futureStack.value.pop();
+        const step = futureSteps.value.pop();
 
-        if (!next) {
-            return;
+        if (step) {
+            step.redo();
+            pastSteps.value.push(step);
         }
-
-        pastStack.value.push(captureSnapshot());
-        columns.value = next.columns;
-        rows.value = next.rows;
     };
 
-    // A change the server has already made -- a row added or deleted, a column
-    // removed -- cannot be taken back by restoring a snapshot, so history forgets
-    // everything before it rather than offer an undo that would not stick
+    // A change that can't be taken back -- a column removed with what was in it --
+    // means the steps before it may no longer fit the table, so they go
     const clear = () => {
-        pastStack.value = [];
-        futureStack.value = [];
+        pastSteps.value = [];
+        futureSteps.value = [];
     };
-
-    const canUndo = computed(() => pastStack.value.length > 0);
-    const declineRedo = computed(() => futureStack.value.length > 0);
 
     return {
-        commit,
+        record,
+        recordCell,
         clear,
         undo,
         redo,
-        canUndo,
-        canRedo: declineRedo,
+        canUndo: computed(() => pastSteps.value.length > 0),
+        canRedo: computed(() => futureSteps.value.length > 0),
     };
 }

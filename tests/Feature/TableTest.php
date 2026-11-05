@@ -340,4 +340,36 @@ class TableTest extends TestCase
         $this->assertSame('Alex Mercer', $rows[0]['full_name']);
         $this->assertSame(['Enterprise', 'Priority'], $rows[0]['tags']);
     }
+
+    public function test_deleted_rows_go_back_under_their_ids_and_new_rows_never_take_them()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create();
+        $this->addColumn($user, $table, 'Name', 'varchar');
+        $first = $this->actingAs($user)->postJson(route('tables.rows.store', $table))->json('row');
+        $second = $this->actingAs($user)->postJson(route('tables.rows.store', $table))->json('row');
+        $this->actingAs($user)->patchJson(route('tables.rows.update', [$table, $second['id']]), ['column' => 'name', 'value' => 'Ada'])->assertOk();
+        $this->actingAs($user)->deleteJson(route('tables.rows.destroy', $table), ['ids' => [$second['id']]])->assertOk();
+
+        $this->actingAs($user)
+            ->postJson(route('tables.rows.restore', $table), ['rows' => [['id' => $second['id'], 'values' => ['name' => 'Ada']]]])
+            ->assertCreated()
+            ->assertJsonPath('rows.0.id', $second['id'])
+            ->assertJsonPath('rows.0.name', 'Ada');
+
+        // A row still there is left as it is
+        $this->actingAs($user)
+            ->postJson(route('tables.rows.restore', $table), ['rows' => [['id' => $second['id'], 'values' => ['name' => 'Someone else']]]])
+            ->assertCreated()
+            ->assertJsonPath('rows.0.name', 'Ada');
+
+        $next = $this->actingAs($user)->postJson(route('tables.rows.store', $table))->json('row');
+        $this->assertGreaterThan($second['id'], $next['id']);
+        $this->assertGreaterThan($first['id'], $second['id']);
+
+        // Someone who can't change the table can't put rows in it
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('tables.rows.restore', $table), ['rows' => [['id' => 999, 'values' => []]]])
+            ->assertForbidden();
+    }
 }

@@ -7,11 +7,14 @@ import {
     Eye,
     ListFilter,
     Plus,
+    Redo2,
     Rows3,
     Search,
     Trash2,
+    Undo2,
     X,
 } from '@lucide/vue';
+import Tip from '@/components/common/Tip.vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -383,6 +386,30 @@ const field =
             >
                 {{ rowCount }}
             </span>
+            <Tip text="Undo (Ctrl+Z)">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Undo"
+                    data-test="table-undo"
+                    :disabled="!store.canUndo.value"
+                    @click="store.undo()"
+                >
+                    <Undo2 />
+                </Button>
+            </Tip>
+            <Tip text="Redo (Ctrl+Shift+Z)">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Redo"
+                    data-test="table-redo"
+                    :disabled="!store.canRedo.value"
+                    @click="store.redo()"
+                >
+                    <Redo2 />
+                </Button>
+            </Tip>
             <Button
                 variant="ghost"
                 size="sm"
