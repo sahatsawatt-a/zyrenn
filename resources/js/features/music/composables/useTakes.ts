@@ -12,9 +12,10 @@ import type { Studio } from '../engine/studio';
 import type { Heard } from '../engine/studio';
 import { toWav } from '../engine/wav';
 import { newId } from '../lib/song';
-import { beatAt } from '../lib/tempo';
+import { beatAt, secondsAt } from '../lib/tempo';
 import type { SongContent } from '../lib/song';
 import { uploadToDrive } from '@/lib/drive';
+import type { DriveFile } from '@/lib/drive';
 
 // Recording sound into an audio track: the input chosen and opened (asked
 // for once), heard through the page only when asked, and each take placed
@@ -27,6 +28,9 @@ const INPUT_KEY = 'zyrenn.music.input';
 
 /** Takes shorter than this are taken for nothing recorded. */
 const SHORTEST = 0.2;
+
+/** The most bars a song may have (SongContent). */
+const MOST_BARS = 256;
 
 export function useTakes(
     studio: Studio,
@@ -189,6 +193,90 @@ export function useTakes(
         }
     };
 
+    /**
+     * A sound file put on a track from a beat on, as a take: moved, trimmed,
+     * mixed and exported like one recorded. The song is made longer to hold
+     * it, as far as a song can go. `target` is the track, or makes it once the
+     * sound is known to be good, so a failure leaves no empty layer behind.
+     */
+    const addSound = async (
+        target: string | (() => string),
+        source: File | DriveFile,
+        from: number,
+    ) => {
+        const pending = {
+            id: ++savingId,
+            track: typeof target === 'string' ? target : '',
+            at: from,
+            length: 0,
+        };
+        saving.value = [...saving.value, pending];
+
+        try {
+            const isFile = source instanceof File;
+            let sound: AudioBuffer;
+
+            try {
+                sound = isFile
+                    ? await studio.decode(await source.arrayBuffer())
+                    : await studio.buffer(source.ref_id);
+            } catch {
+                toast.error(
+                    `“${source.name}” couldn’t be read as sound. Try an MP3, WAV, M4A or FLAC file.`,
+                );
+
+                return;
+            }
+
+            pending.length = sound.duration;
+            saving.value = [...saving.value];
+            const file = isFile ? await uploadToDrive(source) : source;
+            studio.keep(file.ref_id, sound);
+            const song = content.value;
+            const id = typeof target === 'string' ? target : target();
+            const track = song.tracks.find((one) => one.id === id);
+
+            if (!track) {
+                return;
+            }
+
+            const start = secondsAt(song, from);
+            const fits = beatAt(song, start + sound.duration);
+            const bars = Math.ceil(fits / song.beats - 1e-6);
+
+            if (bars > song.bars) {
+                song.bars = Math.min(MOST_BARS, bars);
+            }
+
+            // What a song this long can't reach is left out
+            const end = secondsAt(song, song.bars * song.beats);
+            const length = Math.min(sound.duration, end - start);
+
+            (track.takes ??= []).push({
+                id: newId(track.takes?.map((take) => take.id)),
+                file: file.ref_id,
+                at: Math.round(from * 1000) / 1000,
+                offset: 0,
+                length: Math.round(length * 1000) / 1000,
+                gain: 0,
+            });
+
+            if (bars > MOST_BARS) {
+                toast.warning(
+                    `“${source.name}” is longer than a song can be, so its end is left out.`,
+                );
+            } else {
+                toast.success(`“${source.name}” is on ${track.name}.`);
+            }
+        } catch (error) {
+            toast.error(
+                (error as Error).message || 'The sound could not be added.',
+            );
+        } finally {
+            saving.value = saving.value.filter((one) => one.id !== pending.id);
+        }
+    };
+
     onBeforeUnmount(() => mic.dispose());
 
     return {
@@ -205,6 +293,7 @@ export function useTakes(
         measured,
         start,
         finish,
+        addSound,
         recordingTake: () => started !== null,
     };
 }

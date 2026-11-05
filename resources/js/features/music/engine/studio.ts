@@ -1,5 +1,20 @@
 import * as Tone from 'tone';
 import { CEILING_REACH, ceiling, ceilingCurve } from '../lib/ceiling';
+import {
+    DUCK_RELEASE,
+    compressorFor,
+    duckGain,
+    echoRepeats,
+    echoSeconds,
+    gainOf,
+    hasEq,
+    kicksOf,
+    levelAt,
+    levelCorners,
+    masterLevel,
+    roomSeconds,
+    worksOnTheWhole,
+} from '../lib/mix';
 import { heard } from '../lib/song';
 import {
     heardAt,
@@ -40,6 +55,9 @@ import type { Samples, Voice } from './instruments';
  * placed by the audio clock.
  */
 const LOOK_AHEAD = 0.1;
+
+/** A song with nothing said about its sound, for effects made before one. */
+const DEFAULT_SONG = { tempo: 120 } as SongContent;
 
 /**
  * How the page's sound is set up, chosen in the studio and kept for the
@@ -178,19 +196,29 @@ function peaksOf(buffer: AudioBuffer): Float32Array {
     return peaks;
 }
 
-/** The room the reverb is. */
-const ROOM = { decay: 2.8, preDelay: 0.01, wet: 1 };
+/** The room the reverb is, for how long the song says it rings. */
+const roomOf = (song: SongContent) => ({
+    decay: roomSeconds(song),
+    preDelay: 0.01,
+    wet: 1,
+});
 
 /**
  * The shared reverb and delay, each fed by what the tracks send it. Given
  * `roomOut`, what goes to the reverb goes there instead, to be put through
  * the room later.
  */
-function effects(out: Tone.ToneAudioNode, roomOut?: Tone.ToneAudioNode) {
-    const reverb = roomOut ? null : new Tone.Reverb(ROOM);
+function effects(
+    song: SongContent,
+    out: Tone.ToneAudioNode,
+    roomOut?: Tone.ToneAudioNode,
+) {
+    const reverb = roomOut ? null : new Tone.Reverb(roomOf(song));
     const delay = new Tone.FeedbackDelay({
-        delayTime: '8n',
-        feedback: 0.3,
+        delayTime: echoSeconds(song),
+        // It needs room for the longest echo: at 30 bpm, a half note
+        maxDelay: 4.1,
+        feedback: echoRepeats(song),
         wet: 1,
     });
     const reverbIn = new Tone.Gain(1).chain(
@@ -199,6 +227,8 @@ function effects(out: Tone.ToneAudioNode, roomOut?: Tone.ToneAudioNode) {
     const delayIn = new Tone.Gain(1).chain(delay, out);
 
     return {
+        reverb,
+        delay,
         reverbIn,
         delayIn,
         ready: reverb?.ready ?? Promise.resolve(),
@@ -225,6 +255,119 @@ function channelOf(track: Track, out: Tone.ToneAudioNode, fx: Effects) {
     channel.connect(delay);
 
     return { channel, reverb, delay };
+}
+
+/**
+ * What a track goes through before its channel, in order; `input` is where its
+ * sound goes in. The EQ and the compressor are only in the way while they are
+ * wanted: even flat, a split into bands colours the sound, and a compressor
+ * always holds it back 6 ms, which a song made without them must not pay.
+ */
+function insertsOf(track: Track, into: Tone.ToneAudioNode) {
+    const input = new Tone.Gain(1);
+    const level = new Tone.Gain(1);
+    const duck = new Tone.Gain(1);
+    const gate = new Tone.Gain(1);
+    level.chain(duck, gate, into);
+    const inserts = {
+        input,
+        level,
+        duck,
+        gate,
+        eq: null as Tone.EQ3 | null,
+        comp: null as Tone.Compressor | null,
+        // What is in the way now, so the route is only touched when it changes
+        route: '',
+        dispose: () =>
+            [input, level, duck, gate, inserts.eq, inserts.comp].forEach(
+                (node) => node?.dispose(),
+            ),
+    };
+    setInserts(track, inserts);
+
+    return inserts;
+}
+
+type Inserts = ReturnType<typeof insertsOf>;
+
+/**
+ * A track on or off, on the browser's own gain. Tone's mute goes by reading
+ * back a value that is still changing, so while a song played it could read
+ * "muted" as "not" and leave a track silent with its button showing it on.
+ */
+function setHeard(gate: Tone.Gain, on: boolean): void {
+    const { gain, context } = gate.input as unknown as GainNode;
+    gain.cancelScheduledValues(context.currentTime);
+    gain.setTargetAtTime(on ? 1 : 0, context.currentTime, 0.005);
+}
+
+/** The track's EQ and compressor as they are set now, in the way if wanted. */
+function setInserts(track: Track, inserts: Inserts): void {
+    const amount = track.comp ?? 0;
+    const wantEq = hasEq(track);
+    const route = `${wantEq}:${amount > 0}`;
+
+    if (route !== inserts.route) {
+        inserts.route = route;
+        inserts.input.disconnect();
+        inserts.eq?.disconnect();
+        inserts.comp?.disconnect();
+        let last: Tone.ToneAudioNode = inserts.input;
+
+        if (wantEq) {
+            inserts.eq ??= new Tone.EQ3();
+            last.connect(inserts.eq);
+            last = inserts.eq;
+        }
+
+        if (amount > 0) {
+            inserts.comp ??= new Tone.Compressor();
+            last.connect(inserts.comp);
+            last = inserts.comp;
+        }
+
+        last.connect(inserts.level);
+    }
+
+    if (inserts.eq) {
+        inserts.eq.low.value = track.eq?.low ?? 0;
+        inserts.eq.mid.value = track.eq?.mid ?? 0;
+        inserts.eq.high.value = track.eq?.high ?? 0;
+    }
+
+    if (inserts.comp && amount > 0) {
+        const set = compressorFor(amount);
+        inserts.comp.threshold.value = set.threshold;
+        inserts.comp.ratio.value = set.ratio;
+        inserts.comp.attack.value = set.attack;
+        inserts.comp.release.value = set.release;
+    }
+}
+
+/** The dips under each kick and the drawn level, put on a whole song's gains. */
+function shapeWhole(
+    track: Track,
+    song: SongContent,
+    level: Tone.Gain,
+    duck: Tone.Gain,
+): void {
+    levelCorners(track, song).forEach(([seconds, gain], at) => {
+        if (at === 0) {
+            level.gain.setValueAtTime(gain, 0);
+        } else {
+            level.gain.linearRampToValueAtTime(gain, seconds);
+        }
+    });
+
+    const amount = track.duck ?? 0;
+
+    if (amount > 0) {
+        for (const beat of kicksOf(song)) {
+            const at = secondsAt(song, beat);
+            duck.gain.setValueAtTime(duckGain(amount), at);
+            duck.gain.linearRampToValueAtTime(1, at + DUCK_RELEASE);
+        }
+    }
 }
 
 /**
@@ -316,6 +459,13 @@ type Played = {
     channel: Tone.Channel;
     reverb: Tone.Gain;
     delay: Tone.Gain;
+    inserts: Inserts;
+    // The kicks it ducks under, and what they were last worked out from
+    ducking: Tone.Part | null;
+    duckedTo: string;
+    // Whether it is heard now, so the gate is only touched when that changes
+    on: boolean | null;
+    meter: AnalyserNode | null;
     voice: Voice | null;
     instrument: string;
     part: Tone.Part | null;
@@ -335,6 +485,9 @@ export class Studio {
     readonly master: Tone.Channel;
     private limiter: Tone.WaveShaper;
     private intoLimiter: Tone.Gain;
+    private masterMeter: AnalyserNode | null = null;
+    // A step a quarter of a beat along, setting the levels drawn on tracks
+    private levelEvent: number | null = null;
     /** Told as each recording is loaded: how long, how loud along it. */
     onHeard: (file: string, heard: Heard) => void = () => {};
     /** Whether the song goes round; off while a take is recorded. */
@@ -353,7 +506,7 @@ export class Studio {
         this.limiter = new Tone.WaveShaper(ceilingCurve, 8193).toDestination();
         this.intoLimiter = new Tone.Gain(1 / CEILING_REACH);
         this.master.chain(this.intoLimiter, this.limiter);
-        this.fx = effects(this.master);
+        this.fx = effects(DEFAULT_SONG, this.master);
         this.click = makeClick();
         this.click.output.connect(this.master);
     }
@@ -414,6 +567,11 @@ export class Studio {
         return loading;
     }
 
+    /** A sound file's bytes as sound; refused when they aren't sound. */
+    decode(bytes: ArrayBuffer): Promise<AudioBuffer> {
+        return Tone.getContext().decodeAudioData(bytes);
+    }
+
     /** A take just recorded, kept so it is not fetched back. */
     keep(file: string, buffer: AudioBuffer): void {
         this.buffers.set(file, Promise.resolve(buffer));
@@ -444,6 +602,8 @@ export class Studio {
         transport.loopEnd = ticks(Math.min(song.bars * song.beats, to));
         this.metronome = song.metronome;
         this.beats = song.beats;
+        this.master.volume.value = masterLevel(song);
+        this.shapeEffects(song);
 
         const kept = new Set<string>();
 
@@ -460,6 +620,103 @@ export class Studio {
         }
 
         this.listen();
+        this.followLevels(song);
+    }
+
+    // The default room, as effects() is first made
+    private room = roomSeconds(DEFAULT_SONG);
+
+    /** The room's length and the echo's time and repeats, as the song says. */
+    private shapeEffects(song: SongContent): void {
+        this.fx.delay.delayTime.value = echoSeconds(song);
+        this.fx.delay.feedback.value = echoRepeats(song);
+        const room = roomSeconds(song);
+
+        if (room !== this.room && this.fx.reverb) {
+            this.room = room;
+            this.fx.reverb.decay = room;
+            void this.fx.reverb.generate();
+        }
+    }
+
+    /**
+     * The levels drawn on tracks, followed as the song goes, wherever it is
+     * played from: a look a quarter of a beat along rather than a schedule of
+     * its own for each, which a jump to another bar would leave behind.
+     */
+    private followLevels(song: SongContent): void {
+        const transport = Tone.getTransport();
+
+        if (this.levelEvent !== null) {
+            transport.clear(this.levelEvent);
+            this.levelEvent = null;
+        }
+
+        const drawn = song.tracks.filter((track) => track.levels?.length);
+
+        for (const track of song.tracks) {
+            if (!track.levels?.length) {
+                this.played.get(track.id)?.inserts.level.gain.rampTo(1, 0.03);
+            }
+        }
+
+        if (!drawn.length) {
+            return;
+        }
+
+        const set = (time?: number) => {
+            const beat =
+                transport.getTicksAtTime(time ?? Tone.immediate()) /
+                transport.PPQ;
+
+            for (const track of drawn) {
+                this.played
+                    .get(track.id)
+                    ?.inserts.level.gain.rampTo(
+                        gainOf(levelAt(track, beat, song.beats)),
+                        0.05,
+                        time,
+                    );
+            }
+        };
+
+        // Stopped, it is right from where it will start
+        set();
+        this.levelEvent = transport.scheduleRepeat(set, '16n', 0);
+    }
+
+    /** Dips under each kick, on the Transport; made again when they change. */
+    private duckUnder(track: Track, song: SongContent, played: Played): void {
+        const amount = track.duck ?? 0;
+        const beats = amount > 0 ? kicksOf(song) : [];
+        const key = `${amount}:${beats.join()}`;
+
+        if (key === played.duckedTo) {
+            return;
+        }
+
+        played.duckedTo = key;
+        played.ducking?.dispose();
+        played.ducking = null;
+        played.inserts.duck.gain.cancelScheduledValues(0);
+        played.inserts.duck.gain.value = 1;
+
+        if (!beats.length) {
+            return;
+        }
+
+        const transport = Tone.getTransport();
+        const param = played.inserts.duck.gain;
+        played.ducking = new Tone.Part<{ time: string }>(
+            (time) => {
+                param.setValueAtTime(duckGain(amount), time);
+                param.linearRampToValueAtTime(1, time + DUCK_RELEASE);
+            },
+            beats.map((beat) => ({
+                time: `${Math.round(beat * transport.PPQ)}i`,
+            })),
+        );
+        played.ducking.start(0);
     }
 
     private track(track: Track, song: SongContent, playAll: boolean): void {
@@ -496,6 +753,11 @@ export class Studio {
                 channel,
                 reverb,
                 delay,
+                inserts: insertsOf(track, channel),
+                ducking: null,
+                duckedTo: '',
+                on: null,
+                meter: null,
                 voice: null,
                 instrument: track.instrument,
                 part: null,
@@ -509,8 +771,15 @@ export class Studio {
         played.channel.pan.value = track.pan;
         played.reverb.gain.value = track.reverb ?? 0;
         played.delay.gain.value = track.delay ?? 0;
+        setInserts(track, played.inserts);
+        this.duckUnder(track, song, played);
         // Muted or left out by a solo elsewhere; every one heard when playing all
-        played.channel.mute = !playAll && !heard(track, song.tracks);
+        const on = playAll || heard(track, song.tracks);
+
+        if (on !== played.on) {
+            played.on = on;
+            setHeard(played.inserts.gate, on);
+        }
 
         if (track.kind === 'audio') {
             this.takes(track, song, played);
@@ -520,7 +789,7 @@ export class Studio {
 
         if (!played.voice) {
             played.voice = makeVoice(track.instrument);
-            played.voice.output.connect(played.channel);
+            played.voice.output.connect(played.inserts.input);
 
             // Added or changed while the song plays: on at once
             if (Tone.getTransport().state === 'started') {
@@ -569,7 +838,7 @@ export class Studio {
                             take,
                             buffer,
                             Tone.getTransport(),
-                            played.channel,
+                            played.inserts.input,
                         );
                     }
                 })
@@ -588,6 +857,9 @@ export class Studio {
         played.part?.dispose();
         played.voice?.dispose();
         played.players.forEach((slot) => slot.player?.dispose());
+        played.ducking?.dispose();
+        played.inserts.dispose();
+        played.meter?.disconnect();
         played.reverb.dispose();
         played.delay.dispose();
         played.channel.dispose();
@@ -698,6 +970,51 @@ export class Studio {
         return Math.max(0, transport.getTicksAtTime(at) / transport.PPQ);
     }
 
+    // ------------------------------------------------------------ Meters
+
+    /** How loud something is now, of 1, from its analyser. */
+    private loudness(analyser: AnalyserNode): number {
+        const samples = new Float32Array(analyser.fftSize);
+        analyser.getFloatTimeDomainData(samples);
+        let peak = 0;
+
+        for (const sample of samples) {
+            peak = Math.max(peak, Math.abs(sample));
+        }
+
+        return peak;
+    }
+
+    private analyser(from: Tone.ToneAudioNode): AnalyserNode {
+        const raw = Tone.getContext().rawContext as AudioContext;
+        const analyser = raw.createAnalyser();
+        analyser.fftSize = 1024;
+        // Tone's own connect, which is what it knows how to undo
+        Tone.connect(from, analyser as unknown as AudioNode);
+
+        return analyser;
+    }
+
+    /** How loud a track is now, after its fader, of 1. */
+    trackLevel(id: string): number {
+        const played = this.played.get(id);
+
+        if (!played) {
+            return 0;
+        }
+
+        played.meter ??= this.analyser(played.channel);
+
+        return this.loudness(played.meter);
+    }
+
+    /** How loud the whole song is now, of 1, before the ceiling. */
+    masterLevelNow(): number {
+        this.masterMeter ??= this.analyser(this.master);
+
+        return this.loudness(this.masterMeter);
+    }
+
     // ------------------------------------------------------------ Live
 
     down(track: string, p: number, velocity = 0.8): void {
@@ -713,6 +1030,8 @@ export class Studio {
         transport.stop();
         transport.cancel();
         this.clickEvent = null;
+        this.levelEvent = null;
+        this.masterMeter?.disconnect();
         this.played.forEach((played) => this.drop(played));
         this.played.clear();
         this.click.dispose();
@@ -835,6 +1154,7 @@ export async function renderSong(
             fx: Effects,
             keep: (node: { dispose(): unknown }) => void,
         ) => void,
+        into: AudioBuffer = mix,
     ) => {
         // All a piece made, let go once it is rendered: a song's worth of
         // them left waiting for the collector runs a phone out of memory
@@ -864,7 +1184,7 @@ export async function renderSong(
                 };
                 const out = stereoInto(dry);
                 const roomOut = stereoInto(room);
-                const fx = effects(out, roomOut);
+                const fx = effects(song, out, roomOut);
                 made.push(out, roomOut, fx);
                 build(out, fx, (node) => made.push(node));
             },
@@ -873,9 +1193,9 @@ export async function renderSong(
         );
         const sound = rendered.get() as AudioBuffer;
         const start = Math.round(at * sampleRate);
-        add(mix, sound, 0, start);
+        add(into, sound, 0, start);
 
-        if (toRoom) {
+        if (toRoom && into === mix) {
             add(toRoom, sound, 2, start);
         }
 
@@ -883,20 +1203,60 @@ export async function renderSong(
         (done as Tone.BaseContext | null)?.dispose();
     };
 
+    /**
+     * A channel that hears the track's whole length in one piece, with all it
+     * goes through: where its sound goes in. A compressor answers to what came
+     * just before, so it can't be worked in pieces and added.
+     */
+    const wholeChannel = (
+        track: Track,
+        out: Tone.ToneAudioNode,
+        fx: Effects,
+        keep: (node: { dispose(): unknown }) => void,
+    ) => {
+        const { channel, reverb, delay } = channelOf(track, out, fx);
+        const inserts = insertsOf(track, channel);
+        shapeWhole(track, song, inserts.level, inserts.duck);
+        [channel, reverb, delay, inserts].forEach(keep);
+
+        return inserts.input;
+    };
+
+    /** A piece's notes on `into`, heard as `voice`, its EQ on the way. */
+    const strike = (
+        notes: Note[],
+        track: Track,
+        start: number,
+        into: Tone.ToneAudioNode,
+        keep: (node: { dispose(): unknown }) => void,
+    ) => {
+        const voice = makeVoice(
+            track.instrument,
+            samples.get(track.instrument),
+        );
+        keep(voice);
+        voice.output.connect(into);
+
+        for (const note of notes) {
+            voice.hit(
+                note.p,
+                Math.max(0, heardAt(song, note.t) - start),
+                secondsOf(song, note),
+                note.v,
+                movingOf(note, secondsOf(song, note)),
+            );
+        }
+    };
+
     if (sounds.size) {
         await addIn(0, mix.duration, (out, fx, keep) => {
             for (const track of playing) {
                 if (track.kind === 'audio') {
-                    const { channel, reverb, delay } = channelOf(
-                        track,
-                        out,
-                        fx,
-                    );
-                    [channel, reverb, delay].forEach(keep);
+                    const input = wholeChannel(track, out, fx, keep);
 
                     for (const take of track.takes ?? []) {
                         const player = new Tone.Player(sounds.get(take.file)!)
-                            .connect(channel)
+                            .connect(input)
                             .set({ volume: take.gain })
                             .start(
                                 secondsAt(song, take.at),
@@ -921,16 +1281,28 @@ export async function renderSong(
         );
         await addIn(0, mix.duration, (out, fx, keep) => {
             for (const track of noises) {
-                const { channel, reverb, delay } = channelOf(track, out, fx);
+                const input = wholeChannel(track, out, fx, keep);
                 const voice = makeVoice(track.instrument);
-                [channel, reverb, delay, voice].forEach(keep);
-                voice.output.connect(channel);
+                keep(voice);
+                voice.output.connect(input);
                 voice.hold?.(0);
                 voice.letGo?.(mix.duration - 0.3);
             }
         });
     }
 
+    // Compressed, ducked or drawn on: played into a sound of its own first,
+    // which then goes through all of that from start to end
+    const wholes = new Map<string, AudioBuffer>(
+        playing
+            .filter(
+                (track) =>
+                    (track.kind === 'notes' || track.kind === 'drums') &&
+                    worksOnTheWhole(track) &&
+                    track.notes?.length,
+            )
+            .map((track) => [track.id, stereo()]),
+    );
     const pieces = piecesOf(song, pieceSeconds);
 
     for (const piece of pieces) {
@@ -940,7 +1312,7 @@ export async function renderSong(
         const start =
             Math.floor(secondsAt(song, piece.from) * sampleRate) / sampleRate;
         const tracks = playing
-            .filter((track) => track.kind !== 'audio')
+            .filter((track) => track.kind === 'notes' || track.kind === 'drums')
             .map((track) => ({
                 track,
                 notes: (track.notes ?? [])
@@ -958,29 +1330,44 @@ export async function renderSong(
 
             await addIn(start, last - start + RING_OUT, (out, fx, keep) => {
                 for (const { track, notes } of tracks) {
+                    const whole = wholes.get(track.id);
+
+                    if (whole) {
+                        continue;
+                    }
+
                     const { channel, reverb, delay } = channelOf(
                         track,
                         out,
                         fx,
                     );
-                    const voice = makeVoice(
-                        track.instrument,
-                        samples.get(track.instrument),
-                    );
-                    [channel, reverb, delay, voice].forEach(keep);
-                    voice.output.connect(channel);
+                    [channel, reverb, delay].forEach(keep);
+                    let into: Tone.ToneAudioNode = channel;
 
-                    for (const note of notes) {
-                        voice.hit(
-                            note.p,
-                            Math.max(0, heardAt(song, note.t) - start),
-                            secondsOf(song, note),
-                            note.v,
-                            movingOf(note, secondsOf(song, note)),
-                        );
+                    if (hasEq(track)) {
+                        const inserts = insertsOf(track, channel);
+                        keep(inserts);
+                        into = inserts.input;
                     }
+
+                    strike(notes, track, start, into, keep);
                 }
             });
+
+            // Those heard whole: their sound alone, gathered for later
+            for (const { track, notes } of tracks) {
+                const whole = wholes.get(track.id);
+
+                if (whole) {
+                    await addIn(
+                        start,
+                        last - start + RING_OUT,
+                        (out, _fx, keep) =>
+                            strike(notes, track, start, out, keep),
+                        whole,
+                    );
+                }
+            }
         }
 
         progress?.(piece.toBar);
@@ -988,22 +1375,34 @@ export async function renderSong(
         await new Promise((resolve) => setTimeout(resolve, 0));
     }
 
+    for (const [id, whole] of wholes) {
+        signal?.throwIfAborted();
+        const track = song.tracks.find((one) => one.id === id)!;
+        await addIn(0, mix.duration, (out, fx, keep) => {
+            const input = wholeChannel(track, out, fx, keep);
+            keep(new Tone.Player(whole).connect(input).start(0));
+        });
+    }
+
     if (toRoom) {
         signal?.throwIfAborted();
         const heardInRoom = await Tone.Offline(async () => {
-            const reverb = new Tone.Reverb(ROOM).toDestination();
+            const reverb = new Tone.Reverb(roomOf(song)).toDestination();
             await reverb.ready;
             new Tone.Player(toRoom).connect(reverb).start(0);
         }, mix.duration);
         add(mix, heardInRoom.get() as AudioBuffer, 0, 0);
     }
 
-    // The ceiling live play has, on what the pieces came to together
+    // The ceiling live play has, on what the pieces came to together, as loud
+    // as the master says
+    const masterGain = gainOf(masterLevel(song));
+
     for (let c = 0; c < 2; c++) {
         const channel = mix.getChannelData(c);
 
         for (let i = 0; i < channel.length; i++) {
-            channel[i] = ceiling(channel[i]);
+            channel[i] = ceiling(channel[i] * masterGain);
         }
     }
 

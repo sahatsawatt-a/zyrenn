@@ -80,12 +80,16 @@ abstract class SongTool extends FiledTool
             'sections' => $content['sections'] ?? [],
             'tempos' => $content['tempos'] ?? [],
             'swing' => $content['swing'] ?? 0,
+            'fx' => $content['fx'] ?? [],
+            'master' => $content['master'] ?? 0,
+            // What the last sound check in the app measured: read it before mixing
+            'check' => $content['check'] ?? null,
             'lyrics' => array_map(fn (array $line) => [
                 ...$line,
                 'at' => $line['t'] === null ? null : (intdiv((int) floor($line['t']), $beats) + 1).'.'.round(fmod($line['t'], $beats) + 1, 3),
             ], $content['lyrics'] ?? []),
             'tracks' => array_map(fn (array $one) => [
-                ...array_intersect_key($one, array_flip(['id', 'name', 'kind', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'solo'])),
+                ...array_intersect_key($one, array_flip(['id', 'name', 'kind', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels', 'mute', 'solo'])),
                 ...($one['kind'] === 'audio' ? ['takes' => count($one['takes'] ?? [])] : ['notes' => count($one['notes'] ?? [])]),
             ], $content['tracks']),
         ];

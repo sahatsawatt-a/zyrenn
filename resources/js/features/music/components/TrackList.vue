@@ -1,16 +1,18 @@
 <script setup lang="ts">
 import {
     AudioLines,
-    FileMusic,
-    Pencil,
-    Shuffle,
-    TextQuote,
+    CloudRain,
     Drum,
+    FileMusic,
+    HardDrive,
     KeyboardMusic,
+    Pencil,
     Plus,
     Settings2,
+    Shuffle,
+    TextQuote,
     Trash2,
-    CloudRain,
+    Upload,
 } from '@lucide/vue';
 import { useElementSize } from '@vueuse/core';
 import { toast } from 'vue-sonner';
@@ -50,6 +52,8 @@ import type { SongContent, Track, TrackKind } from '../lib/song';
 import type { StudioPlan } from '../composables/useStudio';
 import BarRuler from './BarRuler.vue';
 import Playhead from './Playhead.vue';
+import SoundSource from './SoundSource.vue';
+import type { DriveFile } from '@/lib/drive';
 import { useLevel } from '../composables/useLevel';
 import { humanize } from '../lib/edits';
 import { tempoAt } from '../lib/tempo';
@@ -69,7 +73,7 @@ const props = defineProps<{
 const emit = defineEmits<{ select: [id: string]; lyrics: [] }>();
 
 // Simple shows what a song needs; Full every setting
-const full = computed(() => useLevel().value === 'full');
+const full = computed(() => useLevel().value !== 'simple');
 
 // ---- the words' lane: each placed line dragged to where it starts ----
 let moving: { line: { t: number | null }; x: number; t: number } | null = null;
@@ -116,11 +120,25 @@ const px = computed(() =>
 );
 const width = computed(() => songBeats(props.content) * px.value);
 
-const add = (kind: TrackKind) => {
+const add = (kind: TrackKind, name?: string) => {
     const track = newTrack(kind, props.content.tracks);
+    track.name = name || track.name;
     props.content.tracks.push(track);
     emit('select', track.id);
+
+    return track;
 };
+
+// ---- a new layer holding a sound file, once the file proves to be sound ----
+const source = useTemplateRef<InstanceType<typeof SoundSource>>('source');
+
+const addSound = (sound: File | DriveFile) =>
+    props.studio.takes.addSound(
+        // Named for the file, without its ending
+        () => add('audio', sound.name.replace(/\.[^.]+$/, '').slice(0, 60)).id,
+        sound,
+        props.studio.startAt.value,
+    );
 
 // ---- tracks from a MIDI file ----
 const midiInput = useTemplateRef<HTMLInputElement>('midiInput');
@@ -639,6 +657,18 @@ const waitingLines = computed(
                         <AudioLines /> Recording: voice, guitar
                     </DropdownMenuItem>
                     <DropdownMenuItem
+                        data-test="music-add-upload"
+                        @select="source?.openDevice()"
+                    >
+                        <Upload /> Upload a sound…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="music-add-drive"
+                        @select="source?.openDrive()"
+                    >
+                        <HardDrive /> A sound from the Drive…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
                         data-test="music-add-noise"
                         @select="add('noise')"
                     >
@@ -661,6 +691,7 @@ const waitingLines = computed(
                 data-test="music-midi-file"
                 @change="importMidi"
             />
+            <SoundSource ref="source" @chosen="addSound" />
         </div>
     </div>
 </template>

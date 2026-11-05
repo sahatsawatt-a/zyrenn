@@ -15,6 +15,8 @@ use Laravel\Mcp\Server\Attributes\Description;
 #[Description(<<<'TEXT'
 Change a song, sending only what changes: "title", "folder", "tempo", "beats", "bars", "metronome",
 "tempos" (tempo changes from a bar), "swing",
+"fx" (the song's shared {"room": seconds it rings, "echo": beats it waits, "repeats": 0 to 0.9}),
+"master" (the whole song in dB, -24 to 12),
 "sections" (named parts by bar), "copy" (bars copied to another place, see its field),
 "key" ("C" to "B", "F#", "Bb") and "scale" ("major" or "minor");
 and "tracks", a list of changes in order, each one of:
@@ -22,7 +24,10 @@ and "tracks", a list of changes in order, each one of:
   (it may take "pattern" or "chords", below; an audio one is empty, for recording in the app); its id
   comes back in "added".
 - {"id": TRACK, ...} -- a track by its id (get-song), with any of: "name", "instrument", "volume" (dB,
-  -60 to 6), "pan" (-1 left to 1 right), "reverb" and "delay" (0 to 1), "mute", "solo"; "notes" (all
+  -60 to 6), "pan" (-1 left to 1 right), "reverb" and "delay" (0 to 1), "mute", "solo"; "eq" ({"low",
+  "mid", "high"} in dB, -15 to 15), "comp" (evened out, 0 to 1), "duck" (dips under each kick, 0 to 1),
+  "levels" (loudness drawn over the song, [{"bar": 1, "db": -9}, {"bar": 9, "db": 0}], a line between;
+  [] for none); "notes" (all
   its notes, in place of what it has), "add_notes" (more), "remove_notes" ({"from": BEAT, "to": BEAT}
   takes away those starting from, and before to; add "p": [PITCH, ...] for only those); "pattern" or
   "chords" (below); "humanize": {"timing": 0-1, "loudness": 0-1} loosens its notes as a player would
@@ -51,6 +56,8 @@ class UpdateSong extends SongTool
             'scale' => $schema->string()->enum(['major', 'minor'])->description('Major or minor.'),
             'tracks' => $schema->array()->description('Changes to its tracks, in order, as above.'),
             'tempos' => $schema->array()->description('Its tempo changing, in place of what it has: [{"bar": 33, "bpm": 72}, {"bar": 61, "bpm": 50, "ramp": true}] -- "ramp" glides there from the change before, beat by beat (a ritardando). [] for none.'),
+            'fx' => $schema->object()->description('The room and echo the song shares: {"room": seconds it rings, 0.2 to 10, "echo": beats it waits, 0.25 to 4, "repeats": 0 to 0.9}. What is left out stays.'),
+            'master' => $schema->number()->min(-24)->max(12)->description('The whole song louder or quieter, in dB.'),
             'swing' => $schema->number()->min(0)->max(1)->description('How much the off-beat eighths are pushed late: 0 straight, 0.5 a shuffle.'),
             'sections' => $schema->array()->description('Its sections in place of what it has: [{"bar": 1, "name": "Intro"}, {"bar": 5, "name": "Verse"}, ...].'),
             'copy' => $schema->object()->description('Bars copied: {"from_bar", "to_bar", "to": the bar they go to, "times": how many times over (1), "tracks": [ids] (all if left out)}; what was there is replaced, and the song made longer if need be. Done after "tracks".'),
@@ -80,6 +87,8 @@ class UpdateSong extends SongTool
             'sections' => ['sometimes', 'array', 'max:100'],
             'tempos' => ['sometimes', 'array', 'max:200'],
             'swing' => ['sometimes', 'numeric', 'min:0', 'max:1'],
+            'fx' => ['sometimes', 'array'],
+            'master' => ['sometimes', 'numeric', 'min:-24', 'max:12'],
             'copy' => ['sometimes', 'array'],
             'copy.from_bar' => ['required_with:copy', 'integer', 'min:1'],
             'copy.to_bar' => ['required_with:copy', 'integer', 'min:1', 'gte:copy.from_bar'],
@@ -98,10 +107,14 @@ class UpdateSong extends SongTool
 
         $content = $song->content;
 
-        foreach (['tempo', 'beats', 'bars', 'metronome', 'key', 'scale', 'tempos', 'swing'] as $key) {
+        foreach (['tempo', 'beats', 'bars', 'metronome', 'key', 'scale', 'tempos', 'swing', 'master'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $content[$key] = $validated[$key];
             }
+        }
+
+        if (isset($validated['fx'])) {
+            $content['fx'] = [...($content['fx'] ?? []), ...$validated['fx']];
         }
 
         $added = [];
@@ -194,7 +207,7 @@ class UpdateSong extends SongTool
 
             // Noise plays by itself: which, and how loud, is all it has
             if ($kind === 'noise') {
-                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute'])), 'id' => $id, 'kind' => 'noise'];
+                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'noise'];
                 $added[] = $id;
 
                 return null;
@@ -202,7 +215,7 @@ class UpdateSong extends SongTool
 
             // An audio track is empty, for its takes to be recorded in the app
             if ($kind === 'audio') {
-                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
+                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
                 $added[] = $id;
 
                 return null;
@@ -240,7 +253,7 @@ class UpdateSong extends SongTool
 
         $track = &$content['tracks'][$at];
 
-        foreach (['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'solo'] as $key) {
+        foreach (['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'solo', 'eq', 'comp', 'duck', 'levels'] as $key) {
             if (array_key_exists($key, $change)) {
                 $track[$key] = $change[$key];
             }

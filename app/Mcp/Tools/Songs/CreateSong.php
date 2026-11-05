@@ -88,14 +88,14 @@ class CreateSong extends SongTool
 
                 // An audio track is empty, for its takes to be recorded in the app
                 if ($kind === 'audio') {
-                    $tracks[] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
+                    $tracks[] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
 
                     continue;
                 }
 
                 // Noise plays by itself: which, and how loud, is all it has
                 if ($kind === 'noise') {
-                    $tracks[] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute'])), 'id' => $id, 'kind' => 'noise'];
+                    $tracks[] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'noise'];
 
                     continue;
                 }

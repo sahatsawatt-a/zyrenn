@@ -6,21 +6,15 @@ import { toast } from 'vue-sonner';
 import ConflictDialog from '@/components/common/ConflictDialog.vue';
 import SaveState from '@/components/common/SaveState.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
-import ChordStrip from '@/features/music/components/ChordStrip.vue';
 import LearnGuide from '@/features/music/components/LearnGuide.vue';
 import { useLevel } from '@/features/music/composables/useLevel';
 import { chordNotes } from '@/features/music/lib/chords';
 import { PATTERNS, writePattern } from '@/features/music/lib/patterns';
-import NoisePanel from '@/features/music/components/NoisePanel.vue';
 import { newTrack, standingInMessage } from '@/features/music/lib/song';
 import { chordsOf } from '@/features/music/lib/theory';
 import LyricsDialog from '@/features/music/components/LyricsDialog.vue';
-import LyricsView from '@/features/music/components/LyricsView.vue';
-import PianoRoll from '@/features/music/components/PianoRoll.vue';
-import PlayKeys from '@/features/music/components/PlayKeys.vue';
-import StepGrid from '@/features/music/components/StepGrid.vue';
-import TakeLane from '@/features/music/components/TakeLane.vue';
-import TrackList from '@/features/music/components/TrackList.vue';
+import SongEditor from '@/features/music/components/SongEditor.vue';
+import StudioView from '@/features/music/components/studio/StudioView.vue';
 import TransportBar from '@/features/music/components/TransportBar.vue';
 import { useSong } from '@/features/music/composables/useSong';
 import { useStudio } from '@/features/music/composables/useStudio';
@@ -85,7 +79,10 @@ useEventListener(window, 'keydown', (event: KeyboardEvent) => {
 
     if (
         !props.editable ||
-        target?.closest('input, textarea, [contenteditable="true"]')
+        // A slider keeps the focus once moved, and types nothing
+        target?.closest(
+            'input:not([type="range"]), textarea, [contenteditable="true"]',
+        )
     ) {
         return;
     }
@@ -282,14 +279,15 @@ const exportWav = async () => {
     <Head :title="song.title.value || 'Untitled song'" />
 
     <div
-        class="mx-auto flex w-full max-w-6xl flex-col gap-3 p-3 md:p-4"
+        class="mx-auto flex w-full flex-col gap-3 p-3 md:p-4"
+        :class="level === 'studio' ? '' : 'max-w-6xl'"
         data-test="music-page"
     >
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
             <input
                 v-model="song.title.value"
                 :readonly="!editable"
-                class="min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none"
+                class="min-w-0 flex-1 bg-transparent text-lg font-semibold outline-none max-sm:basis-full"
                 placeholder="Untitled song"
                 aria-label="Title"
                 maxlength="255"
@@ -304,6 +302,11 @@ const exportWav = async () => {
                         test: 'music-level-simple',
                     },
                     { value: 'full', label: 'Full', test: 'music-level-full' },
+                    {
+                        value: 'studio',
+                        label: 'Studio',
+                        test: 'music-level-studio',
+                    },
                 ]"
                 label="How much shows"
             />
@@ -327,87 +330,35 @@ const exportWav = async () => {
             @mode="changeMode"
         />
 
-        <LyricsView
-            :lyrics="song.content.value.lyrics ?? []"
+        <StudioView
+            v-if="level === 'studio'"
+            :content="song.content.value"
             :studio="studio"
+            :selected="selected"
             :editable="editable"
-            @place="writingLyrics = true"
-        />
-
-        <TrackList
+            @select="selected = $event"
+        >
+            <template #arrange="{ select }">
+                <SongEditor
+                    :content="song.content.value"
+                    :selected="selected"
+                    :studio="studio"
+                    :editable="editable"
+                    @select="select"
+                    @lyrics="writingLyrics = true"
+                    @hear="hear"
+                />
+            </template>
+        </StudioView>
+        <SongEditor
+            v-else
             :content="song.content.value"
             :selected="selected"
             :studio="studio"
             :editable="editable"
             @select="selected = $event"
             @lyrics="writingLyrics = true"
-        />
-
-        <section v-if="studio.track.value" class="grid gap-2">
-            <h2 class="text-sm font-medium">
-                {{ studio.track.value.name }}
-                <span class="text-muted-foreground font-normal">
-                    ·
-                    {{
-                        studio.track.value.kind === 'drums'
-                            ? 'tap a step to put a hit there'
-                            : studio.track.value.kind === 'audio'
-                              ? 'record, then drag a take to move it or its edges to trim it'
-                              : studio.track.value.kind === 'noise'
-                                ? 'plays for as long as the song does'
-                                : 'press on the roll to put a note, drag to draw it out'
-                    }}
-                </span>
-            </h2>
-            <StepGrid
-                v-if="studio.track.value.kind === 'drums'"
-                :key="`steps-${studio.track.value.id}`"
-                :track="studio.track.value"
-                :content="song.content.value"
-                :studio="studio"
-                :editable="editable"
-                @hear="hear"
-            />
-            <TakeLane
-                v-else-if="studio.track.value.kind === 'audio'"
-                :key="`takes-${studio.track.value.id}`"
-                :track="studio.track.value"
-                :content="song.content.value"
-                :studio="studio"
-                :editable="editable"
-                @select="selected = $event"
-            />
-            <NoisePanel
-                v-else-if="studio.track.value.kind === 'noise'"
-                :track="studio.track.value"
-                :editable="editable"
-            />
-            <PianoRoll
-                v-else
-                :key="`roll-${studio.track.value.id}`"
-                :track="studio.track.value"
-                :content="song.content.value"
-                :studio="studio"
-                :editable="editable"
-                @down="studio.down($event)"
-                @up="studio.up($event)"
-            />
-        </section>
-
-        <PlayKeys
-            v-if="
-                studio.track.value &&
-                studio.track.value.kind !== 'audio' &&
-                studio.track.value.kind !== 'noise'
-            "
-            :studio="studio"
-        />
-        <ChordStrip
-            v-if="studio.track.value?.kind === 'notes'"
-            :content="song.content.value"
-            :studio="studio"
-            :editable="editable"
-            @select="selected = $event"
+            @hear="hear"
         />
     </div>
 

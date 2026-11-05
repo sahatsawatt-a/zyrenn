@@ -53,8 +53,38 @@ export type Track = {
     delay: number;
     mute: boolean;
     solo: boolean;
+    /** Louder or quieter low, in the middle and high, in dB. */
+    eq?: { low: number; mid: number; high: number };
+    /** How hard it is evened out, 0 to 1 (lib/mix.ts). */
+    comp?: number;
+    /** How far it dips under each kick, 0 to 1. */
+    duck?: number;
+    /** Its loudness drawn over the song: points by bar, a line between. */
+    levels?: LevelPoint[];
     notes?: Note[];
     takes?: Take[];
+};
+
+export type LevelPoint = { bar: number; db: number };
+
+/** What a song's sound check found (lib/soundcheck.ts), kept for the AI too. */
+export type SoundCheckResult = {
+    /** When it ran. */
+    at: string;
+    /** What the song was then, to tell whether it has changed since. */
+    of: string;
+    peak: number;
+    rms: number;
+    tracks: { id: string; name: string; peak: number; rms: number }[];
+    sections: { bar: number; name: string; rms: number }[];
+    notes: SoundCheckNote[];
+};
+
+export type SoundCheckNote = {
+    level: 'problem' | 'hint';
+    text: string;
+    /** The track it is about, to go to. */
+    track?: string;
 };
 
 export type SongContent = {
@@ -73,6 +103,19 @@ export type SongContent = {
     tempos: { bar: number; bpm: number; ramp: boolean }[];
     /** How much the off-beat eighths are pushed late, 0 to 1. */
     swing: number;
+    /** The room and the echo, as the whole song shares them. */
+    fx?: {
+        /** How long the room rings, in seconds. */
+        room?: number;
+        /** What the echo waits, in beats. */
+        echo?: number;
+        /** How much comes back each time, 0 to 0.9. */
+        repeats?: number;
+    };
+    /** The whole song louder or quieter, in dB. */
+    master?: number;
+    /** The last sound check. */
+    check?: SoundCheckResult;
     tracks: Track[];
 };
 

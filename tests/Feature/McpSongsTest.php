@@ -374,4 +374,74 @@ class McpSongsTest extends TestCase
         UserServer::actingAs($viewer)->tool(DeleteSong::class, ['ref_id' => $song->ref_id, 'project' => $project->ref_id])->assertHasErrors();
         $this->assertModelExists($song);
     }
+
+    public function test_a_song_is_mixed_and_its_sound_check_read_back()
+    {
+        $user = User::factory()->create();
+        UserServer::actingAs($user)->tool(CreateSong::class, ['title' => 'Mix', 'bars' => 16]);
+        $song = $user->songs()->sole();
+        $before = $song->content;
+
+        // A song not mixed has nothing new in it
+        $this->assertArrayNotHasKey('fx', $before);
+        $this->assertArrayNotHasKey('master', $before);
+        $this->assertArrayNotHasKey('eq', $before['tracks'][1]);
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'master' => -3,
+            'fx' => ['room' => 1.2, 'echo' => 0.5, 'repeats' => 2],
+            'tracks' => [[
+                'id' => 'piano',
+                'eq' => ['low' => -6, 'high' => 99],
+                'comp' => 0.4,
+                'duck' => 0.5,
+                'levels' => [['bar' => 9, 'db' => 0], ['bar' => 1, 'db' => -9], ['bar' => 1, 'db' => -12], ['bar' => 500, 'db' => -99]],
+            ]],
+        ])->assertOk();
+
+        $content = $song->refresh()->content;
+        $piano = $content['tracks'][1];
+        $this->assertEquals(-3, $content['master']);
+        $this->assertEquals(['room' => 1.2, 'echo' => 0.5, 'repeats' => 0.9], $content['fx']);
+        $this->assertEquals(['low' => -6, 'mid' => 0, 'high' => 15], $piano['eq']);
+        $this->assertEquals(0.4, $piano['comp']);
+        $this->assertEquals(0.5, $piano['duck']);
+        $this->assertEquals([['bar' => 1, 'db' => -12], ['bar' => 9, 'db' => 0], ['bar' => 17, 'db' => -60]], $piano['levels']);
+
+        // Only the echo said: the room stays. Flat and none take them away.
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'fx' => ['echo' => 1],
+            'tracks' => [['id' => 'piano', 'eq' => ['low' => 0], 'comp' => 0, 'levels' => []]],
+        ])->assertOk();
+
+        $content = $song->refresh()->content;
+        $this->assertEquals(['room' => 1.2, 'echo' => 1, 'repeats' => 0.9], $content['fx']);
+        $this->assertArrayNotHasKey('eq', $content['tracks'][1]);
+        $this->assertArrayNotHasKey('comp', $content['tracks'][1]);
+        $this->assertArrayNotHasKey('levels', $content['tracks'][1]);
+
+        // The check the page measured is what an assistant reads
+        $this->actingAs($user)->patchJson(route('songs.update', $song), [
+            'revision' => $song->revision,
+            'content' => [...$content, 'check' => [
+                'at' => '2026-11-05T05:00:00Z',
+                'of' => 'abc',
+                'peak' => 0.8,
+                'rms' => -21.4,
+                'tracks' => [['id' => 'piano', 'name' => 'Piano', 'peak' => 0.8, 'rms' => -21.4, 'secret' => 'no']],
+                'sections' => [],
+                'notes' => [['level' => 'problem', 'text' => 'Claps may be hard to hear.', 'track' => 'piano', 'secret' => 'no']],
+            ]],
+        ])->assertOk();
+
+        UserServer::actingAs($user)->tool(GetSong::class, ['ref_id' => $song->ref_id])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('master', -3)
+                ->where('check.rms', -21.4)
+                ->where('check.notes.0', ['level' => 'problem', 'text' => 'Claps may be hard to hear.', 'track' => 'piano'])
+                ->missing('check.tracks.0.secret')
+                ->etc());
+    }
 }

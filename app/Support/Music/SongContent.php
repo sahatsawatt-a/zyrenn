@@ -49,7 +49,7 @@ final class SongContent
     /**
      * A new song: a drum kit and a piano, four bars at 100.
      *
-     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, tracks: list<array<string, mixed>>}
+     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, fx?: array<string, float>, master?: float, check?: array<string, mixed>, tracks: list<array<string, mixed>>}
      */
     public static function starter(): array
     {
@@ -68,7 +68,7 @@ final class SongContent
      * `$content` with only what a song has, each value in its range.
      *
      * @param  array<string, mixed>  $content
-     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, tracks: list<array<string, mixed>>}
+     * @return array{tempo: float, beats: int, bars: int, metronome: bool, key: string, scale: string, lyrics: list<array{t: float|null, text: string}>, tempos: list<array{bar: int, bpm: float, ramp: bool}>, swing: float, sections: list<array{bar: int, name: string}>, fx?: array<string, float>, master?: float, check?: array<string, mixed>, tracks: list<array<string, mixed>>}
      */
     public static function clean(array $content): array
     {
@@ -100,6 +100,7 @@ final class SongContent
                 'delay' => self::number($track['delay'] ?? 0, 0, 1),
                 'mute' => (bool) ($track['mute'] ?? false),
                 'solo' => (bool) ($track['solo'] ?? false),
+                ...self::mixOf($track, (int) self::number($content['bars'] ?? 4, 1, 256)),
             ];
 
             if ($kind === 'audio') {
@@ -125,7 +126,123 @@ final class SongContent
             'tempos' => self::tempos((array) ($content['tempos'] ?? []), (int) self::number($content['bars'] ?? 4, 1, 256)),
             'swing' => self::number($content['swing'] ?? 0, 0, 1),
             'sections' => self::sections((array) ($content['sections'] ?? []), (int) self::number($content['bars'] ?? 4, 1, 256)),
+            ...self::soundOf($content),
             'tracks' => $tracks,
+        ];
+    }
+
+    /**
+     * How a track is mixed, only what it has: a song made before the mixer
+     * stays as it was (resources/js/features/music/lib/mix.ts).
+     *
+     * @param  array<mixed>  $track
+     * @return array{eq?: array{low: float, mid: float, high: float}, comp?: float, duck?: float, levels?: list<array{bar: int, db: float}>}
+     */
+    private static function mixOf(array $track, int $bars): array
+    {
+        $kept = [];
+
+        if (is_array($track['eq'] ?? null)) {
+            $eq = [];
+
+            foreach (['low', 'mid', 'high'] as $band) {
+                $eq[$band] = self::number($track['eq'][$band] ?? 0, -15, 15);
+            }
+
+            if (array_filter($eq) !== []) {
+                $kept['eq'] = $eq;
+            }
+        }
+
+        foreach (['comp', 'duck'] as $key) {
+            if (is_numeric($track[$key] ?? null) && $track[$key] > 0) {
+                $kept[$key] = self::number($track[$key], 0, 1);
+            }
+        }
+
+        $levels = [];
+
+        foreach (array_slice(array_values(array_filter((array) ($track['levels'] ?? []), 'is_array')), 0, 200) as $point) {
+            if (is_numeric($point['bar'] ?? null) && is_numeric($point['db'] ?? null)) {
+                $bar = (int) self::number($point['bar'], 1, $bars + 1);
+                // One point a bar: the last given
+                $levels[$bar] = ['bar' => $bar, 'db' => self::number($point['db'], -60, 12)];
+            }
+        }
+
+        if ($levels !== []) {
+            ksort($levels);
+            $kept['levels'] = array_values($levels);
+        }
+
+        return $kept;
+    }
+
+    /**
+     * The song's shared room and echo, its master level and its last sound
+     * check, only what it has.
+     *
+     * @param  array<string, mixed>  $content
+     * @return array{fx?: array<string, float>, master?: float, check?: array<string, mixed>}
+     */
+    private static function soundOf(array $content): array
+    {
+        $kept = [];
+        $fx = [];
+
+        foreach (['room' => [0.2, 10], 'echo' => [0.25, 4], 'repeats' => [0, 0.9]] as $key => [$least, $most]) {
+            if (is_numeric($content['fx'][$key] ?? null)) {
+                $fx[$key] = self::number($content['fx'][$key], $least, $most);
+            }
+        }
+
+        if ($fx !== []) {
+            $kept['fx'] = $fx;
+        }
+
+        if (is_numeric($content['master'] ?? null) && (float) $content['master'] !== 0.0) {
+            $kept['master'] = self::number($content['master'], -24, 12);
+        }
+
+        if (is_array($content['check'] ?? null) && is_string($content['check']['at'] ?? null)) {
+            $kept['check'] = self::check($content['check']);
+        }
+
+        return $kept;
+    }
+
+    /**
+     * A sound check as the page measured it (lib/soundcheck.ts): numbers and
+     * short notes, kept small however much is sent.
+     *
+     * @param  array<mixed>  $check
+     * @return array<string, mixed>
+     */
+    private static function check(array $check): array
+    {
+        $text = fn (mixed $value, int $most) => mb_substr(is_scalar($value) ? (string) $value : '', 0, $most);
+
+        return [
+            'at' => $text($check['at'] ?? '', 40),
+            'of' => $text($check['of'] ?? '', 40),
+            'peak' => self::number($check['peak'] ?? 0, 0, 10),
+            'rms' => self::number($check['rms'] ?? -120, -120, 20),
+            'tracks' => array_map(fn (array $one) => [
+                'id' => $text($one['id'] ?? '', 40),
+                'name' => $text($one['name'] ?? '', 60),
+                'peak' => self::number($one['peak'] ?? 0, 0, 10),
+                'rms' => self::number($one['rms'] ?? -120, -120, 20),
+            ], array_slice(array_values(array_filter((array) ($check['tracks'] ?? []), 'is_array')), 0, self::MOST_TRACKS)),
+            'sections' => array_map(fn (array $one) => [
+                'bar' => (int) self::number($one['bar'] ?? 1, 1, 256),
+                'name' => $text($one['name'] ?? '', 40),
+                'rms' => self::number($one['rms'] ?? -120, -120, 20),
+            ], array_slice(array_values(array_filter((array) ($check['sections'] ?? []), 'is_array')), 0, 100)),
+            'notes' => array_map(fn (array $one) => array_filter([
+                'level' => ($one['level'] ?? null) === 'problem' ? 'problem' : 'hint',
+                'text' => $text($one['text'] ?? '', 300),
+                'track' => $text($one['track'] ?? '', 40),
+            ], fn (string $value) => $value !== ''), array_slice(array_values(array_filter((array) ($check['notes'] ?? []), 'is_array')), 0, 60)),
         ];
     }
 

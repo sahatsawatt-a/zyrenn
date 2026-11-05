@@ -66,7 +66,7 @@ const open = defineModel<boolean>('open', { required: true });
 type Tab = 'write' | 'fit' | 'place';
 
 const tab = ref<Tab>('write');
-const full = computed(() => useLevel().value === 'full');
+const full = computed(() => useLevel().value !== 'simple');
 const text = ref('');
 const field = ref<HTMLTextAreaElement | null>(null);
 

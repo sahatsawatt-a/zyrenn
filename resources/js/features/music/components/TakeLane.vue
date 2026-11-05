@@ -5,7 +5,9 @@ import {
     KeyboardMusic,
     LoaderCircle,
     Mic,
+    HardDrive,
     Trash2,
+    Upload,
 } from '@lucide/vue';
 import { toast } from 'vue-sonner';
 import { computed, ref, useTemplateRef } from 'vue';
@@ -26,6 +28,7 @@ import { beatAt, secondsAt, tempoAt } from '../lib/tempo';
 import { newTrack, songBeats, takeBeats } from '../lib/song';
 import type { SongContent, Take, Track } from '../lib/song';
 import CalibrateDialog from './CalibrateDialog.vue';
+import SoundSource from './SoundSource.vue';
 import BarRuler from './BarRuler.vue';
 import Playhead from './Playhead.vue';
 
@@ -56,6 +59,28 @@ const pickedTake = computed(
     () => props.track.takes?.find((take) => take.id === picked.value) ?? null,
 );
 const calibrating = ref(false);
+
+// ---- a sound file, from the device, the Drive or dropped on the lane ----
+const source = useTemplateRef<InstanceType<typeof SoundSource>>('source');
+const dropping = ref(false);
+
+const addSound = (sound: Parameters<StudioPlan['takes']['addSound']>[1]) =>
+    takes.value.addSound(props.track.id, sound, props.studio.startAt.value);
+
+const dropSound = (event: DragEvent) => {
+    dropping.value = false;
+    const files = event.dataTransfer?.files;
+
+    if (!files?.length || !props.editable) {
+        return;
+    }
+
+    if (files.length > 1) {
+        toast.info('One sound at a time: the first is going on this layer.');
+    }
+
+    void addSound(files[0]);
+};
 
 /** The take's loudness along what of it is played, as a path. */
 const wave = (take: Take) => {
@@ -227,6 +252,23 @@ const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
         <!-- What it records from, and how it lines up -->
         <div v-if="editable" class="flex flex-wrap items-center gap-2 text-sm">
             <Button
+                variant="outline"
+                size="sm"
+                data-test="music-upload-device"
+                @click="source?.openDevice()"
+            >
+                <Upload /> Upload a sound
+            </Button>
+            <Button
+                variant="outline"
+                size="sm"
+                data-test="music-upload-drive"
+                @click="source?.openDrive()"
+            >
+                <HardDrive /> From the Drive
+            </Button>
+            <SoundSource ref="source" @chosen="addSound" />
+            <Button
                 v-if="!takes.opened.value"
                 variant="outline"
                 size="sm"
@@ -307,14 +349,17 @@ const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
                 @pointermove="moveDrag"
                 @pointerup="endDrag"
                 @pointercancel="endDrag"
+                :class="dropping ? 'ring-primary ring-2 ring-inset' : ''"
                 @pointerdown="picked = null"
+                @dragover.prevent="dropping = true"
+                @dragleave="dropping = false"
+                @drop.prevent="dropSound"
             >
                 <p
                     v-if="!track.takes?.length && !takes.saving.value.length"
                     class="text-muted-foreground absolute inset-0 flex items-center px-3 text-sm"
                 >
-                    Press record: the song plays once through while you play or
-                    sing along.
+                    Press record to play or sing along, or upload a sound.
                 </p>
                 <div
                     v-for="take in track.takes"

@@ -52,7 +52,7 @@ const props = defineProps<{
 }>();
 
 // Simple shows what a song needs; Full every setting
-const full = computed(() => useLevel().value === 'full');
+const full = computed(() => useLevel().value !== 'simple');
 
 const emit = defineEmits<{
     export: [kind: 'wav' | 'midi'];
@@ -422,7 +422,6 @@ const setTempo = (value: string | number) =>
                     <Button
                         variant="ghost"
                         size="icon"
-                        class="max-sm:hidden"
                         aria-label="Undo"
                         @click="song.undo()"
                     >
@@ -433,7 +432,6 @@ const setTempo = (value: string | number) =>
                     <Button
                         variant="ghost"
                         size="icon"
-                        class="max-sm:hidden"
                         aria-label="Redo"
                         @click="song.redo()"
                     >
@@ -471,6 +469,7 @@ const setTempo = (value: string | number) =>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                     <DropdownMenuItem
+                        v-if="editable"
                         data-test="music-export-wav"
                         @select="emit('export', 'wav')"
                     >

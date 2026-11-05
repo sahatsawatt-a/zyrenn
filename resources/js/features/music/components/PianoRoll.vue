@@ -49,7 +49,7 @@ const grids = [
 ];
 const grid = ref('0.25');
 // Simple shows what a song needs; Full the grid's own tools too
-const full = computed(() => useLevel().value === 'full');
+const full = computed(() => useLevel().value !== 'simple');
 const step = computed(() =>
     grid.value === '4' ? props.content.beats : Number(grid.value),
 );
