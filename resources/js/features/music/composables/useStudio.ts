@@ -156,6 +156,9 @@ export function useStudio(
         }
     };
 
+    // The input gone mid-take: stopped, keeping the take as far as it got
+    takes.whenLost(stop);
+
     // Where it was paused, in beats; null when not paused
     const paused = ref<number | null>(null);
 
@@ -239,7 +242,7 @@ export function useStudio(
         if (track.value.kind === 'audio') {
             const id = track.value.id;
 
-            if (!(await takes.open())) {
+            if (!(await takes.open(true))) {
                 return;
             }
 

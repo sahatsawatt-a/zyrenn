@@ -1,4 +1,5 @@
 import * as Tone from 'tone';
+import { MONITOR_FADE_SECONDS, underCeiling } from '../lib/micSafety';
 
 // The microphone, or whatever input is chosen, recorded on the audio thread
 // (an AudioWorklet): the samples as they came, with no encoding on the way,
@@ -99,15 +100,22 @@ export class Mic {
     private node: AudioWorkletNode | null = null;
     private silence: GainNode | null = null;
     private monitor: Tone.Gain;
+    private ceiling: Tone.WaveShaper;
+    private watcher: AnalyserNode | null = null;
+    // Told when the input goes away: unplugged, or taken back by the system
+    onLost: (() => void) | null = null;
     private parts: Float32Array[] = [];
     // When the first sample was heard, once the audio thread says; when asked, until then
     private start: number | null = null;
     private asked = 0;
     private finished: (() => void) | null = null;
     device = '';
+    deviceName = '';
 
     constructor(to: Tone.ToneAudioNode) {
-        this.monitor = new Tone.Gain(0).connect(to);
+        // What is heard, never past a ceiling. A take is taken before all of this
+        this.ceiling = new Tone.WaveShaper(underCeiling, 4096).connect(to);
+        this.monitor = new Tone.Gain(0).connect(this.ceiling);
     }
 
     get open(): boolean {
@@ -142,8 +150,16 @@ export class Mic {
                 latency: 0,
             } as MediaTrackConstraints,
         });
-        this.device =
-            this.stream.getAudioTracks()[0]?.getSettings().deviceId ?? device;
+        const track = this.stream.getAudioTracks()[0];
+
+        this.device = track?.getSettings().deviceId ?? device;
+        this.deviceName = track?.label ?? '';
+        track?.addEventListener('ended', () => {
+            // Not when it was closed here: that takes the stream away first
+            if (this.stream?.getAudioTracks()[0] === track) {
+                this.onLost?.();
+            }
+        });
 
         const context = Tone.getContext();
         const raw = context.rawContext as unknown as AudioContext;
@@ -159,6 +175,9 @@ export class Mic {
         this.node.connect(this.silence);
         this.silence.connect(raw.destination);
         Tone.connect(this.source, this.monitor);
+        this.watcher = raw.createAnalyser();
+        this.watcher.fftSize = 2048;
+        this.source.connect(this.watcher);
 
         this.node.port.onmessage = (event: MessageEvent) => {
             const data = event.data as {
@@ -195,7 +214,32 @@ export class Mic {
 
     /** Hearing oneself through the page, or not. */
     hear(on: boolean): void {
-        this.monitor.gain.rampTo(on ? 1 : 0, 0.02);
+        const gain = this.monitor.gain;
+
+        gain.cancelScheduledValues(Tone.immediate());
+
+        if (on) {
+            // Coming up, so a howl beginning can be heard and stopped early
+            gain.setValueAtTime(0, Tone.immediate());
+            gain.linearRampTo(1, MONITOR_FADE_SECONDS);
+        } else {
+            gain.rampTo(0, 0.02);
+        }
+    }
+
+    /** How loud the input is right now, in dB. */
+    inputLevel(): number {
+        if (!this.watcher) {
+            return -Infinity;
+        }
+
+        const samples = new Float32Array(this.watcher.fftSize);
+
+        this.watcher.getFloatTimeDomainData(samples);
+
+        const sum = samples.reduce((all, sample) => all + sample * sample, 0);
+
+        return 10 * Math.log10(sum / samples.length || 1e-12);
     }
 
     record(): void {
@@ -233,11 +277,15 @@ export class Mic {
 
     close(): void {
         this.node?.port.postMessage('stop');
+        this.watcher?.disconnect();
+        this.watcher = null;
         this.source?.disconnect();
         this.node?.disconnect();
         this.silence?.disconnect();
-        this.stream?.getTracks().forEach((track) => track.stop());
+        const stream = this.stream;
+
         this.stream = null;
+        stream?.getTracks().forEach((track) => track.stop());
         this.source = null;
         this.node = null;
         this.silence = null;
@@ -246,6 +294,7 @@ export class Mic {
     dispose(): void {
         this.close();
         this.monitor.dispose();
+        this.ceiling.dispose();
     }
 }
 

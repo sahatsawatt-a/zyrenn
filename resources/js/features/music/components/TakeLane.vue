@@ -15,6 +15,14 @@ import RangeField from '@/components/common/RangeField.vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+} from '@/components/ui/dialog';
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -303,9 +311,10 @@ const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
                     <Headphones class="text-muted-foreground size-4" />
                     <span class="max-sm:sr-only">Hear yourself</span>
                     <Switch
-                        v-model="takes.hearing.value"
+                        :model-value="takes.hearing.value"
                         :disabled="!takes.opened.value"
                         data-test="music-hear-yourself"
+                        @update:model-value="takes.setHearing(Boolean($event))"
                     />
                 </label>
             </Tip>
@@ -469,5 +478,34 @@ const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
             :takes="takes"
             :wake="studio.wake"
         />
+
+        <!-- A built-in microphone hears the speakers beside it -->
+        <Dialog v-model:open="takes.askingToHear.value">
+            <DialogContent class="sm:max-w-md" data-test="music-hear-ask">
+                <DialogHeader>
+                    <DialogTitle>Are you on headphones?</DialogTitle>
+                    <DialogDescription>
+                        This is your computer's own microphone. Through speakers
+                        it hears itself, and that can turn into a very loud
+                        howl.
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <Button
+                        variant="secondary"
+                        data-test="music-hear-keep-off"
+                        @click="takes.askingToHear.value = false"
+                    >
+                        Keep it off
+                    </Button>
+                    <Button
+                        data-test="music-hear-headphones"
+                        @click="takes.hearOnHeadphones()"
+                    >
+                        I'm on headphones
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
 </template>

@@ -1,4 +1,5 @@
-import { onBeforeUnmount, ref, shallowReactive, watch } from 'vue';
+import { useEventListener, useIntervalFn } from '@vueuse/core';
+import { computed, onBeforeUnmount, ref, shallowReactive, watch } from 'vue';
 import type { Ref } from 'vue';
 import { toast } from 'vue-sonner';
 import {
@@ -11,6 +12,7 @@ import { Mic, bufferOf } from '../engine/recorder';
 import type { Studio } from '../engine/studio';
 import type { Heard } from '../engine/studio';
 import { toWav } from '../engine/wav';
+import { isBuiltInMic, runawayWatch } from '../lib/micSafety';
 import { newId } from '../lib/song';
 import { beatAt, secondsAt } from '../lib/tempo';
 import type { SongContent } from '../lib/song';
@@ -55,18 +57,37 @@ export function useTakes(
 
     studio.onHeard = (file, info) => heard.set(file, info);
 
-    /** The input, opened; false when it may not be. */
-    const open = async (): Promise<boolean> => {
+    // The input in use, as the browser calls it
+    const inputName = ref('');
+    const onBuiltInMic = computed(() => isBuiltInMic(inputName.value));
+    // Hearing a built-in microphone waits for this: "I'm on headphones"
+    const askingToHear = ref(false);
+    let headphonesFor = '';
+
+    const nameOf = (id: string) =>
+        inputs.value.find((one) => one.id === id)?.name ?? 'Your input';
+
+    /**
+     * The input, opened; false when it may not be. Recording takes only the
+     * input chosen: when that is gone another is opened to choose from, and
+     * nothing records until the next press.
+     */
+    const open = async (forRecording = false): Promise<boolean> => {
         if (opened.value) {
             return true;
         }
 
+        const wanted = input.value;
+        const wantedName = wanted ? nameOf(wanted) : '';
+        let replaced = false;
+
         try {
-            await mic.openInput(input.value);
+            await mic.openInput(wanted);
         } catch {
-            // The device asked for is gone: any will do
+            // The device asked for is gone: another, said so below
             try {
                 await mic.openInput('');
+                replaced = Boolean(wanted);
             } catch (error) {
                 toast.error(
                     (error as Error).name === 'NotAllowedError'
@@ -80,11 +101,28 @@ export function useTakes(
 
         opened.value = true;
         input.value = mic.device;
+        inputName.value = mic.deviceName;
         inputs.value = await Mic.devices();
+
+        // Never straight onto a built-in microphone without being told it is safe
+        if (hearing.value && !mayHear()) {
+            hearing.value = false;
+        }
+
         mic.hear(hearing.value);
 
         if (roundTrip.value.how === 'guess') {
             roundTrip.value = guessRoundTrip(mic);
+        }
+
+        if (replaced) {
+            toast.warning(
+                `${wantedName} isn’t connected. Now using ${mic.deviceName}.${forRecording ? ' Check it, then press Record again.' : ''}`,
+            );
+
+            if (forRecording) {
+                return false;
+            }
         }
 
         return true;
@@ -97,7 +135,87 @@ export function useTakes(
         await open();
     };
 
+    const mayHear = () => !onBuiltInMic.value || headphonesFor === mic.device;
+
+    /** Hear the input or not; a built-in microphone is asked about first. */
+    const setHearing = (on: boolean) => {
+        if (on && !mayHear()) {
+            askingToHear.value = true;
+
+            return;
+        }
+
+        hearing.value = on;
+    };
+
+    const hearOnHeadphones = () => {
+        headphonesFor = mic.device;
+        askingToHear.value = false;
+        hearing.value = true;
+    };
+
     watch(hearing, (on) => mic.hear(on));
+
+    // An input staying very loud while it is heard is feeding back: off at once
+    const READING_SECONDS = 0.1;
+    let isRunaway = runawayWatch(false, READING_SECONDS);
+
+    watch(onBuiltInMic, (builtIn) => {
+        isRunaway = runawayWatch(builtIn, READING_SECONDS);
+    });
+    watch(hearing, () => {
+        isRunaway = runawayWatch(onBuiltInMic.value, READING_SECONDS);
+    });
+    useIntervalFn(() => {
+        if (hearing.value && isRunaway(mic.inputLevel())) {
+            hearing.value = false;
+            toast.warning(
+                'Hear yourself was turned off: the input stayed very loud, which can mean it’s feeding back. Use headphones, or turn the speakers down.',
+            );
+        }
+    }, READING_SECONDS * 1000);
+
+    // The input gone: nothing carries on, on some other microphone, unasked
+    let onLost: (() => void) | null = null;
+
+    const lost = () => {
+        const name = nameOf(mic.device);
+        const wasRecording = started !== null;
+
+        hearing.value = false;
+        opened.value = false;
+        inputName.value = '';
+        // Stops the song, which keeps the take as far as it got
+        if (wasRecording) {
+            onLost?.();
+        }
+        void (async () => {
+            await finishing;
+            mic.close();
+        })();
+
+        toast.error(
+            wasRecording
+                ? `${name} went away, so recording stopped. What was heard until then is kept. Connect it, or choose another input.`
+                : `${name} went away. Connect it, or choose another input.`,
+            { duration: 10000 },
+        );
+    };
+
+    mic.onLost = lost;
+
+    // Not every system ends the stream when a device is unplugged
+    if (navigator.mediaDevices) {
+        useEventListener(navigator.mediaDevices, 'devicechange', async () => {
+            const there = await Mic.devices();
+
+            inputs.value = opened.value ? there : inputs.value;
+
+            if (opened.value && !there.some((one) => one.id === mic.device)) {
+                lost();
+            }
+        });
+    }
 
     const measured = (trip: RoundTrip) => {
         roundTrip.value = trip;
@@ -117,8 +235,16 @@ export function useTakes(
         mic.record();
     };
 
+    let finishing: Promise<void> = Promise.resolve();
+
     /** Recording ends: the take placed, saved and put on its track. */
-    const finish = async () => {
+    const finish = (): Promise<void> => {
+        finishing = finishTake();
+
+        return finishing;
+    };
+
+    const finishTake = async () => {
         if (!started) {
             return;
         }
@@ -283,6 +409,11 @@ export function useTakes(
         mic,
         opened,
         inputs,
+        inputName,
+        askingToHear,
+        setHearing,
+        hearOnHeadphones,
+        whenLost: (told: () => void) => (onLost = told),
         input,
         hearing,
         roundTrip,
