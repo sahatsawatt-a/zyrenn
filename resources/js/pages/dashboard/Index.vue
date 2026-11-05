@@ -1,17 +1,8 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import {
-    ChevronDown,
-    MessageCircle,
-    NotebookPen,
-    Plus,
-    Presentation,
-    Table2,
-    Users,
-} from '@lucide/vue';
+import { BookOpen, ChevronDown, MessageCircle, Plus, Users } from '@lucide/vue';
 import { watchDebounced } from '@vueuse/core';
 import { computed } from 'vue';
-import type { Component } from 'vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,23 +23,39 @@ import ProjectCard from '@/features/dashboard/components/ProjectCard.vue';
 import ProjectGlance from '@/features/dashboard/components/ProjectGlance.vue';
 import RecentCard from '@/features/dashboard/components/RecentCard.vue';
 import WaitingList from '@/features/dashboard/components/WaitingList.vue';
+import WhatsNew from '@/features/dashboard/components/WhatsNew.vue';
 import type { WaitingItem } from '@/features/dashboard/components/WaitingList.vue';
 import type { Preview, RecentItem } from '@/features/dashboard/preview';
 import type { AppKey } from '@/types/apps';
+import { APPS } from '@/lib/apps';
 import { canChange, owned } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import type { RouteDefinition } from '@/wayfinder';
 import * as boards from '@/routes/boards';
+import * as cad from '@/routes/cad';
 import { index as chatsIndex, show as chatRoom } from '@/routes/chats';
+import * as circuits from '@/routes/circuits';
+import * as designs from '@/routes/designs';
+import * as exercises from '@/routes/exercises';
 import * as notes from '@/routes/notes';
+import * as prototypes from '@/routes/prototypes';
 import {
     chat as projectChat,
     dashboard as projectDashboard,
 } from '@/routes/projects';
 import * as projectBoards from '@/routes/projects/boards';
+import * as projectCad from '@/routes/projects/cad';
+import * as projectCircuits from '@/routes/projects/circuits';
+import * as projectDesigns from '@/routes/projects/designs';
+import * as projectExercises from '@/routes/projects/exercises';
 import * as projectNotes from '@/routes/projects/notes';
+import * as projectSongs from '@/routes/projects/songs';
 import * as projectTables from '@/routes/projects/tables';
+import * as projectWorkflows from '@/routes/projects/workflows';
+import * as songs from '@/routes/songs';
 import * as tables from '@/routes/tables';
+import * as workflows from '@/routes/workflows';
 
 // Where things stand, most pressing first: what waits on you; then each of
 // your projects at a glance (on a project's own dashboard, that project in
@@ -65,10 +72,16 @@ const props = defineProps<{
         notes: number;
         boards: number;
         tables: number;
+        exercises: number;
+        designs: number;
+        drawings: number;
+        circuits: number;
+        songs: number;
+        workflows: number;
         files: number;
         bytes: number;
     };
-    recent: RecentItem[];
+    latest: RecentItem[];
     todos: {
         items: { text: string; note: { ref_id: string; title: string } }[];
         total: number;
@@ -91,7 +104,7 @@ const props = defineProps<{
 // as they are written in, as they happen
 useSpaceChanges(
     ['notes', 'boards', 'tables', 'drive', 'tickets', 'workflows'],
-    ['counts', 'recent', 'previews', 'todos', 'waiting', 'glance'],
+    ['counts', 'latest', 'recent', 'previews', 'todos', 'waiting', 'glance'],
 );
 watchDebounced(
     chatChanges,
@@ -143,57 +156,108 @@ const projectGlance = computed(() =>
     Array.isArray(props.glance) ? null : props.glance,
 );
 
-// What each kind is called, looks like, opens with and is made with
+// What each kind is called, looks like and opens with. What makes one: most
+// are made at once; those that ask something first open their list, asking.
 const kinds: Record<
     Kind,
     {
         label: string;
-        icon: Component;
-        show: (ref: string) => ReturnType<typeof notes.show>;
-        store: { url: () => string };
+        app: AppKey;
+        show: (ref: string) => RouteDefinition<'get'>;
+        store?: { url: () => string };
+        list?: (ref: string | null) => RouteDefinition<'get'>;
     }
 > = {
     note: {
         label: 'Note',
-        icon: NotebookPen,
+        app: 'notes',
         show: notes.show,
         store: owned(notes.store, projectNotes.store),
     },
     board: {
         label: 'Board',
-        icon: Presentation,
+        app: 'boards',
         show: boards.show,
         store: owned(boards.store, projectBoards.store),
     },
     table: {
         label: 'Table',
-        icon: Table2,
+        app: 'tables',
         show: tables.show,
         store: owned(tables.store, projectTables.store),
     },
+    exercise: {
+        label: 'Exercise',
+        app: 'exercises',
+        show: exercises.show,
+        store: owned(exercises.store, projectExercises.store),
+    },
+    design: {
+        label: 'Design',
+        app: 'designs',
+        show: designs.show,
+        store: owned(designs.store, projectDesigns.store),
+    },
+    drawing: {
+        label: 'Drawing',
+        app: 'cad',
+        show: cad.show,
+        list: (ref) => (ref ? projectCad.index(ref) : cad.index()),
+    },
+    circuit: {
+        label: 'Circuit',
+        app: 'circuits',
+        show: circuits.show,
+        list: (ref) => (ref ? projectCircuits.index(ref) : circuits.index()),
+    },
+    song: {
+        label: 'Song',
+        app: 'music',
+        show: songs.show,
+        store: owned(songs.store, projectSongs.store),
+    },
+    workflow: {
+        label: 'Workflow',
+        app: 'workflows',
+        show: workflows.show,
+        store: owned(workflows.store, projectWorkflows.store),
+    },
+    prototype: { label: 'Prototype', app: 'prototypes', show: prototypes.show },
 };
 
-const make = (kind: Kind) => router.post(kinds[kind].store.url());
+const make = (kind: Kind) => {
+    const { store, list } = kinds[kind];
+
+    if (store) {
+        router.post(store.url());
+    } else if (list) {
+        router.visit(`${list(project.value?.ref_id ?? null).url}?new=1`);
+    }
+};
 
 // New offers only what the space has the app for
-const APP_OF: Record<Kind, AppKey> = {
-    note: 'notes',
-    board: 'boards',
-    table: 'tables',
-};
-
 const offered = computed(() =>
     (Object.keys(kinds) as Kind[]).filter(
-        (kind) => !props.enabled || props.enabled.includes(APP_OF[kind]),
+        (kind) =>
+            (kinds[kind].store || kinds[kind].list) &&
+            (!props.enabled || props.enabled.includes(kinds[kind].app)),
     ),
 );
 
-// What is here, as one quiet line
+// What is here, as one quiet line: the first kinds always, others once there are some
 const quiet = computed(() =>
     [
         { app: 'notes', n: props.counts.notes, word: 'note' },
         { app: 'boards', n: props.counts.boards, word: 'board' },
         { app: 'tables', n: props.counts.tables, word: 'table' },
+        ...[
+            { app: 'exercises', n: props.counts.exercises, word: 'exercise' },
+            { app: 'designs', n: props.counts.designs, word: 'design' },
+            { app: 'cad', n: props.counts.drawings, word: 'drawing' },
+            { app: 'circuits', n: props.counts.circuits, word: 'circuit' },
+            { app: 'music', n: props.counts.songs, word: 'song' },
+            { app: 'workflows', n: props.counts.workflows, word: 'workflow' },
+        ].filter((one) => one.n > 0),
         {
             app: 'drive',
             n: props.counts.files,
@@ -203,6 +267,11 @@ const quiet = computed(() =>
     ].filter(
         (one) => !props.enabled || props.enabled.includes(one.app as AppKey),
     ),
+);
+
+// A new account has nothing to pick up yet: where to begin instead
+const brandNew = computed(
+    () => !project.value && !props.latest.length && !projectCards.value.length,
 );
 
 const roleLabel = (role: string) =>
@@ -248,7 +317,7 @@ const roleLabel = (role: string) =>
                         :data-test="`new-${key}`"
                         @select="make(key)"
                     >
-                        <component :is="kinds[key].icon" />
+                        <component :is="APPS[kinds[key].app].icon" />
                         {{ kinds[key].label }}
                     </DropdownMenuItem>
                 </DropdownMenuContent>
@@ -256,6 +325,33 @@ const roleLabel = (role: string) =>
         </div>
 
         <WaitingList :items="waiting" :todos="todos" />
+
+        <!-- A new account: where to begin -->
+        <section
+            v-if="brandNew"
+            class="bg-card flex items-start gap-3 rounded-xl border px-4 py-3.5"
+            data-test="new-here"
+        >
+            <BookOpen class="text-primary mt-0.5 size-5 shrink-0" />
+            <div class="min-w-0">
+                <h2 class="text-[15px] font-semibold">New here?</h2>
+                <p class="text-muted-foreground mt-0.5 text-sm">
+                    <Link
+                        href="/guide/getting-started"
+                        class="text-primary font-medium"
+                        >Find your way around</Link
+                    >, or
+                    <Link
+                        href="/guide/build-something"
+                        class="text-primary font-medium"
+                        >build something</Link
+                    >
+                    step by step.
+                </p>
+            </div>
+        </section>
+
+        <WhatsNew v-else />
 
         <!-- Your projects at a glance -->
         <section v-if="!project" data-test="projects">
@@ -396,7 +492,7 @@ const roleLabel = (role: string) =>
         </template>
 
         <!-- Where you left off -->
-        <section v-if="recent.length" data-test="recent">
+        <section v-if="latest.length" data-test="recent">
             <h2 class="mb-2.5 text-[15px] font-semibold">
                 Pick up where you left off
             </h2>
@@ -404,12 +500,13 @@ const roleLabel = (role: string) =>
                 class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-1 md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0"
             >
                 <RecentCard
-                    v-for="item in recent"
+                    v-for="item in latest"
                     :key="`${item.kind}:${item.ref_id}`"
                     class="w-[72%] shrink-0 snap-start md:w-auto"
                     :item="item"
                     :preview="previews[`${item.kind}:${item.ref_id}`] ?? null"
                     :href="kinds[item.kind].show(item.ref_id)"
+                    :icon="APPS[kinds[item.kind].app].icon"
                 />
             </div>
         </section>

@@ -8,7 +8,6 @@ use App\Models\Chat\ChatRoom;
 use App\Models\Note\Note;
 use App\Models\Owner;
 use App\Models\Project;
-use App\Models\Table\Table;
 use App\Models\User;
 use App\Support\Apps;
 use App\Support\Dashboard\Glance;
@@ -28,7 +27,7 @@ use Inertia\Response;
  * /p/{project}/dashboard -- what is in it, what changed lately and by whom,
  * the to-dos still open in its notes, and the conversations waiting.
  *
- * @phpstan-type Recent array{kind: string, ref_id: string, title: mixed, updated_at: mixed, edited_by?: mixed, project?: mixed}
+ * @phpstan-type Recent array{kind: string, ref_id: string, title: mixed, updated_at: mixed, edited_by?: mixed}
  */
 class DashboardController extends Controller
 {
@@ -46,25 +45,34 @@ class DashboardController extends Controller
         $owner = $this->owner($request);
         $shared = $owner instanceof Project;
 
-        $recent = $this->recent([$owner->notes(), $owner->boards(), $owner->tables()], $shared);
+        $enabled = Apps::of($shared ? $owner : $user)['on'];
+        $recent = $this->recent($this->recentKinds($owner, $enabled), $shared);
 
         return Inertia::render('dashboard/Index', [
             // The apps on here, for the New menu and the glance
-            'enabled' => Apps::of($shared ? $owner : $user)['on'],
+            'enabled' => $enabled,
             // What waits on them, most pressing first, here or everywhere
             'waiting' => Waiting::for($user, $shared ? $owner : null),
             // Each of their projects at a glance; on a project's, that one in full
             'glance' => $shared ? Glance::project($owner) : Glance::projects($user),
-            // A small picture of each recent note, board and table
+            // A small picture of each recent thing that has one
             'previews' => Previews::of($recent->map(fn (array $item) => ['kind' => $item['kind'], 'ref_id' => $item['ref_id']])),
             'counts' => [
                 'notes' => $owner->notes()->count(),
                 'boards' => $owner->boards()->count(),
                 'tables' => $owner->tables()->count(),
+                'exercises' => $owner->exercises()->count(),
+                'designs' => $owner->designs()->count(),
+                'drawings' => $owner->cads()->count(),
+                'circuits' => $owner->circuits()->count(),
+                'songs' => $owner->songs()->count(),
+                'workflows' => $owner->workflows()->count(),
                 'files' => $owner->driveFiles()->count(),
                 'bytes' => (int) $owner->driveFiles()->sum('size'),
             ],
-            'recent' => $recent,
+            'latest' => $recent,
+            // For a page built before 'latest', which knows these three kinds alone
+            'recent' => $recent->whereIn('kind', ['note', 'board', 'table'])->values(),
             'todos' => $this->todos($owner->notes()),
             'chats' => $this->chats($user, $shared ? $owner : null),
             ...($shared ? ['members' => $this->members($owner, $user)] : []),
@@ -72,37 +80,58 @@ class DashboardController extends Controller
     }
 
     /**
-     * The notes, boards and tables changed last, all kinds together.
+     * What can be picked up again here, by what a card calls it: only what
+     * the space has the app for.
      *
-     * @param  list<HasMany<covariant Model, covariant Model>|Builder<covariant Model>>  $kinds
+     * @param  list<string>  $enabled
+     * @return array<string, HasMany<covariant Model, covariant Model>>
+     */
+    private function recentKinds(Owner $owner, array $enabled): array
+    {
+        $kinds = [
+            'note' => ['notes', $owner->notes()],
+            'board' => ['boards', $owner->boards()],
+            'table' => ['tables', $owner->tables()],
+            'exercise' => ['exercises', $owner->exercises()],
+            'design' => ['designs', $owner->designs()],
+            'drawing' => ['cad', $owner->cads()],
+            'circuit' => ['circuits', $owner->circuits()],
+            'song' => ['music', $owner->songs()],
+            'workflow' => ['workflows', $owner->workflows()],
+            'prototype' => ['prototypes', $owner->boardsAndPrototypes()->where('kind', Board::PROTOTYPE)],
+        ];
+
+        return array_map(
+            fn (array $kind) => $kind[1],
+            array_filter($kinds, fn (array $kind) => in_array($kind[0], $enabled, true)),
+        );
+    }
+
+    /**
+     * What was changed last, all kinds together.
+     *
+     * @param  array<string, HasMany<covariant Model, covariant Model>>  $kinds
      * @return Collection<int, Recent>
      */
-    private function recent(array $kinds, bool $withEditor, bool $withProject = false): Collection
+    private function recent(array $kinds, bool $withEditor): Collection
     {
         return collect($kinds)
-            ->flatMap(fn (HasMany|Builder $things) => $things
-                ->select(['id', 'ref_id', 'title', 'updated_at', 'updated_by', ...($withProject ? ['project_id'] : [])])
-                ->with([
-                    ...($withEditor ? ['editor:id,name'] : []),
-                    ...($withProject ? ['project:id,ref_id,name'] : []),
-                ])
+            ->flatMap(fn (HasMany $things, string $kind) => $things
+                ->select(['id', 'ref_id', 'title', 'updated_at', 'updated_by'])
+                ->when($withEditor, fn ($query) => $query->with('editor:id,name'))
                 ->latest('updated_at')
                 ->latest('id')
                 ->limit(self::SHOWN)
-                ->get())
-            ->sortByDesc(fn (Model $thing) => $thing->getAttribute('updated_at'))
+                ->get()
+                ->map(fn (Model $thing) => ['kind' => $kind, 'thing' => $thing]))
+            ->sortByDesc(fn (array $one) => $one['thing']->getAttribute('updated_at'))
             ->take(self::SHOWN)
-            ->map(fn (Model $thing) => [
-                'kind' => match (true) {
-                    $thing instanceof Note => 'note',
-                    $thing instanceof Board => 'board',
-                    default => 'table',
-                },
-                'ref_id' => (string) $thing->getAttribute('ref_id'),
-                'title' => $thing->getAttribute('title'),
-                'updated_at' => $thing->getAttribute('updated_at'),
-                ...($withEditor ? ['edited_by' => $thing->getRelationValue('editor')?->getAttribute('name')] : []),
-                ...($withProject ? ['project' => $thing->getRelationValue('project')?->only(['ref_id', 'name'])] : []),
+            ->map(fn (array $one) => [
+                'kind' => $one['kind'],
+                'ref_id' => (string) $one['thing']->getAttribute('ref_id'),
+                'title' => $one['thing']->getAttribute('title'),
+                'updated_at' => $one['thing']->getAttribute('updated_at'),
+                ...($withEditor ? ['edited_by' => $one['thing']->getRelationValue('editor')?->getAttribute('name')] : []),
             ])
             ->values();
     }

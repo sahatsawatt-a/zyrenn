@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import { computed } from 'vue';
+import type { Component } from 'vue';
 import { formatRelativeTime } from '@/lib/utils';
 import { fitBoard, kindLabel, rowsLabel } from '../preview';
 import type { Preview, RecentItem } from '../preview';
@@ -15,6 +16,8 @@ const props = defineProps<{
     // What the server could show of it (Previews); without one, its kind
     preview?: Preview | null;
     href: InertiaLinkProps['href'];
+    // What stands for it when there is nothing of it to show
+    icon?: Component;
 }>();
 
 // The card's drawing area, in the pixels the board is drawn to; the picture
@@ -159,6 +162,10 @@ const said = computed(() =>
                 <p v-if="!table.rows" class="mt-2 text-[11px] italic">
                     No rows yet
                 </p>
+            </div>
+
+            <div v-else class="flex size-full items-center justify-center">
+                <component :is="icon" v-if="icon" class="size-7 opacity-60" />
             </div>
         </div>
 

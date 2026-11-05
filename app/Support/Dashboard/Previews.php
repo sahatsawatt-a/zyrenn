@@ -56,6 +56,10 @@ final class Previews
         return [
             ...self::notes($refs->get('note', [])),
             ...self::boards($refs->get('board', [])),
+            // Kept as boards, and drawn the same way
+            ...self::boards($refs->get('drawing', []), 'drawing'),
+            ...self::boards($refs->get('circuit', []), 'circuit'),
+            ...self::boards($refs->get('prototype', []), 'prototype'),
             ...self::tables($refs->get('table', [])),
         ];
     }
@@ -180,7 +184,7 @@ final class Previews
      * @param  list<string>  $refs
      * @return array<string, array<string, mixed>>
      */
-    private static function boards(array $refs): array
+    private static function boards(array $refs, string $kind = 'board'): array
     {
         if ($refs === []) {
             return [];
@@ -190,7 +194,7 @@ final class Previews
             ->whereIn('ref_id', $refs)
             ->get(['ref_id', 'content'])
             ->mapWithKeys(fn (Board $board) => [
-                "board:{$board->ref_id}" => self::drawing(array_values($board->content['items'] ?? [])),
+                "{$kind}:{$board->ref_id}" => self::drawing(array_values($board->content['items'] ?? [])),
             ])
             ->all();
     }

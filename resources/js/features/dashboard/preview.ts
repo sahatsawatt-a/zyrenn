@@ -1,5 +1,5 @@
-// What a recent card shows of a note, a board or a table, as the server sends
-// it (App\Support\Dashboard\Previews), and the board's boxes placed on the
+// What a recent card shows of a note, a board or a table (a drawing, a circuit
+// and a prototype are kept as boards), as the server sends it (App\Support\Dashboard\Previews), and the board's boxes placed on the
 // card: the drawing fitted into it whole, in the card's own pixels.
 
 export type NotePreview = {
@@ -34,7 +34,17 @@ export type Preview = NotePreview | BoardPreview | TablePreview;
 
 /** A recent thing, as the dashboard lists it. */
 export type RecentItem = {
-    kind: 'note' | 'board' | 'table';
+    kind:
+        | 'note'
+        | 'board'
+        | 'table'
+        | 'exercise'
+        | 'design'
+        | 'drawing'
+        | 'circuit'
+        | 'song'
+        | 'workflow'
+        | 'prototype';
     ref_id: string;
     title: string;
     updated_at: string;

@@ -48,7 +48,8 @@ defineProps<{
 useSpaceChanges(['boards'], ['drawings']);
 
 const editable = canChange();
-const starting = ref(false);
+// Opened from New on the dashboard: asks straight away
+const starting = ref(new URLSearchParams(window.location.search).has('new'));
 const making = ref(false);
 const fresh = ref({
     title: '',

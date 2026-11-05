@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Board\Board;
 use App\Models\Chat\ChatRoom;
 use App\Models\Drive\DriveFile;
+use App\Models\Music\Song;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\Table\Table;
@@ -86,7 +87,7 @@ class DashboardTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('dashboard/Index')
-                ->where('counts', ['notes' => 2, 'boards' => 1, 'tables' => 1, 'files' => 2, 'bytes' => 1500])
+                ->where('counts', ['notes' => 2, 'boards' => 1, 'tables' => 1, 'exercises' => 0, 'designs' => 0, 'drawings' => 0, 'circuits' => 0, 'songs' => 0, 'workflows' => 0, 'files' => 2, 'bytes' => 1500])
                 ->has('recent', 4)
                 ->where('recent.0.title', 'Newest')
                 ->where('recent.1.kind', 'table')
@@ -269,5 +270,26 @@ class DashboardTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->has('chats', 1)
                 ->where('chats.0.ref_id', $group->ref_id));
+    }
+
+    public function test_more_than_notes_boards_and_tables_can_be_picked_up_again()
+    {
+        $user = User::factory()->create();
+        Song::factory()->for($user)->create(['title' => 'A song']);
+        $drawing = Board::factory()->for($user)->create(['title' => 'A drawing', 'kind' => Board::CAD]);
+
+        $this->actingAs($user)
+            ->get(route('dashboard'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('counts.songs', 1)
+                ->where('counts.drawings', 1)
+                ->where('counts.boards', 0)
+                ->has('latest', 2)
+                // A page built before 'latest' knows three kinds alone
+                ->has('recent', 0)
+                ->where('previews.drawing:'.$drawing->ref_id.'.kind', 'board'));
+
+        $kinds = collect($this->actingAs($user)->get(route('dashboard'))->viewData('page')['props']['latest'])->pluck('kind')->sort()->values()->all();
+        $this->assertSame(['drawing', 'song'], $kinds);
     }
 }

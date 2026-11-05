@@ -110,7 +110,8 @@ const unbuilt = computed(() =>
         : null,
 );
 
-const starting = ref(false);
+// Opened from New on the dashboard: asks straight away
+const starting = ref(new URLSearchParams(window.location.search).has('new'));
 const making = ref(false);
 // What it starts with: empty, unless this browser chose otherwise last time
 const lastStart = useLocalStorage<Start>('circuits.start', 'empty');
