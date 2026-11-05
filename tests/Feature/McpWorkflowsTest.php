@@ -151,20 +151,69 @@ class McpWorkflowsTest extends TestCase
         $user = User::factory()->create();
         $bot = Connection::factory()->telegram()->for($user)->create(['name' => 'Shop bot', 'secrets' => ['bot_token' => '123:secret']]);
 
+        // Hundreds of kinds: the groups first, then only what is asked for
         UserServer::actingAs($user)->tool(ListWorkflowSteps::class)
             ->assertOk()
             ->assertStructuredContent(fn (AssertableJson $json) => $json
-                ->where('kinds', fn ($kinds) => collect($kinds)->pluck('type')->contains('logic.switch') && collect($kinds)->firstWhere('type', 'trigger.telegram')['starts_a_run'] === true)
-                ->where('choices.connections.0.ref_id', $bot->ref_id)
+                ->where('groups', fn ($groups) => collect($groups)->pluck('group')->contains('flow'))
+                ->missing('kinds')
+                ->missing('choices')
                 ->etc());
+
+        UserServer::actingAs($user)->tool(ListWorkflowSteps::class, ['group' => 'flow'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('kinds', fn ($kinds) => collect($kinds)->pluck('type')->contains('logic.switch') && collect($kinds)->every(fn ($kind) => $kind['group'] === 'flow'))
+                ->missing('choices')
+                ->etc());
+
+        UserServer::actingAs($user)->tool(ListWorkflowSteps::class, ['search' => 'telegram send'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('kinds', fn ($kinds) => collect($kinds)->pluck('type')->contains('telegram.send'))
+                ->etc());
+
+        UserServer::actingAs($user)->tool(ListWorkflowSteps::class, ['choices' => true])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('choices.connections.0.ref_id', $bot->ref_id)
+                ->missing('kinds'));
 
         UserServer::actingAs($user)->tool(ListWorkflowSteps::class, ['type' => 'telegram.send'])
             ->assertOk()
             ->assertStructuredContent(fn (AssertableJson $json) => $json
                 ->where('settings.0.name', 'connection')
                 ->where('settings.0.services', ['telegram'])
+                // Only what this kind can point at
+                ->where('choices.connections.0.ref_id', $bot->ref_id)
+                ->missing('choices.tables')
                 ->etc())
             ->assertDontSee('123:secret');
+    }
+
+    public function test_a_real_trigger_takes_the_place_of_the_untouched_start()
+    {
+        $user = User::factory()->create();
+        $bot = Connection::factory()->telegram()->for($user)->create();
+
+        UserServer::actingAs($user)->tool(CreateWorkflow::class, [
+            'title' => 'Heard on Telegram',
+            'add' => [['type' => 'trigger.telegram', 'key' => 'heard', 'settings' => ['connection' => $bot->ref_id]]],
+        ])->assertOk();
+
+        $types = fn (string $title) => collect(Workflow::query()->where('title', $title)->sole()->draft()['nodes'])->pluck('type')->all();
+        $this->assertSame(['trigger.telegram'], $types('Heard on Telegram'));
+
+        // Built on, it stays
+        UserServer::actingAs($user)->tool(CreateWorkflow::class, [
+            'title' => 'Both ways in',
+            'add' => [
+                ['type' => 'data.set', 'key' => 'next', 'after' => 'start'],
+                ['type' => 'trigger.telegram', 'key' => 'heard', 'settings' => ['connection' => $bot->ref_id]],
+            ],
+        ])->assertOk();
+        $this->assertContains('trigger.manual', $types('Both ways in'));
+
+        // With no other trigger, it stays too
+        UserServer::actingAs($user)->tool(CreateWorkflow::class, ['title' => 'By hand'])->assertOk();
+        $this->assertSame(['trigger.manual'], $types('By hand'));
     }
 
     public function test_a_workflow_is_built_at_once_changed_by_key_and_published()

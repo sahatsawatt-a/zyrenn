@@ -25,23 +25,76 @@ class GetProduct extends ProductTool
 
     private const GAPS_SHOWN = 20;
 
+    /** Gaps shown with only the components: the most pressing. */
+    private const GAPS_AT_A_GLANCE = 5;
+
     protected function arguments(JsonSchema $schema): array
     {
         return [
             'under' => $schema->string()->max(16)->description('Only this part (its code, e.g. "CMP-2") and what is under it.'),
+            'search' => $schema->string()->max(100)->description('Only the parts whose name has these words, each with the component it is under.'),
+            'full' => $schema->boolean()->description('true: every part, every link and the gaps. Large: ask for "under" or "search" first.'),
         ];
     }
 
     public function handle(Request $request): ResponseFactory
     {
         $project = $this->targetProject($request);
-        $validated = $request->validate(['under' => ['sometimes', 'nullable', 'string', 'max:16']]);
+        $validated = $request->validate([
+            'under' => ['sometimes', 'nullable', 'string', 'max:16'],
+            'search' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'full' => ['sometimes', 'boolean'],
+        ]);
         $top = filled($validated['under'] ?? null) ? $this->partCoded($project, (string) $validated['under'], 'under') : null;
+        $search = trim((string) ($validated['search'] ?? ''));
+
+        if ($search !== '') {
+            return Response::structured([
+                'project' => $project->only(['ref_id', 'name']),
+                ...$this->tree($project, null, $this->codesFound($project, $search)),
+            ]);
+        }
+
+        $tree = $this->tree($project, $top);
+
+        // A whole product is thousands of words: its components, unless asked
+        if ($top === null && ! ($validated['full'] ?? false)) {
+            $tree['parts'] = array_values(array_filter($tree['parts'], fn (array $part) => $part['depth'] === 0));
+            $tree['gaps'] = array_slice($tree['gaps'], 0, self::GAPS_AT_A_GLANCE);
+            unset($tree['links']);
+            $tree['next'] = 'Ask for "under" a part, a "search" by name, or "full".';
+        }
 
         return Response::structured([
             'project' => $project->only(['ref_id', 'name']),
-            ...$this->tree($project, $top),
+            ...$tree,
         ]);
+    }
+
+    /**
+     * The codes of the parts named with all these words, and of the parts they
+     * are under.
+     *
+     * @return list<string>
+     */
+    private function codesFound(Project $project, string $search): array
+    {
+        $parts = collect(Tracker::tree($project));
+        $words = preg_split('/\s+/', mb_strtolower($search)) ?: [];
+        $byRef = $parts->keyBy('ref_id');
+        $codes = [];
+
+        foreach ($parts as $part) {
+            if (collect($words)->every(fn (string $word) => str_contains(mb_strtolower((string) $part['name']), $word))) {
+                $codes[] = $part['code'];
+
+                for ($up = $part['parent']; $up !== null; $up = $byRef[$up]['parent'] ?? null) {
+                    $codes[] = $byRef[$up]['code'];
+                }
+            }
+        }
+
+        return array_values(array_unique($codes));
     }
 
     /**

@@ -60,7 +60,6 @@ class CommentOnTicket extends TicketTool
         return Response::structured([
             'ticket' => $ticket->number,
             'said' => count($said),
-            'discussion' => $this->discussionOf($ticket->fresh() ?? $ticket),
         ]);
     }
 

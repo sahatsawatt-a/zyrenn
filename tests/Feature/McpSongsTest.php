@@ -179,11 +179,18 @@ class McpSongsTest extends TestCase
             'title' => 'Our song',
             'lyrics' => [['text' => 'First line', 'bar' => 1, 'beat' => 1], ['text' => 'Second  line', 't' => 4], 'Not placed yet'],
         ])->assertStructuredContent(fn (AssertableJson $json) => $json
-            ->where('lyrics.0', ['t' => 0, 'text' => 'First line', 'at' => '1.1'])
-            ->where('lyrics.1.text', 'Second line')
-            ->where('lyrics.2', ['t' => null, 'text' => 'Not placed yet', 'at' => null])
+            // Its answer only counts them: the words are read when asked for
+            ->where('lyrics_lines', 3)
+            ->missing('lyrics')
             ->etc());
         $song = $user->songs()->sole();
+
+        UserServer::actingAs($user)->tool(GetSong::class, ['ref_id' => $song->ref_id, 'lyrics' => true])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('lyrics.0', ['t' => 0, 'text' => 'First line', 'at' => '1.1'])
+                ->where('lyrics.1.text', 'Second line')
+                ->where('lyrics.2', ['t' => null, 'text' => 'Not placed yet', 'at' => null])
+                ->etc());
 
         UserServer::actingAs($user)->tool(UpdateSong::class, [
             'ref_id' => $song->ref_id,

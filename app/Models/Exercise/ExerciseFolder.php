@@ -63,7 +63,7 @@ class ExerciseFolder extends Folder
     /** What its link holds right now, written down: what it stays to, once it no longer follows. */
     public function holdWhatItHas(): void
     {
-        $this->share_exercises = Exercise::query()->whereIn('folder_id', $this->subtreeIds())->pluck('id')->all();
+        $this->share_exercises = array_values(array_map(intval(...), Exercise::query()->whereIn('folder_id', $this->subtreeIds())->pluck('id')->all()));
     }
 
     /** The exercise's own address under this folder's link. */

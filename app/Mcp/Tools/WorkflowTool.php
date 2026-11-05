@@ -11,6 +11,7 @@ use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\DraftEdits;
 use App\Support\Workflow\Layout;
+use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
@@ -226,6 +227,41 @@ abstract class WorkflowTool extends FiledTool
     }
 
     /**
+     * A real trigger added takes the place of the untouched "Run by hand" a new
+     * workflow starts with, unless these edits build on it.
+     *
+     * @param  array<string, mixed>  $draft
+     * @param  array<string, mixed>  $edits
+     * @return array<string, mixed>
+     */
+    private function withoutIdleStart(array $draft, array $edits): array
+    {
+        $start = Definition::idleStart($draft);
+        /** @var list<array<string, mixed>> $added */
+        $added = array_values(array_filter((array) ($edits['add'] ?? []), 'is_array'));
+        /** @var list<array<string, mixed>> $changed */
+        $changed = array_values(array_filter((array) ($edits['change'] ?? []), 'is_array'));
+        $joined = [];
+
+        foreach ((array) ($edits['join'] ?? []) as $join) {
+            $joined = [...$joined, ...array_values((array) $join)];
+        }
+
+        $trigger = array_any($added, fn (array $step) => (NodeTypes::get((string) ($step['type'] ?? ''))['trigger'] ?? false) === true);
+
+        if ($start === null
+            || ! $trigger
+            || in_array($start, (array) ($edits['remove'] ?? []), true)
+            || in_array($start, $joined, true)
+            || in_array($start, array_column($added, 'after'), true)
+            || in_array($start, array_column($changed, 'key'), true)) {
+            return $edits;
+        }
+
+        return [...$edits, 'remove' => [...(array) ($edits['remove'] ?? []), $start]];
+    }
+
+    /**
      * The draft with the changes asked for, checked as any save is -- laid
      * out anew when asked, or when its shape changed and the app had laid
      * it out (Layout).
@@ -241,6 +277,7 @@ abstract class WorkflowTool extends FiledTool
         $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join']));
 
         $draft = $workflow->draft();
+        $edits = $this->withoutIdleStart($draft, $edits);
         $reshaped = array_filter(array_intersect_key($edits, array_flip(['remove', 'add', 'unjoin', 'join']))) !== [];
 
         try {

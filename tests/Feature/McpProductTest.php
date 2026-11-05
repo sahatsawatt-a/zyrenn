@@ -70,7 +70,21 @@ class McpProductTest extends TestCase
     {
         $this->layOut();
 
+        // At a glance: the components only, not every part and link
         UserServer::actingAs($this->owner)->tool(GetProduct::class, ['project' => 'Lakeshore'])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('parts', fn ($parts) => collect($parts)->every(fn ($part) => $part['kind'] === 'component'))
+                ->missing('links')
+                ->etc());
+
+        // By name: the part, with what it is under
+        UserServer::actingAs($this->owner)->tool(GetProduct::class, ['project' => 'Lakeshore', 'search' => 'border colour'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('parts', fn ($parts) => collect($parts)->pluck('name')->contains('Change border colour') && collect($parts)->pluck('name')->doesntContain('Change fill colour'))
+                ->etc());
+
+        UserServer::actingAs($this->owner)->tool(GetProduct::class, ['project' => 'Lakeshore', 'full' => true])
             ->assertOk()
             ->assertStructuredContent(fn (AssertableJson $json) => $json
                 ->where('parts.0', ['code' => 'CMP-1', 'kind' => 'component', 'name' => 'Board', 'depth' => 0, 'capabilities' => ['live' => 1, 'planned' => 1]])

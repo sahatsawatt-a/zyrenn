@@ -65,7 +65,7 @@ abstract class SongTool extends FiledTool
      *
      * @return array<string, mixed>
      */
-    protected function outline(Song $song, ?string $track = null, ?int $from = null, ?int $to = null): array
+    protected function outline(Song $song, ?string $track = null, ?int $from = null, ?int $to = null, bool $words = false): array
     {
         $content = $song->content;
         $beats = (int) $content['beats'];
@@ -84,15 +84,20 @@ abstract class SongTool extends FiledTool
             'master' => $content['master'] ?? 0,
             // What the last sound check in the app measured: read it before mixing
             'check' => $content['check'] ?? null,
-            'lyrics' => array_map(fn (array $line) => [
-                ...$line,
-                'at' => $line['t'] === null ? null : (intdiv((int) floor($line['t']), $beats) + 1).'.'.round(fmod($line['t'], $beats) + 1, 3),
-            ], $content['lyrics'] ?? []),
+            // Its words take many lines, and few changes need them: asked for by "lyrics"
+            'lyrics_lines' => count($content['lyrics'] ?? []),
             'tracks' => array_map(fn (array $one) => [
                 ...array_intersect_key($one, array_flip(['id', 'name', 'kind', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels', 'mute', 'solo'])),
                 ...($one['kind'] === 'audio' ? ['takes' => count($one['takes'] ?? [])] : ['notes' => count($one['notes'] ?? [])]),
             ], $content['tracks']),
         ];
+
+        if ($words) {
+            $answer['lyrics'] = array_map(fn (array $line) => [
+                ...$line,
+                'at' => $line['t'] === null ? null : (intdiv((int) floor($line['t']), $beats) + 1).'.'.round(fmod($line['t'], $beats) + 1, 3),
+            ], $content['lyrics'] ?? []);
+        }
 
         if ($track === null) {
             return $answer;
@@ -130,7 +135,7 @@ abstract class SongTool extends FiledTool
      * message naming the first that can't be read.
      *
      * @param  array<mixed>  $notes
-     * @return list<array{p: int, t: float, d: float, v: float}>|string
+     * @return list<array<string, mixed>>|string
      */
     protected function notesFrom(array $notes, string $kind, int $beats): array|string
     {

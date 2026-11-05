@@ -22,6 +22,7 @@ class GetSong extends SongTool
             'track' => $schema->string()->max(40)->description('A track\'s id: its notes or takes too.'),
             'from_bar' => $schema->integer()->min(1)->description('With "track": only notes from this bar (counted from 1).'),
             'to_bar' => $schema->integer()->min(1)->description('With "track": only notes up to and including this bar.'),
+            'lyrics' => $schema->boolean()->description('true: its words too, each line and where it starts.'),
         ];
     }
 
@@ -33,6 +34,7 @@ class GetSong extends SongTool
             'track' => ['nullable', 'string', 'max:40'],
             'from_bar' => ['nullable', 'integer', 'min:1'],
             'to_bar' => ['nullable', 'integer', 'min:1'],
+            'lyrics' => ['nullable', 'boolean'],
         ]);
 
         /** @var Song|null $song */
@@ -50,7 +52,7 @@ class GetSong extends SongTool
 
         return Response::structured([
             ...$this->summary($song),
-            ...$this->outline($song, $track, $validated['from_bar'] ?? null, $validated['to_bar'] ?? null),
+            ...$this->outline($song, $track, $validated['from_bar'] ?? null, $validated['to_bar'] ?? null, (bool) ($validated['lyrics'] ?? false)),
         ]);
     }
 }

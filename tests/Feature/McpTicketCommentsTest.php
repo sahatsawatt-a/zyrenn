@@ -57,9 +57,8 @@ class McpTicketCommentsTest extends TestCase
             ->assertStructuredContent(fn (AssertableJson $json) => $json
                 ->where('ticket', 1)
                 ->where('said', 1)
-                ->where('discussion.messages', 1)
-                ->where('discussion.latest.0.who', $member->name)
-                ->where('discussion.latest.0.words', 'Built the tool. **Next:** the page.')
+                // Its answer doesn't repeat what was just written
+                ->missing('discussion')
                 ->etc());
 
         $room = $this->ticket->fresh()->room;

@@ -125,7 +125,7 @@ descriptions.
 - Designs: 3D parts as text, a part a line. list-designs, get-design, create-design, update-design.
 - Songs: notes by name. list-songs, get-song, create-song, update-song.
 - Saved places: map pins in lists. list-places, save-place, delete-place.
-- Workflows: steps that run by themselves; list-workflow-steps lists them.
+- Workflows: steps that run by themselves; list-workflow-steps by "search".
   create-workflow, update-workflow (the draft, by step key), publish-workflow, then switch-workflow to
   turn it on; run-workflow, get-workflow-run. Steps that send messages or change tables do so for real.
 - Browser checks: steps a real browser does on a public site, going by what a person reads there.

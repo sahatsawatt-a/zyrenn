@@ -14,6 +14,7 @@ use App\Models\Project;
 use App\Models\Table\Table;
 use App\Support\Ai\AiFailed;
 use App\Support\Knowledge\Knowledge;
+use App\Support\Knowledge\Sources;
 use App\Support\OwnerUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -90,7 +91,7 @@ class KnowledgeController extends Controller
         }
 
         if (array_key_exists('sources', $validated)) {
-            $knowledge->sources = $this->sources($owner, $validated['sources']);
+            $knowledge->sources = Sources::given($owner, $validated['sources']);
         }
 
         if (array_key_exists('connection', $validated)) {
@@ -170,31 +171,6 @@ class KnowledgeController extends Controller
         );
 
         return $owner;
-    }
-
-    /**
-     * Sources as given, each one of the owner's: a folder's path for notes
-     * and Drive files ("" for all of them), a table's ref_id.
-     *
-     * @param  list<array{kind: string, ref: string|null}>  $given
-     * @return list<array{kind: string, ref: string}>
-     */
-    private function sources(Owner $owner, array $given): array
-    {
-        $sources = [];
-
-        foreach ($given as $source) {
-            $ref = trim((string) $source['ref'], "/ \t");
-
-            if ($source['kind'] === 'table' && ! $owner->tables()->where('ref_id', $ref)->exists()) {
-                throw ValidationException::withMessages(['sources' => __('Choose one of these tables.')]);
-            }
-
-            // The same one twice is read once, as it was first named
-            $sources[$source['kind'].':'.mb_strtolower($ref)] ??= ['kind' => $source['kind'], 'ref' => $ref];
-        }
-
-        return array_values($sources);
     }
 
     /**

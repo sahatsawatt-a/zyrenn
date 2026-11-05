@@ -17,6 +17,7 @@ use Generator;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 /**
  * What a knowledge base reads, as documents: each note of a folder (and the
@@ -182,5 +183,30 @@ final class Sources
                 'text' => $read,
             ];
         }
+    }
+
+    /**
+     * Sources as given, each one of the owner's: a folder's path for notes
+     * and Drive files ("" for all of them), a table's ref_id.
+     *
+     * @param  list<array{kind: string, ref: string|null}>  $given
+     * @return list<array{kind: string, ref: string}>
+     */
+    public static function given(Owner $owner, array $given): array
+    {
+        $sources = [];
+
+        foreach ($given as $source) {
+            $ref = trim((string) $source['ref'], "/ \t");
+
+            if ($source['kind'] === 'table' && ! $owner->tables()->where('ref_id', $ref)->exists()) {
+                throw ValidationException::withMessages(['sources' => __('Choose one of these tables.')]);
+            }
+
+            // The same one twice is read once, as it was first named
+            $sources[$source['kind'].':'.mb_strtolower($ref)] ??= ['kind' => $source['kind'], 'ref' => $ref];
+        }
+
+        return array_values($sources);
     }
 }

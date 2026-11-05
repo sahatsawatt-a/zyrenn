@@ -42,6 +42,10 @@ final class Scopes
         'tickets' => 'Tickets',
         'product' => 'Product',
         'chats' => 'Chats with customers',
+        'knowledge' => 'Knowledge',
+        'agents' => 'Agents',
+        'connections' => 'Connections',
+        'guide' => 'The guide',
     ];
 
     /** The part each tool's folder (App\Mcp\Tools\<folder>) is about. */
@@ -61,12 +65,16 @@ final class Scopes
         'Tickets' => 'tickets',
         'Product' => 'product',
         'Chats' => 'chats',
+        'Knowledge' => 'knowledge',
+        'Agents' => 'agents',
+        'Connections' => 'connections',
+        'Guide' => 'guide',
     ];
 
     /** Tools that change nothing, by how their names begin -- or by name. */
     private const READING = ['List', 'Get', 'Search'];
 
-    private const ALSO_READING = ['LookAtPage', 'CircuitAsDiagram'];
+    private const ALSO_READING = ['LookAtPage', 'CircuitAsDiagram', 'AskAgent'];
 
     /**
      * The part a tool is about, and whether it changes anything; null for a

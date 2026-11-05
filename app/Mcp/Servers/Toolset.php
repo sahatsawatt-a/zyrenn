@@ -2,6 +2,11 @@
 
 namespace App\Mcp\Servers;
 
+use App\Mcp\Tools\Agents\AskAgent;
+use App\Mcp\Tools\Agents\DeleteAgent;
+use App\Mcp\Tools\Agents\GetAgent;
+use App\Mcp\Tools\Agents\ListAgents;
+use App\Mcp\Tools\Agents\SaveAgent;
 use App\Mcp\Tools\Boards\CircuitAsDiagram;
 use App\Mcp\Tools\Boards\CreateBoard;
 use App\Mcp\Tools\Boards\CreateCircuit;
@@ -33,6 +38,7 @@ use App\Mcp\Tools\Chats\GetChat;
 use App\Mcp\Tools\Chats\ListChats;
 use App\Mcp\Tools\Chats\SayInChat;
 use App\Mcp\Tools\Chats\UpdateChat;
+use App\Mcp\Tools\Connections\ListConnections;
 use App\Mcp\Tools\Designs\CreateDesign;
 use App\Mcp\Tools\Designs\DeleteDesign;
 use App\Mcp\Tools\Designs\GetDesign;
@@ -47,8 +53,10 @@ use App\Mcp\Tools\Devices\LookAtScreen;
 use App\Mcp\Tools\Devices\OpenDevice;
 use App\Mcp\Tools\Drive\DeleteFile;
 use App\Mcp\Tools\Drive\GetFile;
+use App\Mcp\Tools\Drive\GetTranscript;
 use App\Mcp\Tools\Drive\ListDrive;
 use App\Mcp\Tools\Drive\RequestUpload;
+use App\Mcp\Tools\Drive\TranscribeFile;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
 use App\Mcp\Tools\Exercises\CreateExercise;
@@ -57,7 +65,14 @@ use App\Mcp\Tools\Exercises\GetExercise;
 use App\Mcp\Tools\Exercises\GetExerciseResults;
 use App\Mcp\Tools\Exercises\ListExerciseFolders;
 use App\Mcp\Tools\Exercises\ListExercises;
+use App\Mcp\Tools\Exercises\ShareExercise;
 use App\Mcp\Tools\Exercises\UpdateExercise;
+use App\Mcp\Tools\Guide\GetGuidePage;
+use App\Mcp\Tools\Guide\SearchGuide;
+use App\Mcp\Tools\Knowledge\DeleteKnowledge;
+use App\Mcp\Tools\Knowledge\ListKnowledge;
+use App\Mcp\Tools\Knowledge\SaveKnowledge;
+use App\Mcp\Tools\Knowledge\SearchKnowledge;
 use App\Mcp\Tools\Media\EditMedia;
 use App\Mcp\Tools\Media\GetMedia;
 use App\Mcp\Tools\Media\GetMediaEdit;
@@ -70,6 +85,7 @@ use App\Mcp\Tools\Notes\ListFolders;
 use App\Mcp\Tools\Notes\ListNotes;
 use App\Mcp\Tools\Notes\ListNoteVersions;
 use App\Mcp\Tools\Notes\SetNoteOrder;
+use App\Mcp\Tools\Notes\ShareNote;
 use App\Mcp\Tools\Notes\UpdateNote;
 use App\Mcp\Tools\Places\DeletePlace;
 use App\Mcp\Tools\Places\ListPlaces;
@@ -224,6 +240,22 @@ final class Toolset
         OpenDevice::class,
         DoDeviceStep::class,
         CloseDevice::class,
+        SearchGuide::class,
+        GetGuidePage::class,
+        ListConnections::class,
+        ListKnowledge::class,
+        SaveKnowledge::class,
+        SearchKnowledge::class,
+        DeleteKnowledge::class,
+        ListAgents::class,
+        GetAgent::class,
+        SaveAgent::class,
+        AskAgent::class,
+        DeleteAgent::class,
+        GetTranscript::class,
+        TranscribeFile::class,
+        ShareNote::class,
+        ShareExercise::class,
         ListWorkflows::class,
         GetWorkflow::class,
         ListWorkflowFolders::class,
