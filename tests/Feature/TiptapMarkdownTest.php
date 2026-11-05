@@ -214,4 +214,23 @@ MD;
 
         $this->assertSame(['taskList', 'bulletList', 'taskList'], array_column($doc['content'], 'type'));
     }
+
+    public function test_a_callouts_colour_is_kept_and_a_word_that_is_no_colour_stays_in_its_icon(): void
+    {
+        $doc = TiptapMarkdown::toDoc(":::callout 🔥 blue\nHot\n:::");
+        $this->assertSame(['icon' => '🔥', 'color' => 'blue'], array_intersect_key($doc['content'][0]['attrs'], ['icon' => 1, 'color' => 1]));
+        $this->assertStringContainsString(':::callout 🔥 blue', TiptapMarkdown::toMarkdown($doc));
+
+        // One with no colour reads and writes as it always has
+        $plain = TiptapMarkdown::toDoc(":::callout 💡\nPlain\n:::");
+        $this->assertArrayNotHasKey('color', $plain['content'][0]['attrs']);
+        $this->assertStringContainsString(":::callout 💡\n", TiptapMarkdown::toMarkdown($plain));
+
+        $word = TiptapMarkdown::toDoc(":::callout 🔥 hot\nHot\n:::");
+        $this->assertSame('🔥 hot', $word['content'][0]['attrs']['icon']);
+
+        // A colour that isn't one of them is not written out
+        $bad = ['type' => 'doc', 'content' => [['type' => 'callout', 'attrs' => ['icon' => '💡', 'color' => 'x y'], 'content' => [['type' => 'paragraph']]]]];
+        $this->assertStringNotContainsString('x y', TiptapMarkdown::toMarkdown($bad));
+    }
 }

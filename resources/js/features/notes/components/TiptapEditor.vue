@@ -38,6 +38,7 @@
 
         <!-- Open, copy, change or take off the link the caret is in -->
         <LinkMenu v-if="editor && editable" :editor="editor" />
+        <CalloutPicker v-if="editor && editable" :editor="editor" />
 
         <!-- A link pasted on its own line: keep it, or make it a card or a map -->
         <LinkPasteMenu
@@ -124,6 +125,7 @@ import {
     shortLabel,
 } from '@/features/notes/lib/links';
 import BlockHandle from './BlockHandle.vue';
+import CalloutPicker from './CalloutPicker.vue';
 import MathPopover from './MathPopover.vue';
 import type { MathTarget } from './MathPopover.vue';
 import {

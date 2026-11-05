@@ -234,6 +234,81 @@
     flex-shrink: 0;
 }
 
+/* Pressed to change its emoji and background, where the note can be edited */
+.tiptap[contenteditable='true'] div[data-type='callout'] .callout-icon {
+    cursor: pointer;
+    border-radius: var(--radius-sm);
+}
+
+.tiptap[contenteditable='true'] div[data-type='callout'] .callout-icon:hover {
+    background-color: color-mix(in oklab, var(--foreground) 10%, transparent);
+}
+
+/* A callout's background: its hue mixed into the page's, so it reads in light and dark */
+[data-color='gray'] {
+    --callout-hue: oklch(0.6 0.01 260);
+}
+[data-color='blue'] {
+    --callout-hue: oklch(0.62 0.17 250);
+}
+[data-color='green'] {
+    --callout-hue: oklch(0.65 0.16 150);
+}
+[data-color='yellow'] {
+    --callout-hue: oklch(0.82 0.16 95);
+}
+[data-color='orange'] {
+    --callout-hue: oklch(0.72 0.17 55);
+}
+[data-color='red'] {
+    --callout-hue: oklch(0.62 0.2 25);
+}
+[data-color='purple'] {
+    --callout-hue: oklch(0.6 0.18 300);
+}
+[data-color='pink'] {
+    --callout-hue: oklch(0.7 0.17 350);
+}
+
+.tiptap div[data-type='callout'][data-color] {
+    background-color: color-mix(
+        in oklab,
+        var(--callout-hue) 16%,
+        var(--background)
+    ) !important;
+    border-color: color-mix(
+        in oklab,
+        var(--callout-hue) 40%,
+        var(--background)
+    );
+}
+
+.callout-swatch {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border);
+    background-color: var(--muted);
+}
+
+.callout-swatch[data-color] {
+    background-color: color-mix(
+        in oklab,
+        var(--callout-hue) 35%,
+        var(--background)
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--callout-hue) 60%,
+        var(--background)
+    );
+}
+
+.callout-swatch[aria-checked='true'] {
+    outline: 2px solid var(--primary);
+    outline-offset: 1px;
+}
+
 .tiptap div[data-type='callout'] .callout-content {
     flex: 1;
     /* Long maths scrolls in its own block, rather than widening the words */

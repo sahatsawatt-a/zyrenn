@@ -2,6 +2,7 @@
 
 namespace App\Support\Markdown;
 
+use App\Support\Markdown\Extension\Callout;
 use App\Support\Note\YouTube;
 
 /**
@@ -89,7 +90,7 @@ final class TiptapToMarkdown
             'codeBlock' => $this->codeBlockToMarkdown($block),
             'callout' => $this->portable
                 ? $this->portableCallout((string) ($attrs['icon'] ?? '💡'), $content)
-                : ':::callout '.($attrs['icon'] ?? '💡')."\n".$this->blocksToMarkdown($content)."\n:::",
+                : ':::callout '.($attrs['icon'] ?? '💡').(in_array($attrs['color'] ?? null, Callout::COLORS, true) ? ' '.$attrs['color'] : '')."\n".$this->blocksToMarkdown($content)."\n:::",
             // Kept out of sight until asked for; its line is what follows "reveal"
             'reveal' => $this->portable
                 ? $this->portableReveal(trim(str_replace("\n", ' ', (string) ($attrs['title'] ?? 'Answer'))), $content)

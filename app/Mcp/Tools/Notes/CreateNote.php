@@ -15,7 +15,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 #[Description(<<<'TEXT'
 Create a note, its whole body as Markdown in one call: {"title": "Menu", "markdown": "# Drinks\n\n- Tea"}.
 Later changes go through edit-note, which sends only what changes. Content is Markdown: headings, lists, "- [ ]" to-dos, > quotes, GFM tables, ```code,
-$…$ inline math and $$ … $$ math blocks (LaTeX), ":::callout 💡 … :::" callouts, ":::reveal Answer …
+$…$ inline math and $$ … $$ math blocks (LaTeX), ":::callout 💡 … :::" callouts (a colour last on the line for its background: gray, blue, green, yellow, orange, red, purple, pink), ":::reveal Answer …
 :::" for something kept out of sight until it is clicked, and "<!-- pagebreak -->" on a line of its
 own to start a new page in the PDF. Images go in as ![alt](url) on their own line -- upload the picture
 with upload-file (or request-upload) first and use the "markdown" line it returns. A YouTube link on a

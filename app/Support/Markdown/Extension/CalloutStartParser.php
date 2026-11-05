@@ -8,7 +8,8 @@ use League\CommonMark\Parser\Cursor;
 use League\CommonMark\Parser\MarkdownParserStateInterface;
 
 /**
- * Opens a callout on a `:::callout` line -- anything after it is the icon --
+ * Opens a callout on a `:::callout` line -- anything after it is the icon, and
+ * a colour's name last its background --
  * and a reveal on a `:::reveal` line, where anything after it is what the
  * line says.
  */
@@ -24,8 +25,17 @@ final class CalloutStartParser implements BlockStartParserInterface
 
         $block = $m[1] === 'reveal'
             ? new Reveal($m[2] !== '' ? $m[2] : 'Answer')
-            : new Callout($m[2] !== '' ? $m[2] : '💡');
+            : $this->callout($m[2]);
 
         return BlockStart::of(new CalloutParser($block))->at($cursor);
+    }
+
+    private function callout(string $said): Callout
+    {
+        $words = preg_split('/\s+/u', trim($said)) ?: [];
+        $color = in_array(end($words), Callout::COLORS, true) ? array_pop($words) : null;
+        $icon = implode(' ', $words);
+
+        return new Callout($icon !== '' ? $icon : '💡', $color);
     }
 }

@@ -113,7 +113,7 @@ final class MarkdownToTiptap
             $node instanceof ListBlock => $this->lists($node),
             $node instanceof ThematicBreak => [['type' => 'horizontalRule']],
             $node instanceof Table => [$this->table($node)],
-            $node instanceof Callout => [$this->node('callout', ['icon' => $node->icon], $this->blocks($node) ?: [['type' => 'paragraph']])],
+            $node instanceof Callout => [$this->node('callout', ['icon' => $node->icon, ...$node->color === null ? [] : ['color' => $node->color]], $this->blocks($node) ?: [['type' => 'paragraph']])],
             $node instanceof Reveal => [$this->node('reveal', ['title' => $node->title], $this->blocks($node) ?: [['type' => 'paragraph']])],
             $node instanceof MathBlock => $node->latex === '' ? [] : [$this->node('blockMath', ['latex' => $node->latex])],
             $node instanceof HtmlBlock => [$this->pageBreak($node->getLiteral()) ?? $this->video($node->getLiteral()) ?? $this->textParagraph($node->getLiteral())],

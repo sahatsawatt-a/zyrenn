@@ -1,6 +1,21 @@
 import { Node, mergeAttributes } from '@tiptap/core';
 import type { CommandProps } from '@tiptap/core';
-import { Selection, TextSelection } from '@tiptap/pm/state';
+import { Plugin, Selection, TextSelection } from '@tiptap/pm/state';
+
+/** What a callout's background can be; none is the plain one. As Callout.php. */
+export const CALLOUT_COLORS = [
+    'gray',
+    'blue',
+    'green',
+    'yellow',
+    'orange',
+    'red',
+    'purple',
+    'pink',
+] as const;
+
+/** Said on the editor's element when a callout's emoji is pressed. */
+export const CALLOUT_PICK = 'callout-pick';
 
 export const CalloutNode = Node.create({
     name: 'callout',
@@ -19,7 +34,48 @@ export const CalloutNode = Node.create({
                     'data-icon': attributes.icon,
                 }),
             },
+            color: {
+                default: null,
+                parseHTML: (element: HTMLElement) =>
+                    element.getAttribute('data-color'),
+                renderHTML: (attributes: Record<string, any>) =>
+                    attributes.color ? { 'data-color': attributes.color } : {},
+            },
         };
+    },
+
+    // Its emoji is what to press to change how it looks
+    addProseMirrorPlugins() {
+        return [
+            new Plugin({
+                props: {
+                    handleDOMEvents: {
+                        click: (view, event) => {
+                            const icon = (
+                                event.target as HTMLElement
+                            ).closest?.('.callout-icon');
+
+                            if (!icon || !view.editable) {
+                                return false;
+                            }
+
+                            event.preventDefault();
+                            const box = icon.parentElement as HTMLElement;
+                            view.dom.dispatchEvent(
+                                new CustomEvent(CALLOUT_PICK, {
+                                    detail: {
+                                        pos: view.posAtDOM(box, 0) - 1,
+                                        rect: icon.getBoundingClientRect(),
+                                    },
+                                }),
+                            );
+
+                            return true;
+                        },
+                    },
+                },
+            }),
+        ];
     },
 
     parseHTML() {
