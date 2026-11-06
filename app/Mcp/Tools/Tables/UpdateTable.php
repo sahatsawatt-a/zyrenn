@@ -33,7 +33,8 @@ class UpdateTable extends TableTool
                 'label' => $schema->string()->max(120)->description('A new label; its name stays.'),
                 'expression' => $schema->string()->max(Parser::MAX_LENGTH)->description('A formula column\'s new formula.'),
                 'summary' => $schema->string()->enum([...TableFormulas::SUMMARIES, 'none'])->description('What the footer shows under it: sum, avg, min, max, count, or none.'),
-            ]))->description('Columns to change.'),
+                ...$this->settingsArguments($schema),
+            ]))->description('Columns to change. Settings left out stay as they are; null takes one away.'),
             'add_rows' => $this->rowsArgument($schema, 'Rows to add at the end.'),
             'update_rows' => $schema->array()->max(1000)->items($schema->object([
                 'id' => $schema->integer()->description('The row\'s id.')->required(),
@@ -59,6 +60,7 @@ class UpdateTable extends TableTool
             'update_columns.*.label' => ['sometimes', 'string', 'max:120'],
             'update_columns.*.expression' => ['sometimes', 'string', 'max:'.Parser::MAX_LENGTH],
             'update_columns.*.summary' => ['sometimes', 'string', 'in:'.implode(',', [...TableFormulas::SUMMARIES, 'none'])],
+            ...$this->settingsRules('update_columns'),
             'add_rows' => ['nullable', 'array', 'max:1000'],
             'add_rows.*' => ['array'],
             'update_rows' => ['nullable', 'array', 'max:1000'],
@@ -136,7 +138,7 @@ class UpdateTable extends TableTool
     }
 
     /**
-     * @param  list<array{column: string, label?: string, expression?: string, summary?: string}>  $changes
+     * @param  list<array<string, mixed>>  $changes
      *
      * @throws TableProblem
      */
@@ -161,7 +163,7 @@ class UpdateTable extends TableTool
                 $meta['summary'] = $change['summary'] === 'none' ? null : $change['summary'];
             }
 
-            $column->options_meta = $meta;
+            $column->options_meta = $this->settingsInto($meta, $column->type, $column->label, $change);
             $column->label = $change['label'] ?? $column->label;
             $column->save();
             $table->unsetRelation('columns');

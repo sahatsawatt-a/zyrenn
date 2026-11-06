@@ -11,6 +11,7 @@ use App\Support\Formula\FormulaError;
 use App\Support\Formula\Parser;
 use App\Support\Table\RowValues;
 use App\Support\Table\TableFormulas;
+use App\Support\Table\TableLimits;
 use App\Support\Table\TableStorage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
@@ -91,6 +92,7 @@ abstract class TableTool extends FiledTool
                 'choices' => $this->choices($column) ?: null,
                 'expression' => $column->type === 'formula' ? TableFormulas::expressionOf($column) : null,
                 'summary' => TableFormulas::summaryOf($column),
+                ...$this->describeSettings($column),
             ], fn ($value) => $value !== null))
             ->all());
     }
@@ -126,7 +128,114 @@ abstract class TableTool extends FiledTool
             'choices' => $schema->array()->max(100)->items($schema->string()->max(120))->description('For select and multi_select: the choices to offer. Values written later that are not among them are added.'),
             'expression' => $schema->string()->max(Parser::MAX_LENGTH)->description(self::EXPRESSION_HELP),
             'summary' => $schema->string()->enum(TableFormulas::SUMMARIES)->description('What the footer shows under this column, over every row: sum, avg, min, max or count.'),
+            ...$this->settingsArguments($schema),
         ]))->description($description);
+    }
+
+    /** A column kind that shows its numbers to so many places. */
+    protected const PLACED = ['numeric', 'currency', 'percent', 'formula'];
+
+    /**
+     * Schema for a column's settings beyond its kind, as adding and changing take them.
+     *
+     * @return array<string, Type>
+     */
+    protected function settingsArguments(JsonSchema $schema): array
+    {
+        return [
+            'currency' => $schema->string()->max(8)->nullable()->description('For currency columns, and formula columns shown as money: its symbol, like "฿" or "€". "$" when left out; for a formula, "" or null shows it as a plain number.'),
+            'decimals' => $schema->integer()->min(0)->max(6)->nullable()->description('For numeric, currency, percent and formula columns: the decimal places its numbers are shown to (only shown -- what is kept stays exact). Null: as usual.'),
+            'lowest' => $schema->number()->nullable()->description('For integer, numeric, currency and percent columns: the lowest value it takes; anything lower is refused, however it comes. Null: none.'),
+            'highest' => $schema->number()->nullable()->description('As lowest, the highest value it takes.'),
+            'longest' => $schema->integer()->min(1)->max(TableLimits::LONGEST)->nullable()->description('For varchar, text, email, url and phone columns: the most characters it takes; anything longer is refused. Null: any length.'),
+        ];
+    }
+
+    /**
+     * Rules for those settings, under each of `$key`'s items.
+     *
+     * @return array<string, mixed>
+     */
+    protected function settingsRules(string $key): array
+    {
+        return [
+            "{$key}.*.currency" => ['sometimes', 'nullable', 'string', 'max:8'],
+            "{$key}.*.decimals" => ['sometimes', 'nullable', 'integer', 'min:0', 'max:6'],
+            "{$key}.*.lowest" => ['sometimes', 'nullable', 'numeric'],
+            "{$key}.*.highest" => ['sometimes', 'nullable', 'numeric'],
+            "{$key}.*.longest" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.TableLimits::LONGEST],
+        ];
+    }
+
+    /**
+     * A column's settings as given, put into what it keeps: each only on a
+     * kind it means something for, null taking it away.
+     *
+     * @param  array<string, mixed>  $meta
+     * @param  array<string, mixed>  $given
+     * @return array<string, mixed>
+     *
+     * @throws TableProblem when a setting doesn't suit the column's kind
+     */
+    protected function settingsInto(array $meta, string $type, string $label, array $given): array
+    {
+        $refuse = fn (string $setting, string $kinds) => throw new TableProblem("\"{$label}\" holds {$type}; only {$kinds} columns take \"{$setting}\".");
+
+        if (array_key_exists('currency', $given)) {
+            in_array($type, ['currency', 'formula'], true) || $refuse('currency', 'currency and formula');
+            $meta['currencySymbol'] = $given['currency'] === null ? ($type === 'formula' ? '' : null) : (string) $given['currency'];
+        }
+
+        if (array_key_exists('decimals', $given)) {
+            in_array($type, self::PLACED, true) || $refuse('decimals', 'numeric, currency, percent and formula');
+            $meta['decimals'] = $given['decimals'] === null ? null : (int) $given['decimals'];
+        }
+
+        $limits = is_array($meta['limits'] ?? null) ? $meta['limits'] : [];
+
+        foreach (['lowest' => 'min', 'highest' => 'max'] as $from => $to) {
+            if (array_key_exists($from, $given)) {
+                in_array($type, TableLimits::KINDS, true) || $refuse($from, 'integer, numeric, currency and percent');
+                $limits[$to] = $given[$from] === null ? null : $given[$from] + 0;
+            }
+        }
+
+        if (array_key_exists('longest', $given)) {
+            in_array($type, TableLimits::WORDS, true) || $refuse('longest', 'varchar, text, email, url and phone');
+            $limits['longest'] = $given['longest'] === null ? null : (int) $given['longest'];
+        }
+
+        if (isset($limits['min'], $limits['max']) && $limits['max'] < $limits['min']) {
+            throw new TableProblem("\"{$label}\"'s highest ({$limits['max']}) can't be below its lowest ({$limits['min']}).");
+        }
+
+        $limits = array_filter($limits, fn ($value) => $value !== null);
+
+        if (array_key_exists('limits', $meta) || $limits !== []) {
+            $meta['limits'] = $limits === [] ? null : $limits;
+        }
+
+        return $meta;
+    }
+
+    /**
+     * What a column keeps beyond its kind, as the settings it is given by.
+     *
+     * @return array<string, mixed>
+     */
+    private function describeSettings(TableColumn $column): array
+    {
+        $meta = $column->options_meta ?? [];
+        $meta = array_is_list($meta) ? [] : $meta;
+        $limits = is_array($meta['limits'] ?? null) ? $meta['limits'] : [];
+
+        return [
+            'currency' => in_array($column->type, ['currency', 'formula'], true) && ($meta['currencySymbol'] ?? '') !== '' ? $meta['currencySymbol'] : null,
+            'decimals' => in_array($column->type, self::PLACED, true) && is_int($meta['decimals'] ?? null) ? $meta['decimals'] : null,
+            'lowest' => in_array($column->type, TableLimits::KINDS, true) && is_numeric($limits['min'] ?? null) ? $limits['min'] + 0 : null,
+            'highest' => in_array($column->type, TableLimits::KINDS, true) && is_numeric($limits['max'] ?? null) ? $limits['max'] + 0 : null,
+            'longest' => TableLimits::longestOf($column),
+        ];
     }
 
     /** How a formula is written, for the schemas that take one */
@@ -206,13 +315,14 @@ abstract class TableTool extends FiledTool
             "{$key}.*.choices.*" => ['string', 'max:120'],
             "{$key}.*.expression" => ['nullable', 'string', 'max:'.Parser::MAX_LENGTH],
             "{$key}.*.summary" => ['nullable', Rule::in(TableFormulas::SUMMARIES)],
+            ...$this->settingsRules($key),
         ];
     }
 
     /**
      * Adds columns to the table, last in line.
      *
-     * @param  list<array{label: string, type?: string|null, choices?: list<string>|null, expression?: string|null, summary?: string|null}>  $columns
+     * @param  list<array<string, mixed>>  $columns  each with its label, and its type, choices, expression, summary and settings (settingsInto) when given
      *
      * @throws TableProblem when a formula can't be worked out
      */
@@ -228,11 +338,11 @@ abstract class TableTool extends FiledTool
             TableStorage::newColumn($table, [
                 'label' => $column['label'],
                 'type' => $type,
-                'options_meta' => array_filter([
+                'options_meta' => $this->settingsInto(array_filter([
                     'options' => $this->options($column['choices'] ?? []),
                     'expression' => $type === 'formula' ? $column['expression'] : null,
                     'summary' => $column['summary'] ?? null,
-                ], fn ($value) => $value !== null),
+                ], fn ($value) => $value !== null), $type, $column['label'], array_filter($column, fn ($value) => $value !== null)),
             ]);
         }
 
