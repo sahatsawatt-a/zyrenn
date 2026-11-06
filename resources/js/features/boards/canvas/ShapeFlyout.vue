@@ -24,6 +24,8 @@ const props = defineProps<{
     kitFirst?: boolean;
     circuit?: boolean;
     lean?: boolean;
+    // What this kind of board offers (features/boards/kinds)
+    offers?: (tool: Tool) => boolean;
 }>();
 
 const emit = defineEmits<{
@@ -42,11 +44,21 @@ const search = defineModel<string>('search', { required: true });
 // What is wanted most comes first: on a prototype's board the UI kit, in a
 // circuit the parts to wire up -- which only a circuit has
 const ordered = computed(() => {
-    const kept = props.lean
-        ? groups.filter((group) => group.fold === 'Breadboard')
-        : props.circuit
-          ? groups
-          : groups.filter((group) => group.fold !== 'Breadboard');
+    const kept = (
+        props.lean
+            ? groups.filter((group) => group.fold === 'Breadboard')
+            : props.circuit
+              ? groups
+              : groups.filter((group) => group.fold !== 'Breadboard')
+    )
+        // Only what this kind of board offers, and no heading with nothing under it
+        .map((group) => ({
+            ...group,
+            entries: group.entries.filter(
+                (entry) => props.offers?.(entry.tool) ?? true,
+            ),
+        }))
+        .filter((group) => group.entries.length > 0);
     const first: Fold | null = props.circuit
         ? 'Breadboard'
         : props.kitFirst

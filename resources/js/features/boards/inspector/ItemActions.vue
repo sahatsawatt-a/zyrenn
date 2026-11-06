@@ -142,7 +142,7 @@ const emit = defineEmits<{
     </div>
 </template>
 
-<style scoped>
+<style>
 .inspector-actions {
     display: flex;
     gap: 2px;

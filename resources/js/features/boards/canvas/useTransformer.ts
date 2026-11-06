@@ -5,6 +5,8 @@ import { isSymbol, snapped } from '../circuit/symbols';
 import type { Item } from '../model/items';
 import { isConnector } from '../model/items';
 import type { useBoard } from './useBoard';
+import { onGrid, snapGrid } from './useSnapGrid';
+import { useCad } from '@/features/cad/context';
 
 type Handles = {
     board: ReturnType<typeof useBoard>;
@@ -28,6 +30,8 @@ export function useTransformer({
     editingId,
     applyTransform,
 }: Handles) {
+    const cad = useCad();
+
     // The handles follow their nodes as those move or resize by themselves;
     // what they are bound to only changes with the selection or what is on
     // the board
@@ -94,6 +98,21 @@ export function useTransformer({
             board.selected.value
                 .filter(isSymbol)
                 .forEach((item) => Object.assign(item, snapped(item)));
+            // Kept to a grid (not on a CAD board), a box let go of has its
+            // edges on it -- a box turned, a line or a drawing is left be
+            const step = cad.value ? 0 : snapGrid.value;
+
+            if (step > 0) {
+                board.selected.value
+                    .filter(
+                        (item) =>
+                            !isSymbol(item) &&
+                            !isConnector(item) &&
+                            item.kind !== 'draw' &&
+                            !item.rotation,
+                    )
+                    .forEach((item) => Object.assign(item, onGrid(item, step)));
+            }
             // A frame stretched over things already there would hide them
             board.settle();
         });

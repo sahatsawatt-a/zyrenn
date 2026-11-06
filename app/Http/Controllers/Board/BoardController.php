@@ -97,6 +97,10 @@ class BoardController extends Controller
             return to_route('circuits.show', $board);
         }
 
+        if ($board->isPresentation()) {
+            return to_route('presentations.show', $board);
+        }
+
         return self::page($board);
     }
 
@@ -122,6 +126,8 @@ class BoardController extends Controller
             'cad' => $board->isCad() ? ($board->cad ?? Board::CAD_DEFAULTS) : null,
             // A breadboard wired and run (#105), drawn as a circuit
             'circuit' => $board->isCircuit(),
+            // Which kind it is, for the tools it offers (features/boards/kinds)
+            'kind' => $board->kind,
         ]);
     }
 
@@ -219,6 +225,13 @@ class BoardController extends Controller
             return to_route('projects.prototypes.index', $board->project);
         }
 
+        // A presentation goes back to its presentations
+        if ($board->isPresentation()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Presentation deleted.')]);
+
+            return redirect(self::ownerRoute($owner, 'presentations.index'));
+        }
+
         // A drawing goes back to its drawings
         if ($board->isCad()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Drawing deleted.')]);
@@ -245,7 +258,7 @@ class BoardController extends Controller
     public function pick(Request $request): JsonResponse
     {
         return $this->picker($request, 'boards', fn (Owner $owner) => $owner->boardsAndPrototypes()
-            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT]), ['kind'], fn (Board $board) => ['kind' => $board->kind]);
+            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT, Board::PRESENTATION]), ['kind'], fn (Board $board) => ['kind' => $board->kind]);
     }
 
     /**

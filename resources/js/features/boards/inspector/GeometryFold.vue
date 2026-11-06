@@ -11,7 +11,13 @@ import type { Item } from '../model/items';
 const props = defineProps<{ item: Item; fixedSize?: boolean }>();
 const emit = defineEmits<{
     resize: [
-        change: { x?: number; y?: number; width?: number; height?: number },
+        change: {
+            x?: number;
+            y?: number;
+            width?: number;
+            height?: number;
+            rotation?: number;
+        },
     ];
 }>();
 
@@ -24,16 +30,20 @@ const FIELDS = [
     { field: 'y', short: 'Y', label: 'Top' },
     { field: 'width', short: 'W', label: 'Width' },
     { field: 'height', short: 'H', label: 'Height' },
+    { field: 'rotation', short: '°', label: 'Turned, in degrees' },
 ] as const;
 
+// A frame is not turned, and a real part only by quarters (R)
 const fields = computed(() =>
     props.fixedSize
         ? FIELDS.filter((one) => one.field === 'x' || one.field === 'y')
-        : FIELDS,
+        : FIELDS.filter(
+              (one) => one.field !== 'rotation' || props.item.kind !== 'frame',
+          ),
 );
 
 const onNumber = (
-    field: 'x' | 'y' | 'width' | 'height',
+    field: 'x' | 'y' | 'width' | 'height' | 'rotation',
     value: number | null,
 ) => {
     if (value !== null && Number.isFinite(value)) {

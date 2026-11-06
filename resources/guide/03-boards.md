@@ -36,3 +36,17 @@ A board is an endless whiteboard. Put shapes, sticky notes, words, pictures and 
 :::callout 💡
 A note can show a board, or just one of its frames: type **/board** in the note. It stays up to date as the board changes.
 :::
+
+## Kinds of board
+
+**Boards** in the menu unfolds to the kinds there are. They share one canvas, and each has the tools useful to it and not the rest.
+
+| Kind              | What it's for                             | What it leaves out                                          |
+| ----------------- | ----------------------------------------- | ----------------------------------------------------------- |
+| **Whiteboards**   | Anything: notes, shapes, diagrams, slides | Nothing                                                     |
+| **Presentations** | Slides to show, opening on the first      | Circuit parts and diagram templates                         |
+| **Circuits**      | Breadboards wired and run                 | Everything but parts and wires, unless you ask for the rest |
+| **Laser CAD**     | Parts drawn to cut                        | Notes, connectors, slides, formulas and videos              |
+| **Prototypes**    | Screens to click through, in a project    | Slides, formulas and circuit parts                          |
+
+A whiteboard can become a presentation, or the other way, from **New slide**. Nothing on it changes, only its tools and where it's listed. What is already on a board stays whatever it is, even if that kind wouldn't offer the tool that drew it.

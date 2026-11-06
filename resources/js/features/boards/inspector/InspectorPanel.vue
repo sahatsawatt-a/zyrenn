@@ -23,7 +23,9 @@ import GeometryFold from './GeometryFold.vue';
 import PlaySettings from './play/PlaySettings.vue';
 import ScreenPlaySettings from './play/ScreenPlaySettings.vue';
 import type { ProjectTable } from './play/tables';
+import AlignActions from './AlignActions.vue';
 import ItemActions from './ItemActions.vue';
+import type { Alignment, Spacing } from '../model/alignment';
 import LabelSettings from './LabelSettings.vue';
 import LookSettings from './LookSettings.vue';
 import PartSettings from './PartSettings.vue';
@@ -70,6 +72,8 @@ const props = defineProps<{
     // A board with no slides, its frames only holding things together -- a
     // circuit's bench: nothing about pages, notes or animations
     noSlides?: boolean;
+    noSketch?: boolean;
+    noRestyle?: boolean;
     // A circuit with the board's tools put away: what a breadboard's parts,
     // wires and bench are given is what wiring them takes -- not their style
     lean?: boolean;
@@ -79,7 +83,17 @@ const emit = defineEmits<{
     belong: [frame: string | null];
     paint: [string];
     'paint-stroke': [string];
-    resize: [{ width?: number; height?: number; x?: number; y?: number }];
+    resize: [
+        {
+            width?: number;
+            height?: number;
+            x?: number;
+            y?: number;
+            rotation?: number;
+        },
+    ];
+    align: [how: Alignment];
+    space: [how: Spacing];
     duplicate: [];
     remove: [];
     group: [];
@@ -273,6 +287,12 @@ const summary = computed(() => {
                 @duplicate="emit('duplicate')"
                 @remove="emit('remove')"
             />
+            <AlignActions
+                v-if="selection.length > 1"
+                :count="selection.length"
+                @align="emit('align', $event)"
+                @space="emit('space', $event)"
+            />
 
             <!-- A part's name and its value, the two things said of it -->
             <PartSettings
@@ -343,7 +363,7 @@ const summary = computed(() => {
 
             <!-- Lines drawn as by hand, and the whole look in a click -->
             <SketchSettings
-                v-if="!circuitOnly"
+                v-if="!circuitOnly && !noSketch"
                 :selection="selection"
                 @update="emit('update', $event)"
                 @sketch="emit('sketch', $event, false)"
@@ -443,6 +463,8 @@ const summary = computed(() => {
             :deck-ready="deckReady"
             :beside="beside"
             :sketched="sketched"
+            :no-sketch="noSketch"
+            :no-restyle="noRestyle"
             @restyle-board="emit('restyle-board', $event)"
             @sketch="emit('sketch', $event, true)"
             @deck="emit('deck', $event)"

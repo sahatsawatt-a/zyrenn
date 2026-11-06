@@ -42,6 +42,12 @@ import {
 } from '@/routes/boards';
 import { presenterChannel } from '@/features/boards/deck/usePresenterLink';
 import PdfPreview from '@/components/media/PdfPreview.vue';
+import { kind as boardKind } from '@/routes/boards';
+import {
+    index as presentationsOwnIndex,
+    show as presentationShow,
+} from '@/routes/presentations';
+import { index as presentationsProjectIndex } from '@/routes/projects/presentations';
 import PrototypeBar from '@/features/prototypes/PrototypeBar.vue';
 import CadBar from '@/features/cad/CadBar.vue';
 import type { CadSettings } from '@/features/cad/context';
@@ -77,6 +83,7 @@ const props = defineProps<{
     prototype: PrototypeSettings | null;
     // A CAD board's sheet and kerf (#97): parts drawn to cut
     cad: CadSettings | null;
+    kind?: string;
     // A circuit (features/circuits): a breadboard and parts to wire up and run
     circuit?: boolean;
     // A prototype's project's tables, for its screens to list and save to
@@ -89,16 +96,23 @@ const props = defineProps<{
 
 // A prototype is drawn here as a board, but is called what it is, and its
 // way back is to its project's prototypes
+const presentation = props.kind === 'presentation';
 const noun = props.prototype
     ? 'prototype'
     : props.cad
       ? 'drawing'
       : props.circuit
         ? 'circuit'
-        : 'board';
+        : presentation
+          ? 'presentation'
+          : 'board';
 const untitled = `Untitled ${noun}`;
 const cadIndex = owned(cadOwnIndex, cadProjectIndex);
 const circuitsIndex = owned(circuitsOwnIndex, circuitsProjectIndex);
+const presentationsIndex = owned(
+    presentationsOwnIndex,
+    presentationsProjectIndex,
+);
 const listOf = () =>
     props.prototype && currentProject()
         ? prototypesIndex(currentProject()!.ref_id)
@@ -106,7 +120,9 @@ const listOf = () =>
           ? cadIndex()
           : props.circuit
             ? circuitsIndex()
-            : index();
+            : presentation
+              ? presentationsIndex()
+              : index();
 
 // The canvas, for the prototype's bar to go to and add screens
 const canvas = ref<InstanceType<typeof BoardCanvas> | null>(null);
@@ -196,7 +212,9 @@ watchEffect(() => {
                   ? { title: 'Laser CAD', href: listOf() }
                   : props.circuit
                     ? { title: 'Circuits', href: listOf() }
-                    : { title: 'Boards', href: index() },
+                    : presentation
+                      ? { title: 'Presentations', href: listOf() }
+                      : { title: 'Boards', href: index() },
             ...props.breadcrumbs.map((crumb) => ({
                 title: crumb.name,
                 href: index({ query: { folder: crumb.ref_id } }),
@@ -209,11 +227,19 @@ watchEffect(() => {
                       ? cadShow(props.board.ref_id)
                       : props.circuit
                         ? circuitShow(props.board.ref_id)
-                        : show(props.board.ref_id),
+                        : presentation
+                          ? presentationShow(props.board.ref_id)
+                          : show(props.board.ref_id),
             },
         ],
     });
 });
+
+// A whiteboard made a presentation, or back: what is on it is saved first
+async function changeKind(kind: 'board' | 'presentation') {
+    await freshen();
+    router.patch(boardKind(props.board.ref_id).url, { kind });
+}
 
 function onBoardChange(next: Item[]): void {
     // Shared, the collaboration server keeps the board
@@ -555,6 +581,8 @@ const statusLabel = computed(() => {
         :tables="props.tables"
         :cad="props.cad"
         :circuit="props.circuit"
+        :kind="props.kind"
+        @change-kind="changeKind"
         @change="onBoardChange"
         @deck="onDeckChange"
     >

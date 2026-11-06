@@ -42,3 +42,10 @@ Drag the bare board with one finger to move it, and pinch with two to zoom. On a
 ## In the dark
 
 When the app is dark, so is the board's background. What is on the board keeps its own colours, so a board looks the same to everyone.
+
+## Exact placing
+
+- **Arrow keys** move what is selected by one pixel, or ten with **Shift**. A run of presses is one thing to undo. A frame takes along what is on it.
+- **Position and size**, in the panel on the right, also takes an angle under **°**. It turns about the shape's middle, as the handle does.
+- With two or more things selected, the row under the actions lines up their left edges, middles or right edges, or their tops, middles or bottoms. They line up with the outermost one, and a group moves as one. Whatever is locked stays out of it.
+- With three or more, the last two buttons make the gaps the same across or down. The two at the ends stay where they are.

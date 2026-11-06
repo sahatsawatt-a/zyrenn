@@ -1,6 +1,6 @@
 # Prototypes
 
-**Where to find it:** Top-left switcher > choose a project > Menu > **Prototypes**. It only shows in a project whose type includes it.
+**Where to find it:** Top-left switcher > choose a project > Menu > **Boards** > **Prototypes**. It only shows in a project whose type includes it.
 
 A prototype is a set of clickable screens you can show someone before anything is built. It looks and behaves like the real thing, so you can agree on the idea early, when changes are cheap.
 

@@ -53,6 +53,9 @@ class Board extends Model
     /** A breadboard wired and run (#105): its parts drawn as they look, an Arduino and its sketch. */
     public const CIRCUIT = 'circuit';
 
+    /** Slides to show: a board with the tools for slides and not the rest. */
+    public const PRESENTATION = 'presentation';
+
     /** A CAD board's sheet, as a new one starts. */
     public const CAD_DEFAULTS = ['width' => 300, 'height' => 200, 'thickness' => 3, 'material' => 'plywood', 'kerf' => 0.15];
 
@@ -185,6 +188,11 @@ class Board extends Model
     public function isCircuit(): bool
     {
         return $this->kind === self::CIRCUIT;
+    }
+
+    public function isPresentation(): bool
+    {
+        return $this->kind === self::PRESENTATION;
     }
 
     /**

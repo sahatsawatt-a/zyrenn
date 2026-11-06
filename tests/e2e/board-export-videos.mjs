@@ -42,7 +42,7 @@ await runBoard(
             rmSync(dir, { recursive: true, force: true });
             tinker(
                 `App\\Models\\Board\\Board::whereIn('ref_id', ['${withVideo}', '${without}'])->get()->each->delete();
-                 App\\Models\\Drive\\DriveFile::where('ref_id', '${film}')->first()?->delete(); echo 'ok';`.replace(
+                 App\\Models\\Drive\\DriveFile::where('ref_id', '${film}')->first()?->forceDelete(); echo 'ok';`.replace(
                     /\n\s*/g,
                     ' ',
                 ),

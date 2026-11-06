@@ -46,7 +46,14 @@ const props = defineProps<{
     // ...with the board's other tools put away: only picking, wires and the
     // parts, and the way to have the rest back
     lean?: boolean;
+    // What this kind of board offers (features/boards/kinds)
+    offers?: (tool: Tool) => boolean;
+    pictures?: boolean;
+    videos?: boolean;
+    templates?: boolean;
 }>();
+
+const offered = (entry: Entry) => props.offers?.(entry.tool) ?? true;
 
 const emit = defineEmits<{
     'update:tool': [Tool];
@@ -69,7 +76,9 @@ const emit = defineEmits<{
 // A circuit, its board tools put away: Select, and the connector, which
 // draws its wires
 const beforeShown = computed(() =>
-    props.lean ? before.filter((entry) => entry.tool === 'select') : before,
+    props.lean
+        ? before.filter((entry) => entry.tool === 'select')
+        : before.filter(offered),
 );
 
 // Of those, the ones a phone's bar still has room for
@@ -77,15 +86,19 @@ const afterShown = computed(() =>
     props.lean
         ? [{ ...after[0], label: 'Wire' }]
         : props.compact
-          ? after.filter((entry) =>
-                ['arrow', 'draw', 'eraser'].includes(entry.tool),
+          ? after.filter(
+                (entry) =>
+                    offered(entry) &&
+                    ['arrow', 'draw', 'eraser'].includes(entry.tool),
             )
-          : after,
+          : after.filter(offered),
 );
 const afterFolded = computed(() =>
     props.lean
         ? []
-        : after.filter((entry) => !afterShown.value.includes(entry)),
+        : after.filter(
+              (entry) => offered(entry) && !afterShown.value.includes(entry),
+          ),
 );
 
 const more = ref(false);
@@ -204,6 +217,7 @@ const pickShape = (entry: Entry) => {
                         :kit-first="kitFirst"
                         :circuit="circuit"
                         :lean="lean"
+                        :offers="offers"
                         @pick="pickShape"
                         @circuit-text="circuitFromText"
                         @board-tools="emit('board-tools', $event)"
@@ -280,6 +294,7 @@ const pickShape = (entry: Entry) => {
                             {{ entry.label }}
                         </button>
                         <button
+                            v-if="pictures !== false"
                             type="button"
                             class="more-item"
                             data-test="open-image-picker"
@@ -289,6 +304,7 @@ const pickShape = (entry: Entry) => {
                             Picture
                         </button>
                         <button
+                            v-if="videos !== false"
                             type="button"
                             class="more-item"
                             data-test="open-video-picker"
@@ -297,8 +313,9 @@ const pickShape = (entry: Entry) => {
                             <Clapperboard class="size-[18px]" />
                             Video
                         </button>
-                        <span class="more-rule" />
+                        <span v-if="templates !== false" class="more-rule" />
                         <button
+                            v-if="templates !== false"
                             type="button"
                             class="more-item"
                             data-test="board-templates"
@@ -325,7 +342,7 @@ const pickShape = (entry: Entry) => {
         <span class="rail-divider" />
 
         <Tip
-            v-if="!compact && !lean"
+            v-if="!compact && !lean && pictures !== false"
             text="Add a picture: from this computer, your Drive, a link, or SVG markup"
         >
             <button
@@ -339,7 +356,7 @@ const pickShape = (entry: Entry) => {
             </button>
         </Tip>
         <Tip
-            v-if="!compact && !lean"
+            v-if="!compact && !lean && videos !== false"
             text="Add a video: from this computer, your Drive, or a link. It plays on the board."
         >
             <button

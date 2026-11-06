@@ -5,6 +5,7 @@ import {
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Button } from '@/components/ui/button';
@@ -13,8 +14,15 @@ import { SLIDE_LAYOUTS } from '@/features/boards/deck/deck';
 
 // A new slide, laid out: each layout drawn small, as boxes where its words
 // and picture go, so it is chosen by how it looks.
-defineProps<{ compact?: boolean }>();
-const emit = defineEmits<{ add: [layout: SlideLayout] }>();
+defineProps<{
+    compact?: boolean;
+    // What it can be turned into, where a board can: its tools change, not what is on it
+    changeTo?: 'board' | 'presentation' | null;
+}>();
+const emit = defineEmits<{
+    add: [layout: SlideLayout];
+    change: [kind: 'board' | 'presentation'];
+}>();
 
 // Titles are drawn as a bar, words as the block they fill, a picture as a
 // dashed box: what each part of a 960 x 540 slide is, in the preview's 48 x 27
@@ -82,6 +90,19 @@ const drawn = (part: SlideLayout['parts'][number]) => {
                 </span>
                 {{ layout.label }}
             </DropdownMenuItem>
+            <template v-if="changeTo">
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    data-test="board-change-kind"
+                    @select="emit('change', changeTo!)"
+                >
+                    {{
+                        changeTo === 'presentation'
+                            ? 'Make this a presentation'
+                            : 'Make this a whiteboard'
+                    }}
+                </DropdownMenuItem>
+            </template>
         </DropdownMenuContent>
     </DropdownMenu>
 </template>

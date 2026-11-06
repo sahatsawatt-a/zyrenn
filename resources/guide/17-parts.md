@@ -1,6 +1,6 @@
 # Parts
 
-**Where to find it:** Menu > **Parts**.
+**Where to find it:** Menu > **Help** > **Parts**.
 
 Parts is the catalogue of electronic parts and 3D models the app knows: what they look like, what they're rated for, and how they connect. Circuits and Designs use the same parts.
 

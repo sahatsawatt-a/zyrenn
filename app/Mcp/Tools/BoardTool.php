@@ -76,6 +76,7 @@ abstract class BoardTool extends FiledTool
                 : []),
             // A circuit says so: a breadboard wired and run
             ...($thing->kind === Board::CIRCUIT ? ['kind' => Board::CIRCUIT] : []),
+            ...($thing->kind === Board::PRESENTATION ? ['kind' => Board::PRESENTATION] : []),
         ];
     }
 
@@ -91,6 +92,7 @@ abstract class BoardTool extends FiledTool
             Board::PROTOTYPE => route('prototypes.show', $thing),
             Board::CAD => route('cad.show', $thing),
             Board::CIRCUIT => route('circuits.show', $thing),
+            Board::PRESENTATION => route('presentations.show', $thing),
             default => parent::urlOf($thing),
         };
     }

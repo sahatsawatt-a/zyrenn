@@ -47,8 +47,17 @@ type Keys = {
     removeSelection: () => void;
     /** Turns the selected parts a quarter turn; false when there are none. */
     turnSelection: () => boolean;
+    /** Moves what is selected by the arrows; false when nothing can move. */
+    nudgeSelection: (dx: number, dy: number) => boolean;
     /** Whether a tool is there to be picked: a circuit can put most away. */
     offered?: (tool: Tool) => boolean;
+};
+
+const ARROWS: Record<string, [number, number]> = {
+    ArrowLeft: [-1, 0],
+    ArrowRight: [1, 0],
+    ArrowUp: [0, -1],
+    ArrowDown: [0, 1],
 };
 
 /**
@@ -68,6 +77,7 @@ export function useShortcuts({
     stopPresenting,
     removeSelection,
     turnSelection,
+    nudgeSelection,
     offered = () => true,
 }: Keys) {
     useEventListener(window, 'keydown', (event: KeyboardEvent) => {
@@ -133,6 +143,29 @@ export function useShortcuts({
         }
 
         const meta = event.ctrlKey || event.metaKey;
+
+        // The arrows move what is selected: one pixel, or ten with Shift. A
+        // slider or a list holding the focus keeps them for itself
+        const nudge = ARROWS[event.key];
+
+        if (
+            nudge &&
+            !meta &&
+            !(
+                focused instanceof Element &&
+                focused.closest(
+                    'input, select, [role="slider"], [role="tab"], [role="radio"]',
+                )
+            )
+        ) {
+            const by = event.shiftKey ? 10 : 1;
+
+            if (nudgeSelection(nudge[0] * by, nudge[1] * by)) {
+                event.preventDefault();
+            }
+
+            return;
+        }
 
         if (meta && event.key.toLowerCase() === 'z') {
             event.preventDefault();

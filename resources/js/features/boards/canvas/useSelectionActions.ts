@@ -1,11 +1,15 @@
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
+import { aligned, spaced } from '../model/alignment';
+import type { Alignment, Moves, Spacing } from '../model/alignment';
 import { boundsOf, overlaps } from '../model/geometry';
 import { nameOf as itemName } from '../model/items';
 import type { Item } from '../model/items';
 import { carriedBy, movedBy, notesOf } from '../model/slides';
 import type { useBoard } from './useBoard';
 import type { useCamera } from './useCamera';
+import { gridStep, snapGrid } from './useSnapGrid';
+import { useCad } from '@/features/cad/context';
 
 type SelectionActions = {
     board: ReturnType<typeof useBoard>;
@@ -125,6 +129,7 @@ export function useSelectionActions({
         y?: number;
         width?: number;
         height?: number;
+        rotation?: number;
     }) => {
         const item = board.selected.value[0];
 
@@ -152,7 +157,111 @@ export function useSelectionActions({
         if (change.width !== undefined) item.width = Math.max(12, change.width);
         if (change.height !== undefined)
             item.height = Math.max(12, change.height);
+
+        // Turned about its own middle, as the handle turns it
+        if (change.rotation !== undefined) {
+            const halfW = item.width / 2;
+            const halfH = item.height / 2;
+            const from = (item.rotation * Math.PI) / 180;
+            const to = (change.rotation * Math.PI) / 180;
+
+            item.x +=
+                halfW * Math.cos(from) -
+                halfH * Math.sin(from) -
+                (halfW * Math.cos(to) - halfH * Math.sin(to));
+            item.y +=
+                halfW * Math.sin(from) +
+                halfH * Math.cos(from) -
+                (halfW * Math.sin(to) + halfH * Math.cos(to));
+            item.rotation = ((change.rotation % 360) + 360) % 360;
+        }
     };
 
-    return { pickLayer, askingNotes, removeSelection, resizeSelection };
+    // Each thing moved, and what a frame among them carries
+    const moveItems = (moves: Moves) => {
+        const byId = board.byId.value;
+
+        for (const [id, { dx, dy }] of moves) {
+            const item = byId.get(id);
+
+            if (!item) {
+                continue;
+            }
+
+            if (item.kind === 'frame') {
+                for (const other of carriedBy(board.items.value, [item.id])) {
+                    if (!moves.has(other.id)) {
+                        Object.assign(other, movedBy(other, dx, dy));
+                    }
+                }
+            }
+
+            Object.assign(item, movedBy(item, dx, dy));
+        }
+    };
+
+    const applyMoves = (moves: Moves) => {
+        if (moves.size) {
+            board.commit();
+            moveItems(moves);
+        }
+    };
+
+    const alignSelection = (how: Alignment) =>
+        applyMoves(aligned(board.selected.value, how));
+
+    const spaceSelection = (how: Spacing) =>
+        applyMoves(spaced(board.selected.value, how));
+
+    // A run of presses of an arrow is one thing to undo
+    const NUDGES_RUN = 600;
+    let lastNudge = 0;
+
+    const cad = useCad();
+
+    /**
+     * Moved a little by the arrows; false with nothing that can move. Kept to
+     * a grid (not on a CAD board), an arrow takes the selection's left or top
+     * side to the next line of it, a big step (Shift) five lines on.
+     */
+    const nudgeSelection = (dx: number, dy: number): boolean => {
+        const moving = board.selected.value.filter((item) => !item.locked);
+
+        if (!moving.length) {
+            return false;
+        }
+
+        const step = cad.value ? 0 : snapGrid.value;
+
+        if (step > 0) {
+            const boxes = moving.map(boundsOf);
+            const left = Math.min(...boxes.map((box) => box.x));
+            const top = Math.min(...boxes.map((box) => box.y));
+            const lines = Math.max(Math.abs(dx), Math.abs(dy)) >= 10 ? 5 : 1;
+
+            dx = dx ? gridStep(left, Math.sign(dx), step, lines) : 0;
+            dy = dy ? gridStep(top, Math.sign(dy), step, lines) : 0;
+        }
+
+        const now = performance.now();
+
+        if (now - lastNudge > NUDGES_RUN) {
+            board.commit();
+        }
+
+        lastNudge = now;
+        moveItems(new Map(moving.map((item) => [item.id, { dx, dy }])));
+
+        return true;
+    };
+
+    return {
+        pickLayer,
+        askingNotes,
+        removeSelection,
+        resizeSelection,
+        alignSelection,
+        spaceSelection,
+        nudgeSelection,
+    };
 }

@@ -26,12 +26,15 @@ defineProps<{
     prototype?: boolean;
     // A circuit with the board's tools put away: no templates to start from
     lean?: boolean;
+    // What it can be turned into, by asking
+    changeTo?: 'board' | 'presentation' | null;
 }>();
 const showValues = defineModel<boolean>('showValues', { required: true });
 const readingSchema = defineModel<boolean>('readingSchema', {
     required: true,
 });
 const emit = defineEmits<{
+    changeKind: [kind: 'board' | 'presentation'];
     templates: [];
     addSlide: [layout: SlideLayout];
     present: [];
@@ -114,7 +117,9 @@ const emit = defineEmits<{
             <SlideMenu
                 v-if="!prototype"
                 :compact="compact"
+                :change-to="changeTo"
                 @add="emit('addSlide', $event)"
+                @change="emit('changeKind', $event)"
             />
 
             <button

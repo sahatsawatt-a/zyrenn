@@ -25,6 +25,7 @@ import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
 import { boardToolsOn, circuitTool } from '@/features/circuits/boardTools';
+import { KINDS, kindOf } from '../kinds';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
 import type { Deck } from '../deck/deck';
@@ -139,6 +140,8 @@ const props = withDefaults(
         cad?: CadSettings | null;
         // A circuit (features/circuits): a breadboard and parts to wire up and run
         circuit?: boolean;
+        // Which kind of board it is, by name
+        kind?: string;
     }>(),
     {
         items: null,
@@ -160,7 +163,11 @@ const props = withDefaults(
 // A CAD board: everything drawn on it hears so (features/cad/context)
 provideCad(computed(() => props.cad));
 
-const emit = defineEmits<{ change: [Item[]]; deck: [Deck | null] }>();
+const emit = defineEmits<{
+    change: [Item[]];
+    deck: [Deck | null];
+    changeKind: [kind: 'board' | 'presentation'];
+}>();
 
 const board = useBoard(props.items);
 
@@ -236,6 +243,15 @@ const tool = ref<Tool>('select');
 // A circuit shows what wiring a breadboard takes, the rest of the board's
 // tools put away until whoever is looking wants them (features/circuits)
 const lean = computed(() => props.circuit && !boardToolsOn.value);
+
+// What this kind of board offers; a circuit's tools can be had back by asking
+const kindTools = computed(() => {
+    const own = KINDS[kindOf(props)];
+
+    return props.circuit && boardToolsOn.value
+        ? { ...KINDS.board, slides: own.slides }
+        : own;
+});
 
 watch(lean, (now) => {
     if (now && !circuitTool(tool.value)) {
@@ -545,8 +561,15 @@ const {
 });
 
 // ------------------------------------------------------------------ Actions
-const { pickLayer, askingNotes, removeSelection, resizeSelection } =
-    useSelectionActions({ board, camera, uncovered });
+const {
+    pickLayer,
+    askingNotes,
+    removeSelection,
+    resizeSelection,
+    alignSelection,
+    spaceSelection,
+    nudgeSelection,
+} = useSelectionActions({ board, camera, uncovered });
 
 // ----------------------------------------------------------------- Circuits
 const {
@@ -638,7 +661,8 @@ useShortcuts({
     stopPresenting,
     removeSelection,
     turnSelection,
-    offered: (wanted) => !lean.value || circuitTool(wanted),
+    nudgeSelection,
+    offered: (wanted) => kindTools.value.offers(wanted),
 });
 
 const contentLayer = useTemplateRef<{ getNode: () => Konva.Layer }>(
@@ -760,8 +784,16 @@ defineExpose({ board, camera });
             :has-circuit="hasCircuit"
             :has-schema="hasSchema"
             :frame-count="board.frames.value.length"
-            :prototype="!!props.prototype || !!props.cad || props.circuit"
-            :lean="lean"
+            :prototype="!kindTools.slides"
+            :lean="!kindTools.templates"
+            :change-to="
+                kindOf(props) === 'board'
+                    ? 'presentation'
+                    : kindOf(props) === 'presentation'
+                      ? 'board'
+                      : null
+            "
+            @change-kind="emit('changeKind', $event)"
             @templates="choosingTemplate = true"
             @add-slide="addSlide"
             @present="startPresenting"
@@ -900,12 +932,7 @@ defineExpose({ board, camera });
                     <!-- The notes a slide has, while picked, and the handle
                          that makes one -->
                     <SlideTies
-                        v-if="
-                            !presenting &&
-                            !props.prototype &&
-                            !props.cad &&
-                            !props.circuit
-                        "
+                        v-if="!presenting && kindTools.slides"
                         :items="board.items.value"
                         :selected="board.selected.value"
                         :by-id="board.byId.value"
@@ -1035,6 +1062,10 @@ defineExpose({ board, camera });
                     :kit-first="!!props.prototype"
                     :circuit="props.circuit"
                     :lean="lean"
+                    :offers="kindTools.offers"
+                    :pictures="kindTools.pictures"
+                    :videos="kindTools.videos"
+                    :templates="kindTools.templates"
                     @board-tools="boardToolsOn = $event"
                     @circuit-text="writingCircuit = true"
                     @templates="choosingTemplate = true"
@@ -1108,7 +1139,9 @@ defineExpose({ board, camera });
             >
                 <InspectorPanel
                     :hide-geometry="!!props.cad"
-                    :no-slides="props.circuit"
+                    :no-slides="!kindTools.slides"
+                    :no-sketch="!kindTools.sketch"
+                    :no-restyle="!kindTools.restyle"
                     :lean="lean"
                     :selection="board.selected.value"
                     :fill="board.selected.value[0]?.fill ?? fillColour"
@@ -1142,6 +1175,8 @@ defineExpose({ board, camera });
                     @paint="paintFill"
                     @paint-stroke="paintStroke"
                     @resize="resizeSelection"
+                    @align="alignSelection"
+                    @space="spaceSelection"
                     :grouped="!!board.selectionGroup.value"
                     :savable="!!props.myShapes"
                     @group="board.group"

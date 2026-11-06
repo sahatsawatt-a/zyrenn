@@ -7,6 +7,7 @@ import {
 } from '@/components/ui/popover';
 import DeckSettings from '../deck/DeckSettings.vue';
 import type { Deck } from '../deck/deck';
+import { SNAP_STEPS, snapGrid } from '../canvas/useSnapGrid';
 import StylePicker from './StylePicker.vue';
 
 // The panel with nothing selected: how to start, and what goes for the whole
@@ -20,6 +21,8 @@ defineProps<{
     beside: 'top' | 'left';
     // Whether anything on it is drawn as by hand
     sketched?: boolean;
+    noSketch?: boolean;
+    noRestyle?: boolean;
 }>();
 const emit = defineEmits<{
     'restyle-board': [choice: { set: string; style: string }];
@@ -37,7 +40,7 @@ const emit = defineEmits<{
         </p>
 
         <!-- Everything at once: one colour set, one style -->
-        <Popover v-if="itemCount">
+        <Popover v-if="itemCount && !noRestyle">
             <PopoverTrigger as-child>
                 <button
                     type="button"
@@ -69,7 +72,7 @@ const emit = defineEmits<{
 
         <!-- Everything drawn as by hand and written in a hand, or crisp -->
         <button
-            v-if="itemCount"
+            v-if="itemCount && !noSketch"
             type="button"
             class="inspector-wide"
             :title="
@@ -83,6 +86,30 @@ const emit = defineEmits<{
             <PenTool class="size-3.5" />
             {{ sketched ? 'Crisp look for the board' : 'Sketch the board' }}
         </button>
+
+        <!-- Dragging kept to a grid, for exact layouts: off unless chosen -->
+        <div
+            class="flex flex-wrap items-center gap-1 text-xs"
+            data-test="snap-grid"
+        >
+            <span class="text-muted-foreground mr-1">Snap to a grid</span>
+            <button
+                v-for="step in SNAP_STEPS"
+                :key="step"
+                type="button"
+                class="rounded-full border px-2 py-0.5"
+                :class="
+                    snapGrid === step
+                        ? 'bg-primary text-primary-foreground border-transparent'
+                        : 'hover:bg-accent'
+                "
+                :aria-pressed="snapGrid === step"
+                :data-test="`snap-${step}`"
+                @click="snapGrid = step"
+            >
+                {{ step ? step : 'Off' }}
+            </button>
+        </div>
 
         <!-- The slides' look, and what is written on each -->
         <DeckSettings

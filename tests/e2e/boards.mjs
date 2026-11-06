@@ -1,6 +1,14 @@
 // A board of one's own: made from the list, saved as it is drawn, and still
 // there on the way back.
-import { SHOTS, open, reopen, runBoard, saved, until } from './harness.mjs';
+import {
+    open,
+    openApp,
+    reopen,
+    runBoard,
+    saved,
+    SHOTS,
+    until,
+} from './harness.mjs';
 
 // Named for this run, so a board left behind by an earlier one is never
 // mistaken for this one
@@ -78,11 +86,8 @@ await runBoard(
             { canvas: false },
         );
 
-        await page
-            .locator('[data-sidebar="menu-button"]')
-            .filter({ hasText: 'Boards' })
-            .first()
-            .click();
+        // The Boards app, as the sidebar names it in its family
+        await openApp(page, 'Whiteboards');
         await page.waitForURL(/boards$/);
         // The list reads what the app has kept, a moment after the board
         // said it was saved: it is opened again until the board is on it

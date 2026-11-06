@@ -17,6 +17,7 @@ import {
     readCircuit,
 } from '@/features/boards/circuit/netlist';
 import { truthTable } from '@/features/boards/circuit/logic';
+import { spiceNetlist } from '@/features/boards/circuit/spice';
 import { boardValues } from '@/features/boards/circuit/values';
 import type { Item } from '@/features/boards/model/items';
 import { copyToClipboard } from '@/lib/utils';
@@ -345,6 +346,15 @@ const copy = async (text: string, what: string) => {
                         data-test="circuit-copy-bom"
                         @click="copy(bomCsv(reading), 'Parts list')"
                         >Copy parts (CSV)</Button
+                    >
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        :disabled="!reading.parts.length"
+                        title="A SPICE netlist, to check it in LTspice or ngspice"
+                        data-test="circuit-copy-spice"
+                        @click="copy(spiceNetlist(reading), 'SPICE netlist')"
+                        >Copy as SPICE</Button
                     >
                     <Button
                         variant="outline"

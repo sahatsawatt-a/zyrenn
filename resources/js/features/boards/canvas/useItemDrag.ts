@@ -11,6 +11,7 @@ import { groupKeys } from '../model/layers';
 import { carriedBy } from '../model/slides';
 import type { Item } from '../model/items';
 import { isConnector, isStroke } from '../model/items';
+import { snapGrid, toGrid as toStep } from './useSnapGrid';
 
 // Items picked up and moved, or resized and turned, on the board (useDrawing):
 // what a frame takes along, lines held free carried with them, the guides they
@@ -222,6 +223,15 @@ export function useItemDrag({ board, camera, stage }: ItemDrag) {
 
                 if (alignment.dx === 0) alignment.dx = toGrid(box.x);
                 if (alignment.dy === 0) alignment.dy = toGrid(box.y);
+            } else if (snapGrid.value > 0) {
+                // Elsewhere, the person's own grid, when they keep to one
+                if (alignment.dx === 0) {
+                    alignment.dx = toStep(box.x, snapGrid.value);
+                }
+
+                if (alignment.dy === 0) {
+                    alignment.dy = toStep(box.y, snapGrid.value);
+                }
             }
 
             return {
