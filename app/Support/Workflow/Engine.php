@@ -763,7 +763,7 @@ final class Engine
             $run,
             $nodeRun,
             $node,
-            new RunScope($trigger?->status === NodeStatus::Succeeded ? $trigger->output : null, $input, $outputs, $skipped),
+            new RunScope($trigger?->status === NodeStatus::Succeeded ? $trigger->output : null, $input, $outputs, $skipped, Definition::envFor($run->version->definition, $run->version->kind)),
             $input,
             $waited,
         );

@@ -720,6 +720,84 @@ await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/expert-workflow-held.png` });
 
+        // The workflow's own values: set in a folded dialog, a run by hand reading the test one
+        const envDefinition = Buffer.from(
+            JSON.stringify({
+                nodes: [
+                    {
+                        id: 'start',
+                        key: 'start',
+                        type: 'trigger.manual',
+                        position: { x: 0, y: 0 },
+                        config: { payload: '{}' },
+                    },
+                    {
+                        id: 'say',
+                        key: 'say',
+                        type: 'output.log',
+                        position: { x: 300, y: 0 },
+                        config: { message: 'to {{ env.api }}' },
+                    },
+                ],
+                edges: [
+                    {
+                        id: 'e',
+                        source: 'start',
+                        sourceHandle: 'out',
+                        target: 'say',
+                    },
+                ],
+            }),
+        ).toString('base64');
+        const envFlow = tinker(
+            `$u = ${user}; $w = new App\\Models\\Workflow\\Workflow; $w->ownedBy($u, $u); $w->title = 'e2e values ${RUN}'; $w->definition = App\\Support\\Workflow\\Definition::normalize(json_decode(base64_decode('${envDefinition}'), true)); $w->save(); echo $w->ref_id;`,
+        );
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Workflow\\Workflow::where('ref_id', '${envFlow}')->delete(); echo 'ok';`,
+            ),
+        );
+        const envOf = () =>
+            tinker(
+                `echo json_encode(App\\Models\\Workflow\\Workflow::where('ref_id', '${envFlow}')->first()->definition['settings']['env'] ?? []);`,
+            );
+        await open(page, `${base}/workflows/${envFlow}`);
+        await page.locator('[data-step="say"]').waitFor();
+        await test('workflow-values').click();
+        await test('workflow-value-add').click();
+        await test('workflow-value-name').fill('api');
+        await test('workflow-value-test').fill('test.example');
+        await test('workflow-value-live').fill('example.com');
+        await soon(
+            'a value set in its folded dialog is kept with the draft',
+            // jsonb keeps its keys in an order of its own: compared field by field
+            async () => {
+                const [value, ...more] = JSON.parse(envOf());
+
+                return (
+                    more.length === 0 &&
+                    value?.name === 'api' &&
+                    value?.test === 'test.example' &&
+                    value?.live === 'example.com'
+                );
+            },
+            async () => envOf(),
+            { timeout: 15000 },
+        );
+        await page.screenshot({ path: `${SHOTS}/expert-workflow-values.png` });
+        await page.keyboard.press('Escape');
+        await page.locator('[data-run]').click();
+        const ranWith = () =>
+            tinker(
+                `echo json_encode(App\\Models\\Workflow\\Workflow::where('ref_id', '${envFlow}')->first()->runs()->latest('id')->first()?->logs()->pluck('message')->all() ?? []);`,
+            );
+        await soon(
+            'a run by hand of the draft reads its test value',
+            async () => ranWith() === '["to test.example"]',
+            async () => ranWith(),
+            { timeout: 30000 },
+        );
+
         // ---- Exercises: the server's clock ----
         const exercise = makeExercise(
             { afterwards },

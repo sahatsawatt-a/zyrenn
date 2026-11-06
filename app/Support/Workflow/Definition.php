@@ -2,6 +2,7 @@
 
 namespace App\Support\Workflow;
 
+use App\Models\Workflow\WorkflowVersion;
 use App\Support\Formula\Formula;
 use App\Support\Formula\FormulaError;
 use Cron\CronExpression;
@@ -28,7 +29,8 @@ use Illuminate\Support\Str;
  *
  * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool, atOnce?: int}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
- * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array<string, mixed>}
+ * @phpstan-type Env array{name: string, test: string, live: string}
+ * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array{env?: list<Env>}}
  * @phpstan-type Problem array{message: string, node?: string, edge?: string}
  */
 final class Definition
@@ -47,6 +49,14 @@ final class Definition
 
     /** The most runs a trigger can be set to let go at once. */
     public const MOST_AT_ONCE = 100;
+
+    /** The most values a workflow can keep (settings.env), and the longest each can be. */
+    public const MOST_ENV = 50;
+
+    public const LONGEST_ENV = 2000;
+
+    /** A value's name, as formulas read it: env.api_url. */
+    public const ENV_NAME = '/^[a-z][a-z0-9_]{0,39}$/';
 
     private const MAX_TEXT = 10000;
 
@@ -263,6 +273,8 @@ final class Definition
             ];
         }
 
+        $env = self::envIn(is_array($raw['settings'] ?? null) ? ($raw['settings']['env'] ?? null) : null, $errors);
+
         if ($errors !== []) {
             throw new DefinitionInvalid(array_values(array_unique($errors)));
         }
@@ -271,7 +283,7 @@ final class Definition
             'schemaVersion' => self::SCHEMA_VERSION,
             'nodes' => array_values($nodes),
             'edges' => array_values($edges),
-            'settings' => [],
+            'settings' => $env === [] ? [] : ['env' => $env],
         ];
     }
 
@@ -669,6 +681,83 @@ final class Definition
     public static function alerting(mixed $given, string $onError): array
     {
         return $given === true && $onError === 'branch' ? ['errorAlert' => true] : [];
+    }
+
+    /**
+     * A workflow's values as kept: each a name formulas read it by
+     * (env.api_url), what a run of the draft reads, and what a published run
+     * does. What can't be kept is said in $errors.
+     *
+     * @param  list<string>  $errors
+     * @return list<Env>
+     */
+    public static function envIn(mixed $given, array &$errors): array
+    {
+        if ($given === null || $given === []) {
+            return [];
+        }
+
+        if (! is_array($given) || ! array_is_list($given)) {
+            $errors[] = 'A workflow\'s values are a list of names, each with a test and a live value.';
+
+            return [];
+        }
+
+        if (count($given) > self::MOST_ENV) {
+            $errors[] = 'A workflow can keep at most '.self::MOST_ENV.' values.';
+
+            return [];
+        }
+
+        $env = [];
+
+        foreach ($given as $at => $value) {
+            $value = is_array($value) ? $value : [];
+            $name = $value['name'] ?? null;
+
+            if (! is_string($name) || ! preg_match(self::ENV_NAME, $name)) {
+                $errors[] = 'Value '.($at + 1).'\'s name must be lowercase letters, digits and _, starting with a letter.';
+
+                continue;
+            }
+
+            if (isset($env[$name])) {
+                $errors[] = "Two values are called \"{$name}\".";
+
+                continue;
+            }
+
+            foreach (['test', 'live'] as $which) {
+                if (! is_scalar($value[$which] ?? '') || mb_strlen((string) ($value[$which] ?? '')) > self::LONGEST_ENV) {
+                    $errors[] = "\"{$name}\"'s {$which} value must be words of at most ".self::LONGEST_ENV.' characters.';
+                }
+            }
+
+            $env[$name] = ['name' => $name, 'test' => (string) ($value['test'] ?? ''), 'live' => (string) ($value['live'] ?? '')];
+        }
+
+        return array_values($env);
+    }
+
+    /**
+     * What a run reads as env: a draft's run (a test version) its test
+     * values, where there are any, and a published run its live ones.
+     *
+     * @param  array<string, mixed>  $definition
+     * @return array<string, string>
+     */
+    public static function envFor(array $definition, string $kind): array
+    {
+        $env = [];
+
+        foreach ((array) ($definition['settings']['env'] ?? []) as $value) {
+            if (is_array($value) && is_string($value['name'] ?? null)) {
+                $test = (string) ($value['test'] ?? '');
+                $env[$value['name']] = $kind === WorkflowVersion::TEST && $test !== '' ? $test : (string) ($value['live'] ?? '');
+            }
+        }
+
+        return $env;
     }
 
     /**

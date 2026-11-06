@@ -9,9 +9,9 @@ use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Support\Workflow\Again;
 use App\Support\Workflow\Definition;
-use App\Support\Workflow\Engine;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\DraftEdits;
+use App\Support\Workflow\Engine;
 use App\Support\Workflow\Layout;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
@@ -169,6 +169,7 @@ abstract class WorkflowTool extends FiledTool
                 ...isset($node['errorAlert']) ? ['error_alert' => true] : [],
                 ...isset($node['atOnce']) ? ['at_once' => $node['atOnce']] : [],
             ], $draft['nodes']),
+            'env' => $draft['settings']['env'] ?? [],
             'joins' => array_map(fn (array $edge) => [
                 'from' => $keys[$edge['source']] ?? $edge['source'],
                 'way' => $edge['sourceHandle'],
@@ -242,6 +243,11 @@ abstract class WorkflowTool extends FiledTool
                 'way' => $schema->string()->max(40),
                 'to' => $schema->string()->max(40)->required(),
             ]))->description('Joins to undo.'),
+            'env' => $schema->array()->max(Definition::MOST_ENV)->nullable()->items($schema->object([
+                'name' => $schema->string()->max(40)->description('What formulas call it: env.name. Lowercase letters, digits and _.')->required(),
+                'test' => $schema->string()->max(Definition::LONGEST_ENV)->description('What a run of the draft reads (run-workflow, Run by hand). Left empty, it reads the live one.'),
+                'live' => $schema->string()->max(Definition::LONGEST_ENV)->description('What a published run reads.'),
+            ]))->description('The workflow\'s values, given whole in place of those it had (null or [] for none): the same workflow reaching a test address or account while it is tried, and the real one once published. Not for secrets: those belong in connections.'),
             'arrange' => $schema->boolean()->description('Lay every step out anew, left to right: the trigger first, a column per step along the way, the steps a step leads to stacked in the order of its ways out. Done anyway when steps are added, taken away or joined and they sat as the app laid them out -- not when someone placed them by hand.'),
         ];
     }
@@ -263,6 +269,8 @@ abstract class WorkflowTool extends FiledTool
             'unjoin' => ['nullable', 'array', 'max:200'],
             'unjoin.*' => ['array'],
             'arrange' => ['nullable', 'boolean'],
+            'env' => ['sometimes', 'nullable', 'array', 'max:'.Definition::MOST_ENV],
+            'env.*' => ['array'],
         ];
     }
 
@@ -313,8 +321,8 @@ abstract class WorkflowTool extends FiledTool
      */
     protected function editedDraft(Workflow $workflow, array $validated): array
     {
-        /** @var array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>} $edits */
-        $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join']));
+        /** @var array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>, env?: list<array<string, mixed>>|null} $edits */
+        $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join', 'env']));
 
         $draft = $workflow->draft();
         $edits = $this->withoutIdleStart($draft, $edits);

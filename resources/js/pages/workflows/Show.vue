@@ -12,6 +12,7 @@ import type { Activity } from '@/features/audit/ActivityList.vue';
 import ConflictDialog from '@/components/common/ConflictDialog.vue';
 import ProblemsButton from '@/features/workflow/components/editor/ProblemsButton.vue';
 import PublishedBadge from '@/features/workflow/components/editor/PublishedBadge.vue';
+import WorkflowValues from '@/features/workflow/components/editor/WorkflowValues.vue';
 import WorkflowVersions from '@/features/workflow/components/editor/WorkflowVersions.vue';
 import RunPanel from '@/features/workflow/components/editor/RunPanel.vue';
 import SaveStatus from '@/features/workflow/components/editor/SaveStatus.vue';
@@ -588,6 +589,18 @@ function takeTheirs() {
             />
 
             <PublishedBadge :publishing="publishing" :compact="compact" />
+
+            <WorkflowValues
+                :model-value="graph.settings.value.env ?? []"
+                :editable="editable"
+                :compact="compact"
+                @update:model-value="
+                    graph.settings.value = {
+                        ...graph.settings.value,
+                        env: $event,
+                    }
+                "
+            />
 
             <WorkflowVersions
                 :ref-id="workflow.ref_id"

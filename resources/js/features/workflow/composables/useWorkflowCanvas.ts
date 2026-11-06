@@ -32,6 +32,11 @@ export function useWorkflowCanvas({
     // Typed by hand: Vue Flow's node type is too deep for ref() to unwrap
     const nodes = ref(first.nodes.map(toNode)) as Ref<Node<StepData>[]>;
     const edges = ref(first.edges.map(toEdge)) as Ref<Edge[]>;
+    // What isn't a step: the workflow's own values (settings.env)
+    // (an empty one comes from PHP as [], which holds nothing)
+    const settingsOf = (copy: Definition): Definition['settings'] =>
+        Array.isArray(copy.settings) ? {} : { ...copy.settings };
+    const settings = ref<Definition['settings']>(settingsOf(first));
 
     const definition = (): Definition => ({
         schemaVersion: first.schemaVersion,
@@ -49,7 +54,7 @@ export function useWorkflowCanvas({
             target: edge.target,
             targetHandle: edge.targetHandle ?? 'in',
         })),
-        settings: {},
+        settings: settings.value.env?.length ? { env: settings.value.env } : {},
     });
 
     // Another copy's steps in place of these, as changes to what the canvas
@@ -57,6 +62,7 @@ export function useWorkflowCanvas({
     // removed -- then only the connections that differ. Handed a whole new set
     // of steps and connections at once, the canvas drops the connections.
     async function replaceSteps(copy: Definition) {
+        settings.value = settingsOf(copy);
         const coming = new Set(copy.nodes.map((step) => step.id));
         const going = nodes.value.filter((node) => !coming.has(node.id));
 
@@ -245,6 +251,7 @@ export function useWorkflowCanvas({
         nodes,
         edges,
         definition,
+        settings,
         replaceSteps,
         moveTo,
         keys,

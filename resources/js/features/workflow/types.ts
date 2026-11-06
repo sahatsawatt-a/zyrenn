@@ -167,11 +167,14 @@ export type StepEdge = {
     targetHandle: string;
 };
 
+// A workflow's own value: env.name in formulas, the test one in a draft's run
+export type EnvValue = { name: string; test: string; live: string };
+
 export type Definition = {
     schemaVersion: number;
     nodes: StepNode[];
     edges: StepEdge[];
-    settings: Record<string, unknown>;
+    settings: { env?: EnvValue[] };
 };
 
 export type Problem = { message: string; node?: string; edge?: string };

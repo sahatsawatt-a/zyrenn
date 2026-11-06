@@ -9,26 +9,31 @@ use Closure;
 
 /**
  * What a step's formulas can name while it runs: trigger (what the run was
- * started with), input (what came from the step before it), and
- * node("key") for any step before it that has finished.
+ * started with), input (what came from the step before it), env (the
+ * workflow's values: a draft's run its test ones, a published run its live
+ * ones), and node("key") for any step before it that has finished.
  */
 final class RunScope implements Callables, Scope
 {
     /**
      * @param  array<string, mixed>  $outputs  the output of each step before this one that succeeded, by key
      * @param  array<string, true>  $skipped  the keys of steps before this one that were skipped
+     * @param  array<string, string>  $env  the workflow's values, by name, as this run reads them (Definition::envFor)
      */
     public function __construct(
         private readonly mixed $trigger,
         private readonly mixed $input,
         private readonly array $outputs = [],
         private readonly array $skipped = [],
+        private readonly array $env = [],
     ) {}
 
     /**
      * All a formula could name, at once, for a step that reads it somewhere
      * formulas don't reach: trigger, input, and what every step before this
      * one gave out, by key.
+     *
+     * Not env: the code runner (docker/code) gives code only these, so far.
      *
      * @return array{trigger: mixed, input: mixed, steps: array<string, mixed>}
      */
@@ -42,7 +47,8 @@ final class RunScope implements Callables, Scope
         return match (mb_strtolower($name)) {
             'trigger' => self::record($this->trigger),
             'input' => self::record($this->input),
-            default => throw new FormulaError("Nothing is called \"{$name}\". A step can read trigger, input, and node(\"key\")."),
+            'env' => self::record($this->env),
+            default => throw new FormulaError("Nothing is called \"{$name}\". A step can read trigger, input, env, and node(\"key\")."),
         };
     }
 
