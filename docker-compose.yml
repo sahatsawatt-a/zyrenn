@@ -374,7 +374,9 @@ services:
         # One 1080p encode at a time: well under this
         mem_limit: 1536m
         cpus: 3
-        pids_limit: 128
+        # ffmpeg starts threads for every core: an edit of three or more
+        # pieces needs more than 128 (x264 failed with error -22)
+        pids_limit: 512
         healthcheck:
             test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/healthz']
             interval: 15s
