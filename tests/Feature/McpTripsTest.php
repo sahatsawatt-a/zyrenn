@@ -77,6 +77,34 @@ class McpTripsTest extends TestCase
         $this->fail("No stop \"{$name}\".");
     }
 
+    public function test_an_agent_sets_a_stop_for_a_time_reads_it_back_and_takes_it_off()
+    {
+        $user = User::factory()->create();
+        $made = UserServer::actingAs($user)->tool(CreateTrip::class, [
+            'title' => 'Lunch booked',
+            'start_date' => '2026-11-03',
+            'days' => [['stops' => [
+                ['name' => 'The Bund', 'lat' => 31.2397, 'lng' => 121.4906, 'minutes' => 60],
+                ['name' => 'Lunch', 'lat' => 31.2304, 'lng' => 121.4737, 'minutes' => 60, 'at' => '13:00'],
+            ]]],
+        ])->assertOk();
+
+        $trip = Trip::where('title', 'Lunch booked')->sole();
+        $lunch = collect($trip->content['days'][0]['stops'])->firstWhere('name', 'Lunch');
+        $this->assertSame('13:00', $lunch['at']);
+
+        // A time that isn't one is refused in words
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'update_stops' => [['id' => $lunch['id'], 'at' => '1pm']]])
+            ->assertHasErrors();
+
+        // "" takes it off
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'update_stops' => [['id' => $lunch['id'], 'at' => '']]])
+            ->assertOk();
+        $after = collect($trip->fresh()->content['days'][0]['stops'])->firstWhere('name', 'Lunch');
+        $this->assertArrayNotHasKey('at', $after);
+        $this->assertNotNull($made);
+    }
+
     public function test_create_trip_lays_out_its_days_hotels_and_flights()
     {
         $user = User::factory()->create();

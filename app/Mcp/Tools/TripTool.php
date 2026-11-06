@@ -77,6 +77,7 @@ abstract class TripTool extends FiledTool
             'minutes' => $schema->integer()->min(0)->max(4320)->description('How long is spent there. A new stop is 60 unless said; a rest 30 where you are, 90 at the hotel.'),
             'cost' => $schema->number()->min(0)->description('What it costs, in the trip\'s currency.'),
             'note' => $schema->string()->max(2000),
+            'at' => $schema->string()->description('A time it is set for, "HH:MM" -- a booking, a show: the day waits for it, or says it would be late. "" takes it off.'),
             'rest' => $schema->string()->enum(['here', 'hotel'])->description('Make it a rest instead of a place to see: "here" is a break wherever you are and needs no lat/lng; "hotel" goes back to the night\'s hotel to rest.'),
             'hours' => $schema->object()->description('Opening hours by weekday, as Google words them, e.g. {"monday": "9 AM–5 PM", "tuesday": "Closed"}.'),
             ...$also,
@@ -151,6 +152,7 @@ abstract class TripTool extends FiledTool
             "{$key}.*.minutes" => ['nullable', 'integer', 'between:0,4320'],
             "{$key}.*.cost" => ['nullable', 'numeric', 'min:0'],
             "{$key}.*.note" => ['nullable', 'string', 'max:2000'],
+            "{$key}.*.at" => ['nullable', 'string', 'regex:/^(([01]\d|2[0-3]):[0-5]\d)?$/'],
             "{$key}.*.rest" => ['nullable', 'in:here,hotel'],
             "{$key}.*.hours" => ['nullable', 'array'],
         ];

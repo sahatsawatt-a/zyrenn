@@ -225,7 +225,7 @@ class UpdateTrip extends TripTool
             $at = TripParts::stayAt($doc, $given['id']);
             $stay = &$doc['stays'][$at];
             $given = $this->fromSaved($owner, $given);
-            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost'])))];
+            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost', 'at'])))];
             $stay['cost'] = $given['cost'] ?? $stay['cost'] ?? 0;
             $stay['checkIn'] = $given['check_in'] ?? $stay['checkIn'];
             $stay['checkOut'] = $given['check_out'] ?? $stay['checkOut'];
