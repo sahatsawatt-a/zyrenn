@@ -70,10 +70,10 @@ await runBoard(
                 (await byTest('tool-symbol:bb_resistor').isVisible()),
         );
         check(
-            "and only they: none of a board's shapes, and the way to have them",
+            "and only they: none of a board's shapes, and no switch to have them",
             (await byTest('tool-rect').count()) === 0 &&
                 (await byTest('electrical-toggle').count()) === 0 &&
-                (await byTest('board-tools-library').isVisible()),
+                (await page.getByText('Board tools').count()) === 0,
         );
         await page.keyboard.press('Escape');
         await byTest('shape-flyout').waitFor({ state: 'hidden' });
@@ -383,26 +383,12 @@ await runBoard(
             String(await looks()),
         );
 
-        // The board's tools wanted after all: all of them, and back again
-        await byTest('breadboard-board-tools').click();
-        await soon(
-            'board tools on: the notes, pens and pictures are back, and its look',
-            async () =>
-                (await bar.locator('[data-test="tool-sticky"]').isVisible()) &&
-                (await bar.locator('[data-test="tool-draw"]').isVisible()) &&
-                (await byTest('open-image-picker').isVisible()) &&
-                (await byTest('style-chip').isVisible()) &&
-                (await byTest('sketch-config').isVisible()) &&
-                (await byTest('breadboard-board-tools').getAttribute(
-                    'aria-pressed',
-                )) === 'true',
-        );
-        await byTest('breadboard-board-tools').click();
-        await soon(
-            'put away again, they go',
-            async () =>
-                (await bar.locator('[data-test="tool-sticky"]').count()) ===
-                    0 && (await looks()) === 0,
+        // A circuit has only the tools that help it: no switch brings a
+        // board's back
+        check(
+            "and no switch brings a board's notes, pens and styles back",
+            (await byTest('breadboard-board-tools').count()) === 0 &&
+                (await bar.locator('[data-test="tool-sticky"]').count()) === 0,
         );
 
         // Its value chosen from those it comes in, in a list under it

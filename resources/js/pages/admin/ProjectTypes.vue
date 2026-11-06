@@ -30,6 +30,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import GroupsEditor from '@/features/apps/GroupsEditor.vue';
+import { IN_HELP } from '@/lib/appFamilies';
 import { update as savePersonal } from '@/routes/admin/personal-layout';
 import { destroy, store, update } from '@/routes/admin/project-types';
 import type { AppGroup, AppKey, ProjectType } from '@/types/apps';
@@ -119,9 +120,20 @@ const layout = computed<Layout>(
             : props.personal),
 );
 
-// A person's own space has no project-only apps
+// The groups as they can be arranged: what is in the Help menu (Parts) is
+// left out, and drops away when a layout is next saved
+const placeable = computed(() =>
+    layout.value.groups.map((group) => ({
+        ...group,
+        apps: group.apps.filter((key) => !IN_HELP.includes(key)),
+    })),
+);
+
+// A person's own space has no project-only apps; what is in the Help menu
+// (Parts) is no app to place
 const available = computed(() =>
     props.apps
+        .filter((app) => !IN_HELP.includes(app.key))
         .filter((app) => type.value || !app.project_only)
         .map((app) => app.key),
 );
@@ -471,7 +483,7 @@ const previewProject = computed(() => (type.value ? 'preview' : null));
 
                 <GroupsEditor
                     :key="chosen"
-                    :groups="layout.groups"
+                    :groups="placeable"
                     :on="layout.on"
                     :available="available"
                     :on-label="type ? 'On for a new project' : 'On at first'"

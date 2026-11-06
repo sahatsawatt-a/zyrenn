@@ -6,7 +6,6 @@ import { computed } from 'vue';
 import SearchField from '@/components/common/SearchField.vue';
 import Tip from '@/components/common/Tip.vue';
 import { PopoverContent } from '@/components/ui/popover';
-import { Switch } from '@/components/ui/switch';
 import type { Tool } from '@/features/boards/model/items';
 import SymbolIcon from '../circuit/SymbolIcon.vue';
 import ShapeIcon from '../inspector/ShapeIcon.vue';
@@ -32,7 +31,6 @@ const emit = defineEmits<{
     // A shape picked: the flyout shuts
     pick: [entry: Entry];
     'circuit-text': [];
-    'board-tools': [on: boolean];
     'place-shape': [shape: MyShape];
     'rename-shape': [shape: MyShape, name: string];
     'remove-shape': [shape: MyShape];
@@ -245,24 +243,6 @@ const unfolded = (fold: Fold) =>
         <p v-if="!shown.length" class="library-empty">
             Nothing matches “{{ search }}”.
         </p>
-
-        <!-- A circuit's other tools, put away until wanted -->
-        <label
-            v-if="circuit"
-            class="library-tools"
-            data-test="board-tools-library"
-        >
-            <span>
-                Board tools
-                <span class="library-tools-hint"
-                    >Shapes, notes, pens and styles</span
-                >
-            </span>
-            <Switch
-                :model-value="!lean"
-                @update:model-value="emit('board-tools', $event)"
-            />
-        </label>
     </PopoverContent>
 </template>
 
@@ -340,24 +320,6 @@ const unfolded = (fold: Fold) =>
     color: var(--primary);
     background-color: color-mix(in oklab, var(--primary) 12%, transparent);
     border-color: var(--primary);
-}
-
-.library-tools {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 0.625rem;
-    padding-top: 0.5rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    border-top: 1px solid var(--border);
-    cursor: pointer;
-}
-.library-tools-hint {
-    display: block;
-    font-weight: 400;
-    color: var(--muted-foreground);
 }
 
 .library-empty {

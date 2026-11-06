@@ -61,7 +61,6 @@ const emit = defineEmits<{
     'add-video': [];
     'circuit-text': [];
     // A circuit's board tools wanted, or put away
-    'board-tools': [on: boolean];
     templates: [];
     schema: [];
     undo: [];
@@ -220,7 +219,6 @@ const pickShape = (entry: Entry) => {
                         :offers="offers"
                         @pick="pickShape"
                         @circuit-text="circuitFromText"
-                        @board-tools="emit('board-tools', $event)"
                         @place-shape="placeShape"
                         @rename-shape="
                             (shape, name) => emit('rename-shape', shape, name)

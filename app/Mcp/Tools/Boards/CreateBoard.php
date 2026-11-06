@@ -2,6 +2,7 @@
 
 namespace App\Mcp\Tools\Boards;
 
+use App\Http\Controllers\Board\PresentationController;
 use App\Mcp\Tools\BoardTool;
 use App\Models\Board\Board;
 use App\Support\Board\BoardItemProblem;
@@ -63,6 +64,7 @@ class CreateBoard extends BoardTool
     {
         return [
             'title' => $schema->string()->max(255)->description('The board title.')->required(),
+            'kind' => $schema->string()->enum([Board::BOARD, Board::PRESENTATION])->description('"board" (the default): a whiteboard with every tool. "presentation": slides to present, opened in Presentations, with no circuit parts or diagram templates; with nothing sent it starts on one empty slide.'),
             'items' => $this->itemsArgument($schema, 'What to put on the board, drawn back to front. An empty board is fine too.'),
             'circuit' => $this->circuitArgument($schema, 'A circuit as text, laid out for you and put on the board (under "items", when both are sent).'),
             'template' => $schema->string()->enum(Templates::ids())->description('A diagram to start the board from, with sample words to change: '.Templates::described().'. Sent with "items", those are drawn over it.'),
@@ -79,12 +81,20 @@ class CreateBoard extends BoardTool
 
         $validated = $request->validate([
             'title' => ['required', 'string', 'max:255'],
+            'kind' => ['nullable', 'string', Rule::in([Board::BOARD, Board::PRESENTATION])],
             'folder' => ['nullable', 'string', 'max:1000'],
             'circuit' => ['nullable', 'string', 'max:'.self::MAX_CIRCUIT],
             'template' => ['nullable', 'string', Rule::in(Templates::ids())],
             ...$this->itemRules(),
             ...$this->deckRules(),
         ]);
+
+        $presentation = ($validated['kind'] ?? null) === Board::PRESENTATION;
+
+        // A presentation has the tools for slides, not those for circuits or diagrams
+        if ($presentation && (filled($validated['circuit'] ?? null) || filled($validated['template'] ?? null) || collect($validated['items'] ?? [])->contains(fn ($item) => is_array($item) && ($item['kind'] ?? null) === 'symbol'))) {
+            return Response::error('A presentation has no circuit parts or diagram templates. Make a board (kind "board") for those, or leave them out.');
+        }
 
         $deck = is_array($validated['deck'] ?? null) ? Deck::merged(null, $validated['deck']) : null;
 
@@ -119,8 +129,10 @@ class CreateBoard extends BoardTool
 
         $board = (new Board([
             'title' => $validated['title'],
-            'content' => $content,
+            // An empty presentation starts on a slide, as one made in the app does
+            'content' => $presentation && $specs === [] ? Deck::content([PresentationController::firstSlide()], $deck) : $content,
         ]))->ownedBy($owner, $user);
+        $board->kind = $presentation ? Board::PRESENTATION : Board::BOARD;
         $board->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
         $board->save();
 

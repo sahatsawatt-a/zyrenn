@@ -10,6 +10,7 @@ import {
     open,
     saved,
     SHOTS,
+    tinker,
     until,
 } from './harness.mjs';
 
@@ -102,6 +103,24 @@ await runBoard(
             path: `${SHOTS}/dash-project.png`,
             fullPage: true,
         });
+
+        // New makes a presentation too, in the project, opened on its slide
+        await page.locator('[data-test="new-menu"]').click();
+        await page.locator('[data-test="new-presentation"]').click();
+        await page.waitForURL(/\/presentations\/\w+$/);
+        const made = page.url().split('/').pop();
+        const kept = JSON.parse(
+            tinker(
+                `$b = App\\Models\\Board\\Board::where('ref_id', '${made}')->first(); echo json_encode([$b?->kind, $b?->project?->ref_id, $b?->content['items'][0]['kind'] ?? null]);`,
+            ),
+        );
+        check(
+            'New makes a presentation in the project, on its first slide',
+            JSON.stringify(kept) ===
+                JSON.stringify(['presentation', project, 'frame']),
+            JSON.stringify(kept),
+        );
+        await open(page, `${base}/p/${project}/dashboard`);
 
         await page.locator('[data-test="project-switcher"]').click();
         await page.getByRole('menuitem', { name: /Personal/ }).click();

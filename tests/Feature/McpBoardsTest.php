@@ -57,6 +57,60 @@ class McpBoardsTest extends TestCase
         $this->assertSame('clip', collect($items)->firstWhere('kind', 'arrow')['to']['item']);
     }
 
+    public function test_create_board_makes_a_presentation_opened_in_presentations_on_its_first_slide()
+    {
+        $user = User::factory()->create();
+
+        UserServer::actingAs($user)
+            ->tool(CreateBoard::class, ['title' => 'Pitch', 'kind' => 'presentation'])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('kind', 'presentation')
+                ->where('item_count', 1)
+                ->where('url', route('presentations.show', $user->boardsAndPrototypes()->sole()))
+                ->etc()
+            );
+
+        $board = $user->boardsAndPrototypes()->sole();
+        $this->assertTrue($board->isPresentation());
+        $this->assertSame('frame', $board->content['items'][0]['kind']);
+
+        // Given slides, it is those, in the deck's look
+        UserServer::actingAs($user)
+            ->tool(CreateBoard::class, [
+                'title' => 'Results',
+                'kind' => 'presentation',
+                'deck' => ['theme' => 'ivory'],
+                'slides' => [['layout' => 'title', 'title' => 'Results']],
+            ])
+            ->assertOk();
+
+        $results = $user->boardsAndPrototypes()->where('title', 'Results')->sole();
+        $this->assertSame(Board::PRESENTATION, $results->kind);
+        $this->assertSame('ivory', $results->content['deck']['theme']);
+
+        // Left out, it is a whiteboard as before
+        UserServer::actingAs($user)->tool(CreateBoard::class, ['title' => 'Plain'])->assertOk();
+        $this->assertSame(Board::BOARD, $user->boards()->where('title', 'Plain')->sole()->kind);
+    }
+
+    public function test_a_presentation_refuses_circuit_parts_and_diagram_templates_in_words()
+    {
+        $user = User::factory()->create();
+
+        foreach ([
+            ['circuit' => 'battery BT1 9V'],
+            ['template' => 'flowchart'],
+            ['items' => [['kind' => 'symbol', 'symbol' => 'resistor', 'text' => 'R1']]],
+        ] as $asked) {
+            UserServer::actingAs($user)
+                ->tool(CreateBoard::class, ['title' => 'Deck', 'kind' => 'presentation', ...$asked])
+                ->assertHasErrors(['A presentation has no circuit parts or diagram templates']);
+        }
+
+        $this->assertSame(0, $user->boardsAndPrototypes()->count());
+    }
+
     public function test_create_board_draws_what_it_was_given()
     {
         $user = User::factory()->create();

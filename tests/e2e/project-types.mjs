@@ -47,6 +47,10 @@ const failedDesk = await runBoard(
             "its preview is a project's: the apps only projects have are in it",
             async () => (await inPreview('inbox').count()) === 1,
         );
+        check(
+            'Parts, in the Help menu, is no app to place',
+            (await editor.locator('[data-app="parts"]').count()) === 0,
+        );
         await soon(
             'and starts as a copy of General: every app in its place',
             async () =>

@@ -39,12 +39,14 @@ import * as circuits from '@/routes/circuits';
 import * as designs from '@/routes/designs';
 import * as exercises from '@/routes/exercises';
 import * as notes from '@/routes/notes';
+import * as presentations from '@/routes/presentations';
 import * as prototypes from '@/routes/prototypes';
 import {
     chat as projectChat,
     dashboard as projectDashboard,
 } from '@/routes/projects';
 import * as projectBoards from '@/routes/projects/boards';
+import * as projectPresentations from '@/routes/projects/presentations';
 import * as projectCad from '@/routes/projects/cad';
 import * as projectCircuits from '@/routes/projects/circuits';
 import * as projectDesigns from '@/routes/projects/designs';
@@ -158,11 +160,17 @@ const projectGlance = computed(() =>
 
 // What each kind is called, looks like and opens with. What makes one: most
 // are made at once; those that ask something first open their list, asking.
+// A presentation is made from New, though what was opened lately names it a
+// board: it comes under the Boards app's switch
+type Made = Kind | 'presentation';
+
 const kinds: Record<
-    Kind,
+    Made,
     {
         label: string;
         app: AppKey;
+        // The app whose switch it goes by, when not its own
+        under?: AppKey;
         show: (ref: string) => RouteDefinition<'get'>;
         store?: { url: () => string };
         list?: (ref: string | null) => RouteDefinition<'get'>;
@@ -179,6 +187,13 @@ const kinds: Record<
         app: 'boards',
         show: boards.show,
         store: owned(boards.store, projectBoards.store),
+    },
+    presentation: {
+        label: 'Presentation',
+        app: 'presentations',
+        under: 'boards',
+        show: presentations.show,
+        store: owned(presentations.store, projectPresentations.store),
     },
     table: {
         label: 'Table',
@@ -225,7 +240,7 @@ const kinds: Record<
     prototype: { label: 'Prototype', app: 'prototypes', show: prototypes.show },
 };
 
-const make = (kind: Kind) => {
+const make = (kind: Made) => {
     const { store, list } = kinds[kind];
 
     if (store) {
@@ -237,10 +252,11 @@ const make = (kind: Kind) => {
 
 // New offers only what the space has the app for
 const offered = computed(() =>
-    (Object.keys(kinds) as Kind[]).filter(
+    (Object.keys(kinds) as Made[]).filter(
         (kind) =>
             (kinds[kind].store || kinds[kind].list) &&
-            (!props.enabled || props.enabled.includes(kinds[kind].app)),
+            (!props.enabled ||
+                props.enabled.includes(kinds[kind].under ?? kinds[kind].app)),
     ),
 );
 

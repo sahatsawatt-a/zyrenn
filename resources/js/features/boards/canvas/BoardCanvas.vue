@@ -24,7 +24,7 @@ import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
 import PartReadingTip from '@/features/circuits/PartReadingTip.vue';
 import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
-import { boardToolsOn, circuitTool } from '@/features/circuits/boardTools';
+import { circuitTool } from '@/features/circuits/boardTools';
 import { KINDS, kindOf } from '../kinds';
 import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
@@ -240,18 +240,12 @@ const onCanvasPointer = (event: PointerEvent) => {
 
 const tool = ref<Tool>('select');
 
-// A circuit shows what wiring a breadboard takes, the rest of the board's
-// tools put away until whoever is looking wants them (features/circuits)
-const lean = computed(() => props.circuit && !boardToolsOn.value);
+// A circuit shows what wiring a breadboard takes and nothing else of a
+// board's: each kind has only the tools that help it (features/circuits)
+const lean = computed(() => !!props.circuit);
 
-// What this kind of board offers; a circuit's tools can be had back by asking
-const kindTools = computed(() => {
-    const own = KINDS[kindOf(props)];
-
-    return props.circuit && boardToolsOn.value
-        ? { ...KINDS.board, slides: own.slides }
-        : own;
-});
+// What this kind of board offers
+const kindTools = computed(() => KINDS[kindOf(props)]);
 
 watch(lean, (now) => {
     if (now && !circuitTool(tool.value)) {
@@ -1066,7 +1060,6 @@ defineExpose({ board, camera });
                     :pictures="kindTools.pictures"
                     :videos="kindTools.videos"
                     :templates="kindTools.templates"
-                    @board-tools="boardToolsOn = $event"
                     @circuit-text="writingCircuit = true"
                     @templates="choosingTemplate = true"
                     :my-shapes="props.myShapes ? myShapes.shapes.value : null"
