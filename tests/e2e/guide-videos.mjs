@@ -36,7 +36,7 @@ const TOURS = [
 const only = process.argv.slice(2);
 
 const user = `App\\Models\\User::where('email', 'guide@example.com')->first()`;
-const emptied = `$u = ${user}; foreach (['notes', 'boards', 'tables', 'workflows', 'songs', 'exercises', 'designs'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); }`;
+const emptied = `$u = ${user}; foreach (['notes', 'boardsAndPrototypes', 'tables', 'workflows', 'songs', 'exercises', 'designs'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); }`;
 
 tinker(
     `App\\Models\\User::firstOrCreate(['email' => 'guide@example.com'], ['name' => 'Alex Morgan', 'password' => Illuminate\\Support\\Facades\\Hash::make('password'), 'email_verified_at' => now()]); ${emptied}`,

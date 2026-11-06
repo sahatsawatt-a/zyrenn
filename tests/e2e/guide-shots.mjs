@@ -1,7 +1,7 @@
 // The pictures in the guide (public/images/guide), taken from the app itself
 // so they can be taken again whenever a screen changes:
 //
-//     HEADED=0 node tests/e2e/guide-shots.mjs
+//     NODE_USE_SYSTEM_CA=1 HEADED=0 node tests/e2e/guide-shots.mjs
 //
 // They are of an account kept for this alone, guide@example.com, holding only
 // what is made here -- so nothing of anyone's own is ever in a picture.
@@ -22,7 +22,7 @@ const OUT = join(
 mkdirSync(OUT, { recursive: true });
 
 const user = `App\\Models\\User::where('email', 'guide@example.com')->first()`;
-const emptied = `$u = ${user}; foreach (['notes', 'boards', 'tables', 'workflows', 'trips', 'places', 'placeLists', 'chatRooms', 'driveFiles', 'projects'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); } $u->tokens()->delete();`;
+const emptied = `$u = ${user}; foreach (['notes', 'boardsAndPrototypes', 'tables', 'workflows', 'trips', 'places', 'placeLists', 'chatRooms', 'driveFiles', 'projects'] as $kind) { $u->{$kind}()->get()->each(fn ($one) => $one->delete()); } $u->tokens()->delete();`;
 
 tinker(
     `App\\Models\\User::firstOrCreate(['email' => 'guide@example.com'], ['name' => 'Alex Morgan', 'password' => Illuminate\\Support\\Facades\\Hash::make('password'), 'email_verified_at' => now()]); ${emptied}`,
@@ -327,11 +327,17 @@ await runBoard(
             new Blob([readFileSync(photo)], { type: 'image/png' }),
             'Sunset.png',
         );
-        await fetch(upload_url, {
+        // The upload's address is the app's own, by its public name: run with
+        // NODE_USE_SYSTEM_CA=1 where that name's certificate is a local one
+        const uploaded = await fetch(upload_url, {
             method: 'POST',
             headers: { Accept: 'application/json' },
             body: form,
         });
+
+        if (!uploaded.ok) {
+            throw new Error(`Sunset.png not uploaded: ${uploaded.status}`);
+        }
 
         // The page without the sidebar, down to `bottom` when the rest says nothing
         const inset = async (bottom) => {
@@ -437,6 +443,8 @@ await runBoard(
             .click();
         await page.getByRole('menuitem', { name: 'Edit photo' }).click();
         const editor = page.getByRole('dialog');
+        // One tool at a time: the light and colour are under Adjust
+        await editor.locator('[data-test="photo-tab-adjust"]').click();
         await editor.getByText('Light & colour').waitFor();
         await settled(editor);
         await shot('drive-photo', { clip: await editor.boundingBox() });
