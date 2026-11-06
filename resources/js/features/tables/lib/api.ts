@@ -27,6 +27,7 @@ export type ColumnChanges = Partial<
         | 'options'
         | 'currencySymbol'
         | 'maxRating'
+        | 'decimals'
         | 'expression'
         | 'summary'
         | 'limits'

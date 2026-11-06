@@ -156,6 +156,8 @@ class TableColumnController extends Controller
             'options.*.color' => ['nullable', 'string', 'max:160'],
             'currencySymbol' => ['sometimes', 'nullable', 'string', 'max:8'],
             'maxRating' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10'],
+            // How many decimal places a number, money, percent or formula column shows; null as usual
+            'decimals' => ['sometimes', 'nullable', 'integer', 'min:0', 'max:6'],
             'expression' => ['sometimes', 'nullable', 'string', 'max:'.Parser::MAX_LENGTH],
             'summary' => ['sometimes', 'nullable', Rule::in(TableFormulas::SUMMARIES)],
             // A number column's lowest and highest values (TableLimits); null takes them away
@@ -173,7 +175,7 @@ class TableColumnController extends Controller
      */
     private static function settings(array $validated): array
     {
-        return array_intersect_key($validated, array_flip(['options', 'currencySymbol', 'maxRating', 'expression', 'summary', 'limits']));
+        return array_intersect_key($validated, array_flip(['options', 'currencySymbol', 'maxRating', 'decimals', 'expression', 'summary', 'limits']));
     }
 
     /**

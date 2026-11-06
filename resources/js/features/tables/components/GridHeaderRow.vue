@@ -71,7 +71,11 @@ const shownAs = (column: ColumnMeta, value: unknown): string => {
 
     switch (column.type) {
         case 'currency':
-            return formatCurrency(Number(value), column.currencySymbol || '$');
+            return formatCurrency(
+                Number(value),
+                column.currencySymbol || '$',
+                column.decimals,
+            );
         case 'percent':
             return `${String(value)}%`;
         case 'multi_select':

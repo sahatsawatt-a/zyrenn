@@ -12,11 +12,20 @@ export const CELL_PICKER =
 export const ensureHttp = (url: string): string =>
     !url || /^https?:\/\//i.test(url) ? url : `https://${url}`;
 
-/** An amount as money, with the column's symbol. */
-export const formatCurrency = (value: number, symbol = '$'): string =>
-    isNaN(value)
-        ? '-'
-        : `${symbol}${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+/** A number to exactly so many decimal places, with thousands' commas. */
+export const fixedText = (value: number, decimals: number): string =>
+    value.toLocaleString('en-US', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals,
+    });
+
+/** An amount as money, with the column's symbol, to two places unless the column says. */
+export const formatCurrency = (
+    value: number,
+    symbol = '$',
+    decimals?: number | null,
+): string =>
+    isNaN(value) ? '-' : `${symbol}${fixedText(value, decimals ?? 2)}`;
 
 /** The letters on a person's round badge. */
 export const initialsOf = (name: string): string => {

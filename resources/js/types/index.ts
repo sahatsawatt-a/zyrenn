@@ -55,6 +55,8 @@ export interface ColumnMeta {
     hidden?: boolean;
     currencySymbol?: string;
     maxRating?: number;
+    // The decimal places its numbers are shown to; left out, as usual
+    decimals?: number | null;
     defaultValue?: any;
     // A formula column's formula, worked out by the server for every row
     expression?: string | null;

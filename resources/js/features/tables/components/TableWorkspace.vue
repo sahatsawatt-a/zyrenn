@@ -251,6 +251,7 @@ const saveColumn = (payload: {
             options: payload.options,
             currencySymbol: payload.extra?.currencySymbol,
             maxRating: payload.extra?.maxRating,
+            decimals: payload.extra?.decimals,
             summary: payload.extra?.summary,
             limits: payload.extra?.limits,
         });

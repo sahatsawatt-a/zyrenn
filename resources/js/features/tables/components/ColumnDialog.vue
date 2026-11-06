@@ -73,6 +73,10 @@ const summary = ref<ColumnSummary | null>(null);
 const lowest = ref('');
 const highest = ref('');
 const limited = computed(() => isEditing.value && LIMITED.includes(type.value));
+// The decimal places a number column shows ('' as usual), folded until set
+const PLACED = ['numeric', 'currency', 'percent', 'formula'];
+const decimals = ref<number | ''>('');
+const decimalsOpen = ref(false);
 // A words column's longest, as typed ('' for none)
 const longest = ref('');
 const worded = computed(() => isEditing.value && WORDS.includes(type.value));
@@ -109,6 +113,8 @@ watch(open, (isOpen) => {
     lowest.value = String(props.column?.limits?.min ?? '');
     highest.value = String(props.column?.limits?.max ?? '');
     longest.value = String(props.column?.limits?.longest ?? '');
+    decimals.value = props.column?.decimals ?? '';
+    decimalsOpen.value = decimals.value !== '';
     limitsOpen.value =
         lowest.value !== '' || highest.value !== '' || longest.value !== '';
     newOption.value = '';
@@ -163,6 +169,9 @@ const save = () => {
             maxRating: maxRating.value,
             expression: type.value === 'formula' ? expression.value : null,
             summary: SUMMABLE.includes(type.value) ? summary.value : null,
+            ...(PLACED.includes(type.value)
+                ? { decimals: decimals.value === '' ? null : decimals.value }
+                : {}),
             ...(worded.value
                 ? {
                       limits:
@@ -441,6 +450,48 @@ const segment = (active: boolean) =>
                         </button>
                     </div>
                 </div>
+
+                <!-- Folded until wanted: how many places its numbers show -->
+                <details
+                    v-if="PLACED.includes(type)"
+                    class="rounded-md border px-3 py-2"
+                    data-test="column-decimals"
+                    :open="decimalsOpen"
+                    @toggle="
+                        decimalsOpen = ($event.target as HTMLDetailsElement)
+                            .open
+                    "
+                >
+                    <summary class="cursor-pointer text-sm font-medium">
+                        Decimal places
+                    </summary>
+                    <div class="bg-muted mt-2 flex w-fit gap-1 rounded-md p-1">
+                        <button
+                            type="button"
+                            class="rounded px-2 py-1 text-xs font-medium transition-colors"
+                            :class="segment(decimals === '')"
+                            data-test="column-decimals-usual"
+                            @click="decimals = ''"
+                        >
+                            As usual
+                        </button>
+                        <button
+                            v-for="places in [0, 1, 2, 3, 4]"
+                            :key="places"
+                            type="button"
+                            class="w-8 rounded py-1 text-xs font-medium tabular-nums transition-colors"
+                            :class="segment(decimals === places)"
+                            :data-test="`column-decimals-${places}`"
+                            @click="decimals = places"
+                        >
+                            {{ places }}
+                        </button>
+                    </div>
+                    <p class="text-muted-foreground mt-2 text-xs">
+                        Only how it’s shown: what’s kept, worked out and
+                        exported stays exact.
+                    </p>
+                </details>
 
                 <!-- Folded until wanted: the values the column takes -->
                 <details

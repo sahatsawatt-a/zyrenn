@@ -5,6 +5,7 @@ import { Star } from '@lucide/vue';
 import { nextTick, ref } from 'vue';
 import {
     CELL_INPUT,
+    fixedText,
     formatCurrency,
     useCellCell,
 } from '@/features/tables/composables/useCellCell';
@@ -75,11 +76,20 @@ const rate = (star: number) =>
     emit('update:modelValue', Number(props.modelValue) === star ? null : star);
 
 const percent = () => Math.min(100, Math.max(0, Number(props.modelValue) || 0));
+
+// To the column's decimal places when it has them; otherwise as it was typed
+const shown = () =>
+    props.column.decimals != null && Number.isFinite(Number(props.modelValue))
+        ? fixedText(Number(props.modelValue), props.column.decimals)
+        : String(props.modelValue);
 </script>
 
 <template>
     <input
-        v-if="column.type === 'integer' || column.type === 'numeric'"
+        v-if="
+            column.type === 'integer' ||
+            (column.type === 'numeric' && column.decimals == null)
+        "
         type="text"
         :inputmode="column.type === 'integer' ? 'numeric' : 'decimal'"
         autocomplete="off"
@@ -113,12 +123,13 @@ const percent = () => Math.min(100, Math.max(0, Number(props.modelValue) || 0));
         </button>
     </div>
 
-    <!-- Money and percentages: shown dressed up until clicked -->
+    <!-- Money, percentages and numbers to so many places: shown dressed up until clicked -->
     <div v-else class="flex h-full w-full items-center">
         <div
             v-if="!editing"
             class="flex h-full w-full cursor-text items-center gap-2 px-2"
-            :class="column.type === 'currency' ? 'justify-end' : ''"
+            :class="column.type === 'percent' ? '' : 'justify-end'"
+            data-test="cell-number-shown"
             @click="startEdit"
         >
             <template v-if="column.type === 'percent'">
@@ -131,14 +142,21 @@ const percent = () => Math.min(100, Math.max(0, Number(props.modelValue) || 0));
                     />
                 </div>
                 <span v-if="hasValue()" class="text-sm tabular-nums">
-                    {{ modelValue }}%
+                    {{ shown() }}%
                 </span>
             </template>
+            <span
+                v-else-if="hasValue() && column.type === 'numeric'"
+                class="text-sm tabular-nums"
+            >
+                {{ shown() }}
+            </span>
             <span v-else-if="hasValue()" class="text-sm tabular-nums">
                 {{
                     formatCurrency(
                         Number(modelValue),
                         column.currencySymbol || '$',
+                        column.decimals,
                     )
                 }}
             </span>

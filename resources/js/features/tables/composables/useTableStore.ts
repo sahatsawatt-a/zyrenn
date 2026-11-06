@@ -299,6 +299,7 @@ export function useTableStore() {
             options: options ?? [],
             currencySymbol: extra?.currencySymbol,
             maxRating: extra?.maxRating,
+            decimals: extra?.decimals,
             summary: extra?.summary,
         });
 
@@ -341,6 +342,7 @@ export function useTableStore() {
             options: updates.options,
             currencySymbol: updates.currencySymbol,
             maxRating: updates.maxRating,
+            decimals: updates.decimals,
             summary: updates.summary,
             limits: updates.limits,
         });
@@ -366,6 +368,7 @@ export function useTableStore() {
             expression: changes.expression ?? '',
             summary: changes.summary ?? null,
             currencySymbol: changes.currencySymbol,
+            decimals: changes.decimals ?? null,
         };
 
         if (!sync.saving.value) {

@@ -379,6 +379,63 @@ await runBoard(
             await cell(0, 'owner').inputValue(),
         );
 
+        // Decimal places: money to none, shown rounded but kept exact
+        await addColumn('Price', 'currency');
+        const priceShown = rows
+            .nth(0)
+            .locator('[data-column="price"] [data-test="cell-number-shown"]');
+        await priceShown.click();
+        await cell(0, 'price').fill('1234.5');
+        await cell(0, 'price').press('Tab');
+        await saved();
+        await soon(
+            'money shows two places as usual',
+            async () => (await priceShown.innerText()).trim() === '$1,234.50',
+            async () => (await priceShown.innerText()).trim(),
+        );
+        await page
+            .locator('[data-test="column-header"][data-column="price"]')
+            .hover();
+        await page
+            .locator(
+                '[data-test="column-header"][data-column="price"] [data-test="column-menu"]',
+            )
+            .click();
+        await page.getByText(/edit field/i).click();
+        const places = page.locator('[data-test="column-decimals"]');
+        check(
+            'its decimal places are folded away',
+            (await places.isVisible()) &&
+                !(await page
+                    .locator('[data-test="column-decimals-0"]')
+                    .isVisible()),
+        );
+        await places.locator('summary').click();
+        await page.locator('[data-test="column-decimals-0"]').click();
+        await page.locator('[data-test="column-save"]').click();
+        await places.waitFor({ state: 'detached' });
+        await saved();
+        await soon(
+            'set to none, it shows whole',
+            async () => (await priceShown.innerText()).trim() === '$1,235',
+            async () => (await priceShown.innerText()).trim(),
+        );
+        await reopen(page);
+        await rows.first().waitFor();
+        await soon(
+            'still so after a reload',
+            async () => (await priceShown.innerText()).trim() === '$1,235',
+            async () => (await priceShown.innerText()).trim(),
+        );
+        await priceShown.click();
+        check(
+            'and what is kept is still exact, as editing shows',
+            (await cell(0, 'price').inputValue()) === '1234.5',
+            await cell(0, 'price').inputValue(),
+        );
+        await page.keyboard.press('Escape');
+        await page.screenshot({ path: `${SHOTS}/tables-decimals.png` });
+
         await page.locator('[data-test="delete-table"]').click();
         await page.getByRole('button', { name: /^delete table$/i }).click();
         await page.waitForURL(/\/tables(\?|$)/);

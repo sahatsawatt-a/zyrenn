@@ -1,5 +1,5 @@
 import type { ColumnMeta, ColumnSummary } from '@/types';
-import { formatCurrency } from './useCellCell';
+import { fixedText, formatCurrency } from './useCellCell';
 
 /** What a formula that can't be worked out for a row comes back as. */
 export interface FormulaError {
@@ -25,10 +25,14 @@ export const SUMMARIES: { id: ColumnSummary; label: string }[] = [
  */
 export function numberText(value: number, column: ColumnMeta): string {
     if (column.currencySymbol && column.type !== 'percent') {
-        return formatCurrency(value, column.currencySymbol);
+        return formatCurrency(value, column.currencySymbol, column.decimals);
     }
 
-    const plain = value.toLocaleString('en-US', { maximumFractionDigits: 4 });
+    // To the places the column says, or to as many as it has (up to four)
+    const plain =
+        column.decimals != null
+            ? fixedText(value, column.decimals)
+            : value.toLocaleString('en-US', { maximumFractionDigits: 4 });
 
     return column.type === 'percent' ? `${plain}%` : plain;
 }

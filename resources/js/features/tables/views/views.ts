@@ -119,7 +119,11 @@ export function shown(value: unknown, column: ColumnMeta): string {
         case 'currency':
             return n === null
                 ? cellText(value)
-                : formatCurrency(n, column.currencySymbol || '$');
+                : formatCurrency(
+                      n,
+                      column.currencySymbol || '$',
+                      column.decimals,
+                  );
         case 'rating':
             return n === null ? cellText(value) : '★'.repeat(Math.round(n));
         case 'integer':

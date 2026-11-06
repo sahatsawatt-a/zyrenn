@@ -84,6 +84,8 @@ class TableColumn extends Model
             'options' => $settings['options'] ?? [],
             'currencySymbol' => $settings['currencySymbol'] ?? null,
             'maxRating' => $settings['maxRating'] ?? null,
+            // The decimal places its numbers are shown to; null as usual (shown only, never rounded when kept)
+            'decimals' => $settings['decimals'] ?? null,
             // A formula column's formula (TableFormulas), and what the footer shows under any column
             'expression' => $settings['expression'] ?? null,
             'summary' => $settings['summary'] ?? null,
