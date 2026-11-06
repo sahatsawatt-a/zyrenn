@@ -1,7 +1,15 @@
 // More controls for people who know their field: a design's material and infill,
 // a laser job's length and time, a circuit as a SPICE netlist, places as GPX, and
 // a browser check's retries.
-import { open, quiet, runBoard, SHOTS, tinker, until } from './harness.mjs';
+import {
+    open,
+    quiet,
+    runBoard,
+    SHOTS,
+    steady,
+    tinker,
+    until,
+} from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 const WHO = process.env.E2E_EMAIL ?? 'test@example.com';
@@ -231,6 +239,65 @@ await runBoard(
             'no tabs again, the whole outline',
             async () =>
                 Math.abs(cutsIn(await measures.innerText()) - whole) <= 1,
+        );
+
+        // Each kind of line its own: the cut at twice the job's speed takes
+        // half the time, and its power is noted in the file
+        const lines = test('cad-lines');
+        check(
+            'each kind of line’s own settings are folded away',
+            (await lines.isVisible()) &&
+                !(await test('cad-line-cut-speed').isVisible()),
+        );
+        await lines.locator('summary').click();
+        // The job at 20 mm/s, as a known start
+        const jobSpeed = 20;
+        await test('cad-speed').fill(String(jobSpeed));
+        await test('cad-speed').press('Tab');
+        const timed = secondsIn(
+            await steady(async () => {
+                const text = await measures.innerText();
+
+                return secondsIn(text) > 0 ? text : null;
+            }),
+        );
+        const setLine = async (name, value) => {
+            await test(name).fill(value);
+            await test(name).dispatchEvent('change');
+        };
+        await setLine('cad-line-cut-speed', String(jobSpeed * 2));
+        await soon(
+            'the cut at twice the speed takes half the time',
+            async () =>
+                Math.abs(secondsIn(await measures.innerText()) - timed / 2) <=
+                1,
+            async () => `${timed} s, then ${await measures.innerText()}`,
+        );
+        await setLine('cad-line-cut-power', '80');
+        await page.keyboard.press('Escape');
+        await test('cad-export').click();
+        const [noted] = await Promise.all([
+            page.waitForEvent('download'),
+            test('cad-svg').click(),
+        ]);
+        const notedSvg = readTabbed(await noted.path(), 'utf8');
+        check(
+            'and the file says the cut’s own speed and power',
+            notedSvg.includes(`Cut: ${jobSpeed * 2} mm/s, 80% power.</desc>`),
+            /<desc>[^<]*<\/desc>/.exec(notedSvg)?.[0],
+        );
+        await until(async () => !(await test('cad-svg').isVisible()));
+        await test('cad-sheet').click();
+        await test('cad-lines').waitFor();
+        if (!(await test('cad-line-cut-speed').isVisible())) {
+            await test('cad-lines').locator('summary').click();
+        }
+        await setLine('cad-line-cut-speed', '');
+        await setLine('cad-line-cut-power', '');
+        await soon(
+            'emptied, the cut goes at the job’s speed again',
+            async () =>
+                Math.abs(secondsIn(await measures.innerText()) - timed) <= 1,
         );
 
         // Kept as one's own material, it comes back with its figures

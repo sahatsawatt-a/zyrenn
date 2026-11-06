@@ -10,7 +10,14 @@ import { materialOf } from './materials';
 import { stitches } from './stitch';
 import { asPath, combine } from './combine';
 import { laserOf } from './context';
-import { insideFirst, jobMeasures, jobOf, toDxf, toSvg } from './export';
+import {
+    insideFirst,
+    jobMeasures,
+    jobOf,
+    lineNotes,
+    toDxf,
+    toSvg,
+} from './export';
 import { outlinesOf, signedArea } from './outline';
 import { designOf } from './to3d';
 
@@ -210,6 +217,39 @@ describe('out to the laser', () => {
             seconds: 10,
         });
         expect(jobMeasures(job, { speed: 0, passes: 1 }).seconds).toBe(0);
+
+        // Scoring at its own speed and passes; cutting as the job says
+        expect(
+            jobMeasures(job, {
+                speed: 9,
+                passes: 2,
+                lines: { score: { speed: 50, passes: 1 } },
+            }).seconds,
+        ).toBeCloseTo((40 * 2) / 9 + 5 / 50, 6);
+    });
+
+    it('notes each kind of line’s own settings in the files, and nothing when none', async () => {
+        const job = await jobOf([], SHEET);
+        const lines = {
+            cut: { speed: 8, passes: 2, power: 90 },
+            score: { power: 15 },
+        };
+
+        expect(lineNotes(lines)).toEqual([
+            'Cut: 8 mm/s, 2 passes, 90% power',
+            'Score: 15% power',
+        ]);
+        expect(toSvg(job, SHEET, 'Plate', lines)).toContain(
+            'Cut: 8 mm/s, 2 passes, 90% power. Score: 15% power.</desc>',
+        );
+        const dxf = toDxf(job, SHEET, lines).split('\n');
+        expect(dxf.slice(0, 4)).toEqual([
+            '999',
+            'Cut: 8 mm/s, 2 passes, 90% power',
+            '999',
+            'Score: 15% power',
+        ]);
+        expect(toDxf(job, SHEET).startsWith('0\nSECTION')).toBe(true);
     });
 
     it('measures from the sheet, in mm, each line as what the laser does', async () => {

@@ -195,6 +195,36 @@ export async function jobOf(
 // cuts it, so nothing moves while it is still to be marked
 const ORDER: LaserOp[] = ['engrave', 'score', 'cut'];
 
+/**
+ * How the laser runs each kind of line, as this person's machine needs it:
+ * speed (mm/s), passes and power (%). Left out, a line goes at the job's own
+ * speed and passes. Laser software keeps these in its own layers, so a file
+ * says them as a note (the SVG's description, the DXF's first lines) for
+ * whoever sets those layers up.
+ */
+export type LineSettings = Partial<
+    Record<
+        LaserOp,
+        { speed?: number | null; passes?: number | null; power?: number | null }
+    >
+>;
+
+/** Each kind of line that has settings of its own, as words. */
+export function lineNotes(lines: LineSettings = {}): string[] {
+    return (['cut', 'score', 'engrave'] as LaserOp[]).flatMap((op) => {
+        const line = lines[op] ?? {};
+        const said = [
+            line.speed ? `${n(line.speed)} mm/s` : '',
+            line.passes
+                ? `${line.passes} pass${line.passes === 1 ? '' : 'es'}`
+                : '',
+            line.power ? `${n(line.power)}% power` : '',
+        ].filter(Boolean);
+
+        return said.length ? [`${LASER[op].label}: ${said.join(', ')}`] : [];
+    });
+}
+
 /** Whether a point is inside a closed line, by how many edges a ray crosses. */
 const holds = (contour: Contour, [x, y]: Point): boolean => {
     let inside = false;
@@ -247,7 +277,11 @@ const lengthOf = (contour: Contour, closed: boolean): number => {
  */
 export function jobMeasures(
     job: Job,
-    { speed, passes }: { speed: number; passes: number },
+    {
+        speed,
+        passes,
+        lines = {},
+    }: { speed: number; passes: number; lines?: LineSettings },
 ) {
     const along = (op: LaserOp) =>
         job[op].closed.reduce((sum, one) => sum + lengthOf(one, true), 0) +
@@ -259,14 +293,29 @@ export function jobMeasures(
         cut,
         score,
         engrave: along('engrave'),
-        seconds: speed > 0 ? ((cut + score) * Math.max(1, passes)) / speed : 0,
+        // Each kind of line at its own speed and passes, when it has them
+        seconds:
+            speed > 0
+                ? (['cut', 'score'] as const).reduce((sum, op) => {
+                      const line = lines[op] ?? {};
+                      const at = line.speed || speed;
+                      const times = Math.max(1, line.passes || passes);
+
+                      return sum + ((op === 'cut' ? cut : score) * times) / at;
+                  }, 0)
+                : 0,
     };
 }
 
 const n = (value: number) => String(Math.round(value * 1000) / 1000);
 
 /** The job as an SVG the size of the sheet, in millimetres. */
-export function toSvg(job: Job, settings: CadSettings, title: string): string {
+export function toSvg(
+    job: Job,
+    settings: CadSettings,
+    title: string,
+    lines: LineSettings = {},
+): string {
     const paths = ORDER.flatMap((op) => {
         const { closed, open } = job[op];
         const look = LASER[op];
@@ -295,7 +344,11 @@ export function toSvg(job: Job, settings: CadSettings, title: string): string {
     return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="${n(settings.width)}mm" height="${n(settings.height)}mm" viewBox="0 0 ${n(settings.width)} ${n(settings.height)}">
 <title>${name}</title>
-<desc>${n(settings.thickness)} mm ${settings.material.replace(/[<>&"]/g, '')}; kerf ${n(settings.kerf)} mm allowed for. Red is cut, blue is scored, black is engraved.</desc>
+<desc>${n(settings.thickness)} mm ${settings.material.replace(/[<>&"]/g, '')}; kerf ${n(settings.kerf)} mm allowed for. Red is cut, blue is scored, black is engraved.${lineNotes(
+        lines,
+    )
+        .map((note) => ` ${note}.`)
+        .join('')}</desc>
 ${paths.join('\n')}
 </svg>
 `;
@@ -306,8 +359,14 @@ ${paths.join('\n')}
  * each outline, on a layer named for what is done to it, in millimetres with
  * y up from the sheet's bottom.
  */
-export function toDxf(job: Job, settings: CadSettings): string {
+export function toDxf(
+    job: Job,
+    settings: CadSettings,
+    lines: LineSettings = {},
+): string {
     const out: string[] = [
+        // Comments laser software skips: each kind of line's own settings
+        ...lineNotes(lines).flatMap((note) => ['999', note]),
         '0',
         'SECTION',
         '2',
@@ -412,13 +471,16 @@ export async function exportCad(
     title: string,
     format: 'svg' | 'dxf',
     tabs: Tabs = { count: 0, width: 0 },
+    lines: LineSettings = {},
 ): Promise<File> {
     const job = await jobOf(items, settings, tabs);
     const name = `${title.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'drawing'}.${format}`;
 
     return format === 'svg'
-        ? new File([toSvg(job, settings, title)], name, {
+        ? new File([toSvg(job, settings, title, lines)], name, {
               type: 'image/svg+xml',
           })
-        : new File([toDxf(job, settings)], name, { type: 'image/vnd.dxf' });
+        : new File([toDxf(job, settings, lines)], name, {
+              type: 'image/vnd.dxf',
+          });
 }

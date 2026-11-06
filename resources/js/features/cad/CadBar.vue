@@ -34,10 +34,10 @@ import MaterialPick from './MaterialPick.vue';
 import type { CadSettings } from './context';
 import { UNITS_PER_MM } from './context';
 import NameDialog from '@/components/common/NameDialog.vue';
-import { exportCad, jobMeasures, jobOf, sheetOf } from './export';
+import { exportCad, jobMeasures, jobOf, lineNotes, sheetOf } from './export';
 import { keepMaterial, materialOf } from './materials';
 import type { Material } from './materials';
-import type { Job } from './export';
+import type { Job, LineSettings } from './export';
 
 // A CAD board's own bar: the sheet it is cut from (its size, thickness,
 // what it is, the kerf), a box with finger joints, and the drawing out to
@@ -72,6 +72,8 @@ const laser = useLocalStorage<{
     passes: number;
     tabs?: number;
     tabWidth?: number;
+    // Each kind of line's own speed, passes and power, when it differs
+    lines?: LineSettings;
 }>('zyrenn.cad.laser', { speed: 20, passes: 1, tabs: 0, tabWidth: 0.5 });
 // Holding tabs, as this person's machine needs them: none unless set
 const tabs = computed(() => ({
@@ -92,8 +94,25 @@ const measureJob = async () => {
 watch(tabs, () => void measureJob(), { deep: true });
 
 const measures = computed(() =>
-    job.value ? jobMeasures(job.value, laser.value) : null,
+    job.value
+        ? jobMeasures(job.value, {
+              ...laser.value,
+              lines: laser.value.lines ?? {},
+          })
+        : null,
 );
+
+// One kind of line's own setting; empty goes back to the job's own
+const setLine = (
+    op: 'cut' | 'score' | 'engrave',
+    field: 'speed' | 'passes' | 'power',
+    typed: string,
+) => {
+    const value = typed === '' ? null : Math.max(0, Number(typed));
+    const lines = { ...laser.value.lines };
+    lines[op] = { ...lines[op], [field]: value || null };
+    laser.value = { ...laser.value, lines };
+};
 
 const inMetres = (mm: number) =>
     mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : `${Math.round(mm)} mm`;
@@ -188,6 +207,7 @@ const fileOf = (format: 'svg' | 'dxf') =>
         props.title,
         format,
         tabs.value,
+        laser.value.lines ?? {},
     );
 
 const toDrive = async (format: 'svg' | 'dxf') => {
@@ -336,6 +356,73 @@ const download = async (format: 'svg' | 'dxf') => {
                                     />
                                 </label>
                             </div>
+                            <!-- Folded until wanted: each kind of line its own -->
+                            <details
+                                class="rounded-md border px-2 py-1.5"
+                                data-test="cad-lines"
+                                :open="lineNotes(laser.lines).length > 0"
+                            >
+                                <summary class="cursor-pointer font-medium">
+                                    Each kind of line
+                                </summary>
+                                <p class="text-muted-foreground mt-1">
+                                    Its own speed, passes and power, when it
+                                    differs. Noted in the file for your laser
+                                    software's layers; empty is as above.
+                                </p>
+                                <div
+                                    class="mt-2 grid grid-cols-[auto_1fr_1fr_1fr] items-center gap-1"
+                                >
+                                    <span />
+                                    <span class="text-muted-foreground"
+                                        >mm/s</span
+                                    >
+                                    <span class="text-muted-foreground"
+                                        >Passes</span
+                                    >
+                                    <span class="text-muted-foreground"
+                                        >Power %</span
+                                    >
+                                    <template
+                                        v-for="op in [
+                                            'cut',
+                                            'score',
+                                            'engrave',
+                                        ] as const"
+                                        :key="op"
+                                    >
+                                        <span class="font-medium capitalize">{{
+                                            op
+                                        }}</span>
+                                        <input
+                                            v-for="field in [
+                                                'speed',
+                                                'passes',
+                                                'power',
+                                            ] as const"
+                                            :key="field"
+                                            type="number"
+                                            min="0"
+                                            placeholder="same"
+                                            class="bg-background h-7 w-full min-w-0 rounded-md border px-1.5"
+                                            :aria-label="`${op} ${field}`"
+                                            :data-test="`cad-line-${op}-${field}`"
+                                            :value="
+                                                laser.lines?.[op]?.[field] ?? ''
+                                            "
+                                            @change="
+                                                setLine(
+                                                    op,
+                                                    field,
+                                                    (
+                                                        $event.target as HTMLInputElement
+                                                    ).value,
+                                                )
+                                            "
+                                        />
+                                    </template>
+                                </div>
+                            </details>
                             <p
                                 v-if="measures"
                                 class="text-muted-foreground"
