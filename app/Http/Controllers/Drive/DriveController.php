@@ -105,6 +105,12 @@ class DriveController extends Controller
             // Whether a recording's menu offers "Transcribe": this machine has speech-to-text
             'transcribe' => Whisper::on(),
             'allFolders' => fn () => DriveFolder::paths($allFolders),
+            // How much the whole Drive holds, and how much more waits in the trash
+            'usage' => fn () => [
+                'bytes' => (int) $owner->driveFiles()->sum('size'),
+                'files' => $owner->driveFiles()->count(),
+                'trash' => (int) $owner->driveFiles()->onlyTrashed()->sum('size'),
+            ],
         ]);
     }
 

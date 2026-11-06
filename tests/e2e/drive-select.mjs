@@ -83,6 +83,38 @@ await runBoard(
         await atFolder();
         await fileCard(4).waitFor();
 
+        // ------------------------------------------- how much it holds
+        // Said once, at the top of the Drive, as the server counts it
+        const said = () => page.locator('h1 + p').first().innerText();
+        check(
+            'a folder does not say how much the Drive holds',
+            !(await said()).includes('Using '),
+            await said(),
+        );
+        await open(page, `${base}/drive`);
+        const [held, files] = php(
+            `$u = ${user}; echo $u->driveFiles()->sum('size').' '.$u->driveFiles()->count();`,
+        )
+            .split(' ')
+            .map(Number);
+        // As lib/utils formatBytes writes it
+        const units = ['KB', 'MB', 'GB', 'TB'];
+        let size = held / 1024;
+        let unit = 0;
+        while (size >= 1024 && unit < units.length - 1) {
+            size /= 1024;
+            unit++;
+        }
+        const usedLine = (await said()).match(/Using (.+?) in (\d+) files?/);
+        check(
+            'the top of the Drive says how much it holds, as the server counts it',
+            Number(usedLine?.[2]) === files &&
+                usedLine?.[1].endsWith(units[unit]),
+            `${await said()} (server: ${held} bytes in ${files})`,
+        );
+        await atFolder();
+        await fileCard(4).waitFor();
+
         // --------------------------------------------------------- ticks
         const hidden = await tick(fileCard(1)).evaluate(
             (el) => getComputedStyle(el).opacity,

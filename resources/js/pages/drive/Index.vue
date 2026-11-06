@@ -46,6 +46,7 @@ import type { ViewerItem } from '@/composables/useMediaViewer';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import type { DriveFile } from '@/lib/drive';
 import { canChange, currentProject, owned } from '@/lib/projects';
+import { formatBytes } from '@/lib/utils';
 import * as driveRoutes from '@/routes/drive';
 import * as fileRoutes from '@/routes/drive/files';
 import * as folderRoutes from '@/routes/drive/folders';
@@ -71,13 +72,23 @@ const props = defineProps<{
     findSimilar: boolean;
     // This machine has speech-to-text, so recordings offer "Transcribe"
     transcribe: boolean;
+    // How much the whole Drive holds, and how much more waits in the trash
+    usage?: { bytes: number; files: number; trash: number };
 }>();
 
 // Files a workflow saved, MCP uploaded or someone else added, renamed or
 // took away show here as it happens
 useSpaceChanges(
     ['drive'],
-    ['folder', 'breadcrumbs', 'folders', 'files', 'allFolders', 'similar'],
+    [
+        'folder',
+        'breadcrumbs',
+        'folders',
+        'files',
+        'allFolders',
+        'similar',
+        'usage',
+    ],
 );
 
 const isEmpty = computed(() => !props.folders.length && !props.files.length);
@@ -87,10 +98,29 @@ const editable = computed(canChange);
 
 // Whose Drive it is, in what the page says
 const inProject = computed(() => currentProject() !== null);
+// How much it holds, said once at the top of the Drive, not in each folder
+const used = computed(() => {
+    const usage = props.usage;
+
+    if (!usage || props.folder || (!usage.files && !usage.trash)) {
+        return '';
+    }
+
+    const held = `Using ${formatBytes(usage.bytes)} in ${usage.files} file${usage.files === 1 ? '' : 's'}`;
+
+    return usage.trash
+        ? `${held}, and ${formatBytes(usage.trash)} in the trash.`
+        : `${held}.`;
+});
 const description = computed(() =>
-    inProject.value
-        ? 'Files shared with everyone in the project. Images added to its notes are saved here.'
-        : 'Your private files. Images you add to notes are saved here.',
+    [
+        inProject.value
+            ? 'Files shared with everyone in the project. Images added to its notes are saved here.'
+            : 'Your private files. Images you add to notes are saved here.',
+        used.value,
+    ]
+        .filter(Boolean)
+        .join(' '),
 );
 
 // Listing, uploading and new folders go to the project the page is in, or the user's own

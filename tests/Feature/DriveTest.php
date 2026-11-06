@@ -93,6 +93,25 @@ class DriveTest extends TestCase
             );
     }
 
+    public function test_the_drive_says_how_much_it_holds_and_how_much_waits_in_the_trash()
+    {
+        $user = User::factory()->create();
+        $folder = DriveFolder::factory()->for($user)->create(['name' => 'Work']);
+        DriveFile::factory()->for($user)->create(['size' => 1_500_000]);
+        DriveFile::factory()->for($user)->create(['size' => 500_000, 'folder_id' => $folder->id]);
+        DriveFile::factory()->for($user)->create(['size' => 250_000])->delete();
+        // Someone else's files count for them, not here
+        DriveFile::factory()->create(['size' => 9_000_000]);
+
+        $this->actingAs($user)
+            ->get(route('drive.index'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('usage.bytes', 2_000_000)
+                ->where('usage.files', 2)
+                ->where('usage.trash', 250_000)
+            );
+    }
+
     public function test_another_users_folder_cannot_be_opened()
     {
         $folder = DriveFolder::factory()->create();
