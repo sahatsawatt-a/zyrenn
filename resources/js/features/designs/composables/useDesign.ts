@@ -213,6 +213,7 @@ export function useDesign(
 
         const units = read.value.settings.units;
         const cm3 = (built.value.volume * mmPerUnit.value ** 3) / 1000;
+        const cm2 = (built.value.area * mmPerUnit.value ** 2) / 100;
 
         return {
             size: [0, 1, 2].map((i) => box.max[i] - box.min[i]) as [
@@ -222,6 +223,7 @@ export function useDesign(
             ],
             units,
             cm3,
+            cm2,
             // A print's weight, for a part; nothing for a room or a house
             grams: units === 'mm' ? cm3 * PLA_DENSITY : null,
             triangles: built.value.triangles,

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
+import { useLocalStorage } from '@vueuse/core';
 import {
     Download,
     HardDrive,
@@ -7,7 +8,7 @@ import {
     LoaderCircle,
     PackageOpen,
 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { computed, ref, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import NumberField from '@/components/common/NumberField.vue';
 import Tip from '@/components/common/Tip.vue';
@@ -32,7 +33,11 @@ import BoxMakerDialog from './BoxMakerDialog.vue';
 import MaterialPick from './MaterialPick.vue';
 import type { CadSettings } from './context';
 import { UNITS_PER_MM } from './context';
-import { exportCad, sheetOf } from './export';
+import NameDialog from '@/components/common/NameDialog.vue';
+import { exportCad, jobMeasures, jobOf, sheetOf } from './export';
+import { keepMaterial, materialOf } from './materials';
+import type { Material } from './materials';
+import type { Job } from './export';
 
 // A CAD board's own bar: the sheet it is cut from (its size, thickness,
 // what it is, the kerf), a box with finger joints, and the drawing out to
@@ -59,6 +64,84 @@ const SHEET_FIELDS = [
     { key: 'thickness', label: 'Thickness (mm)', min: 0.1 },
     { key: 'kerf', label: 'Kerf (mm)', min: 0 },
 ] as const;
+
+// The laser's own speed and passes differ by machine and material, and belong to
+// this person's machine, so they are kept here rather than with the board
+const laser = useLocalStorage<{
+    speed: number;
+    passes: number;
+    tabs?: number;
+    tabWidth?: number;
+}>('zyrenn.cad.laser', { speed: 20, passes: 1, tabs: 0, tabWidth: 0.5 });
+// Holding tabs, as this person's machine needs them: none unless set
+const tabs = computed(() => ({
+    count: laser.value.tabs ?? 0,
+    width: laser.value.tabWidth ?? 0.5,
+}));
+const job = shallowRef<Job | null>(null);
+
+const measureJob = async () => {
+    job.value = await jobOf(
+        props.board?.items.value ?? [],
+        props.cad,
+        tabs.value,
+    );
+};
+
+// Tabs change what is cut: measured again
+watch(tabs, () => void measureJob(), { deep: true });
+
+const measures = computed(() =>
+    job.value ? jobMeasures(job.value, laser.value) : null,
+);
+
+const inMetres = (mm: number) =>
+    mm >= 1000 ? `${(mm / 1000).toFixed(2)} m` : `${Math.round(mm)} mm`;
+
+const jobTime = computed(() => {
+    const seconds = Math.round(measures.value?.seconds ?? 0);
+
+    return seconds >= 60
+        ? `${Math.floor(seconds / 60)} min ${seconds % 60} s`
+        : `${seconds} s`;
+});
+
+// A material chosen brings its own figures: one's own, its tested speed too
+const choseMaterial = (material: Material) => {
+    sheet.value.thickness = material.thickness;
+    sheet.value.kerf = material.kerf;
+
+    if (material.speed) {
+        laser.value = {
+            speed: material.speed,
+            passes: material.passes ?? laser.value.passes,
+        };
+    }
+};
+
+const namingMaterial = ref(false);
+
+const keepAsMine = async (label: string) => {
+    namingMaterial.value = false;
+
+    try {
+        const base = materialOf(sheet.value.material);
+
+        await keepMaterial({
+            label,
+            thickness: sheet.value.thickness,
+            kerf: sheet.value.kerf,
+            colour: base.colour,
+            joints: base.joints,
+            speed: laser.value.speed,
+            passes: laser.value.passes,
+        });
+        sheet.value.material = materialOf(label).key;
+        toast.success(`“${label}” is kept with your materials.`);
+    } catch (thrown) {
+        toast.error((thrown as Error).message);
+    }
+};
 
 const saveSheet = () => {
     const next = sheet.value;
@@ -99,7 +182,13 @@ const boxing = ref(false);
 const exporting = ref(false);
 
 const fileOf = (format: 'svg' | 'dxf') =>
-    exportCad(props.board?.items.value ?? [], props.cad, props.title, format);
+    exportCad(
+        props.board?.items.value ?? [],
+        props.cad,
+        props.title,
+        format,
+        tabs.value,
+    );
 
 const toDrive = async (format: 'svg' | 'dxf') => {
     exporting.value = true;
@@ -143,7 +232,11 @@ const download = async (format: 'svg' | 'dxf') => {
                             >
                         </Button>
                     </PopoverTrigger>
-                    <PopoverContent class="w-72 space-y-3" align="end">
+                    <PopoverContent
+                        class="w-72 space-y-3"
+                        align="end"
+                        @open-auto-focus="measureJob"
+                    >
                         <div class="grid grid-cols-2 gap-2">
                             <label
                                 v-for="field in SHEET_FIELDS"
@@ -171,10 +264,7 @@ const download = async (format: 'svg' | 'dxf') => {
                             <MaterialPick
                                 v-model="sheet.material"
                                 :disabled="!canChange"
-                                @chosen="
-                                    sheet.thickness = $event.thickness;
-                                    sheet.kerf = $event.kerf;
-                                "
+                                @chosen="choseMaterial"
                             />
                         </label>
                         <Button
@@ -185,6 +275,78 @@ const download = async (format: 'svg' | 'dxf') => {
                             @click="saveSheet"
                             >Keep</Button
                         >
+                        <button
+                            v-if="canChange"
+                            type="button"
+                            class="text-muted-foreground hover:text-foreground w-full text-xs"
+                            data-test="cad-material-keep"
+                            @click="namingMaterial = true"
+                        >
+                            Save these as my material, for any drawing
+                        </button>
+                        <!-- What this job comes to, at the speed the laser runs -->
+                        <div
+                            class="grid gap-2 border-t pt-3 text-xs"
+                            data-test="cad-job"
+                        >
+                            <div class="grid grid-cols-2 gap-2">
+                                <label class="grid gap-1 font-medium">
+                                    Speed (mm/s)
+                                    <NumberField
+                                        v-model="laser.speed"
+                                        label="Speed in millimetres a second"
+                                        :min="1"
+                                        :max="2000"
+                                        compact
+                                        data-test="cad-speed"
+                                    />
+                                </label>
+                                <label class="grid gap-1 font-medium">
+                                    Passes
+                                    <NumberField
+                                        v-model="laser.passes"
+                                        label="Passes"
+                                        :min="1"
+                                        :max="50"
+                                        compact
+                                        data-test="cad-passes"
+                                    />
+                                </label>
+                                <label class="grid gap-1 font-medium">
+                                    Holding tabs
+                                    <NumberField
+                                        v-model="laser.tabs"
+                                        label="Holding tabs on each part"
+                                        :min="0"
+                                        :max="12"
+                                        compact
+                                        data-test="cad-tabs"
+                                    />
+                                </label>
+                                <label class="grid gap-1 font-medium">
+                                    Tab width (mm)
+                                    <NumberField
+                                        v-model="laser.tabWidth"
+                                        label="Tab width in millimetres"
+                                        :min="0.1"
+                                        :max="5"
+                                        :step="0.1"
+                                        compact
+                                        data-test="cad-tab-width"
+                                    />
+                                </label>
+                            </div>
+                            <p
+                                v-if="measures"
+                                class="text-muted-foreground"
+                                data-test="cad-job-measures"
+                            >
+                                Cuts {{ inMetres(measures.cut) }}, scores
+                                {{ inMetres(measures.score) }}: about
+                                {{ jobTime }}, not counting moves between shapes
+                                or engraving.
+                            </p>
+                        </div>
                     </PopoverContent>
                 </Popover>
             </span>
@@ -242,6 +404,13 @@ const download = async (format: 'svg' | 'dxf') => {
             :board="board"
             :cad="cad"
             :title="title"
+        />
+        <NameDialog
+            v-model:open="namingMaterial"
+            title="Keep as my material"
+            submit-label="Keep"
+            :initial="materialOf(sheet.material).label"
+            @submit="keepAsMine"
         />
     </div>
 </template>

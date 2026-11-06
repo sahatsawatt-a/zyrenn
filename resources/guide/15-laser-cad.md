@@ -1,6 +1,6 @@
 # Laser CAD
 
-**Where to find it:** Menu > **Laser CAD**, then open a drawing or press **New drawing**.
+**Where to find it:** Menu > **Boards** > **Laser CAD**, then open a drawing or press **New drawing**.
 
 Laser CAD is for drawing parts to cut on a laser: exact to the millimetre, on a sheet of the size and material you choose.
 
@@ -75,3 +75,7 @@ Kerf is the width of material the laser burns away. Set it for your machine and 
 ## Make it 3D
 
 An outline can become a 3D design as thick as the sheet, holes and all, in the material's colour. It opens in [Designs](/guide/designs).
+
+## How long a job takes
+
+**Sheet** also shows how far the laser cuts and scores on this drawing, and about how long that takes, once you give your machine's **Speed** and the number of **Passes**. Moves between shapes and engraving aren't counted, so a real job takes longer.

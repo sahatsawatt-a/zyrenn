@@ -13,6 +13,8 @@ describe('buildDesign', () => {
 
         expect(built.box).toEqual({ min: [-20, -15, 0], max: [20, 15, 20] });
         expect(built.volume).toBeCloseTo(24000, 3);
+        // 40 × 30 × 20 mm: 2 × (1200 + 800 + 600) mm² outside
+        expect(built.area).toBeCloseTo(5200, 3);
         expect(built.problems).toEqual([]);
     });
 
@@ -107,6 +109,76 @@ describe('export', () => {
         expect(stl.size).toBe(84 + 12 * 50);
         expect(geometry.boundingBox?.min.toArray()).toEqual([-20, -15, 0]);
         expect(geometry.boundingBox?.max.toArray()).toEqual([20, 15, 20]);
+    });
+
+    it('an OBJ reads back as the same box, in millimetres', async () => {
+        const { OBJLoader } =
+            await import('three/examples/jsm/loaders/OBJLoader.js');
+        const { toObj } = await import('./export');
+        const built = await build('a: box 40, 30, 20');
+        const text = await toObj(built.solid!, 'case').text();
+        const group = new OBJLoader().parse(text);
+        const { geometry } = group.children[0] as unknown as {
+            geometry: {
+                computeBoundingBox: () => void;
+                boundingBox: {
+                    min: { toArray: () => number[] };
+                    max: { toArray: () => number[] };
+                } | null;
+            };
+        };
+
+        geometry.computeBoundingBox();
+
+        expect(text.match(/^f /gm)).toHaveLength(12);
+        expect(geometry.boundingBox?.min.toArray()).toEqual([-20, -15, 0]);
+        expect(geometry.boundingBox?.max.toArray()).toEqual([20, 15, 20]);
+    });
+
+    it('a GLB is a well-formed binary glTF, in metres with Y up', async () => {
+        const { toGlb } = await import('./export');
+        const built = await build('a: box 40, 30, 20');
+        const glb = toGlb(built.solid!, 'case');
+        const bytes = await glb.arrayBuffer();
+        const view = new DataView(bytes);
+
+        expect(view.getUint32(0, true)).toBe(0x46546c67);
+        expect(view.getUint32(4, true)).toBe(2);
+        expect(view.getUint32(8, true)).toBe(bytes.byteLength);
+
+        const jsonLength = view.getUint32(12, true);
+
+        expect(jsonLength % 4).toBe(0);
+        expect(view.getUint32(16, true)).toBe(0x4e4f534a);
+
+        const json = JSON.parse(
+            new TextDecoder().decode(new Uint8Array(bytes, 20, jsonLength)),
+        );
+        const binAt = 20 + jsonLength;
+
+        expect(view.getUint32(binAt + 4, true)).toBe(0x004e4942);
+        expect(view.getUint32(binAt, true)).toBe(json.buffers[0].byteLength);
+        expect(binAt + 8 + json.buffers[0].byteLength).toBe(bytes.byteLength);
+
+        // 40 wide, 20 tall, 30 deep: X stays, Z becomes Y, Y becomes -Z
+        const [points, faces] = json.accessors;
+        const near = (values: number[], wanted: number[]) =>
+            values.forEach((value, at) =>
+                expect(value).toBeCloseTo(wanted[at], 5),
+            );
+
+        near(points.min, [-0.02, 0, -0.015]);
+        near(points.max, [0.02, 0.02, 0.015]);
+        expect(faces.count).toBe(36);
+    });
+
+    it('a design in metres comes out at its true size in any format', async () => {
+        const { exportDesign } = await import('./export');
+        const built = await build('a: box 2, 3, 4');
+        const file = await exportDesign(built.solid!, 'room', 'obj', 1000);
+
+        expect(file.name).toBe('room.obj');
+        expect(await file.text()).toContain('v 1000');
     });
 
     it('a 3MF is a zip with its model in millimetres', async () => {

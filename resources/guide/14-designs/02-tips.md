@@ -1,6 +1,6 @@
 # Tips for good parts
 
-**Where to find it:** Menu > **Designs** > open a design.
+**Where to find it:** Menu > **3D** > **Designs** > open a design.
 
 These habits save reprints. For a full example, see [Build a case for a board](/guide/build-something/case-for-a-board).
 
@@ -34,3 +34,7 @@ Printed parts come out slightly off size, so a hole for a 3 mm screw usually nee
 - Walls under about 1.2 mm can be weak.
 
 Your slicer has the final say, so preview it there too.
+
+## What it weighs
+
+The weight under the preview is for solid PLA until you say otherwise. The small weight button beside it chooses the material and the infill. Infill scales the whole volume, and a print's walls are solid, so at a low infill the real part weighs a little more.

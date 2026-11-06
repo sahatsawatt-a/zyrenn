@@ -25,8 +25,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
-import { fitBoard } from '@/features/dashboard/preview';
-import type { BoardPreview, Preview } from '@/features/dashboard/preview';
+import BoardGlimpse from '@/features/dashboard/components/BoardGlimpse.vue';
+import type { Preview } from '@/features/dashboard/preview';
 import { circuitExamples } from '@/features/boards/circuit/examples';
 import { buildCircuit } from '@/features/circuits/buildCircuit';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
@@ -63,14 +63,6 @@ const editable = canChange();
 // The card's drawing area
 const WIDTH = 280;
 const HEIGHT = 140;
-
-const drawing = (circuit: Circuit) => {
-    const preview = props.previews[`board:${circuit.ref_id}`];
-
-    return preview?.kind === 'board'
-        ? fitBoard(preview as BoardPreview, WIDTH, HEIGHT)
-        : null;
-};
 
 // Empty first: a breadboard or a board only when it is wanted
 const STARTS: { key: Start; title: string; about: string; icon: Component }[] =
@@ -178,31 +170,11 @@ const make = () => {
                     class="bg-muted text-muted-foreground h-[140px] shrink-0 overflow-hidden"
                     aria-hidden="true"
                 >
-                    <svg
-                        v-if="drawing(circuit)"
-                        class="size-full"
-                        :viewBox="`0 0 ${WIDTH} ${HEIGHT}`"
-                        preserveAspectRatio="xMidYMid meet"
-                    >
-                        <rect
-                            v-for="(box, at) in drawing(circuit)!.boxes"
-                            :key="at"
-                            :x="box.x"
-                            :y="box.y"
-                            :width="box.width"
-                            :height="box.height"
-                            :rx="box.radius"
-                            :fill="
-                                box.look === 'shape'
-                                    ? box.fill || 'none'
-                                    : 'currentColor'
-                            "
-                            :fill-opacity="box.look === 'shape' ? 1 : 0.3"
-                            :stroke="box.stroke || 'currentColor'"
-                            :stroke-opacity="box.stroke ? 1 : 0.4"
-                            stroke-width="1"
-                        />
-                    </svg>
+                    <BoardGlimpse
+                        :preview="previews[`board:${circuit.ref_id}`]"
+                        :width="WIDTH"
+                        :height="HEIGHT"
+                    />
                 </div>
                 <div class="grid gap-0.5 px-3 py-2.5">
                     <p class="truncate text-sm font-medium">

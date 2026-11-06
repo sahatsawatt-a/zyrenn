@@ -61,6 +61,8 @@ export type Built = {
     } | null;
     /** Cubic millimetres. */
     volume: number;
+    /** Its outside, in square millimetres: what a print's solid walls cover. */
+    area: number;
     triangles: number;
     problems: Problem[];
 };
@@ -240,6 +242,7 @@ async function build(
                   }
                 : null,
             volume: solid?.volume() ?? 0,
+            area: solid?.surfaceArea() ?? 0,
             triangles: solid?.numTri() ?? 0,
             problems,
         };

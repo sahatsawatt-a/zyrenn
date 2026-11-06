@@ -44,7 +44,9 @@ describe('an Arduino sketch on an emulated Uno', () => {
         seen.slice(1).forEach(([ms], n) =>
             expect(Math.abs(ms - (n + 1) * 1000)).toBeLessThanOrEqual(10),
         );
-    });
+        // Two seconds of a 16 MHz chip, emulated: a busy machine needs longer
+        // than the default five
+    }, 30_000);
 
     it('reads a pin and an analog input through what it is given', () => {
         const uno = new Uno(program('inputs'));

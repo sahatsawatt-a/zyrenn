@@ -1,6 +1,6 @@
 # What every control does
 
-**Where to find it:** Menu > **Designs** > open a design. Parts and sizes are on the left, the 3D preview is in the middle, and the part you pick is on the right.
+**Where to find it:** Menu > **3D** > **Designs** > open a design. Parts and sizes are on the left, the 3D preview is in the middle, and the part you pick is on the right.
 
 Designs have a lot of controls, so here they all are, by where they sit on the screen.
 
@@ -83,3 +83,7 @@ Every number works the same way: use its buttons or the arrow keys, drag its lab
 | **Undo** / **Redo** | Ctrl+Z and Ctrl+Shift+Z                            |
 
 **Something is wrong in it** appears when a formula or part can't be built, and it says what's wrong.
+
+## Out to other 3D tools
+
+**Export** also has **OBJ** and **GLB**, for renderers, games and other 3D tools. OBJ is in millimetres. GLB is in metres with Y up, as that format is defined, so it arrives at its true size. Neither carries a part's colours yet; GLB comes out in one grey.

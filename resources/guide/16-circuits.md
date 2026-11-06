@@ -1,6 +1,6 @@
 # Circuits
 
-**Where to find it:** Menu > **Circuits**, then open a circuit or press **New circuit**.
+**Where to find it:** Menu > **Boards** > **Circuits**, then open a circuit or press **New circuit**.
 
 Circuits is a workbench for electronics: an Arduino Uno, breadboards, batteries and parts drawn as they really look, wired with jumpers and actually run. Try an idea here before touching real parts.
 
@@ -54,3 +54,7 @@ Show a circuit in a note, so a reader can run it right there. See [Notes](/guide
 :::callout ⚠️
 The bench is a good guide but not a guarantee. Check your wiring and the part's datasheet before powering a real circuit, especially with motors or anything above low voltage.
 :::
+
+## Check it in SPICE
+
+In the circuit's panel of parts and wires, **Copy as SPICE** copies a netlist for LTspice or ngspice. Resistors, capacitors, inductors, sources, diodes, LEDs and transistors are written out. The LED and transistor models are general ones, so swap in your datasheet's for real numbers. Anything SPICE needs more for, such as a chip, is named in a comment at the top rather than guessed at.

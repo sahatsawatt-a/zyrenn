@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import DesignMaterial from '@/features/designs/components/DesignMaterial.vue';
+import { useDesignMaterial } from '@/features/designs/composables/useDesignMaterial';
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import { Code, LoaderCircle, X } from '@lucide/vue';
 import { useMediaQuery } from '@vueuse/core';
@@ -158,6 +160,8 @@ const problemLines = computed(() =>
 
 const round = (value: number) =>
     Number(value.toPrecision(value < 10 ? 2 : 3)).toLocaleString();
+const { material, weightIn } = useDesignMaterial();
+
 const statsLine = computed(() => {
     const stats = plan.stats.value;
 
@@ -169,7 +173,7 @@ const statsLine = computed(() => {
 
     // A part's volume and print weight; a room's or a house's in cubic metres
     return stats.grams !== null
-        ? `${size} · ${round(stats.cm3)} cm³ · about ${round(stats.grams)} g of PLA`
+        ? `${size} · ${round(stats.cm3)} cm³ · about ${round(weightIn(stats.cm3, stats.cm2))} g of ${material.value.label}`
         : `${size} · ${round(stats.cm3 / 1e6)} m³`;
 });
 
@@ -266,6 +270,12 @@ useDesignLive(() => props.design, plan, index);
                 >
                     {{ statsLine }}
                 </p>
+                <div
+                    v-if="plan.stats.value?.grams !== null && statsLine"
+                    class="absolute right-9 bottom-2"
+                >
+                    <DesignMaterial />
+                </div>
                 <LoaderCircle
                     v-if="plan.building.value"
                     class="text-muted-foreground absolute right-3 bottom-3 size-4 animate-spin"

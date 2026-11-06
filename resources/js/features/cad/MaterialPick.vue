@@ -5,12 +5,19 @@ import {
     Select,
     SelectContent,
     SelectItem,
+    SelectLabel,
     SelectSeparator,
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { onMounted } from 'vue';
 import type { Material } from './materials';
-import { MATERIALS } from './materials';
+import {
+    MATERIALS,
+    forgetMaterial,
+    loadOwnMaterials,
+    ownMaterials,
+} from './materials';
 
 // What a sheet is: one of the usual materials -- which says how thick it
 // usually comes and its kerf, told to whoever asked -- or a name typed in.
@@ -18,8 +25,10 @@ const material = defineModel<string>({ required: true });
 const props = defineProps<{ disabled?: boolean }>();
 const emit = defineEmits<{ chosen: [material: Material] }>();
 
+onMounted(loadOwnMaterials);
+
 const known = (name: string) =>
-    MATERIALS.find(
+    [...ownMaterials.value, ...MATERIALS].find(
         (one) =>
             one.key === name.trim().toLowerCase() ||
             one.label.toLowerCase() === name.trim().toLowerCase(),
@@ -31,7 +40,9 @@ const choice = computed(() =>
 );
 
 const choose = (key: string) => {
-    const one = MATERIALS.find((m) => m.key === key);
+    const one = [...ownMaterials.value, ...MATERIALS].find(
+        (m) => m.key === key,
+    );
 
     if (one) {
         typing.value = false;
@@ -59,6 +70,18 @@ const choose = (key: string) => {
                 <SelectValue />
             </SelectTrigger>
             <SelectContent>
+                <template v-if="ownMaterials.length">
+                    <SelectLabel>Mine</SelectLabel>
+                    <SelectItem
+                        v-for="one in ownMaterials"
+                        :key="one.key"
+                        :value="one.key"
+                        :data-test="`cad-material-${one.key}`"
+                    >
+                        {{ one.label }}
+                    </SelectItem>
+                    <SelectSeparator />
+                </template>
                 <SelectItem
                     v-for="one in MATERIALS"
                     :key="one.key"
@@ -70,6 +93,15 @@ const choose = (key: string) => {
                 <SelectItem value="other">Something else</SelectItem>
             </SelectContent>
         </Select>
+        <button
+            v-if="known(material)?.key.startsWith('mine-') && !props.disabled"
+            type="button"
+            class="text-muted-foreground hover:text-destructive text-xs"
+            data-test="cad-material-forget"
+            @click="forgetMaterial(known(material)!.key)"
+        >
+            Forget “{{ known(material)!.label }}”
+        </button>
         <Input
             v-if="typing"
             v-model="material"

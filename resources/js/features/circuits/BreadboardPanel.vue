@@ -37,6 +37,7 @@ import { boardToolsOn } from './boardTools';
 import { partsBreak } from './breaking';
 import { netHoverOn } from './netHover';
 import type { Change } from './fixes';
+import BatteryLife from './BatteryLife.vue';
 import type { Bench, PinDrive, PinDrives } from './simulate';
 import ScopeView from './ScopeView.vue';
 import WiringGuide from './WiringGuide.vue';
@@ -468,6 +469,7 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                 >
                     {{ bench.error }}
                 </p>
+                <BatteryLife :bench="bench" :items="items" />
                 <ul
                     v-if="bench.warnings.length"
                     class="space-y-1.5"

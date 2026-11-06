@@ -1,6 +1,6 @@
 # Designs
 
-**Where to find it:** Menu > **Designs**, then open one or press **New design**.
+**Where to find it:** Menu > **3D** > **Designs**, then open one or press **New design**.
 
 Designs are 3D parts made from sizes: cases, mounts, brackets and anything else you want to print. A design is built from named parts, each added or cut away as a hole, and everything updates as you change a number.
 

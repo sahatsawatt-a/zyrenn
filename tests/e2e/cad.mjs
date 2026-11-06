@@ -114,7 +114,7 @@ const failedDesk = await runBoard(
                 .waitFor();
             afterwards(() =>
                 tinker(
-                    `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.${format}')->get()->each->delete();`,
+                    `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.${format}')->get()->each->forceDelete();`,
                 ),
             );
         }

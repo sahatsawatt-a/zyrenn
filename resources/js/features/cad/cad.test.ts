@@ -10,7 +10,7 @@ import { materialOf } from './materials';
 import { stitches } from './stitch';
 import { asPath, combine } from './combine';
 import { laserOf } from './context';
-import { jobOf, toDxf, toSvg } from './export';
+import { insideFirst, jobMeasures, jobOf, toDxf, toSvg } from './export';
 import { outlinesOf, signedArea } from './outline';
 import { designOf } from './to3d';
 
@@ -102,6 +102,116 @@ describe('joining and cutting', () => {
 });
 
 describe('out to the laser', () => {
+    describe('the order a laser follows', () => {
+        const square = (x: number, size: number): [number, number][] => [
+            [x, x],
+            [x + size, x],
+            [x + size, x + size],
+            [x, x + size],
+        ];
+
+        it('cuts from the inside out, however deep they nest', () => {
+            const plate = square(0, 100);
+            const hole = square(10, 50);
+            const island = square(20, 10);
+            const apart = square(200, 20);
+
+            expect(insideFirst([plate, apart, hole, island])).toEqual([
+                island,
+                hole,
+                plate,
+                apart,
+            ]);
+        });
+
+        it('keeps the order drawn among those at one depth', () => {
+            const one = square(0, 10);
+            const two = square(50, 10);
+
+            expect(insideFirst([one, two])).toEqual([one, two]);
+            expect(insideFirst([two, one])).toEqual([two, one]);
+        });
+
+        it('writes the file so: marks first, then holes, then outlines', async () => {
+            const job = await jobOf(
+                [
+                    sheet(),
+                    shape('rect', 10, 10, 100, 100),
+                    shape('rect', 40, 40, 20, 20),
+                    shape('rect', 150, 10, 20, 10, {
+                        fill: '#000000',
+                        stroke: 'transparent',
+                    }),
+                    shape('ellipse', 200, 10, 10, 10, { stroke: '#0000ff' }),
+                ],
+                SHEET,
+            );
+            const svg = toSvg(job, SHEET, 'Plate');
+
+            expect(svg.indexOf('id="engrave"')).toBeLessThan(
+                svg.indexOf('id="score"'),
+            );
+            expect(svg.indexOf('id="score"')).toBeLessThan(
+                svg.indexOf('id="cut"'),
+            );
+
+            const dxf = toDxf(job, SHEET);
+            // Layer names are written in capitals, one per shape, in file order
+            const entities = dxf.slice(dxf.indexOf('ENTITIES'));
+            const layers = [...entities.matchAll(/\n8\n(\w+)/g)].map((found) =>
+                found[1].toLowerCase(),
+            );
+
+            expect(layers).toContain('engrave');
+            expect(layers).toContain('cut');
+            expect(layers.lastIndexOf('engrave')).toBeLessThan(
+                layers.indexOf('cut'),
+            );
+
+            // The hole, around 40 to 60, comes before the plate around it
+            const cut = job.cut.closed.map((one) =>
+                Math.min(...one.map(([x]) => x)),
+            );
+
+            expect(cut[0]).toBeCloseTo(40, 0);
+            expect(cut[1]).toBeCloseTo(10, 0);
+        });
+    });
+
+    it('says how far the laser goes and how long that takes', () => {
+        const job = {
+            cut: {
+                closed: [
+                    [
+                        [0, 0],
+                        [10, 0],
+                        [10, 10],
+                        [0, 10],
+                    ],
+                ],
+                open: [],
+            },
+            score: {
+                closed: [],
+                open: [
+                    [
+                        [0, 0],
+                        [3, 4],
+                    ],
+                ],
+            },
+            engrave: { closed: [], open: [] },
+        } as Parameters<typeof jobMeasures>[0];
+
+        expect(jobMeasures(job, { speed: 9, passes: 2 })).toEqual({
+            cut: 40,
+            score: 5,
+            engrave: 0,
+            seconds: 10,
+        });
+        expect(jobMeasures(job, { speed: 0, passes: 1 }).seconds).toBe(0);
+    });
+
     it('measures from the sheet, in mm, each line as what the laser does', async () => {
         const items = [
             sheet(),

@@ -137,6 +137,20 @@ const download = async (format: ExportFormat) => {
                 <Download class="size-4" /> Download 3MF
             </DropdownMenuItem>
             <DropdownMenuSeparator />
+            <DropdownMenuLabel>For other 3D tools</DropdownMenuLabel>
+            <DropdownMenuItem data-test="export-obj" @select="download('obj')">
+                <Download class="size-4" /> Download OBJ
+            </DropdownMenuItem>
+            <DropdownMenuItem data-test="export-glb" @select="download('glb')">
+                <Download class="size-4" /> Download GLB
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                data-test="export-glb-drive"
+                @select="toDrive('glb')"
+            >
+                <HardDrive class="size-4" /> GLB to the Drive
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel>To print now</DropdownMenuLabel>
             <DropdownMenuItem
                 v-for="slicer in SLICERS"

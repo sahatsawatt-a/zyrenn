@@ -1,9 +1,11 @@
-// A built design as a file for a slicer: STL, which every slicer reads, or
-// 3MF, which also says its units (millimetres) and is smaller to keep.
+// A built design as a file: for a slicer STL, which every slicer reads, or 3MF,
+// which also says its units (millimetres) and is smaller to keep; for other 3D
+// tools OBJ, in millimetres, or GLB, which a renderer, game or viewer reads, in
+// the metres and Y-up that format is defined in.
 import { zip } from '@/lib/zip';
 import type { MeshData } from './build';
 
-export type ExportFormat = 'stl' | '3mf';
+export type ExportFormat = 'stl' | '3mf' | 'obj' | 'glb';
 
 /** A binary STL: its header, then each triangle with its normal. */
 export function toStl(mesh: MeshData, title = 'Zyrenn design'): Blob {
@@ -98,6 +100,140 @@ export async function to3mf(
     return new Blob([file], { type: 'model/3mf' });
 }
 
+/** An OBJ: text, its points then its triangles, counted from 1. */
+export function toObj(mesh: MeshData, title = 'Zyrenn design'): Blob {
+    const { positions: p, index } = mesh;
+    const n = (value: number) => String(Math.round(value * 1e4) / 1e4);
+    const lines = [
+        `# ${title.replace(/\s+/g, ' ')}`,
+        '# millimetres',
+        'o design',
+    ];
+
+    for (let i = 0; i < p.length; i += 3) {
+        lines.push(`v ${n(p[i])} ${n(p[i + 1])} ${n(p[i + 2])}`);
+    }
+
+    for (let i = 0; i < index.length; i += 3) {
+        lines.push(`f ${index[i] + 1} ${index[i + 1] + 1} ${index[i + 2] + 1}`);
+    }
+
+    return new Blob([`${lines.join('\n')}\n`], { type: 'model/obj' });
+}
+
+/**
+ * A GLB: one binary glTF. glTF is in metres with Y up, and a design is in
+ * millimetres with Z up, so its points are turned and scaled on the way out.
+ */
+export function toGlb(mesh: MeshData, title = 'Zyrenn design'): Blob {
+    const { positions: p, index } = mesh;
+    const points = new Float32Array(p.length);
+
+    for (let i = 0; i < p.length; i += 3) {
+        points[i] = p[i] / 1000;
+        points[i + 1] = p[i + 2] / 1000;
+        points[i + 2] = -p[i + 1] / 1000;
+    }
+
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+
+    points.forEach((value, at) => {
+        min[at % 3] = Math.min(min[at % 3], value);
+        max[at % 3] = Math.max(max[at % 3], value);
+    });
+
+    const json = new TextEncoder().encode(
+        JSON.stringify({
+            asset: { version: '2.0', generator: 'Zyrenn' },
+            scene: 0,
+            scenes: [{ nodes: [0] }],
+            nodes: [{ mesh: 0, name: title }],
+            meshes: [
+                {
+                    name: title,
+                    primitives: [
+                        {
+                            attributes: { POSITION: 0 },
+                            indices: 1,
+                            material: 0,
+                        },
+                    ],
+                },
+            ],
+            materials: [
+                {
+                    pbrMetallicRoughness: {
+                        baseColorFactor: [0.65, 0.68, 0.75, 1],
+                        metallicFactor: 0,
+                        roughnessFactor: 0.7,
+                    },
+                },
+            ],
+            buffers: [{ byteLength: points.byteLength + index.byteLength }],
+            bufferViews: [
+                {
+                    buffer: 0,
+                    byteOffset: 0,
+                    byteLength: points.byteLength,
+                    target: 34962,
+                },
+                {
+                    buffer: 0,
+                    byteOffset: points.byteLength,
+                    byteLength: index.byteLength,
+                    target: 34963,
+                },
+            ],
+            accessors: [
+                {
+                    bufferView: 0,
+                    componentType: 5126,
+                    count: points.length / 3,
+                    type: 'VEC3',
+                    min,
+                    max,
+                },
+                {
+                    bufferView: 1,
+                    componentType: 5125,
+                    count: index.length,
+                    type: 'SCALAR',
+                },
+            ],
+        }),
+    );
+    // Each chunk ends on four bytes: the JSON padded with spaces
+    const pad = (4 - (json.length % 4)) % 4;
+    const jsonLength = json.length + pad;
+    const binLength = points.byteLength + index.byteLength;
+    const total = 12 + 8 + jsonLength + 8 + binLength;
+    const header = new DataView(new ArrayBuffer(20));
+
+    header.setUint32(0, 0x46546c67, true); // "glTF"
+    header.setUint32(4, 2, true);
+    header.setUint32(8, total, true);
+    header.setUint32(12, jsonLength, true);
+    header.setUint32(16, 0x4e4f534a, true); // "JSON"
+
+    const binHeader = new DataView(new ArrayBuffer(8));
+
+    binHeader.setUint32(0, binLength, true);
+    binHeader.setUint32(4, 0x004e4942, true); // "BIN"
+
+    return new Blob(
+        [
+            header.buffer,
+            json,
+            new TextEncoder().encode(' '.repeat(pad)),
+            binHeader.buffer,
+            points,
+            new Uint32Array(index),
+        ],
+        { type: 'model/gltf-binary' },
+    );
+}
+
 /** The design as a file named after it, in millimetres whatever it was made in. */
 export async function exportDesign(
     built: MeshData,
@@ -114,7 +250,13 @@ export async function exportDesign(
               };
     const name = `${title.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'design'}.${format}`;
     const blob =
-        format === 'stl' ? toStl(mesh, title) : await to3mf(mesh, title);
+        format === 'stl'
+            ? toStl(mesh, title)
+            : format === 'obj'
+              ? toObj(mesh, title)
+              : format === 'glb'
+                ? toGlb(mesh, title)
+                : await to3mf(mesh, title);
 
     return new File([blob], name, { type: blob.type });
 }

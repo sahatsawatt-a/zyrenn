@@ -269,6 +269,54 @@ await runBoard(
             async () =>
                 `${await blown()} ${(await boardKept(page, ref)).lp9?.text}`,
         );
+        // ------------- How long the battery lasts, always on and sleeping
+        await byTest('breadboard-battery-life').locator('summary').click();
+        const hoursIn = (text) => {
+            const [, value, unit] =
+                /([\d.]+) (h|days|months|years)/.exec(text) ?? [];
+            const per = {
+                h: 1,
+                days: 24,
+                months: 24 * 30.44,
+                years: 24 * 365.25,
+            };
+
+            return Number(value) * (per[unit] ?? NaN);
+        };
+        const lifeLine = byTest('battery-life-BT9');
+        await lifeLine.waitFor();
+        const life = await lifeLine.innerText();
+        const always = hoursIn(life);
+        const sleeping = hoursIn(
+            await lifeLine
+                .locator('[data-test="battery-life-sleeping"]')
+                .innerText(),
+        );
+        check(
+            'a battery says how long it lasts, always on and sleeping between readings',
+            always > 1 && always < 24 && sleeping > always * 30,
+            life,
+        );
+        // Waking every minute instead of five: it lasts about a fifth as long asleep
+        await byTest('battery-every').fill('1');
+        await byTest('battery-every').press('Tab');
+        await soon(
+            'waking more often, it lasts less',
+            async () => {
+                const now = hoursIn(
+                    await lifeLine
+                        .locator('[data-test="battery-life-sleeping"]')
+                        .innerText(),
+                );
+
+                return now < sleeping / 3 && now > always;
+            },
+            async () => lifeLine.innerText(),
+        );
+        await page.evaluate(() =>
+            localStorage.removeItem('zyrenn.circuits.sleeps'),
+        );
+
         update(`'delete_items' => ['bt9', 'lp9', 'w8', 'w9']`);
 
         // -------------------- A part put off the bench: it grows round it

@@ -184,6 +184,7 @@ const failedDesk = await runBoard(
         for (const [format, test] of [
             ['stl', 'export-stl-drive'],
             ['3mf', 'export-3mf-drive'],
+            ['glb', 'export-glb-drive'],
         ]) {
             await byTest('design-export').click();
             await byTest(test).click();
@@ -191,7 +192,7 @@ const failedDesk = await runBoard(
             await toast.waitFor();
             afterwards(() =>
                 tinker(
-                    `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.${format}')->get()->each->delete();`,
+                    `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.${format}')->get()->each->forceDelete();`,
                 ),
             );
             await page
