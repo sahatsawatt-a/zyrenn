@@ -422,6 +422,7 @@ class BrowserCheckController extends Controller
                 'every' => $suite->settings['every'] ?? 'off',
                 'at' => $suite->settings['at'] ?? '09:00',
                 'zone' => $suite->settings['zone'] ?? null,
+                'retries' => $suite->retries(),
                 'tickets' => (bool) ($suite->settings['tickets'] ?? false),
                 'local' => $suite->local(),
             ],

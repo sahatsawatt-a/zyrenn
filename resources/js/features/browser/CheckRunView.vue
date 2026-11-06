@@ -5,6 +5,7 @@ import {
     CircleCheck,
     CircleDashed,
     CircleStop,
+    RotateCcw,
     CircleX,
     FolderOpen,
     Loader2,
@@ -27,7 +28,7 @@ import Tip from '@/components/common/Tip.vue';
 // its checks, each check's part of it marked and gone to from the check.
 
 const props = defineProps<{ run: CheckRun; total: number }>();
-const emit = defineEmits<{ stop: [] }>();
+const emit = defineEmits<{ stop: []; again: [ids: string[]] }>();
 
 const going = computed(
     () => props.run.state === 'waiting' || props.run.state === 'running',
@@ -81,7 +82,9 @@ function verdict(check: CheckResult) {
     }
 
     if (check.ok) {
-        return `Passed: ${check.planned} steps in ${seconds(check.took)}`;
+        const late = check.tries ? ` (on try ${check.tries})` : '';
+
+        return `Passed${late}: ${check.planned} steps in ${seconds(check.took)}`;
     }
 
     if (check.stopped) {
@@ -234,6 +237,29 @@ const show = (check: string, at: number) =>
                     @click="emit('stop')"
                 >
                     <CircleStop /> Stop run
+                </Button>
+            </Tip>
+            <Tip
+                v-else-if="run.state === 'failed' && failed.length"
+                text="A quick test of just the checks that failed, as they are now"
+            >
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-test="check-run-again"
+                    @click="
+                        emit(
+                            'again',
+                            failed.map((check) => check.id),
+                        )
+                    "
+                >
+                    <RotateCcw />
+                    {{
+                        failed.length === 1
+                            ? 'Run the failed check again'
+                            : `Run the ${failed.length} that failed again`
+                    }}
                 </Button>
             </Tip>
             <Link

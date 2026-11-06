@@ -134,6 +134,33 @@ const words = (element: Element) =>
         ''
     ).toLowerCase();
 
+/**
+ * A menu entry folded inside another (lib/appFamilies): the one holding it
+ * opened, as a person would, so a tour needn't know which it is in.
+ */
+function unfoldFor(step: TourStep) {
+    const wanted = step.text?.toLowerCase();
+
+    if (!wanted || !step.at?.includes('menu-button')) {
+        return;
+    }
+
+    for (const apps of document.querySelectorAll<HTMLElement>(
+        '[data-family-apps]',
+    )) {
+        if (
+            !visible(apps) &&
+            apps.textContent?.toLowerCase().includes(wanted)
+        ) {
+            document
+                .querySelector<HTMLElement>(
+                    `[data-family="${apps.dataset.familyApps}"] button`,
+                )
+                ?.click();
+        }
+    }
+}
+
 /** The thing a step is about: the innermost one that fits, when there is one. */
 function find(step: TourStep): HTMLElement | null {
     const pool = [
@@ -310,6 +337,7 @@ export async function play(tour: Tour) {
             }
 
             player.at = at;
+            unfoldFor(step);
             const element = await until(() => find(step), run);
 
             if (run !== playing) {

@@ -313,14 +313,15 @@ final class SuiteRun
             }
 
             $began = microtime(true);
+            $tries = 1;
             $check['title'] = trim($check['title']) ?: 'Untitled check';
 
             try {
                 $answer = match (true) {
                     $film !== null => self::chapter($film, $at),
                     isset($check['device']) => DeviceCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['device'], $run->ref_id, $limits, $check['log_tag'] ?? null),
-                    default => BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
-                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null), $suite->local()),
+                    default => self::tried($suite->retries(), count($check['steps']), fn () => BrowserCheck::run($check['steps'], $settings['pace'], $settings['captions'], $settings['record'], $values, $check['size'] ?? 'desktop', $run->ref_id,
+                        $whom[$at] !== null ? ['state' => $states[$whom[$at]]] : [], $limits, $settings['cut_waits'] ?? true, $suite->microphoneFor($check['microphone'] ?? null), $suite->local()), $tries),
                 };
                 // Where in the one film it begins, for its player to go to
                 $filmAt = $film !== null && isset($film['starts'][$at]) ? (int) $film['starts'][$at] : null;
@@ -365,6 +366,8 @@ final class SuiteRun
                         default => null,
                     })),
                     ...($filmAt !== null ? ['film_at' => $filmAt] : []),
+                    // Failed before it passed, or tried again and failed each time
+                    ...($tries > 1 ? ['tries' => $tries] : []),
                     ...($halted ? ['stopped' => true] : []),
                     // The device it was done on, and what it logged meanwhile
                     ...(isset($check['device']) ? ['device' => $answer['device'] ?? null, 'device_log' => $answer['device_log'] ?? null] : []),
@@ -558,6 +561,48 @@ final class SuiteRun
             );
         } catch (Throwable $problem) {
             return ['problem' => $problem];
+        }
+    }
+
+    /**
+     * Whether a check's answer is one to stop at: it passed, or was stopped.
+     *
+     * @param  array<string, mixed>  $answer
+     */
+    private static function finishedTrying(array $answer, int $planned): bool
+    {
+        /** @var list<array{ok: bool}> $steps */
+        $steps = $answer['steps'];
+
+        return (bool) $answer['halted'] || (count($steps) === $planned && array_all($steps, fn (array $step) => $step['ok']));
+    }
+
+    /**
+     * A check done, and done again while it fails, up to the retries its suite
+     * allows: a moment's trouble on the site shouldn't read as a broken check.
+     * Stopped by someone, it isn't tried again. $tries says how many it took.
+     *
+     * @template TAnswer of array<string, mixed>
+     *
+     * @param  callable(): TAnswer  $run
+     * @return TAnswer
+     */
+    private static function tried(int $retries, int $planned, callable $run, int &$tries = 1): array
+    {
+        for ($tries = 1; ; $tries++) {
+            try {
+                $answer = $run();
+            } catch (RuntimeException $problem) {
+                if ($tries > $retries) {
+                    throw $problem;
+                }
+
+                continue;
+            }
+
+            if (self::finishedTrying($answer, $planned) || $tries > $retries) {
+                return $answer;
+            }
         }
     }
 

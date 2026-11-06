@@ -54,3 +54,7 @@ Set a timetable under **Settings**, and watch **Health**, **Last run** and **Nex
 ## Versions
 
 Each change is kept as a version, and each run is marked with the version it tested. If a check starts failing, you can see whether the check changed or the site did.
+
+## Try a failing check again
+
+In a suite's settings, **Try a failing check again** tries a failing check up to three more times, so a moment's trouble on the site isn't a failure. A check that passes on a later try says which try. Filmed runs aren't tried again.

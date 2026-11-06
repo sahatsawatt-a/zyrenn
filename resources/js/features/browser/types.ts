@@ -136,6 +136,8 @@ export type CheckResult = {
     title: string;
     ok: boolean;
     took: number;
+    // How many tries it took, when more than one
+    tries?: number;
     planned: number;
     steps: StepResult[];
     refused: string[];
@@ -254,6 +256,8 @@ export type Suite = {
         at: string;
         zone: string | null;
         tickets: boolean;
+        // How many more times a failing check is tried
+        retries?: number;
         // Its checks may reach this machine's network: an admin's to set
         local: boolean;
     };

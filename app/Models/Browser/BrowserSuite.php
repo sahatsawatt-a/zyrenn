@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  * @property string $title
  * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, device?: string, log_tag?: string, steps: list<array<string, string>>}> $checks
  * @property int $version
- * @property array{every?: string, at?: string, zone?: string, tickets?: bool, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}, local?: bool}|null $settings
+ * @property array{every?: string, at?: string, zone?: string, tickets?: bool, retries?: int, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}, local?: bool}|null $settings
  * @property list<array{name: string, value: string}>|null $secret_values
  * @property CarbonInterface|null $next_run_at
  * @property Carbon|null $created_at
@@ -53,6 +53,12 @@ class BrowserSuite extends Model
     /**
      * @return array<string, string>
      */
+    /** How many more times a failing check is tried before it counts as failed. */
+    public function retries(): int
+    {
+        return max(0, min(self::MOST_RETRIES, (int) ($this->settings['retries'] ?? 0)));
+    }
+
     protected function casts(): array
     {
         return [
@@ -65,6 +71,9 @@ class BrowserSuite extends Model
 
     /** When it runs by itself: off, every hour, every day, or on weekdays. */
     public const EVERY = ['off', 'hour', 'day', 'weekdays'];
+
+    /** The most times a failing check can be set to be tried again. */
+    public const MOST_RETRIES = 3;
 
     /**
      * The rules what a suite is given keeps to: its name, its checks (kept as
@@ -98,6 +107,8 @@ class BrowserSuite extends Model
             'settings.at' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'settings.zone' => ['nullable', 'timezone:all'],
             'settings.tickets' => ['boolean'],
+            // How many more times a failing check is tried before it counts as failed
+            'settings.retries' => ['nullable', 'integer', 'min:0', 'max:'.self::MOST_RETRIES],
             // How long its steps and checks wait, in seconds, up to the most
             // an admin allows; null for the default
             'limits' => ['sometimes', 'array'],
@@ -219,6 +230,7 @@ class BrowserSuite extends Model
                 'zone' => $given['settings']['zone'] ?? config('app.timezone'),
                 // Only a project has tickets to file
                 'tickets' => $this->project_id !== null && (bool) ($given['settings']['tickets'] ?? false),
+                'retries' => (int) ($given['settings']['retries'] ?? $this->retries()),
                 ...($this->signIns() !== [] ? ['sign_ins' => $this->signIns()] : []),
                 ...(isset($this->settings['limits']) ? ['limits' => $this->settings['limits']] : []),
                 ...($this->local() ? ['local' => true] : []),

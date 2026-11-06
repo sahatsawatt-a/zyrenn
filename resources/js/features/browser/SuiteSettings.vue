@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import NumberField from '@/components/common/NumberField.vue';
 import {
     CalendarClock,
     KeyRound,
@@ -319,6 +320,29 @@ function addValue() {
                     "
                 />
             </label>
+            <div class="flex items-start gap-3 border-t px-4 py-3">
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium"
+                        >Try a failing check again</span
+                    >
+                    <span class="text-muted-foreground block text-xs"
+                        >So a moment’s trouble on the site isn’t a failure. One
+                        that passes on a later try says so. Filmed runs aren’t
+                        tried again.</span
+                    >
+                </span>
+                <NumberField
+                    :model-value="suite.settings.retries ?? 0"
+                    label="Times to try again"
+                    :min="0"
+                    :max="3"
+                    compact
+                    :disabled="!canChange"
+                    class="w-24"
+                    data-test="suite-retries"
+                    @change="saveSettings({ retries: $event ?? 0 })"
+                />
+            </div>
         </section>
 
         <!-- An admin's: its checks may reach this machine's own addresses -->

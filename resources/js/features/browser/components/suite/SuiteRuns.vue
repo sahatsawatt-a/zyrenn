@@ -22,7 +22,11 @@ defineProps<{
     run: CheckRun | null;
     total: number;
 }>();
-const emit = defineEmits<{ show: [url: string]; stop: [] }>();
+const emit = defineEmits<{
+    show: [url: string];
+    stop: [];
+    again: [ids: string[]];
+}>();
 
 const when = new Intl.DateTimeFormat(undefined, {
     month: 'short',
@@ -121,7 +125,12 @@ const when = new Intl.DateTimeFormat(undefined, {
                     <FlaskConical class="size-3.5 shrink-0" />
                     Only a try: kept nowhere, and gone an hour after it ends.
                 </p>
-                <CheckRunView :run="run" :total="total" @stop="emit('stop')" />
+                <CheckRunView
+                    :run="run"
+                    :total="total"
+                    @stop="emit('stop')"
+                    @again="(ids) => emit('again', ids)"
+                />
             </div>
         </template>
     </div>

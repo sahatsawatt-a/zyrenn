@@ -120,6 +120,24 @@ export function useSuiteRuns(options: {
         });
     }
 
+    // Only the checks that failed, again: a quick test of just those
+    function runAgain(ids: string[]) {
+        if (!ids.length) {
+            return;
+        }
+
+        void start('test', {
+            speed: 'quick',
+            pace: options.speeds().quick,
+            captions: false,
+            record: false,
+            keep: false,
+            checks: ids,
+            one_film: false,
+            trial: false,
+        });
+    }
+
     async function start(kind: 'test' | 'demo' | 'custom', choice: RunChoice) {
         if (!suite.value) {
             return;
@@ -306,5 +324,15 @@ export function useSuiteRuns(options: {
             : (suite.value?.checks.length ?? 0),
     );
 
-    return { run, starting, going, showRun, stopRun, runAs, start, runTotal };
+    return {
+        run,
+        starting,
+        going,
+        showRun,
+        stopRun,
+        runAs,
+        runAgain,
+        start,
+        runTotal,
+    };
 }

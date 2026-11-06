@@ -44,14 +44,23 @@ const tab = ref<'checks' | 'runs' | 'settings'>('checks');
 const openChecks = ref<Set<string>>(new Set());
 
 const { status, saveNow, changed } = useSuiteSave(suite, summaries);
-const { run, starting, going, showRun, stopRun, runAs, start, runTotal } =
-    useSuiteRuns({
-        suite,
-        summaries,
-        tab,
-        saveNow,
-        speeds: () => props.speeds,
-    });
+const {
+    run,
+    starting,
+    going,
+    showRun,
+    stopRun,
+    runAs,
+    runAgain,
+    start,
+    runTotal,
+} = useSuiteRuns({
+    suite,
+    summaries,
+    tab,
+    saveNow,
+    speeds: () => props.speeds,
+});
 
 // The last suite chosen wins, and its tab is set when it is chosen: a slow
 // load must not take back a tab moved to meanwhile
@@ -261,6 +270,7 @@ if (opening) {
                     :total="runTotal"
                     @show="showRun"
                     @stop="stopRun"
+                    @again="runAgain"
                 />
 
                 <!-- How it goes on by itself -->

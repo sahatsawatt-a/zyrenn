@@ -29,7 +29,7 @@ export const TOURS: Tour[] = [
                 text: 'Notes',
             },
             {
-                say: 'Boards: an endless whiteboard for shapes, sticky notes and diagrams.',
+                say: 'Boards: whiteboards for shapes, sticky notes and diagrams, and circuits and laser drawings on the same canvas.',
                 at: MENU,
                 text: 'Boards',
             },
@@ -108,10 +108,10 @@ export const TOURS: Tour[] = [
         steps: [
             openMenu,
             {
-                say: 'Boards are kept here.',
+                say: 'Whiteboards are kept here, under Boards.',
                 do: 'click',
                 at: MENU,
-                text: 'Boards',
+                text: 'Whiteboards',
             },
             {
                 say: 'Start a new one.',
@@ -152,10 +152,10 @@ export const TOURS: Tour[] = [
         steps: [
             openMenu,
             {
-                say: 'Boards are kept here.',
+                say: 'Whiteboards are kept here, under Boards.',
                 do: 'click',
                 at: MENU,
-                text: 'Boards',
+                text: 'Whiteboards',
             },
             {
                 say: 'Start a new one.',
@@ -781,9 +781,14 @@ export const TOURS: Tour[] = [
         steps: [
             openMenu,
             {
+                say: 'Parts are in the Help menu, to look up whenever you need one.',
+                do: 'click',
+                at: '[data-test="sidebar-help"]',
+            },
+            {
                 say: 'Every part the app knows is here.',
                 do: 'click',
-                at: MENU,
+                at: '[role="menuitem"]',
                 text: 'Parts',
             },
             {

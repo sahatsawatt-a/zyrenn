@@ -577,4 +577,41 @@ class BrowserChecksTest extends TestCase
         $this->assertSame(BrowserRun::FAILED, $run->state);
         $this->assertSame('Two checks are running already', $run->results[0]['problem']);
     }
+
+    public function test_a_failing_check_is_tried_again_as_many_times_as_its_suite_says()
+    {
+        $failed = ['steps' => [['ok' => false, 'took' => 5, 'error' => 'Not there']], 'url' => 'https://example.com/', 'title' => 'Example', 'refused' => [], 'video' => null];
+        $passed = ['steps' => [['ok' => true, 'took' => 5]], 'url' => 'https://example.com/', 'title' => 'Example', 'refused' => [], 'video' => null];
+        $user = User::factory()->create();
+        $steps = [['do' => 'open', 'url' => 'https://example.com/']];
+        // One fake for all three: each takes the next answers in turn
+        Http::fake(['chrome:3000/check' => Http::sequence(array_map(fn (array $answer) => Http::response($answer), [$failed, $passed, $failed, $failed, $failed, $failed]))]);
+        $tried = function (int $retries) use ($user, $steps) {
+            $suite = $this->suiteOf($user, $user, $steps);
+            $suite->settings = [...($suite->settings ?? []), 'retries' => $retries];
+            $suite->save();
+            $run = $suite->runs()->create(['state' => 'waiting', 'created_by' => $user->id, 'settings' => [
+                'speed' => 'quick', 'pace' => ['glide' => 0, 'typing' => 0, 'pause' => 0],
+                'captions' => false, 'record' => false, 'keep' => false, 'checks' => [],
+            ]]);
+            (new RunBrowserChecks($run->id))->handle();
+
+            return $run->fresh()->results[0];
+        };
+
+        // Failing then passing: passed, and it says it took two
+        $late = $tried(1);
+        $this->assertTrue($late['ok']);
+        $this->assertSame(2, $late['tries']);
+
+        // Left alone, once only, and nothing extra said
+        $once = $tried(0);
+        $this->assertFalse($once['ok']);
+        $this->assertArrayNotHasKey('tries', $once);
+
+        // Every try failing: failed, after all of them
+        $never = $tried(2);
+        $this->assertFalse($never['ok']);
+        $this->assertSame(3, $never['tries']);
+    }
 }
