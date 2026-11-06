@@ -122,6 +122,11 @@ final class SuiteRun
                     return;
                 }
 
+                // Its last run still going -- a slow one, every 15 minutes -- this time is let pass
+                if ($suite->runs()->whereIn('state', [BrowserRun::WAITING, BrowserRun::RUNNING])->exists()) {
+                    return;
+                }
+
                 $run = self::start(
                     $suite,
                     $suite->creator,

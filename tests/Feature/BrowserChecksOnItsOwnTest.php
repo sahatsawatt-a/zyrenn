@@ -147,6 +147,41 @@ class BrowserChecksOnItsOwnTest extends TestCase
         Queue::assertPushed(RunBrowserChecks::class, 1);
     }
 
+    public function test_every_15_minutes_runs_on_the_quarter_hours_and_lets_a_time_pass_while_its_last_run_goes()
+    {
+        Queue::fake();
+        $user = User::factory()->create();
+        $suite = $this->suiteOf($user, $user, ['every' => 'quarter', 'at' => '09:00', 'zone' => 'Asia/Bangkok']);
+
+        // On the quarter hours, whatever "at" says; on one, the next one
+        $this->assertSame('2026-10-16 03:15', $suite->nextRunAfter(CarbonImmutable::parse('2026-10-16 03:07:41', 'UTC'))?->format('Y-m-d H:i'));
+        $this->assertSame('2026-10-16 03:30', $suite->nextRunAfter(CarbonImmutable::parse('2026-10-16 03:15:00', 'UTC'))?->format('Y-m-d H:i'));
+        $this->assertSame('2026-10-16 04:00', $suite->nextRunAfter(CarbonImmutable::parse('2026-10-16 03:52:10', 'UTC'))?->format('Y-m-d H:i'));
+        // In a zone half an hour off the hour, still :00, :15, :30, :45 there
+        $suite->settings = ['every' => 'quarter', 'zone' => 'Asia/Kolkata'];
+        $this->assertSame('2026-10-16 08:45', $suite->nextRunAfter(CarbonImmutable::parse('2026-10-16 03:07:41', 'UTC'))?->setTimezone('Asia/Kolkata')->format('Y-m-d H:i'));
+
+        // Its time come while the last run is still going: no second run, the next time set
+        $suite->settings = ['every' => 'quarter', 'zone' => 'UTC'];
+        $suite->forceFill(['next_run_at' => now()->subMinute()])->save();
+        $this->artisan('browser-checks:due')->assertSuccessful();
+        $this->assertSame(1, $suite->runs()->count());
+        $suite->runs()->sole()->forceFill(['state' => BrowserRun::RUNNING])->save();
+
+        $suite->refresh()->forceFill(['next_run_at' => now()->subMinute()])->save();
+        $this->artisan('browser-checks:due')->assertSuccessful();
+        $this->assertSame(1, $suite->runs()->count());
+        $this->assertTrue($suite->fresh()->next_run_at->isFuture());
+        $this->assertTrue($suite->fresh()->next_run_at->lessThanOrEqualTo(now()->addMinutes(15)));
+
+        // Once it has ended, the next time runs again
+        $suite->runs()->sole()->forceFill(['state' => BrowserRun::PASSED])->save();
+        $suite->refresh()->forceFill(['next_run_at' => now()->subMinute()])->save();
+        $this->artisan('browser-checks:due')->assertSuccessful();
+        $this->assertSame(2, $suite->runs()->count());
+        Queue::assertPushed(RunBrowserChecks::class, 2);
+    }
+
     public function test_a_failing_check_files_a_bug_ticket_once_with_its_picture()
     {
         Storage::fake(DriveFile::DISK);

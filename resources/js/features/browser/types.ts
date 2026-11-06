@@ -76,7 +76,7 @@ export type RunChoice = {
     // Only a try: followed as any run, then kept nowhere
     trial?: boolean;
 };
-export type Every = 'off' | 'hour' | 'day' | 'weekdays';
+export type Every = 'off' | 'quarter' | 'hour' | 'day' | 'weekdays';
 export type Speed = 'quick' | 'watch' | 'steady' | 'slow' | 'custom';
 
 /** How each speed is said, and what it is for. */

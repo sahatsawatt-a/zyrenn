@@ -218,6 +218,31 @@ await runBoard(
 
         // ------------------------------------------------- On its own
         await test('tab-settings').click();
+        // Every 15 minutes: on the quarter hours, with no time to choose
+        await test('auto-every').click();
+        await page.getByRole('option', { name: 'Every 15 minutes' }).click();
+        await page.getByRole('listbox').waitFor({ state: 'detached' });
+        await soon(
+            'set to run every 15 minutes, its next run is on the next quarter hour',
+            async () => {
+                const next = tinker(
+                    `$s = ${user}->browserSuites()->where('title', 'Built ${RUN}')->first(); echo $s->settings['every'].' '.($s->next_run_at?->timestamp ?? 0);`,
+                ).split(' ');
+                const at = new Date(Number(next[1]) * 1000);
+                const ahead = Number(next[1]) * 1000 - Date.now();
+
+                return (
+                    next[0] === 'quarter' &&
+                    at.getUTCMinutes() % 15 === 0 &&
+                    at.getUTCSeconds() === 0 &&
+                    ahead > 0 &&
+                    ahead <= 15 * 60 * 1000 &&
+                    (await test('auto-at').count()) === 0 &&
+                    /Next: /.test((await test('auto-next').textContent()) ?? '')
+                );
+            },
+        );
+
         await test('auto-every').click();
         await page.getByRole('option', { name: 'Every day' }).click();
         await page.getByRole('listbox').waitFor({ state: 'detached' });

@@ -40,6 +40,7 @@ const props = defineProps<{
 
 const EVERY: Record<Every, string> = {
     off: 'Only when asked',
+    quarter: 'Every 15 minutes',
     hour: 'Every hour',
     day: 'Every day',
     weekdays: 'On weekdays',

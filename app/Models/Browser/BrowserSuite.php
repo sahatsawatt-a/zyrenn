@@ -69,8 +69,8 @@ class BrowserSuite extends Model
         ];
     }
 
-    /** When it runs by itself: off, every hour, every day, or on weekdays. */
-    public const EVERY = ['off', 'hour', 'day', 'weekdays'];
+    /** When it runs by itself: off, every 15 minutes, every hour, every day, or on weekdays. */
+    public const EVERY = ['off', 'quarter', 'hour', 'day', 'weekdays'];
 
     /** The most times a failing check can be set to be tried again. */
     public const MOST_RETRIES = 3;
@@ -415,8 +415,15 @@ class BrowserSuite extends Model
     {
         $every = $this->settings['every'] ?? 'off';
 
-        if (! in_array($every, ['hour', 'day', 'weekdays'], true)) {
+        if (! in_array($every, ['quarter', 'hour', 'day', 'weekdays'], true)) {
             return null;
+        }
+
+        // On the quarter hours: :00, :15, :30 and :45, whatever "at" says
+        if ($every === 'quarter') {
+            $at = $after->setTimezone($this->settings['zone'] ?? config('app.timezone'));
+
+            return $at->setTime($at->hour, 0)->addMinutes((intdiv($at->minute, 15) + 1) * 15)->utc();
         }
 
         [$hour, $minute] = array_map('intval', explode(':', $this->settings['at'] ?? '09:00') + [1 => '0']);

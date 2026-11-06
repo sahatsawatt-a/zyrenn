@@ -98,6 +98,7 @@ const standing = computed(() => {
 });
 const EVERY_SAID = {
     off: 'Only when asked',
+    quarter: 'Every 15 minutes',
     hour: 'Every hour',
     day: 'Every day',
     weekdays: 'On weekdays',

@@ -45,7 +45,7 @@ A suite can sign in as different people, such as a member and an admin. Hidden v
 
 ## Run it by itself
 
-Set a timetable under **Settings**, and watch **Health**, **Last run** and **Next run**. A failed check can file a bug ticket with what it saw, in a project.
+Set a timetable under **Settings**: every 15 minutes, every hour, every day or on weekdays. Then watch **Health**, **Last run** and **Next run**. Every 15 minutes runs on the quarter hours, and a time is let pass while the last run is still going. A failed check can file a bug ticket with what it saw, in a project.
 
 ## Phones and tablets
 
