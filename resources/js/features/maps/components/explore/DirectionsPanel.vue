@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { ArrowDownUp, LoaderCircle } from '@lucide/vue';
-import { onBeforeUnmount, ref, watch } from 'vue';
-import type { Candidate, Route, TravelMode } from '@/lib/maps';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import Tip from '@/components/common/Tip.vue';
+import type { Avoid, Candidate, Route, TravelMode } from '@/lib/maps';
 import { findRoute } from '@/lib/maps';
 import {
+    distanceUnit,
     formatDistance,
     formatDuration,
     travelModes,
@@ -27,6 +29,44 @@ const emit = defineEmits<{
 }>();
 
 const mode = ref<TravelMode>('auto');
+
+// Kept off tolls, motorways or ferries, as this browser last chose
+const AVOIDS: { id: Avoid; label: string; byCarOnly: boolean }[] = [
+    { id: 'tolls', label: 'Tolls', byCarOnly: true },
+    { id: 'highways', label: 'Motorways', byCarOnly: true },
+    { id: 'ferries', label: 'Ferries', byCarOnly: false },
+];
+const AVOID_KEY = 'zyrenn.maps.avoid';
+const avoid = ref<Avoid[]>(
+    (() => {
+        try {
+            return JSON.parse(localStorage.getItem(AVOID_KEY) ?? '[]');
+        } catch {
+            return [];
+        }
+    })(),
+);
+
+watch(avoid, (now) => {
+    try {
+        localStorage.setItem(AVOID_KEY, JSON.stringify(now));
+    } catch {
+        // Kept for this visit only
+    }
+});
+
+const avoiding = computed(() =>
+    avoid.value.filter(
+        (one) =>
+            mode.value === 'auto' ||
+            !AVOIDS.find((each) => each.id === one)?.byCarOnly,
+    ),
+);
+const toggleAvoid = (one: Avoid) => {
+    avoid.value = avoid.value.includes(one)
+        ? avoid.value.filter((each) => each !== one)
+        : [...avoid.value, one];
+};
 const fromText = ref(from.value?.name ?? '');
 const toText = ref(to.value?.name ?? '');
 const found = ref<Route | null>(null);
@@ -50,6 +90,7 @@ watch(
             to.value?.lat,
             to.value?.lng,
             mode.value,
+            avoiding.value,
         ]),
     async () => {
         pending?.abort();
@@ -70,6 +111,7 @@ watch(
                 [from.value, to.value],
                 mode.value,
                 pending.signal,
+                avoiding.value,
             );
             emit('route', found.value);
         } catch (thrown) {
@@ -115,6 +157,45 @@ const swap = () => {
                     {{ option.label }}
                 </button>
             </div>
+
+            <!-- Kept off some roads: folded until wanted -->
+            <details class="text-xs" :open="avoid.length > 0" data-test="avoid">
+                <summary
+                    class="text-muted-foreground cursor-pointer select-none"
+                >
+                    Keep off{{
+                        avoiding.length
+                            ? `: ${avoiding
+                                  .map(
+                                      (one) =>
+                                          AVOIDS.find((each) => each.id === one)
+                                              ?.label,
+                                  )
+                                  .join(', ')
+                                  .toLowerCase()}`
+                            : '…'
+                    }}
+                </summary>
+                <div class="mt-2 flex flex-wrap gap-1.5">
+                    <button
+                        v-for="one in AVOIDS"
+                        :key="one.id"
+                        type="button"
+                        class="rounded-full border px-2.5 py-0.5 disabled:opacity-40"
+                        :class="
+                            avoiding.includes(one.id)
+                                ? 'bg-primary text-primary-foreground border-transparent'
+                                : 'hover:bg-accent'
+                        "
+                        :disabled="one.byCarOnly && mode !== 'auto'"
+                        :aria-pressed="avoiding.includes(one.id)"
+                        :data-test="`avoid-${one.id}`"
+                        @click="toggleAvoid(one.id)"
+                    >
+                        {{ one.label }}
+                    </button>
+                </div>
+            </details>
 
             <div class="flex items-center gap-2">
                 <div class="flex flex-1 flex-col gap-2">
@@ -167,9 +248,25 @@ const swap = () => {
                     <div class="text-2xl font-semibold">
                         {{ formatDuration(found.seconds) }}
                     </div>
-                    <div class="text-muted-foreground text-sm">
-                        {{ formatDistance(found.km) }}
-                    </div>
+                    <Tip
+                        :text="
+                            distanceUnit === 'km'
+                                ? 'Show distances in miles'
+                                : 'Show distances in kilometres'
+                        "
+                    >
+                        <button
+                            type="button"
+                            class="text-muted-foreground hover:text-foreground text-sm"
+                            data-test="distance-unit"
+                            @click="
+                                distanceUnit =
+                                    distanceUnit === 'km' ? 'mi' : 'km'
+                            "
+                        >
+                            {{ formatDistance(found.km) }}
+                        </button>
+                    </Tip>
                 </div>
                 <ol class="text-sm">
                     <li

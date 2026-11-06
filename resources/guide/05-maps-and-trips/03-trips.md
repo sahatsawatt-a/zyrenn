@@ -39,6 +39,12 @@ It is worked out for you, and shown between two stops as a line such as "12 min 
 
 **All days**, the first of the day buttons at the top of the panel, shows every day on the map in a colour of its own, and lists them. The trip's total cost is at the top of the panel, on the right of the line with the dates: stops, rides and hotels together.
 
+## Add it to a calendar
+
+**Where to find it:** Menu > **Trips** > open a trip > **Trip** (the third button under the trip's name) > **Add to a calendar (.ics)**.
+
+It downloads one calendar file, the kind Google Calendar, Apple Calendar and Outlook import. It holds each stop at the times the plan works out, the flight in, the flight home and each hotel from check-in to check-out. Rests are left out. Times are the plan's local times with no time zone, so a calendar shows them as written. The file does not follow later changes to the trip: download it again after a change.
+
 :::callout 💡
 In a note, type **/trip** to show a whole trip or one day of it. A table or a note can read a trip's costs: `trip("Kyoto").day(2).cost`, `trip("Kyoto").total_cost`.
 :::

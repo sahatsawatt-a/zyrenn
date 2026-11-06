@@ -1,3 +1,4 @@
+import { useLocalStorage } from '@vueuse/core';
 import {
     Bike,
     BusFront,
@@ -42,8 +43,34 @@ export const legModes: { id: LegMode; label: string; icon: Component }[] = [
 export const legMode = (id: LegMode) =>
     legModes.find((mode) => mode.id === id) ?? legModes[legModes.length - 1];
 
-export const formatDistance = (km: number) =>
-    km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(km < 10 ? 1 : 0)} km`;
+export type DistanceUnit = 'km' | 'mi';
+
+/** How this person reads distances, kept in their browser. */
+export const distanceUnit = useLocalStorage<DistanceUnit>(
+    'zyrenn.maps.distance',
+    'km',
+);
+
+const FEET_IN_A_KM = 3280.84;
+const MILES_IN_A_KM = 0.621371;
+
+/** A short way, near enough: to the ten feet, or to the metre. */
+export const formatDistance = (
+    km: number,
+    unit: DistanceUnit = distanceUnit.value,
+) => {
+    if (unit === 'mi') {
+        const miles = km * MILES_IN_A_KM;
+
+        return miles < 0.1
+            ? `${Math.round((km * FEET_IN_A_KM) / 10) * 10} ft`
+            : `${miles.toFixed(miles < 10 ? 1 : 0)} mi`;
+    }
+
+    return km < 1
+        ? `${Math.round(km * 1000)} m`
+        : `${km.toFixed(km < 10 ? 1 : 0)} km`;
+};
 
 export const formatDuration = (seconds: number) => {
     const minutes = Math.round(seconds / 60);

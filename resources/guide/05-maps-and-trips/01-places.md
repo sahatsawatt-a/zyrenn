@@ -27,3 +27,7 @@ A saved place can be a stop on a trip, a value in a table's **Location** field, 
 ## Map styles
 
 The buttons at the top right of the map, beside the layers picture, change its look: **Map**, **Light**, **Dark** or **Satellite**.
+
+## GPX files
+
+Under **Your places**, **GPX** downloads your places as waypoints, for GPS units and walking or cycling apps. **Import** takes a GPX or GeoJSON file. A waypoint goes in the list its type names. A file's routes and tracks are lines rather than places, so they're counted and left out.

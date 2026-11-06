@@ -198,6 +198,63 @@ try {
         summary.replace('\n', ' · '),
     );
     await page.screenshot({ path: `${SHOTS}/maps-explore-route.png` });
+
+    // A person's own way of reading distances
+    const inKm = await byTest('distance-unit').innerText();
+    await byTest('distance-unit').click();
+    await until(async () =>
+        /\d (mi|ft)$/.test(await byTest('distance-unit').innerText()),
+    );
+    const inMiles = await byTest('distance-unit').innerText();
+    const asKm = /([\d.]+) (km|m)$/.exec(inKm);
+    const asMiles = /([\d.]+) (mi|ft)$/.exec(inMiles);
+    const metres = Number(asKm[1]) * (asKm[2] === 'km' ? 1000 : 1);
+    const fromMiles =
+        Number(asMiles[1]) * (asMiles[2] === 'mi' ? 1609.344 : 0.3048);
+    check(
+        'and it is the same distance, within rounding',
+        Math.abs(metres - fromMiles) <= Math.max(metres * 0.1, 100),
+        `${inKm} = ${inMiles}`,
+    );
+    await byTest('distance-unit').click();
+    await until(
+        async () => (await byTest('distance-unit').innerText()) === inKm,
+    );
+    check(
+        'and back to kilometres',
+        (await byTest('distance-unit').innerText()) === inKm,
+    );
+
+    // Kept off tolls: the way is asked again, saying so, and still comes back
+    await byTest('avoid').locator('summary').click();
+    const [asked] = await Promise.all([
+        page.waitForRequest(
+            (request) =>
+                request.url().endsWith('/map-services/route') &&
+                request.method() === 'POST',
+            { timeout: 15000 },
+        ),
+        byTest('avoid-tolls').click(),
+    ]);
+    check(
+        'a way kept off tolls is asked for as such',
+        JSON.stringify(asked.postDataJSON().avoid) === '["tolls"]',
+        JSON.stringify(asked.postDataJSON().avoid),
+    );
+    await until(async () =>
+        /^\d+ (min|h)/.test(
+            (await byTest('route-summary').count())
+                ? await byTest('route-summary').innerText()
+                : '',
+        ),
+    );
+    check(
+        'and a way comes back',
+        /^\d+ (min|h)/.test(await byTest('route-summary').innerText()),
+        (await byTest('route-summary').innerText()).replace('\n', ' · '),
+    );
+    await byTest('avoid-tolls').click();
+    await page.evaluate(() => localStorage.removeItem('zyrenn.maps.avoid'));
     await page.locator('[aria-label="Close directions"]').click();
     await page
         .locator('[aria-label="Close"]')

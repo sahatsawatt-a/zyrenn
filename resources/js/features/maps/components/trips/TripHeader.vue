@@ -2,10 +2,12 @@
 import {
     AlertTriangle,
     BedDouble,
+    CalendarPlus,
     Check,
     CloudOff,
     LoaderCircle,
     Plane,
+    Route,
     Settings2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -15,6 +17,9 @@ import {
     PopoverContent,
     PopoverTrigger,
 } from '@/components/ui/popover';
+import { tripCalendar } from '@/features/maps/lib/calendar';
+import { tripToGpx } from '@/features/maps/lib/gpx';
+import type { Avoid } from '@/lib/maps';
 import { formatMoney } from '@/features/maps/lib/format';
 import FlightsDialog from './FlightsDialog.vue';
 import HotelsDialog from './HotelsDialog.vue';
@@ -28,6 +33,8 @@ const props = defineProps<{
     plan: TripPlan;
     near: () => { lat: number; lng: number };
     editable: boolean;
+    /** The trip's ref_id: what keeps its calendar events apart from another trip's. */
+    tripRef?: string;
 }>();
 
 const flights = ref(false);
@@ -69,6 +76,100 @@ const flightLabel = computed(() => {
 
     return parts.join(' · ') || 'Add flights';
 });
+
+// The whole trip for a calendar app: each stop at its worked-out time, the
+// flights and the hotel nights, as one .ics file
+const toCalendar = () => {
+    const { plan } = props;
+    const title = plan.title.value || 'Trip';
+    const days = plan.trip.days.map((day) => ({
+        date: plan.endsOf(day).date,
+        rows: plan.timelineOf(day.id).rows,
+    }));
+    save(
+        tripCalendar(title, plan.trip, days, undefined, props.tripRef),
+        'text/calendar',
+        'ics',
+    );
+};
+
+// A file of the trip, named after it
+const save = (text: string, type: string, extension: string) => {
+    const title = props.plan.title.value || 'Trip';
+    const link = document.createElement('a');
+
+    link.href = URL.createObjectURL(new Blob([text], { type }));
+    link.download = `${title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'trip'}.${extension}`;
+    link.click();
+    // Let go of the file once the browser has taken it
+    setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+};
+
+// The whole trip for a GPS or navigation app: each stop as a waypoint of its
+// day, the hotels and airports, and each day's routed way as a track
+const toGpx = () => {
+    const { plan } = props;
+    const { trip } = plan;
+    const extra = [
+        ...[trip.arrival.airport, trip.departure.airport].flatMap((one) =>
+            one
+                ? [
+                      {
+                          name: one.name,
+                          lat: one.lat,
+                          lng: one.lng,
+                          type: 'Airport',
+                      },
+                  ]
+                : [],
+        ),
+        ...trip.stays.map((stay) => ({
+            name: stay.place.name,
+            lat: stay.place.lat,
+            lng: stay.place.lng,
+            type: 'Hotel',
+        })),
+    ];
+    const days = trip.days.map((day, i) => ({
+        name: `Day ${i + 1}`,
+        date: plan.endsOf(day).date,
+        stops: day.stops
+            .filter((stop) => !stop.rest)
+            .map((stop) => ({
+                name: stop.name,
+                lat: stop.lat,
+                lng: stop.lng,
+                note: stop.note,
+                address: stop.address,
+            })),
+        // The ride in from the airport, the day's way, the ride out
+        lines: [`${day.id}:in`, day.id, `${day.id}:out`].flatMap((key) => {
+            const line = plan.routes[key]?.route?.line;
+
+            return line?.length ? [line] : [];
+        }),
+    }));
+
+    save(
+        tripToGpx(plan.title.value || 'Trip', days, extra),
+        'application/gpx+xml',
+        'gpx',
+    );
+};
+
+// What the trip's routes keep off, kept with the trip
+const AVOIDS: { id: Avoid; label: string }[] = [
+    { id: 'tolls', label: 'Tolls' },
+    { id: 'highways', label: 'Motorways' },
+    { id: 'ferries', label: 'Ferries' },
+];
+const toggleAvoid = (one: Avoid) => {
+    const now = props.plan.trip.avoid ?? [];
+
+    props.plan.trip.avoid = now.includes(one)
+        ? now.filter((each) => each !== one)
+        : [...now, one];
+};
 
 const field =
     'h-9 w-full rounded-md border bg-background px-2 text-sm dark:bg-input/30 dark:[color-scheme:dark]';
@@ -197,7 +298,52 @@ const field =
                                 placeholder="¥, $, €, THB…"
                             />
                         </label>
+                        <div class="text-muted-foreground space-y-1 text-xs">
+                            <span class="block">Routes keep off</span>
+                            <div class="flex flex-wrap gap-1.5">
+                                <button
+                                    v-for="one in AVOIDS"
+                                    :key="one.id"
+                                    type="button"
+                                    class="rounded-full border px-2.5 py-0.5"
+                                    :class="
+                                        (plan.trip.avoid ?? []).includes(one.id)
+                                            ? 'bg-primary text-primary-foreground border-transparent'
+                                            : 'hover:bg-accent'
+                                    "
+                                    :aria-pressed="
+                                        (plan.trip.avoid ?? []).includes(one.id)
+                                    "
+                                    :data-test="`trip-avoid-${one.id}`"
+                                    @click="toggleAvoid(one.id)"
+                                >
+                                    {{ one.label }}
+                                </button>
+                            </div>
+                            <span class="block"
+                                >Tolls and motorways by car; ferries any
+                                way.</span
+                            >
+                        </div>
                     </fieldset>
+                    <button
+                        type="button"
+                        class="hover:bg-accent flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-xs"
+                        data-test="trip-calendar"
+                        @click="toCalendar"
+                    >
+                        <CalendarPlus class="size-3.5" />
+                        Add to a calendar (.ics)
+                    </button>
+                    <button
+                        type="button"
+                        class="hover:bg-accent flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-xs"
+                        data-test="trip-gpx"
+                        @click="toGpx"
+                    >
+                        <Route class="size-3.5" />
+                        For a GPS or maps app (.gpx)
+                    </button>
                 </PopoverContent>
             </Popover>
             <!-- What the page showing the trip adds to this row -->

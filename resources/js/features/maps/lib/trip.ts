@@ -1,4 +1,4 @@
-import type { Candidate, Hours, TravelMode } from '@/lib/maps';
+import type { Avoid, Candidate, Hours, TravelMode } from '@/lib/maps';
 import type { LegMode } from './format';
 
 // A trip as it is kept: the flights in and out, the hotels booked, and days
@@ -76,6 +76,8 @@ export interface TripContent {
     stays: Stay[];
     /** Begin each day at the hotel slept in, and end it at the night's. */
     fromHotel: boolean;
+    /** What the trip's routes keep off: tolls and motorways by car, ferries by any. */
+    avoid?: Avoid[];
     days: TripDay[];
 }
 

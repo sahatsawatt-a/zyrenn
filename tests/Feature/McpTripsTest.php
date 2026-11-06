@@ -232,6 +232,35 @@ class McpTripsTest extends TestCase
         $this->assertSame(['Shanghai', $revision], [$trip->refresh()->title, $trip->revision]);
     }
 
+    public function test_what_a_trips_routes_keep_off_is_set_read_and_cleared()
+    {
+        $user = User::factory()->create();
+        $trip = $this->shanghai($user, ['avoid' => ['ferries', 'tolls']]);
+
+        // Kept in one order, and shown with the trip
+        $this->assertSame(['tolls', 'ferries'], $trip->content['avoid']);
+        UserServer::actingAs($user)->tool(GetTrip::class, ['ref_id' => $trip->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('avoid', ['tolls', 'ferries'])
+                ->etc());
+
+        // Changed, then cleared; anything else is refused and nothing changes
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'avoid' => ['highways']])->assertOk();
+        $this->assertSame(['highways'], $trip->refresh()->content['avoid']);
+
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'avoid' => ['traffic']])->assertHasErrors();
+        $this->assertSame(['highways'], $trip->refresh()->content['avoid']);
+
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'avoid' => []])->assertOk();
+        $this->assertSame([], $trip->refresh()->content['avoid']);
+
+        // A change to something else leaves it as it is
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'avoid' => ['tolls']])->assertOk();
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'currency' => 'CNY'])->assertOk();
+        $this->assertSame(['tolls'], $trip->refresh()->content['avoid']);
+    }
+
     public function test_hotels_and_flights_change_by_id_and_field()
     {
         $user = User::factory()->create();

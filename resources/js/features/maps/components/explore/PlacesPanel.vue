@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { gpxToPlaces, placesToGpx } from '@/features/maps/lib/gpx';
 import {
     ChevronRight,
     Download,
@@ -76,6 +77,30 @@ const download = () => {
     URL.revokeObjectURL(link.href);
 };
 
+const downloadGpx = () => {
+    const blob = new Blob([placesToGpx(props.store.exportGeoJson())], {
+        type: 'application/gpx+xml',
+    });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'places.gpx';
+    link.click();
+    URL.revokeObjectURL(link.href);
+};
+
+// A GPS file or a GeoJSON one, by what is in it
+const readFile = async (file: File) => {
+    const text = await file.text();
+
+    if (!text.trimStart().startsWith('<')) {
+        return { data: JSON.parse(text) as unknown, lines: 0 };
+    }
+
+    const { collection, lines } = gpxToPlaces(text);
+
+    return { data: collection as unknown, lines };
+};
+
 const upload = async (event: Event) => {
     const file = (event.target as HTMLInputElement).files?.[0];
 
@@ -84,10 +109,13 @@ const upload = async (event: Event) => {
     }
 
     try {
-        const { added, skipped } = await props.store.importGeoJson(
-            JSON.parse(await file.text()),
+        const { data, lines } = await readFile(file);
+        const { added, skipped: others } = await props.store.importGeoJson(
+            data,
             (done, of) => (message.value = `Adding ${done} of ${of}…`),
         );
+        const skipped = others + lines;
+
         message.value = `Added ${added} place${added === 1 ? '' : 's'}${skipped ? `; left out ${skipped} line${skipped === 1 ? '' : 's'} or area${skipped === 1 ? '' : 's'}` : ''}.`;
     } catch (thrown) {
         message.value =
@@ -272,7 +300,16 @@ const upload = async (event: Event) => {
                         class="flex-1"
                         @click="download"
                     >
-                        <Download class="size-4" /> Export GeoJSON
+                        <Download class="size-4" /> GeoJSON
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant="ghost"
+                        class="flex-1"
+                        data-test="places-export-gpx"
+                        @click="downloadGpx"
+                    >
+                        <Download class="size-4" /> GPX
                     </Button>
                     <Button
                         size="sm"
@@ -280,12 +317,13 @@ const upload = async (event: Event) => {
                         class="flex-1"
                         @click="picker?.click()"
                     >
-                        <Upload class="size-4" /> Import GeoJSON
+                        <Upload class="size-4" /> Import
                     </Button>
                     <input
                         ref="picker"
                         type="file"
-                        accept=".geojson,.json,application/geo+json,application/json"
+                        accept=".geojson,.json,.gpx,application/geo+json,application/json,application/gpx+xml"
+                        data-test="places-import"
                         class="hidden"
                         @change="upload"
                     />

@@ -7,3 +7,7 @@
 Choose **Walk**, **Drive** or **Cycle** in the buttons at the top of the panel. The way is drawn on the map, and the panel shows how long it takes and how far it is, with the steps listed below. Press a step to see it on the map.
 
 Times are worked out with Valhalla on OpenStreetMap. This panel does not do buses and trains. For those, plan the day in a trip (Menu > **Trips**), where **Transit**, beside the way between two stops, opens it in Amap or Google Maps.
+
+## Kilometres or miles
+
+Press the distance under a route's time to switch between kilometres and miles. Your choice is kept in this browser, and trips follow it too. The words of each turn come from the map service as they are.

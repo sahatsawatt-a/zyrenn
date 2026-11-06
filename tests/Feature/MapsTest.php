@@ -393,6 +393,77 @@ class MapsTest extends TestCase
         Http::assertSent(fn ($request) => $request->header('X-Client-Id')[0] === Valhalla::CLIENT_ID);
     }
 
+    public function test_a_route_can_keep_off_tolls_highways_and_ferries()
+    {
+        $trip = ['trip' => [
+            'summary' => ['length' => 2.0, 'time' => 600],
+            'legs' => [['shape' => self::encode([[13.0, 100.0], [13.01, 100.01]]), 'summary' => ['length' => 2.0, 'time' => 600], 'maneuvers' => []]],
+        ]];
+        Http::fake(['valhalla1.openstreetmap.de/route' => Http::response($trip)]);
+        $user = User::factory()->create();
+        $stops = [['lat' => 13.0, 'lng' => 100.0], ['lat' => 13.01, 'lng' => 100.01]];
+
+        // By car: all three, as Valhalla names them
+        $this->actingAs($user)
+            ->postJson(route('map-services.route'), ['stops' => $stops, 'costing' => 'auto', 'avoid' => ['tolls', 'ferries', 'highways']])
+            ->assertOk();
+        Http::assertSent(fn ($request) => $request['costing_options'] === ['auto' => ['use_tolls' => 0, 'use_highways' => 0, 'use_ferry' => 0]]);
+
+        // On foot only ferries mean anything; a way kept off nothing asks as it always did
+        $this->actingAs($user)
+            ->postJson(route('map-services.route'), ['stops' => $stops, 'costing' => 'pedestrian', 'avoid' => ['tolls', 'ferries']])
+            ->assertOk();
+        Http::assertSent(fn ($request) => ($request['costing_options'] ?? null) === ['pedestrian' => ['use_ferry' => 0]]);
+
+        // Each choice is its own route: the same stops kept off nothing ask again
+        $before = count(Http::recorded());
+        $this->actingAs($user)
+            ->postJson(route('map-services.route'), ['stops' => $stops, 'costing' => 'auto'])
+            ->assertOk();
+        $this->assertCount($before + 1, Http::recorded());
+        $this->assertArrayNotHasKey('costing_options', Http::recorded()[$before][0]->data());
+
+        // Only what can be avoided
+        $this->actingAs($user)
+            ->postJson(route('map-services.route'), ['stops' => $stops, 'costing' => 'auto', 'avoid' => ['traffic']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('avoid.0');
+    }
+
+    public function test_a_trip_keeps_what_its_routes_keep_off_and_its_routes_do()
+    {
+        // Kept: what a route can keep off, once each, in one order; anything else dropped
+        $doc = TripDocument::normalize(['avoid' => ['ferries', 'traffic', 'tolls', ['x'], 'tolls', 7]]);
+        $this->assertSame(['tolls', 'ferries'], $doc['avoid']);
+        $this->assertSame([], TripDocument::normalize([])['avoid']);
+
+        $trip = ['trip' => [
+            'summary' => ['length' => 2.0, 'time' => 600],
+            'legs' => [['shape' => self::encode([[13.0, 100.0], [13.01, 100.01]]), 'summary' => ['length' => 2.0, 'time' => 600], 'maneuvers' => []]],
+        ]];
+        Http::fake(['valhalla1.openstreetmap.de/route' => Http::response($trip)]);
+        $stops = [['lat' => 13.0, 'lng' => 100.0], ['lat' => 13.01, 'lng' => 100.01]];
+
+        // A day's way kept off tolls, the ride in by car kept off nothing
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('map-services.routes'), ['jobs' => [
+                ['key' => 'd1', 'costing' => 'auto', 'stops' => $stops, 'avoid' => ['tolls']],
+                ['key' => 'd1:in', 'costing' => 'auto', 'stops' => array_reverse($stops)],
+            ]])
+            ->assertOk()
+            ->assertJsonPath('routes.d1.km', 2);
+
+        Http::assertSent(fn ($request) => ($request['costing_options'] ?? null) === ['auto' => ['use_tolls' => 0]]);
+        Http::assertSent(fn ($request) => ! isset($request['costing_options']) && $request['locations'][0]['lat'] === 13.01);
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('map-services.routes'), ['jobs' => [
+                ['key' => 'd1', 'costing' => 'auto', 'stops' => $stops, 'avoid' => ['bridges']],
+            ]])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('jobs.0.avoid.0');
+    }
+
     public function test_a_trips_routes_come_in_one_batch_cached_ones_without_asking()
     {
         $route = ['trip' => [

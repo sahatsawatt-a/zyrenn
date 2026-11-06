@@ -380,7 +380,12 @@ const conflictOpen = computed({
 
         <FloatingPanel v-model:folded="folded">
             <template #header>
-                <TripHeader :plan="plan" :near="centre" :editable="editable">
+                <TripHeader
+                    :plan="plan"
+                    :near="centre"
+                    :editable="editable"
+                    :trip-ref="props.trip.ref_id"
+                >
                     <template #more>
                         <NoteBacklinks
                             folded

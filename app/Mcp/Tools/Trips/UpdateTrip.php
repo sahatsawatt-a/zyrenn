@@ -8,6 +8,7 @@ use App\Models\Owner;
 use App\Support\Maps\PlaceRefs;
 use App\Support\Maps\TripDocument;
 use App\Support\Maps\TripParts;
+use App\Support\Maps\Valhalla;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use InvalidArgumentException;
 use Laravel\Mcp\Request;
@@ -18,7 +19,8 @@ use Laravel\Mcp\Server\Attributes\Description;
 #[Description(<<<'TEXT'
 Change a trip a part at a time, by the ids get-trip shows. Only what you pass changes.
 
-- "title", "start_date", "currency", "from_hotel", "folder"; "arrival" and "departure" change just
+- "title", "start_date", "currency", "from_hotel", "avoid" (what car routes keep off: tolls,
+  highways, ferries -- [] for none), "folder"; "arrival" and "departure" change just
   the fields given ("airport": null takes the flight's airport off).
 - Days -- named by number (1 is the first, counted as the trip was before this call) or id:
   "add_days" ({position, mode, start, stops}; at the end unless "position" says, 1 for first),
@@ -68,6 +70,7 @@ class UpdateTrip extends TripTool
             'start_date' => $schema->string()->description('The first day\'s date, YYYY-MM-DD; every day moves with it.'),
             'currency' => $schema->string()->max(8),
             'from_hotel' => $schema->boolean()->description('Begin and end each day at the hotel booked for it.'),
+            'avoid' => $schema->array()->items($schema->string()->enum(Valhalla::AVOIDS))->description('What the trip\'s routes keep off: tolls and highways by car, ferries any way. [] for none.'),
             ...$this->flightArguments($schema),
             'add_days' => $schema->array()->max(TripDocument::MAX_DAYS)->items($schema->object([
                 'position' => $schema->integer()->min(1)->description('Where it goes: 1 is first. At the end unless said.'),
@@ -109,6 +112,8 @@ class UpdateTrip extends TripTool
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'currency' => ['sometimes', 'nullable', 'string', 'max:8'],
             'from_hotel' => ['sometimes', 'boolean'],
+            'avoid' => ['sometimes', 'array', 'max:3'],
+            'avoid.*' => ['string', 'in:'.implode(',', Valhalla::AVOIDS)],
             ...$this->flightRules(),
             'add_days' => ['sometimes', 'array', 'max:'.TripDocument::MAX_DAYS],
             'add_days.*' => ['array'],
@@ -202,6 +207,10 @@ class UpdateTrip extends TripTool
             if (array_key_exists($field, $validated)) {
                 $doc[$named] = $validated[$field] ?? '';
             }
+        }
+
+        if (array_key_exists('avoid', $validated)) {
+            $doc['avoid'] = $validated['avoid'] ?? [];
         }
 
         $doc = $this->withFlights($doc, $validated);

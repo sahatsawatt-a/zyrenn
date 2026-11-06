@@ -328,15 +328,23 @@ export const whatIsHere = (lat: number, lng: number) =>
         'GET',
     ).then((answer) => answer.hit);
 
+/** What a way can be kept off: tolls and motorways by car, ferries by any. */
+export type Avoid = 'tolls' | 'highways' | 'ferries';
+
 export const findRoute = (
     stops: { lat: number; lng: number }[],
     costing: TravelMode,
     signal?: AbortSignal,
+    avoid: Avoid[] = [],
 ) =>
     send<Route>(
         services.route.url(),
         'POST',
-        { stops: stops.map(({ lat, lng }) => ({ lat, lng })), costing },
+        {
+            stops: stops.map(({ lat, lng }) => ({ lat, lng })),
+            costing,
+            ...(avoid.length ? { avoid } : {}),
+        },
         signal,
     );
 
@@ -345,6 +353,8 @@ export interface RouteJob {
     key: string;
     stops: { lat: number; lng: number }[];
     costing: TravelMode;
+    /** What the way keeps off, if anything. */
+    avoid?: Avoid[];
 }
 
 /**
@@ -361,6 +371,7 @@ export const findRoutes = (jobs: RouteJob[], signal?: AbortSignal) =>
                 key: job.key,
                 costing: job.costing,
                 stops: job.stops.map(({ lat, lng }) => ({ lat, lng })),
+                ...(job.avoid?.length ? { avoid: job.avoid } : {}),
             })),
         },
         signal,

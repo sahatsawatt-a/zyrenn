@@ -261,7 +261,11 @@ export function useTripPlan(
                 error: '',
                 route: null,
             });
-            const cacheKey = keyOf(path, mode);
+            // Tolls and motorways mean something by car; ferries by any
+            const avoid = (trip.avoid ?? []).filter(
+                (one) => mode === 'auto' || one === 'ferries',
+            );
+            const cacheKey = `${keyOf(path, mode)}|${avoid.join(',')}`;
 
             if (path.length < 2) {
                 Object.assign(state, {
@@ -283,6 +287,7 @@ export function useTripPlan(
                     cacheKey,
                     stops: path,
                     costing: mode,
+                    avoid,
                 });
             }
         };
@@ -344,14 +349,16 @@ export function useTripPlan(
     // Edits come in bursts -- typing a time, dragging a stop -- so the router
     // is asked once they settle
     watch(
-        () =>
-            trip.days.map((day) => [
+        () => [
+            trip.avoid ?? [],
+            ...trip.days.map((day) => [
                 day.mode,
                 pathOf(day).map((each) => [each.lat, each.lng]),
                 Object.values(transfersOf(day)).map((pair) =>
                     pair?.map((each) => [each.lat, each.lng]),
                 ),
             ]),
+        ],
         () => {
             clearTimeout(routeTimer);
             routeTimer = setTimeout(plan, 400);

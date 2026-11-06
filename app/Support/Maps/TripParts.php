@@ -42,6 +42,7 @@ class TripParts
             'start_date' => $doc['startDate'],
             'currency' => $doc['currency'],
             'from_hotel' => $doc['fromHotel'],
+            'avoid' => $doc['avoid'] ?? [],
             'arrival' => [
                 'airport' => self::brief($doc['arrival']['airport'] ?? null),
                 'at' => $doc['arrival']['at'] ?: null,

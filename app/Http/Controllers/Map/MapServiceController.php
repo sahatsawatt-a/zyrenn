@@ -54,7 +54,7 @@ class MapServiceController extends Controller
     {
         $data = $this->stops($request, 2, Valhalla::MAX_STOPS);
 
-        return $this->answer(fn () => Valhalla::route($data['stops'], $data['costing']), refused: 422);
+        return $this->answer(fn () => Valhalla::route($data['stops'], $data['costing'], $data['avoid']), refused: 422);
     }
 
     /**
@@ -71,6 +71,9 @@ class MapServiceController extends Controller
             'jobs.*.stops' => ['required', 'array', 'min:2', 'max:'.Valhalla::MAX_STOPS],
             'jobs.*.stops.*.lat' => ['required', 'numeric', 'between:-90,90'],
             'jobs.*.stops.*.lng' => ['required', 'numeric', 'between:-180,180'],
+            // What a job's way keeps off, if anything: tolls, highways, ferries
+            'jobs.*.avoid' => ['sometimes', 'array', 'max:3'],
+            'jobs.*.avoid.*' => ['string', Rule::in(Valhalla::AVOIDS)],
         ]);
 
         $jobs = [];
@@ -79,6 +82,7 @@ class MapServiceController extends Controller
             $jobs[(string) $job['key']] = [
                 'stops' => array_values(array_map(fn (array $stop) => ['lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']], $job['stops'])),
                 'costing' => (string) $job['costing'],
+                'avoid' => array_values(array_map('strval', $job['avoid'] ?? [])),
             ];
         }
 
@@ -124,7 +128,7 @@ class MapServiceController extends Controller
     }
 
     /**
-     * @return array{stops: list<array{lat: float, lng: float}>, costing: string}
+     * @return array{stops: list<array{lat: float, lng: float}>, costing: string, avoid: list<string>}
      */
     private function stops(Request $request, int $min, int $max): array
     {
@@ -133,11 +137,15 @@ class MapServiceController extends Controller
             'stops.*.lat' => ['required', 'numeric', 'between:-90,90'],
             'stops.*.lng' => ['required', 'numeric', 'between:-180,180'],
             'costing' => ['required', Rule::in(Valhalla::COSTINGS)],
+            // What to keep off, if anything: tolls, highways, ferries
+            'avoid' => ['sometimes', 'array', 'max:3'],
+            'avoid.*' => ['string', Rule::in(Valhalla::AVOIDS)],
         ]);
 
         return [
             'stops' => array_values(array_map(fn (array $stop) => ['lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']], $data['stops'])),
             'costing' => (string) $data['costing'],
+            'avoid' => array_values(array_map('strval', $data['avoid'] ?? [])),
         ];
     }
 

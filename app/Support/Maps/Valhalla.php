@@ -25,6 +25,9 @@ class Valhalla
 
     public const COSTINGS = ['auto', 'bicycle', 'pedestrian'];
 
+    /** What a way can be kept off: by car all three, on a bike or on foot only ferries. */
+    public const AVOIDS = ['tolls', 'highways', 'ferries'];
+
     /** Stops in one request: a day's worth. The server is shared; this is a courtesy. */
     public const MAX_STOPS = 25;
 
@@ -37,11 +40,12 @@ class Valhalla
      * The way through the stops, in order.
      *
      * @param  list<array{lat: float, lng: float}>  $stops
+     * @param  list<string>  $avoid  of AVOIDS
      * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
      */
-    public static function route(array $stops, string $costing): array
+    public static function route(array $stops, string $costing, array $avoid = []): array
     {
-        return Cache::remember(self::routeKey($stops, $costing), self::TTL, fn () => self::shape(self::ask('/route', $stops, $costing)));
+        return Cache::remember(self::routeKey($stops, $costing, $avoid), self::TTL, fn () => self::shape(self::ask('/route', $stops, $costing, $avoid)));
     }
 
     /** Jobs in one batch: a trip's days, and its rides to and from the airport. */
@@ -52,7 +56,7 @@ class Valhalla
      * it can be, the rest asked of Valhalla side by side rather than one
      * after another: a trip of three days waits about as long as one route.
      *
-     * @param  array<string, array{stops: list<array{lat: float, lng: float}>, costing: string}>  $jobs  by the caller's own name for each
+     * @param  array<string, array{stops: list<array{lat: float, lng: float}>, costing: string, avoid?: list<string>}>  $jobs  by the caller's own name for each
      * @return array<string, array<string, mixed>> each job's route, or ['error' => why]
      */
     public static function routes(array $jobs): array
@@ -61,7 +65,7 @@ class Valhalla
         $asking = [];
 
         foreach ($jobs as $name => $job) {
-            $cached = Cache::get(self::routeKey($job['stops'], $job['costing']));
+            $cached = Cache::get(self::routeKey($job['stops'], $job['costing'], $job['avoid'] ?? []));
 
             if ($cached !== null) {
                 $answers[$name] = $cached;
@@ -75,7 +79,7 @@ class Valhalla
                 fn (string $name) => $pool->as($name)
                     ->timeout(20)
                     ->withHeaders(['X-Client-Id' => self::CLIENT_ID])
-                    ->post(self::ENDPOINT.'/route', self::body($asking[$name]['stops'], $asking[$name]['costing'])),
+                    ->post(self::ENDPOINT.'/route', self::body($asking[$name]['stops'], $asking[$name]['costing'], $asking[$name]['avoid'] ?? [])),
                 array_keys($asking),
             ));
 
@@ -90,7 +94,7 @@ class Valhalla
                 }
 
                 $answers[$name] = self::shape($body['trip']);
-                Cache::put(self::routeKey($job['stops'], $job['costing']), $answers[$name], self::TTL);
+                Cache::put(self::routeKey($job['stops'], $job['costing'], $job['avoid'] ?? []), $answers[$name], self::TTL);
             }
         }
 
@@ -99,10 +103,23 @@ class Valhalla
 
     /**
      * @param  list<array{lat: float, lng: float}>  $stops
+     * @param  list<string>  $avoid
      */
-    private static function routeKey(array $stops, string $costing): string
+    private static function routeKey(array $stops, string $costing, array $avoid = []): string
     {
-        return 'maps:valhalla:route:'.sha1((string) json_encode([$costing, self::points($stops)]));
+        // A way kept off something is its own route; with nothing avoided the key is as it always was
+        $what = $avoid ? [$costing, self::points($stops), self::avoiding($avoid)] : [$costing, self::points($stops)];
+
+        return 'maps:valhalla:route:'.sha1((string) json_encode($what));
+    }
+
+    /**
+     * @param  list<string>  $avoid
+     * @return list<string> known ones only, in one order
+     */
+    private static function avoiding(array $avoid): array
+    {
+        return array_values(array_intersect(self::AVOIDS, $avoid));
     }
 
     /**
@@ -162,13 +179,14 @@ class Valhalla
 
     /**
      * @param  list<array{lat: float, lng: float}>  $stops
+     * @param  list<string>  $avoid
      * @return array<string, mixed> the trip Valhalla answers with
      */
-    private static function ask(string $path, array $stops, string $costing): array
+    private static function ask(string $path, array $stops, string $costing, array $avoid = []): array
     {
         $response = Http::timeout(20)
             ->withHeaders(['X-Client-Id' => self::CLIENT_ID])
-            ->post(self::ENDPOINT.$path, self::body($stops, $costing));
+            ->post(self::ENDPOINT.$path, self::body($stops, $costing, $avoid));
 
         $body = $response->json() ?? [];
 
@@ -184,15 +202,29 @@ class Valhalla
      * What Valhalla is asked: the stops as it names them, and how to travel.
      *
      * @param  list<array{lat: float, lng: float}>  $stops
+     * @param  list<string>  $avoid
      * @return array<string, mixed>
      */
-    private static function body(array $stops, string $costing): array
+    private static function body(array $stops, string $costing, array $avoid = []): array
     {
-        return [
+        $body = [
             'locations' => array_map(fn (array $stop) => ['lat' => $stop['lat'], 'lon' => $stop['lng']], $stops),
             'costing' => $costing,
             'directions_options' => ['units' => 'kilometers'],
         ];
+        $avoid = self::avoiding($avoid);
+        // Valhalla's own words: 0 keeps off a kind of road as far as it can
+        $options = array_filter([
+            'use_tolls' => $costing === 'auto' && in_array('tolls', $avoid, true) ? 0 : null,
+            'use_highways' => $costing === 'auto' && in_array('highways', $avoid, true) ? 0 : null,
+            'use_ferry' => in_array('ferries', $avoid, true) ? 0 : null,
+        ], fn (?int $value) => $value !== null);
+
+        if ($options) {
+            $body['costing_options'] = [$costing => $options];
+        }
+
+        return $body;
     }
 
     /**

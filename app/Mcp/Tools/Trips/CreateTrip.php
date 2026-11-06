@@ -6,6 +6,7 @@ use App\Mcp\Tools\TripTool;
 use App\Models\Map\Trip;
 use App\Support\Maps\TripDocument;
 use App\Support\Maps\TripParts;
+use App\Support\Maps\Valhalla;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use InvalidArgumentException;
 use Laravel\Mcp\Request;
@@ -38,6 +39,7 @@ class CreateTrip extends TripTool
             'start_date' => $schema->string()->description('The first day\'s date, YYYY-MM-DD. Today unless said.'),
             'currency' => $schema->string()->max(8)->description('What costs are in, as a symbol or code, e.g. "¥" or "EUR".'),
             'from_hotel' => $schema->boolean()->description('Begin and end each day at the hotel booked for it. True unless said.'),
+            'avoid' => $schema->array()->items($schema->string()->enum(Valhalla::AVOIDS))->description('What the trip\'s routes keep off: tolls and highways by car, ferries any way. Nothing unless said.'),
             'days' => $schema->array()->max(TripDocument::MAX_DAYS)->items($schema->object([
                 'mode' => $schema->string()->enum(TripDocument::TRAVEL_MODES)->description('How the day gets around: pedestrian (walking and transit, the default), auto or bicycle.'),
                 'start' => $schema->string()->description('When the day starts, HH:MM. 09:00 unless said.'),
@@ -64,6 +66,8 @@ class CreateTrip extends TripTool
             'start_date' => ['nullable', 'date_format:Y-m-d'],
             'currency' => ['nullable', 'string', 'max:8'],
             'from_hotel' => ['nullable', 'boolean'],
+            'avoid' => ['nullable', 'array', 'max:3'],
+            'avoid.*' => ['string', 'in:'.implode(',', Valhalla::AVOIDS)],
             'days' => ['nullable', 'array', 'max:'.TripDocument::MAX_DAYS],
             'days.*' => ['array'],
             'days.*.mode' => ['nullable', 'in:'.implode(',', TripDocument::TRAVEL_MODES)],
@@ -83,6 +87,7 @@ class CreateTrip extends TripTool
                 'startDate' => $validated['start_date'] ?? null,
                 'currency' => $validated['currency'] ?? '',
                 'fromHotel' => $validated['from_hotel'] ?? true,
+                'avoid' => $validated['avoid'] ?? [],
                 'stays' => array_map(fn (array $stay) => [
                     'place' => $this->hotel($this->fromSaved($owner, $stay)),
                     'checkIn' => $stay['check_in'] ?? '',
