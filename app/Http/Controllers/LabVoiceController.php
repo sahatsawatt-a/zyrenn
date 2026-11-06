@@ -164,7 +164,8 @@ class LabVoiceController extends Controller
             }
         }
 
-        $take->file?->delete();
+        // "Let go of": gone at once, not left in the trash
+        $take->file?->forceDelete();
         $take->delete();
 
         return response()->json(self::detail($voice));

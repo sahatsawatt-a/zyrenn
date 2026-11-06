@@ -32,7 +32,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class LabController extends Controller
 {
     // Live (the camera) needs no model here: the browser reads it
-    private const TABS = ['pictures', 'speech', 'text', 'documents', 'voice', 'live', 'hands'];
+    private const TABS = ['pictures', 'speech', 'text', 'documents', 'voice', 'live', 'hands', 'animation'];
 
     /** How big a file each takes, in kilobytes. */
     private const PICTURE_KB = 20 * 1024;
@@ -56,7 +56,7 @@ class LabController extends Controller
         return Inertia::render('lab/Index', [
             'tab' => in_array($tab, self::TABS, true) ? $tab : 'pictures',
             // Which models this machine has
-            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'voice' => Tts::on(), 'live' => true, 'hands' => true],
+            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'voice' => Tts::on(), 'live' => true, 'hands' => true, 'animation' => true],
             'languages' => Ocr::LANGUAGES,
         ]);
     }

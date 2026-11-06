@@ -2,6 +2,7 @@
 import { Head, router } from '@inertiajs/vue3';
 import {
     AudioLines,
+    Clapperboard,
     FileText,
     FlaskConical,
     Image,
@@ -14,6 +15,7 @@ import { ref, watch } from 'vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
+import LabAnimation from '@/features/lab/components/LabAnimation.vue';
 import LabDocuments from '@/features/lab/components/LabDocuments.vue';
 import LabHands from '@/features/lab/components/LabHands.vue';
 import LabLive from '@/features/lab/components/LabLive.vue';
@@ -30,7 +32,8 @@ type Tab =
     | 'documents'
     | 'voice'
     | 'live'
-    | 'hands';
+    | 'hands'
+    | 'animation';
 
 const props = defineProps<{
     tab: Tab;
@@ -93,11 +96,17 @@ const TABS = [
         icon: Hand,
         test: 'lab-tab-hands',
     },
+    {
+        value: 'animation' as const,
+        label: 'Animation',
+        icon: Clapperboard,
+        test: 'lab-tab-animation',
+    },
 ];
 
 // What to load on a machine without it (Live runs in the browser, so is always there)
 const OVERLAY: Record<
-    Exclude<Tab, 'live' | 'hands'>,
+    Exclude<Tab, 'live' | 'hands' | 'animation'>,
     { name: string; file: string; env: string }
 > = {
     pictures: {
@@ -131,7 +140,9 @@ const OVERLAY: Record<
 <template>
     <Head title="Lab" />
 
-    <div class="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 md:p-6">
+    <div
+        class="mx-auto flex w-full max-w-5xl min-w-0 flex-1 flex-col gap-6 p-4 md:p-6"
+    >
         <PageHeader
             :icon="FlaskConical"
             title="Lab"
@@ -142,11 +153,16 @@ const OVERLAY: Record<
             v-model="tab"
             :options="TABS"
             label="Model"
-            class="self-start"
+            class="max-w-full self-start"
         />
 
         <EmptyState
-            v-if="tab !== 'live' && tab !== 'hands' && !on[tab]"
+            v-if="
+                tab !== 'live' &&
+                tab !== 'hands' &&
+                tab !== 'animation' &&
+                !on[tab]
+            "
             :icon="FlaskConical"
             :title="`${OVERLAY[tab].name} isn’t set up on this machine`"
         >
@@ -162,6 +178,7 @@ const OVERLAY: Record<
         <LabDocuments v-else-if="tab === 'documents'" />
         <LabLive v-else-if="tab === 'live'" />
         <LabHands v-else-if="tab === 'hands'" />
+        <LabAnimation v-else-if="tab === 'animation'" />
         <LabVoice v-else />
     </div>
 </template>
