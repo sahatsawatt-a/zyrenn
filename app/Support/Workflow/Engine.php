@@ -99,7 +99,10 @@ final class Engine
         $chat = is_array($triggerData) ? ($triggerData['chat']['id'] ?? $triggerData['room']['ref'] ?? null) : null;
         $key = $perChat !== 'each' && is_scalar($chat) && $chat !== '' ? mb_substr("{$start['id']}:{$chat}", 0, 191) : null;
 
-        return DB::transaction(function () use ($workflow, $version, $by, $trigger, $start, $triggerData, $definition, $origin, $caller, $callerIndex, $perChat, $key) {
+        // At most so many at once: one more waits its turn. Not a "For each"'s, which its caller waits on
+        $most = $caller === null ? self::mostAtOnce($start) : null;
+
+        return DB::transaction(function () use ($workflow, $version, $by, $trigger, $start, $triggerData, $definition, $origin, $caller, $callerIndex, $perChat, $key, $most) {
             // A newer message for the chat: the runs still going for it stop
             if ($key !== null && $perChat === 'latest') {
                 self::keyed($workflow->id, $key)->pluck('id')->each(fn (int $id) => self::end(
@@ -109,6 +112,12 @@ final class Engine
 
             // Another for the chat still going: this one waits its turn, its trigger not yet queued
             $held = $key !== null && $perChat === 'one' && self::keyed($workflow->id, $key)->exists();
+
+            // As many going as it lets go at once: this one waits for one to end
+            if ($most !== null) {
+                self::lockWorkflow($workflow->id);
+                $held = $held || self::going($workflow->id)->count() >= $most;
+            }
 
             $run = WorkflowRun::create([
                 'workflow_id' => $workflow->id,
@@ -243,7 +252,8 @@ final class Engine
     }
 
     /**
-     * The next run held for a chat, let go once none ahead of it is going.
+     * The next run held for a chat, let go once none ahead of it is going --
+     * and, when its trigger lets only so many go at once, once there's room.
      */
     public static function release(int $workflowId, string $key): void
     {
@@ -255,6 +265,16 @@ final class Engine
                 return;
             }
 
+            $most = $next->caller_node_run_id === null ? self::mostAtOnce(self::nodeOf($next, $next->trigger_node_id)) : null;
+
+            if ($most !== null) {
+                self::lockWorkflow($workflowId);
+
+                if (self::going($workflowId)->count() >= $most) {
+                    return;
+                }
+            }
+
             $next = self::lock($next->id);
 
             if (self::isHeld($next)) {
@@ -262,6 +282,92 @@ final class Engine
                 self::settle($next);
             }
         });
+    }
+
+    /**
+     * Runs held only for room let go, oldest first, while their trigger's
+     * "at once" has room: one has ended, or the sweep came by. A chat's run
+     * with one ahead of it still waits for that one (release).
+     */
+    public static function releaseTurns(int $workflowId): void
+    {
+        DB::transaction(function () use ($workflowId) {
+            self::lockWorkflow($workflowId);
+
+            $held = WorkflowRun::where('workflow_id', $workflowId)
+                ->whereNull('caller_node_run_id')
+                ->where('status', RunStatus::Queued->value)
+                ->orderBy('id')
+                ->get()
+                ->filter(fn (WorkflowRun $run) => self::isHeld($run));
+
+            if ($held->isEmpty()) {
+                return;
+            }
+
+            $going = self::going($workflowId)->count();
+
+            foreach ($held as $run) {
+                $most = self::mostAtOnce(self::nodeOf($run, $run->trigger_node_id));
+
+                // Not held for room, or behind another of its chat
+                if ($most === null || ($run->run_key !== null && self::keyed($workflowId, $run->run_key)->where('id', '<', $run->id)->exists())) {
+                    continue;
+                }
+
+                // In the order they came: none jumps the queue
+                if ($going >= $most) {
+                    return;
+                }
+
+                $run = self::lock($run->id);
+
+                if (self::isHeld($run)) {
+                    self::queue($run, $run->trigger_node_id);
+                    self::settle($run);
+                    $going++;
+                }
+            }
+        });
+    }
+
+    /**
+     * A workflow's runs going now: started, or let go to start, and not
+     * ended -- a run waiting on a delay or a person too. Not those held, and
+     * not those a "For each" started.
+     *
+     * @return Builder<WorkflowRun>
+     */
+    private static function going(int $workflowId): Builder
+    {
+        return WorkflowRun::where('workflow_id', $workflowId)
+            ->whereNull('caller_node_run_id')
+            ->whereIn('status', [RunStatus::Queued->value, RunStatus::Running->value, RunStatus::Waiting->value])
+            ->where(fn (Builder $runs) => $runs->where('status', '!=', RunStatus::Queued->value)
+                ->orWhereDoesntHave('steps', fn (Builder $steps) => $steps
+                    ->whereColumn('workflow_node_runs.node_id', 'workflow_runs.trigger_node_id')
+                    ->where('status', NodeStatus::Pending->value)));
+    }
+
+    /**
+     * How many runs a trigger lets go at once; null when it doesn't say.
+     *
+     * @param  array<string, mixed>  $trigger
+     */
+    private static function mostAtOnce(array $trigger): ?int
+    {
+        $most = $trigger['atOnce'] ?? null;
+
+        return is_int($most) && $most > 0 ? $most : null;
+    }
+
+    /**
+     * Holds the workflow while its runs are counted, so two starting at
+     * once can't both take the last place.
+     */
+    private static function lockWorkflow(int $workflowId): void
+    {
+        Workflow::whereKey($workflowId)->lockForUpdate()->first(['id']);
     }
 
     /**
@@ -516,6 +622,13 @@ final class Engine
             ->where('created_at', '<', now()->subMinute())
             ->select(['workflow_id', 'run_key'])->distinct()->get()
             ->each(fn (WorkflowRun $held) => self::release($held->workflow_id, (string) $held->run_key));
+
+        // And runs held for room that never came -- one going was deleted, say
+        WorkflowRun::where('status', RunStatus::Queued->value)
+            ->whereNull('caller_node_run_id')
+            ->where('created_at', '<', now()->subMinute())
+            ->distinct()->pluck('workflow_id')
+            ->each(fn (int $workflowId) => self::releaseTurns($workflowId));
 
         // Steps no worker has taken for a while: someone is told
         $done['stuck'] = Alerts::stuck();
@@ -964,8 +1077,8 @@ final class Engine
             Alerts::failed($run);
         }
 
-        // What waits on this one: the chat's next run, the step that started it,
-        // and -- when it didn't succeed -- the runs it started
+        // What waits on this one: the chat's next run, runs held for room, the
+        // step that started it, and -- when it didn't succeed -- the runs it started
         $runId = $run->id;
         $workflowId = $run->workflow_id;
         $key = $run->run_key;
@@ -973,6 +1086,10 @@ final class Engine
         DB::afterCommit(function () use ($runId, $workflowId, $key, $caller, $status) {
             if ($key !== null) {
                 self::release($workflowId, $key);
+            }
+
+            if ($caller === null) {
+                self::releaseTurns($workflowId);
             }
 
             if ($caller !== null) {

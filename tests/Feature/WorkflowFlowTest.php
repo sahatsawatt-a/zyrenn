@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\Workflows\GetWorkflow;
+use App\Mcp\Tools\Workflows\UpdateWorkflow;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowNodeRun;
@@ -13,12 +16,14 @@ use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
 /**
  * The shapes a run can take beyond a straight line: a Switch's many ways, a
  * Merge bringing them back, For each running another workflow per item, and
- * one chat's messages kept in order -- or only the latest answered.
+ * one chat's messages kept in order -- or only the latest answered -- and
+ * a trigger letting only so many runs go at once.
  */
 class WorkflowFlowTest extends TestCase
 {
@@ -328,5 +333,92 @@ class WorkflowFlowTest extends TestCase
         $this->assertSame('superseded', $first->fresh()->reason);
         $this->assertSame(['answered one, I meant two'], $second->fresh()->logs()->pluck('message')->all());
         $this->assertSame(0, $first->fresh()->logs()->count());
+    }
+
+    // --- At most so many at once ---
+
+    private function limitedWorkflow(User $user, mixed $atOnce): array
+    {
+        $workflow = Workflow::factory()->for($user)->steps([
+            [...$this->node('start', 'trigger.manual', ['payload' => '{"n":1}']), 'atOnce' => $atOnce],
+            $this->node('think', 'logic.delay', ['amount' => '1', 'unit' => 'minutes']),
+            [...$this->node('say', 'output.log', ['message' => 'done']), 'atOnce' => 3],
+        ], [$this->edge('start', 'think'), $this->edge('think', 'say')])->create();
+
+        return [$workflow, $workflow->freeze(WorkflowVersion::TEST, $user)];
+    }
+
+    public function test_a_trigger_lets_only_so_many_runs_go_at_once_the_rest_starting_in_order_as_one_ends()
+    {
+        $user = User::factory()->create();
+        [$workflow, $version] = $this->limitedWorkflow($user, 2);
+        $runs = collect(range(1, 4))->map(fn () => Engine::start($workflow, $version, $user));
+        $this->work();
+
+        // Two going (waiting on their delay counts), two held, queued
+        $this->assertSame(['waiting', 'waiting', 'queued', 'queued'], $runs->map(fn ($run) => $run->fresh()->status->value)->all());
+        $this->assertSame(NodeStatus::Pending, $this->step($runs[2], 'start')->status);
+
+        $this->travel(2)->minutes();
+        $this->work();
+        $this->assertSame(['succeeded', 'succeeded', 'waiting', 'waiting'], $runs->map(fn ($run) => $run->fresh()->status->value)->all());
+        $this->assertTrue($runs[2]->fresh()->started_at->gte($runs[0]->fresh()->finished_at));
+
+        $this->travel(2)->minutes();
+        $this->work();
+        $this->assertSame(array_fill(0, 4, 'succeeded'), $runs->map(fn ($run) => $run->fresh()->status->value)->all());
+    }
+
+    public function test_a_held_run_whose_room_never_came_is_let_go_by_the_sweep_and_only_triggers_keep_the_limit()
+    {
+        $user = User::factory()->create();
+        [$workflow, $version] = $this->limitedWorkflow($user, 1);
+        $first = Engine::start($workflow, $version, $user);
+        $second = Engine::start($workflow, $version, $user);
+        $this->work();
+        $this->assertSame(RunStatus::Queued, $second->fresh()->status);
+
+        // The one going is taken away without ending: the sweep sees room
+        $first->steps()->delete();
+        $first->delete();
+        $this->travel(2)->minutes();
+        Engine::recover();
+        $this->work();
+        $this->assertSame(RunStatus::Waiting, $second->fresh()->status);
+
+        // Kept on the trigger, within 1 to 100; on another step, dropped
+        $nodes = collect($version->definition['nodes'])->keyBy('key');
+        $this->assertSame(1, $nodes['start']['atOnce']);
+        $this->assertArrayNotHasKey('atOnce', $nodes['say']);
+        $this->assertSame(['atOnce' => 100], Definition::atOnce(500));
+        $this->assertSame([], Definition::atOnce(0));
+        $this->assertSame([], Definition::atOnce(null));
+    }
+
+    public function test_an_assistant_sets_a_triggers_runs_at_once_reads_it_and_takes_it_away()
+    {
+        $user = User::factory()->create();
+        [$workflow] = $this->limitedWorkflow($user, null);
+        $start = fn () => collect($workflow->fresh()->draft()['nodes'])->firstWhere('key', 'start');
+
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'start', 'at_once' => 3], ['key' => 'think', 'at_once' => 3]],
+        ])->assertOk();
+        $this->assertSame(3, $start()['atOnce']);
+        $this->assertArrayNotHasKey('atOnce', collect($workflow->fresh()->draft()['nodes'])->firstWhere('key', 'think'), 'only a trigger keeps it');
+
+        UserServer::actingAs($user)->tool(GetWorkflow::class, ['ref_id' => $workflow->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('steps.0.at_once', 3)
+                ->missing('steps.1.at_once')
+                ->etc());
+
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'start', 'at_once' => null]],
+        ])->assertOk();
+        $this->assertArrayNotHasKey('atOnce', $start());
     }
 }

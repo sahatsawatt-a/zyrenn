@@ -9,8 +9,9 @@ import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import type { NodeType, StepNode } from '@/features/workflow/types';
 
 // What is seldom changed in a step's settings, under "More": the key
-// formulas know it by (kept only once it is one a formula can name) and
-// what a failure does and how it is tried again.
+// formulas know it by (kept only once it is one a formula can name), what
+// a failure does and how it is tried again, and for a trigger how many of
+// its runs go at once.
 
 const props = defineProps<{
     step: StepNode;
@@ -40,7 +41,8 @@ const keyProblem = computed(() => {
 const more = ref(
     props.step.onError !== 'stop' ||
         props.step.retries !== undefined ||
-        props.step.retryWait !== undefined,
+        props.step.retryWait !== undefined ||
+        props.step.atOnce !== undefined,
 );
 
 // Whether it keeps to the usual tries, or was told otherwise
@@ -95,6 +97,44 @@ function changeKey(value: string) {
                 <p v-else class="text-muted-foreground text-xs">
                     Later steps read its output as
                     <code class="text-foreground">node("{{ key }}")</code>.
+                </p>
+            </div>
+
+            <div v-if="type?.trigger" class="grid grid-cols-1 gap-2">
+                <Label class="flex items-center gap-2">
+                    <Switch
+                        :model-value="step.atOnce !== undefined"
+                        :disabled="!editable"
+                        data-test="step-at-once-on"
+                        @update:model-value="
+                            emit('update', { atOnce: $event ? 1 : undefined })
+                        "
+                    />
+                    Limit how many runs go at once
+                </Label>
+                <label
+                    v-if="step.atOnce !== undefined"
+                    class="grid gap-1 text-xs font-medium"
+                >
+                    At most
+                    <NumberField
+                        :model-value="step.atOnce"
+                        label="At most"
+                        :min="1"
+                        :max="100"
+                        unit="at once"
+                        compact
+                        :disabled="!editable"
+                        data-test="step-at-once"
+                        @update:model-value="
+                            emit('update', { atOnce: $event ?? 1 })
+                        "
+                    />
+                </label>
+                <p class="text-muted-foreground text-xs">
+                    One more waits, queued, and starts in the order it came when
+                    one ends. A run waiting on a delay or a person still counts.
+                    Left off, every run starts at once.
                 </p>
             </div>
 

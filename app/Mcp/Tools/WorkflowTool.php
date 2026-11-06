@@ -164,6 +164,7 @@ abstract class WorkflowTool extends FiledTool
                 'on_error' => $node['onError'],
                 ...array_filter(['retries' => $node['retries'] ?? null, 'retry_wait' => $node['retryWait'] ?? null], fn (?int $set) => $set !== null),
                 ...isset($node['errorAlert']) ? ['error_alert' => true] : [],
+                ...isset($node['atOnce']) ? ['at_once' => $node['atOnce']] : [],
             ], $draft['nodes']),
             'joins' => array_map(fn (array $edge) => [
                 'from' => $keys[$edge['source']] ?? $edge['source'],
@@ -188,6 +189,14 @@ abstract class WorkflowTool extends FiledTool
     }
 
     /**
+     * A trigger's most runs at once, as add and change take it.
+     */
+    private static function atOnceArgument(JsonSchema $schema): Type
+    {
+        return $schema->integer()->min(1)->max(Definition::MOST_AT_ONCE)->nullable()->description('Triggers only: at most this many runs going at once (a run waiting on a delay or a person counts). One more waits, queued, and starts in the order it came when one ends. Runs a "For each" starts are not counted. Null or left out: every run goes at once.');
+    }
+
+    /**
      * The changes create-workflow and update-workflow take, by step key.
      *
      * @return array<string, Type>
@@ -206,6 +215,7 @@ abstract class WorkflowTool extends FiledTool
                 'way' => $schema->string()->max(40)->description('Which way out of "after" leads to it, for a step with several (If: true/false; Switch: a way\'s name or otherwise; Approval: approved/rejected; any step with on_error "branch": on-error).'),
                 'on_error' => $schema->string()->enum(['stop', 'continue', 'branch'])->description('When it fails, after its tries: stop the run (the default), carry on down its usual way, passing what went wrong, or "branch": take its error path, the way "on-error" (join a step to it), whose steps read input.message, input.step, input.key and input.attempt.'),
                 'error_alert' => $schema->boolean()->description('With on_error "branch": also tell the owner when the path is taken, as for a failed run -- in their "Workflow alerts" chat, naming the step and what went wrong (runs started by hand aren\'t told of). Off when left out; dropped on any other on_error.'),
+                'at_once' => self::atOnceArgument($schema),
             ]))->description('Steps to add, set up with their kind\'s defaults and these settings.'),
             'change' => $schema->array()->max(100)->items($schema->object([
                 'key' => $schema->string()->max(40)->required(),
@@ -216,6 +226,7 @@ abstract class WorkflowTool extends FiledTool
                 'error_alert' => $schema->boolean()->description('As for "add": true tells the owner when its error path is taken, false stops it.'),
                 'retries' => $schema->integer()->min(0)->max(Definition::MOST_RETRIES)->nullable()->description('How many more times to try when trouble is only for the moment (a service busy or unreachable). 0: not again. Null: the usual two.'),
                 'retry_wait' => $schema->integer()->min(1)->max(Definition::LONGEST_RETRY_WAIT)->nullable()->description('Seconds between those tries; a service saying how long comes first. Null: longer each time.'),
+                'at_once' => self::atOnceArgument($schema),
             ]))->description('Steps to change, by key.'),
             'remove' => $schema->array()->max(100)->items($schema->string()->max(40))->description('Keys of steps to take away, with their joins.'),
             'join' => $schema->array()->max(200)->items($schema->object([

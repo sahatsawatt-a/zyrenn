@@ -155,6 +155,8 @@ export type StepNode = {
     // How often and how long apart it tries again; left out, the usual
     retries?: number;
     retryWait?: number;
+    // A trigger's most runs going at once; one more waits its turn
+    atOnce?: number;
 };
 
 export type StepEdge = {

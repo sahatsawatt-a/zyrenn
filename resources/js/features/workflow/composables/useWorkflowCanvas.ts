@@ -184,6 +184,7 @@ export function useWorkflowCanvas({
                 errorAlert: node.data!.step.errorAlert,
                 retries: node.data!.step.retries,
                 retryWait: node.data!.step.retryWait,
+                atOnce: node.data!.step.atOnce,
             }),
         ]);
 

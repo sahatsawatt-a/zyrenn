@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * written, a step nothing leads to -- can be saved as a draft, and is only
  * refused when it is published (problems).
  *
- * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool}
+ * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool, atOnce?: int}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
  * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array<string, mixed>}
  * @phpstan-type Problem array{message: string, node?: string, edge?: string}
@@ -44,6 +44,9 @@ final class Definition
 
     /** The longest wait a step can be set to have between tries, in seconds. */
     public const LONGEST_RETRY_WAIT = 3600;
+
+    /** The most runs a trigger can be set to let go at once. */
+    public const MOST_AT_ONCE = 100;
 
     private const MAX_TEXT = 10000;
 
@@ -194,6 +197,7 @@ final class Definition
                 // Only when asked for, so a step left alone stays as it was saved
                 ...self::retrying($node),
                 ...self::alerting($node['errorAlert'] ?? null, $onError),
+                ...$type['trigger'] ? self::atOnce($node['atOnce'] ?? null) : [],
             ];
         }
 
@@ -665,6 +669,17 @@ final class Definition
     public static function alerting(mixed $given, string $onError): array
     {
         return $given === true && $onError === 'branch' ? ['errorAlert' => true] : [];
+    }
+
+    /**
+     * How many runs a trigger lets go at once, when its builder said; one
+     * more waits its turn (Engine::start). Left out, every run goes at once.
+     *
+     * @return array{atOnce?: int}
+     */
+    public static function atOnce(mixed $given): array
+    {
+        return is_numeric($given) && (int) $given >= 1 ? ['atOnce' => min(self::MOST_AT_ONCE, (int) $given)] : [];
     }
 
     private static function coordinate(mixed $value): float

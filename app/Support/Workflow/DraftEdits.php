@@ -70,6 +70,12 @@ final class DraftEdits
                 $node = [...$node, ...Definition::alerting($change['error_alert'], $node['onError'])];
             }
 
+            // A trigger's runs at once; null lets every run go
+            if (array_key_exists('at_once', $change)) {
+                unset($node['atOnce']);
+                $node = [...$node, ...(NodeTypes::get($node['type'])['trigger'] ?? false) ? Definition::atOnce($change['at_once']) : []];
+            }
+
             // Null goes back to the usual
             foreach (['retries' => 'retries', 'retry_wait' => 'retryWait'] as $from => $to) {
                 if (array_key_exists($from, $change)) {
@@ -128,6 +134,7 @@ final class DraftEdits
                 'config' => [...self::defaults($type), ...self::settings($step['settings'] ?? [])],
                 'onError' => $onError,
                 ...Definition::alerting($step['error_alert'] ?? null, $onError),
+                ...$type['trigger'] ? Definition::atOnce($step['at_once'] ?? null) : [],
             ];
 
             if ($after !== null) {

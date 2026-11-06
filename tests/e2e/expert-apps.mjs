@@ -511,7 +511,7 @@ await runBoard(
         await page.keyboard.press('Escape');
         await test('snap-0').click();
 
-        // ---- Workflows: its own tries, and going back ----
+        // ---- Workflows: its own tries, a trigger's runs at once, and going back ----
         const workflowTitle = `e2e versions ${RUN}`;
         const definition = JSON.stringify({
             nodes: [
@@ -551,7 +551,7 @@ await runBoard(
         const flow = () =>
             JSON.parse(
                 tinker(
-                    `$w = App\\Models\\Workflow\\Workflow::where('ref_id', '${workflow}')->first(); echo json_encode(['live' => $w->publishedVersion->number, 'call' => collect($w->definition['nodes'])->firstWhere('key', 'call')]);`,
+                    `$w = App\\Models\\Workflow\\Workflow::where('ref_id', '${workflow}')->first(); echo json_encode(['live' => $w->publishedVersion->number, 'call' => collect($w->definition['nodes'])->firstWhere('key', 'call'), 'start' => collect($w->definition['nodes'])->firstWhere('key', 'start')]);`,
                 ),
             );
 
@@ -586,6 +586,34 @@ await runBoard(
             'and back to the usual',
             async () => flow().call.retries === undefined,
             '',
+            { timeout: 15000 },
+        );
+
+        // A trigger's runs at once, under its own "More"
+        await page.locator('[data-step="start"]').click();
+        // The panel is the trigger's once its More names its key
+        await page
+            .locator('[data-step-settings] [data-more-settings]', {
+                hasText: /start\s*$/,
+            })
+            .waitFor();
+        if (!(await test('step-at-once-on').isVisible())) {
+            await settings.locator('[data-more-settings]').click();
+        }
+        await test('step-at-once-on').click();
+        await test('step-at-once').fill('3');
+        await test('step-at-once').press('Tab');
+        await soon(
+            'a trigger can be told how many runs go at once',
+            async () => flow().start.atOnce === 3,
+            async () => JSON.stringify(flow().start),
+            { timeout: 15000 },
+        );
+        await test('step-at-once-on').click();
+        await soon(
+            'and let every run go again',
+            async () => flow().start.atOnce === undefined,
+            async () => JSON.stringify(flow().start),
             { timeout: 15000 },
         );
 
