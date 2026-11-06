@@ -154,11 +154,12 @@ const failedDesk = await runBoard(
         );
         const before = Object.keys(await kept()).length;
         await byTest('cad-svg-file').setInputFiles(drawn);
-        const brought = await until(async () => {
-            const items = Object.values(await kept());
+        const brought =
+            (await until(async () => {
+                const items = Object.values(await kept());
 
-            return items.length >= before + 2 ? items : null;
-        }).catch(() => []);
+                return items.length >= before + 2 ? items : null;
+            }).catch(() => null)) ?? [];
         const newCut = brought.find(
             (item) => item.laser === 'cut' && Math.round(item.width) === 300,
         );
@@ -266,25 +267,27 @@ const failedDesk = await runBoard(
                     .map((b) => `${a.text || a.kind}/${b.text || b.kind}`),
             );
         let lastSeen = [];
-        const arranged = await until(async () => {
-            const all = await kept();
-            const parts = Object.values(all).filter(
-                (item) => item.id !== 'sheet' && item.kind !== 'arrow',
-            );
-            const inside = (item) =>
-                item.x >= all.sheet.x + 29 &&
-                item.y >= all.sheet.y + 29 &&
-                item.x + item.width <= all.sheet.x + all.sheet.width - 29 &&
-                item.y + item.height <= all.sheet.y + all.sheet.height - 29;
-            lastSeen = parts;
+        // until hands back its last answer, null, when the time is up
+        const arranged =
+            (await until(async () => {
+                const all = await kept();
+                const parts = Object.values(all).filter(
+                    (item) => item.id !== 'sheet' && item.kind !== 'arrow',
+                );
+                const inside = (item) =>
+                    item.x >= all.sheet.x + 29 &&
+                    item.y >= all.sheet.y + 29 &&
+                    item.x + item.width <= all.sheet.x + all.sheet.width - 29 &&
+                    item.y + item.height <= all.sheet.y + all.sheet.height - 29;
+                lastSeen = parts;
 
-            // Saved as arranged: inside, and nothing on anything else
-            return parts.length &&
-                parts.every(inside) &&
-                overlapsIn(parts).length === 0
-                ? parts
-                : null;
-        }).catch(() => lastSeen);
+                // Saved as arranged: inside, and nothing on anything else
+                return parts.length &&
+                    parts.every(inside) &&
+                    overlapsIn(parts).length === 0
+                    ? parts
+                    : null;
+            }).catch(() => null)) ?? lastSeen;
         const overlapping = overlapsIn(arranged);
         check(
             'arranged, every part sits inside the sheet 3 mm in, and none overlaps another',
