@@ -135,6 +135,53 @@ const failedDesk = await runBoard(
                 dxf.trim().endsWith('EOF'),
         );
 
+        // ------------------------------------- An SVG drawn elsewhere
+        // A red 30 × 20 mm rectangle to cut and a blue 50 mm line to score,
+        // in an SVG sized in millimetres
+        await page.keyboard.press('Escape');
+        const { writeFileSync, mkdtempSync } = await import('node:fs');
+        const { tmpdir } = await import('node:os');
+        const { join } = await import('node:path');
+        const drawn = join(
+            mkdtempSync(join(tmpdir(), 'cad-svg-')),
+            'drawn.svg',
+        );
+        writeFileSync(
+            drawn,
+            '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 100 100">' +
+                '<g transform="translate(10,10)"><rect x="0" y="0" width="30" height="20" fill="none" stroke="#ff0000"/></g>' +
+                '<line x1="10" y1="60" x2="60" y2="60" stroke="#0000ff"/></svg>',
+        );
+        const before = Object.keys(await kept()).length;
+        await byTest('cad-svg-file').setInputFiles(drawn);
+        const brought = await until(async () => {
+            const items = Object.values(await kept());
+
+            return items.length >= before + 2 ? items : null;
+        }).catch(() => []);
+        const newCut = brought.find(
+            (item) => item.laser === 'cut' && Math.round(item.width) === 300,
+        );
+        const newScore = brought.find((item) => item.laser === 'score');
+        check(
+            'an SVG drawn elsewhere comes in by its colours, to the millimetre: a 30 × 20 mm cut and a 50 mm score',
+            !!newCut &&
+                Math.round(newCut.height) === 200 &&
+                !!newScore &&
+                Math.round(newScore.width) === 500 &&
+                !/Z/.test(newScore.d ?? ''),
+            JSON.stringify(
+                brought
+                    .filter((item) => item.laser)
+                    .map((item) => [
+                        item.laser,
+                        Math.round(item.width),
+                        Math.round(item.height),
+                    ]),
+            ),
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-svg-in.png` });
+
         // ------------------------------------------------------- A box
         await page.keyboard.press('Escape');
         await byTest('cad-box').click();
@@ -150,7 +197,11 @@ const failedDesk = await runBoard(
         await byTest('box-make').click();
         const panels = await until(async () => {
             const items = Object.values(await kept()).filter(
-                (item) => item.kind === 'path' && item.text,
+                // The box's panels, not the SVG brought in before
+                (item) =>
+                    item.kind === 'path' &&
+                    item.text &&
+                    !item.text.includes('.svg'),
             );
 
             return items.length === 6 ? items : null;

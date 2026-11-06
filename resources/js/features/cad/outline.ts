@@ -82,6 +82,9 @@ function runsOf(d: string, sx = 1, sy = 1): Outlines {
     return outlines;
 }
 
+/** Path data as outlines: its curves as points, closed or not. */
+export const pathOutlines = (d: string) => runsOf(d);
+
 /** A box with its corners rounded by `radius`. */
 function roundedBox(width: number, height: number, radius: number): Contour {
     const r = Math.max(0, Math.min(radius, width / 2, height / 2));

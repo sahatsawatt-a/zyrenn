@@ -3,6 +3,7 @@ import { router } from '@inertiajs/vue3';
 import { useLocalStorage } from '@vueuse/core';
 import {
     Download,
+    FileUp,
     HardDrive,
     LayoutPanelLeft,
     LoaderCircle,
@@ -31,8 +32,11 @@ import { uploadToDrive } from '@/lib/drive';
 import { update } from '@/routes/cad';
 import BoxMakerDialog from './BoxMakerDialog.vue';
 import MaterialPick from './MaterialPick.vue';
+import { asPath } from './combine';
 import type { CadSettings } from './context';
-import { UNITS_PER_MM } from './context';
+import { LASER, UNITS_PER_MM } from './context';
+import type { Contour } from './outline';
+import { readSvg } from './svgIn';
 import NameDialog from '@/components/common/NameDialog.vue';
 import { exportCad, jobMeasures, jobOf, lineNotes, sheetOf } from './export';
 import { keepMaterial, materialOf } from './materials';
@@ -195,6 +199,82 @@ const saveSheet = () => {
 // ---- a box ----
 
 const boxing = ref(false);
+
+// ---- in from elsewhere ----
+
+// An SVG drawn in another program, put on the sheet: red cut, blue scored,
+// black engraved (svgIn.ts), each kind as one path, where the sheet starts
+const svgFile = ref<HTMLInputElement | null>(null);
+const bringIn = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+
+    if (!file || !props.board) {
+        return;
+    }
+
+    try {
+        const read = readSvg(await file.text());
+        const sheet = props.board.items.value.find(
+            (item) => item.kind === 'frame' && item.locked,
+        );
+        const [ox, oy] = sheet ? [sheet.x, sheet.y] : [0, 0];
+        const onSheet = (contour: Contour): Contour =>
+            contour.map(([x, y]) => [
+                ox + x * UNITS_PER_MM,
+                oy + y * UNITS_PER_MM,
+            ]);
+        const board = props.board;
+        const items = read.flatMap(({ op, outlines }) => {
+            const made = [];
+
+            if (outlines.closed.length) {
+                made.push(
+                    Object.assign(
+                        board.makeItem('path', 0, 0, LASER[op]),
+                        asPath(outlines.closed.map(onSheet)),
+                        // Named for where it came from, in the layers
+                        { laser: op, text: `${file.name} · ${op}` },
+                    ),
+                );
+            }
+
+            // Lines that don't close stay open: a slit, a fold
+            if (outlines.open.length) {
+                const shape = asPath(outlines.open.map(onSheet));
+                made.push(
+                    Object.assign(
+                        board.makeItem('path', 0, 0, LASER[op]),
+                        shape,
+                        {
+                            d: shape.d.replace(/ Z/g, ''),
+                            laser: op,
+                            text: `${file.name} · ${op}`,
+                        },
+                    ),
+                );
+            }
+
+            return made;
+        });
+
+        if (!items.length) {
+            toast.error(
+                'Nothing to cut in that SVG: no paths, shapes or lines.',
+            );
+
+            return;
+        }
+
+        board.place(items);
+        toast.success(
+            `${file.name} brought in: ${read.map(({ op, outlines }) => `${outlines.closed.length + outlines.open.length} to ${op}`).join(', ')}.`,
+        );
+    } catch (thrown) {
+        toast.error((thrown as Error).message);
+    }
+};
 
 // ---- out to the laser ----
 
@@ -450,6 +530,29 @@ const download = async (format: 'svg' | 'dxf') => {
                 <span class="max-md:sr-only">Box</span>
             </Button>
         </Tip>
+
+        <Tip
+            v-if="canChange"
+            text="An SVG drawn elsewhere: red is cut, blue scored, black engraved"
+        >
+            <Button
+                variant="ghost"
+                size="sm"
+                data-test="cad-bring-svg"
+                @click="svgFile?.click()"
+            >
+                <FileUp />
+                <span class="max-md:sr-only">Bring in</span>
+            </Button>
+        </Tip>
+        <input
+            ref="svgFile"
+            type="file"
+            accept=".svg,image/svg+xml"
+            class="hidden"
+            data-test="cad-svg-file"
+            @change="bringIn"
+        />
 
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
