@@ -117,6 +117,15 @@ export function useTableStore() {
     // A cell set from undo or redo; gone quietly if the row has since gone
     const putInCell = (rowId: number, columnName: string, value: unknown) => {
         const row = rows.value.find((item) => item.id === rowId);
+        const column = columns.value.find((item) => item.name === columnName);
+        // A value from before the column had limits can't be put back now
+        const refused = column ? refusal(column, value) : null;
+
+        if (refused) {
+            toast.error(refused);
+
+            return;
+        }
 
         if (row) {
             row[columnName] = value;

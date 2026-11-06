@@ -336,6 +336,9 @@ class TableStorage
      */
     public static function insertRow(Table $table, array $values = []): int
     {
+        // A number outside its column's limits is refused before anything is written
+        TableLimits::check($table->columns, $values);
+
         $id = DB::table(self::physicalName($table))->insertGetId([
             ...self::stored($table, $values),
             'created_at' => now(),
@@ -384,6 +387,9 @@ class TableStorage
      */
     public static function updateRow(Table $table, int $id, array $values): bool
     {
+        // As for a new row; a row put back after a delete is never refused (restoreRow)
+        TableLimits::check($table->columns, $values);
+
         $changed = DB::table(self::physicalName($table))
             ->where('id', $id)
             ->update([...self::stored($table, $values), 'updated_at' => now()]);
@@ -421,9 +427,6 @@ class TableStorage
      */
     private static function stored(Table $table, array $values): array
     {
-        // A number outside its column's limits is refused before anything is written
-        TableLimits::check($table->columns, $values);
-
         $stored = [];
 
         foreach ($table->columns as $column) {

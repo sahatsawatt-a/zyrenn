@@ -60,6 +60,34 @@ class TableLimitsTest extends TestCase
         $this->patchJson(route('tables.rows.update', [$table->fresh(), $row]), ['column' => $price, 'value' => 9999])->assertOk();
     }
 
+    public function test_a_row_from_before_the_limits_is_left_as_it_is_and_put_back_whole_after_a_delete()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create(['title' => 'Old stock'])->fresh();
+        $price = TableStorage::newColumn($table, ['label' => 'Price', 'type' => 'currency'])->name;
+        $note = TableStorage::newColumn($table, ['label' => 'Note', 'type' => 'varchar'])->name;
+        $row = TableStorage::insertRow($table->fresh(), [$price => 750, $note => 'old']);
+        $this->actingAs($user);
+
+        $this->patchJson(route('tables.columns.update', [$table, $price]), ['limits' => ['min' => 0, 'max' => 500]])->assertOk();
+        $table = $table->fresh();
+
+        // Another of its cells changes freely; its own value stays
+        $this->patchJson(route('tables.rows.update', [$table, $row]), ['column' => $note, 'value' => 'still here'])->assertOk();
+        $this->assertEquals(750, TableStorage::row($table, $row)[$price]);
+
+        // Deleted, then the delete undone: back as it was, not refused
+        $kept = TableStorage::row($table, $row);
+        $this->deleteJson(route('tables.rows.destroy', $table), ['ids' => [$row]])->assertOk();
+        $this->postJson(route('tables.rows.restore', $table), ['rows' => [['id' => $row, 'values' => collect($kept)->except('id')->all()]]])
+            ->assertCreated();
+        $this->assertEquals(750, TableStorage::row($table, $row)[$price]);
+
+        // Duplicated: the copy is as the row is
+        $this->postJson(route('tables.rows.duplicate', [$table, $row]))->assertCreated();
+        $this->assertCount(2, TableStorage::rows($table));
+    }
+
     public function test_an_agent_is_refused_the_same_and_a_text_column_has_no_limits()
     {
         $user = User::factory()->create();
