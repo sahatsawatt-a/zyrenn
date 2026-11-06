@@ -18,7 +18,7 @@ import {
     canBecome,
 } from '@/features/tables/composables/columnTypes';
 import { SUMMARIES } from '@/features/tables/composables/formulas';
-import { LIMITED } from '@/features/tables/lib/limits';
+import { LIMITED, WORDS } from '@/features/tables/lib/limits';
 import type { Tone } from '@/features/tables/composables/tones';
 import {
     TONES,
@@ -73,6 +73,9 @@ const summary = ref<ColumnSummary | null>(null);
 const lowest = ref('');
 const highest = ref('');
 const limited = computed(() => isEditing.value && LIMITED.includes(type.value));
+// A words column's longest, as typed ('' for none)
+const longest = ref('');
+const worded = computed(() => isEditing.value && WORDS.includes(type.value));
 const limitsOpen = ref(false);
 const limitsWrong = computed(
     () =>
@@ -105,7 +108,9 @@ watch(open, (isOpen) => {
     summary.value = props.column?.summary ?? null;
     lowest.value = String(props.column?.limits?.min ?? '');
     highest.value = String(props.column?.limits?.max ?? '');
-    limitsOpen.value = lowest.value !== '' || highest.value !== '';
+    longest.value = String(props.column?.limits?.longest ?? '');
+    limitsOpen.value =
+        lowest.value !== '' || highest.value !== '' || longest.value !== '';
     newOption.value = '';
     tone.value = TONES[0];
 });
@@ -158,6 +163,19 @@ const save = () => {
             maxRating: maxRating.value,
             expression: type.value === 'formula' ? expression.value : null,
             summary: SUMMABLE.includes(type.value) ? summary.value : null,
+            ...(worded.value
+                ? {
+                      limits:
+                          longest.value === ''
+                              ? null
+                              : {
+                                    longest: Math.max(
+                                        1,
+                                        Math.round(Number(longest.value)),
+                                    ),
+                                },
+                  }
+                : {}),
             ...(limited.value
                 ? {
                       limits:
@@ -426,7 +444,7 @@ const segment = (active: boolean) =>
 
                 <!-- Folded until wanted: the values the column takes -->
                 <details
-                    v-if="limited"
+                    v-if="limited || worded"
                     class="rounded-md border px-3 py-2"
                     data-test="column-limits"
                     :open="limitsOpen"
@@ -437,7 +455,18 @@ const segment = (active: boolean) =>
                     <summary class="cursor-pointer text-sm font-medium">
                         Allowed values
                     </summary>
-                    <div class="mt-2 grid grid-cols-2 gap-2">
+                    <div v-if="worded" class="mt-2 grid gap-1">
+                        <Label for="column-longest">Longest (characters)</Label>
+                        <Input
+                            id="column-longest"
+                            v-model="longest"
+                            type="number"
+                            min="1"
+                            placeholder="Any length"
+                            data-test="column-longest"
+                        />
+                    </div>
+                    <div v-else class="mt-2 grid grid-cols-2 gap-2">
                         <div class="grid gap-1">
                             <Label for="column-lowest">Lowest</Label>
                             <Input
@@ -460,7 +489,11 @@ const segment = (active: boolean) =>
                         </div>
                     </div>
                     <p class="text-muted-foreground mt-2 text-xs">
-                        A value outside them is refused, however it comes:
+                        {{
+                            worded
+                                ? 'Anything longer is refused, however it comes:'
+                                : 'A value outside them is refused, however it comes:'
+                        }}
                         typed, imported, or written by a workflow or an agent.
                     </p>
                     <p

@@ -9,6 +9,7 @@ use App\Models\Table\TableColumn;
 use App\Support\Formula\Parser;
 use App\Support\Live\Live;
 use App\Support\Table\TableFormulas;
+use App\Support\Table\TableLimits;
 use App\Support\Table\TableStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -161,6 +162,8 @@ class TableColumnController extends Controller
             'limits' => ['sometimes', 'nullable', 'array'],
             'limits.min' => ['nullable', 'numeric'],
             'limits.max' => ['nullable', 'numeric', 'gte:limits.min'],
+            // A words column's longest, in characters
+            'limits.longest' => ['nullable', 'integer', 'min:1', 'max:'.TableLimits::LONGEST],
         ];
     }
 

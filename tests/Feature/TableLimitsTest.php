@@ -11,9 +11,10 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 /**
- * A number column's lowest and highest values (TableLimits): set from the
- * column's settings, and a value outside them refused in words however it
- * comes -- the grid, an agent, an import -- with nothing written.
+ * A number column's lowest and highest values, and a words column's longest
+ * length (TableLimits): set from the column's settings, and a value outside
+ * them refused in words however it comes -- the grid, an agent, an import --
+ * with nothing written.
  */
 class TableLimitsTest extends TestCase
 {
@@ -107,5 +108,48 @@ class TableLimitsTest extends TestCase
         $this->assertSame(1, count(TableStorage::rows($table->fresh())));
         $this->assertNotNull($name);
         $this->assertNotNull($score);
+    }
+
+    public function test_words_longer_than_their_columns_longest_are_refused_from_the_grid_an_agent_and_an_import()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create(['title' => 'Codes'])->fresh();
+        $code = TableStorage::newColumn($table, ['label' => 'Code', 'type' => 'varchar'])->name;
+        $mail = TableStorage::newColumn($table, ['label' => 'Mail', 'type' => 'email'])->name;
+        $this->actingAs($user);
+
+        $this->patchJson(route('tables.columns.update', [$table, $code]), ['limits' => ['longest' => 5]])
+            ->assertOk()
+            ->assertJsonPath('column.limits', ['longest' => 5]);
+        // Not a whole number of characters, or none at all
+        $this->patchJson(route('tables.columns.update', [$table, $code]), ['limits' => ['longest' => 0]])->assertUnprocessable();
+        $this->patchJson(route('tables.columns.update', [$table, $code]), ['limits' => ['longest' => 2.5]])->assertUnprocessable();
+
+        $table = $table->fresh();
+        $row = TableStorage::insertRow($table, [$code => 'AB-12']);
+
+        // Five is fine; six is refused and the cell keeps what it had
+        $this->patchJson(route('tables.rows.update', [$table, $row]), ['column' => $code, 'value' => 'AB-123'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', '“Code” takes at most 5 characters; this has 6.');
+        $this->assertSame('AB-12', TableStorage::row($table, $row)[$code]);
+        // Characters, not bytes: five Thai letters fit
+        $this->patchJson(route('tables.rows.update', [$table, $row]), ['column' => $code, 'value' => 'กขคงจ'])->assertOk();
+
+        // An import with one too long is turned away whole
+        $this->postJson(route('tables.rows.import', $table), ['rows' => [['Code' => 'X1'], ['Code' => 'TOO-LONG']]])
+            ->assertUnprocessable();
+        $this->assertCount(1, TableStorage::rows($table));
+
+        // An agent the same, on an email column too
+        $this->patchJson(route('tables.columns.update', [$table, $mail]), ['limits' => ['longest' => 10]])->assertOk();
+        UserServer::actingAs($user)
+            ->tool(UpdateTable::class, ['ref_id' => $table->ref_id, 'add_rows' => [['Code' => 'C3', 'Mail' => 'grace@navy.mil']]])
+            ->assertHasErrors(['“Mail” takes at most 10 characters; this has 14.']);
+        $this->assertCount(1, TableStorage::rows($table->fresh()));
+
+        // A longest on a number column means nothing
+        $count = TableStorage::newColumn($table->fresh(), ['label' => 'Count', 'type' => 'integer', 'options_meta' => ['limits' => ['longest' => 1]]])->name;
+        $this->patchJson(route('tables.rows.update', [$table->fresh(), $row]), ['column' => $count, 'value' => 12345])->assertOk();
     }
 }

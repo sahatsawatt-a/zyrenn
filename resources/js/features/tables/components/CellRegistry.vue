@@ -8,6 +8,7 @@ import CellUser from './Cells/CellUser.vue';
 import CellWeblines from './Cells/CellWeblines.vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import { CELL_INPUT } from '@/features/tables/composables/useCellCell';
+import { longestOf } from '@/features/tables/lib/limits';
 import type { ColumnMeta } from '@/types';
 
 // Picks the editor for a cell by the kind of its column.
@@ -91,6 +92,7 @@ const WEBLINES = ['date', 'email', 'url', 'phone'];
             v-else
             type="text"
             :value="modelValue ?? ''"
+            :maxlength="longestOf(column)"
             :class="CELL_INPUT"
             @input="
                 emit(

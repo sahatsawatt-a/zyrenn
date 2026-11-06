@@ -10,6 +10,7 @@ import {
     CELL_INPUT,
     ensureHttp,
 } from '@/features/tables/composables/useCellCell';
+import { longestOf } from '@/features/tables/lib/limits';
 import type { ColumnMeta } from '@/types';
 
 // A date, picked from a month; and the three kinds that are a line of text with
@@ -189,6 +190,7 @@ const line = computed(
         <input
             :type="line.input"
             :value="modelValue ?? ''"
+            :maxlength="longestOf(column)"
             :class="[
                 CELL_INPUT,
                 column.type === 'url' ? 'text-primary' : '',

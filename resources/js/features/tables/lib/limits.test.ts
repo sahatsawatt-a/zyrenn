@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ColumnMeta } from '@/types';
-import { refusal } from './limits';
+import { longestOf, refusal } from './limits';
 
 const price = (limits: ColumnMeta['limits']): ColumnMeta => ({
     name: 'price',
@@ -32,5 +32,37 @@ describe('a number column’s limits', () => {
         expect(
             refusal({ ...price({ max: 3 }), type: 'varchar' }, 'Grace Hopper'),
         ).toBeNull();
+    });
+});
+
+describe('a words column’s longest', () => {
+    const code = (longest: number | null, type = 'varchar'): ColumnMeta => ({
+        name: 'code',
+        label: 'Code',
+        type: type as ColumnMeta['type'],
+        isPrimary: false,
+        limits: { longest },
+    });
+
+    it('refuses longer words, in the words the server uses', () => {
+        expect(refusal(code(5), 'AB-123')).toBe(
+            '“Code” takes at most 5 characters; this has 6.',
+        );
+        expect(refusal(code(10, 'email'), 'grace@navy.mil')).toBe(
+            '“Code” takes at most 10 characters; this has 14.',
+        );
+    });
+
+    it('counts characters, not code units, and lets the longest through', () => {
+        expect(refusal(code(5), 'AB-12')).toBeNull();
+        expect(refusal(code(5), 'กขคงจ')).toBeNull();
+        expect(refusal(code(null), 'any length at all')).toBeNull();
+    });
+
+    it('gives the box its maxlength only on words columns', () => {
+        expect(longestOf(code(5))).toBe(5);
+        expect(longestOf(code(5, 'phone'))).toBe(5);
+        expect(longestOf(code(5, 'integer'))).toBeUndefined();
+        expect(longestOf(code(null))).toBeUndefined();
     });
 });

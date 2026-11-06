@@ -60,7 +60,12 @@ export interface ColumnMeta {
     expression?: string | null;
     summary?: ColumnSummary | null;
     // A number column's lowest and highest values (features/tables/lib/limits)
-    limits?: { min?: number | null; max?: number | null } | null;
+    // ...or a words column's longest, in characters
+    limits?: {
+        min?: number | null;
+        max?: number | null;
+        longest?: number | null;
+    } | null;
 }
 
 export interface RowData {

@@ -338,6 +338,47 @@ await runBoard(
             await cell(0, 'budget').inputValue(),
         );
 
+        // A words column's longest: the same folded section, and typing
+        // stops at it, what fits kept after a reload
+        await page
+            .locator('[data-test="column-header"][data-column="owner"]')
+            .hover();
+        await page
+            .locator(
+                '[data-test="column-header"][data-column="owner"] [data-test="column-menu"]',
+            )
+            .click();
+        await page.getByText(/edit field/i).click();
+        await page.locator('[data-test="column-limits"] summary').click();
+        check(
+            'an email field offers a longest, not a lowest and highest',
+            (await page.locator('[data-test="column-longest"]').isVisible()) &&
+                !(await page.locator('[data-test="column-lowest"]').count()),
+        );
+        await page.locator('[data-test="column-longest"]').fill('5');
+        await page.locator('[data-test="column-save"]').click();
+        await page
+            .locator('[data-test="column-limits"]')
+            .waitFor({ state: 'detached' });
+        await saved();
+
+        await cell(0, 'owner').fill('');
+        await cell(0, 'owner').pressSequentially('grace@navy.mil');
+        check(
+            'typing stops at the longest',
+            (await cell(0, 'owner').inputValue()) === 'grace',
+            await cell(0, 'owner').inputValue(),
+        );
+        await cell(0, 'owner').press('Tab');
+        await saved();
+        await reopen(page);
+        await rows.first().waitFor();
+        check(
+            'and what fits is kept',
+            (await cell(0, 'owner').inputValue()) === 'grace',
+            await cell(0, 'owner').inputValue(),
+        );
+
         await page.locator('[data-test="delete-table"]').click();
         await page.getByRole('button', { name: /^delete table$/i }).click();
         await page.waitForURL(/\/tables(\?|$)/);

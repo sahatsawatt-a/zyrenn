@@ -9,10 +9,12 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { longestOf } from '@/features/tables/lib/limits';
+import type { ColumnMeta } from '@/types';
 
 // Long text shows its first line in the cell, and opens to be written in full.
 defineProps<{
-    column: { label: string };
+    column: Pick<ColumnMeta, 'label' | 'type' | 'limits'>;
     modelValue?: string | number | null;
 }>();
 
@@ -41,6 +43,7 @@ const open = ref(false);
             </DialogHeader>
             <textarea
                 :value="modelValue ?? ''"
+                :maxlength="longestOf(column)"
                 rows="12"
                 autofocus
                 class="border-input focus-visible:border-ring focus-visible:ring-ring/40 dark:bg-input/30 min-h-64 w-full resize-y rounded-md border bg-transparent p-3 text-sm leading-relaxed outline-none focus-visible:ring-2"

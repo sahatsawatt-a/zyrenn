@@ -20,6 +20,21 @@ class TableLimits
     /** The column kinds that hold numbers, and so can have limits. */
     public const KINDS = ['integer', 'numeric', 'currency', 'percent'];
 
+    /** The column kinds that hold words, and so can have a longest length. */
+    public const WORDS = ['varchar', 'text', 'email', 'url', 'phone'];
+
+    /** The most characters a column's longest can be set to. */
+    public const LONGEST = 100000;
+
+    /** The longest a words column takes, in characters; null when it has none. */
+    public static function longestOf(TableColumn $column): ?int
+    {
+        $meta = $column->options_meta ?? [];
+        $longest = ! array_is_list($meta) ? ($meta['limits']['longest'] ?? null) : null;
+
+        return in_array($column->type, self::WORDS, true) && is_numeric($longest) && (int) $longest > 0 ? (int) $longest : null;
+    }
+
     /**
      * @return array{min: float|null, max: float|null}|null
      */
@@ -43,6 +58,17 @@ class TableLimits
      */
     public static function refusal(TableColumn $column, mixed $value): ?string
     {
+        $longest = self::longestOf($column);
+
+        // Words longer than the column takes: the grid's box stops at it, so this is from elsewhere
+        if ($longest !== null && is_string($value) && mb_strlen($value) > $longest) {
+            return __('“:column” takes at most :longest characters; this has :has.', [
+                'column' => $column->label,
+                'longest' => $longest,
+                'has' => mb_strlen($value),
+            ]);
+        }
+
         $limits = self::of($column);
 
         if ($limits === null || $value === null || $value === '' || ! is_numeric($value)) {
