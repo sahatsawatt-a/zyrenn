@@ -183,4 +183,40 @@ class NoteWordTest extends TestCase
 
         $this->actingAs(User::factory()->create())->get(route('notes.word', $note))->assertForbidden();
     }
+
+    public function test_the_notes_own_header_and_footer_go_in_with_the_pages_counted_by_word()
+    {
+        $this->travelTo(now()->setDate(2026, 11, 7));
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => 'Lab & notes', 'content' => ['type' => 'doc', 'content' => [$this->line('Hi')]]]);
+
+        $parts = $this->parts($this->actingAs($user)->get(route('notes.word', ['note' => $note, 'header' => 'Draft <1>', 'footer' => '{title} · {date} · page {page} of {pages}']))->assertOk());
+
+        foreach (['word/header1.xml', 'word/footer1.xml', 'word/document.xml', 'word/_rels/document.xml.rels', '[Content_Types].xml'] as $path) {
+            $this->assertTrue((new DOMDocument)->loadXML($parts[$path]), "{$path} is well-formed");
+        }
+
+        $this->assertStringContainsString('<w:t xml:space="preserve">Draft &lt;1&gt;</w:t>', $parts['word/header1.xml']);
+        $footer = $parts['word/footer1.xml'];
+        $this->assertStringContainsString('Lab &amp; notes</w:t>', $footer);
+        $this->assertStringContainsString('7 November 2026</w:t>', $footer);
+        // Its own words, then the corner numbers: Word's fields, so each page says its own
+        $this->assertSame(2, substr_count($footer, '<w:fldSimple w:instr=" PAGE ">'));
+        $this->assertSame(2, substr_count($footer, '<w:fldSimple w:instr=" NUMPAGES ">'));
+        $this->assertStringContainsString('<w:headerReference w:type="default" r:id="rId3"/><w:footerReference w:type="default" r:id="rId4"/><w:pgSz', $parts['word/document.xml']);
+        $this->assertStringContainsString('Target="header1.xml"', $parts['word/_rels/document.xml.rels']);
+        $this->assertStringContainsString('PartName="/word/footer1.xml"', $parts['[Content_Types].xml']);
+
+        // Asked for nothing: page numbers alone, as on the PDF
+        $usual = $this->parts($this->actingAs($user)->get(route('notes.word', $note))->assertOk());
+        $this->assertArrayNotHasKey('word/header1.xml', $usual);
+        $this->assertSame(1, substr_count($usual['word/footer1.xml'], 'w:instr=" PAGE "'));
+
+        // Numbers off and nothing written: no header or footer at all
+        $bare = $this->parts($this->actingAs($user)->get(route('notes.word', ['note' => $note, 'numbers' => 0]))->assertOk());
+        $this->assertArrayNotHasKey('word/footer1.xml', $bare);
+        $this->assertStringNotContainsString('footerReference', $bare['word/document.xml']);
+
+        $this->actingAs($user)->getJson(route('notes.word', ['note' => $note, 'header' => str_repeat('x', 201)]))->assertUnprocessable();
+    }
 }

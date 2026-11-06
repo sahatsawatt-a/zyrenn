@@ -23,13 +23,25 @@ class NoteWordController extends Controller
     {
         Gate::authorize('view', $note);
 
+        // The note's own header and footer, and its page numbers off, as for its PDF
+        $asked = $request->validate([
+            'header' => ['nullable', 'string', 'max:200'],
+            'footer' => ['nullable', 'string', 'max:200'],
+            'numbers' => ['nullable', 'boolean'],
+        ]);
+
         // Its diagrams are pictured by a browser that opens the note
         set_time_limit(300);
 
         $made = NoteExport::portable($note, $request->user(), Chrome::sessionCookie($request));
         $name = NoteExport::fileName($note->title);
 
-        return response(NoteDocx::make($note->title, $made['doc'], $made['files']), 200, [
+        return response(NoteDocx::make($note->title, $made['doc'], $made['files'], [
+            'header' => (string) ($asked['header'] ?? ''),
+            'footer' => (string) ($asked['footer'] ?? ''),
+            'numbers' => ! array_key_exists('numbers', $asked) || $asked['numbers'] === null || (bool) $asked['numbers'],
+            'date' => now()->format('j F Y'),
+        ]), 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
             'Content-Disposition' => HeaderUtils::makeDisposition(
                 HeaderUtils::DISPOSITION_ATTACHMENT,

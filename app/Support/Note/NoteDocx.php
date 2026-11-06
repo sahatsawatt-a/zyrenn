@@ -46,18 +46,20 @@ final class NoteDocx
 
     /**
      * @param  array<string, string>  $files  what the portable note packed, by path
+     * @param  array{header?: string, footer?: string, numbers?: bool, date?: string}  $margins
      */
-    private function __construct(private array $files) {}
+    private function __construct(private array $files, private array $margins = []) {}
 
     /**
      * The document's bytes.
      *
      * @param  array<string, mixed>  $doc  the portable note (Tiptap JSON)
      * @param  array<string, string>  $files  what it packed beside it, by path ("assets/plan.png")
+     * @param  array{header?: string, footer?: string, numbers?: bool, date?: string}  $margins  the note's own header and footer, as its PDF has them ({page}, {pages}, {title}, {date} filled in), and page numbers at the footer's right unless numbers is false
      */
-    public static function make(string $title, array $doc, array $files): string
+    public static function make(string $title, array $doc, array $files, array $margins = []): string
     {
-        $word = new self($files);
+        $word = new self($files, $margins);
         $body = $word->paragraph([['type' => 'text', 'text' => $title === '' ? 'Untitled' : $title]], ['style' => 'Title'])
             .$word->blocks($doc['content'] ?? [], []);
 
@@ -312,7 +314,7 @@ final class NoteDocx
         $props = ($style !== null ? '<w:pStyle w:val="'.$style.'"/>' : '')
             .(isset($at['num']) ? '<w:numPr><w:ilvl w:val="'.($at['ilvl'] ?? 0).'"/><w:numId w:val="'.$at['num'].'"/></w:numPr>' : '')
             // In a list, but not one of its items: in line with the item's words
-            .(! isset($at['num']) && ($at['ilvl'] ?? 0) > 0 ? '<w:ind w:left="'.(720 * ($at['ilvl'] ?? 0)).'"/>' : '');
+            .(! isset($at['num']) && ($at['ilvl'] ?? 0) > 0 ? '<w:ind w:left="'.(720 * $at['ilvl']).'"/>' : '');
 
         return '<w:p>'.($props === '' ? '' : '<w:pPr>'.$props.'</w:pPr>').$this->runs($inline, ! empty($at['bold'])).'</w:p>';
     }
@@ -419,8 +421,59 @@ final class NoteDocx
         return htmlspecialchars($text, ENT_XML1 | ENT_QUOTES, 'UTF-8');
     }
 
+    /**
+     * Words for a page's margin as runs: {page} and {pages} as Word's own
+     * fields, so each page says its own; {title} and {date} as their words.
+     */
+    private function marginRuns(string $text, string $title): string
+    {
+        $look = '<w:rPr><w:color w:val="6B6B6B"/><w:sz w:val="16"/></w:rPr>';
+        $parts = preg_split('/(\{page\}|\{pages\}|\{title\}|\{date\})/', mb_substr($text, 0, 200), -1, PREG_SPLIT_DELIM_CAPTURE | PREG_SPLIT_NO_EMPTY) ?: [];
+
+        return implode('', array_map(fn (string $part) => match ($part) {
+            '{page}' => '<w:fldSimple w:instr=" PAGE "><w:r>'.$look.'<w:t>1</w:t></w:r></w:fldSimple>',
+            '{pages}' => '<w:fldSimple w:instr=" NUMPAGES "><w:r>'.$look.'<w:t>1</w:t></w:r></w:fldSimple>',
+            '{title}' => '<w:r>'.$look.'<w:t xml:space="preserve">'.self::x($title === '' ? 'Untitled' : $title).'</w:t></w:r>',
+            '{date}' => '<w:r>'.$look.'<w:t xml:space="preserve">'.self::x($this->margins['date'] ?? '').'</w:t></w:r>',
+            default => '<w:r>'.$look.'<w:t xml:space="preserve">'.self::x(str_replace(["\r", "\n"], ' ', $part)).'</w:t></w:r>',
+        }, $parts));
+    }
+
+    /**
+     * The header and footer parts the note asks for, by their names: none
+     * when it has no header, no footer and no page numbers.
+     *
+     * @return array<string, string>
+     */
+    private function margins(string $title): array
+    {
+        $header = trim($this->margins['header'] ?? '');
+        $footer = trim($this->margins['footer'] ?? '');
+        $numbers = $this->margins['numbers'] ?? true;
+        $root = 'xmlns:w="'.self::W.'" xmlns:r="'.self::R.'"';
+        $parts = [];
+
+        if ($header !== '') {
+            $parts['header1.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:hdr '.$root.'>'
+                .'<w:p><w:pPr><w:jc w:val="center"/></w:pPr>'.$this->marginRuns($header, $title).'</w:p></w:hdr>';
+        }
+
+        if ($footer !== '' || $numbers) {
+            $tab = '<w:r><w:tab/></w:r>';
+            // As on the PDF: its words in the middle, the page numbers at the right
+            $parts['footer1.xml'] = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:ftr '.$root.'>'
+                .'<w:p><w:pPr><w:tabs><w:tab w:val="center" w:pos="4513"/><w:tab w:val="right" w:pos="9026"/></w:tabs></w:pPr>'
+                .$tab.$this->marginRuns($footer, $title)
+                .($numbers ? $tab.$this->marginRuns('{page} / {pages}', $title) : '')
+                .'</w:p></w:ftr>';
+        }
+
+        return $parts;
+    }
+
     private function zip(string $title, string $body): string
     {
+        $margins = $this->margins($title);
         $path = tempnam(sys_get_temp_dir(), 'docx-');
         $zip = new ZipArchive;
 
@@ -439,6 +492,8 @@ final class NoteDocx
             .'<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
             .'<Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>'
             .'<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>'
+            .(isset($margins['header1.xml']) ? '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>' : '')
+            .(isset($margins['footer1.xml']) ? '<Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>' : '')
             .'</Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -454,15 +509,24 @@ final class NoteDocx
             .'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
             .'<Relationship Id="rId1" Type="'.self::R.'/styles" Target="styles.xml"/>'
             .'<Relationship Id="rId2" Type="'.self::R.'/numbering" Target="numbering.xml"/>'
+            .(isset($margins['header1.xml']) ? '<Relationship Id="rId3" Type="'.self::R.'/header" Target="header1.xml"/>' : '')
+            .(isset($margins['footer1.xml']) ? '<Relationship Id="rId4" Type="'.self::R.'/footer" Target="footer1.xml"/>' : '')
             .implode('', array_map(fn (array $rel) => '<Relationship Id="'.$rel['id'].'" Type="'.$rel['type'].'" Target="'.self::x($rel['target']).'"'.($rel['external'] ? ' TargetMode="External"' : '').'/>', $this->rels))
             .'</Relationships>');
         $zip->addFromString('word/document.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
             .'<w:document xmlns:w="'.self::W.'" xmlns:r="'.self::R.'" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing">'
             .'<w:body>'.$body
-            .'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
+            .'<w:sectPr>'
+            .(isset($margins['header1.xml']) ? '<w:headerReference w:type="default" r:id="rId3"/>' : '')
+            .(isset($margins['footer1.xml']) ? '<w:footerReference w:type="default" r:id="rId4"/>' : '')
+            .'<w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
             .'</w:body></w:document>');
         $zip->addFromString('word/styles.xml', self::styles());
         $zip->addFromString('word/numbering.xml', $this->numbering());
+
+        foreach ($margins as $name => $xml) {
+            $zip->addFromString('word/'.$name, $xml);
+        }
 
         foreach ($this->media as $name => $bytes) {
             $zip->addFromString('word/media/'.$name, $bytes);

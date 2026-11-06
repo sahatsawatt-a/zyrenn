@@ -396,7 +396,10 @@ async function downloadWord(): Promise<void> {
         await saveForExport('Word document');
         await deliver(
             await fetchExport(
-                word.url(props.note.ref_id),
+                // With this note's own header and footer, as its PDF has them
+                word.url(props.note.ref_id, {
+                    query: marginQuery(pdfMargins.value),
+                }),
                 `${title.value.trim() || 'Untitled'}.docx`,
                 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
                 'Couldn’t make the Word document.',

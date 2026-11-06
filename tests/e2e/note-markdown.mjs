@@ -207,6 +207,23 @@ const failed = await runBoard(
         );
 
         // ------------------------------------------------------- As Word
+        // With the header and footer this note's PDF has, kept in this browser
+        await page.evaluate(
+            (ref) =>
+                localStorage.setItem(
+                    `zyrenn.pdfMargins.${ref}`,
+                    JSON.stringify({
+                        header: 'Lab sheet',
+                        footer: '{title}: {page} of {pages}',
+                        numbers: true,
+                    }),
+                ),
+            circuit,
+        );
+        await page.reload();
+        await page
+            .locator('.ProseMirror p', { hasText: 'A circuit.' })
+            .waitFor();
         const wordWired = await exported(
             page,
             `word-wired-${RUN}.docx`,
@@ -226,6 +243,19 @@ const failed = await runBoard(
                 wiredBody.includes('A circuit.') &&
                 wiredBody.includes('<wp:inline'),
             `${wordWired.name}: ${wiredParts.join(', ')}; ${diagram.length} bytes`,
+        );
+        const wiredFooter = fromZip(
+            wordWired.file,
+            'word/footer1.xml',
+        ).toString('utf8');
+        check(
+            'with the note’s own header and footer, its pages counted by Word',
+            fromZip(wordWired.file, 'word/header1.xml')
+                .toString('utf8')
+                .includes('Lab sheet') &&
+                wiredFooter.includes(`Wired ${RUN}`) &&
+                wiredFooter.includes('w:instr=" NUMPAGES "'),
+            wiredFooter.slice(0, 300),
         );
         await open(page, `${base}/notes/${pictured}`);
         await page.locator('.ProseMirror img').waitFor();
