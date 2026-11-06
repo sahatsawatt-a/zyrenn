@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { packed } from './pack';
+import { makeItem } from '@/features/boards/model/items';
+import { arranged, packed } from './pack';
 
 const sheet = { x: 0, y: 0, width: 100, height: 70 };
 const overlap = (
@@ -60,5 +61,42 @@ describe('parts arranged on the sheet', () => {
         expect(over).toEqual(['b', 'huge']);
         // On a sheet that starts at (10, 20)
         expect(at.get('a')).toEqual({ x: 12, y: 22 });
+    });
+
+    it('takes a turned part by where it really sits, and only the parts chosen when some are', () => {
+        // A 40 × 10 box turned a quarter round stands 10 wide and 40 tall
+        const turned = Object.assign(makeItem('rect', 200, 200), {
+            id: 'turned',
+            width: 40,
+            height: 10,
+            rotation: 90,
+        });
+        const flat = Object.assign(makeItem('rect', 300, 300), {
+            id: 'flat',
+            width: 20,
+            height: 20,
+        });
+        const { moves } = arranged(
+            [turned, flat],
+            { x: 0, y: 0, width: 100, height: 100 },
+            undefined,
+            2,
+        );
+        const at = moves.get('turned')!;
+        // Its corner moved so the box it shows sits at (2, 2): turned about
+        // its corner, the box starts 10 to the corner's left
+        expect([Math.round(at.x), Math.round(at.y)]).toEqual([12, 2]);
+        expect(moves.get('flat')).toEqual({ x: 14, y: 2 });
+
+        // Chosen: only that one moves
+        const only = arranged(
+            [turned, flat],
+            { x: 0, y: 0, width: 100, height: 100 },
+            undefined,
+            2,
+            ['flat'],
+        );
+        expect([...only.moves.keys()]).toEqual(['flat']);
+        expect(only.moves.get('flat')).toEqual({ x: 2, y: 2 });
     });
 });

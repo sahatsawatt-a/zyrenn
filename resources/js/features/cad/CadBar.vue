@@ -37,7 +37,7 @@ import type { CadSettings } from './context';
 import { LASER, UNITS_PER_MM } from './context';
 import type { Contour } from './outline';
 import { readDxf } from './dxfIn';
-import { packed } from './pack';
+import { arranged } from './pack';
 import { readSvg } from './svgIn';
 import NameDialog from '@/components/common/NameDialog.vue';
 import { exportCad, jobMeasures, jobOf, lineNotes, sheetOf } from './export';
@@ -230,33 +230,31 @@ const arrange = () => {
               width: props.cad.width * UNITS_PER_MM,
               height: props.cad.height * UNITS_PER_MM,
           };
-    const pieces = board.items.value
-        .filter(
-            (item) =>
-                item !== sheetItem && !item.locked && item.kind !== 'arrow',
-        )
-        .map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+    // Those chosen, or all: each by where it really sits, turned or not
+    const chosen = board.selection.value;
+    const { moves, over, count } = arranged(
+        board.items.value,
+        sheet,
+        sheetItem,
+        Math.max(0, arrangeGap.value || 0) * UNITS_PER_MM,
+        chosen,
+    );
 
-    if (!pieces.length) {
+    if (!count) {
         toast('Nothing on the sheet to arrange.');
 
         return;
     }
 
-    const { at, over } = packed(
-        pieces,
-        sheet,
-        Math.max(0, arrangeGap.value || 0) * UNITS_PER_MM,
-    );
-    board.updateEach(new Map(at));
+    board.updateEach(moves);
 
     if (over.length) {
         toast.warning(
-            `${at.size} arranged; ${over.length} don't fit on the sheet and stay where they were.`,
+            `${moves.size} arranged; ${over.length} don't fit on the sheet and stay where they were.`,
         );
     } else {
         toast.success(
-            `${at.size} part${at.size === 1 ? '' : 's'} arranged on the sheet.`,
+            `${moves.size} ${chosen.length ? 'chosen ' : ''}part${moves.size === 1 ? '' : 's'} arranged on the sheet.`,
         );
     }
 };

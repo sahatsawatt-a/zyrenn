@@ -3,6 +3,9 @@
 // `gap` apart and from its edges. Not true nesting -- a part isn't turned or
 // tucked into another's hollow -- but quick, and what fits is said.
 
+import type { Item } from '@/features/boards/model/items';
+import { boundsOfContours, outlinesOf } from './outline';
+
 export type Piece = {
     id: string;
     x: number;
@@ -44,4 +47,69 @@ export function packed(pieces: Piece[], sheet: Sheet, gap: number) {
     }
 
     return { at, over };
+}
+
+/**
+ * The parts to arrange: those chosen, or every one on the sheet, each by
+ * where it really sits -- turned or not -- with how far its own corner is
+ * from that box, to move it by.
+ */
+export function partsOf(
+    items: Item[],
+    sheet: Item | undefined,
+    chosen: string[] = [],
+) {
+    const only = new Set(chosen);
+
+    return items
+        .filter(
+            (item) =>
+                item !== sheet &&
+                !item.locked &&
+                item.kind !== 'arrow' &&
+                (only.size === 0 || only.has(item.id)),
+        )
+        .map((item) => {
+            const { closed, open } = outlinesOf(item);
+            const box = boundsOfContours([...closed, ...open]);
+            const seen =
+                box.width || box.height
+                    ? box
+                    : {
+                          x: item.x,
+                          y: item.y,
+                          width: item.width,
+                          height: item.height,
+                      };
+
+            return {
+                id: item.id,
+                ...seen,
+                dx: item.x - seen.x,
+                dy: item.y - seen.y,
+            };
+        });
+}
+
+/** Where each part's own corner goes, arranged on the sheet; and what didn't fit. */
+export function arranged(
+    items: Item[],
+    sheet: Sheet,
+    sheetItem: Item | undefined,
+    gap: number,
+    chosen: string[] = [],
+) {
+    const parts = partsOf(items, sheetItem, chosen);
+    const { at, over } = packed(parts, sheet, gap);
+    const moves = new Map<string, { x: number; y: number }>();
+
+    for (const part of parts) {
+        const to = at.get(part.id);
+
+        if (to) {
+            moves.set(part.id, { x: to.x + part.dx, y: to.y + part.dy });
+        }
+    }
+
+    return { moves, over, count: parts.length };
 }
