@@ -4,6 +4,7 @@ use App\Http\Controllers\Note\NoteController;
 use App\Http\Controllers\Note\NoteExportController;
 use App\Http\Controllers\Note\NoteFolderController;
 use App\Http\Controllers\Note\NoteMarkdownController;
+use App\Http\Controllers\Note\NoteWordController;
 use App\Http\Controllers\Note\NotePdfController;
 use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteTextController;
@@ -61,6 +62,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('notes/{note}/markdown', [NoteMarkdownController::class, 'show'])
         ->middleware('throttle:10,1')
         ->name('notes.markdown');
+    // As Word, made as the Markdown is, its pictures inside it
+    Route::get('notes/{note}/word', [NoteWordController::class, 'show'])
+        ->middleware('throttle:10,1')
+        ->name('notes.word');
     Route::scopeBindings()->group(function () {
         Route::resource('notes.versions', NoteVersionController::class)
             ->only(['index', 'store', 'update', 'destroy']);

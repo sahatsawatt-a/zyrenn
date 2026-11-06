@@ -78,6 +78,7 @@ const emit = defineEmits<{
     export: [];
     exportText: [];
     exportMarkdown: [];
+    exportWord: [];
     restored: [];
 }>();
 
@@ -271,6 +272,13 @@ const remove = () =>
                     >
                         <FileCode />
                         Markdown (.md)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="note-export-word"
+                        @select="emit('exportWord')"
+                    >
+                        <FileText />
+                        Word (.docx)
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

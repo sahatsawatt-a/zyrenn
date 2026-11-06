@@ -46,12 +46,12 @@ const upload = (page, name, bytes) =>
         { name, bytes: [...bytes] },
     );
 
-/** Export > Markdown, the file it hands over kept on disk. */
-const exported = async (page, as) => {
+/** Export > Markdown (or Word), the file it hands over kept on disk. */
+const exported = async (page, as, item = 'note-export-markdown') => {
     await page.locator('[data-test="note-export"]').click();
     const [download] = await Promise.all([
         page.waitForEvent('download', { timeout: 60000 }),
-        page.locator('[data-test="note-export-markdown"]').click(),
+        page.locator(`[data-test="${item}"]`).click(),
     ]);
     const file = `${SHOTS}/${as}`;
     await download.saveAs(file);
@@ -204,6 +204,56 @@ const failed = await runBoard(
             'a real PNG, and more than a blank',
             drawn.subarray(1, 4).toString() === 'PNG' && drawn.length > 2000,
             `${drawn.length} bytes`,
+        );
+
+        // ------------------------------------------------------- As Word
+        const wordWired = await exported(
+            page,
+            `word-wired-${RUN}.docx`,
+            'note-export-word',
+        );
+        const wiredParts = inZip(wordWired.file);
+        const wiredBody = fromZip(wordWired.file, 'word/document.xml').toString(
+            'utf8',
+        );
+        const diagram = fromZip(wordWired.file, 'word/media/image1.png');
+        check(
+            'as Word, a .docx under its own name, the diagram a picture inside it',
+            wordWired.name === `Wired ${RUN}.docx` &&
+                wiredParts.includes('word/numbering.xml') &&
+                diagram.subarray(1, 4).toString() === 'PNG' &&
+                diagram.length > 2000 &&
+                wiredBody.includes('A circuit.') &&
+                wiredBody.includes('<wp:inline'),
+            `${wordWired.name}: ${wiredParts.join(', ')}; ${diagram.length} bytes`,
+        );
+        await open(page, `${base}/notes/${pictured}`);
+        await page.locator('.ProseMirror img').waitFor();
+        const wordPictured = await exported(
+            page,
+            `word-pictured-${RUN}.docx`,
+            'note-export-word',
+        );
+        const pictureBody = fromZip(
+            wordPictured.file,
+            'word/document.xml',
+        ).toString('utf8');
+        check(
+            'a Drive picture goes inside it, its bytes the ones put in the Drive, between its words',
+            hash(fromZip(wordPictured.file, 'word/media/image1.png')) ===
+                hash(PICTURE) &&
+                pictureBody.indexOf('Above.') <
+                    pictureBody.indexOf('<wp:inline') &&
+                pictureBody.indexOf('<wp:inline') <
+                    pictureBody.indexOf('Below.'),
+            pictureBody.slice(0, 300),
+        );
+        await soon(
+            'and it no longer says it is making it',
+            async () =>
+                (await page
+                    .locator('[data-sonner-toast]', { hasText: 'Making' })
+                    .count()) === 0,
         );
 
         // ------------------------------------------------------ On a phone

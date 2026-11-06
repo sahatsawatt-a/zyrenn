@@ -38,6 +38,7 @@ import {
     show,
     text as noteText,
     update,
+    word,
 } from '@/routes/notes';
 import { index as projectIndex } from '@/routes/projects/notes';
 import type { FolderPath } from '@/components/folders/MoveDialog.vue';
@@ -360,6 +361,28 @@ async function downloadMarkdown(): Promise<void> {
     }
 }
 
+// As Word (NoteDocx), made as the Markdown is, its pictures inside it
+async function downloadWord(): Promise<void> {
+    const working = toast.loading('Making the Word document…');
+
+    try {
+        await saveForExport('Word document');
+        await deliver(
+            await fetchExport(
+                word.url(props.note.ref_id),
+                `${title.value.trim() || 'Untitled'}.docx`,
+                'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                'Couldn’t make the Word document.',
+            ),
+            'download',
+        );
+    } catch (error) {
+        toast.error((error as Error).message);
+    } finally {
+        toast.dismiss(working);
+    }
+}
+
 // The PDF, printed and shown before it is downloaded or saved (PdfPreview)
 const previewing = ref(false);
 
@@ -456,6 +479,7 @@ const statusLabel = computed(() => {
             @export="previewing = true"
             @export-text="downloadText"
             @export-markdown="downloadMarkdown"
+            @export-word="downloadWord"
             @restored="onRestored"
         />
 

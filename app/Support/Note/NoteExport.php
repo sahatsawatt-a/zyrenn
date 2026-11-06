@@ -85,6 +85,12 @@ class NoteExport
     /** How many diagrams could not be pictured, and stayed as their code. */
     public int $unpictured = 0;
 
+    /** Whether the note's portable form is kept as well as written (portable). */
+    private bool $keep = false;
+
+    /** @var array<string, mixed>|null the last note's portable form, when kept */
+    private ?array $kept = null;
+
     private function __construct(private User $user, private ?string $sessionCookie) {}
 
     /**
@@ -97,7 +103,53 @@ class NoteExport
      */
     public static function zip(array $notes, User $user, ?string $sessionCookie): array
     {
+        return (new self($user, $sessionCookie))->into($notes);
+    }
+
+    /**
+     * One note in its portable form -- what its Markdown is written from:
+     * diagrams as pictures, tables as rows, quizzes and exercises as their
+     * questions, live values as what they come to -- with what it packed
+     * beside it, by path ("assets/plan.png"). For a document of another kind
+     * (NoteDocx) made from the same.
+     *
+     * @return array{doc: array<string, mixed>, files: array<string, string>, unpictured: int}
+     */
+    public static function portable(Note $note, User $user, ?string $sessionCookie): array
+    {
         $export = new self($user, $sessionCookie);
+        $export->keep = true;
+        $made = $export->into([['note' => $note, 'folder' => '']]);
+        $zip = new ZipArchive;
+
+        if ($zip->open($made['path']) !== true) {
+            throw new RuntimeException('The zip could not be read');
+        }
+
+        $files = [];
+
+        for ($at = 0; $at < $zip->numFiles; $at++) {
+            $name = (string) $zip->getNameIndex($at);
+
+            // Everything but the Markdown itself
+            if ($name !== ($export->files[$note->ref_id] ?? null) && ! str_ends_with($name, '/')) {
+                $files[$name] = (string) $zip->getFromIndex($at);
+            }
+        }
+
+        $zip->close();
+        unlink($made['path']);
+
+        return ['doc' => $export->kept ?? ['type' => 'doc', 'content' => []], 'files' => $files, 'unpictured' => $made['unpictured']];
+    }
+
+    /**
+     * @param  list<array{note: Note, folder: string, number?: string|int|null}>  $notes
+     * @return array{path: string, unpictured: int}
+     */
+    private function into(array $notes): array
+    {
+        $export = $this;
         $path = tempnam(sys_get_temp_dir(), 'notes-');
 
         if ($path === false) {
@@ -190,6 +242,10 @@ class NoteExport
 
         // Last: a table of contents says what the headings say once they are words
         $doc = NoteToc::expand($this->rewrite($doc, $note, $prefix, $shots));
+
+        if ($this->keep) {
+            $this->kept = $doc;
+        }
 
         $this->zip->addFromString($path, (new TiptapToMarkdown(portable: true))->convert($doc));
     }
