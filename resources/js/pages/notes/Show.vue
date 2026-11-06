@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core';
+import { refDebounced, useLocalStorage } from '@vueuse/core';
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import type { JSONContent } from '@tiptap/vue-3';
 import { toast } from 'vue-sonner';
@@ -21,6 +21,7 @@ import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { deliver, fetchExport } from '@/lib/exporting';
 import { formatRelativeTime } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
+import NotePdfMargins from '@/features/notes/components/NotePdfMargins.vue';
 import NotePdfPage from '@/features/notes/components/NotePdfPage.vue';
 import type { PdfPage } from '@/features/notes/components/NotePdfPage.vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
@@ -29,6 +30,12 @@ import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
 import { linksNote } from '@/features/notes/lib/pageLinks';
+import {
+    NO_MARGINS,
+    applyMargins,
+    marginQuery,
+} from '@/features/notes/lib/pdfMargins';
+import type { PdfMargins } from '@/features/notes/lib/pdfMargins';
 import { quizNote } from '@/features/notes/quiz/scores';
 import { canChange, owned } from '@/lib/projects';
 import {
@@ -242,6 +249,15 @@ const pdfPage = useLocalStorage<PdfPage>('zyrenn.pdfPage', {
     margin: 'normal',
 });
 
+// This note's own header and footer, and whether its pages are numbered;
+// printed again a moment after the typing stops, not at every key
+const pdfMargins = useLocalStorage<PdfMargins>(
+    `zyrenn.pdfMargins.${props.note.ref_id}`,
+    { ...NO_MARGINS },
+    { mergeDefaults: true },
+);
+const pdfMarginsSettled = refDebounced(pdfMargins, 700);
+
 const PDF_STYLE_KEY = 'zyrenn.pdfStyle';
 const pdfStyle = ref<PdfStyle>('simple');
 
@@ -276,6 +292,16 @@ onBeforeUnmount(() => {
     document.documentElement.style.removeProperty('--note-title');
 });
 
+// Printing: the header and footer asked for in the address, in the margins
+if (printing) {
+    applyMargins(
+        document.documentElement,
+        window.location.search,
+        title.value || 'Untitled',
+        new Date().toLocaleDateString(undefined, { dateStyle: 'long' }),
+    );
+}
+
 const editedOn = computed(() =>
     new Date(savedAt.value).toLocaleDateString(undefined, {
         dateStyle: 'long',
@@ -308,6 +334,7 @@ async function printPdf(): Promise<File> {
                 paper: pdfPage.value.paper,
                 landscape: pdfPage.value.landscape ? 1 : 0,
                 margin: pdfPage.value.margin,
+                ...marginQuery(pdfMargins.value),
             },
         }),
         `${title.value.trim() || 'Untitled'}.pdf`,
@@ -488,11 +515,12 @@ const statusLabel = computed(() => {
             :chosen="pdfStyle"
             :styles="pdfStyles"
             :print="printPdf"
-            :redraw="JSON.stringify(pdfPage)"
+            :redraw="JSON.stringify([pdfPage, pdfMarginsSettled])"
             @update:chosen="choosePdfStyle($event as PdfStyle)"
         >
             <template #options>
                 <NotePdfPage v-model="pdfPage" />
+                <NotePdfMargins v-model="pdfMargins" />
             </template>
         </PdfPreview>
 

@@ -65,17 +65,18 @@ class NotePdf
      * worth telling the user but not worth refusing the export over.
      *
      * @param  array{format: string, landscape: bool, margin: array<string, string>, width: int}|null  $page  self::page(); A4 upright when left out
+     * @param  array{header?: string, footer?: string, numbers?: int}  $margins  the note's own header and footer, and page numbers off (0): handed to the page it prints, which draws them in the margins
      *
      * @throws RuntimeException when what came back is not a PDF of the note
      */
-    public static function bytes(Note $note, string $style, ?string $sessionCookie, ?string &$warning = null, ?array $page = null): string
+    public static function bytes(Note $note, string $style, ?string $sessionCookie, ?string &$warning = null, ?array $page = null, array $margins = []): string
     {
         if (! in_array($style, self::STYLES, true)) {
             throw new RuntimeException("There is no PDF style called '{$style}'");
         }
 
         $response = Chrome::post('/pdf', [
-            'url' => Chrome::at(route('notes.show', ['note' => $note, 'print' => $style], absolute: false)),
+            'url' => Chrome::at(route('notes.show', ['note' => $note, 'print' => $style, ...$margins], absolute: false)),
             'cookies' => Chrome::signedInAs($sessionCookie),
             ...($page ?? self::page()),
         ]);

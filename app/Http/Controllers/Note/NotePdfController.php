@@ -32,12 +32,20 @@ class NotePdfController extends Controller
             'paper' => ['nullable', Rule::in(array_keys(NotePdf::PAPERS))],
             'landscape' => ['nullable', 'boolean'],
             'margin' => ['nullable', Rule::in(array_keys(NotePdf::MARGINS))],
+            // The note's own header and footer, and its page numbers off
+            'header' => ['nullable', 'string', 'max:200'],
+            'footer' => ['nullable', 'string', 'max:200'],
+            'numbers' => ['nullable', 'boolean'],
         ]);
         $style = $asked['style'] ?? 'simple';
         $page = NotePdf::page($asked['paper'] ?? 'a4', (bool) ($asked['landscape'] ?? false), $asked['margin'] ?? 'normal');
 
         try {
-            $bytes = NotePdf::bytes($note, $style, Chrome::sessionCookie($request), $warning, $page);
+            $bytes = NotePdf::bytes($note, $style, Chrome::sessionCookie($request), $warning, $page, array_filter([
+                'header' => trim((string) ($asked['header'] ?? '')),
+                'footer' => trim((string) ($asked['footer'] ?? '')),
+                'numbers' => array_key_exists('numbers', $asked) && $asked['numbers'] !== null && ! $asked['numbers'] ? 0 : null,
+            ], fn ($value) => $value !== '' && $value !== null));
         } catch (ConnectionException|RuntimeException $e) {
             report($e);
 

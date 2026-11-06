@@ -30,7 +30,21 @@
     }
 
     @bottom-right {
-        content: counter(page) ' / ' counter(pages);
+        content: var(--print-numbers, counter(page) ' / ' counter(pages));
+        font-size: 8pt;
+        color: #6b6b6b;
+    }
+
+    /* The note's own header and footer, when its print asks for them
+       (features/notes/lib/pdfMargins.ts sets these) */
+    @top-center {
+        content: var(--print-header, '');
+        font-size: 8pt;
+        color: #6b6b6b;
+    }
+
+    @bottom-center {
+        content: var(--print-footer, '');
         font-size: 8pt;
         color: #6b6b6b;
     }

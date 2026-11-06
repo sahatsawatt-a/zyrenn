@@ -2,6 +2,8 @@
 // dates, a board's arrows, typed angle and lining up, a workflow's own tries and
 // going back to a published version, and an exercise timed by the server with
 // its results as a spreadsheet.
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import {
     SHOTS,
     makeExercise,
@@ -913,7 +915,77 @@ await runBoard(
             'choosing a paper prints it again on that paper',
             Boolean(await asked),
         );
+
+        // Its own header and footer, folded behind one button
+        const withHeader = page.waitForRequest((request) =>
+            /\/pdf\?.*header=Lab(\+|%20)notes.*footer=.*numbers=0/.test(
+                request.url(),
+            ),
+        );
+        await test('note-pdf-margins').click();
+        await test('note-pdf-header').fill('Lab notes');
+        await test('note-pdf-footer').fill('{title}: {page} of {pages}');
+        await test('note-pdf-numbers').click();
+        check(
+            'a header, a footer and no page numbers print it again, once the typing stops',
+            Boolean(await withHeader),
+        );
+        await page.screenshot({ path: `${SHOTS}/expert-note-pdf-margins.png` });
         await page.keyboard.press('Escape');
+        await page.keyboard.press('Escape');
+
+        // Read back from the real printer's PDF: in the margins, and nothing else
+        const printed = await page.evaluate(async (ref) => {
+            const bytes = new Uint8Array(
+                await (
+                    await fetch(
+                        `/notes/${ref}/pdf?header=${encodeURIComponent('Lab notes ไทย')}&footer=${encodeURIComponent('{title}: {page} of {pages}')}&numbers=0`,
+                    )
+                ).arrayBuffer(),
+            );
+            let text = '';
+
+            for (const byte of bytes) {
+                text += String.fromCharCode(byte);
+            }
+
+            return btoa(text);
+        }, note);
+        const pdfFile = `${SHOTS}/note-margins-${RUN}.pdf`;
+        writeFileSync(pdfFile, Buffer.from(printed, 'base64'));
+        const pdfText = execFileSync('pdftotext', ['-layout', pdfFile, '-'], {
+            encoding: 'utf8',
+        });
+        check(
+            'the PDF has the header and footer filled in, and no corner numbers',
+            pdfText.includes('Lab notes ไทย') &&
+                pdfText.includes(`Paper ${RUN}: 1 of 1`) &&
+                !/\b1 ?\/ ?1\b/.test(pdfText),
+            pdfText,
+        );
+        const plainText = execFileSync('pdftotext', ['-layout', '-', '-'], {
+            input: Buffer.from(
+                await page.evaluate(async (ref) => {
+                    const bytes = new Uint8Array(
+                        await (await fetch(`/notes/${ref}/pdf`)).arrayBuffer(),
+                    );
+                    let text = '';
+
+                    for (const byte of bytes) {
+                        text += String.fromCharCode(byte);
+                    }
+
+                    return btoa(text);
+                }, note),
+                'base64',
+            ),
+            encoding: 'utf8',
+        });
+        check(
+            'asked for nothing, it prints as before: numbers in the corner',
+            /\b1 ?\/ ?1\b/.test(plainText) && !plainText.includes('Lab notes'),
+            plainText,
+        );
 
         // ---- Drive: a file deleted waits in the trash ----
         const trashName = `trash-${RUN}.txt`;

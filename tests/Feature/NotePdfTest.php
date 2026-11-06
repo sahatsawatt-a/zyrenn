@@ -98,6 +98,30 @@ class NotePdfTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request['url'], '?print=report'));
     }
 
+    public function test_the_notes_own_header_and_footer_go_to_the_page_it_prints_and_only_when_asked()
+    {
+        $this->fakePrinter();
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create();
+
+        $this->actingAs($user)
+            ->get(route('notes.pdf', ['note' => $note, 'header' => ' Lab & notes ', 'footer' => 'Page {page} of {pages}', 'numbers' => 0]))
+            ->assertOk();
+
+        Http::assertSent(fn (Request $request) => $request['url'] === 'http://web:8080/notes/'.$note->ref_id
+            .'?print=simple&header=Lab%20%26%20notes&footer=Page%20%7Bpage%7D%20of%20%7Bpages%7D&numbers=0');
+
+        // Numbers on, and nothing written: the page as it always was
+        $this->actingAs($user)
+            ->get(route('notes.pdf', ['note' => $note, 'header' => '  ', 'numbers' => 1]))
+            ->assertOk();
+        Http::assertSent(fn (Request $request) => $request['url'] === 'http://web:8080/notes/'.$note->ref_id.'?print=simple');
+
+        $this->actingAs($user)
+            ->getJson(route('notes.pdf', ['note' => $note, 'footer' => str_repeat('x', 201)]))
+            ->assertUnprocessable();
+    }
+
     public function test_an_unknown_style_is_refused()
     {
         $this->fakePrinter();
