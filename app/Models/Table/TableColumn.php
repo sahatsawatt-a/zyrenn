@@ -87,6 +87,8 @@ class TableColumn extends Model
             // A formula column's formula (TableFormulas), and what the footer shows under any column
             'expression' => $settings['expression'] ?? null,
             'summary' => $settings['summary'] ?? null,
+            // A number column's lowest and highest values, when it has them (TableLimits)
+            'limits' => $settings['limits'] ?? null,
         ];
     }
 

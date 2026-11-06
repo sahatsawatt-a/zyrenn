@@ -157,6 +157,10 @@ class TableColumnController extends Controller
             'maxRating' => ['sometimes', 'nullable', 'integer', 'min:1', 'max:10'],
             'expression' => ['sometimes', 'nullable', 'string', 'max:'.Parser::MAX_LENGTH],
             'summary' => ['sometimes', 'nullable', Rule::in(TableFormulas::SUMMARIES)],
+            // A number column's lowest and highest values (TableLimits); null takes them away
+            'limits' => ['sometimes', 'nullable', 'array'],
+            'limits.min' => ['nullable', 'numeric'],
+            'limits.max' => ['nullable', 'numeric', 'gte:limits.min'],
         ];
     }
 
@@ -166,7 +170,7 @@ class TableColumnController extends Controller
      */
     private static function settings(array $validated): array
     {
-        return array_intersect_key($validated, array_flip(['options', 'currencySymbol', 'maxRating', 'expression', 'summary']));
+        return array_intersect_key($validated, array_flip(['options', 'currencySymbol', 'maxRating', 'expression', 'summary', 'limits']));
     }
 
     /**

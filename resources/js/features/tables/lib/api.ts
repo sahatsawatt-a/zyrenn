@@ -29,6 +29,7 @@ export type ColumnChanges = Partial<
         | 'maxRating'
         | 'expression'
         | 'summary'
+        | 'limits'
     >
 > & { sort_order?: number };
 

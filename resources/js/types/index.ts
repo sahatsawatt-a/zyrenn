@@ -59,6 +59,8 @@ export interface ColumnMeta {
     // A formula column's formula, worked out by the server for every row
     expression?: string | null;
     summary?: ColumnSummary | null;
+    // A number column's lowest and highest values (features/tables/lib/limits)
+    limits?: { min?: number | null; max?: number | null } | null;
 }
 
 export interface RowData {

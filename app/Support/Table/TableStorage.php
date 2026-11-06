@@ -421,6 +421,9 @@ class TableStorage
      */
     private static function stored(Table $table, array $values): array
     {
+        // A number outside its column's limits is refused before anything is written
+        TableLimits::check($table->columns, $values);
+
         $stored = [];
 
         foreach ($table->columns as $column) {

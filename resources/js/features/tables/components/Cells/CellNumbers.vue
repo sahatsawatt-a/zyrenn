@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toast } from 'vue-sonner';
+import { refusal } from '@/features/tables/lib/limits';
 import { Star } from '@lucide/vue';
 import { nextTick, ref } from 'vue';
 import {
@@ -46,6 +48,16 @@ const save = (event: Event) => {
     const value = typed === '' ? null : Number(typed);
 
     if (value !== null && !Number.isFinite(value)) {
+        box.value = String(props.modelValue ?? '');
+
+        return;
+    }
+
+    // Outside the column's allowed values: said, and the cell keeps its own
+    const refused = refusal(props.column, value);
+
+    if (refused) {
+        toast.error(refused);
         box.value = String(props.modelValue ?? '');
 
         return;

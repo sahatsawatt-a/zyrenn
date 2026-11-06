@@ -279,6 +279,65 @@ await runBoard(
                 ).includes('2'),
         );
 
+        // A number column's allowed values: folded in its settings, and a
+        // value outside them refused where it is typed, the cell keeping its own
+        await page
+            .locator('[data-test="column-header"][data-column="budget"]')
+            .hover();
+        await page
+            .locator(
+                '[data-test="column-header"][data-column="budget"] [data-test="column-menu"]',
+            )
+            .click();
+        await page.getByText(/edit field/i).click();
+        const limits = page.locator('[data-test="column-limits"]');
+        check(
+            'a number field has its allowed values folded away',
+            (await limits.isVisible()) &&
+                !(await page
+                    .locator('[data-test="column-lowest"]')
+                    .isVisible()),
+        );
+        await limits.locator('summary').click();
+        await page.locator('[data-test="column-lowest"]').fill('600');
+        await page.locator('[data-test="column-highest"]').fill('500');
+        check(
+            'a highest below the lowest is said, and not saved',
+            (await page
+                .locator('[data-test="column-limits-wrong"]')
+                .isVisible()) &&
+                (await page.locator('[data-test="column-save"]').isDisabled()),
+        );
+        await page.locator('[data-test="column-lowest"]').fill('0');
+        await page.locator('[data-test="column-save"]').click();
+        await page
+            .locator('[data-test="column-limits"]')
+            .waitFor({ state: 'detached' });
+        await saved();
+
+        const before = await cell(0, 'budget').inputValue();
+        await cell(0, 'budget').fill('750');
+        await cell(0, 'budget').press('Tab');
+        const refusedSaid = page.locator('[data-sonner-toast]', {
+            hasText: 'takes values from 0 to 500',
+        });
+        await soon(
+            'a value outside them is refused in words, and the cell keeps its own',
+            async () =>
+                (await refusedSaid.isVisible()) &&
+                (await cell(0, 'budget').inputValue()) === before,
+            async () =>
+                `${await cell(0, 'budget').inputValue()} (was ${before}); ${await page.locator('[data-sonner-toast]').allInnerTexts()}`,
+        );
+        await page.screenshot({ path: `${SHOTS}/tables-limits.png` });
+        await reopen(page);
+        await rows.first().waitFor();
+        check(
+            'and nothing out of them was kept',
+            (await cell(0, 'budget').inputValue()) === before,
+            await cell(0, 'budget').inputValue(),
+        );
+
         await page.locator('[data-test="delete-table"]').click();
         await page.getByRole('button', { name: /^delete table$/i }).click();
         await page.waitForURL(/\/tables(\?|$)/);

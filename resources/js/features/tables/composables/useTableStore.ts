@@ -1,4 +1,5 @@
 import { computed, toRaw } from 'vue';
+import { toast } from 'vue-sonner';
 import type {
     ColumnMeta,
     ColumnOption,
@@ -8,6 +9,7 @@ import type {
     TableParameter,
 } from '@/types';
 import type { FormatRule } from '@/features/tables/lib/formats';
+import { refusal } from '@/features/tables/lib/limits';
 import { useColumns } from './useColumns';
 import { useRows } from './useRows';
 import { useTableExport } from './useTableExport';
@@ -89,6 +91,15 @@ export function useTableStore() {
         rowIndex?: number,
     ): void => {
         const before = rows.value.find((row) => row.id === rowId)?.[columnName];
+        const column = columns.value.find((item) => item.name === columnName);
+        const refused = column ? refusal(column, newValue) : null;
+
+        // Outside its column's limits: said, and the cell keeps what it had
+        if (refused) {
+            toast.error(refused);
+
+            return;
+        }
 
         rowModule.patchCellValue(rowId, columnName, newValue, rowIndex);
         sync.cell(rowId, columnName, newValue);
@@ -322,6 +333,7 @@ export function useTableStore() {
             currencySymbol: updates.currencySymbol,
             maxRating: updates.maxRating,
             summary: updates.summary,
+            limits: updates.limits,
         });
         const at = columns.value.findIndex((item) => item.name === columnName);
 

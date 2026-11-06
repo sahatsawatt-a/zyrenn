@@ -18,6 +18,7 @@ import {
     canBecome,
 } from '@/features/tables/composables/columnTypes';
 import { SUMMARIES } from '@/features/tables/composables/formulas';
+import { LIMITED } from '@/features/tables/lib/limits';
 import type { Tone } from '@/features/tables/composables/tones';
 import {
     TONES,
@@ -68,6 +69,17 @@ const currencySymbol = ref('$');
 const maxRating = ref(5);
 const expression = ref('');
 const summary = ref<ColumnSummary | null>(null);
+// A number column's lowest and highest, as typed ('' for none)
+const lowest = ref('');
+const highest = ref('');
+const limited = computed(() => isEditing.value && LIMITED.includes(type.value));
+const limitsOpen = ref(false);
+const limitsWrong = computed(
+    () =>
+        lowest.value !== '' &&
+        highest.value !== '' &&
+        Number(highest.value) < Number(lowest.value),
+);
 
 const hasChoices = computed(
     () => type.value === 'select' || type.value === 'multi_select',
@@ -91,6 +103,9 @@ watch(open, (isOpen) => {
     maxRating.value = props.column?.maxRating || 5;
     expression.value = props.column?.expression ?? '';
     summary.value = props.column?.summary ?? null;
+    lowest.value = String(props.column?.limits?.min ?? '');
+    highest.value = String(props.column?.limits?.max ?? '');
+    limitsOpen.value = lowest.value !== '' || highest.value !== '';
     newOption.value = '';
     tone.value = TONES[0];
 });
@@ -143,6 +158,23 @@ const save = () => {
             maxRating: maxRating.value,
             expression: type.value === 'formula' ? expression.value : null,
             summary: SUMMABLE.includes(type.value) ? summary.value : null,
+            ...(limited.value
+                ? {
+                      limits:
+                          lowest.value === '' && highest.value === ''
+                              ? null
+                              : {
+                                    min:
+                                        lowest.value === ''
+                                            ? null
+                                            : Number(lowest.value),
+                                    max:
+                                        highest.value === ''
+                                            ? null
+                                            : Number(highest.value),
+                                },
+                  }
+                : {}),
         },
     });
 
@@ -392,6 +424,54 @@ const segment = (active: boolean) =>
                     </div>
                 </div>
 
+                <!-- Folded until wanted: the values the column takes -->
+                <details
+                    v-if="limited"
+                    class="rounded-md border px-3 py-2"
+                    data-test="column-limits"
+                    :open="limitsOpen"
+                    @toggle="
+                        limitsOpen = ($event.target as HTMLDetailsElement).open
+                    "
+                >
+                    <summary class="cursor-pointer text-sm font-medium">
+                        Allowed values
+                    </summary>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                        <div class="grid gap-1">
+                            <Label for="column-lowest">Lowest</Label>
+                            <Input
+                                id="column-lowest"
+                                v-model="lowest"
+                                type="number"
+                                placeholder="None"
+                                data-test="column-lowest"
+                            />
+                        </div>
+                        <div class="grid gap-1">
+                            <Label for="column-highest">Highest</Label>
+                            <Input
+                                id="column-highest"
+                                v-model="highest"
+                                type="number"
+                                placeholder="None"
+                                data-test="column-highest"
+                            />
+                        </div>
+                    </div>
+                    <p class="text-muted-foreground mt-2 text-xs">
+                        A value outside them is refused, however it comes:
+                        typed, imported, or written by a workflow or an agent.
+                    </p>
+                    <p
+                        v-if="limitsWrong"
+                        class="text-destructive mt-1 text-xs"
+                        data-test="column-limits-wrong"
+                    >
+                        The highest can't be below the lowest.
+                    </p>
+                </details>
+
                 <div v-if="SUMMABLE.includes(type)" class="grid gap-2">
                     <Label>Under the column</Label>
                     <div
@@ -443,6 +523,7 @@ const segment = (active: boolean) =>
                             :disabled="
                                 !label.trim() ||
                                 busy ||
+                                limitsWrong ||
                                 (type === 'formula' && !expression.trim())
                             "
                             data-test="column-save"
