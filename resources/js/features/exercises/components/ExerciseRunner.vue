@@ -25,6 +25,7 @@ import type {
     ShownQuestion,
     Written,
 } from '../lib/exercises';
+import BlanksSentence from './BlanksSentence.vue';
 import QuestionAnswer from './QuestionAnswer.vue';
 
 // Doing an exercise, on its own page or in a note, as a note's quiz is done
@@ -577,8 +578,19 @@ const when = (iso: string | null) =>
                     <template v-else>{{ at + 1 }}</template>
                 </span>
                 <div class="min-w-0">
+                    <!-- Fill in the blanks: answered in the words themselves -->
+                    <BlanksSentence
+                        v-if="question.kind === 'blanks'"
+                        :question="question"
+                        :answer="answers[question.id]"
+                        :mark="markOf(question)"
+                        :locked="locked(question)"
+                        :checks="each"
+                        @answer="answer(question, $event)"
+                        @check="check(question)"
+                    />
                     <DocView
-                        v-if="question.prompt"
+                        v-else-if="question.prompt"
                         :doc="question.prompt"
                         full
                     />

@@ -2,6 +2,7 @@
 import type { JSONContent } from '@tiptap/vue-3';
 import type { VNode } from 'vue';
 import { defineComponent, h, shallowRef } from 'vue';
+import type { Slot, SlotsType } from 'vue';
 import MessageText from './MessageText.vue';
 
 // Words written as Markdown, drawn light: the document the server makes of
@@ -11,6 +12,8 @@ import MessageText from './MessageText.vue';
 // that scrolls sideways; a heading is a bold line, as a chat has no titles.
 // Whatever else comes is shown as its words. Drawn `full` -- an exercise's
 // questions -- pictures and formulas are drawn too, as a note draws them.
+// A gap marked "blank" (a fill-in-the-blanks question) is what the `blank`
+// slot gives for its number, given one; otherwise the gap's own words.
 
 // Where a link may go: the web and mail, never script
 const SAFE = /^(https?:|mailto:)/i;
@@ -101,12 +104,20 @@ const formula = (latex: string, display: boolean): VNode => {
 // A picture's address: the web, or this app's own (a Drive file)
 const PICTURE = /^(https?:\/\/|\/(?!\/))/i;
 
+// The blank slot, while a document is being drawn with one
+let blankSlot: Slot | undefined;
+
+const blankOf = (node: JSONContent) =>
+    node.marks?.find((mark) => mark.type === 'blank');
+
 const inline = (nodes: JSONContent[] = [], full = false): (VNode | string)[] =>
-    nodes.map((node) =>
+    nodes.flatMap((node) =>
         node.type === 'hardBreak'
             ? h('br')
             : node.type === 'text'
-              ? marked(node)
+              ? blankSlot && blankOf(node)
+                  ? blankSlot({ n: Number(blankOf(node)!.attrs?.n ?? 0) })
+                  : marked(node)
               : full && node.type === 'inlineMath'
                 ? formula(String(node.attrs?.latex ?? ''), false)
                 : text(node),
@@ -192,18 +203,26 @@ export default defineComponent({
         // Pictures and formulas drawn as well
         full: { type: Boolean, default: false },
     },
-    setup(props) {
+    // A fill-in-the-blanks question's box, for the gap of that number
+    slots: Object as SlotsType<{ blank: { n: number } }>,
+    setup(props, { slots }) {
         return () => {
             // Read here, so a formula is drawn again once KaTeX has come
             void katex.value;
 
-            return h(
-                'div',
-                { class: 'chat-doc', 'data-chat-doc': '' },
-                (props.doc.content ?? []).map((node) =>
-                    block(node, props.full),
-                ),
-            );
+            blankSlot = slots.blank as Slot | undefined;
+
+            try {
+                return h(
+                    'div',
+                    { class: 'chat-doc', 'data-chat-doc': '' },
+                    (props.doc.content ?? []).map((node) =>
+                        block(node, props.full),
+                    ),
+                );
+            } finally {
+                blankSlot = undefined;
+            }
         };
     },
 });

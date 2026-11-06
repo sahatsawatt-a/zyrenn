@@ -42,7 +42,9 @@ final class Portable
         $questions = Values::allAsked($written, 1);
 
         foreach ($questions as $at => $question) {
-            $lines[] = ($at + 1).'. '.self::indented($question['prompt'], 3);
+            // Blanks as numbered gaps, their answers with the rest
+            $prompt = $question['kind'] === 'blanks' ? Blanks::hidden($question['prompt']) : $question['prompt'];
+            $lines[] = ($at + 1).'. '.self::indented($prompt, 3);
 
             foreach (self::choices($question) as $choice) {
                 $lines[] = '   - '.self::indented($choice, 5);

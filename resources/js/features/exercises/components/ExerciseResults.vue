@@ -172,6 +172,20 @@ const passed = computed(
                                 ></span
                             >
                         </div>
+                        <!-- Fill in the blanks: how many had each right -->
+                        <span
+                            v-if="question.blanks?.length"
+                            class="text-muted-foreground ml-7 text-xs"
+                            data-test="exercise-result-blanks"
+                            >{{
+                                question.blanks
+                                    .map(
+                                        (blank, at) =>
+                                            `blank ${at + 1}: ${blank.right} of ${question.of}`,
+                                    )
+                                    .join(' · ')
+                            }}</span
+                        >
                         <span
                             class="bg-muted ml-7 h-1.5 overflow-hidden rounded"
                             aria-hidden="true"

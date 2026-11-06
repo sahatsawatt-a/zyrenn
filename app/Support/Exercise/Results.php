@@ -10,7 +10,8 @@ use Illuminate\Support\Str;
  * How everyone has done at an exercise, for its owners and editors: each
  * person's best and how many tries they handed in -- members and guests
  * through its shared link alike, a guest by the name they gave -- and for
- * each question how many people had it right in their best try.
+ * each question how many people had it right in their best try; for blanks,
+ * how many had each blank right, and in the spreadsheet what each typed.
  */
 final class Results
 {
@@ -27,6 +28,8 @@ final class Results
 
         $people = [];
         $bests = [];
+        // Blanks questions, as each person's best was asked them
+        $blanks = array_values(array_filter($exercise->live(), fn (array $question) => $question['kind'] === 'blanks'));
 
         // A person by their account, a guest by their browser's secret
         foreach ($done->groupBy(fn (ExerciseAttempt $attempt) => $attempt->user_id !== null ? 'u'.$attempt->user_id : 'g'.$attempt->guest_key) as $whose => $tries) {
@@ -54,12 +57,14 @@ final class Results
                 // Regraded, and what their best was before
                 'was' => ($regraded = $best->regraded()) !== null ? ['percent' => $regraded['was']['percent'], 'at' => $regraded['at'], 'by' => $regraded['by_name']] : null,
                 'last_at' => $last->finished_at?->toIso8601String(),
+                // What they typed in each blank, and which were right
+                ...($blanks !== [] ? ['blanks' => self::blanksOf($best, $blanks)] : []),
             ];
         }
 
         usort($people, fn (array $a, array $b) => [$b['best']['percent'], $a['name']] <=> [$a['best']['percent'], $b['name']]);
 
-        $questions = array_map(function (array $question, int $at) use ($bests) {
+        $questions = array_map(function (array $question, int $at) use ($bests, $people) {
             $answered = array_filter($bests, fn (ExerciseAttempt $attempt) => isset(($attempt->marks ?? [])[$question['id']]));
 
             return [
@@ -72,6 +77,11 @@ final class Results
                 'partly' => count(array_filter($answered, fn (ExerciseAttempt $attempt) => ! ($attempt->marks[$question['id']]['right'] ?? false) && ($attempt->marks[$question['id']]['points'] ?? 0) > 0)),
                 'points' => (int) $question['points'],
                 'of' => count($answered),
+                // How many had each blank right
+                ...($question['kind'] === 'blanks' ? ['blanks' => array_map(
+                    fn (int $at) => ['right' => count(array_filter($people, fn (array $person) => $person['blanks'][$question['id']]['right'][$at] ?? false))],
+                    array_keys($question['blanks']),
+                )] : []),
             ];
         }, $exercise->live(), array_keys($exercise->live()));
 
@@ -95,11 +105,16 @@ final class Results
     {
         $results = self::of($exercise);
         $questions = array_column($results['questions'], 'id');
+        $kinds = array_column($results['questions'], 'kind', 'id');
         $points = $results['partial'];
 
         $rows = [[
             'Name', 'Email', 'Guest', 'Tries', 'Score', 'Out of', 'Percent', 'Passed', 'Last handed in',
-            ...array_map(fn (array $question) => 'Q'.$question['number'].($points ? ' (of '.$question['points'].')' : ''), $results['questions']),
+            // Blanks have what was typed in each beside their mark
+            ...array_merge(...array_map(fn (array $question) => [
+                'Q'.$question['number'].($points ? ' (of '.$question['points'].')' : ''),
+                ...($question['kind'] === 'blanks' ? ['Q'.$question['number'].' blanks'] : []),
+            ], $results['questions']) ?: [[]]),
         ]];
 
         foreach ($results['people'] as $person) {
@@ -113,14 +128,17 @@ final class Results
                 $person['best']['percent'],
                 $person['best']['passed'] ? 'yes' : 'no',
                 (string) $person['last_at'],
-                ...array_map(
-                    fn (string $id) => match (true) {
-                        ! isset($person['marks'][$id]) => '',
-                        $points => $person['earned'][$id],
-                        default => (int) $person['marks'][$id],
-                    },
+                ...array_merge(...array_map(
+                    fn (string $id) => [
+                        match (true) {
+                            ! isset($person['marks'][$id]) => '',
+                            $points => $person['earned'][$id],
+                            default => (int) $person['marks'][$id],
+                        },
+                        ...($kinds[$id] === 'blanks' ? [$person['blanks'][$id]['typed'] ?? ''] : []),
+                    ],
                     $questions,
-                ),
+                ) ?: [[]]),
             ];
         }
 
@@ -128,6 +146,32 @@ final class Results
             fn (array $row) => implode(',', array_map(self::cell(...), $row)),
             $rows,
         ));
+    }
+
+    /**
+     * What a try typed in each blanks question it came to, as it was asked
+     * them: which blanks were right, and the words for a cell.
+     *
+     * @param  list<array<string, mixed>>  $questions  its blanks questions
+     * @return array<string, array{right: list<bool>, typed: string}>
+     */
+    private static function blanksOf(ExerciseAttempt $attempt, array $questions): array
+    {
+        $marks = $attempt->questionMarks();
+        $answers = $attempt->answers ?? [];
+        $found = [];
+
+        foreach ($questions as $question) {
+            if (! isset($marks[$question['id']])) {
+                continue;
+            }
+
+            $asked = Values::asked($question, $attempt->seed, ($attempt->drawn ?? [])[$question['id']] ?? null);
+            $given = $answers[$question['id']] ?? null;
+            $found[$question['id']] = ['right' => Blanks::each($asked, $given), 'typed' => Blanks::typed($asked, $given)];
+        }
+
+        return $found;
     }
 
     /**

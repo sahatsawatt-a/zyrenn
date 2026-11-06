@@ -27,7 +27,8 @@ import { points } from '../lib/partialMarks';
 // to the server when answers show as each is answered; otherwise what is
 // chosen is kept as it changes. Once marked, the right answer the server
 // sent back shows on it. A written answer is always checked: the model
-// answer comes back, and the doer says whether they had it.
+// answer comes back, and the doer says whether they had it. Blanks are typed
+// in the words themselves (BlanksSentence): here only their Check and mark.
 const props = defineProps<{
     question: ShownQuestion;
     answer: Answer | undefined;
@@ -225,6 +226,12 @@ const ready = computed(() => {
             return typeof answer === 'string' && answer.trim() !== '';
         case 'written':
             return writing.value.trim() !== '';
+        case 'blanks':
+            return (
+                Array.isArray(answer) &&
+                answer.length === (props.question.blanks?.length ?? 0) &&
+                answer.every((one) => String(one).trim() !== '')
+            );
         case 'order':
             return true;
         case 'match':
@@ -527,7 +534,9 @@ const check = () => {
                 solution &&
                 mark &&
                 !mark.right &&
-                ['number', 'text', 'order', 'match'].includes(question.kind)
+                ['number', 'text', 'order', 'match', 'blanks'].includes(
+                    question.kind,
+                )
             "
             class="ex-why"
             data-test="exercise-solution"

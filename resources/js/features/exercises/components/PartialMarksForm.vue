@@ -17,7 +17,8 @@ import {
 // sets it: off, it is all or nothing, as every question was. Several choices
 // give points for each right one, less a penalty for each wrong one; a number
 // a share of its points within a band round the answer; a match points for
-// each pair. The server marks it (App\Support\Exercise\PartialMarks).
+// each pair, and blanks for each blank. The server marks it
+// (App\Support\Exercise\PartialMarks).
 const props = defineProps<{ question: Question }>();
 
 const on = computed({
@@ -69,7 +70,9 @@ const note = computed(() => addsUp(props.question));
                       ? '· some points for a near answer'
                       : question.kind === 'match'
                         ? '· points for each pair right'
-                        : '· points for each right choice'
+                        : question.kind === 'blanks'
+                          ? '· points for each blank right'
+                          : '· points for each right choice'
             }}</span>
         </label>
 
@@ -83,7 +86,9 @@ const note = computed(() => addsUp(props.question));
                     {{
                         question.kind === 'match'
                             ? 'Each pair right earns'
-                            : 'Each right choice earns'
+                            : question.kind === 'blanks'
+                              ? 'Each blank right earns'
+                              : 'Each right choice earns'
                     }}
                     <NumberField
                         v-model="each"

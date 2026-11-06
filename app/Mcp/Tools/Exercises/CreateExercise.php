@@ -18,6 +18,9 @@ is done on its own page, or in a note: a block "```exercise" with the line "ref:
 TEXT."\n".ExerciseTool::QUESTION."\n".<<<'TEXT'
 Example: {"title": "Ohm's law", "intro": "Use $V = IR$.", "questions": [{"kind": "number",
 "prompt": "2 A through 5 Ω: how many volts?", "answer": 10, "unit": "V", "why": "2 × 5 = 10"}]}.
+Fill in the blanks: {"kind": "blanks", "prompt": "Ohm's law says V = [[I | current]] × [[R]], so 2 A
+through 5 Ω gives [[10]] V.", "blanks": [{"kind": "text"}, {"kind": "text"}, {"kind": "number",
+"tolerance": 0.1, "unit": "V"}], "partial": true}.
 A question written wrong is refused by its number, and nothing is kept.
 TEXT)]
 class CreateExercise extends ExerciseTool

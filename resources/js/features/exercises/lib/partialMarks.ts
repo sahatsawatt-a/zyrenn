@@ -1,14 +1,15 @@
+import { blanksIn } from './blanks';
 import type { Question } from './exercises';
 
 // Part of a question's points for an answer not wholly right, as its writer
 // sets it (App\Support\Exercise\PartialMarks, which does the marking): points
 // for each right choice less a penalty for each wrong one, a number's bands,
-// points for each pair. Left out, a question is all or nothing.
+// points for each pair or blank. Left out, a question is all or nothing.
 
 export type Band = { within: number; share: number };
 
 export type Partial = {
-    // Points for each right choice or pair; left out, its points shared evenly
+    // Points for each right choice, pair or blank; left out, its points shared evenly
     each?: number | null;
     // What each wrong choice takes off
     penalty?: number;
@@ -16,7 +17,7 @@ export type Partial = {
     bands?: Band[];
 };
 
-export const PARTIAL_KINDS = ['choices', 'number', 'match'] as const;
+export const PARTIAL_KINDS = ['choices', 'number', 'match', 'blanks'] as const;
 
 export const MAX_BANDS = 5;
 
@@ -26,11 +27,13 @@ export const takesPartial = (question: Pick<Question, 'kind'>) =>
 /** Points as they are shown: to two places, a whole number without any. */
 export const points = (value: number) => String(Math.round(value * 100) / 100);
 
-/** How many right choices or pairs share its points. */
+/** How many right choices, pairs or blanks share its points. */
 export const parts = (question: Question) =>
     question.kind === 'match'
         ? (question.pairs?.length ?? 0)
-        : (question.options ?? []).filter((option) => option.right).length;
+        : question.kind === 'blanks'
+          ? blanksIn(question.prompt).length
+          : (question.options ?? []).filter((option) => option.right).length;
 
 /** What each right choice or pair earns when nothing else is said. */
 export const evenShare = (question: Question) => {
@@ -82,7 +85,12 @@ export const addsUp = (question: Question): string | null => {
 
     if (all === question.points) return null;
 
-    const what = question.kind === 'match' ? 'pairs' : 'right choices';
+    const what =
+        question.kind === 'match'
+            ? 'pairs'
+            : question.kind === 'blanks'
+              ? 'blanks'
+              : 'right choices';
 
     return all > question.points
         ? `${count} ${what} at ${points(each)} come to ${points(all)}, and it is worth ${question.points}: no more than ${question.points} is given.`

@@ -9,6 +9,7 @@ import * as regradesRoutes from '@/routes/exercises/regrades';
 import * as publicRoutes from '@/routes/notes/public/exercises';
 import * as projectExerciseRoutes from '@/routes/projects/exercises';
 import sharedRoutes from '@/routes/exercises/public';
+import type { BlankKind, BlankSetting } from './blanks';
 import type { Partial } from './partialMarks';
 
 // An exercise as the server keeps it and sends it, and the calls that do
@@ -26,7 +27,8 @@ export type QuestionKind =
     | 'text'
     | 'order'
     | 'match'
-    | 'written';
+    | 'written'
+    | 'blanks';
 
 export type Reveal = 'each' | 'end' | 'never';
 
@@ -78,6 +80,9 @@ export type ShownQuestion = {
     rights?: Choice[];
     // What each wrong choice takes off, when it gives part of its points
     penalty?: number;
+    // Fill in the blanks: what each is, in order. Its prompt has each blank
+    // as a gap marked "blank" ({n}), for a box to go in
+    blanks?: { kind: BlankKind }[];
 };
 
 /** A written answer: what they wrote, then whether they had it. */
@@ -104,6 +109,8 @@ export type Mark = {
     right: boolean;
     points: number;
     solution?: Solution;
+    // Fill in the blanks: which were right, with the solution
+    blanks?: boolean[];
 };
 
 export type AttemptShown = {
@@ -191,6 +198,8 @@ export type Question = {
     pairs?: Pair[];
     // Part of its points for an answer not wholly right (lib/partialMarks)
     partial?: Partial;
+    // How each blank in its prompt is marked, in order (lib/blanks)
+    blanks?: BlankSetting[];
 };
 
 export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
@@ -217,6 +226,11 @@ export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
         value: 'written',
         label: 'Written, checked by the doer',
         about: 'They see the model answer and say whether they had it.',
+    },
+    {
+        value: 'blanks',
+        label: 'Fill in the blanks',
+        about: 'A box for each [[answer]] in the sentence.',
     },
 ];
 
@@ -277,6 +291,8 @@ export function blankQuestion(kind: QuestionKind): Question {
             };
         case 'written':
             return { ...base, answer: '' };
+        case 'blanks':
+            return { ...base, blanks: [] };
     }
 }
 
@@ -615,6 +631,8 @@ export type Results = {
         partly?: number;
         points?: number;
         of: number;
+        // Fill in the blanks: how many had each right
+        blanks?: { right: number }[];
     }[];
     attempts: number;
 };

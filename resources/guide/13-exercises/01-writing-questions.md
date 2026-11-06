@@ -14,19 +14,38 @@
 | **Order**                          | puts things in order | Automatically                                                        |
 | **Match**                          | pairs things up      | Automatically                                                        |
 | **Written, checked by themselves** | writes freely        | By the person themselves, against your model answer                  |
+| **Fill in the blanks**             | types in each gap    | Automatically, each gap as words or as a number                      |
 
 ## Examples of each kind
 
-| Kind                | Example question                        | Answer                          |
-| ------------------- | --------------------------------------- | ------------------------------- |
-| **One choice**      | Which part limits current?              | Resistor                        |
-| **Several choices** | Which of these are inputs?              | Button, sensor                  |
-| **True or false**   | An LED works in either direction.       | False                           |
-| **Number**          | What is 5 V across 220 Ω, in mA?        | 22.7, tolerance 0.1             |
-| **Words**           | What does LED stand for?                | Light-emitting diode            |
-| **Order**           | Put these in the order you'd wire them. | Power, resistor, LED, ground    |
-| **Match**           | Match each part to its job.             | Resistor: limits current        |
-| **Written**         | Explain why an LED needs a resistor.    | Compared with your model answer |
+| Kind                   | Example question                        | Answer                          |
+| ---------------------- | --------------------------------------- | ------------------------------- |
+| **One choice**         | Which part limits current?              | Resistor                        |
+| **Several choices**    | Which of these are inputs?              | Button, sensor                  |
+| **True or false**      | An LED works in either direction.       | False                           |
+| **Number**             | What is 5 V across 220 Ω, in mA?        | 22.7, tolerance 0.1             |
+| **Words**              | What does LED stand for?                | Light-emitting diode            |
+| **Order**              | Put these in the order you'd wire them. | Power, resistor, LED, ground    |
+| **Match**              | Match each part to its job.             | Resistor: limits current        |
+| **Written**            | Explain why an LED needs a resistor.    | Compared with your model answer |
+| **Fill in the blanks** | `V = [[I]] × [[R]]`                     | I and R                         |
+
+## Fill in the blanks
+
+**Where to find it:** Menu > **Exercises** > open one > **Edit** > **Add a question** > **Fill in the blanks**.
+
+Write the sentence in the question box, with each answer in double square brackets where the gap goes:
+
+`Ohm's law says V = [[I]] × [[R]], so 2 A through 5 Ω gives [[10]] V.`
+
+The person sees the sentence with a box in each gap. They can press Tab to go to the next box, and on a phone the boxes wrap with the words.
+
+- **More than one right answer:** put a bar between them, as in `[[I | current]]`.
+- **Words or a number:** under the question, each blank is listed. Choose **Words** or **Number** for each. Words ignore capitals, spaces and punctuation. A number can have a **Give or take**, as an amount or a percent. A blank whose answer is a number starts as **Number**. The word straight after a number's gap, such as V, can be typed after the number too.
+- **Square brackets you want to show:** write `\[[` and it shows as `[[`. Inside a blank, write `\|` for a bar that isn't a second answer.
+- **Where a blank can go:** among ordinary words. A blank can't go inside a formula, a link, a picture or code.
+- **Values that change each try:** a blank's answer can be worked out, as in `[[{{= V / R}}]]`. Each try is marked against its own values. See [Values that change](/guide/exercises/values-that-change).
+- **Marks:** every blank right earns all the points. With **Part marks** on, each blank right earns its share.
 
 ## What goes in a question
 
@@ -48,11 +67,12 @@ Questions and options can be shuffled, so two tries don't look the same. You can
 
 **Where to find it:** Menu > **Exercises** > open one > **Edit** > open a question > **More: points, part marks, a hint** > **Part marks**.
 
-Without it, a question gives all its points or none. Turn it on to give some points for an answer that is partly right. It works on three kinds:
+Without it, a question gives all its points or none. Turn it on to give some points for an answer that is partly right. It works on four kinds:
 
 - **Several choices:** **Each right choice earns** some points, and **Each wrong choice takes off** some. Leave the first empty to share the question's points evenly. A question never goes below 0, and all the right choices with no wrong one always earn all its points. People see how much a wrong choice takes off before they choose.
 - **Number:** add a band, such as **Within** 5% **earns** 50% of the points. An answer inside **Give or take** still earns all of them. You can add up to five bands, each wider than the one before and earning less. A number whose values change each try is measured against the value that try was given.
 - **Match:** **Each pair right earns** some points, shared evenly if left empty.
+- **Fill in the blanks:** **Each blank right earns** some points, shared evenly if left empty.
 
 Points are kept to two decimal places. The score shows as, for example, **3.5 of 7**, and its percent is rounded down.
 

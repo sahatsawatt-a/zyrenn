@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
  */
 final class Questions
 {
-    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match', 'written'];
+    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match', 'written', 'blanks'];
 
     /** The most an exercise holds, and a question offers. */
     public const MAX = 200;
@@ -137,6 +137,7 @@ final class Questions
                 'order' => ['items' => $list('items', ['id', 'text'])],
                 'match' => ['pairs' => $list('pairs', ['id', 'left', 'right', 'rid'])],
                 'written' => ['answer' => self::words($question['answer'] ?? '', 5000)],
+                'blanks' => ['blanks' => Blanks::draft($question['blanks'] ?? null)],
             },
             ...PartialMarks::draft($question['partial'] ?? null, $kind),
             'draft' => $lacks,
@@ -240,6 +241,7 @@ final class Questions
             'order' => [...$kept, 'items' => self::items($question['items'] ?? null, $say)],
             'match' => [...$kept, 'pairs' => self::pairs($question['pairs'] ?? null, $say)],
             'written' => [...$kept, 'answer' => self::model($question['answer'] ?? null, $say)],
+            'blanks' => [...$kept, 'blanks' => Blanks::clean($prompt, $question['blanks'] ?? null, $say, $changes)],
         };
 
         // Part of its points for an answer not wholly right, when asked for
@@ -510,7 +512,8 @@ final class Questions
         $shown = [
             'id' => $question['id'],
             'kind' => $question['kind'],
-            'prompt' => self::doc($question['prompt']),
+            // Blanks drawn as gaps, their answers left out
+            'prompt' => $question['kind'] === 'blanks' ? Blanks::doc($question['prompt']) : self::doc($question['prompt']),
             'points' => $question['points'],
             'hint' => self::doc($question['hint'] ?? ''),
             'asked' => self::asked($question),
@@ -525,6 +528,7 @@ final class Questions
                 ...(($question['partial']['penalty'] ?? 0) > 0 ? ['penalty' => $question['partial']['penalty']] : []),
             ],
             'number' => [...$shown, 'unit' => $question['unit']],
+            'blanks' => [...$shown, 'blanks' => Blanks::shown($question)],
             'order' => [...$shown, 'items' => self::each(
                 self::outOfOrder($question['items'], $seed, $question['id']),
                 fn (array $item) => ['id' => $item['id'], 'text' => self::doc($item['text'])],
@@ -558,10 +562,13 @@ final class Questions
             return $read;
         };
 
+        $blanks = $question['kind'] === 'blanks';
+
         return substr(hash('sha256', (string) json_encode([
             $question['kind'],
-            $question['prompt'],
-            $question['unit'] ?? '',
+            // Blanks without their answers, and what each is in place of a unit
+            $blanks ? Blanks::hidden($question['prompt']) : $question['prompt'],
+            $blanks ? Blanks::shown($question) : $question['unit'] ?? '',
             $sorted($question['options'] ?? [], 'id', 'text'),
             $sorted($question['items'] ?? [], 'id', 'text'),
             $sorted($question['pairs'] ?? [], 'id', 'left'),
@@ -615,6 +622,7 @@ final class Questions
             'order' => array_column($question['items'], 'id'),
             'match' => array_column($question['pairs'], 'rid', 'id'),
             'written' => ['text' => $question['answer'], 'had' => true],
+            'blanks' => Blanks::rightAnswer($question),
             default => null,
         };
     }
@@ -639,6 +647,7 @@ final class Questions
             'order' => implode(', ', array_map(fn (array $item, int|string $at) => ((int) $at + 1).'. '.$item['text'], $question['items'], array_keys($question['items']))),
             'match' => implode('; ', array_map(fn (array $pair) => $pair['left'].' → '.$pair['right'], $question['pairs'])),
             'written' => $question['answer'],
+            'blanks' => Blanks::answerWords($question),
             default => '',
         };
     }

@@ -10,7 +10,8 @@ use Normalizer;
  * false, a number within the question's tolerance, words matched without
  * minding case, spaces or punctuation (Thai or English), an order, pairs;
  * and a written answer, right when the doer says they had it once they have
- * seen the model answer. A question is worth its points when it is wholly
+ * seen the model answer; and blanks, every one of them (Blanks). A question
+ * is worth its points when it is wholly
  * right, nothing when not.
  */
 final class Marking
@@ -45,6 +46,8 @@ final class Marking
             'written' => is_array($answer) && array_diff(array_keys($answer), ['text', 'had']) === []
                 && is_string($answer['text'] ?? null) && mb_strlen($answer['text']) <= 5000
                 && (! array_key_exists('had', $answer) || is_bool($answer['had'])),
+            // What was typed in each blank, in order
+            'blanks' => Blanks::fits($question, $answer),
             default => false,
         };
     }
@@ -68,6 +71,7 @@ final class Marking
             'order' => array_values($answer) === Questions::rightAnswer($question),
             'match' => self::pairedRight($answer, Questions::rightAnswer($question)),
             'written' => ($answer['had'] ?? null) === true,
+            'blanks' => ! in_array(false, Blanks::each($question, $answer), true),
             default => false,
         };
     }

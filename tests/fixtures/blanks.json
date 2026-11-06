@@ -1,0 +1,90 @@
+[
+    {
+        "about": "words and blanks in order, each numbered from 0",
+        "words": "V = [[I]] × [[R]], so 2 A through 5 Ω gives [[10]] V.",
+        "parts": [
+            { "text": "V = " },
+            { "blank": 0, "answers": ["I"] },
+            { "text": " × " },
+            { "blank": 1, "answers": ["R"] },
+            { "text": ", so 2 A through 5 Ω gives " },
+            { "blank": 2, "answers": ["10"] },
+            { "text": " V." }
+        ],
+        "numbers": [false, false, true]
+    },
+    {
+        "about": "other answers after |, trimmed, the empty and repeated left out",
+        "words": "[[ I | current |  | current ]] flows",
+        "parts": [
+            { "blank": 0, "answers": ["I", "current"] },
+            { "text": " flows" }
+        ],
+        "numbers": [false]
+    },
+    {
+        "about": "\\[[ is words, kept as Markdown, which shows it as [[",
+        "words": "Write \\[[x]] for a link, and [[y]] here.",
+        "parts": [
+            { "text": "Write \\[[x]] for a link, and " },
+            { "blank": 0, "answers": ["y"] },
+            { "text": " here." }
+        ],
+        "numbers": [false]
+    },
+    {
+        "about": "inside a blank, \\| \\] and \\\\ are the character",
+        "words": "[[a\\|b | c\\]d | e\\\\f]]",
+        "parts": [{ "blank": 0, "answers": ["a|b", "c]d", "e\\f"] }],
+        "numbers": [false]
+    },
+    {
+        "about": "a backslash before anything else stays",
+        "words": "[[C:\\temp]]",
+        "parts": [{ "blank": 0, "answers": ["C:\\temp"] }],
+        "numbers": [false]
+    },
+    {
+        "about": "[[ with no ]] before the line ends is words",
+        "words": "a [[b\nc]] d [[e",
+        "parts": [{ "text": "a [[b\nc]] d [[e" }],
+        "numbers": []
+    },
+    {
+        "about": "an empty blank is still a blank, with no answers",
+        "words": "[[]] and [[ | ]]",
+        "parts": [
+            { "blank": 0, "answers": [] },
+            { "text": " and " },
+            { "blank": 1, "answers": [] }
+        ],
+        "numbers": [false, false]
+    },
+    {
+        "about": "Thai, and numbers as a number reads them, a formula too",
+        "words": "กฎของ[[โอห์ม]] [[-4.7e3]] [[{{= V / R}}]] [[1,000]]",
+        "parts": [
+            { "text": "กฎของ" },
+            { "blank": 0, "answers": ["โอห์ม"] },
+            { "text": " " },
+            { "blank": 1, "answers": ["-4.7e3"] },
+            { "text": " " },
+            { "blank": 2, "answers": ["{{= V / R}}"] },
+            { "text": " " },
+            { "blank": 3, "answers": ["1,000"] }
+        ],
+        "numbers": [false, true, true, false]
+    },
+    {
+        "about": "a third bracket stays outside",
+        "words": "[[[x]]]",
+        "parts": [{ "blank": 0, "answers": ["[x"] }, { "text": "]" }],
+        "numbers": [false]
+    },
+    {
+        "about": "no blanks at all",
+        "words": "Nothing to fill in.",
+        "parts": [{ "text": "Nothing to fill in." }],
+        "numbers": []
+    }
+]

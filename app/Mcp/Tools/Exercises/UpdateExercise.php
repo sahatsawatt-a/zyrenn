@@ -17,7 +17,8 @@ Change an exercise, sending only what changes. Questions are changed by their "i
 "add" puts new ones at the end, or after the question "after" names; "replace" writes questions
 whole, each by its "id"; "delete" takes ids away; "move" puts a question after another ("after": null
 for the top). Also "title", "intro", "settings" and "folder". Questions are written as create-exercise
-says. Tries already handed in keep their scores.
+says. Tries already handed in keep their scores. A blanks question's answer is fixed by replacing it with
+its prompt rewritten: {"replace": [{"id": "q2", "kind": "blanks", "prompt": "V = [[I]] × [[R]] gives [[12]] V."}]}.
 Example: {"ref_id": "k3x9m2p7qa", "add": [{"kind": "truefalse", "prompt": "An LED has a forward voltage.",
 "answer": true}], "delete": ["q8xk2p1m"], "settings": {"pass": 80}}.
 TEXT)]

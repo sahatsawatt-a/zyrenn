@@ -351,7 +351,7 @@ class ExercisePartialMarksTest extends TestCase
         $choices = ['kind' => 'choices', 'prompt' => 'Which?', 'options' => [['text' => 'A', 'right' => true], ['text' => 'B']]];
 
         return [
-            'not its kind' => [['kind' => 'truefalse', 'prompt' => 'True?', 'answer' => true, 'partial' => true], 'for several choices, a number or a match'],
+            'not its kind' => [['kind' => 'truefalse', 'prompt' => 'True?', 'answer' => true, 'partial' => true], 'for several choices, a number, a match or blanks'],
             'a band inside the tolerance' => [[...$number, 'partial' => ['bands' => [['within' => 2, 'share' => 50]]]], 'wider than its "tolerance"'],
             'a share of all of it' => [[...$number, 'partial' => ['bands' => [['within' => 5, 'share' => 100]]]], 'below 100'],
             'a wider band earning more' => [[...$number, 'partial' => ['bands' => [['within' => 5, 'share' => 25], ['within' => 9, 'share' => 50]]]], 'earns less'],

@@ -189,7 +189,7 @@ final class Attempts
         $attempt->marks = [...$marks, $questionId => $mark];
         $attempt->save();
 
-        return self::feedback($question, $mark, 'each');
+        return self::feedback($question, $mark, 'each', answer: $answer);
     }
 
     /**
@@ -294,7 +294,7 @@ final class Attempts
 
         foreach (self::asked($attempt, $exercise) as $question) {
             if (isset($marks[$question['id']])) {
-                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $reveal, finished: true);
+                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $reveal, finished: true, answer: ($attempt->answers ?? [])[$question['id']] ?? null);
             }
         }
 
@@ -320,7 +320,7 @@ final class Attempts
 
         foreach (self::asked($attempt, $exercise) as $question) {
             if (isset($marks[$question['id']])) {
-                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal']);
+                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal'], answer: $answers[$question['id']] ?? null);
             }
 
             if ($question['kind'] === 'written' && is_array($answers[$question['id']] ?? null)) {
@@ -379,7 +379,7 @@ final class Attempts
             $came[] = $mark;
             // Before the end, only what shows after each question is said
             $marks[$question['id']] = $finished || $rules['reveal'] === 'each'
-                ? self::feedback($question, $mark, $rules['reveal'], $finished)
+                ? self::feedback($question, $mark, $rules['reveal'], $finished, $given)
                 : ['kept' => true];
         }
 
@@ -399,13 +399,14 @@ final class Attempts
 
     /**
      * What one marked answer came to, with the right answer and why when
-     * they may be shown now.
+     * they may be shown now -- and for blanks, which of them were right.
      *
      * @param  array<string, mixed>  $question
      * @param  array{right: bool, points: int|float}  $mark
+     * @param  mixed  $answer  what was answered, for blanks
      * @return array<string, mixed>
      */
-    private static function feedback(array $question, array $mark, string $reveal, bool $finished = false): array
+    private static function feedback(array $question, array $mark, string $reveal, bool $finished = false, mixed $answer = null): array
     {
         $shows = $reveal === 'each' || ($reveal === 'end' && $finished);
 
@@ -414,6 +415,7 @@ final class Attempts
             // Part of its points, when it gives them (PartialMarks)
             'points' => is_float($mark['points']) ? PartialMarks::tidy($mark['points']) : (int) $mark['points'],
             ...($shows ? ['solution' => Questions::solution($question)] : []),
+            ...($shows && $question['kind'] === 'blanks' ? ['blanks' => Blanks::each($question, $answer)] : []),
         ];
     }
 

@@ -196,6 +196,10 @@ final class Values
                 $say('with '.self::said($values).' its answer is '.Questions::figure($filled['answer']).', too long to type exactly: give it a "tolerance", or round() it.');
             }
 
+            if ($filled['kind'] === 'blanks' && ($long = self::tooLong($filled)) !== null) {
+                $say('with '.self::said($values).' '.$long);
+            }
+
             $usable++;
             $seen[json_encode([$filled['prompt'], array_column($filled['options'] ?? [], 'text')])] = true;
         }
@@ -491,6 +495,11 @@ final class Values
             $filled['answer'] = $answer;
         }
 
+        // A blank's answer may be {{= a formula}}: it must come to one it can take
+        if ($question['kind'] === 'blanks' && ($problem = Blanks::problem($filled)) !== null) {
+            throw new FormulaError($problem);
+        }
+
         if ($question['kind'] === 'text') {
             $filled['accepted'] = array_values(array_unique(array_filter($filled['accepted'], fn (string $one) => Marking::normal($one) !== '')));
 
@@ -500,6 +509,32 @@ final class Values
         }
 
         return $filled;
+    }
+
+    /**
+     * A number blank's answer too long to type exactly, with no tolerance, said.
+     *
+     * @param  array<string, mixed>  $filled
+     */
+    private static function tooLong(array $filled): ?string
+    {
+        foreach (Blanks::answers($filled['prompt']) as $at => $answers) {
+            $setting = $filled['blanks'][$at] ?? [];
+
+            if (($setting['kind'] ?? '') !== 'number' || (float) $setting['tolerance'] !== 0.0) {
+                continue;
+            }
+
+            foreach ($answers as $answer) {
+                $number = (float) Marking::number($answer);
+
+                if (round($number, self::TYPED_PLACES) !== round($number, 10)) {
+                    return 'blank '.($at + 1).'\'s answer is '.$answer.', too long to type exactly: give it a "tolerance", or round() it.';
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

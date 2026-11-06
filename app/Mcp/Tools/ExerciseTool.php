@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseFolder;
 use App\Models\Owner;
+use App\Support\Exercise\Blanks;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Settings;
@@ -36,6 +37,13 @@ A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas
   written   "answer": "model answer, Markdown"   the doer writes theirs, sees this, says if they had it
   order     "items": ["first", "second", "third"]   written in the right order; shown shuffled
   match     "pairs": [{"left": "LED", "right": "Light"}, ...]   right-hand side shown shuffled
+  blanks    the prompt holds each blank where it goes, with its answer: "V = [[I]] × [[R | resistance]],
+            so 2 A through 5 Ω gives [[10]] V."; other answers after "|". "blanks" (optional) says how
+            each is marked, in order: {"kind": "text"} (matched as "text" is) or {"kind": "number",
+            "tolerance": 0.5, "tolerance_kind": "amount" or "percent", "unit": "V"}; left out, a blank
+            whose answers are all numbers is a number with no tolerance, any other words. A literal "[["
+            is written "\[["; inside a blank "\|" and "\]" are | and ]. Blanks go among plain words, not
+            in a $formula$, link or code. The answer to one is a list, a string per blank, in order.
 "choice"/"choices" may add "shuffle": true or false, its options shuffled or as written whatever the
 exercise's settings say.
 Part of its points for an answer not wholly right ("partial"; left out, all or nothing):
@@ -44,10 +52,12 @@ Part of its points for an answer not wholly right ("partial"; left out, all or n
   number    "partial": {"bands": [{"within": 5, "share": 50}]}   50% of its points within 5 of the answer,
             in its "tolerance_kind"; each band wider than "tolerance", a wider one earning less
   match     "partial": {"each": 1}   points per pair right (or true: shared evenly)
+  blanks    "partial": true   each blank right earns its share of the points (or {"each": 1})
 Values that change each try: "vars" names ranges {"from": 3, "to": 24, "step": 1} and lists
 {"pick": [1, 2.2, "Mali"]}; "where" (optional) is a formula saying which draws to use. Then {{V}} and
 {{= V / R}} work in the prompt, hint, why, unit, options, items, pairs, accepted and a model answer, and
-a number's or truefalse's "answer" may be a formula: "answer": "V / R", "answer": "V > 12". Formulas have
+a number's or truefalse's "answer" may be a formula: "answer": "V / R", "answer": "V > 12"; so may a
+blank's: "[[{{= V / R}}]]", checked against the values that try was asked. Formulas have
 + - * / % ^, = != < <= > >=, and or not, if, round, floor, ceil, abs, min, max, sum, sqrt, exp, ln, log,
 sin cos tan (radians), sind cosd tand (degrees), asin asind and so on, gcd, lcm, fact, comb, perm, pi, e.
 Each try draws its own, kept for that try; only the filled-in question reaches the page. Draws whose
@@ -145,7 +155,9 @@ TEXT;
         return array_map(fn (array $question) => array_filter([
             'id' => $question['id'],
             'kind' => $question['kind'],
-            'prompt' => $question['prompt'],
+            // Blanks as numbered gaps, never their answers
+            'prompt' => $question['kind'] === 'blanks' ? Blanks::hidden($question['prompt']) : $question['prompt'],
+            'blanks' => $question['kind'] === 'blanks' ? Blanks::shown($question) : null,
             'points' => $question['points'],
             'hint' => $question['hint'] ?? '',
             'options' => isset($question['options']) ? array_column($question['options'], 'text') : null,
