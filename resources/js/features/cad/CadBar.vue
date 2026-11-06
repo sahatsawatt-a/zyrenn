@@ -37,6 +37,7 @@ import type { CadSettings } from './context';
 import { LASER, UNITS_PER_MM } from './context';
 import type { Contour } from './outline';
 import { readDxf } from './dxfIn';
+import { packed } from './pack';
 import { readSvg } from './svgIn';
 import NameDialog from '@/components/common/NameDialog.vue';
 import { exportCad, jobMeasures, jobOf, lineNotes, sheetOf } from './export';
@@ -200,6 +201,65 @@ const saveSheet = () => {
 // ---- a box ----
 
 const boxing = ref(false);
+
+// ---- arranged on the sheet ----
+
+// Every part on the sheet put side by side, tallest first, `gap` mm apart
+// (pack.ts), as one step to undo; what doesn't fit stays where it was
+const arrangeGap = ref(3);
+const arrange = () => {
+    const board = props.board;
+
+    if (!board) {
+        return;
+    }
+
+    const sheetItem = board.items.value.find(
+        (item) => item.kind === 'frame' && item.locked,
+    );
+    const sheet = sheetItem
+        ? {
+              x: sheetItem.x,
+              y: sheetItem.y,
+              width: sheetItem.width,
+              height: sheetItem.height,
+          }
+        : {
+              x: 0,
+              y: 0,
+              width: props.cad.width * UNITS_PER_MM,
+              height: props.cad.height * UNITS_PER_MM,
+          };
+    const pieces = board.items.value
+        .filter(
+            (item) =>
+                item !== sheetItem && !item.locked && item.kind !== 'arrow',
+        )
+        .map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+
+    if (!pieces.length) {
+        toast('Nothing on the sheet to arrange.');
+
+        return;
+    }
+
+    const { at, over } = packed(
+        pieces,
+        sheet,
+        Math.max(0, arrangeGap.value || 0) * UNITS_PER_MM,
+    );
+    board.updateEach(new Map(at));
+
+    if (over.length) {
+        toast.warning(
+            `${at.size} arranged; ${over.length} don't fit on the sheet and stay where they were.`,
+        );
+    } else {
+        toast.success(
+            `${at.size} part${at.size === 1 ? '' : 's'} arranged on the sheet.`,
+        );
+    }
+};
 
 // ---- in from elsewhere ----
 
@@ -389,6 +449,33 @@ const download = async (format: 'svg' | 'dxf') => {
                         >
                             Save these as my material, for any drawing
                         </button>
+                        <!-- The parts put side by side on the sheet -->
+                        <div
+                            v-if="board && canChange"
+                            class="flex items-end gap-2 border-t pt-3 text-xs"
+                        >
+                            <label class="grid w-20 gap-1 font-medium">
+                                Gap (mm)
+                                <NumberField
+                                    v-model="arrangeGap"
+                                    label="Gap between parts in millimetres"
+                                    :min="0"
+                                    :max="50"
+                                    :step="0.5"
+                                    compact
+                                    data-test="cad-arrange-gap"
+                                />
+                            </label>
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                class="flex-1"
+                                data-test="cad-arrange"
+                                @click="arrange"
+                            >
+                                Arrange the parts
+                            </Button>
+                        </div>
                         <!-- What this job comes to, at the speed the laser runs -->
                         <div
                             class="grid gap-2 border-t pt-3 text-xs"

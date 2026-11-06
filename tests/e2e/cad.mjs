@@ -244,6 +244,56 @@ const failedDesk = await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/cad-box.png` });
 
+        // ------------------------------------- Arranged on the sheet
+        // Everything on it so far -- the plate, what was brought in, the
+        // box's panels -- side by side, 3 mm apart, inside the sheet
+        await page.keyboard.press('Escape');
+        await byTest('cad-sheet').click();
+        await byTest('cad-arrange-gap').fill('3');
+        await byTest('cad-arrange-gap').press('Tab');
+        await byTest('cad-arrange').click();
+        const overlapsIn = (parts) =>
+            parts.flatMap((a, i) =>
+                parts
+                    .slice(i + 1)
+                    .filter(
+                        (b) =>
+                            a.x < b.x + b.width - 1 &&
+                            b.x < a.x + a.width - 1 &&
+                            a.y < b.y + b.height - 1 &&
+                            b.y < a.y + a.height - 1,
+                    )
+                    .map((b) => `${a.text || a.kind}/${b.text || b.kind}`),
+            );
+        let lastSeen = [];
+        const arranged = await until(async () => {
+            const all = await kept();
+            const parts = Object.values(all).filter(
+                (item) => item.id !== 'sheet' && item.kind !== 'arrow',
+            );
+            const inside = (item) =>
+                item.x >= all.sheet.x + 29 &&
+                item.y >= all.sheet.y + 29 &&
+                item.x + item.width <= all.sheet.x + all.sheet.width - 29 &&
+                item.y + item.height <= all.sheet.y + all.sheet.height - 29;
+            lastSeen = parts;
+
+            // Saved as arranged: inside, and nothing on anything else
+            return parts.length &&
+                parts.every(inside) &&
+                overlapsIn(parts).length === 0
+                ? parts
+                : null;
+        }).catch(() => lastSeen);
+        const overlapping = overlapsIn(arranged);
+        check(
+            'arranged, every part sits inside the sheet 3 mm in, and none overlaps another',
+            arranged.length >= 9 && overlapping.length === 0,
+            `${arranged.length} parts; overlapping: ${overlapping.join(', ') || 'none'}`,
+        );
+        await page.screenshot({ path: `${SHOTS}/cad-arranged.png` });
+        await page.keyboard.press('Escape');
+
         // ---------------------------------------------------- In 3D
         await page.keyboard.press('Escape');
         // The plate alone, by its row in the layers
