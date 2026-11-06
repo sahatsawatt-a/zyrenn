@@ -16,6 +16,8 @@ use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
  * - "rows.deleted": rows that are gone, by id
  * - "table": its title and density, as they now are
  * - "reload": its columns changed, and maybe every row; the grid loads it again
+ * - "formats": its colour rules changed; the grid loads them again
+ * - "views": its saved views changed; the page loads them again
  * - "deleted": the table itself is gone
  */
 class TableChanged implements ShouldBroadcastNow

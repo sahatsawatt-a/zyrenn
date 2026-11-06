@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { frozenStyle } from '@/features/tables/lib/freeze';
 import { computed } from 'vue';
 import {
     SUMMARIES,
@@ -14,7 +15,12 @@ import type { ColumnMeta, RowData } from '@/types';
 const props = defineProps<{
     columns: ColumnMeta[];
     rows: RowData[];
+    // How many columns stay put at the left
+    frozen?: number;
 }>();
+const widths = computed(() =>
+    props.columns.map((column) => column.width || 180),
+);
 
 const LABELS = Object.fromEntries(
     SUMMARIES.map((option) => [option.id, option.label]),
@@ -55,8 +61,11 @@ const totals = computed(() =>
         <div
             v-for="(column, index) in columns"
             :key="column.name"
-            :style="{ width: `${column.width || 180}px` }"
-            class="border-border/60 flex h-8 shrink-0 items-center justify-end gap-1.5 border-r px-2"
+            :style="{
+                width: `${column.width || 180}px`,
+                ...frozenStyle(widths, index, frozen ?? 0),
+            }"
+            class="border-border/60 bg-muted flex h-8 shrink-0 items-center justify-end gap-1.5 border-r px-2"
             :data-total="column.name"
         >
             <template v-if="totals[index]">

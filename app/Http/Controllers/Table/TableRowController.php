@@ -6,6 +6,7 @@ use App\Events\TableChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Table\Table;
 use App\Support\Live\Live;
+use App\Support\Table\RowValues;
 use App\Support\Table\TableStorage;
 use App\Support\Workflow\Inbound\TableWatch;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use RuntimeException;
 
 /**
  * The rows of a table. The grid edits them in place and saves each change as
@@ -117,6 +119,35 @@ class TableRowController extends Controller
         }
 
         return response()->json(['rows' => $rows], 201);
+    }
+
+    /**
+     * Rows brought in from a file, at the end of the table. All of them or
+     * none, and those looking at it told once rather than for each row.
+     */
+    public function import(Request $request, Table $table): JsonResponse
+    {
+        Gate::authorize('update', $table);
+
+        $validated = $request->validate([
+            'rows' => ['required', 'array', 'max:1000'],
+            'rows.*' => ['array'],
+        ]);
+
+        try {
+            $ids = DB::transaction(fn () => array_map(
+                fn (array $values) => TableStorage::insertRow($table, RowValues::of($table, $values)),
+                $validated['rows'],
+            ));
+        } catch (RuntimeException $problem) {
+            return response()->json(['message' => $problem->getMessage()], 422);
+        }
+
+        Live::tell(new TableChanged($table, 'reload'));
+
+        return response()->json([
+            'rows' => array_values(array_filter(array_map(fn (int $id) => TableStorage::row($table, $id), $ids))),
+        ], 201);
     }
 
     /**

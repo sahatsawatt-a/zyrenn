@@ -6,6 +6,7 @@ import {
     Download,
     Eye,
     ListFilter,
+    Upload,
     Plus,
     Redo2,
     Rows3,
@@ -33,8 +34,11 @@ import {
 } from '@/components/ui/popover';
 import { columnIcon } from '@/features/tables/composables/columnTypes';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
+import FilterRow from './FilterRow.vue';
+import TableFormatRules from './TableFormatRules.vue';
+import TableImportDialog from './TableImportDialog.vue';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
-import type { FilterOperator, TableDensity } from '@/types';
+import type { TableDensity } from '@/types';
 
 const emit = defineEmits<{
     (e: 'open-add-column'): void;
@@ -43,16 +47,21 @@ const emit = defineEmits<{
 const store = useTableStore();
 const fieldSearch = ref('');
 
-const OPERATORS: { value: FilterOperator; label: string }[] = [
-    { value: 'contains', label: 'contains' },
-    { value: 'not_contains', label: 'does not contain' },
-    { value: 'equals', label: 'is' },
-    { value: 'not_equals', label: 'is not' },
-    { value: 'gt', label: '>' },
-    { value: 'lt', label: '<' },
-    { value: 'is_empty', label: 'is empty' },
-    { value: 'is_not_empty', label: 'is not empty' },
-];
+const MATCHES = [
+    { value: 'and', label: 'All' },
+    { value: 'or', label: 'Any' },
+] as const;
+
+// Joining by any, and groups, stay out of the way until asked for
+const groupsWanted = ref(false);
+const showGroups = computed(
+    () => groupsWanted.value || store.filtersGrouped.value,
+);
+
+const clearAllFilters = () => {
+    store.clearFilters();
+    groupsWanted.value = false;
+};
 
 const DENSITIES: TableDensity[] = ['compact', 'normal', 'spacious'];
 
@@ -83,11 +92,17 @@ const sortBy = (column: string) => {
     }
 };
 
+// The fields on show, and the one sorted by even if it has since been hidden
 const columnOptions = computed(() =>
-    store.visibleColumns.value.map((column) => ({
-        value: column.name,
-        label: column.label,
-    })),
+    store.columns.value
+        .filter(
+            (column) =>
+                !column.hidden || column.name === store.sort.value?.column,
+        )
+        .map((column) => ({
+            value: column.name,
+            label: column.label,
+        })),
 );
 
 const rowCount = computed(() => {
@@ -100,6 +115,8 @@ const rowCount = computed(() => {
 });
 
 // The small controls inside the popovers, drawn the way the app's inputs are
+const importing = ref(false);
+
 const field =
     'h-8 rounded-md border border-input bg-transparent px-2 text-xs text-foreground outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40 dark:bg-input/30';
 </script>
@@ -132,97 +149,221 @@ const field =
         <Popover>
             <PopoverTrigger as-child>
                 <Button
-                    :variant="
-                        store.filters.value.length ? 'secondary' : 'ghost'
-                    "
+                    :variant="store.filterCount.value ? 'secondary' : 'ghost'"
                     size="sm"
                     data-test="table-filter"
                 >
                     <ListFilter />
                     Filter
                     <span
-                        v-if="store.filters.value.length"
+                        v-if="store.filterCount.value"
                         class="bg-primary text-primary-foreground rounded-full px-1.5 text-[10px] leading-4 font-semibold"
                     >
-                        {{ store.filters.value.length }}
+                        {{ store.filterCount.value }}
                     </span>
                 </Button>
             </PopoverTrigger>
-            <PopoverContent align="start" class="w-[26rem] p-3">
-                <div class="mb-2 flex items-center justify-between">
+            <PopoverContent
+                align="start"
+                class="flex max-h-(--reka-popover-content-available-height) max-w-[calc(100vw-1rem)] flex-col overflow-y-auto p-3"
+                :class="showGroups ? 'w-[32rem]' : 'w-[26rem]'"
+                data-test="filter-box"
+            >
+                <div class="mb-2 flex items-center justify-between gap-2">
                     <span class="text-muted-foreground text-xs font-medium">
                         Show rows where…
                     </span>
                     <button
-                        v-if="store.filters.value.length"
+                        v-if="
+                            store.filterCount.value ||
+                            store.filtersGrouped.value
+                        "
                         type="button"
                         class="text-muted-foreground hover:text-destructive text-xs"
-                        @click="store.clearFilters()"
+                        data-test="filter-clear"
+                        @click="clearAllFilters"
                     >
                         Clear all
                     </button>
                 </div>
 
+                <div
+                    v-if="showGroups"
+                    class="mb-2 flex items-center gap-2 text-xs"
+                >
+                    <span class="text-muted-foreground">Rows must meet</span>
+                    <div
+                        class="bg-muted grid grid-cols-2 gap-0.5 rounded-md p-0.5"
+                    >
+                        <button
+                            v-for="match in MATCHES"
+                            :key="match.value"
+                            type="button"
+                            class="rounded px-2 py-0.5 font-medium whitespace-nowrap transition-colors"
+                            :class="
+                                store.filterMatch.value === match.value
+                                    ? 'bg-background text-foreground shadow-xs'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-pressed="
+                                store.filterMatch.value === match.value
+                            "
+                            :data-test="`filter-match-${match.value}`"
+                            @click="store.filterMatch.value = match.value"
+                        >
+                            {{ match.label }}
+                        </button>
+                    </div>
+                </div>
+
                 <p
-                    v-if="!store.filters.value.length"
+                    v-if="!store.filterCount.value"
                     class="text-muted-foreground py-3 text-center text-xs"
                 >
                     No filters yet.
                 </p>
 
-                <div class="flex max-h-60 flex-col gap-1.5 overflow-y-auto">
-                    <div
-                        v-for="filter in store.filters.value"
+                <div class="flex flex-col gap-1.5">
+                    <template
+                        v-for="(filter, at) in store.filters.value"
                         :key="filter.id"
-                        class="flex items-center gap-1.5"
                     >
-                        <TicketPick
-                            v-model="filter.column"
-                            compact
-                            label="Column"
-                            class="min-w-0 flex-1"
-                            :options="columnOptions"
-                        />
-                        <TicketPick
-                            compact
-                            label="How it compares"
-                            class="w-32"
-                            :model-value="filter.operator"
-                            :options="OPERATORS"
-                            @update:model-value="
-                                filter.operator = $event as FilterOperator
-                            "
-                        />
-                        <input
-                            v-if="
-                                !['is_empty', 'is_not_empty'].includes(
-                                    filter.operator,
-                                )
-                            "
-                            v-model="filter.value"
-                            type="text"
-                            placeholder="Value"
-                            :class="[field, 'min-w-0 flex-1']"
-                        />
-                        <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            title="Remove this filter"
-                            @click="store.removeFilter(filter.id)"
+                        <span
+                            v-if="showGroups && at > 0"
+                            class="text-muted-foreground text-[11px] font-medium uppercase"
+                            data-test="filter-join"
                         >
-                            <Trash2 class="size-3.5" />
-                        </Button>
-                    </div>
+                            {{ store.filterMatch.value }}
+                        </span>
+                        <FilterRow
+                            :filter="filter"
+                            @remove="store.removeFilter(filter.id)"
+                        />
+                    </template>
+
+                    <template
+                        v-for="(group, at) in store.filterGroups.value"
+                        :key="group.id"
+                    >
+                        <span
+                            v-if="store.filters.value.length || at > 0"
+                            class="text-muted-foreground text-[11px] font-medium uppercase"
+                            data-test="filter-join"
+                        >
+                            {{ store.filterMatch.value }}
+                        </span>
+                        <div
+                            class="flex flex-col gap-1.5 rounded-md border p-2"
+                            data-test="filter-group"
+                        >
+                            <div class="flex items-center gap-2 text-xs">
+                                <span class="text-muted-foreground">
+                                    A group that meets
+                                </span>
+                                <div
+                                    class="bg-muted grid grid-cols-2 gap-0.5 rounded-md p-0.5"
+                                >
+                                    <button
+                                        v-for="match in MATCHES"
+                                        :key="match.value"
+                                        type="button"
+                                        class="rounded px-2 py-0.5 font-medium whitespace-nowrap transition-colors"
+                                        :class="
+                                            group.match === match.value
+                                                ? 'bg-background text-foreground shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground'
+                                        "
+                                        :aria-pressed="
+                                            group.match === match.value
+                                        "
+                                        :data-test="`group-match-${match.value}`"
+                                        @click="group.match = match.value"
+                                    >
+                                        {{ match.label }}
+                                    </button>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="icon-sm"
+                                    class="ml-auto"
+                                    title="Remove this group"
+                                    data-test="group-remove"
+                                    @click="store.removeGroup(group.id)"
+                                >
+                                    <Trash2 class="size-3.5" />
+                                </Button>
+                            </div>
+                            <template
+                                v-for="(filter, inside) in group.filters"
+                                :key="filter.id"
+                            >
+                                <span
+                                    v-if="inside > 0"
+                                    class="text-muted-foreground text-[11px] font-medium uppercase"
+                                >
+                                    {{ group.match }}
+                                </span>
+                                <FilterRow
+                                    :filter="filter"
+                                    @remove="
+                                        store.removeFromGroup(
+                                            group.id,
+                                            filter.id,
+                                        )
+                                    "
+                                />
+                            </template>
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                class="text-muted-foreground self-start"
+                                data-test="group-add-condition"
+                                @click="store.addToGroup(group.id)"
+                            >
+                                <Plus /> Add a condition
+                            </Button>
+                        </div>
+                    </template>
                 </div>
 
-                <Button
-                    variant="ghost"
-                    size="sm"
-                    class="text-muted-foreground mt-2"
-                    @click="store.addFilter()"
-                >
-                    <Plus /> Add a filter
-                </Button>
+                <div class="mt-2 flex flex-wrap items-center gap-1">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        class="text-muted-foreground"
+                        @click="store.addFilter()"
+                    >
+                        <Plus /> Add a filter
+                    </Button>
+                    <Button
+                        v-if="showGroups"
+                        variant="ghost"
+                        size="sm"
+                        class="text-muted-foreground"
+                        data-test="filter-add-group"
+                        @click="store.addGroup()"
+                    >
+                        <Plus /> Add a group
+                    </Button>
+                    <button
+                        v-if="!showGroups"
+                        type="button"
+                        class="text-muted-foreground hover:text-foreground ml-auto text-xs"
+                        data-test="filter-more"
+                        @click="groupsWanted = true"
+                    >
+                        Any of these, or groups
+                    </button>
+                    <button
+                        v-else-if="!store.filtersGrouped.value"
+                        type="button"
+                        class="text-muted-foreground hover:text-foreground ml-auto text-xs"
+                        data-test="filter-less"
+                        @click="groupsWanted = false"
+                    >
+                        Just the list
+                    </button>
+                </div>
             </PopoverContent>
         </Popover>
 
@@ -349,6 +490,8 @@ const field =
             </PopoverContent>
         </Popover>
 
+        <TableFormatRules />
+
         <!-- Row height -->
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
@@ -410,6 +553,17 @@ const field =
                     <Redo2 />
                 </Button>
             </Tip>
+            <Button
+                variant="ghost"
+                size="sm"
+                title="Bring rows in from a CSV file"
+                data-test="table-import"
+                @click="importing = true"
+            >
+                <Upload />
+                <span class="hidden md:inline">Import</span>
+            </Button>
+            <TableImportDialog v-model:open="importing" />
             <Button
                 variant="ghost"
                 size="sm"

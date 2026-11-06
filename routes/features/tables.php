@@ -4,6 +4,7 @@ use App\Http\Controllers\Table\TableColumnController;
 use App\Http\Controllers\Table\TableController;
 use App\Http\Controllers\Table\TableFolderController;
 use App\Http\Controllers\Table\TableRowController;
+use App\Http\Controllers\Table\TableSavedViewController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -25,10 +26,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('rows/{row}/duplicate', [TableRowController::class, 'duplicate'])
             ->whereNumber('row')->name('rows.duplicate');
         Route::post('rows/restore', [TableRowController::class, 'restore'])->name('rows.restore');
+        Route::post('rows/import', [TableRowController::class, 'import'])->middleware('throttle:60,1')->name('rows.import');
         Route::delete('rows', [TableRowController::class, 'destroy'])->name('rows.destroy');
 
         // How this person looks at it: the grid or a view, kept for them alone
         Route::put('look', [TableController::class, 'look'])->name('look');
+
+        // Saved views, shared with everyone who may see it; found within their table
+        Route::post('views', [TableSavedViewController::class, 'store'])->name('views.store');
+        Route::patch('views/{view}', [TableSavedViewController::class, 'update'])
+            ->scopeBindings()->name('views.update');
+        Route::delete('views/{view}', [TableSavedViewController::class, 'destroy'])
+            ->scopeBindings()->name('views.destroy');
 
         // A column is named within its table, so it is found there and nowhere else
         Route::post('columns', [TableColumnController::class, 'store'])->name('columns.store');

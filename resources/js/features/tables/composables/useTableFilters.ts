@@ -1,5 +1,20 @@
 import { cellText } from './cellText';
-import { filters, searchQuery } from './useTableState';
+import { computed } from 'vue';
+import {
+    conditionCount,
+    isGrouped,
+    rowPasses,
+} from '@/features/tables/lib/filterGroups';
+import type {
+    FilterMatch,
+    FilterTree,
+} from '@/features/tables/lib/filterGroups';
+import {
+    filterGroups,
+    filterMatch,
+    filters,
+    searchQuery,
+} from './useTableState';
 import { useColumns } from './useColumns';
 import type { TableFilter, RowData } from '@/types';
 
@@ -25,6 +40,49 @@ export function useTableFilters() {
         filters.value = filters.value.filter((f) => f.id !== id);
     };
 
+    const tree = computed<FilterTree>(() => ({
+        match: filterMatch.value,
+        filters: filters.value,
+        groups: filterGroups.value,
+    }));
+
+    const newCondition = (): TableFilter => ({
+        id: String(Date.now() + Math.random()),
+        column: visibleColumns.value[0]?.name || 'id',
+        operator: 'contains',
+        value: '',
+    });
+
+    const addGroup = (match: FilterMatch = 'or'): void => {
+        filterGroups.value.push({
+            id: String(Date.now() + Math.random()),
+            match,
+            filters: [newCondition()],
+        });
+    };
+
+    const removeGroup = (id: string): void => {
+        filterGroups.value = filterGroups.value.filter(
+            (group) => group.id !== id,
+        );
+    };
+
+    const addToGroup = (id: string): void => {
+        filterGroups.value
+            .find((group) => group.id === id)
+            ?.filters.push(newCondition());
+    };
+
+    const removeFromGroup = (id: string, filterId: string): void => {
+        const group = filterGroups.value.find((each) => each.id === id);
+
+        if (group) {
+            group.filters = group.filters.filter(
+                (filter) => filter.id !== filterId,
+            );
+        }
+    };
+
     const applyFiltering = (rawRows: RowData[]): RowData[] => {
         let result = [...rawRows];
 
@@ -45,77 +103,31 @@ export function useTableFilters() {
         }
 
         // 2. Structured Operator Matrix Evaluation Loop
-        if (filters.value.length > 0) {
-            result = result.filter((row) => {
-                return filters.value.every((f) => {
-                    if (!f.column) return true;
-                    const val = row[f.column];
-                    const filterVal = f.value.toLowerCase().trim();
-
-                    switch (f.operator) {
-                        case 'contains':
-                            return Array.isArray(val)
-                                ? val.some((v) =>
-                                      String(v)
-                                          .toLowerCase()
-                                          .includes(filterVal),
-                                  )
-                                : cellText(val)
-                                      .toLowerCase()
-                                      .includes(filterVal);
-                        case 'not_contains':
-                            return Array.isArray(val)
-                                ? !val.some((v) =>
-                                      String(v)
-                                          .toLowerCase()
-                                          .includes(filterVal),
-                                  )
-                                : !cellText(val)
-                                      .toLowerCase()
-                                      .includes(filterVal);
-                        case 'equals':
-                            return typeof val === 'boolean'
-                                ? String(val) === filterVal
-                                : cellText(val).toLowerCase() === filterVal;
-                        case 'not_equals':
-                            return typeof val === 'boolean'
-                                ? String(val) !== filterVal
-                                : cellText(val).toLowerCase() !== filterVal;
-                        case 'is_empty':
-                            return (
-                                val === null ||
-                                val === undefined ||
-                                val === '' ||
-                                (Array.isArray(val) && val.length === 0)
-                            );
-                        case 'is_not_empty':
-                            return (
-                                val !== null &&
-                                val !== undefined &&
-                                val !== '' &&
-                                (!Array.isArray(val) || val.length > 0)
-                            );
-                        case 'gt':
-                            return Number(val) > Number(f.value);
-                        case 'lt':
-                            return Number(val) < Number(f.value);
-                        default:
-                            return true;
-                    }
-                });
-            });
+        if (conditionCount(tree.value) > 0) {
+            result = result.filter((row) => rowPasses(row, tree.value));
         }
+
         return result;
     };
 
     return {
         filters,
+        filterMatch,
+        filterGroups,
+        filterCount: computed(() => conditionCount(tree.value)),
+        filtersGrouped: computed(() => isGrouped(tree.value)),
+        addGroup,
+        removeGroup,
+        addToGroup,
+        removeFromGroup,
         addFilter,
         updateFilter,
         removeFilter,
         applyFiltering,
         clearFilters: () => {
             filters.value = [];
+            filterMatch.value = 'and';
+            filterGroups.value = [];
         },
     };
 }

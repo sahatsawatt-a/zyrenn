@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import { Plus, SearchX, Sheet } from '@lucide/vue';
+import { useElementSize, useLocalStorage } from '@vueuse/core';
+import { computed, ref } from 'vue';
+import { frozenThatFit } from '@/features/tables/lib/freeze';
 import GridDataRow from './GridDataRow.vue';
 import GridFooterRow from './GridFooterRow.vue';
 import GridHeaderRow from './GridHeaderRow.vue';
 import { Button } from '@/components/ui/button';
+import type { FormatRule } from '@/features/tables/lib/formats';
 import type { ColumnMeta, RowData, TableSort } from '@/types';
 
-defineProps<{
+const props = defineProps<{
+    // Which table, to keep its frozen columns by; none keeps nothing
+    tableKey?: string | null;
     columns: ColumnMeta[];
     rows: RowData[];
     selectedRowIds: number[];
@@ -16,6 +22,8 @@ defineProps<{
     // A search or filter is hiding rows, so "nothing here" means something else
     isFiltered: boolean;
     densityPaddingClass: string;
+    // The table's colour rules
+    rules?: FormatRule[];
 }>();
 
 const emit = defineEmits<{
@@ -38,12 +46,37 @@ const emit = defineEmits<{
     (e: 'resize-column', columnName: string, width: number): void;
     (e: 'open-add-column'): void;
 }>();
+
+// The first so many columns kept in sight while the rest scroll: this
+// person's own way of reading this table, kept on this browser
+const freezes = useLocalStorage<Record<string, number>>(
+    'zyrenn.tables.frozen',
+    {},
+);
+const asked = computed(() =>
+    Math.min(props.columns.length, freezes.value[props.tableKey ?? ''] ?? 0),
+);
+// Never so many that they cover the rest: as many as fit in most of the width
+const grid = ref<HTMLElement | null>(null);
+const { width: across } = useElementSize(grid);
+const frozen = computed(() =>
+    frozenThatFit(
+        props.columns.map((column) => column.width || 180),
+        asked.value,
+        across.value,
+    ),
+);
+const freeze = (count: number) => {
+    freezes.value = { ...freezes.value, [props.tableKey ?? '']: count };
+};
 </script>
 
 <template>
     <div
+        ref="grid"
         class="bg-card relative min-h-0 flex-1 overflow-auto rounded-lg border text-sm shadow-xs"
         data-test="table-grid"
+        :data-frozen="frozen"
     >
         <div class="flex w-full min-w-max flex-col">
             <GridHeaderRow
@@ -61,6 +94,8 @@ const emit = defineEmits<{
                     (name, width) => emit('resize-column', name, width)
                 "
                 @open-add-column="emit('open-add-column')"
+                :frozen="frozen"
+                @freeze="freeze"
             />
 
             <GridDataRow
@@ -71,6 +106,8 @@ const emit = defineEmits<{
                 :columns="columns"
                 :is-selected="selectedRowIds.includes(row.id)"
                 :density-padding-class="densityPaddingClass"
+                :rules="rules"
+                :frozen="frozen"
                 @toggle-row-selection="emit('toggle-row-selection', $event)"
                 @patch-cell="
                     (id, column, value, index) =>
@@ -92,6 +129,7 @@ const emit = defineEmits<{
                 v-if="columns.some((column) => column.summary)"
                 :columns="columns"
                 :rows="rows"
+                :frozen="frozen"
             />
         </div>
 

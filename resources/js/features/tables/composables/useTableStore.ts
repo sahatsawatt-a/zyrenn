@@ -7,6 +7,7 @@ import type {
     TableDensity,
     TableParameter,
 } from '@/types';
+import type { FormatRule } from '@/features/tables/lib/formats';
 import { useColumns } from './useColumns';
 import { useRows } from './useRows';
 import { useTableExport } from './useTableExport';
@@ -15,15 +16,21 @@ import { useTableHistory } from './useTableHistory';
 import { useTableSort } from './useTableSort';
 import {
     activeTable,
+    activeView,
     columns,
     density,
+    filterGroups,
+    filterMatch,
     filters,
+    formatRules,
     isLoading,
     parameters,
     rows,
     searchQuery,
+    savedViews,
     selectedRowIds,
     sort,
+    storedHidden,
 } from './useTableState';
 import { useTableSync } from './useTableSync';
 
@@ -64,6 +71,11 @@ export function useTableStore() {
         density.value = tableDensity;
         searchQuery.value = '';
         filters.value = [];
+        filterMatch.value = 'and';
+        filterGroups.value = [];
+        formatRules.value = [];
+        savedViews.value = [];
+        activeView.value = null;
         sort.value = null;
         selectedRowIds.value = [];
         history.clear();
@@ -157,6 +169,53 @@ export function useTableStore() {
             rows.value.push(saved.row);
             recordNewRow(saved.row);
         }
+    };
+
+    /**
+     * Rows from a file, a part at a time, at the end. One undo takes them all
+     * back. Answers how many went in; null when the first part was refused.
+     */
+    const importRows = async (
+        values: Record<string, unknown>[],
+    ): Promise<number | null> => {
+        const IN_ONE_GO = 1000;
+        const added: RowData[] = [];
+
+        for (let at = 0; at < values.length; at += IN_ONE_GO) {
+            const part = values.slice(at, at + IN_ONE_GO);
+            const saved = sync.saving.value
+                ? await sync.importRows(part)
+                : {
+                      rows: part.map((one) =>
+                          rowModule.addRow(one as Partial<RowData>),
+                      ),
+                  };
+
+            if (!saved) {
+                break;
+            }
+
+            if (sync.saving.value) {
+                rows.value.push(...saved.rows);
+            }
+
+            added.push(...saved.rows);
+        }
+
+        if (!added.length) {
+            return null;
+        }
+
+        const ids = added.map((row) => row.id);
+        const first = rows.value.findIndex((row) => row.id === ids[0]);
+
+        history.record({
+            undo: () => removeRows(ids),
+            redo: () =>
+                restoreRows(added.map((row, at) => ({ row, at: first + at }))),
+        });
+
+        return added.length;
     };
 
     const duplicateRow = async (rowId: number): Promise<void> => {
@@ -332,6 +391,30 @@ export function useTableStore() {
         }
     };
 
+    // Rules are sent in the order they were set, so the last one is what stays
+    let rulesSaved: Promise<unknown> = Promise.resolve();
+
+    const putFormatRules = (next: FormatRule[]): void => {
+        formatRules.value = next;
+
+        if (sync.saving.value) {
+            rulesSaved = rulesSaved.then(() =>
+                sync.updateTable({ format_rules: next }),
+            );
+        }
+    };
+
+    /** The table's colour rules, changed in one step to undo. */
+    const setFormatRules = (next: FormatRule[]): void => {
+        const before = formatRules.value;
+
+        putFormatRules(next);
+        history.record({
+            undo: () => putFormatRules(before),
+            redo: () => putFormatRules(next),
+        });
+    };
+
     const deleteColumn = (columnName: string): void => {
         const column = columns.value.find((item) => item.name === columnName);
 
@@ -395,37 +478,48 @@ export function useTableStore() {
         });
     };
 
-    const toggleColumnVisibility = (columnName: string): void => {
-        colModule.toggleColumnVisibility(columnName);
-
+    // A column shown or hidden: for everyone, unless a saved view is on, when it
+    // only changes what is on this screen until the view is updated
+    const putHidden = (columnName: string, hidden: boolean): void => {
         const column = columns.value.find((item) => item.name === columnName);
 
-        if (column) {
-            void sync.updateColumn(columnName, { hidden: column.hidden });
+        if (!column) {
+            return;
+        }
 
-            const hidden = column.hidden;
+        column.hidden = hidden;
 
-            history.record({
-                undo: () => putInColumn(columnName, { hidden: !hidden }),
-                redo: () => putInColumn(columnName, { hidden }),
-            });
+        if (activeView.value === null) {
+            storedHidden.set(columnName, hidden);
+            void sync.updateColumn(columnName, { hidden });
         }
     };
 
-    const showAllColumns = (): void => {
-        const hidden = columns.value.filter((column) => column.hidden);
+    const toggleColumnVisibility = (columnName: string): void => {
+        const column = columns.value.find((item) => item.name === columnName);
 
-        const names = hidden.map((column) => column.name);
+        if (!column || column.isPrimary) {
+            return;
+        }
 
-        colModule.showAllColumns();
-        names.forEach(
-            (name) => void sync.updateColumn(name, { hidden: false }),
-        );
+        const hidden = !column.hidden;
+
+        putHidden(columnName, hidden);
         history.record({
-            undo: () =>
-                names.forEach((name) => putInColumn(name, { hidden: true })),
-            redo: () =>
-                names.forEach((name) => putInColumn(name, { hidden: false })),
+            undo: () => putHidden(columnName, !hidden),
+            redo: () => putHidden(columnName, hidden),
+        });
+    };
+
+    const showAllColumns = (): void => {
+        const names = columns.value
+            .filter((column) => column.hidden)
+            .map((column) => column.name);
+
+        names.forEach((name) => putHidden(name, false));
+        history.record({
+            undo: () => names.forEach((name) => putHidden(name, true)),
+            redo: () => names.forEach((name) => putHidden(name, false)),
         });
     };
 
@@ -491,12 +585,22 @@ export function useTableStore() {
         isLoading,
         searchQuery,
         filters,
+        filterMatch,
+        filterGroups,
+        filterCount: filterModule.filterCount,
+        filtersGrouped: filterModule.filtersGrouped,
+        addGroup: filterModule.addGroup,
+        removeGroup: filterModule.removeGroup,
+        addToGroup: filterModule.addToGroup,
+        removeFromGroup: filterModule.removeFromGroup,
         sort,
         density,
         columns,
         rows,
         selectedRowIds,
         parameters,
+        formatRules,
+        setFormatRules,
         saveStatus: sync.status,
         flush: sync.flush,
         updateTable: sync.updateTable,
@@ -507,6 +611,7 @@ export function useTableStore() {
         deleteSelectedRows,
         deleteRow,
         addColumn,
+        importRows,
         updateColumn,
         saveFormulaColumn,
         saveParameters,

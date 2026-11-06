@@ -1,0 +1,113 @@
+import { describe, expect, it } from 'vitest';
+import type { ColumnMeta } from '@/types';
+import { castCell, guessMatches, parseCsv, prepareRows } from './csvImport';
+
+const column = (name: string, type: string, label = name) =>
+    ({ name, label, type }) as ColumnMeta;
+
+describe('parseCsv', () => {
+    it('reads quotes, commas and line breaks inside them', () => {
+        expect(parseCsv('a,b\r\n"x, y","say ""hi""\nthere"\n')).toEqual([
+            ['a', 'b'],
+            ['x, y', 'say "hi"\nthere'],
+        ]);
+    });
+
+    it('drops a byte-order mark and empty lines', () => {
+        expect(parseCsv('﻿a,b\n\n1,2\n,\n')).toEqual([
+            ['a', 'b'],
+            ['1', '2'],
+        ]);
+    });
+
+    it('finds semicolons and tabs, as other spreadsheets write', () => {
+        expect(parseCsv('a;b\n1,5;2\n')).toEqual([
+            ['a', 'b'],
+            ['1,5', '2'],
+        ]);
+        expect(parseCsv('a\tb\n1\t2')).toEqual([
+            ['a', 'b'],
+            ['1', '2'],
+        ]);
+    });
+
+    it('reads Thai', () => {
+        expect(parseCsv('ชื่อ,ราคา\nกาแฟ,50')).toEqual([
+            ['ชื่อ', 'ราคา'],
+            ['กาแฟ', '50'],
+        ]);
+    });
+});
+
+describe('castCell', () => {
+    it('reads numbers with their marks', () => {
+        expect(castCell('numeric', '1,234.5')).toBe(1234.5);
+        expect(castCell('currency', '฿1,000')).toBe(1000);
+        expect(castCell('percent', '12%')).toBe(12);
+        expect(castCell('integer', '12.5')).toBeUndefined();
+        expect(castCell('numeric', 'abc')).toBeUndefined();
+        expect(castCell('numeric', '')).toBeNull();
+    });
+
+    it('reads dates day first, ISO as it is, Buddhist years brought back', () => {
+        expect(castCell('date', '2026-11-05')).toBe('2026-11-05');
+        expect(castCell('date', '5/11/2026')).toBe('2026-11-05');
+        expect(castCell('date', '05-11-2569')).toBe('2026-11-05');
+        expect(castCell('date', '11/25/2026')).toBe('2026-11-25');
+        expect(castCell('date', '31/02/2026')).toBeUndefined();
+        expect(castCell('date', 'soon')).toBeUndefined();
+    });
+
+    it('reads yes and no', () => {
+        expect(castCell('boolean', 'YES')).toBe(true);
+        expect(castCell('boolean', '0')).toBe(false);
+        expect(castCell('boolean', 'maybe')).toBeUndefined();
+    });
+
+    it('splits a multi-select', () => {
+        expect(castCell('multi_select', 'a, b;c')).toEqual(['a', 'b', 'c']);
+        expect(castCell('multi_select', '')).toEqual([]);
+    });
+});
+
+describe('matching', () => {
+    const columns = [
+        column('id', 'integer'),
+        column('name', 'varchar', 'Name'),
+        column('cost', 'numeric', 'Cost'),
+        column('total', 'formula', 'Total'),
+    ];
+    columns[0].isPrimary = true;
+
+    it('goes by name in any case, each column once, never a formula or the id', () => {
+        expect(
+            guessMatches(
+                ['NAME', 'name', 'cost', 'Total', 'id', 'Other'],
+                columns,
+            ),
+        ).toEqual(['name', null, 'cost', null, null, null]);
+    });
+
+    it('counts what could not be read and leaves it empty', () => {
+        const { rows, unread } = prepareRows(
+            [
+                ['Tea', '5'],
+                ['Cake', 'free'],
+            ],
+            ['name', 'cost'],
+            columns,
+        );
+
+        expect(rows).toEqual([
+            { name: 'Tea', cost: 5 },
+            { name: 'Cake', cost: null },
+        ]);
+        expect(unread).toEqual({ Cost: 1 });
+    });
+
+    it('leaves out a column not matched', () => {
+        expect(
+            prepareRows([['Tea', '5']], ['name', null], columns).rows,
+        ).toEqual([{ name: 'Tea' }]);
+    });
+});

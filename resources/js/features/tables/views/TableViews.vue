@@ -5,6 +5,7 @@ import TableCalendarView from '@/features/tables/views/TableCalendarView.vue';
 import TableChartView from '@/features/tables/views/TableChartView.vue';
 import TableGalleryView from '@/features/tables/views/TableGalleryView.vue';
 import TableGridView from '@/features/tables/views/TableGridView.vue';
+import type { FormatRule } from '@/features/tables/lib/formats';
 import type { TableViewName, ViewOptions } from '@/features/tables/views/views';
 import type { ColumnMeta, RowData } from '@/types';
 
@@ -17,6 +18,8 @@ const props = defineProps<{
     rows: RowData[];
     options: ViewOptions;
     shown?: number;
+    // The table's colour rules, for a table drawn as a table
+    rules?: FormatRule[];
 }>();
 
 // The map brings the map's code with it; most tables never show one
@@ -30,7 +33,12 @@ const visible = computed(() =>
 </script>
 
 <template>
-    <TableGridView v-if="view === 'table'" :columns="visible" :rows="rows" />
+    <TableGridView
+        v-if="view === 'table'"
+        :columns="visible"
+        :rows="rows"
+        :rules="rules"
+    />
     <TableGalleryView
         v-else-if="view === 'gallery'"
         :columns="columns"

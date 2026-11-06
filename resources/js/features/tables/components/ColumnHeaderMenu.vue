@@ -20,7 +20,11 @@ import type { ColumnMeta } from '@/types';
 // The class a header gives this lands on the button, not the menu around it
 defineOptions({ inheritAttrs: false });
 
-const props = defineProps<{ column: ColumnMeta }>();
+const props = defineProps<{
+    column: ColumnMeta;
+    // Whether any columns are frozen
+    frozen?: number;
+}>();
 
 const emit = defineEmits<{
     (e: 'edit', column: ColumnMeta): void;
@@ -28,6 +32,8 @@ const emit = defineEmits<{
     (e: 'hide', column: string): void;
     (e: 'duplicate', column: string): void;
     (e: 'delete', column: string): void;
+    (e: 'freeze', column: string): void;
+    (e: 'unfreeze'): void;
 }>();
 </script>
 
@@ -61,6 +67,20 @@ const emit = defineEmits<{
                 @select="emit('hide', props.column.name)"
             >
                 <EyeOff /> Hide field
+            </DropdownMenuItem>
+            <!-- The columns up to this one stay put while the rest scroll -->
+            <DropdownMenuItem
+                data-test="column-freeze"
+                @select="emit('freeze', props.column.name)"
+            >
+                Freeze up to this column
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                v-if="frozen"
+                data-test="column-unfreeze"
+                @select="emit('unfreeze')"
+            >
+                Unfreeze columns
             </DropdownMenuItem>
             <DropdownMenuItem @select="emit('duplicate', props.column.name)">
                 <Copy /> Duplicate field

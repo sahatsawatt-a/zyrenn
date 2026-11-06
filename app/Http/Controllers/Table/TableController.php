@@ -10,6 +10,8 @@ use App\Models\Table\TableColumn;
 use App\Models\Table\TableFolder;
 use App\Support\Formula\FormulaError;
 use App\Support\Live\Live;
+use App\Support\Table\SavedViews;
+use App\Support\Table\TableFormats;
 use App\Support\Table\TableFormulas;
 use App\Support\Table\TableLooks;
 use App\Support\Table\TableStorage;
@@ -90,6 +92,10 @@ class TableController extends Controller
             'breadcrumbs' => self::crumbs($table->folder),
             // How this person last looked at it: the grid, or one of the views
             'look' => TableLooks::of($request->user(), $table),
+            // Its colour rules, the same for everyone who may see it
+            'formats' => TableFormats::of($table),
+            // Its saved views, shared with everyone who may see it
+            'views' => SavedViews::of($table),
         ]);
     }
 
@@ -133,7 +139,20 @@ class TableController extends Controller
             'parameters' => ['sometimes', 'array', 'max:'.TableFormulas::MAX_PARAMETERS],
             'parameters.*.name' => ['required', 'string', 'max:40'],
             'parameters.*.value' => ['present'],
+            'format_rules' => ['sometimes', 'array', 'max:'.TableFormats::MOST_RULES],
+            'format_rules.*.id' => ['required', 'string', 'max:64'],
+            'format_rules.*.column' => ['required', 'string', 'max:64'],
+            'format_rules.*.condition' => ['required', Rule::in(TableFormats::CONDITIONS)],
+            'format_rules.*.value' => ['nullable', 'string', 'max:200'],
+            'format_rules.*.upTo' => ['nullable', 'string', 'max:200'],
+            'format_rules.*.tone' => ['required', Rule::in(TableFormats::TONES)],
+            'format_rules.*.scope' => ['required', Rule::in(TableFormats::SCOPES)],
         ]);
+
+        if (array_key_exists('format_rules', $validated)) {
+            $table->format_rules = TableFormats::clean($table, array_values($validated['format_rules']));
+            unset($validated['format_rules']);
+        }
 
         if (array_key_exists('parameters', $validated)) {
             try {
@@ -157,6 +176,7 @@ class TableController extends Controller
         $table->fill($validated);
         $looksDifferent = $table->isDirty(['title', 'density']);
         $reworked = $table->isDirty('parameters');
+        $recoloured = $table->isDirty('format_rules');
         $table->save();
 
         if ($looksDifferent) {
@@ -166,6 +186,10 @@ class TableController extends Controller
         // Every formula may come out differently; others load the table again
         if ($reworked) {
             Live::tell(new TableChanged($table, 'reload'));
+        }
+
+        if ($recoloured) {
+            Live::tell(new TableChanged($table, 'formats'));
         }
 
         // The grid saves with fetch; the tables list moves tables through Inertia

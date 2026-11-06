@@ -27,6 +27,7 @@ use Illuminate\Support\Carbon;
  * @property string $title
  * @property string $density
  * @property list<array{name: string, value: mixed}>|null $parameters
+ * @property list<array<string, mixed>>|null $format_rules
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -57,6 +58,8 @@ class Table extends Model
         return [
             // Named values its formulas share, in the order they are shown
             'parameters' => 'array',
+            // Its colour rules, in the order they are tried (TableFormats)
+            'format_rules' => 'array',
         ];
     }
 
@@ -89,5 +92,15 @@ class Table extends Model
     public function columns(): HasMany
     {
         return $this->hasMany(TableColumn::class, 'table_id')->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Get the table's saved views, in the order they were made.
+     *
+     * @return HasMany<TableSavedView, $this>
+     */
+    public function views(): HasMany
+    {
+        return $this->hasMany(TableSavedView::class, 'table_id')->orderBy('id');
     }
 }

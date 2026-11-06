@@ -7,6 +7,8 @@ export type TableChange =
     | { change: 'rows.deleted'; ids: number[] }
     | { change: 'table'; title: string; density: TableDensity }
     | { change: 'reload' }
+    | { change: 'formats' }
+    | { change: 'views' }
     | { change: 'deleted' };
 
 /**

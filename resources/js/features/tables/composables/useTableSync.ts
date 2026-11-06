@@ -157,6 +157,8 @@ function createSync() {
             run(() => api.deleteRows(activeTable.value, ids)),
         restoreRows: (restored: RowData[]) =>
             run(() => api.restoreRows(activeTable.value, restored)),
+        importRows: (values: Record<string, unknown>[]) =>
+            run(() => api.importRows(activeTable.value, values)),
         createColumn: (column: Parameters<typeof api.createColumn>[1]) =>
             run(() => api.createColumn(activeTable.value, column)),
         updateColumn: (column: string, changes: ColumnChanges) =>

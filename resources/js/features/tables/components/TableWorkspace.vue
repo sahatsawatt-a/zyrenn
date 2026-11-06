@@ -17,7 +17,11 @@ import TableParameters from './TableParameters.vue';
 import TableToolbar from './TableToolbar.vue';
 import {
     activeTable,
+    activeView,
     columns,
+    lookOptions,
+    lookView,
+    personalLook,
     selectedRowIds,
 } from '@/features/tables/composables/useTableState';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
@@ -103,8 +107,8 @@ const tabs = computed(() =>
         { value: 'map', label: 'Map', icon: MapIcon, on: has(['location']) },
     ].filter((tab) => tab.on),
 );
-const chosen = ref<TableLook['view']>('grid');
-const options = ref<ViewOptions>({});
+const chosen = lookView;
+const options = lookOptions;
 // One taken away with its column goes back to the grid
 const view = computed(() =>
     tabs.value.some((tab) => tab.value === chosen.value)
@@ -115,14 +119,24 @@ const view = computed(() =>
 watch(
     () => props.look,
     (look) => {
-        chosen.value = look?.view ?? 'grid';
-        options.value = look?.options ?? {};
+        personalLook.value = {
+            view: look?.view ?? 'grid',
+            options: look?.options ?? {},
+        };
+
+        // A saved view the table opened on decides, until it is left
+        if (activeView.value === null) {
+            chosen.value = personalLook.value.view;
+            options.value = personalLook.value.options;
+        }
     },
     { immediate: true },
 );
 
 // Each a click, so sent as it is made
 const keep = () => {
+    personalLook.value = { view: chosen.value, options: options.value };
+
     if (activeTable.value) {
         void saveLook(activeTable.value, {
             view: chosen.value,
@@ -199,7 +213,7 @@ const densityPaddingClass = computed(() => {
 });
 
 const isFiltered = computed(
-    () => !!store.searchQuery.value || store.filters.value.length > 0,
+    () => !!store.searchQuery.value || store.filterCount.value > 0,
 );
 
 const clearFilters = () => {
@@ -351,6 +365,7 @@ const duplicateSelected = () => {
         </div>
         <GridViewGrid
             v-else
+            :table-key="store.activeTable.value"
             :columns="store.visibleColumns.value"
             :rows="store.filteredRows.value"
             :selected-row-ids="store.selectedRowIds.value"
@@ -359,6 +374,7 @@ const duplicateSelected = () => {
             :is-partially-selected="store.isPartiallySelected.value"
             :is-filtered="isFiltered"
             :density-padding-class="densityPaddingClass"
+            :rules="store.formatRules.value"
             @select-all="(checked) => store.handleSelectAll(checked)"
             @toggle-row-selection="(id) => store.toggleRowSelection(id)"
             @patch-cell="

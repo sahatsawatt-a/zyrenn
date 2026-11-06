@@ -5,7 +5,10 @@ import { toast } from 'vue-sonner';
 import { useDebounceFn, useEventListener } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref, watch, watchEffect } from 'vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
+import SavedViews from '@/features/tables/components/SavedViews.vue';
 import TableWorkspace from '@/features/tables/components/TableWorkspace.vue';
+import { useSavedViews } from '@/features/tables/composables/useSavedViews';
+import type { SavedView } from '@/features/tables/lib/savedViews';
 import type { TableLook } from '@/features/tables/views/views';
 import { Button } from '@/components/ui/button';
 import {
@@ -23,8 +26,10 @@ import {
     upsertRow,
 } from '@/features/tables/composables/useTableLive';
 import type { TableChange } from '@/features/tables/composables/useTableLive';
+import type { FormatRule } from '@/features/tables/lib/formats';
 import {
     columns,
+    formatRules,
     parameters,
     people,
     rows,
@@ -56,6 +61,10 @@ const props = defineProps<{
     rows: RowData[];
     // Named values its formulas share
     parameters: TableParameter[];
+    // Its colour rules; none from a page built before them
+    formats?: FormatRule[];
+    // Its saved views; none from a page built before them
+    views?: SavedView[];
     // Who a "user" column can name
     people: string[];
     // The folders the table sits in, top level first
@@ -65,6 +74,7 @@ const props = defineProps<{
 }>();
 
 const store = useTableStore();
+const saved = useSavedViews();
 const title = ref(props.table.title);
 const savedAt = ref(props.table.updated_at);
 
@@ -83,6 +93,8 @@ const open = () => {
     savedAt.value = props.table.updated_at;
     people.value = props.people;
     parameters.value = props.parameters;
+    formatRules.value = props.formats ?? [];
+    saved.open(props.views ?? []);
     opening = false;
 };
 
@@ -95,6 +107,7 @@ const reload = () =>
             columns.value = props.columns;
             rows.value = props.rows;
             parameters.value = props.parameters;
+            saved.columnsCameBack();
         },
     });
 
@@ -164,6 +177,23 @@ const { others } = usePresence(
                     break;
                 case 'reload':
                     reload();
+                    break;
+                // These two may come together: neither reload stops the other
+                case 'views':
+                    router.reload({
+                        only: ['views'],
+                        async: true,
+                        onSuccess: () => saved.heard(props.views ?? []),
+                    });
+                    break;
+                case 'formats':
+                    router.reload({
+                        only: ['formats'],
+                        async: true,
+                        onSuccess: () => {
+                            formatRules.value = props.formats ?? [];
+                        },
+                    });
                     break;
                 case 'deleted':
                     // One's own delete is heard here too: the server says where to go
@@ -266,6 +296,7 @@ onBeforeUnmount(() => {
             </span>
 
             <div class="ml-auto flex items-center gap-1">
+                <SavedViews :editable="editable" />
                 <PresenceAvatars :others="others" class="mr-2" />
                 <NoteBacklinks folded kind="table" :page="props.table.ref_id" />
                 <Button

@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { frozenStyle } from '@/features/tables/lib/freeze';
+import { computed } from 'vue';
 import { cellText } from '@/features/tables/composables/cellText';
 import { ArrowDown, ArrowUp, Plus } from '@lucide/vue';
 import ColumnHeaderMenu from './ColumnHeaderMenu.vue';
@@ -8,14 +10,20 @@ import { formatCurrency } from '@/features/tables/composables/useCellCell';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
 import type { ColumnMeta, TableSort } from '@/types';
 
-defineProps<{
+const props = defineProps<{
     columns: ColumnMeta[];
     sort: TableSort | null;
     isAllSelected: boolean;
     isPartiallySelected: boolean;
+    // How many columns stay put at the left
+    frozen?: number;
 }>();
+const widths = computed(() =>
+    props.columns.map((column) => column.width || 180),
+);
 
 const emit = defineEmits<{
+    (e: 'freeze', count: number): void;
     (e: 'select-all', checked: boolean): void;
     (e: 'edit-column', column: ColumnMeta): void;
     (e: 'sort-column', name: string, direction: 'asc' | 'desc'): void;
@@ -121,12 +129,16 @@ const autoFit = (column: ColumnMeta) => {
         </div>
 
         <div
-            v-for="column in columns"
+            v-for="(column, index) in columns"
             :key="column.name"
             data-test="column-header"
             :data-column="column.name"
-            :style="{ width: `${column.width || 180}px` }"
-            class="group border-border/60 relative flex shrink-0 items-center gap-1.5 border-r pr-1 pl-3"
+            :data-frozen="index < (frozen ?? 0) || undefined"
+            :style="{
+                width: `${column.width || 180}px`,
+                ...frozenStyle(widths, index, frozen ?? 0),
+            }"
+            class="group border-border/60 relative flex shrink-0 items-center gap-1.5 border-r bg-inherit pr-1 pl-3"
         >
             <component
                 :is="columnIcon(column.type)"
@@ -156,6 +168,9 @@ const autoFit = (column: ColumnMeta) => {
                 @hide="emit('hide-column', $event)"
                 @duplicate="emit('duplicate-column', $event)"
                 @delete="emit('delete-column', $event)"
+                @freeze="emit('freeze', index + 1)"
+                @unfreeze="emit('freeze', 0)"
+                :frozen="frozen"
             />
 
             <div

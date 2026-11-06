@@ -372,4 +372,33 @@ class TableTest extends TestCase
             ->postJson(route('tables.rows.restore', $table), ['rows' => [['id' => 999, 'values' => []]]])
             ->assertForbidden();
     }
+
+    public function test_rows_come_in_from_a_file_all_or_none()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create();
+        $this->addColumn($user, $table, 'Name', 'varchar');
+        $this->addColumn($user, $table, 'Cost', 'numeric');
+
+        $this->actingAs($user)->postJson(route('tables.rows.import', $table), ['rows' => [
+            ['name' => 'Tea', 'cost' => 5],
+            ['name' => 'Cake', 'cost' => null],
+        ]])
+            ->assertCreated()
+            ->assertJsonCount(2, 'rows')
+            ->assertJsonPath('rows.0.name', 'Tea')
+            ->assertJsonPath('rows.1.name', 'Cake');
+        $this->assertCount(2, TableStorage::rows($table->fresh()));
+
+        // A column it doesn't have: refused, and none of them kept
+        $this->actingAs($user)->postJson(route('tables.rows.import', $table), ['rows' => [
+            ['name' => 'Coffee'],
+            ['nothing' => 'x'],
+        ]])->assertUnprocessable();
+        $this->assertCount(2, TableStorage::rows($table->fresh()));
+
+        $this->actingAs(User::factory()->create())
+            ->postJson(route('tables.rows.import', $table), ['rows' => [['name' => 'x']]])
+            ->assertForbidden();
+    }
 }

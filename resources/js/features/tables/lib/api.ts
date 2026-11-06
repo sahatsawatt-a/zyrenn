@@ -5,6 +5,9 @@ import { xsrfToken } from '@/lib/utils';
 import { look as lookRoute, update as updateTableRoute } from '@/routes/tables';
 import * as columnRoutes from '@/routes/tables/columns';
 import * as rowRoutes from '@/routes/tables/rows';
+import * as viewRoutes from '@/routes/tables/views';
+import type { FormatRule } from '@/features/tables/lib/formats';
+import type { SavedView, ViewSettings } from '@/features/tables/lib/savedViews';
 import type { TableLook } from '@/features/tables/views/views';
 import type {
     ColumnMeta,
@@ -86,6 +89,11 @@ export const restoreRows = (table: string, rows: RowData[]) =>
         rows: rows.map(({ id, ...values }) => ({ id, values })),
     });
 
+export const importRows = (table: string, rows: Record<string, unknown>[]) =>
+    send<{ rows: RowData[] }>(rowRoutes.importMethod.url(table), 'POST', {
+        rows,
+    });
+
 export const createColumn = (
     table: string,
     column: ColumnChanges & Pick<ColumnMeta, 'label' | 'type'>,
@@ -115,9 +123,32 @@ export const updateTable = (
         title?: string;
         density?: TableDensity;
         parameters?: TableParameter[];
+        format_rules?: FormatRule[];
     },
 ) =>
     send<{ updated_at: string }>(updateTableRoute.url(table), 'PATCH', changes);
+
+export const createView = (
+    table: string,
+    view: { name: string; settings: ViewSettings },
+) => send<{ views: SavedView[] }>(viewRoutes.store.url(table), 'POST', view);
+
+export const updateView = (
+    table: string,
+    view: string,
+    changes: { name?: string; settings?: ViewSettings; is_default?: boolean },
+) =>
+    send<{ views: SavedView[] }>(
+        viewRoutes.update.url({ table, view }),
+        'PATCH',
+        changes,
+    );
+
+export const deleteView = (table: string, view: string) =>
+    send<{ views: SavedView[] }>(
+        viewRoutes.destroy.url({ table, view }),
+        'DELETE',
+    );
 
 /** How this person is looking at the table: kept for them alone. */
 export const saveLook = (table: string, look: TableLook) =>

@@ -42,6 +42,22 @@ const SWATCH: Record<Tone, string> = {
     slate: 'bg-slate-400',
 };
 
+// A colour rule's fill. Solid, mixed into the card, so a row's pinned number cell
+// can inherit it and what scrolls beneath doesn't show through
+const FILL: Record<Tone, string> = {
+    amber: 'bg-[color-mix(in_oklab,var(--color-amber-400)_30%,var(--card))]',
+    sky: 'bg-[color-mix(in_oklab,var(--color-sky-400)_30%,var(--card))]',
+    purple: 'bg-[color-mix(in_oklab,var(--color-purple-400)_30%,var(--card))]',
+    emerald:
+        'bg-[color-mix(in_oklab,var(--color-emerald-400)_30%,var(--card))]',
+    fuchsia:
+        'bg-[color-mix(in_oklab,var(--color-fuchsia-400)_30%,var(--card))]',
+    indigo: 'bg-[color-mix(in_oklab,var(--color-indigo-400)_30%,var(--card))]',
+    rose: 'bg-[color-mix(in_oklab,var(--color-rose-400)_30%,var(--card))]',
+    cyan: 'bg-[color-mix(in_oklab,var(--color-cyan-400)_30%,var(--card))]',
+    slate: 'bg-[color-mix(in_oklab,var(--color-slate-400)_30%,var(--card))]',
+};
+
 /** The tone a stored colour means, whether a name or an old class string. */
 export function toneOf(color?: string | null): Tone {
     const name = color?.match(/^[a-z]+$/)
@@ -53,6 +69,10 @@ export function toneOf(color?: string | null): Tone {
 
 /** The classes for a choice's chip. */
 export const chipClass = (color?: string | null): string => CHIP[toneOf(color)];
+
+/** The class for a cell or row a colour rule has coloured. */
+export const fillClass = (tone?: Tone | null): string =>
+    tone ? FILL[tone] : '';
 
 /** The classes for a round sample of the tone, as the colour picker shows it. */
 export const swatchClass = (tone: Tone): string => SWATCH[tone];
