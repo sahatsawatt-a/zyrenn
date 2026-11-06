@@ -1,27 +1,38 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { ChartNoAxesCombined, ChevronRight, Plus } from '@lucide/vue';
+import {
+    Box,
+    ChartNoAxesCombined,
+    ChevronRight,
+    Plus,
+    Presentation,
+} from '@lucide/vue';
 import { useLocalStorage } from '@vueuse/core';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import type { Component } from 'vue';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
-    SidebarMenuBadge,
     SidebarMenuButton,
     SidebarMenuItem,
     SidebarProvider,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
+import { sidebarSections } from '@/lib/appFamilies';
+import type { AppFamily } from '@/lib/appFamilies';
 import { APPS, appHref } from '@/lib/apps';
 import type { RouteDefinition } from '@/wayfinder';
 import type { AppGroup, AppKey } from '@/types/apps';
+import AppEntry from './AppEntry.vue';
 
 // A space's apps as the sidebar lists them: Dashboard first, then each group
 // under its heading, folding, the fold remembered by whoever folded it. The
 // same drawing makes the admin's preview of a project type (`preview`):
 // nothing to click, nothing remembered, and the apps a new project starts
-// without drawn faded rather than left out.
+// without drawn faded rather than left out. Apps on one engine show as one
+// entry that unfolds (lib/appFamilies); with the sidebar drawn as icons, they
+// are icons like any others, one click from where they go.
 const props = withDefaults(
     defineProps<{
         groups: AppGroup[];
@@ -64,17 +75,49 @@ const fold = (group: AppGroup) => {
         : [...folded.value, group.title];
 };
 
-// The apps of a group that are there: one's own space has no project-only ones
-const appsOf = (group: AppGroup) =>
-    group.apps.filter(
-        (key) => APPS[key] && (props.project || !APPS[key].projectOnly),
-    );
-
+// The apps that are there: one's own space has no project-only ones
 const shown = computed(() =>
-    props.groups
-        .map((group) => ({ group, apps: appsOf(group) }))
-        .filter(({ apps }) => apps.length > 0),
+    sidebarSections(
+        props.groups,
+        (key) => !!APPS[key] && (!!props.project || !APPS[key].projectOnly),
+    ),
 );
+
+const FAMILY_ICONS: Record<string, Component> = {
+    boards: Presentation,
+    '3d': Box,
+};
+
+// Families left open, each person's own, kept in their browser. One holding the
+// page you are on opens by itself, until you close it
+const opened = useLocalStorage<string[]>('sidebar.families', []);
+const shut = ref<string[]>([]);
+
+const isIn = (apps: AppKey[]) =>
+    apps.some((key) => {
+        const href = appHref(key, props.project);
+
+        return !!href && isCurrentUrl(href, undefined, true);
+    });
+
+const isOpen = (family: AppFamily, apps: AppKey[]) =>
+    props.preview ||
+    opened.value.includes(family.key) ||
+    (isIn(apps) && !shut.value.includes(family.key));
+
+const toggleFamily = (family: AppFamily, apps: AppKey[]) => {
+    const open = isOpen(family, apps);
+
+    opened.value = open
+        ? opened.value.filter((key) => key !== family.key)
+        : [...opened.value, family.key];
+    shut.value = open
+        ? [...shut.value, family.key]
+        : shut.value.filter((key) => key !== family.key);
+};
+
+const nameIn = (family: AppFamily, key: AppKey) =>
+    family.labels?.[key] ?? APPS[key].title;
 </script>
 
 <template>
@@ -108,8 +151,8 @@ const shown = computed(() =>
         </SidebarGroup>
 
         <SidebarGroup
-            v-for="{ group, apps } in shown"
-            :key="group.title ?? apps.join()"
+            v-for="{ group, entries } in shown"
+            :key="group.title ?? entries.length"
             class="group-data-[collapsible=icon]:border-sidebar-border px-2 py-0 group-data-[collapsible=icon]:mt-1 group-data-[collapsible=icon]:border-t group-data-[collapsible=icon]:pt-1"
             :data-group="group.title ?? ''"
         >
@@ -142,41 +185,69 @@ const shown = computed(() =>
                         isFolded(group),
                 }"
             >
-                <SidebarMenuItem
-                    v-for="key in apps"
-                    :key="key"
-                    :class="{ 'opacity-45': preview && off.includes(key) }"
-                    :data-app="key"
+                <template
+                    v-for="entry in entries"
+                    :key="entry.kind === 'app' ? entry.key : entry.family.key"
                 >
-                    <SidebarMenuButton
-                        :as-child="!preview && !!appHref(key, project)"
-                        :is-active="
-                            !preview &&
-                            !!appHref(key, project) &&
-                            isCurrentUrl(appHref(key, project)!)
-                        "
-                        :tooltip="APPS[key].title"
-                    >
-                        <Link
-                            v-if="!preview && appHref(key, project)"
-                            :href="appHref(key, project)!"
+                    <AppEntry
+                        v-if="entry.kind === 'app'"
+                        :app="entry.key"
+                        :name="APPS[entry.key].title"
+                        :project="project"
+                        :preview="preview"
+                        :faded="preview && off.includes(entry.key)"
+                        :badge="badges[entry.key]"
+                    />
+                    <template v-else>
+                        <!-- The entry that unfolds; as icons, only what is in it -->
+                        <SidebarMenuItem
+                            class="group-data-[collapsible=icon]:hidden"
+                            :data-family="entry.family.key"
                         >
-                            <component :is="APPS[key].icon" />
-                            <span>{{ APPS[key].title }}</span>
-                        </Link>
-                        <template v-else>
-                            <component :is="APPS[key].icon" />
-                            <span>{{ APPS[key].title }}</span>
-                        </template>
-                    </SidebarMenuButton>
-                    <SidebarMenuBadge
-                        v-if="badges[key]"
-                        class="bg-primary text-primary-foreground rounded-full"
-                        :data-badge="APPS[key].title"
-                    >
-                        {{ badges[key]! > 99 ? '99+' : badges[key] }}
-                    </SidebarMenuBadge>
-                </SidebarMenuItem>
+                            <SidebarMenuButton
+                                :aria-expanded="
+                                    isOpen(entry.family, entry.apps)
+                                "
+                                :disabled="preview"
+                                data-test="sidebar-family"
+                                @click="toggleFamily(entry.family, entry.apps)"
+                            >
+                                <component
+                                    :is="FAMILY_ICONS[entry.family.key]"
+                                />
+                                <span>{{ entry.family.title }}</span>
+                                <ChevronRight
+                                    v-if="!preview"
+                                    class="ml-auto size-3.5 transition-transform"
+                                    :class="{
+                                        'rotate-90': isOpen(
+                                            entry.family,
+                                            entry.apps,
+                                        ),
+                                    }"
+                                />
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                        <div
+                            class="border-sidebar-border ml-3.5 flex flex-col gap-1 border-l pl-2 group-data-[collapsible=icon]:ml-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:pl-0"
+                            :class="{
+                                hidden: !isOpen(entry.family, entry.apps),
+                            }"
+                            :data-family-apps="entry.family.key"
+                        >
+                            <AppEntry
+                                v-for="key in entry.apps"
+                                :key="key"
+                                :app="key"
+                                :name="nameIn(entry.family, key)"
+                                :project="project"
+                                :preview="preview"
+                                :faded="preview && off.includes(key)"
+                                :badge="badges[key]"
+                            />
+                        </div>
+                    </template>
+                </template>
             </SidebarMenu>
         </SidebarGroup>
 

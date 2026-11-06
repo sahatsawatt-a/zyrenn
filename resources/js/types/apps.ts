@@ -11,6 +11,8 @@ export type AppKey =
     | 'inbox'
     | 'notes'
     | 'boards'
+    // Beside Boards in the sidebar, and on whenever Boards is (lib/appFamilies)
+    | 'presentations'
     | 'tables'
     | 'exercises'
     | 'drive'

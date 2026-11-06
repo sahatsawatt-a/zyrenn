@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { Switch } from '@/components/ui/switch';
+import { IN_HELP } from '@/lib/appFamilies';
 import { APPS } from '@/lib/apps';
 import type { AppGroup, AppKey } from '@/types/apps';
 
@@ -23,7 +24,9 @@ const shown = computed(() =>
             group,
             apps: group.apps.filter(
                 (key) =>
-                    APPS[key] && !(props.personal && APPS[key].projectOnly),
+                    APPS[key] &&
+                    !IN_HELP.includes(key) &&
+                    !(props.personal && APPS[key].projectOnly),
             ),
         }))
         .filter(({ apps }) => apps.length > 0),

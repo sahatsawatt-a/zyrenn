@@ -2,6 +2,7 @@
 import { Link, router, usePage } from '@inertiajs/vue3';
 import {
     BookOpen,
+    Cpu,
     FolderGit2,
     LayoutTemplate,
     Server,
@@ -11,6 +12,7 @@ import {
 import { watchDebounced } from '@vueuse/core';
 import { computed, onBeforeUnmount } from 'vue';
 import AppLogo from './AppLogo.vue';
+import { appHref } from '@/lib/apps';
 import NavFooter from './NavFooter.vue';
 import NavUser from './NavUser.vue';
 import ProjectSwitcher from './ProjectSwitcher.vue';
@@ -85,14 +87,16 @@ const more = computed(() => {
 });
 
 // Help, and the app's own pages for whoever runs it: apart from the apps
-const helpNavItems: NavItem[] = [
+const helpNavItems = computed<NavItem[]>(() => [
     {
         title: 'Repository',
         href: 'https://github.com/sahatsawatt-a/zyrenn',
         icon: FolderGit2,
     },
     { title: 'Guide', href: guide(), icon: BookOpen },
-];
+    // Every part the app knows, to look up
+    { title: 'Parts', href: appHref('parts', project.value)!, icon: Cpu },
+]);
 
 const adminNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.is_admin

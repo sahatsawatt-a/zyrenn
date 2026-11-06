@@ -18,10 +18,10 @@ await runBoard(
             (await overlay.count()) === 1,
         );
 
-        await menu.getByRole('link', { name: 'Boards', exact: true }).click();
+        await menu.getByRole('link', { name: 'Tables', exact: true }).click();
         await soon(
             'a page chosen in it is gone to',
-            async () => new URL(page.url()).pathname === '/boards',
+            async () => new URL(page.url()).pathname === '/tables',
         );
         await soon(
             'and the menu is closed, its shade with it',

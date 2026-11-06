@@ -15,6 +15,7 @@ import {
     Music,
     MessagesSquare,
     MonitorCheck,
+    MonitorPlay,
     MousePointerClick,
     NotebookPen,
     PencilRuler,
@@ -27,6 +28,8 @@ import {
 import type { Component } from 'vue';
 import { index as agentsIndex } from '@/routes/agents';
 import { index as boardsIndex } from '@/routes/boards';
+import { index as presentationsIndex } from '@/routes/presentations';
+import { index as projectPresentationsIndex } from '@/routes/projects/presentations';
 import { index as checksIndex } from '@/routes/checks';
 import { index as cadIndex } from '@/routes/cad';
 import { index as chatsIndex } from '@/routes/chats';
@@ -120,6 +123,12 @@ export const APPS: Record<AppKey, App> = {
         icon: Presentation,
         about: 'Whiteboards, diagrams and slides.',
         href: owned(boardsIndex, projectBoardsIndex),
+    },
+    presentations: {
+        title: 'Presentations',
+        icon: MonitorPlay,
+        about: 'Slides to show, with the tools for slides.',
+        href: owned(presentationsIndex, projectPresentationsIndex),
     },
     tables: {
         title: 'Tables',
