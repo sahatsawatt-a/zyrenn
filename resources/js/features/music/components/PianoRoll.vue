@@ -16,7 +16,10 @@ import type { Note, SongContent, Track } from '../lib/song';
 import type { StudioPlan } from '../composables/useStudio';
 import BarRuler from './BarRuler.vue';
 import { useLevel } from '../composables/useLevel';
+import { changeByTap } from '../lib/tap';
+import type { TapDoes } from '../lib/tap';
 import Playhead from './Playhead.vue';
+import TapMenu from './TapMenu.vue';
 
 // An instrument track's notes: a row a pitch, the song along. Pressed on an
 // empty place, a note is put there and drawn out as long as it is dragged; a
@@ -109,8 +112,10 @@ const hear = (p: number) => {
     setTimeout(() => emit('up', p), 180);
 };
 
+const tapDoes = ref<TapDoes>('hit');
+
 const startEmpty = (event: PointerEvent) => {
-    if (!props.editable || event.button > 0) {
+    if (!props.editable || event.button > 0 || tapDoes.value !== 'hit') {
         return;
     }
 
@@ -142,6 +147,16 @@ const startEmpty = (event: PointerEvent) => {
 };
 
 const startNote = (event: PointerEvent, note: Note, mode: 'move' | 'size') => {
+    // Changing it, rather than moving it
+    if (tapDoes.value !== 'hit') {
+        if (props.editable) {
+            event.stopPropagation();
+            changeByTap(note, tapDoes.value);
+        }
+
+        return;
+    }
+
     if (!props.editable || event.button > 0) {
         return;
     }
@@ -268,6 +283,7 @@ const background = computed(() => {
                     </SelectItem>
                 </SelectContent>
             </Select>
+            <TapMenu v-model="tapDoes" />
             <Tip text="Put every note on the grid">
                 <Button
                     variant="ghost"
@@ -360,9 +376,20 @@ const background = computed(() => {
                             width: `${Math.max(4, note.d * PX)}px`,
                             top: `${(HIGH - note.p) * ROW + 1}px`,
                             height: `${ROW - 2}px`,
-                            opacity: 0.45 + note.v * 0.55,
+                            opacity:
+                                (0.45 + note.v * 0.55) * (note.chance ?? 1),
                         }"
-                        :title="pitchName(note.p)"
+                        :title="
+                            [
+                                pitchName(note.p),
+                                note.art,
+                                note.chance !== undefined
+                                    ? `${Math.round(note.chance * 100)}%`
+                                    : '',
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        "
                         data-test="music-note"
                         :data-pitch="note.p"
                         :data-start="note.t"

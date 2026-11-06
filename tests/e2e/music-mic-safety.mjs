@@ -90,7 +90,7 @@ const failed = await runBoard(
         afterwards(() => removeAt(page, `/songs/${ref}`));
         afterwards(() =>
             tinker(
-                `App\\Models\\Drive\\DriveFile::where('name', 'like', '${TITLE} - %')->get()->each->delete(); echo 'ok';`,
+                `App\\Models\\Drive\\DriveFile::where('name', 'like', '${TITLE} - %')->get()->each->forceDelete(); echo 'ok';`,
             ),
         );
         await byTest('music-title').fill(TITLE);

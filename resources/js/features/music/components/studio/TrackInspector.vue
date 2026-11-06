@@ -14,7 +14,10 @@ import { Button } from '@/components/ui/button';
 import { kicksOf } from '../../lib/mix';
 import { INSTRUMENTS } from '../../lib/song';
 import type { SongContent, Track } from '../../lib/song';
+import type { Studio } from '../../engine/studio';
 import LevelLane from './LevelLane.vue';
+import MasterChainControls from './MasterChainControls.vue';
+import TrackExpert from './TrackExpert.vue';
 
 // All one track's sound, top to bottom in the order it goes through it. Beside
 // the console on a computer; a sheet of its own on a tablet or a phone.
@@ -23,6 +26,9 @@ const props = defineProps<{
     track: Track;
     content: SongContent;
     editable: boolean;
+    // For reading what it takes off; without them, only its settings
+    studio?: Studio;
+    playing?: boolean;
 }>();
 
 const percent = (value: number) => `${Math.round(value * 100)}%`;
@@ -52,6 +58,32 @@ const setBand = (key: 'low' | 'mid' | 'high', value: number) => {
 const shaped = computed(() => BANDS.some(({ key }) => band(key) !== 0));
 
 const hasKicks = computed(() => kicksOf(props.content).length > 0);
+
+const buses = computed(() => props.content.buses ?? []);
+
+// Where it goes, by a Select that can't hold nothing
+const goesTo = computed({
+    get: () => props.track.output ?? 'master',
+    set: (id: string) => {
+        props.track.output = id === 'master' ? undefined : id;
+    },
+});
+
+const sendTo = (bus: string) =>
+    props.track.sends?.find((one) => one.bus === bus)?.level ?? 0;
+
+const setSend = (bus: string, level: number) => {
+    const others = (props.track.sends ?? []).filter((one) => one.bus !== bus);
+
+    props.track.sends = level > 0 ? [...others, { bus, level }] : others;
+};
+
+// What its compressor can listen to: any other track
+const others = computed(() =>
+    props.content.tracks
+        .filter((one) => one.id !== props.track.id)
+        .map((one) => ({ id: one.id, name: one.name })),
+);
 </script>
 
 <template>
@@ -223,5 +255,52 @@ const hasKicks = computed(() => kicksOf(props.content).length > 0);
             <h3 class="text-sm font-medium">Loudness over time</h3>
             <LevelLane :track="track" :content="content" :editable="editable" />
         </section>
+
+        <!-- Every setting of its own, and where it goes -->
+        <section v-if="buses.length" class="grid gap-2 border-t pt-3">
+            <div class="grid gap-1">
+                <Label>Goes to</Label>
+                <Select v-model="goesTo" :disabled="!editable">
+                    <SelectTrigger class="w-full" data-test="music-goes-to">
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="master">Master</SelectItem>
+                        <SelectItem
+                            v-for="bus in buses"
+                            :key="bus.id"
+                            :value="bus.id"
+                        >
+                            {{ bus.name }}
+                        </SelectItem>
+                    </SelectContent>
+                </Select>
+            </div>
+            <div v-for="bus in buses" :key="bus.id" class="grid gap-0.5">
+                <span class="text-muted-foreground text-xs">
+                    Send to {{ bus.name }}
+                </span>
+                <RangeField
+                    :model-value="sendTo(bus.id)"
+                    :label="`Send to ${bus.name}`"
+                    :min="0"
+                    :max="1"
+                    :step="0.01"
+                    :format="percent"
+                    :disabled="!editable"
+                    :data-test="`music-send-${bus.id}`"
+                    @update:model-value="setSend(bus.id, $event)"
+                />
+            </div>
+        </section>
+        <TrackExpert :track="track" :content="content" :editable="editable" />
+        <MasterChainControls
+            :holder="track"
+            field="chain"
+            :editable="editable"
+            :playing="Boolean(playing)"
+            :reading="studio ? () => studio!.trackTaken(track.id) : undefined"
+            :keys="others"
+        />
     </div>
 </template>

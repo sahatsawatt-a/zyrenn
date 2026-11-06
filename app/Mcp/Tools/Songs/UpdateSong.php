@@ -17,8 +17,11 @@ Change a song, sending only what changes: "title", "folder", "tempo", "beats", "
 "tempos" (tempo changes from a bar), "swing",
 "fx" (the song's shared {"room": seconds it rings, "echo": beats it waits, "repeats": 0 to 0.9}),
 "master" (the whole song in dB, -24 to 12),
+"mastering" (what the whole song goes through at the end, each part sent only as it changes: {"target": "spotify", "youtube", "apple" or "broadcast"; "eq": {"on", "low", "lowFreq", "mid", "midFreq", "midQ", "high", "highFreq"}; "comp": {"on", "threshold", "ratio", "knee", "attack", "release", "makeup"}; "limit": {"on", "gain", "ceiling"}}; dB, Hz and ms),
+"buses" (the whole list: {"id", "name", "volume", "pan", "mute", "chain"}), "tuning" ({"a4": Hz, "cents": [each step above "root", the period last], "root", "white", "name"}),
 "sections" (named parts by bar), "copy" (bars copied to another place, see its field),
 "key" ("C" to "B", "F#", "Bb") and "scale" ("major" or "minor");
+A track, added or changed, may also have: "chain" ({"eq", "comp", "limit"} as "mastering" has them; "comp" may have "key", a track id, to listen to it), "output" (a bus id), "sends" ([{"bus", "level": 0 to 1}]), "filter" ({"on", "type": "lowpass" or "highpass", "freq", "q"}), "auto" (drawn over the song: {"pan", "reverb", "delay" or "filter": [{"bar", "db": its value}]}), "groove" ({"swing": 0.5 to 0.8, "grid": 8 or 16, "timing": ms, "velocity": 0 to 1, "seed"}), "pedal" ([[from beat, to beat]]), "synth" ({"wave", "voices", "spread", "attack", "decay", "sustain", "release", "cutoff", "resonance", "sweep", "wobbleRate", "wobble"}, with the instrument "synth"), "sampler" ({"file", "root", "attack", "release"}, with the instrument "sampler"). A note may have "chance" (0 to 1) and "art" ("staccato", "legato", "accent" or "ghost").
 and "tracks", a list of changes in order, each one of:
 - {"add": {"name", "kind": "drums", "notes", "audio" or "noise", "instrument", "notes": [...]}} -- a new track; "noise" plays "rain", "white", "pink" or "brown" for as long as the song does
   (it may take "pattern" or "chords", below; an audio one is empty, for recording in the app); its id
@@ -57,6 +60,9 @@ class UpdateSong extends SongTool
             'tracks' => $schema->array()->description('Changes to its tracks, in order, as above.'),
             'tempos' => $schema->array()->description('Its tempo changing, in place of what it has: [{"bar": 33, "bpm": 72}, {"bar": 61, "bpm": 50, "ramp": true}] -- "ramp" glides there from the change before, beat by beat (a ritardando). [] for none.'),
             'fx' => $schema->object()->description('The room and echo the song shares: {"room": seconds it rings, 0.2 to 10, "echo": beats it waits, 0.25 to 4, "repeats": 0 to 0.9}. What is left out stays.'),
+            'buses' => $schema->array()->description('All its buses, as above.'),
+            'tuning' => $schema->object()->description('How its keys are tuned, as above.'),
+            'mastering' => $schema->object()->description('The master chain: an EQ, a compressor and a limiter, as above. get-song reads it, and "check" has what it comes to in LUFS once a sound check has run in the app.'),
             'master' => $schema->number()->min(-24)->max(12)->description('The whole song louder or quieter, in dB.'),
             'swing' => $schema->number()->min(0)->max(1)->description('How much the off-beat eighths are pushed late: 0 straight, 0.5 a shuffle.'),
             'sections' => $schema->array()->description('Its sections in place of what it has: [{"bar": 1, "name": "Intro"}, {"bar": 5, "name": "Verse"}, ...].'),
@@ -89,6 +95,9 @@ class UpdateSong extends SongTool
             'swing' => ['sometimes', 'numeric', 'min:0', 'max:1'],
             'fx' => ['sometimes', 'array'],
             'master' => ['sometimes', 'numeric', 'min:-24', 'max:12'],
+            'mastering' => ['sometimes', 'array'],
+            'buses' => ['sometimes', 'array'],
+            'tuning' => ['sometimes', 'nullable', 'array'],
             'copy' => ['sometimes', 'array'],
             'copy.from_bar' => ['required_with:copy', 'integer', 'min:1'],
             'copy.to_bar' => ['required_with:copy', 'integer', 'min:1', 'gte:copy.from_bar'],
@@ -107,7 +116,7 @@ class UpdateSong extends SongTool
 
         $content = $song->content;
 
-        foreach (['tempo', 'beats', 'bars', 'metronome', 'key', 'scale', 'tempos', 'swing', 'master'] as $key) {
+        foreach (['buses', 'tuning', 'tempo', 'beats', 'bars', 'metronome', 'key', 'scale', 'tempos', 'swing', 'master'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $content[$key] = $validated[$key];
             }
@@ -115,6 +124,10 @@ class UpdateSong extends SongTool
 
         if (isset($validated['fx'])) {
             $content['fx'] = [...($content['fx'] ?? []), ...$validated['fx']];
+        }
+
+        foreach ($validated['mastering'] ?? [] as $part => $settings) {
+            $content['mastering'][$part] = is_array($settings) ? [...($content['mastering'][$part] ?? []), ...$settings] : $settings;
         }
 
         $added = [];
@@ -207,7 +220,7 @@ class UpdateSong extends SongTool
 
             // Noise plays by itself: which, and how loud, is all it has
             if ($kind === 'noise') {
-                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'noise'];
+                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'eq', 'comp', 'duck', 'levels', 'chain', 'output', 'sends', 'filter', 'auto', 'groove', 'pedal', 'synth', 'sampler'])), 'id' => $id, 'kind' => 'noise'];
                 $added[] = $id;
 
                 return null;
@@ -215,7 +228,7 @@ class UpdateSong extends SongTool
 
             // An audio track is empty, for its takes to be recorded in the app
             if ($kind === 'audio') {
-                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
+                $content['tracks'][] = [...array_intersect_key($track, array_flip(['name', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels', 'chain', 'output', 'sends', 'filter', 'auto'])), 'id' => $id, 'kind' => 'audio', 'takes' => []];
                 $added[] = $id;
 
                 return null;
@@ -253,7 +266,7 @@ class UpdateSong extends SongTool
 
         $track = &$content['tracks'][$at];
 
-        foreach (['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'solo', 'eq', 'comp', 'duck', 'levels'] as $key) {
+        foreach (['name', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'mute', 'solo', 'eq', 'comp', 'duck', 'levels', 'chain', 'output', 'sends', 'filter', 'auto', 'groove', 'pedal', 'synth', 'sampler'] as $key) {
             if (array_key_exists($key, $change)) {
                 $track[$key] = $change[$key];
             }

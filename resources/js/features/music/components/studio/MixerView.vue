@@ -4,6 +4,7 @@ import RangeField from '@/components/common/RangeField.vue';
 import { Button } from '@/components/ui/button';
 import { SlidersHorizontal } from '@lucide/vue';
 import { hasEq, masterLevel } from '../../lib/mix';
+import { newId } from '../../lib/song';
 import type { SongContent, Track } from '../../lib/song';
 import type { StudioPlan } from '../../composables/useStudio';
 import LevelMeter from './LevelMeter.vue';
@@ -17,7 +18,8 @@ const props = defineProps<{
     content: SongContent;
     studio: StudioPlan;
     selected: string | null;
-    panel: 'track' | 'master';
+    panel: 'track' | 'master' | 'bus';
+    busOpen?: string | null;
     editable: boolean;
     phone: boolean;
 }>();
@@ -25,6 +27,7 @@ const props = defineProps<{
 const emit = defineEmits<{
     pick: [id: string];
     master: [];
+    bus: [id: string];
 }>();
 
 const db = (value: number) => `${value > 0 ? '+' : ''}${value} dB`;
@@ -33,11 +36,27 @@ const playing = computed(() => props.studio.playing.value);
 /** What it has on it, short enough to sit under its name. */
 const onIt = (track: Track) =>
     [
-        hasEq(track) ? 'EQ' : '',
+        hasEq(track) || track.chain?.eq?.on ? 'EQ' : '',
+        track.chain?.comp?.on ? 'Comp' : '',
         (track.comp ?? 0) > 0 ? 'Comp' : '',
         (track.duck ?? 0) > 0 ? 'Duck' : '',
         track.levels?.length ? 'Drawn' : '',
     ].filter(Boolean);
+
+const buses = computed(() => props.content.buses ?? []);
+
+const addBus = () => {
+    const at = buses.value.length + 1;
+    const bus = {
+        id: newId(),
+        name: `Bus ${at}`,
+        volume: 0,
+        pan: 0,
+    };
+
+    props.content.buses = [...buses.value, bus];
+    emit('bus', bus.id);
+};
 
 const isOn = (track: Track) =>
     props.panel === 'track' && props.selected === track.id;
@@ -119,6 +138,43 @@ const isOn = (track: Track) =>
                 {{ onIt(track).join(' · ') }}
             </p>
         </div>
+        <div
+            v-for="bus in buses"
+            :key="bus.id"
+            class="bg-muted/40 grid gap-2 rounded-lg border p-3"
+            data-test="music-bus"
+        >
+            <button
+                type="button"
+                class="text-left text-sm font-medium"
+                data-test="music-bus-open"
+                @click="emit('bus', bus.id)"
+            >
+                {{ bus.name }}
+            </button>
+            <LevelMeter
+                :read="() => studio.studio.busLevel(bus.id)"
+                :playing="playing"
+            />
+            <RangeField
+                v-model="bus.volume"
+                :label="`${bus.name} loudness`"
+                :min="-40"
+                :max="6"
+                :step="0.5"
+                :format="db"
+                :disabled="!editable"
+            />
+        </div>
+        <Button
+            v-if="editable"
+            variant="outline"
+            size="sm"
+            data-test="music-add-bus"
+            @click="addBus"
+        >
+            Add a bus
+        </Button>
         <button
             type="button"
             class="bg-card grid gap-2 rounded-lg border p-3 text-left"
@@ -206,6 +262,57 @@ const isOn = (track: Track) =>
             </div>
         </div>
         <div
+            v-for="bus in buses"
+            :key="bus.id"
+            class="grid h-80 w-24 shrink-0 grid-rows-[auto_1fr_auto_auto] gap-2 rounded-md p-2"
+            :class="
+                panel === 'bus' && busOpen === bus.id
+                    ? 'bg-accent'
+                    : 'bg-muted/40'
+            "
+            data-test="music-bus"
+        >
+            <button
+                type="button"
+                class="min-w-0 truncate text-center text-xs font-medium"
+                :title="bus.name"
+                data-test="music-bus-open"
+                @click="emit('bus', bus.id)"
+            >
+                {{ bus.name }}
+            </button>
+            <div class="flex min-h-0 justify-center gap-2">
+                <LevelMeter
+                    vertical
+                    :read="() => studio.studio.busLevel(bus.id)"
+                    :playing="playing"
+                />
+                <VerticalFader
+                    v-model="bus.volume"
+                    :label="`${bus.name} loudness`"
+                    :disabled="!editable"
+                />
+            </div>
+            <p class="text-muted-foreground text-center text-xs tabular-nums">
+                {{ db(bus.volume) }}
+            </p>
+            <div class="flex justify-center gap-1">
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    :aria-pressed="Boolean(bus.mute)"
+                    aria-label="Mute"
+                    :class="
+                        bus.mute ? 'bg-destructive/15 text-destructive' : ''
+                    "
+                    :disabled="!editable"
+                    @click="bus.mute = !bus.mute"
+                >
+                    M
+                </Button>
+            </div>
+        </div>
+        <div
             class="border-border ml-1 grid h-80 w-24 shrink-0 grid-rows-[auto_1fr_auto_2rem] gap-2 rounded-md border-l p-2"
             :class="panel === 'master' ? 'bg-accent' : ''"
         >
@@ -238,5 +345,15 @@ const isOn = (track: Track) =>
             <!-- Where a channel has its M and S: the faders line up -->
             <span />
         </div>
+        <Button
+            v-if="editable"
+            variant="outline"
+            size="sm"
+            class="ml-2 shrink-0 self-start"
+            data-test="music-add-bus"
+            @click="addBus"
+        >
+            Add a bus
+        </Button>
     </div>
 </template>

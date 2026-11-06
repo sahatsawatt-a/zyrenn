@@ -16,8 +16,11 @@ import type { StudioPlan } from '../composables/useStudio';
 import { PATTERNS, writePattern } from '../lib/patterns';
 import { DRUMS, songBeats } from '../lib/song';
 import type { SongContent, Track } from '../lib/song';
+import { changeByTap } from '../lib/tap';
+import type { TapDoes } from '../lib/tap';
 import BarRuler from './BarRuler.vue';
 import Playhead from './Playhead.vue';
+import TapMenu from './TapMenu.vue';
 
 // A drum track as steps: a row a drum, a column a sixteenth, a beat's four
 // together and each bar marked. A step tapped puts a hit there or takes it
@@ -36,6 +39,7 @@ const props = defineProps<{
 const emit = defineEmits<{ hear: [p: number] }>();
 
 const fill = ref(true);
+const tapDoes = ref<TapDoes>('hit');
 
 /**
  * A pattern written into the bars that go round when some are picked on the
@@ -101,12 +105,31 @@ const toggle = (p: number, step: number, loud: boolean) => {
     const notes = props.track.notes ?? (props.track.notes = []);
     const at = hits.value.get(`${p}:${step}`);
 
+    // Changing a hit that is there, not adding or taking one away
+    if (tapDoes.value !== 'hit') {
+        const hit = at === undefined ? undefined : notes[at];
+
+        if (hit) {
+            changeByTap(hit, tapDoes.value);
+        }
+
+        return;
+    }
+
     if (at === undefined) {
         notes.push({ p, t: step / 4, d: 0.25, v: loud ? 1 : 0.8 });
         emit('hear', p);
     } else {
         notes.splice(at, 1);
     }
+};
+
+const chanceAt = (p: number, step: number) => {
+    const at = hits.value.get(`${p}:${step}`);
+    const chance =
+        at === undefined ? undefined : props.track.notes?.[at]?.chance;
+
+    return chance === undefined ? undefined : Math.round(chance * 100);
 };
 
 const velocity = (p: number, step: number) => {
@@ -117,7 +140,8 @@ const velocity = (p: number, step: number) => {
 </script>
 
 <template>
-    <div v-if="editable" class="mb-2 flex items-center gap-2">
+    <div v-if="editable" class="mb-2 flex flex-wrap items-center gap-2">
+        <TapMenu v-model="tapDoes" />
         <DropdownMenu>
             <DropdownMenuTrigger as-child>
                 <Button variant="outline" size="sm" data-test="music-pattern">
@@ -190,6 +214,7 @@ const velocity = (p: number, step: number) => {
                             width: `${STEP}px`,
                         }"
                         :aria-label="`${drum.name}, step ${step + 1}`"
+                        :data-chance="chanceAt(drum.p, step)"
                         :aria-pressed="velocity(drum.p, step) !== null"
                         :disabled="!editable"
                         data-test="music-step"

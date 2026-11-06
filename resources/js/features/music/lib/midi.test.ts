@@ -63,4 +63,32 @@ describe('songs as MIDI files', () => {
             readMidi(new TextEncoder().encode('not midi at all')),
         ).toThrow('This is not a MIDI file.');
     });
+
+    it('keeps the sustain pedal, out and back', () => {
+        const read = readMidi(
+            writeMidi({
+                tempo: 120,
+                beats: 4,
+                bars: 2,
+                tracks: [
+                    {
+                        id: 'a',
+                        name: 'Piano',
+                        kind: 'notes',
+                        instrument: 'piano',
+                        notes: [{ p: 60, t: 0, d: 1, v: 0.8 }],
+                        pedal: [
+                            [0, 4],
+                            [4, 8],
+                        ],
+                    },
+                ],
+            } as never),
+        );
+
+        expect(read.tracks[0].pedal).toEqual([
+            [0, 4],
+            [4, 8],
+        ]);
+    });
 });

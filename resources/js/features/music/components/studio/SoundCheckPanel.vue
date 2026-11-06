@@ -211,6 +211,10 @@ const problems = computed(
             >
                 {{ problems }} to fix · whole song {{ whole(result.rms) }} on
                 average, peak {{ whole(decibels(result.peak)) }}.
+                <template v-if="result.lufs != null">
+                    {{ result.lufs }} LUFS, range {{ result.range }} LU, true
+                    peak {{ result.truePeak }} dBTP.
+                </template>
             </p>
         </template>
     </div>

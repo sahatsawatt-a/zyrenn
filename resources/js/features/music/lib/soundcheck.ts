@@ -1,3 +1,5 @@
+import { targetOf } from './loudness';
+import type { Loudness } from './loudness';
 import type { SoundCheckNote, SoundCheckResult, SongContent } from './song';
 
 // What a song's sound check says, from what was measured of the song and of
@@ -32,6 +34,7 @@ export type Measured = {
 export type Measures = {
     peak: number;
     rms: number;
+    loudness?: Loudness;
     tracks: Measured[];
     sections: { bar: number; name: string; rms: number }[];
     side?: number;
@@ -82,6 +85,32 @@ export function judge(song: SongContent, measures: Measures): SoundCheckNote[] {
         });
 
         return notes;
+    }
+
+    // Against where it is aimed, as the service would measure it
+    if (measures.loudness && Number.isFinite(measures.loudness.integrated)) {
+        const aim = targetOf(song.mastering?.target);
+        const { integrated, truePeak } = measures.loudness;
+        const over = integrated - aim.lufs;
+        // Spotify asks more room of a master louder than its target
+        const most = aim.key === 'spotify' && over > 0 ? -2 : aim.truePeak;
+
+        if (truePeak > most) {
+            notes.push({
+                level: 'problem',
+                text: `Its true peak is ${truePeak.toFixed(1)} dBTP, over the ${most} dBTP ${aim.label} asks for here, and it can distort when it's encoded. Turn on the master limiter, or bring its ceiling down.`,
+            });
+        }
+
+        if (Math.abs(over) >= 1) {
+            notes.push({
+                level: 'hint',
+                text:
+                    over > 0
+                        ? `It measures ${integrated.toFixed(1)} LUFS, ${over.toFixed(1)} LU over ${aim.label}'s ${aim.lufs}, so it would be turned down by about that.`
+                        : `It measures ${integrated.toFixed(1)} LUFS, ${(-over).toFixed(1)} LU under ${aim.label}'s ${aim.lufs}.`,
+            });
+        }
     }
 
     const quiet = measures.rms < QUIET_RMS;
@@ -184,6 +213,7 @@ const soundParts = (song: SongContent) => [
     song.swing ?? 0,
     (song.tempos ?? []).map((one) => [one.bar, one.bpm, !!one.ramp]),
     (song.sections ?? []).map((one) => one.bar),
+    [song.mastering ?? null],
     [song.fx?.room ?? null, song.fx?.echo ?? null, song.fx?.repeats ?? null],
     song.master ?? 0,
     song.tracks.map((track) => [
@@ -253,6 +283,17 @@ export function resultOf(
         of: soundOf(song),
         peak: round(measures.peak),
         rms: tenth(measures.rms),
+        ...(measures.loudness
+            ? {
+                  lufs: Number.isFinite(measures.loudness.integrated)
+                      ? tenth(measures.loudness.integrated)
+                      : null,
+                  range: tenth(measures.loudness.range),
+                  truePeak: Number.isFinite(measures.loudness.truePeak)
+                      ? tenth(measures.loudness.truePeak)
+                      : null,
+              }
+            : {}),
         tracks: measures.tracks.map((one) => ({
             id: one.id,
             name: one.name,

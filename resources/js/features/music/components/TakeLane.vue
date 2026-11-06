@@ -33,7 +33,7 @@ import { Switch } from '@/components/ui/switch';
 import type { StudioPlan } from '../composables/useStudio';
 import { notesIn } from '../engine/pitch';
 import { beatAt, secondsAt, tempoAt } from '../lib/tempo';
-import { newTrack, songBeats, takeBeats } from '../lib/song';
+import { newId, newTrack, songBeats, takeBeats } from '../lib/song';
 import type { SongContent, Take, Track } from '../lib/song';
 import CalibrateDialog from './CalibrateDialog.vue';
 import SoundSource from './SoundSource.vue';
@@ -63,6 +63,57 @@ const width = computed(() => songBeats(props.content) * PX);
 // A beat's seconds where a take is being dragged: the tempo may change along the song
 const secondsPerBeat = () => 60 / tempoAt(props.content, drag?.at ?? 0);
 const picked = ref<string | null>(null);
+/** A take's start and end, in the song's seconds. */
+const spanOf = (take: Take): [number, number] => {
+    const start = secondsAt(props.content, take.at);
+
+    return [start, start + take.length];
+};
+
+/** The others that overlap it are muted, for one performance to come through. */
+const onlyThis = (take: Take) => {
+    const [from, to] = spanOf(take);
+
+    take.mute = false;
+
+    for (const other of props.track.takes ?? []) {
+        if (other.id !== take.id) {
+            const [start, end] = spanOf(other);
+
+            if (start < to && end > from) {
+                other.mute = true;
+            }
+        }
+    }
+};
+
+/** Two takes from one, where the song is now: each its own to mute or fade. */
+const split = (take: Take) => {
+    const beat = props.studio.studio.beat();
+    const seconds = secondsAt(props.content, beat);
+    const [from, to] = spanOf(take);
+
+    if (seconds <= from + 0.02 || seconds >= to - 0.02) {
+        toast.info('Put the song where you want to cut it, inside the take.');
+
+        return;
+    }
+
+    const before = seconds - from;
+    const after: Take = {
+        ...take,
+        id: newId((props.track.takes ?? []).map((one) => one.id)),
+        at: beat,
+        offset: take.offset + before,
+        length: take.length - before,
+        fadeIn: 0,
+    };
+
+    take.length = before;
+    take.fadeOut = 0;
+    props.track.takes?.push(after);
+};
+
 const pickedTake = computed(
     () => props.track.takes?.find((take) => take.id === picked.value) ?? null,
 );
@@ -447,6 +498,57 @@ const ms = (seconds: number) => `${Math.round(seconds * 1000)} ms`;
                 :max="12"
                 :format="(db) => `${db > 0 ? '+' : ''}${db} dB`"
             />
+            <RangeField
+                :model-value="pickedTake.fadeIn ?? 0"
+                class="w-44"
+                label="Fade in"
+                :min="0"
+                :max="5"
+                :step="0.01"
+                :format="(value) => `In ${value.toFixed(2)} s`"
+                data-test="music-take-fade-in"
+                @update:model-value="pickedTake!.fadeIn = $event"
+            />
+            <RangeField
+                :model-value="pickedTake.fadeOut ?? 0"
+                class="w-44"
+                label="Fade out"
+                :min="0"
+                :max="5"
+                :step="0.01"
+                :format="(value) => `Out ${value.toFixed(2)} s`"
+                data-test="music-take-fade-out"
+                @update:model-value="pickedTake!.fadeOut = $event"
+            />
+            <Button
+                variant="outline"
+                size="sm"
+                :aria-pressed="Boolean(pickedTake.mute)"
+                data-test="music-take-mute"
+                @click="pickedTake!.mute = !pickedTake!.mute"
+            >
+                {{ pickedTake.mute ? 'Muted: hear it' : 'Mute this take' }}
+            </Button>
+            <Tip text="Hear only this take where others overlap it">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-test="music-take-only"
+                    @click="onlyThis(pickedTake)"
+                >
+                    Use this one
+                </Button>
+            </Tip>
+            <Tip text="Cut it in two where the song is now">
+                <Button
+                    variant="outline"
+                    size="sm"
+                    data-test="music-take-split"
+                    @click="split(pickedTake)"
+                >
+                    Split here
+                </Button>
+            </Tip>
             <Tip
                 text="Hear the tune sung or hummed, and write it as notes in a new track"
             >

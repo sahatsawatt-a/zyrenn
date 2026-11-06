@@ -59,6 +59,85 @@ On a phone, the mixer's tracks become cards, one under another:
 
 A point stops at its neighbours, so dragging can't delete another point.
 
+## Loudness
+
+**Where to find it:** the **Studio** view > **Mixer** > press **Master**.
+
+These are measured the way streaming services and broadcasters do it (EBU R128), from what reaches your speakers, counting from each press of **Play**:
+
+| Reading        | What it tells you                                                               |
+| -------------- | ------------------------------------------------------------------------------- |
+| **Momentary**  | The last 0.4 seconds, in LUFS                                                   |
+| **Short-term** | The last 3 seconds, in LUFS                                                     |
+| **Integrated** | The whole song so far, leaving out silence. This is the number services compare |
+| **Range**      | How far apart the loud and quiet parts are, in LU                               |
+| **True peak**  | The highest peak, including between samples, in dBTP                            |
+
+**Aim for** picks a target, such as Spotify's -14 LUFS. A song louder than its target isn't louder on the service, because the service turns it down. **Check the sound** gives the same numbers for the whole song without you having to listen to it.
+
+## Master chain
+
+Under the loudness readings, three parts process the whole song, in this order. Each stays out of the sound until you switch it on, and an export sounds the same as what you hear.
+
+| Part                  | Controls                                                                  | Try it for                                                             |
+| --------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| **Master EQ**         | Low, middle and high, each with its frequency, and how wide the middle is | A gentle lift or cut across the whole song                             |
+| **Master compressor** | Threshold, ratio, knee, attack, release and make-up                       | Holding the mix together. Start at 2 : 1 and aim to take off 1 to 3 dB |
+| **Master limiter**    | Gain into it, and a ceiling that nothing passes                           | Reaching your loudness target without going over the true peak         |
+
+The compressor and limiter each show how many dB they're taking off as the song plays. The limiter adds 5 ms of delay while it's on, which matters only if you record with it on.
+
+**To reach a target:** switch on the limiter, leave **Ceiling** at -1.5 dB, because peaks between samples can go slightly over it, play the loudest part, and raise **Gain into it** until **Integrated** reaches your target. If it's taking off more than a few dB, the mix will start to sound squashed, so turn the tracks down or use the compressor first.
+
+## Buses and sends
+
+**Where to find it:** the **Studio** view > **Mixer** > **Add a bus**, at the end of the channels.
+
+A bus is one more channel, with its own fader, pan, EQ, compressor and limiter. Use one in two ways:
+
+- **To group tracks:** open a track and set **Goes to** to the bus. One fader then moves them all, and one compressor can glue them together.
+- **To work on a copy:** leave the track going to the master and raise **Send to** for the bus. This is how parallel compression is done: send drums to a bus, compress the bus hard, and blend it in with its fader.
+
+Press a bus's name to open its settings. **Remove this bus** sends what went to it back to the master.
+
+## Every setting of a track
+
+Open a track and scroll down. Each of these stays out of the sound until you switch it on.
+
+| Control                          | What it does                                                                                                                              |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| **Your own synth**               | Choose **Your own synth** as the instrument to set its wave, stacked oscillators, envelope, filter and vibrato                            |
+| **Your own sample**              | Choose **Your own sample** as the instrument, then pick a sound. It plays across the keys, from the key you say it was recorded at        |
+| **Filter**                       | Low-pass or high-pass, with frequency and resonance                                                                                       |
+| **Draw a setting over the song** | Draw left or right, reverb, echo, or the filter (switch the filter on first), bar by bar                                                  |
+| **Its own groove**               | Swing for this track alone, on eighths or sixteenths, plus loose timing and loudness. **Roll the chances again** picks a different result |
+| **Sustain pedal, by bar**        | Press a bar to hold the pedal down through it                                                                                             |
+| **EQ**                           | Three bands, each with its frequency, and how wide the middle is                                                                          |
+| **Compressor**                   | Threshold, ratio, knee, attack, release and make-up, with how much it's taking off                                                        |
+| **Limiter**                      | Gain into it and a ceiling                                                                                                                |
+
+**Sidechain:** under **Compressor**, set **Listens to** to another track. The compressor then comes down when that track is loud, even if that track is muted. A bass that listens to the kick gets out of its way.
+
+Looseness and chance are worked out from each note, so a song plays and exports the same way every time. The notes' written positions don't change.
+
+## What a tap changes
+
+**Where to find it:** the menu above the drum steps and the piano roll, which starts on **Put or remove**.
+
+Choose what tapping a step or note does, and each tap moves to the next choice:
+
+- **Change loudness:** 100%, 80%, 50%, 25%.
+- **Change chance:** how likely it is to play: 100%, 75%, 50%, 25%.
+- **Change how it's played:** staccato (short), legato (held to the next note), accent (louder) or ghost (barely there).
+
+Remember to set it back to **Put or remove** to add notes again.
+
+## Tuning
+
+**Where to find it:** the **Studio** view > **Mixer** > **Master**, at the end of the panel.
+
+Set **A above middle C** for another concert pitch, such as 432 or 415 Hz. Choose a tuning from the list, or **Use a Scala (.scl) file** for your own. A scale of seven steps goes on the white keys. Otherwise each key is the next step. Drums aren't tuned.
+
 ## Reverb and echo for the whole song
 
 Open **Master** to set what the whole song shares:

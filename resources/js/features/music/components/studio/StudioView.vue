@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/sheet';
 import type { SongContent } from '../../lib/song';
 import type { StudioPlan } from '../../composables/useStudio';
+import BusInspector from './BusInspector.vue';
 import MasterPanel from './MasterPanel.vue';
 import MixerView from './MixerView.vue';
 import SoundCheckPanel from './SoundCheckPanel.vue';
@@ -33,7 +34,8 @@ const emit = defineEmits<{ select: [id: string] }>();
 type View = 'arrange' | 'mixer' | 'check';
 
 const view = ref<View>('mixer');
-const panel = ref<'track' | 'master'>('track');
+const panel = ref<'track' | 'master' | 'bus'>('track');
+const busOpen = ref<string | null>(null);
 const sheetOpen = ref(false);
 
 const phone = useMediaQuery('(max-width: 640px)');
@@ -67,8 +69,22 @@ const openMaster = () => {
     sheetOpen.value = !roomy.value;
 };
 
+const openBus = (id: string) => {
+    busOpen.value = id;
+    panel.value = 'bus';
+    sheetOpen.value = !roomy.value;
+};
+
+const bus = computed(
+    () => props.content.buses?.find((one) => one.id === busOpen.value) ?? null,
+);
+
 const title = computed(() =>
-    panel.value === 'master' ? 'Master' : (track.value?.name ?? 'Track'),
+    panel.value === 'master'
+        ? 'Master'
+        : panel.value === 'bus'
+          ? (bus.value?.name ?? 'Bus')
+          : (track.value?.name ?? 'Track'),
 );
 </script>
 
@@ -106,7 +122,9 @@ const title = computed(() =>
                     :editable="editable"
                     :phone="phone"
                     @pick="open"
+                    :bus-open="busOpen"
                     @master="openMaster"
+                    @bus="openBus"
                 />
                 <SoundCheckPanel
                     v-else-if="view === 'check'"
@@ -129,11 +147,25 @@ const title = computed(() =>
                 <h2 class="mb-3 text-sm font-semibold">{{ title }}</h2>
                 <MasterPanel
                     v-if="panel === 'master'"
+                    :studio="studio.studio"
+                    :playing="studio.playing.value"
                     :content="content"
                     :editable="editable"
                 />
+                <BusInspector
+                    v-else-if="panel === 'bus' && bus"
+                    :key="bus.id"
+                    :bus="bus"
+                    :content="content"
+                    :editable="editable"
+                    :studio="studio.studio"
+                    :playing="studio.playing.value"
+                    @gone="openMaster"
+                />
                 <TrackInspector
                     v-else-if="track"
+                    :studio="studio.studio"
+                    :playing="studio.playing.value"
                     :key="track.id"
                     :track="track"
                     :content="content"
@@ -163,11 +195,25 @@ const title = computed(() =>
                 <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
                     <MasterPanel
                         v-if="panel === 'master'"
+                        :studio="studio.studio"
+                        :playing="studio.playing.value"
                         :content="content"
                         :editable="editable"
                     />
+                    <BusInspector
+                        v-else-if="panel === 'bus' && bus"
+                        :key="bus.id"
+                        :bus="bus"
+                        :content="content"
+                        :editable="editable"
+                        :studio="studio.studio"
+                        :playing="studio.playing.value"
+                        @gone="openMaster"
+                    />
                     <TrackInspector
                         v-else-if="track"
+                        :studio="studio.studio"
+                        :playing="studio.playing.value"
                         :key="track.id"
                         :track="track"
                         :content="content"

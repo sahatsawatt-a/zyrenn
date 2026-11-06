@@ -67,7 +67,7 @@ const failedDesk = await runBoard(
         afterwards(() => removeAt(page, `/songs/${ref}`));
         afterwards(() =>
             tinker(
-                `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.wav')->get()->each->delete(); echo 'ok';`,
+                `App\\Models\\Drive\\DriveFile::where('name', '${TITLE}.wav')->get()->each->forceDelete(); echo 'ok';`,
             ),
         );
 
@@ -973,7 +973,7 @@ const failedTakes = await runBoard(
         afterwards(() => removeAt(page, `/songs/${ref}`));
         afterwards(() =>
             tinker(
-                `App\\Models\\Drive\\DriveFile::where('name', 'like', '${title} - %')->get()->each->delete(); echo 'ok';`,
+                `App\\Models\\Drive\\DriveFile::where('name', 'like', '${title} - %')->get()->each->forceDelete(); echo 'ok';`,
             ),
         );
         await byTest('music-title').fill(title);

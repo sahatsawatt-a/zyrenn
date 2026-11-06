@@ -17,6 +17,9 @@ import {
     until,
 } from './harness.mjs';
 
+// The lane's own account (run.mjs gives each lane its own)
+const EMAIL = process.env.E2E_EMAIL ?? 'test@example.com';
+
 const RUN = Date.now().toString().slice(-6);
 const TITLE = `Studio ${RUN}`;
 
@@ -65,7 +68,7 @@ const CONTENT = {
 
 const made = (content) =>
     tinker(`
-        $user = App\\Models\\User::where('email', 'test@example.com')->first();
+        $user = App\\Models\\User::where('email', '${EMAIL}')->first();
         $song = new App\\Models\\Music\\Song(['title' => ${JSON.stringify(TITLE)}]);
         $song->user_id = $user->id;
         $song->content = App\\Support\\Music\\SongContent::clean(json_decode(${JSON.stringify(JSON.stringify(content))}, true));
@@ -204,7 +207,8 @@ const failed = await runBoard(
         await page.locator('[data-test="music-eq-low"]').fill('-6');
         await page.locator('[data-test="music-comp"]').fill('0.5');
         await page.locator('[data-test="music-duck"]').fill('0.5');
-        const lane = page.locator('[data-test="music-level-lane"]');
+        // The level's own lane; a track's other settings have one further down
+        const lane = page.locator('[data-test="music-level-lane"]').first();
         await lane.scrollIntoViewIfNeeded();
         const box = await steady(() => lane.boundingBox());
         await page.mouse.click(
@@ -521,7 +525,10 @@ const failed = await runBoard(
             'a file that isn’t sound is refused and nothing is added',
             (await uploads()) === 0,
         );
-        const tracksBefore = kept(REF).tracks.length;
+        // On the page: the layer just added may not have been saved yet
+        const tracksBefore = await page
+            .locator('[data-test="music-track"]')
+            .count();
         // Add a track's own way in: the first of the page's file fields
         await page
             .locator('[data-test="music-sound-file"]')
@@ -538,6 +545,7 @@ const failed = await runBoard(
             'and no empty layer is left behind from Add a track',
             (await page.locator('[data-test="music-track"]').count()) ===
                 tracksBefore,
+            `${await page.locator('[data-test="music-track"]').count()} shown, ${tracksBefore} kept`,
         );
         await files.setInputFiles(SOUND);
         await page

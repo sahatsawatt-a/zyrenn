@@ -1,5 +1,9 @@
 import * as Tone from 'tone';
 import { CEILING_REACH, ceiling, ceilingCurve } from '../lib/ceiling';
+import { MasterChain, masteringOn } from '../lib/masterChain';
+import { performed } from '../lib/perform';
+import type { Chain, Mastering } from '../lib/masterChain';
+import { loudnessNode, masterNode, masterWorklet } from './masterNode';
 import {
     DUCK_RELEASE,
     compressorFor,
@@ -13,6 +17,11 @@ import {
     levelCorners,
     masterLevel,
     roomSeconds,
+    autoAt,
+    autoCorners,
+    autoLanes,
+    hasFilter,
+    isRouted,
     worksOnTheWhole,
 } from '../lib/mix';
 import { heard } from '../lib/song';
@@ -30,6 +39,7 @@ import {
     isStereo,
     makeClick,
     makeVoice,
+    voiceOf,
     movingOf,
     noiseBuffers,
     samplesFor,
@@ -275,13 +285,25 @@ function insertsOf(track: Track, into: Tone.ToneAudioNode) {
         duck,
         gate,
         eq: null as Tone.EQ3 | null,
+        filter: null as Tone.Filter | null,
         comp: null as Tone.Compressor | null,
+        // Its own chain on the audio thread, only on the page and only while on
+        chain: null as AudioWorkletNode | null,
+        chainFor: '',
+        taken: { comp: 0, limit: 0 },
         // What is in the way now, so the route is only touched when it changes
         route: '',
         dispose: () =>
-            [input, level, duck, gate, inserts.eq, inserts.comp].forEach(
-                (node) => node?.dispose(),
-            ),
+            [
+                input,
+                level,
+                duck,
+                gate,
+                inserts.eq,
+                inserts.filter,
+                inserts.comp,
+                inserts.chain && { dispose: () => inserts.chain?.disconnect() },
+            ].forEach((node) => node?.dispose()),
     };
     setInserts(track, inserts);
 
@@ -305,34 +327,58 @@ function setHeard(gate: Tone.Gain, on: boolean): void {
 function setInserts(track: Track, inserts: Inserts): void {
     const amount = track.comp ?? 0;
     const wantEq = hasEq(track);
-    const route = `${wantEq}:${amount > 0}`;
+    const wantFilter = hasFilter(track);
+    const route = `${Boolean(inserts.chain)}:${wantEq}:${wantFilter}:${amount > 0}`;
 
     if (route !== inserts.route) {
         inserts.route = route;
         inserts.input.disconnect();
         inserts.eq?.disconnect();
         inserts.comp?.disconnect();
-        let last: Tone.ToneAudioNode = inserts.input;
+        inserts.chain?.disconnect();
+        inserts.filter?.disconnect();
+        let last: Tone.ToneAudioNode | AudioWorkletNode = inserts.input;
+
+        if (inserts.chain) {
+            Tone.connect(inserts.input, inserts.chain);
+            last = inserts.chain;
+        }
 
         if (wantEq) {
             inserts.eq ??= new Tone.EQ3();
-            last.connect(inserts.eq);
+            Tone.connect(last, inserts.eq);
             last = inserts.eq;
+        }
+
+        if (wantFilter) {
+            inserts.filter ??= new Tone.Filter();
+            Tone.connect(last, inserts.filter);
+            last = inserts.filter;
         }
 
         if (amount > 0) {
             inserts.comp ??= new Tone.Compressor();
-            last.connect(inserts.comp);
+            Tone.connect(last, inserts.comp);
             last = inserts.comp;
         }
 
-        last.connect(inserts.level);
+        Tone.connect(last, inserts.level);
     }
 
     if (inserts.eq) {
         inserts.eq.low.value = track.eq?.low ?? 0;
         inserts.eq.mid.value = track.eq?.mid ?? 0;
         inserts.eq.high.value = track.eq?.high ?? 0;
+    }
+
+    if (inserts.filter && track.filter) {
+        inserts.filter.type = track.filter.type;
+        inserts.filter.Q.value = track.filter.q;
+
+        // A drawn filter is moved by its lane
+        if (!track.auto?.filter?.length) {
+            inserts.filter.frequency.value = track.filter.freq;
+        }
     }
 
     if (inserts.comp && amount > 0) {
@@ -350,7 +396,25 @@ function shapeWhole(
     song: SongContent,
     level: Tone.Gain,
     duck: Tone.Gain,
+    lanes?: {
+        pan: Tone.Param<'audioRange'>;
+        reverb: Tone.Param<'gain'>;
+        delay: Tone.Param<'gain'>;
+        filter: Tone.Signal<'frequency'> | null;
+    },
 ): void {
+    for (const lane of autoLanes(track)) {
+        const param = lanes?.[lane];
+
+        autoCorners(track, lane, song).forEach(([seconds, value], at) => {
+            if (at === 0) {
+                param?.setValueAtTime(value as never, 0);
+            } else {
+                param?.linearRampToValueAtTime(value as never, seconds);
+            }
+        });
+    }
+
     levelCorners(track, song).forEach(([seconds, gain], at) => {
         if (at === 0) {
             level.gain.setValueAtTime(gain, 0);
@@ -442,6 +506,8 @@ function playerOf(
 ): Tone.Player {
     const player = new Tone.Player(buffer).connect(out);
     player.volume.value = take.gain;
+    player.fadeIn = take.fadeIn ?? 0;
+    player.fadeOut = take.fadeOut ?? 0;
     // Placed by the Transport's ticks: on its beat whatever the tempo does
     player
         .sync()
@@ -460,6 +526,15 @@ type Played = {
     reverb: Tone.Gain;
     delay: Tone.Gain;
     inserts: Inserts;
+    // The settings its own synth or sample was made from
+    madeOf: string;
+    // Where its channel goes now: the master, or a bus by id
+    goesTo: string;
+    // What it sends to each bus
+    sends: Map<string, Tone.Gain>;
+    // What its compressor listens to, wired in
+    keyFrom: string;
+    keyWire: Tone.Gain | null;
     // The kicks it ducks under, and what they were last worked out from
     ducking: Tone.Part | null;
     duckedTo: string;
@@ -486,6 +561,30 @@ export class Studio {
     private limiter: Tone.WaveShaper;
     private intoLimiter: Tone.Gain;
     private masterMeter: AnalyserNode | null = null;
+    // What the whole song goes through, only while something in it is on
+    private chain: AudioWorkletNode | null = null;
+    private workletReady = false;
+    // Files its samplers play, once fetched
+    private loaded = new Map<string, AudioBuffer>();
+    private buses = new Map<
+        string,
+        {
+            input: Tone.Gain;
+            channel: Tone.Channel;
+            chain: AudioWorkletNode | null;
+            chainFor: string;
+            taken: { comp: number; limit: number };
+            route: string;
+            meter: AnalyserNode | null;
+            keyFrom: string;
+            keyWire: Tone.Gain | null;
+        }
+    >();
+    private chainFor = '';
+    private chainTurn = 0;
+    /** How many dB the master's compressor and limiter take off now. */
+    masterReduction = { comp: 0, limit: 0 };
+    private meterNode: AudioWorkletNode | null = null;
     // A step a quarter of a beat along, setting the levels drawn on tracks
     private levelEvent: number | null = null;
     /** Told as each recording is loaded: how long, how loud along it. */
@@ -604,6 +703,8 @@ export class Studio {
         this.beats = song.beats;
         this.master.volume.value = masterLevel(song);
         this.shapeEffects(song);
+        void this.shapeMaster(song);
+        this.shapeBuses(song);
 
         const kept = new Set<string>();
 
@@ -611,6 +712,9 @@ export class Studio {
             kept.add(track.id);
             this.track(track, song, playAll);
         }
+
+        this.wireKeys(song);
+        this.dropBuses(song);
 
         for (const [id, played] of this.played) {
             if (!kept.has(id)) {
@@ -627,6 +731,76 @@ export class Studio {
     private room = roomSeconds(DEFAULT_SONG);
 
     /** The room's length and the echo's time and repeats, as the song says. */
+    /** The master chain in the path while something in it is on, and only then. */
+    private async shapeMaster(song: SongContent): Promise<void> {
+        const wanted = masteringOn(song.mastering)
+            ? JSON.stringify(song.mastering)
+            : '';
+
+        if (wanted === this.chainFor) {
+            return;
+        }
+
+        this.chainFor = wanted;
+        const turn = ++this.chainTurn;
+
+        if (!wanted) {
+            if (this.chain) {
+                this.master.disconnect(this.chain);
+                this.chain.disconnect();
+                this.chain = null;
+                this.master.connect(this.intoLimiter);
+                this.masterReduction = { comp: 0, limit: 0 };
+            }
+
+            return;
+        }
+
+        // A plain copy: what Vue watches can't be sent to the audio thread
+        const settings = JSON.parse(wanted) as Mastering;
+
+        if (this.chain) {
+            this.chain.port.postMessage(settings);
+
+            return;
+        }
+
+        await masterWorklet();
+
+        // Changed again while the code was on its way
+        if (turn !== this.chainTurn || this.chain) {
+            return;
+        }
+
+        this.chain = masterNode(settings, (reduction) => {
+            this.masterReduction = reduction;
+        });
+        this.master.disconnect(this.intoLimiter);
+        Tone.connect(this.master, this.chain);
+        Tone.connect(this.chain, this.intoLimiter);
+    }
+
+    /** Every 100 ms of what reaches the speakers comes to `told`, until stopped. */
+    async startLoudness(
+        told: (energy: number, peak: number) => void,
+    ): Promise<void> {
+        await masterWorklet();
+        this.stopLoudness();
+        this.meterNode = loudnessNode(told);
+        Tone.connect(this.limiter, this.meterNode);
+    }
+
+    stopLoudness(): void {
+        this.meterNode?.port.close();
+        this.meterNode?.disconnect();
+
+        if (this.meterNode) {
+            this.limiter.disconnect(this.meterNode);
+        }
+
+        this.meterNode = null;
+    }
+
     private shapeEffects(song: SongContent): void {
         this.fx.delay.delayTime.value = echoSeconds(song);
         this.fx.delay.feedback.value = echoRepeats(song);
@@ -652,7 +826,9 @@ export class Studio {
             this.levelEvent = null;
         }
 
-        const drawn = song.tracks.filter((track) => track.levels?.length);
+        const drawn = song.tracks.filter(
+            (track) => track.levels?.length || autoLanes(track).length,
+        );
 
         for (const track of song.tracks) {
             if (!track.levels?.length) {
@@ -670,13 +846,33 @@ export class Studio {
                 transport.PPQ;
 
             for (const track of drawn) {
-                this.played
-                    .get(track.id)
-                    ?.inserts.level.gain.rampTo(
+                const played = this.played.get(track.id);
+
+                if (track.levels?.length) {
+                    played?.inserts.level.gain.rampTo(
                         gainOf(levelAt(track, beat, song.beats)),
                         0.05,
                         time,
                     );
+                }
+
+                for (const lane of autoLanes(track)) {
+                    const value = autoAt(track, lane, beat, song.beats);
+                    const param =
+                        lane === 'pan'
+                            ? played?.channel.pan
+                            : lane === 'reverb'
+                              ? played?.reverb.gain
+                              : lane === 'delay'
+                                ? played?.delay.gain
+                                : played?.inserts.filter?.frequency;
+
+                    (param as Tone.Param | undefined)?.rampTo(
+                        value as never,
+                        0.05,
+                        time,
+                    );
+                }
             }
         };
 
@@ -719,6 +915,203 @@ export class Studio {
         played.ducking.start(0);
     }
 
+    /** A chain on the audio thread while something in it is on, and only then. */
+    private chainOn(
+        chain: Chain | undefined,
+        holder: {
+            chain: AudioWorkletNode | null;
+            chainFor: string;
+            taken: { comp: number; limit: number };
+        },
+    ): void {
+        const wanted = masteringOn(chain) ? JSON.stringify(chain) : '';
+
+        if (wanted === holder.chainFor) {
+            return;
+        }
+
+        if (!wanted) {
+            holder.chain?.disconnect();
+            holder.chain = null;
+            holder.chainFor = '';
+
+            return;
+        }
+
+        if (!this.workletReady) {
+            // Once its code is there, the song is gone over again
+            void masterWorklet().then(() => {
+                this.workletReady = true;
+
+                if (this.song) {
+                    this.sync(this.song);
+                }
+            });
+
+            return;
+        }
+
+        const settings = JSON.parse(wanted) as Chain;
+        holder.chainFor = wanted;
+
+        if (holder.chain) {
+            holder.chain.port.postMessage(settings);
+        } else {
+            holder.chain = masterNode(settings, (taken) => {
+                holder.taken = taken;
+            });
+        }
+    }
+
+    /** The buses as the song has them, each a channel into the master. */
+    private shapeBuses(song: SongContent): void {
+        for (const bus of song.buses ?? []) {
+            let played = this.buses.get(bus.id);
+
+            if (!played) {
+                const channel = new Tone.Channel({ channelCount: 2 }).connect(
+                    this.master,
+                );
+                played = {
+                    input: new Tone.Gain(1),
+                    channel,
+                    chain: null,
+                    chainFor: '',
+                    taken: { comp: 0, limit: 0 },
+                    route: '',
+                    meter: null,
+                    keyFrom: '',
+                    keyWire: null,
+                };
+                played.input.channelCount = 2;
+                played.input.channelCountMode = 'explicit';
+                this.buses.set(bus.id, played);
+            }
+
+            this.chainOn(bus.chain, played);
+            const route = String(Boolean(played.chain));
+
+            if (route !== played.route) {
+                played.route = route;
+                played.input.disconnect();
+                played.chain?.disconnect();
+
+                if (played.chain) {
+                    Tone.connect(played.input, played.chain);
+                    Tone.connect(played.chain, played.channel);
+                } else {
+                    played.input.connect(played.channel);
+                }
+            }
+
+            played.channel.volume.value = bus.volume;
+            played.channel.pan.value = bus.pan;
+            played.channel.mute = Boolean(bus.mute);
+        }
+    }
+
+    /** Buses no longer wanted, once nothing goes to them: after the tracks moved. */
+    private dropBuses(song: SongContent): void {
+        const wanted = new Set((song.buses ?? []).map((bus) => bus.id));
+
+        for (const [id, played] of this.buses) {
+            if (!wanted.has(id)) {
+                played.chain?.disconnect();
+                played.keyWire?.dispose();
+                played.input.dispose();
+                played.channel.dispose();
+                this.buses.delete(id);
+            }
+        }
+    }
+
+    /** Its channel into its bus or the master, and to each bus it sends to. */
+    private route(track: Track, played: Played): void {
+        const output = this.buses.has(track.output ?? '')
+            ? (track.output as string)
+            : '';
+
+        if (output !== played.goesTo) {
+            played.channel.disconnect(
+                this.buses.get(played.goesTo)?.input ?? this.master,
+            );
+            played.goesTo = output;
+            played.channel.connect(
+                this.buses.get(output)?.input ?? this.master,
+            );
+        }
+
+        const wanted = new Set<string>();
+
+        for (const send of track.sends ?? []) {
+            const bus = this.buses.get(send.bus);
+
+            if (!bus) {
+                continue;
+            }
+
+            wanted.add(send.bus);
+            let wire = played.sends.get(send.bus);
+
+            if (!wire) {
+                wire = new Tone.Gain(0).connect(bus.input);
+                played.channel.connect(wire);
+                played.sends.set(send.bus, wire);
+            }
+
+            wire.gain.value = send.level;
+        }
+
+        for (const [id, wire] of played.sends) {
+            if (!wanted.has(id)) {
+                wire.dispose();
+                played.sends.delete(id);
+            }
+        }
+    }
+
+    /** What each compressor listens to, once every track is there to listen to. */
+    private wireKeys(song: SongContent): void {
+        const wire = (
+            key: string | undefined,
+            chain: AudioWorkletNode | null,
+            holder: { keyFrom: string; keyWire: Tone.Gain | null },
+        ) => {
+            const from = chain && key ? this.played.get(key) : undefined;
+            const wanted = from ? key! : '';
+
+            if (wanted === holder.keyFrom) {
+                return;
+            }
+
+            holder.keyWire?.dispose();
+            holder.keyWire = null;
+            holder.keyFrom = wanted;
+
+            if (from && chain) {
+                holder.keyWire = new Tone.Gain(1);
+                from.channel.connect(holder.keyWire);
+                Tone.connect(holder.keyWire, chain, 0, 1);
+            }
+        };
+
+        for (const track of song.tracks) {
+            const played = this.played.get(track.id);
+
+            if (played) {
+                wire(track.chain?.comp?.key, played.inserts.chain, played);
+            }
+        }
+
+        for (const bus of song.buses ?? []) {
+            const played = this.buses.get(bus.id);
+
+            if (played) {
+                wire(bus.chain?.comp?.key, played.chain, played);
+            }
+        }
+    }
+
     private track(track: Track, song: SongContent, playAll: boolean): void {
         let played = this.played.get(track.id);
 
@@ -742,6 +1135,18 @@ export class Studio {
             played.notes = '';
         }
 
+        // Its own synth or sample changed: made again with what it now is
+        const madeOf = JSON.stringify([track.synth, track.sampler]);
+
+        if (played && played.madeOf !== madeOf) {
+            played.part?.dispose();
+            played.voice?.dispose();
+            played.voice = null;
+            played.part = null;
+            played.notes = '';
+            played.madeOf = madeOf;
+        }
+
         if (!played) {
             const { channel, reverb, delay } = channelOf(
                 track,
@@ -754,6 +1159,11 @@ export class Studio {
                 reverb,
                 delay,
                 inserts: insertsOf(track, channel),
+                madeOf: JSON.stringify([track.synth, track.sampler]),
+                goesTo: '',
+                sends: new Map(),
+                keyFrom: '',
+                keyWire: null,
                 ducking: null,
                 duckedTo: '',
                 on: null,
@@ -768,10 +1178,23 @@ export class Studio {
         }
 
         played.channel.volume.value = track.volume;
-        played.channel.pan.value = track.pan;
-        played.reverb.gain.value = track.reverb ?? 0;
-        played.delay.gain.value = track.delay ?? 0;
+
+        // What is drawn is set as the song goes
+        if (!track.auto?.pan?.length) {
+            played.channel.pan.value = track.pan;
+        }
+
+        if (!track.auto?.reverb?.length) {
+            played.reverb.gain.value = track.reverb ?? 0;
+        }
+
+        if (!track.auto?.delay?.length) {
+            played.delay.gain.value = track.delay ?? 0;
+        }
+
+        this.chainOn(track.chain, played.inserts);
         setInserts(track, played.inserts);
+        this.route(track, played);
         this.duckUnder(track, song, played);
         // Muted or left out by a solo elsewhere; every one heard when playing all
         const on = playAll || heard(track, song.tracks);
@@ -788,8 +1211,34 @@ export class Studio {
         }
 
         if (!played.voice) {
-            played.voice = makeVoice(track.instrument);
+            const sampledFile = track.sampler?.file;
+
+            played.voice = voiceOf(
+                track,
+                undefined,
+                track.instrument === 'sampler' && sampledFile
+                    ? (this.loaded.get(sampledFile) ?? null)
+                    : null,
+            );
             played.voice.output.connect(played.inserts.input);
+
+            // Its sample's file on the way: made again once it is here
+            if (
+                track.instrument === 'sampler' &&
+                sampledFile &&
+                !this.loaded.has(sampledFile)
+            ) {
+                void this.buffer(sampledFile)
+                    .then((buffer) => {
+                        this.loaded.set(sampledFile, buffer);
+                        played!.madeOf = '';
+
+                        if (this.song) {
+                            this.sync(this.song);
+                        }
+                    })
+                    .catch(() => {});
+            }
 
             // Added or changed while the song plays: on at once
             if (Tone.getTransport().state === 'started') {
@@ -801,12 +1250,13 @@ export class Studio {
             return;
         }
 
-        const notes = fingerprint(track.notes ?? []);
+        const playedNotes = performed(track, song);
+        const notes = fingerprint(playedNotes);
 
         if (notes !== played.notes) {
-            played.voice.need?.((track.notes ?? []).map((note) => note.p));
+            played.voice.need?.(playedNotes.map((note) => Math.round(note.p)));
             played.part?.dispose();
-            played.part = partOf(track.notes ?? [], played.voice);
+            played.part = partOf(playedNotes, played.voice);
             played.notes = notes;
         }
     }
@@ -815,7 +1265,7 @@ export class Studio {
     private takes(track: Track, song: SongContent, played: Played): void {
         const wanted = new Set<string>();
 
-        for (const take of track.takes ?? []) {
+        for (const take of (track.takes ?? []).filter((one) => !one.mute)) {
             const key = JSON.stringify([take, song.tempo]);
             wanted.add(take.id);
 
@@ -854,6 +1304,8 @@ export class Studio {
     }
 
     private drop(played: Played): void {
+        played.sends.forEach((wire) => wire.dispose());
+        played.keyWire?.dispose();
         played.part?.dispose();
         played.voice?.dispose();
         played.players.forEach((slot) => slot.player?.dispose());
@@ -1008,6 +1460,29 @@ export class Studio {
         return this.loudness(played.meter);
     }
 
+    /** What a track's own compressor and limiter take off now. */
+    trackTaken(id: string): { comp: number; limit: number } {
+        return this.played.get(id)?.inserts.taken ?? { comp: 0, limit: 0 };
+    }
+
+    /** What a bus's compressor and limiter take off now. */
+    busTaken(id: string): { comp: number; limit: number } {
+        return this.buses.get(id)?.taken ?? { comp: 0, limit: 0 };
+    }
+
+    /** How loud a bus is now, of 1. */
+    busLevel(id: string): number {
+        const played = this.buses.get(id);
+
+        if (!played) {
+            return 0;
+        }
+
+        played.meter ??= this.analyser(played.channel);
+
+        return this.loudness(played.meter);
+    }
+
     /** How loud the whole song is now, of 1, before the ceiling. */
     masterLevelNow(): number {
         this.masterMeter ??= this.analyser(this.master);
@@ -1032,6 +1507,8 @@ export class Studio {
         this.clickEvent = null;
         this.levelEvent = null;
         this.masterMeter?.disconnect();
+        this.stopLoudness();
+        this.chain?.disconnect();
         this.played.forEach((played) => this.drop(played));
         this.played.clear();
         this.click.dispose();
@@ -1063,6 +1540,277 @@ const RING_OUT = 3;
 export async function renderSong(
     edited: SongContent,
     buffer: (file: string) => Promise<AudioBuffer>,
+    options: RenderOptions = {},
+): Promise<AudioBuffer> {
+    // As it is now: it may be edited while this works
+    const written: SongContent = JSON.parse(JSON.stringify(edited));
+    // As they are played: done once, here, for everything below to hear the same
+    const song: SongContent = {
+        ...written,
+        tracks: written.tracks.map((track) => ({
+            ...track,
+            notes: performed(track, written),
+        })),
+    };
+    const { signal } = options;
+    const { mix, toRoom } = isRouted(song)
+        ? await routedMix(song, buffer, options)
+        : await mixOf(song, buffer, options);
+
+    if (toRoom) {
+        signal?.throwIfAborted();
+        const heardInRoom = await Tone.Offline(async () => {
+            const reverb = new Tone.Reverb(roomOf(song)).toDestination();
+            await reverb.ready;
+            new Tone.Player(toRoom).connect(reverb).start(0);
+        }, mix.duration);
+        addSound(mix, heardInRoom.get() as AudioBuffer, 0, 0);
+    }
+
+    // The ceiling live play has, on what the pieces came to together, as loud
+    // as the master says
+    const masterGain = gainOf(masterLevel(song));
+
+    if (masteringOn(song.mastering)) {
+        const [left, right] = [mix.getChannelData(0), mix.getChannelData(1)];
+
+        for (let i = 0; i < left.length; i++) {
+            left[i] *= masterGain;
+            right[i] *= masterGain;
+        }
+
+        // The same code live play's chain runs (engine/masterNode.ts)
+        new MasterChain(mix.sampleRate, song.mastering).processWhole(
+            left,
+            right,
+        );
+
+        for (let i = 0; i < left.length; i++) {
+            left[i] = ceiling(left[i]);
+            right[i] = ceiling(right[i]);
+        }
+
+        return mix;
+    }
+
+    for (let c = 0; c < 2; c++) {
+        const channel = mix.getChannelData(c);
+
+        for (let i = 0; i < channel.length; i++) {
+            channel[i] = ceiling(channel[i] * masterGain);
+        }
+    }
+
+    return mix;
+}
+
+/** `from`'s channels from `first` on, added into `into` from `start` on. */
+function addSound(
+    into: AudioBuffer,
+    from: AudioBuffer,
+    first: number,
+    start: number,
+    by = 1,
+): void {
+    for (let c = 0; c < 2; c++) {
+        const to = into.getChannelData(c);
+        const sound = from.getChannelData(first + c);
+        const most = Math.min(sound.length, to.length - start);
+
+        for (let i = 0; i < most; i++) {
+            to[start + i] += sound[i] * by;
+        }
+    }
+}
+
+/** What a track sounds like by itself after its fader, for a key to listen to. */
+async function keySound(
+    song: SongContent,
+    id: string,
+    buffer: (file: string) => Promise<AudioBuffer>,
+): Promise<AudioBuffer | null> {
+    const track = song.tracks.find((one) => one.id === id);
+
+    if (!track) {
+        return null;
+    }
+
+    const { mix } = await mixOf(
+        {
+            ...song,
+            buses: [],
+            tracks: [
+                {
+                    ...track,
+                    mute: false,
+                    solo: false,
+                    reverb: 0,
+                    delay: 0,
+                    output: undefined,
+                    sends: undefined,
+                    chain: withoutKey(track.chain),
+                },
+            ],
+        },
+        buffer,
+    );
+
+    return mix;
+}
+
+/** A track's or a bus's chain, the compressor told to listen to its own sound. */
+const withoutKey = (chain: Chain | undefined): Chain | undefined =>
+    chain?.comp ? { ...chain, comp: { ...chain.comp, key: undefined } } : chain;
+
+/** A chain on a whole sound, listening to what its compressor is told to. */
+async function throughChain(
+    chain: Chain | undefined,
+    sound: AudioBuffer,
+    song: SongContent,
+    buffer: (file: string) => Promise<AudioBuffer>,
+): Promise<void> {
+    if (!masteringOn(chain)) {
+        return;
+    }
+
+    const key =
+        chain?.comp?.on && chain.comp.key
+            ? await keySound(song, chain.comp.key, buffer)
+            : null;
+
+    new MasterChain(sound.sampleRate, chain).processWhole(
+        sound.getChannelData(0),
+        sound.getChannelData(1),
+        key?.getChannelData(0),
+        key?.getChannelData(1),
+    );
+}
+
+/**
+ * A song with buses: those that go straight to the master together, and each that
+ * goes to a bus or sends to one by itself, as it sounds after its fader. Each bus
+ * then hears what it was given, through its chain, fader and pan, into the mix.
+ */
+async function routedMix(
+    song: SongContent,
+    buffer: (file: string) => Promise<AudioBuffer>,
+    options: RenderOptions,
+): Promise<{ mix: AudioBuffer; toRoom: AudioBuffer | null }> {
+    const buses = new Map((song.buses ?? []).map((bus) => [bus.id, bus]));
+    const isRoutedTrack = (track: Track) =>
+        (track.output && buses.has(track.output)) ||
+        track.sends?.some((send) => send.level > 0 && buses.has(send.bus));
+    const playing = song.tracks.filter((track) => heard(track, song.tracks));
+    const routed = playing.filter(isRoutedTrack);
+    const straight = playing.filter((track) => !isRoutedTrack(track));
+    const { mix, toRoom: room } = await mixOf(
+        {
+            ...song,
+            // Each heard, or not, as the whole song says
+            tracks: song.tracks.map((track) => ({
+                ...track,
+                mute: !straight.includes(track),
+                solo: false,
+            })),
+        },
+        buffer,
+        options,
+    );
+    let toRoom = room;
+    const heardBy = new Map<string, AudioBuffer>();
+    const busSound = (id: string) => {
+        let sound = heardBy.get(id);
+
+        if (!sound) {
+            sound = new AudioBuffer({
+                numberOfChannels: 2,
+                length: mix.length,
+                sampleRate: mix.sampleRate,
+            });
+            heardBy.set(id, sound);
+        }
+
+        return sound;
+    };
+
+    for (const track of routed) {
+        options.signal?.throwIfAborted();
+        const stem = await mixOf(
+            {
+                ...song,
+                tracks: [{ ...track, mute: false, solo: false }],
+            },
+            buffer,
+            { signal: options.signal },
+        );
+
+        if (stem.toRoom) {
+            if (toRoom) {
+                addSound(toRoom, stem.toRoom, 0, 0);
+            } else {
+                toRoom = stem.toRoom;
+            }
+        }
+
+        addSound(
+            track.output && buses.has(track.output)
+                ? busSound(track.output)
+                : mix,
+            stem.mix,
+            0,
+            0,
+        );
+
+        for (const send of track.sends ?? []) {
+            if (send.level > 0 && buses.has(send.bus)) {
+                addSound(busSound(send.bus), stem.mix, 0, 0, send.level);
+            }
+        }
+    }
+
+    for (const [id, sound] of heardBy) {
+        const bus = buses.get(id)!;
+
+        if (bus.mute) {
+            continue;
+        }
+
+        await throughChain(bus.chain, sound, song, buffer);
+
+        // Its fader and pan, the same channel a live bus has
+        const out = await Tone.Offline(
+            () => {
+                const channel = new Tone.Channel({
+                    volume: bus.volume,
+                    pan: bus.pan,
+                    channelCount: 2,
+                }).toDestination();
+                new Tone.Player(sound).connect(channel).start(0);
+            },
+            sound.duration,
+            2,
+        );
+        addSound(mix, out.get() as AudioBuffer, 0, 0);
+    }
+
+    return { mix, toRoom };
+}
+
+type RenderOptions = {
+    /** Told how many of the song's bars are done. */
+    progress?: (bars: number) => void;
+    /** Stops it between pieces, with an AbortError. */
+    signal?: AbortSignal;
+    /** Told the instruments that couldn't load, once it knows. */
+    standingIn?: (instruments: string[]) => void;
+    /** How long a piece is, at least. */
+    pieceSeconds?: number;
+};
+
+/** All the tracks heard, added up: what goes to the master, and to the room. */
+async function mixOf(
+    song: SongContent,
+    buffer: (file: string) => Promise<AudioBuffer>,
     {
         progress,
         signal,
@@ -1078,15 +1826,20 @@ export async function renderSong(
         /** How long a piece is, at least. */
         pieceSeconds?: number;
     } = {},
-): Promise<AudioBuffer> {
-    // As it is now: it may be edited while this works
-    const song: SongContent = JSON.parse(JSON.stringify(edited));
+): Promise<{ mix: AudioBuffer; toRoom: AudioBuffer | null }> {
     const playing = song.tracks.filter((track) => heard(track, song.tracks));
     const sounds = new Map<string, AudioBuffer>();
 
     for (const track of playing) {
         for (const take of track.takes ?? []) {
             sounds.set(take.file, await buffer(take.file));
+        }
+    }
+
+    // What each sampler plays
+    for (const track of playing) {
+        if (track.instrument === 'sampler' && track.sampler?.file) {
+            sounds.set(track.sampler.file, await buffer(track.sampler.file));
         }
     }
 
@@ -1101,7 +1854,7 @@ export async function renderSong(
             playing
                 .filter((track) => track.instrument === instrument)
                 .flatMap((track) => track.notes ?? [])
-                .map((note) => note.p),
+                .map((note) => Math.round(note.p)),
         );
 
         // A track with no notes yet needs no recordings
@@ -1127,23 +1880,7 @@ export async function renderSong(
         ? stereo()
         : null;
 
-    /** `from`'s channels from `first` on, added into `into` from `start` on. */
-    const add = (
-        into: AudioBuffer,
-        from: AudioBuffer,
-        first: number,
-        start: number,
-    ) => {
-        for (let c = 0; c < 2; c++) {
-            const to = into.getChannelData(c);
-            const sound = from.getChannelData(first + c);
-            const most = Math.min(sound.length, to.length - start);
-
-            for (let i = 0; i < most; i++) {
-                to[start + i] += sound[i];
-            }
-        }
-    };
+    const add = addSound;
 
     /** `seconds` of sound from `build`, added into the mix from `at` on. */
     const addIn = async (
@@ -1216,7 +1953,12 @@ export async function renderSong(
     ) => {
         const { channel, reverb, delay } = channelOf(track, out, fx);
         const inserts = insertsOf(track, channel);
-        shapeWhole(track, song, inserts.level, inserts.duck);
+        shapeWhole(track, song, inserts.level, inserts.duck, {
+            pan: channel.pan as never,
+            reverb: reverb.gain as never,
+            delay: delay.gain as never,
+            filter: inserts.filter?.frequency ?? null,
+        });
         [channel, reverb, delay, inserts].forEach(keep);
 
         return inserts.input;
@@ -1230,9 +1972,10 @@ export async function renderSong(
         into: Tone.ToneAudioNode,
         keep: (node: { dispose(): unknown }) => void,
     ) => {
-        const voice = makeVoice(
-            track.instrument,
+        const voice = voiceOf(
+            track,
             samples.get(track.instrument),
+            track.sampler ? sounds.get(track.sampler.file) : null,
         );
         keep(voice);
         voice.output.connect(into);
@@ -1251,13 +1994,19 @@ export async function renderSong(
     if (sounds.size) {
         await addIn(0, mix.duration, (out, fx, keep) => {
             for (const track of playing) {
-                if (track.kind === 'audio') {
+                if (track.kind === 'audio' && !masteringOn(track.chain)) {
                     const input = wholeChannel(track, out, fx, keep);
 
-                    for (const take of track.takes ?? []) {
+                    for (const take of (track.takes ?? []).filter(
+                        (one) => !one.mute,
+                    )) {
                         const player = new Tone.Player(sounds.get(take.file)!)
                             .connect(input)
-                            .set({ volume: take.gain })
+                            .set({
+                                volume: take.gain,
+                                fadeIn: take.fadeIn ?? 0,
+                                fadeOut: take.fadeOut ?? 0,
+                            })
                             .start(
                                 secondsAt(song, take.at),
                                 take.offset,
@@ -1271,7 +2020,9 @@ export async function renderSong(
     }
 
     // Noise is long, and just one source going round: a piece of its own too
-    const noises = playing.filter((track) => track.kind === 'noise');
+    const noises = playing.filter(
+        (track) => track.kind === 'noise' && !masteringOn(track.chain),
+    );
 
     if (noises.length) {
         await Promise.all(
@@ -1297,12 +2048,61 @@ export async function renderSong(
         playing
             .filter(
                 (track) =>
-                    (track.kind === 'notes' || track.kind === 'drums') &&
-                    worksOnTheWhole(track) &&
-                    track.notes?.length,
+                    masteringOn(track.chain) ||
+                    ((track.kind === 'notes' || track.kind === 'drums') &&
+                        worksOnTheWhole(track) &&
+                        track.notes?.length),
             )
             .map((track) => [track.id, stereo()]),
     );
+
+    // Recordings and noise with a chain of their own: gathered the same way
+    for (const track of playing) {
+        const whole = wholes.get(track.id);
+
+        if (whole && track.kind === 'audio') {
+            await addIn(
+                0,
+                mix.duration,
+                (out, _fx, keep) => {
+                    for (const take of (track.takes ?? []).filter(
+                        (one) => !one.mute,
+                    )) {
+                        keep(
+                            new Tone.Player(sounds.get(take.file)!)
+                                .connect(out)
+                                .set({
+                                    volume: take.gain,
+                                    fadeIn: take.fadeIn ?? 0,
+                                    fadeOut: take.fadeOut ?? 0,
+                                })
+                                .start(
+                                    secondsAt(song, take.at),
+                                    take.offset,
+                                    Math.max(0.01, take.length),
+                                ),
+                        );
+                    }
+                },
+                whole,
+            );
+        } else if (whole && track.kind === 'noise') {
+            await noiseBuffers(track.instrument as NoiseKind, sampleRate);
+            await addIn(
+                0,
+                mix.duration,
+                (out, _fx, keep) => {
+                    const voice = makeVoice(track.instrument);
+                    keep(voice);
+                    voice.output.connect(out);
+                    voice.hold?.(0);
+                    voice.letGo?.(mix.duration - 0.3);
+                },
+                whole,
+            );
+        }
+    }
+
     const pieces = piecesOf(song, pieceSeconds);
 
     for (const piece of pieces) {
@@ -1344,7 +2144,7 @@ export async function renderSong(
                     [channel, reverb, delay].forEach(keep);
                     let into: Tone.ToneAudioNode = channel;
 
-                    if (hasEq(track)) {
+                    if (hasEq(track) || hasFilter(track)) {
                         const inserts = insertsOf(track, channel);
                         keep(inserts);
                         into = inserts.input;
@@ -1378,35 +2178,14 @@ export async function renderSong(
     for (const [id, whole] of wholes) {
         signal?.throwIfAborted();
         const track = song.tracks.find((one) => one.id === id)!;
+        await throughChain(track.chain, whole, song, buffer);
         await addIn(0, mix.duration, (out, fx, keep) => {
             const input = wholeChannel(track, out, fx, keep);
             keep(new Tone.Player(whole).connect(input).start(0));
         });
     }
 
-    if (toRoom) {
-        signal?.throwIfAborted();
-        const heardInRoom = await Tone.Offline(async () => {
-            const reverb = new Tone.Reverb(roomOf(song)).toDestination();
-            await reverb.ready;
-            new Tone.Player(toRoom).connect(reverb).start(0);
-        }, mix.duration);
-        add(mix, heardInRoom.get() as AudioBuffer, 0, 0);
-    }
-
-    // The ceiling live play has, on what the pieces came to together, as loud
-    // as the master says
-    const masterGain = gainOf(masterLevel(song));
-
-    for (let c = 0; c < 2; c++) {
-        const channel = mix.getChannelData(c);
-
-        for (let i = 0; i < channel.length; i++) {
-            channel[i] = ceiling(channel[i] * masterGain);
-        }
-    }
-
-    return mix;
+    return { mix, toRoom };
 }
 
 /** How long a note lasts where it is in the song, in seconds. */

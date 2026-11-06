@@ -1,4 +1,6 @@
+import { masteringOn } from './masterChain';
 import { secondsAt } from './tempo';
+import type { AutoLane } from './song';
 import type { LevelPoint, SongContent, Track } from './song';
 
 // How a song is mixed, worked out apart from the sound itself so live play and
@@ -48,6 +50,8 @@ export const compressorFor = (amount: number) => ({
 
 /** Whether a track's sound must be heard whole to be right: see renderSong. */
 export const worksOnTheWhole = (track: Track) =>
+    masteringOn(track.chain) ||
+    autoLanes(track).length > 0 ||
     (track.comp ?? 0) > 0 ||
     (track.duck ?? 0) > 0 ||
     (track.levels?.length ?? 0) > 0;
@@ -155,3 +159,56 @@ export function kicksOf(song: SongContent): number[] {
         .map((note) => note.t)
         .sort((a, b) => a - b);
 }
+
+/** Whether a song sends anything through a bus or a key, needing stems to render. */
+export const isRouted = (song: SongContent) =>
+    song.tracks.some(
+        (track) =>
+            track.output ||
+            track.sends?.some((send) => send.level > 0) ||
+            track.chain?.comp?.key,
+    ) || (song.buses?.length ?? 0) > 0;
+
+/** The settings a track has drawn. */
+export const autoLanes = (track: Track): AutoLane[] =>
+    (Object.keys(track.auto ?? {}) as AutoLane[]).filter(
+        (lane) => (track.auto?.[lane]?.length ?? 0) > 0,
+    );
+
+/** What a lane is set to at a beat. */
+export const autoAt = (
+    track: Track,
+    lane: AutoLane,
+    beat: number,
+    beatsToABar: number,
+): number =>
+    levelAt({ levels: track.auto?.[lane] } as Track, beat, beatsToABar);
+
+/** Where a lane changes, as [seconds, value], a corner at each bar between. */
+export function autoCorners(
+    track: Track,
+    lane: AutoLane,
+    song: SongContent,
+): [number, number][] {
+    const points = [...(track.auto?.[lane] ?? [])].sort(
+        (a, b) => a.bar - b.bar,
+    );
+
+    if (!points.length) {
+        return [];
+    }
+
+    const corners: [number, number][] = [[0, points[0].db]];
+
+    for (const point of points) {
+        const seconds = secondsAt(song, (point.bar - 1) * song.beats);
+
+        if (seconds > 0) {
+            corners.push([seconds, point.db]);
+        }
+    }
+
+    return corners;
+}
+
+export const hasFilter = (track: Track) => Boolean(track.filter?.on);

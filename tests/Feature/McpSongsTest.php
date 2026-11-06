@@ -13,6 +13,7 @@ use App\Models\Music\Song;
 use App\Models\Music\SongPattern;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Music\SongContent;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Testing\Fluent\AssertableJson;
@@ -450,5 +451,130 @@ class McpSongsTest extends TestCase
                 ->where('check.notes.0', ['level' => 'problem', 'text' => 'Claps may be hard to hear.', 'track' => 'piano'])
                 ->missing('check.tracks.0.secret')
                 ->etc());
+    }
+
+    public function test_the_master_chain_is_set_part_by_part_within_its_limits_and_read_back()
+    {
+        $user = User::factory()->create();
+        $song = Song::factory()->for($user)->create();
+
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'mastering' => ['target' => 'apple', 'limit' => ['on' => true, 'gain' => 99, 'ceiling' => -2]],
+        ])->assertOk();
+
+        $kept = $song->fresh()->content['mastering'];
+        $this->assertSame('apple', $kept['target']);
+        $this->assertTrue($kept['limit']['on']);
+        $this->assertSame(24.0, (float) $kept['limit']['gain']);
+        $this->assertSame(-2.0, (float) $kept['limit']['ceiling']);
+        $this->assertArrayNotHasKey('eq', $kept);
+
+        // Only what is sent changes
+        UserServer::actingAs($user)->tool(UpdateSong::class, [
+            'ref_id' => $song->ref_id,
+            'mastering' => ['limit' => ['gain' => 6], 'comp' => ['on' => true, 'threshold' => -20, 'nonsense' => 1]],
+        ])->assertOk();
+
+        $kept = $song->fresh()->content['mastering'];
+        $this->assertSame(6.0, (float) $kept['limit']['gain']);
+        $this->assertSame(-2.0, (float) $kept['limit']['ceiling']);
+        $this->assertSame(-20.0, (float) $kept['comp']['threshold']);
+        $this->assertSame(2.0, (float) $kept['comp']['ratio']);
+        $this->assertArrayNotHasKey('nonsense', $kept['comp']);
+
+        UserServer::actingAs($user)->tool(GetSong::class, ['ref_id' => $song->ref_id])
+            ->assertOk()
+            ->assertSee('threshold');
+    }
+
+    public function test_a_target_no_one_offers_is_not_kept()
+    {
+        $clean = SongContent::clean(['mastering' => ['target' => 'nowhere', 'limit' => ['on' => true]]]);
+
+        $this->assertArrayNotHasKey('target', $clean['mastering']);
+        $this->assertSame(-1.5, (float) $clean['mastering']['limit']['ceiling']);
+    }
+
+    public function test_buses_and_what_goes_to_them_are_kept_within_their_limits()
+    {
+        $clean = SongContent::clean([
+            'buses' => [
+                ['id' => 'x', 'name' => 'Group', 'volume' => 99, 'pan' => -5, 'mute' => true, 'chain' => ['comp' => ['on' => true, 'key' => 't1', 'ratio' => 400], 'target' => 'apple']],
+                ['id' => 'x', 'name' => 'The same id'],
+                ['name' => ''],
+            ],
+            'tracks' => [[
+                'id' => 't1',
+                'output' => 'x',
+                'sends' => [['bus' => 'x', 'level' => 9], ['level' => 1]],
+                'chain' => ['eq' => ['on' => true, 'low' => 99, 'nonsense' => 1]],
+            ]],
+        ]);
+
+        $this->assertCount(2, $clean['buses']);
+        $this->assertSame(6.0, (float) $clean['buses'][0]['volume']);
+        $this->assertSame(-1.0, (float) $clean['buses'][0]['pan']);
+        $this->assertTrue($clean['buses'][0]['mute']);
+        $this->assertSame('t1', $clean['buses'][0]['chain']['comp']['key']);
+        $this->assertSame(20.0, (float) $clean['buses'][0]['chain']['comp']['ratio']);
+        $this->assertArrayNotHasKey('target', $clean['buses'][0]['chain']);
+
+        $track = $clean['tracks'][0];
+        $this->assertSame('x', $track['output']);
+        $this->assertCount(1, $track['sends']);
+        $this->assertSame(1.0, (float) $track['sends'][0]['level']);
+        $this->assertSame(12.0, (float) $track['chain']['eq']['low']);
+        $this->assertArrayNotHasKey('nonsense', $track['chain']['eq']);
+    }
+
+    public function test_what_an_expert_sets_on_a_track_and_a_note_is_kept_within_its_limits()
+    {
+        $clean = SongContent::clean([
+            'tuning' => ['a4' => 9999, 'cents' => [100, 'x', 1200], 'root' => 60, 'white' => true, 'name' => 'Mine'],
+            'tracks' => [[
+                'id' => 't1',
+                'kind' => 'notes',
+                'instrument' => 'synth',
+                'filter' => ['on' => true, 'type' => 'nope', 'freq' => 5, 'q' => 99],
+                'auto' => ['pan' => [['bar' => 1, 'db' => -9], ['bar' => 'x', 'db' => 0]], 'nonsense' => [['bar' => 1, 'db' => 1]]],
+                'groove' => ['swing' => 2, 'grid' => 7, 'timing' => 999, 'velocity' => -1, 'evil' => 1],
+                'pedal' => [[0, 4], [5, 2], ['a', 'b']],
+                'synth' => ['wave' => 'nope', 'voices' => 99, 'attack' => -1],
+                'sampler' => ['file' => 'abc123', 'root' => 999],
+                'notes' => [['p' => 60, 't' => 0, 'd' => 1, 'v' => 1, 'chance' => 0.5, 'art' => 'legato'], ['p' => 61, 't' => 1, 'chance' => 1, 'art' => 'made-up']],
+            ], [
+                'id' => 't2',
+                'kind' => 'audio',
+                'takes' => [['file' => 'abc123', 'fadeIn' => 99, 'fadeOut' => 0, 'mute' => true]],
+            ]],
+        ]);
+
+        $this->assertSame(500.0, (float) $clean['tuning']['a4']);
+        $this->assertCount(2, $clean['tuning']['cents']);
+        $this->assertTrue($clean['tuning']['white']);
+
+        [$synth, $audio] = $clean['tracks'];
+        $this->assertSame('synth', $synth['instrument']);
+        $this->assertSame('lowpass', $synth['filter']['type']);
+        $this->assertSame(20.0, (float) $synth['filter']['freq']);
+        $this->assertSame(18.0, (float) $synth['filter']['q']);
+        $this->assertSame([['bar' => 1, 'db' => -1.0]], array_map(fn ($point) => ['bar' => $point['bar'], 'db' => (float) $point['db']], $synth['auto']['pan']));
+        $this->assertArrayNotHasKey('nonsense', $synth['auto']);
+        $this->assertSame(0.8, (float) $synth['groove']['swing']);
+        $this->assertArrayNotHasKey('grid', $synth['groove']);
+        $this->assertArrayNotHasKey('evil', $synth['groove']);
+        $this->assertCount(1, $synth['pedal']);
+        $this->assertSame('sawtooth', $synth['synth']['wave']);
+        $this->assertSame(8.0, (float) $synth['synth']['voices']);
+        $this->assertSame(127, $synth['sampler']['root']);
+        $this->assertSame('legato', $synth['notes'][0]['art']);
+        $this->assertSame(0.5, (float) $synth['notes'][0]['chance']);
+        $this->assertArrayNotHasKey('art', $synth['notes'][1]);
+        $this->assertArrayNotHasKey('chance', $synth['notes'][1]);
+
+        $this->assertSame(30.0, (float) $audio['takes'][0]['fadeIn']);
+        $this->assertArrayNotHasKey('fadeOut', $audio['takes'][0]);
+        $this->assertTrue($audio['takes'][0]['mute']);
     }
 }

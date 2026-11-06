@@ -1,3 +1,5 @@
+import type { Chain, Mastering } from './masterChain';
+import type { Articulation, Groove, Tuning } from './perform';
 import { beatAt, secondsAt } from './tempo';
 // A song as the server keeps it (App\Support\Music\SongContent): tempo,
 // beats to a bar, bars, and tracks -- drums and instruments with their
@@ -23,6 +25,10 @@ export type Note = {
     bend?: [number, number][];
     /** Vibrato, how wide in semitones, coming in once the note has sounded. */
     vib?: number;
+    /** How likely it is to play, 0 to 1; always when left out (lib/perform.ts). */
+    chance?: number;
+    /** How it is played. */
+    art?: Articulation;
 };
 
 export type Take = {
@@ -37,6 +43,11 @@ export type Take = {
     length: number;
     /** Louder or quieter, in dB. */
     gain: number;
+    /** How long it fades in and out, in seconds. */
+    fadeIn?: number;
+    fadeOut?: number;
+    /** Kept but not heard, for comping one performance from several. */
+    mute?: boolean;
 };
 
 export type Track = {
@@ -61,11 +72,79 @@ export type Track = {
     duck?: number;
     /** Its loudness drawn over the song: points by bar, a line between. */
     levels?: LevelPoint[];
+    /** A filter, in the way only while on. */
+    filter?: TrackFilter;
+    /** Settings drawn over the song, by bar: "db" holds the lane's value. */
+    auto?: Partial<Record<AutoLane, LevelPoint[]>>;
+    /** How its notes sit against the beat (lib/perform.ts). */
+    groove?: Groove;
+    /** Where the sustain pedal is down, from and to, in beats. */
+    pedal?: [number, number][];
+    /** What the "synth" instrument is set to (engine/instruments.ts). */
+    synth?: SynthSettings;
+    /** What the "sampler" instrument plays. */
+    sampler?: SamplerSettings;
+    /** Its own EQ, compressor and limiter, with every setting (lib/masterChain.ts). */
+    chain?: Chain;
+    /** The bus it goes to; the master when left out. */
+    output?: string;
+    /** How much it also sends to each bus, 0 to 1, after its fader. */
+    sends?: { bus: string; level: number }[];
     notes?: Note[];
     takes?: Take[];
 };
 
 export type LevelPoint = { bar: number; db: number };
+
+export type AutoLane = 'pan' | 'reverb' | 'delay' | 'filter';
+
+export type TrackFilter = {
+    on: boolean;
+    type: 'lowpass' | 'highpass';
+    /** Where it cuts, in Hz. */
+    freq: number;
+    /** How sharply it rings there. */
+    q: number;
+};
+
+export type SynthSettings = {
+    wave: 'sine' | 'triangle' | 'sawtooth' | 'square';
+    /** Oscillators stacked, and how far apart in cents. */
+    voices: number;
+    spread: number;
+    attack: number;
+    decay: number;
+    sustain: number;
+    release: number;
+    cutoff: number;
+    resonance: number;
+    /** How far its envelope opens the filter, in octaves. */
+    sweep: number;
+    /** A wobble: how fast, how wide in semitones. */
+    wobbleRate: number;
+    wobble: number;
+};
+
+export type SamplerSettings = {
+    /** The Drive file it plays. */
+    file: string;
+    /** The key at which it sounds as it was recorded. */
+    root: number;
+    attack: number;
+    release: number;
+};
+
+/** Tracks mixed together, or a copy of them worked on apart: one channel more. */
+export type Bus = {
+    id: string;
+    name: string;
+    /** dB, -60 to 6. */
+    volume: number;
+    /** -1 left to 1 right. */
+    pan: number;
+    mute?: boolean;
+    chain?: Chain;
+};
 
 /** What a song's sound check found (lib/soundcheck.ts), kept for the AI too. */
 export type SoundCheckResult = {
@@ -75,6 +154,12 @@ export type SoundCheckResult = {
     of: string;
     peak: number;
     rms: number;
+    /** Loudness over the whole song, in LUFS (lib/loudness.ts). */
+    lufs?: number | null;
+    /** How far its loud and quiet parts lie apart, in LU. */
+    range?: number;
+    /** The highest peak, between samples too, in dBTP. */
+    truePeak?: number | null;
     tracks: { id: string; name: string; peak: number; rms: number }[];
     sections: { bar: number; name: string; rms: number }[];
     notes: SoundCheckNote[];
@@ -114,6 +199,12 @@ export type SongContent = {
     };
     /** The whole song louder or quieter, in dB. */
     master?: number;
+    /** How its keys are tuned, when not equal at A 440 (lib/perform.ts). */
+    tuning?: Tuning;
+    /** Channels that tracks can go to, and send to. */
+    buses?: Bus[];
+    /** What the whole song goes through at the end (lib/masterChain.ts). */
+    mastering?: Mastering;
     /** The last sound check. */
     check?: SoundCheckResult;
     tracks: Track[];
@@ -143,6 +234,8 @@ export const INSTRUMENTS: Record<
         { value: 'electro', label: 'Electronic kit' },
     ],
     notes: [
+        { value: 'synth', label: 'Your own synth' },
+        { value: 'sampler', label: 'Your own sample' },
         { value: 'piano', label: 'Grand piano' },
         { value: 'strings', label: 'Strings' },
         { value: 'cello', label: 'Cello' },

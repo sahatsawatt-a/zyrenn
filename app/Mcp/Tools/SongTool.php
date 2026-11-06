@@ -82,12 +82,15 @@ abstract class SongTool extends FiledTool
             'swing' => $content['swing'] ?? 0,
             'fx' => $content['fx'] ?? [],
             'master' => $content['master'] ?? 0,
+            'mastering' => $content['mastering'] ?? null,
+            'buses' => $content['buses'] ?? [],
+            'tuning' => $content['tuning'] ?? null,
             // What the last sound check in the app measured: read it before mixing
             'check' => $content['check'] ?? null,
             // Its words take many lines, and few changes need them: asked for by "lyrics"
             'lyrics_lines' => count($content['lyrics'] ?? []),
             'tracks' => array_map(fn (array $one) => [
-                ...array_intersect_key($one, array_flip(['id', 'name', 'kind', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels', 'mute', 'solo'])),
+                ...array_intersect_key($one, array_flip(['id', 'name', 'kind', 'instrument', 'volume', 'pan', 'reverb', 'delay', 'eq', 'comp', 'duck', 'levels', 'mute', 'solo', 'chain', 'output', 'sends', 'filter', 'auto', 'groove', 'pedal', 'synth', 'sampler'])),
                 ...($one['kind'] === 'audio' ? ['takes' => count($one['takes'] ?? [])] : ['notes' => count($one['notes'] ?? [])]),
             ], $content['tracks']),
         ];
@@ -125,7 +128,7 @@ abstract class SongTool extends FiledTool
                 'at' => (intdiv((int) floor($note['t']), $beats) + 1).'.'.round(fmod($note['t'], $beats) + 1, 3),
                 'd' => $note['d'],
                 'v' => $note['v'],
-                ...array_intersect_key($note, array_flip(['bend', 'vib'])),
+                ...array_intersect_key($note, array_flip(['bend', 'vib', 'chance', 'art'])),
             ], array_filter($found['notes'] ?? [], fn (array $note) => ($start === null || $note['t'] >= $start) && ($end === null || $note['t'] < $end)))),
         ]];
     }
@@ -165,7 +168,7 @@ abstract class SongTool extends FiledTool
                 't' => max(0, $t),
                 'd' => is_numeric($note['d'] ?? null) ? (float) $note['d'] : ($kind === 'drums' ? 0.25 : 1),
                 'v' => is_numeric($note['v'] ?? null) ? (float) $note['v'] : 0.8,
-                ...array_intersect_key($note, array_flip(['bend', 'vib'])),
+                ...array_intersect_key($note, array_flip(['bend', 'vib', 'chance', 'art'])),
             ];
         }
 

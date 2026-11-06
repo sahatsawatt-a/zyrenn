@@ -25,7 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string $ref_id
  * @property int|null $folder_id
  * @property string $title
- * @property array{tempo: float, beats: int, bars: int, metronome: bool, fx?: array<string, float>, master?: float, check?: array<string, mixed>, key?: string, scale?: string, lyrics?: list<array{t: float|null, text: string}>, sections?: list<array{bar: int, name: string}>, tempos?: list<array{bar: int, bpm: float, ramp: bool}>, swing?: float, tracks: list<array<string, mixed>>} $content (key, scale and lyrics are missing from songs saved before them)
+ * @property array{tempo: float, beats: int, bars: int, metronome: bool, fx?: array<string, float>, master?: float, tuning?: array<string, mixed>, buses?: list<array<string, mixed>>, mastering?: array<string, mixed>, check?: array<string, mixed>, key?: string, scale?: string, lyrics?: list<array{t: float|null, text: string}>, sections?: list<array{bar: int, name: string}>, tempos?: list<array{bar: int, bpm: float, ramp: bool}>, swing?: float, tracks: list<array<string, mixed>>} $content (key, scale and lyrics are missing from songs saved before them)
  * @property int $revision
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at

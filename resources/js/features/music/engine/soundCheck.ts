@@ -1,4 +1,5 @@
 import { secondsAt } from '../lib/tempo';
+import { measureLoudness } from '../lib/loudness';
 import { decibels, resultOf } from '../lib/soundcheck';
 import type { Measured, Measures } from '../lib/soundcheck';
 import type { SongContent, SoundCheckResult } from '../lib/song';
@@ -120,6 +121,11 @@ export async function soundCheck(
         peak: all.peak,
         rms: all.rms,
         side: all.side,
+        loudness: measureLoudness(
+            whole.getChannelData(0),
+            whole.getChannelData(whole.numberOfChannels > 1 ? 1 : 0),
+            whole.sampleRate,
+        ),
         sections,
         tracks: measured,
     };

@@ -9,6 +9,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import MasterChainControls from './MasterChainControls.vue';
+import LoudnessReadout from './LoudnessReadout.vue';
+import TuningPanel from './TuningPanel.vue';
+import type { Studio } from '../../engine/studio';
 import {
     ECHO_TIMES,
     echoRepeats,
@@ -20,7 +24,13 @@ import type { SongContent } from '../../lib/song';
 // What the whole song shares: how loud it is, how long the room rings, and what
 // the echo does.
 
-const props = defineProps<{ content: SongContent; editable: boolean }>();
+const props = defineProps<{
+    content: SongContent;
+    editable: boolean;
+    // For its meters; without them, only its settings
+    studio?: Studio;
+    playing?: boolean;
+}>();
 
 const db = (value: number) => `${value > 0 ? '+' : ''}${value} dB`;
 const seconds = (value: number) => `${value.toFixed(1)} s`;
@@ -50,6 +60,13 @@ const echoTime = computed({
 
 <template>
     <div class="grid gap-4" data-test="music-master">
+        <LoudnessReadout
+            v-if="studio"
+            :content="content"
+            :editable="editable"
+            :studio="studio"
+            :playing="Boolean(playing)"
+        />
         <section class="grid gap-1">
             <Label>Whole song</Label>
             <RangeField
@@ -114,5 +131,14 @@ const echoTime = computed({
                 />
             </div>
         </section>
+        <MasterChainControls
+            :holder="content"
+            field="mastering"
+            named="Master"
+            :editable="editable"
+            :reading="studio ? () => studio!.masterReduction : undefined"
+            :playing="Boolean(playing)"
+        />
+        <TuningPanel :content="content" :editable="editable" />
     </div>
 </template>

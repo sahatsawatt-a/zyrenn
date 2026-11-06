@@ -22,6 +22,17 @@ Use headphones with it. A microphone that hears the speakers can feed back into 
 
 **If your input is unplugged:** the page tells you, **Hear yourself** turns off, and any recording stops with what it had so far kept. It doesn't carry on with another microphone. If the input you chose isn't there when you press **Record**, the page shows which one it found instead, and records only when you press **Record** again.
 
+## Build one performance from several takes
+
+Press a take to pick it, and a row of controls appears below the lane:
+
+- **Fade in** and **Fade out** remove clicks and shape its ends. Overlap two takes and fade one out as the other fades in for a crossfade.
+- **Use this one** mutes every other take that overlaps it, so you can compare them quickly.
+- **Mute this take** keeps it without hearing it.
+- **Split here** cuts it in two where the song is now. Each piece can then be muted or faded by itself.
+
+Record each attempt over the same place, then split and mute until the best of each comes through.
+
 ## Line recordings up with the beat
 
 Every device takes a moment between hearing the song and recording you. The app moves each take back to allow for that, using a measured time for your device.

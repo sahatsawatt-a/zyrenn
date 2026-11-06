@@ -180,6 +180,14 @@ export function writeMidi(
                   ]),
         ];
 
+        // The sustain pedal, controller 64
+        for (const [from, to] of one.pedal ?? []) {
+            events.push(
+                { at: ticks(from), bytes: [0xb0 | ch, 64, 127] },
+                { at: ticks(to), bytes: [0xb0 | ch, 64, 0] },
+            );
+        }
+
         for (const note of one.notes ?? []) {
             const velocity = Math.max(
                 1,
@@ -214,7 +222,7 @@ export type ReadMidi = {
     tempo: number;
     beats: number;
     bars: number;
-    tracks: Pick<Track, 'name' | 'kind' | 'instrument' | 'notes'>[];
+    tracks: Pick<Track, 'name' | 'kind' | 'instrument' | 'notes' | 'pedal'>[];
 };
 
 /** A MIDI file's tracks as ours; an error says what is wrong with it. */
@@ -233,13 +241,20 @@ export function readMidi(bytes: Uint8Array): ReadMidi {
         throw new Error('MIDI files timed in SMPTE frames are not read.');
     }
 
+    const pedalDown = new Map<string, number>();
     let at = 8 + view.getUint32(4);
     let tempo = 0;
     let beats = 0;
     // Notes by track and channel: each channel of a track its own track of ours
     const found = new Map<
         string,
-        { name: string; program: number; drums: boolean; notes: Note[] }
+        {
+            name: string;
+            program: number;
+            drums: boolean;
+            notes: Note[];
+            pedal: [number, number][];
+        }
     >();
 
     for (let n = 0; at + 8 <= bytes.length; n++) {
@@ -279,6 +294,7 @@ export function readMidi(bytes: Uint8Array): ReadMidi {
                     program: programs.get(channel) ?? 0,
                     drums: channel === 9,
                     notes: [],
+                    pedal: [],
                 });
             }
 
@@ -336,6 +352,17 @@ export function readMidi(bytes: Uint8Array): ReadMidi {
                 if (known && !known.notes.length) {
                     known.program = a;
                 }
+            } else if (kind === 0xb0 && a === 64) {
+                // The sustain pedal: down from 64 up
+                const beat = Math.round((tick / division) * 1000) / 1000;
+                const down = pedalDown.get(`${n}:${channel}`);
+
+                if (b >= 64 && down === undefined) {
+                    pedalDown.set(`${n}:${channel}`, beat);
+                } else if (b < 64 && down !== undefined) {
+                    pedalDown.delete(`${n}:${channel}`);
+                    into(channel).pedal.push([down, beat]);
+                }
             } else if (kind === 0x90 && b > 0) {
                 held.set(`${channel}:${a}`, { tick, velocity: b });
                 into(channel);
@@ -373,6 +400,7 @@ export function readMidi(bytes: Uint8Array): ReadMidi {
             kind: (one.drums ? 'drums' : 'notes') as Track['kind'],
             instrument: one.drums ? 'kit' : instrumentOf(one.program),
             notes: one.notes.sort((x, y) => x.t - y.t || x.p - y.p),
+            ...(one.pedal.length ? { pedal: one.pedal } : {}),
         }));
     const last = Math.max(
         0,

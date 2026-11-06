@@ -2,33 +2,58 @@
 import { X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import { Button } from '@/components/ui/button';
-import type { SongContent, Track } from '../../lib/song';
+import type { AutoLane, LevelPoint, SongContent, Track } from '../../lib/song';
 
 // A track's loudness drawn over the song. Press to put a point, drag it, and
 // pick one to take it away. No dragging is needed to use it: a tap puts a point
 // where it should be, so it works as well on a phone.
 
-const props = defineProps<{
-    track: Track;
-    content: SongContent;
-    editable: boolean;
-}>();
+const props = withDefaults(
+    defineProps<{
+        track: Track;
+        content: SongContent;
+        editable: boolean;
+        // What is drawn: its loudness unless told otherwise
+        lane?: AutoLane | null;
+        top?: number;
+        bottom?: number;
+        // Values to round to, and how one is said
+        step?: number;
+        say?: (value: number) => string;
+    }>(),
+    {
+        lane: null,
+        top: 6,
+        bottom: -24,
+        step: 1,
+        say: (value: number) => `${value > 0 ? '+' : ''}${value} dB`,
+    },
+);
 
-const LOUDEST = 6;
-const QUIETEST = -24;
+const LOUDEST = computed(() => props.top);
+const QUIETEST = computed(() => props.bottom);
+
+const drawn = (): LevelPoint[] =>
+    (props.lane ? props.track.auto?.[props.lane] : props.track.levels) ?? [];
+
+const setDrawn = (points: LevelPoint[]) => {
+    if (props.lane) {
+        props.track.auto = { ...props.track.auto, [props.lane]: points };
+    } else {
+        props.track.levels = points;
+    }
+};
 
 const svg = ref<SVGSVGElement | null>(null);
 const picked = ref<number | null>(null);
 let dragging: { bar: number } | null = null;
 
-const points = computed(() =>
-    [...(props.track.levels ?? [])].sort((a, b) => a.bar - b.bar),
-);
+const points = computed(() => [...drawn()].sort((a, b) => a.bar - b.bar));
 
 const x = (bar: number) => ((bar - 1) / Math.max(1, props.content.bars)) * 100;
 const y = (db: number) =>
-    ((LOUDEST - Math.max(QUIETEST, Math.min(LOUDEST, db))) /
-        (LOUDEST - QUIETEST)) *
+    ((LOUDEST.value - Math.max(QUIETEST.value, Math.min(LOUDEST.value, db))) /
+        (LOUDEST.value - QUIETEST.value)) *
     100;
 
 const line = computed(() => {
@@ -65,18 +90,24 @@ const where = (event: PointerEvent) => {
                 Math.round(across * props.content.bars) + 1,
             ),
         ),
-        db: Math.round(LOUDEST - down * (LOUDEST - QUIETEST)),
+        db:
+            Math.round(
+                (LOUDEST.value - down * (LOUDEST.value - QUIETEST.value)) /
+                    props.step,
+            ) * props.step,
     };
 };
 
 /** One point a bar: the one there moved, or a new one. */
 const put = (bar: number, db: number, from = bar) => {
-    props.track.levels = [
-        ...(props.track.levels ?? []).filter(
-            (point) => point.bar !== from && point.bar !== bar,
-        ),
-        { bar, db },
-    ].sort((a, b) => a.bar - b.bar);
+    setDrawn(
+        [
+            ...drawn().filter(
+                (point) => point.bar !== from && point.bar !== bar,
+            ),
+            { bar, db },
+        ].sort((a, b) => a.bar - b.bar),
+    );
     picked.value = bar;
 };
 
@@ -146,9 +177,7 @@ const up = () => {
 };
 
 const remove = () => {
-    props.track.levels = (props.track.levels ?? []).filter(
-        (point) => point.bar !== picked.value,
-    );
+    setDrawn(drawn().filter((point) => point.bar !== picked.value));
     picked.value = null;
 };
 
@@ -161,7 +190,7 @@ const said = computed(() => {
     const point = pickedPoint.value;
 
     return point
-        ? `Bar ${point.bar}: ${point.db > 0 ? '+' : ''}${point.db} dB`
+        ? `Bar ${point.bar}: ${props.say(point.db)}`
         : points.value.length
           ? `${points.value.length} point${points.value.length > 1 ? 's' : ''}`
           : 'Tap to draw it louder or softer over the song';

@@ -187,4 +187,49 @@ describe('soundOf', () => {
         expect(soundOf(same)).toBe(soundOf(one));
         expect(soundOf(louder)).not.toBe(soundOf(one));
     });
+
+    it('says how a song stands against where it is aimed', () => {
+        const measuredAt = (integrated: number, truePeak: number) =>
+            resultOf(
+                song([]),
+                {
+                    peak: 0.5,
+                    rms: -18,
+                    tracks: [],
+                    sections: [],
+                    loudness: {
+                        integrated,
+                        truePeak,
+                        momentary: integrated,
+                        shortTerm: integrated,
+                        shortTermMost: integrated,
+                        range: 4,
+                    },
+                },
+                '2026-11-05',
+            );
+
+        const loud = measuredAt(-9, -1.5);
+
+        expect(loud).toMatchObject({ lufs: -9, truePeak: -1.5, range: 4 });
+        // Over -14, Spotify asks for true peak below -2
+        expect(loud.notes.map((one) => one.text).join()).toContain(
+            'over the -2 dBTP',
+        );
+        expect(loud.notes.map((one) => one.text).join()).toContain(
+            '5.0 LU over Spotify',
+        );
+
+        const onTarget = measuredAt(-14.2, -1.5);
+
+        expect(onTarget.notes.map((one) => one.text).join()).not.toMatch(
+            /true peak|LU over|LU under/,
+        );
+
+        const peaked = measuredAt(-16, -0.5);
+
+        expect(peaked.notes.map((one) => one.text).join()).toContain(
+            'over the -1 dBTP',
+        );
+    });
 });

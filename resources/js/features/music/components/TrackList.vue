@@ -182,6 +182,7 @@ const importMidi = async (event: Event) => {
             24 - props.content.tracks.length,
         )) {
             const track = newTrack(one.kind, props.content.tracks);
+            track.pedal = one.pedal;
             Object.assign(track, {
                 name: one.name,
                 instrument: one.instrument,
