@@ -36,6 +36,7 @@ import { asPath } from './combine';
 import type { CadSettings } from './context';
 import { LASER, UNITS_PER_MM } from './context';
 import type { Contour } from './outline';
+import { readDxf } from './dxfIn';
 import { readSvg } from './svgIn';
 import NameDialog from '@/components/common/NameDialog.vue';
 import { exportCad, jobMeasures, jobOf, lineNotes, sheetOf } from './export';
@@ -215,7 +216,11 @@ const bringIn = async (event: Event) => {
     }
 
     try {
-        const read = readSvg(await file.text());
+        // A DXF is turned over on this drawing's sheet, so one sent out comes back where it was
+        const text = await file.text();
+        const read = /\.dxf$/i.test(file.name)
+            ? readDxf(text, props.cad.height)
+            : readSvg(text);
         const sheet = props.board.items.value.find(
             (item) => item.kind === 'frame' && item.locked,
         );
@@ -533,7 +538,7 @@ const download = async (format: 'svg' | 'dxf') => {
 
         <Tip
             v-if="canChange"
-            text="An SVG drawn elsewhere: red is cut, blue scored, black engraved"
+            text="An SVG or DXF drawn elsewhere: red (or a CUT layer) is cut, blue (SCORE) scored, black (ENGRAVE) engraved"
         >
             <Button
                 variant="ghost"
@@ -548,7 +553,7 @@ const download = async (format: 'svg' | 'dxf') => {
         <input
             ref="svgFile"
             type="file"
-            accept=".svg,image/svg+xml"
+            accept=".svg,.dxf,image/svg+xml,image/vnd.dxf"
             class="hidden"
             data-test="cad-svg-file"
             @change="bringIn"

@@ -182,6 +182,33 @@ const failedDesk = await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/cad-svg-in.png` });
 
+        // The plate's own DXF, sent out above, brought back: where it was
+        const sentOut = join(
+            mkdtempSync(join(tmpdir(), 'cad-dxf-')),
+            'plate.dxf',
+        );
+        writeFileSync(sentOut, dxf);
+        await byTest('cad-svg-file').setInputFiles(sentOut);
+        const back = await until(async () =>
+            Object.values(await kept()).find(
+                (item) => item.text === 'plate.dxf · cut',
+            ),
+        ).catch(() => null);
+        check(
+            'a DXF this drawing sent out comes back where it was, the plate’s size to the kerf',
+            !!back &&
+                Math.abs(back.width - cut.width) <= 2 &&
+                Math.abs(back.height - cut.height) <= 2 &&
+                Math.abs(back.x - cut.x) <= 2 &&
+                Math.abs(back.y - cut.y) <= 2,
+            JSON.stringify(
+                back && [
+                    [back.x, back.y, back.width, back.height].map(Math.round),
+                    [cut.x, cut.y, cut.width, cut.height].map(Math.round),
+                ],
+            ),
+        );
+
         // ------------------------------------------------------- A box
         await page.keyboard.press('Escape');
         await byTest('cad-box').click();
@@ -197,11 +224,11 @@ const failedDesk = await runBoard(
         await byTest('box-make').click();
         const panels = await until(async () => {
             const items = Object.values(await kept()).filter(
-                // The box's panels, not the SVG brought in before
+                // The box's panels, not the SVG and DXF brought in before
                 (item) =>
                     item.kind === 'path' &&
                     item.text &&
-                    !item.text.includes('.svg'),
+                    !/\.(svg|dxf) · /.test(item.text),
             );
 
             return items.length === 6 ? items : null;
