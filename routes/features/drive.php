@@ -3,6 +3,8 @@
 use App\Http\Controllers\Drive\DriveController;
 use App\Http\Controllers\Drive\DriveFileController;
 use App\Http\Controllers\Drive\DriveFolderController;
+use App\Http\Controllers\Drive\DriveSelectionController;
+use App\Http\Controllers\Drive\DriveTrashController;
 use App\Http\Controllers\Drive\DriveUploadLinkController;
 use App\Http\Controllers\Drive\DriveZipController;
 use App\Http\Controllers\Drive\MediaController;
@@ -21,10 +23,22 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::prefix('drive')->name('drive.')->group(function () {
             Route::get('/', [DriveController::class, 'index'])->name('index');
             Route::get('pick', [DriveController::class, 'pick'])->name('pick');
+            // What was deleted, waiting before its bytes go
+            Route::get('trash', [DriveTrashController::class, 'index'])->name('trash.index');
+            Route::delete('trash', [DriveTrashController::class, 'empty'])->name('trash.empty');
             // A folder, or the whole Drive, as one zip
             Route::get('zip', [DriveZipController::class, 'show'])
                 ->middleware('throttle:10,1')
                 ->name('zip');
+            // Several files and folders at once (#138)
+            Route::prefix('selection')->name('selection.')->middleware('throttle:60,1')->group(function () {
+                Route::post('move', [DriveSelectionController::class, 'move'])->name('move');
+                Route::post('trash', [DriveSelectionController::class, 'trash'])->name('trash');
+                Route::post('restore', [DriveSelectionController::class, 'restore'])->name('restore');
+                Route::post('forever', [DriveSelectionController::class, 'forever'])->name('forever');
+                Route::post('undo', [DriveSelectionController::class, 'undo'])->name('undo');
+                Route::post('zip', [DriveSelectionController::class, 'zip'])->name('zip');
+            });
 
             // Before the resource: "check" is no file
             Route::post('files/check', [DriveFileController::class, 'check'])->middleware('throttle:120,1')->name('files.check');
@@ -65,6 +79,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->middleware('throttle:30,1')
             ->name('files.link');
         Route::resource('folders', DriveFolderController::class)->only(['update', 'destroy']);
+        Route::post('trash/{file}/restore', [DriveTrashController::class, 'restore'])->withTrashed()->name('trash.restore');
+        Route::delete('trash/{file}', [DriveTrashController::class, 'forever'])->withTrashed()->name('trash.forever');
     });
 });
 

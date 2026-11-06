@@ -75,3 +75,43 @@ A project has a Drive of its own, which everyone in it can open: switch to the p
 :::callout ⚠️
 Deleting is for good. A note that showed the file shows a broken picture instead.
 :::
+
+## The trash
+
+A file you delete waits in **Trash**, at the top of the Drive, for 30 days before it's gone. Notes and boards showing it show a gap until it's put back.
+
+- **Put back** returns it to its folder, or to the top of the Drive if that folder has gone too.
+- **Delete for good** and **Empty the trash** remove it at once, after asking.
+
+Deleting a folder removes the folder for good, and what was in it waits in the trash.
+
+## Choose several at once
+
+**Where to find it:** Menu > **Drive**. Point at a file or folder and press the round tick that appears at its top left corner (on a folder, over its icon). On a phone or tablet the ticks are always there.
+
+Choose several files and folders, then do one thing to all of them. A bar at the foot of the page says how many are chosen, such as **12 selected**, and offers:
+
+- **Move** puts them all in one folder you pick. The folders you chose are not offered as a place to move into, since a folder can't go inside itself.
+- **Download** saves them as one zip. A folder comes with everything in it, as it sits.
+- **Move to Trash** puts them in the trash. A folder goes, and what was in it waits in the trash.
+- **All** chooses everything the page shows. After a search or with one kind shown, that is only what is shown.
+- The cross at the right lets go of them all.
+
+Ways to choose:
+
+- Hold **Shift** and press another tick, or a card, to choose everything between the last one and this one, folders and files alike.
+- Hold **Ctrl** (**Cmd** on a Mac) and press a card to add it or take it away, without opening it.
+- **Ctrl+A** (**Cmd+A**) chooses everything shown, and **Esc** lets go.
+- While anything is chosen, pressing a card chooses it rather than opening it.
+
+After a move or a trip to the trash, a message says what was done, with **Undo** at its right. **Undo** puts all of them back as they were, in one go, folders included. If some could not be changed, the message says how many were left out and why, for example when another person deleted one a moment before. A project's viewers can choose and download, but the bar has no **Move** or **Move to Trash** for them.
+
+For example, choose the folder "Trip", then hold Shift and press the last photo: the bar says **7 selected**. Press **Download** to get "Drive - 7 items.zip", with the folder "Trip" inside it.
+
+In **Trash**, each file has a tick too. Choose several, then **Put back** returns them to their folders and **Delete for good** removes them at once, after asking.
+
+## Cards or a list
+
+**Where to find it:** Menu > **Drive** > the two small buttons at the right of the search box, **Cards** and **List**.
+
+**List** shows each file as a row with a small picture, its name, size and date, which fits more on the screen. **Cards** shows the larger pictures. The Drive remembers which you chose.

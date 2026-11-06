@@ -84,7 +84,7 @@ class DriveThumbnailTest extends TestCase
         $this->assertCount(1, Storage::disk('local')->files('drive-thumbs'));
         $this->get(route('drive.files.thumb', $file))->assertOk();
         $this->assertCount(1, Storage::disk('local')->files('drive-thumbs'));
-        $file->delete();
+        DriveFile::withTrashed()->whereKey($file->id)->first()->forceDelete();
         $this->assertCount(0, Storage::disk('local')->files('drive-thumbs'));
     }
 

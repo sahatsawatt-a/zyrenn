@@ -23,6 +23,7 @@ class ListDrive extends DriveTool
             'folder' => $this->folderArgument($schema, 'Only files directly in this folder.'),
             'kind' => $schema->string()->enum(['image', 'pdf', 'doc', 'audio', 'video', 'model', 'archive', 'other'])->description('Only files of this kind ("model": 3D models, STL, GLB/glTF, OBJ, 3MF or PLY).'),
             'limit' => $schema->integer()->min(1)->max(100)->default(25)->description('Maximum number of files to return.'),
+            'trash' => $schema->boolean()->description('What was deleted and can be put back with restore-file, instead of what is in the Drive.'),
         ];
     }
 
@@ -35,6 +36,7 @@ class ListDrive extends DriveTool
             'folder' => ['nullable', 'string', 'max:1000'],
             'kind' => ['nullable', 'string', 'in:image,pdf,doc,audio,video,archive,other'],
             'limit' => ['nullable', 'integer', 'min:1', 'max:100'],
+            'trash' => ['nullable', 'boolean'],
         ]);
 
         $inFolder = array_key_exists('folder', $validated);
@@ -47,6 +49,7 @@ class ListDrive extends DriveTool
         $paths = DriveFolder::pathsById($owner->driveFolders()->get(['id', 'parent_id', 'name']), '/');
 
         $files = $owner->driveFiles()
+            ->when($validated['trash'] ?? false, fn ($query) => $query->onlyTrashed())
             ->when($inFolder, fn ($query) => $query->where('folder_id', $folder?->id))
             ->when($validated['search'] ?? null, fn ($query, string $search) => $query->whereLike('name', "%{$search}%"))
             ->when($validated['kind'] ?? null, fn ($query, string $kind) => $query->where('kind', $kind))

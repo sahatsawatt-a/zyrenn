@@ -132,8 +132,11 @@ class DrivePlayableCopyTest extends TestCase
         $this->assertNotNull($copy);
         Storage::disk(DriveFile::DISK)->assertExists($copy);
 
+        // Kept while it waits in the trash, gone when it goes for good
         $file->fresh()->delete();
+        Storage::disk(DriveFile::DISK)->assertExists($copy);
 
+        DriveFile::withTrashed()->whereKey($file->id)->first()->forceDelete();
         Storage::disk(DriveFile::DISK)->assertMissing($copy);
     }
 

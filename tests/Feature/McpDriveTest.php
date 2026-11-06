@@ -8,6 +8,7 @@ use App\Mcp\Tools\Drive\DeleteFile;
 use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\ListDrive;
 use App\Mcp\Tools\Drive\RequestUpload;
+use App\Mcp\Tools\Drive\RestoreFile;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
 use App\Mcp\Tools\Notes\CreateNote;
@@ -215,7 +216,7 @@ class McpDriveTest extends TestCase
         $this->assertSame('Archive', $file->folder->name);
     }
 
-    public function test_it_deletes_a_file_and_its_bytes()
+    public function test_a_file_deleted_waits_in_the_trash_and_comes_back()
     {
         $user = User::factory()->create();
         UserServer::actingAs($user)->tool(UploadFile::class, ['name' => 'bye.txt', 'text' => 'x'])->assertOk();
@@ -226,7 +227,15 @@ class McpDriveTest extends TestCase
         UserServer::actingAs($user)->tool(DeleteFile::class, ['ref_id' => $file->ref_id])->assertOk();
 
         $this->assertNull($user->driveFiles()->first());
-        $this->assertFalse(Storage::disk(DriveFile::DISK)->exists($path));
+        $this->assertTrue(Storage::disk(DriveFile::DISK)->exists($path));
+
+        UserServer::actingAs($user)->tool(ListDrive::class, ['trash' => true])->assertOk()->assertSee('bye.txt');
+
+        // Someone else's trash isn't theirs to touch
+        UserServer::actingAs(User::factory()->create())->tool(RestoreFile::class, ['ref_id' => $file->ref_id])->assertHasErrors();
+
+        UserServer::actingAs($user)->tool(RestoreFile::class, ['ref_id' => $file->ref_id])->assertOk();
+        $this->assertSame($file->id, $user->driveFiles()->sole()->id);
     }
 
     // ---------------------------------------------------------- Other users

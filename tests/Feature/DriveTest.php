@@ -286,6 +286,11 @@ class DriveTest extends TestCase
 
         $this->delete(route('drive.files.destroy', $file))->assertRedirect();
 
+        // Into the trash, its bytes kept
+        $this->assertSoftDeleted($file);
+        Storage::disk(DriveFile::DISK)->assertExists($file->path);
+
+        DriveFile::withTrashed()->whereKey($file->id)->first()->forceDelete();
         $this->assertModelMissing($file);
         Storage::disk(DriveFile::DISK)->assertMissing($file->path);
     }
@@ -334,10 +339,11 @@ class DriveTest extends TestCase
 
         $this->assertModelMissing($parent);
         $this->assertModelMissing($child);
-        $this->assertModelMissing($outer);
-        $this->assertModelMissing($inner);
-        Storage::disk(DriveFile::DISK)->assertMissing([$outer->path, $inner->path]);
-        $this->assertModelExists($elsewhere);
+        // What was in it waits in the trash
+        $this->assertSoftDeleted($outer);
+        $this->assertSoftDeleted($inner);
+        Storage::disk(DriveFile::DISK)->assertExists([$outer->path, $inner->path]);
+        $this->assertNotSoftDeleted($elsewhere);
     }
 
     public function test_pick_lists_only_the_users_images()
@@ -564,7 +570,7 @@ class DriveTest extends TestCase
                 'warmth' => '-101',
                 'angle' => '60',
                 'shape' => 'star',
-                'maxSide' => '999',
+                'maxSide' => '-1',
                 'hidden' => [['x' => '2', 'y' => '0', 'width' => '0.1', 'height' => '0.1', 'style' => 'erase']],
             ],
         ])->assertUnprocessable()->assertJsonValidationErrors([
@@ -575,6 +581,168 @@ class DriveTest extends TestCase
         $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
             'file' => UploadedFile::fake()->createWithContent('page.html', '<script>alert(1)</script>'),
         ])->assertUnprocessable()->assertJsonValidationErrors('file');
+    }
+
+    /**
+     * An expert's settings as a form sends them: every number a string.
+     *
+     * @return array<string, mixed>
+     */
+    private static function photoExpert(): array
+    {
+        return [
+            'exposure' => '1.25',
+            'shadows' => '-40',
+            'tint' => '12',
+            'curves' => [
+                'rgb' => [['x' => '0', 'y' => '0.1'], ['x' => '0.5', 'y' => '0.6'], ['x' => '1', 'y' => '1']],
+                'b' => [['x' => '0', 'y' => '0'], ['x' => '1', 'y' => '0.75']],
+            ],
+            'levels' => ['inBlack' => '10', 'gamma' => '1.4', 'outWhite' => '250'],
+            'hsl' => ['blue' => ['hue' => '-30', 'luminance' => '20'], 'aqua' => ['saturation' => '55']],
+            'sharpen' => ['amount' => '120', 'radius' => '1.5', 'threshold' => '4'],
+            'noise' => ['luminance' => '20', 'colour' => '35'],
+            'format' => 'webp',
+            'quality' => '80',
+        ];
+    }
+
+    public function test_an_experts_settings_are_kept_as_numbers_to_change_again()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png());
+
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'maxSide' => '1234', 'expert' => self::photoExpert()],
+        ])->assertCreated();
+
+        $edited = DriveFile::query()->where('ref_id', $made->json('file.ref_id'))->sole();
+        $this->assertSame(1234, $edited->edit['maxSide']);
+
+        // JSON has one kind of number, so 1.25 and -40.0 come back as they went
+        $opened = $this->actingAs($user)->getJson(route('drive.files.original', $edited))->assertOk();
+        $this->assertSame(
+            [
+                'exposure' => 1.25,
+                'shadows' => -40,
+                'tint' => 12,
+                'curves' => [
+                    'rgb' => [['x' => 0, 'y' => 0.1], ['x' => 0.5, 'y' => 0.6], ['x' => 1, 'y' => 1]],
+                    'b' => [['x' => 0, 'y' => 0], ['x' => 1, 'y' => 0.75]],
+                ],
+                'levels' => ['inBlack' => 10, 'gamma' => 1.4, 'outWhite' => 250],
+                'hsl' => ['aqua' => ['saturation' => 55], 'blue' => ['hue' => -30, 'luminance' => 20]],
+                'sharpen' => ['amount' => 120, 'radius' => 1.5, 'threshold' => 4],
+                'noise' => ['luminance' => 20, 'colour' => 35],
+                'format' => 'webp',
+                'quality' => 80,
+            ],
+            $this->sortedExpert($opened->json('edit.expert')),
+        );
+
+        // Replaced in place, the same
+        $this->actingAs($user)->postJson(route('drive.files.photo-edit', $edited), [
+            'file' => self::png('photo.png'),
+            'edit' => [...self::photoEdit(), 'expert' => ['exposure' => '-0.5']],
+        ])->assertOk();
+        $this->assertSame(['exposure' => -0.5], $edited->fresh()->edit['expert']);
+    }
+
+    /**
+     * @param  array<string, mixed>  $expert
+     * @return array<string, mixed>
+     */
+    private function sortedExpert(array $expert): array
+    {
+        ksort($expert['hsl']);
+
+        return [...array_flip(array_keys(self::photoExpert())), ...$expert];
+    }
+
+    public function test_an_edit_with_no_expert_settings_is_kept_as_it_always_was()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png());
+
+        foreach ([[], ['expert' => null], ['expert' => []], ['expert' => ['exposure' => null, 'hsl' => [], 'curves' => ['rgb' => []]]]] as $sent) {
+            $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+                'file' => self::png('photo.png'),
+                'source' => $original->ref_id,
+                'edit' => [...self::photoEdit(), ...$sent],
+            ])->assertCreated();
+
+            $edit = DriveFile::query()->where('ref_id', $made->json('file.ref_id'))->sole()->edit;
+            $this->assertArrayNotHasKey('expert', $edit);
+            $this->assertSame(1600, $edit['maxSide']);
+        }
+    }
+
+    public function test_an_experts_settings_are_held_to_their_ranges()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png());
+
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png(),
+            'source' => $original->ref_id,
+            'edit' => [
+                ...self::photoEdit(),
+                'maxSide' => '40000',
+                'expert' => [
+                    'exposure' => '9',
+                    'whites' => '101',
+                    'curves' => ['r' => [['x' => '2', 'y' => '0'], ['x' => '1', 'y' => 'lots']]],
+                    'levels' => ['gamma' => '0'],
+                    'hsl' => ['green' => ['hue' => '-200']],
+                    'sharpen' => ['radius' => '50'],
+                    'noise' => ['colour' => '101'],
+                    'format' => 'tiff',
+                    'quality' => '0',
+                ],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'edit.maxSide',
+            'edit.expert.exposure',
+            'edit.expert.whites',
+            'edit.expert.curves.r.0.x',
+            'edit.expert.curves.r.1.y',
+            'edit.expert.levels.gamma',
+            'edit.expert.hsl.green.hue',
+            'edit.expert.sharpen.radius',
+            'edit.expert.noise.colour',
+            'edit.expert.format',
+            'edit.expert.quality',
+        ]);
+
+        // Too many points for a curve
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png(),
+            'source' => $original->ref_id,
+            'edit' => [
+                ...self::photoEdit(),
+                'expert' => ['curves' => ['g' => array_fill(0, 17, ['x' => '0.5', 'y' => '0.5'])]],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors('edit.expert.curves.g');
+    }
+
+    public function test_a_pictures_file_can_be_saved_in_any_type_the_editor_writes()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png());
+
+        // A small WebP and PNG: the type is told from their first bytes
+        foreach ([
+            'photo.webp' => ['image/webp', base64_decode('UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v3AgAA=')],
+            'photo.png' => ['image/png', base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M/wHwAEBgIApD5fRAAAAABJRU5ErkJggg==')],
+        ] as $name => [$mime, $bytes]) {
+            $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+                'file' => UploadedFile::fake()->createWithContent($name, $bytes),
+                'source' => $original->ref_id,
+                'edit' => [...self::photoEdit(), 'expert' => ['format' => explode('/', $mime)[1]]],
+            ])->assertCreated()->assertJsonPath('file.mime', $mime);
+        }
     }
 
     public function test_a_projects_viewer_cannot_keep_an_edited_photo_in_it()
@@ -683,5 +851,86 @@ class DriveTest extends TestCase
             'edit' => self::photoEdit(),
         ])->assertOk();
         $this->actingAs($user)->get(route('drive.files.show', $file), ['If-None-Match' => $tag])->assertOk();
+    }
+
+    // --- The trash ---
+
+    public function test_the_trash_lists_puts_back_and_lets_go()
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $kept = $this->upload($user, self::png());
+        $gone = $this->upload($user, self::png());
+
+        $this->delete(route('drive.files.destroy', $kept))->assertRedirect();
+        $this->delete(route('drive.files.destroy', $gone))->assertRedirect();
+
+        // Out of sight, and of its address, while it waits
+        $this->get(route('drive.files.show', $kept))->assertNotFound();
+        $this->get(route('drive.index'))->assertInertia(fn ($page) => $page->has('files', 0));
+
+        $this->getJson(route('drive.trash.index'))->assertOk()
+            ->assertJsonCount(2, 'files')
+            ->assertJsonPath('days', DriveFile::TRASH_DAYS)
+            ->assertJsonPath('files.0.days_left', DriveFile::TRASH_DAYS);
+
+        $this->postJson(route('drive.trash.restore', $kept))->assertOk()->assertJsonPath('file.ref_id', $kept->ref_id);
+        $this->get(route('drive.files.show', $kept))->assertOk();
+
+        $this->deleteJson(route('drive.trash.forever', $gone))->assertOk();
+        $this->assertModelMissing($gone);
+        Storage::disk(DriveFile::DISK)->assertMissing($gone->path);
+    }
+
+    public function test_only_who_may_delete_it_can_touch_it_in_the_trash()
+    {
+        $user = User::factory()->create();
+        $file = $this->upload($user, self::png());
+        $file->delete();
+
+        $stranger = User::factory()->create();
+        $this->actingAs($stranger)->postJson(route('drive.trash.restore', $file))->assertForbidden();
+        $this->actingAs($stranger)->deleteJson(route('drive.trash.forever', $file))->assertForbidden();
+        $this->actingAs($stranger)->getJson(route('drive.trash.index'))->assertOk()->assertJsonCount(0, 'files');
+        $this->actingAs($stranger)->deleteJson(route('drive.trash.empty'))->assertOk()->assertJsonPath('deleted', 0);
+        $this->assertSoftDeleted($file);
+    }
+
+    public function test_a_file_comes_back_at_the_top_when_its_folder_has_gone()
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $folder = DriveFolder::factory()->for($user)->create();
+        $file = $this->upload($user, self::png(), $folder);
+
+        $this->delete(route('drive.folders.destroy', $folder))->assertRedirect();
+        $this->postJson(route('drive.trash.restore', $file))->assertOk();
+
+        $this->assertNull($file->fresh()->folder_id);
+    }
+
+    public function test_emptying_the_trash_and_time_let_files_go_for_good()
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+        $emptied = $this->upload($user, self::png());
+        $emptied->delete();
+
+        $this->deleteJson(route('drive.trash.empty'))->assertOk()->assertJsonPath('deleted', 1);
+        Storage::disk(DriveFile::DISK)->assertMissing($emptied->path);
+
+        $old = $this->upload($user, self::png());
+        $recent = $this->upload($user, self::png());
+        $old->delete();
+        $this->travel(DriveFile::TRASH_DAYS - 1)->days();
+        $recent->delete();
+        $this->travel(2)->days();
+
+        $this->artisan('drive:empty-trash')->assertSuccessful();
+
+        $this->assertModelMissing($old);
+        Storage::disk(DriveFile::DISK)->assertMissing($old->path);
+        $this->assertSoftDeleted($recent);
+        Storage::disk(DriveFile::DISK)->assertExists($recent->path);
     }
 }

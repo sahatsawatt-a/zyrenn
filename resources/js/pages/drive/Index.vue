@@ -1,19 +1,23 @@
 <script setup lang="ts">
 import { Head, router } from '@inertiajs/vue3';
 import {
+    CheckCheck,
     Download,
+    FolderInput,
     FolderPlus,
     HardDrive,
     ScanSearch,
     SearchX,
+    Trash2,
     Upload,
     X,
 } from '@lucide/vue';
-import { useDebounceFn, useFileDialog } from '@vueuse/core';
+import { useDebounceFn, useFileDialog, useLocalStorage } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import FileCard from '@/features/drive/components/FileCard.vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
+import DriveTrash from '@/features/drive/components/DriveTrash.vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import FolderCard from '@/components/folders/FolderCard.vue';
 import ListToolbar from '@/components/folders/ListToolbar.vue';
@@ -23,8 +27,15 @@ import NameDialog from '@/components/common/NameDialog.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import Section from '@/components/common/Section.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
+import SelectionBar from '@/components/common/SelectionBar.vue';
+import SelectTick from '@/components/common/SelectTick.vue';
 import { Button } from '@/components/ui/button';
 import { useFileDrop } from '@/features/drive/composables/useFileDrop';
+import {
+    fileKey,
+    folderKey,
+    useDriveSelection,
+} from '@/features/drive/composables/useDriveSelection';
 import { onUploaded, queueUploads } from '@/features/drive/uploads';
 import type { FolderItem } from '@/composables/useFolderDialogs';
 import { useFolderPage } from '@/composables/useFolderPage';
@@ -174,6 +185,50 @@ const fileItem = (file: DriveFile): FolderItem<'file' | 'folder'> => ({
     name: file.name,
 });
 
+// ------------------------------------------------- Several chosen at once
+// Cards or rows, as this person last chose
+const view = useLocalStorage<'grid' | 'list'>('zyrenn:view:drive', 'grid');
+
+const {
+    keys: chosenKeys,
+    count: chosenCount,
+    choosing,
+    all: allChosen,
+    busy: chosenBusy,
+    isChosen,
+    pick,
+    cardClick,
+    clear: clearChosen,
+    chooseAll,
+    moveTo: moveChosen,
+    trash: trashChosen,
+    download: downloadChosen,
+} = useDriveSelection({
+    // As the page shows them: folders, then files
+    order: () => [
+        ...props.folders.map((item) => folderKey(item.ref_id)),
+        ...props.files.map((file) => fileKey(file.ref_id)),
+    ],
+    // Another folder, search, filter or look-alikes lets go of them
+    place: () =>
+        JSON.stringify([
+            props.folder?.ref_id ?? null,
+            props.filters,
+            props.similar?.file.ref_id ?? null,
+        ]),
+});
+
+const movingChosen = ref(false);
+const chosenFolders = computed(() =>
+    chosenKeys.value
+        .filter((key) => key.startsWith('folder:'))
+        .map((key) => key.slice(7)),
+);
+const submitMoveChosen = (to: string | null) => {
+    movingChosen.value = false;
+    void moveChosen(to);
+};
+
 // ------------------------------------------------------------------ Upload
 // Each file in turn, through the queue in the page's corner, into the folder
 // open now -- more can be added while they go
@@ -293,6 +348,7 @@ const openFile = (file: DriveFile) => {
                     <span class="max-sm:sr-only">Download</span>
                 </Button>
             </Tip>
+            <DriveTrash :editable="editable" />
             <Button v-if="editable" variant="outline" @click="newFolder">
                 <FolderPlus />
                 New folder
@@ -308,6 +364,7 @@ const openFile = (file: DriveFile) => {
             v-model:sort="filters.sort"
             v-model:filter="filters.filter"
             :placeholder="`Search file and folder names in ${inProject ? 'this' : 'your'} Drive`"
+            v-model:view="view"
             :sort-options="sortOptions"
             :filter-options="typeOptions"
             filter-all="All types"
@@ -369,32 +426,60 @@ const openFile = (file: DriveFile) => {
         <!-- Folders -->
         <Section v-if="folders.length" title="Folders" :count="folders.length">
             <div
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                :class="
+                    view === 'list'
+                        ? 'flex flex-col gap-2'
+                        : 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                "
             >
-                <FolderCard
+                <!-- With Ctrl, Cmd or Shift, or while any are chosen, a
+                     click chooses rather than opens -->
+                <div
                     v-for="item in folders"
                     :key="item.ref_id"
-                    v-bind="{
-                        ...dragProps(folderItem(item)),
-                        ...dropProps(item.ref_id),
-                    }"
-                    :folder="item"
-                    :href="folderHref(item.ref_id)"
-                    :query="props.filters.q"
-                    :over="isOver(item.ref_id)"
-                    :dragging="isDragging(item)"
-                    export-label="Download as zip"
-                    @export="downloadZip(item)"
-                    @rename="rename(folderItem(item))"
-                    @move="move(folderItem(item))"
-                    @remove="remove(folderItem(item))"
-                />
+                    class="group relative"
+                    data-test="drive-folder"
+                    @click.capture="cardClick(folderKey(item.ref_id), $event)"
+                >
+                    <FolderCard
+                        v-bind="{
+                            ...dragProps(folderItem(item)),
+                            ...dropProps(item.ref_id),
+                        }"
+                        :class="{
+                            'border-primary! ring-primary/40 ring-2': isChosen(
+                                folderKey(item.ref_id),
+                            ),
+                        }"
+                        :folder="item"
+                        :href="folderHref(item.ref_id)"
+                        :query="props.filters.q"
+                        :over="isOver(item.ref_id)"
+                        :dragging="isDragging(item)"
+                        export-label="Download as zip"
+                        @export="downloadZip(item)"
+                        @rename="rename(folderItem(item))"
+                        @move="move(folderItem(item))"
+                        @remove="remove(folderItem(item))"
+                    />
+                    <SelectTick
+                        class="absolute top-1/2 left-[18px] -translate-y-1/2"
+                        :chosen="isChosen(folderKey(item.ref_id))"
+                        :choosing="choosing"
+                        :label="`Select “${item.name}”`"
+                        @pick="pick(folderKey(item.ref_id), $event)"
+                    />
+                </div>
             </div>
         </Section>
 
         <Section v-if="files.length" title="Files" :count="files.length">
             <div
-                class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"
+                :class="
+                    view === 'list'
+                        ? 'flex flex-col gap-2'
+                        : 'grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5'
+                "
             >
                 <FileCard
                     v-for="file in files"
@@ -406,12 +491,25 @@ const openFile = (file: DriveFile) => {
                     :dragging="isDragging(file)"
                     :find-similar="findSimilar"
                     :transcribe="transcribe"
+                    :layout="view"
+                    :chosen="isChosen(fileKey(file.ref_id))"
+                    data-test="drive-file"
+                    @click.capture="cardClick(fileKey(file.ref_id), $event)"
                     @open="openFile(file)"
                     @similar="showLookAlikes(file)"
                     @rename="rename(fileItem(file))"
                     @move="move(fileItem(file))"
                     @remove="remove(fileItem(file))"
-                />
+                >
+                    <template #tick>
+                        <SelectTick
+                            :chosen="isChosen(fileKey(file.ref_id))"
+                            :choosing="choosing"
+                            :label="`Select “${file.name}”`"
+                            @pick="pick(fileKey(file.ref_id), $event)"
+                        />
+                    </template>
+                </FileCard>
             </div>
         </Section>
 
@@ -449,6 +547,60 @@ const openFile = (file: DriveFile) => {
             </p>
         </EmptyState>
 
+        <!-- What can be done to all those chosen at once -->
+        <SelectionBar :count="chosenCount" @clear="clearChosen">
+            <Button
+                v-if="!allChosen"
+                variant="ghost"
+                size="sm"
+                class="rounded-full"
+                aria-label="Select all shown"
+                data-test="selection-all"
+                @click="chooseAll"
+            >
+                <CheckCheck />
+                <span class="max-sm:sr-only">All</span>
+            </Button>
+            <Button
+                v-if="editable"
+                variant="ghost"
+                size="sm"
+                class="rounded-full"
+                aria-label="Move to folder"
+                data-test="selection-move"
+                :disabled="chosenBusy"
+                @click="movingChosen = true"
+            >
+                <FolderInput />
+                <span class="max-sm:sr-only">Move</span>
+            </Button>
+            <Button
+                variant="ghost"
+                size="sm"
+                class="rounded-full"
+                aria-label="Download as zip"
+                data-test="selection-download"
+                :disabled="chosenBusy"
+                @click="downloadChosen"
+            >
+                <Download />
+                <span class="max-sm:sr-only">Download</span>
+            </Button>
+            <Button
+                v-if="editable"
+                variant="ghost"
+                size="sm"
+                class="text-destructive hover:bg-destructive/10 hover:text-destructive rounded-full"
+                aria-label="Move to Trash"
+                data-test="selection-trash"
+                :disabled="chosenBusy"
+                @click="trashChosen"
+            >
+                <Trash2 />
+                <span class="max-sm:sr-only">Move to Trash</span>
+            </Button>
+        </SelectionBar>
+
         <!-- Drop overlay -->
         <div
             v-if="droppingFiles"
@@ -480,13 +632,24 @@ const openFile = (file: DriveFile) => {
         :busy="busy"
         @submit="submitMove"
     />
+    <MoveDialog
+        v-model:open="movingChosen"
+        name=""
+        :title="`Move ${chosenCount === 1 ? '1 item' : `${chosenCount} items`}`"
+        :folders="allFolders"
+        :current="folder?.ref_id ?? null"
+        root-label="Drive"
+        :moving-folders="chosenFolders"
+        :busy="chosenBusy"
+        @submit="submitMoveChosen"
+    />
     <DeleteDialog
         v-model:open="deleteOpen"
         :name="target?.name ?? ''"
         :description="
             (target?.kind === 'folder'
-                ? 'The folder and everything in it will be deleted for good.'
-                : 'The file will be deleted for good.') +
+                ? 'The folder goes for good. What is in it waits in the trash for 30 days.'
+                : 'It waits in the trash for 30 days, and can be put back until then.') +
             ' Notes that show it will display a broken image.'
         "
         :busy="busy"

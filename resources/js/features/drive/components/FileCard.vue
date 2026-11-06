@@ -42,7 +42,13 @@ const props = defineProps<{
     findSimilar?: boolean;
     // This machine has speech-to-text, so a recording can be transcribed
     transcribe?: boolean;
+    // A card in a grid, or a row in a list
+    layout?: 'grid' | 'list';
+    // Chosen among several (the Drive's selection), for its outline
+    chosen?: boolean;
 }>();
+
+const listed = computed(() => props.layout === 'list');
 
 const emit = defineEmits<{
     open: [];
@@ -143,13 +149,31 @@ const icon = computed(
 
 <template>
     <div
-        class="group bg-card hover:border-primary/40 relative flex flex-col overflow-hidden rounded-xl border transition-all hover:shadow-sm"
-        :class="{ 'opacity-50': dragging }"
+        class="group bg-card hover:border-primary/40 relative flex overflow-hidden rounded-xl border transition-all hover:shadow-sm"
+        :class="{
+            'opacity-50': dragging,
+            'flex-col': !listed,
+            'items-center': listed,
+            'border-primary! ring-primary/40 ring-2': chosen,
+        }"
+        :data-layout="layout ?? 'grid'"
     >
+        <!-- The tick that chooses it: over the picture, or first in a row -->
+        <div
+            v-if="$slots.tick"
+            :class="listed ? 'shrink-0 pl-2' : 'absolute top-2 left-2 z-10'"
+        >
+            <slot name="tick" />
+        </div>
         <Tip :text="action">
             <button
                 type="button"
-                class="bg-muted flex aspect-[4/3] items-center justify-center overflow-hidden"
+                class="bg-muted flex items-center justify-center overflow-hidden"
+                :class="
+                    listed
+                        ? 'm-1.5 size-12 shrink-0 rounded-lg'
+                        : 'aspect-[4/3]'
+                "
                 :aria-label="action"
                 @click="openIt"
             >
@@ -174,15 +198,19 @@ const icon = computed(
                         class="size-full bg-black object-cover"
                     />
                     <span
-                        v-if="making"
-                        class="absolute top-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white"
+                        v-if="making && !listed"
+                        class="absolute bottom-2 left-2 rounded-full bg-black/65 px-2 py-0.5 text-[11px] text-white"
                         data-test="video-making"
                         >{{ making }}</span
                     >
                     <span
-                        class="absolute top-1/2 left-1/2 flex size-11 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition-transform group-hover:scale-110"
+                        class="absolute top-1/2 left-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-black/55 text-white transition-transform group-hover:scale-110"
+                        :class="listed ? 'size-6' : 'size-11'"
                     >
-                        <Play class="size-5 fill-current" />
+                        <Play
+                            class="fill-current"
+                            :class="listed ? 'size-3' : 'size-5'"
+                        />
                     </span>
                 </div>
                 <!-- Its small copy, made once, not the photo itself -->
@@ -196,12 +224,16 @@ const icon = computed(
                 <component
                     :is="icon"
                     v-else
-                    class="text-muted-foreground size-10"
+                    class="text-muted-foreground"
+                    :class="listed ? 'size-6' : 'size-10'"
                 />
             </button>
         </Tip>
 
-        <div class="flex items-center gap-1 py-2 pr-1 pl-3">
+        <div
+            class="flex items-center gap-1 py-2 pr-1"
+            :class="listed ? 'min-w-0 flex-1 pl-1.5' : 'pl-3'"
+        >
             <div class="min-w-0 flex-1">
                 <Highlight
                     :text="file.name"
@@ -216,6 +248,12 @@ const icon = computed(
                     <Folder class="mr-1 inline size-3 align-[-2px]" />{{
                         file.path ?? 'Drive'
                     }}
+                </p>
+                <p
+                    v-if="listed && making"
+                    class="text-muted-foreground text-xs"
+                >
+                    {{ making }}
                 </p>
                 <p class="text-muted-foreground text-xs">
                     {{ formatBytes(file.size) }} ·

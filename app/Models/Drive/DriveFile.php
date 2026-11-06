@@ -16,6 +16,7 @@ use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\PublicFiles;
 use App\Support\Drive\Thumbnails;
 use App\Support\Drive\VideoMp4;
+use App\Support\Live\Listed;
 use App\Support\Workflow\Inbound\DriveWatch;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -24,6 +25,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
@@ -52,12 +54,16 @@ use Illuminate\Support\Str;
  * @property array<string, mixed>|null $edit
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
+ * @property Carbon|null $deleted_at
  */
 #[Fillable(['name', 'folder_id', 'path', 'mime', 'ext', 'size', 'sha256', 'kind', 'source_id', 'edit'])]
 class DriveFile extends Model
 {
     /** @use HasFactory<DriveFileFactory> */
-    use BelongsToOwner, HasFactory, HasRefId, RecordsEditor, TellsLists;
+    use BelongsToOwner, HasFactory, HasRefId, RecordsEditor, SoftDeletes, TellsLists;
+
+    /** How long a deleted file waits in the trash before its bytes go. */
+    public const TRASH_DAYS = 30;
 
     public const DISK = 'local';
 
@@ -141,7 +147,11 @@ class DriveFile extends Model
             }
         });
 
-        static::deleted(function (DriveFile $file) {
+        // Back from the trash: the lists showing it follow
+        static::restored(fn (DriveFile $file) => Listed::changed($file));
+
+        // Deleting puts it in the trash; its bytes go when it goes for good
+        static::forceDeleted(function (DriveFile $file) {
             Storage::disk(self::DISK)->delete($file->path);
             PlayableCopy::forget($file);
             Thumbnails::forget($file);
@@ -401,6 +411,14 @@ class DriveFile extends Model
         return $other !== null
             && $other->user_id === $this->user_id
             && $other->project_id === $this->project_id;
+    }
+
+    /** How many days it has left in the trash. */
+    public function trashDaysLeft(): int
+    {
+        return $this->deleted_at === null
+            ? self::TRASH_DAYS
+            : max(0, self::TRASH_DAYS - (int) floor($this->deleted_at->diffInDays(now())));
     }
 
     /**
