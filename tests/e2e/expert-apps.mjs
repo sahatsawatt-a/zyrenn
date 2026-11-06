@@ -798,6 +798,39 @@ await runBoard(
             { timeout: 30000 },
         );
 
+        // A step being set up is offered them beside its settings, to click in
+        await page.locator('[data-step="say"]').click();
+        const valuesData = page.locator('[data-test-data]');
+        await soon(
+            'a step’s test data has a Values card, with what a run of the draft reads',
+            async () => {
+                const shown = await valuesData.innerText().catch(() => '');
+
+                return (
+                    shown.includes('Values') && shown.includes('test.example')
+                );
+            },
+            async () =>
+                (await valuesData.innerText().catch(() => ''))
+                    .replace(/\s+/g, ' ')
+                    .slice(0, 200),
+        );
+        const message = page.locator('#setting-message');
+        await message.click();
+        await page.keyboard.press('End');
+        await page.keyboard.type(' or ');
+        await valuesData.getByText('api', { exact: true }).first().click();
+        const messageText = () =>
+            message.evaluate((el) => el.value ?? el.textContent ?? '');
+        await soon(
+            'and clicking one puts env.name in the setting',
+            async () => (await messageText()).includes('env.api'),
+            messageText,
+        );
+        await page.screenshot({
+            path: `${SHOTS}/expert-workflow-values-data.png`,
+        });
+
         // ---- Exercises: the server's clock ----
         const exercise = makeExercise(
             { afterwards },

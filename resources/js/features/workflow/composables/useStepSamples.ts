@@ -1,4 +1,4 @@
-import { LogIn, Zap } from '@lucide/vue';
+import { Braces, LogIn, Zap } from '@lucide/vue';
 import { computed } from 'vue';
 import type { Ref } from 'vue';
 import { before } from '../canvas';
@@ -60,10 +60,30 @@ export function useStepSamples({
             : sample;
     }
 
+    // The workflow's own values, as a run of the draft reads them: env.name
+    // to click in, and for the formula editor to offer
+    const values = computed(() => {
+        const env = graph.settings.value.env ?? [];
+
+        return env.length
+            ? [
+                  {
+                      name: 'env',
+                      value: Object.fromEntries(
+                          env.map((one) => [one.name, one.test || one.live]),
+                      ),
+                      reached: true,
+                      title: 'Values',
+                      icon: Braces,
+                  },
+              ]
+            : [];
+    });
+
     return computed(() => {
         const selected = nodeOf(selectedId.value);
 
-        return (
+        const found = (
             selected
                 ? testData.samples(
                       selected.id,
@@ -93,5 +113,7 @@ export function useStepSamples({
                       : lookOf(sample.id)),
             };
         });
+
+        return selected ? [...found, ...values.value] : found;
     });
 }
