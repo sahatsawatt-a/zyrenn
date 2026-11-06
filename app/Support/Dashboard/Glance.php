@@ -228,6 +228,8 @@ final class Glance
 
         return match ($event->action) {
             'workflow.published' => "published the workflow {$name}",
+            'workflow.version_restored' => "went back to an earlier version of {$name}",
+            'workflow.version_to_draft' => "brought an earlier version of {$name} into its draft",
             'workflow.enabled' => "switched on {$name}",
             'workflow.disabled' => "switched off {$name}",
             'workflow.approved' => "approved a step of {$name}",

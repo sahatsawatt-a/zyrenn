@@ -295,16 +295,20 @@ export async function steady(read, { timeout = 8000, every = 150 } = {}) {
 /**
  * A page that works hard as it opens -- a design building its shape -- can
  * hold up the live socket's first handshake long enough that it is cut off
- * and made again: not what a suite is about, so left out of its problems.
+ * and made again: not what a suite is about, so left out of its problems --
+ * those already there, and any that come later.
  */
-export const quiet = ({ problems }) =>
-    problems.splice(
-        0,
-        problems.length,
-        ...problems.filter(
-            (problem) => !/failed: WebSocket is closed/.test(problem),
-        ),
-    );
+export const quiet = ({ problems }) => {
+    const cut = (problem) => /failed: WebSocket is closed/.test(problem);
+
+    problems.splice(0, problems.length, ...problems.filter((one) => !cut(one)));
+
+    // And from now on: the socket is often cut off as the page is closed at
+    // the end, after the suite has had its say
+    const push = problems.push.bind(problems);
+
+    problems.push = (...more) => push(...more.filter((one) => !cut(one)));
+};
 
 /** The page's app is up: its first screen is drawn, and can be clicked. */
 export const mounted = (page) =>
@@ -405,7 +409,7 @@ export async function saved(page, timeout = 15000) {
     );
     await page
         .locator(
-            '[data-test="note-status"], [data-test="board-status"], [data-test="table-status"]',
+            '[data-test="note-status"], [data-test="board-status"], [data-test="table-status"], [data-save-status]',
         )
         .filter({ hasText: /^\s*Saved/ })
         .first()
@@ -415,8 +419,9 @@ export async function saved(page, timeout = 15000) {
 // What Chrome says of itself, never of the app: its graphics drawing without a
 // GPU, headless, the dev server's font preloads on a busy machine, and its
 // autoplay rule for a page whose sound waits for a click (the Music studio)
+// (with MediaPipe's own logs, which it writes to the console as it starts)
 const BROWSER_NOISE =
-    /GL Driver Message|GPU stall due to ReadPixels|WebGL: CONTEXT_LOST_WEBGL: loseContext|__laravel_vite_plugin__\/fonts\/.* was preloaded using link preload but not used|The AudioContext was not allowed to start/;
+    /GL Driver Message|GPU stall due to ReadPixels|WebGL: CONTEXT_LOST_WEBGL: loseContext|__laravel_vite_plugin__\/fonts\/.* was preloaded using link preload but not used|The AudioContext was not allowed to start|\b[WIE]\d{4} [\d:.]+ +\d+ [\w.]+\.cc:\d+\]|^INFO: Created TensorFlow Lite/;
 
 // What the dev server's own client says when a file is edited while a suite
 // runs -- someone else at work in the same checkout, not the app going wrong
@@ -1253,6 +1258,34 @@ export async function deleteProject(page, base, project) {
  * Deletes something by its path (a board, a note, a Drive file), the way the
  * app's own forms would -- for tidying up what a suite made.
  */
+/**
+ * An app in the sidebar, by its whole name as shown ("Whiteboards", "Notes"):
+ * its family opened first when it is folded inside one, then clicked.
+ */
+export async function openApp(page, name) {
+    const link = page
+        .locator('[data-sidebar="menu-button"]', {
+            hasText: new RegExp(`^\\s*${name}\\s*$`),
+        })
+        .first();
+
+    if (!(await link.isVisible())) {
+        const family = await link.evaluate(
+            (one) => one.closest('[data-family-apps]')?.dataset.familyApps,
+        );
+
+        if (family) {
+            await page
+                .locator(
+                    `[data-family="${family}"] [data-test="sidebar-family"]`,
+                )
+                .click();
+        }
+    }
+
+    await link.click();
+}
+
 export async function removeAt(page, path) {
     await page.evaluate(async (path) => {
         const token = decodeURIComponent(

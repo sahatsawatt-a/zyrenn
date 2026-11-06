@@ -11,7 +11,7 @@
  * request, always closed, so a leaked renderer cannot eat the machine.
  *
  *   GET  /healthz -> 200 "ok" while a browser is connected, 503 + why otherwise
- *   POST /pdf     -> {url, cookies:[{name,value,domain,path}], format, margin,
+ *   POST /pdf     -> {url, cookies:[{name,value,domain,path}], format, landscape, margin,
  *                    width, pageSize:{width,height}} -> application/pdf, plus
  *                    X-Pdf-* headers describing the page at the moment it
  *                    printed. A pageSize prints edge to edge on pages that
@@ -305,7 +305,11 @@ const renderPdf = (opts) =>
                       height: opts.pageSize.height,
                       margin: { top: 0, right: 0, bottom: 0, left: 0 },
                   }
-                : { format: opts.format, margin: opts.margin }),
+                : {
+                      format: opts.format,
+                      margin: opts.margin,
+                      landscape: opts.landscape === true,
+                  }),
             printBackground: true,
             timeout: PDF_TIMEOUT,
         }),
@@ -577,6 +581,7 @@ const server = http.createServer(async (req, res) => {
             url: body.url,
             cookies: body.cookies,
             format: typeof body.format === 'string' ? body.format : 'A4',
+            landscape: body.landscape === true,
             margin:
                 body.margin && typeof body.margin === 'object'
                     ? body.margin

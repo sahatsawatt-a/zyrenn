@@ -21,7 +21,7 @@ await runBoard(
         // Tours are paced for someone to follow: quicker here, unless watched
         await page.evaluate(
             (pace) => sessionStorage.setItem('zyrenn:tour-pace', pace),
-            process.env.HEADED !== '1' ? '0.15' : '1',
+            process.env.HEADED !== '1' ? '0.02' : '1',
         );
         // What a tour that did not get to the end says, or where it got to
         const whereItStopped = async () =>

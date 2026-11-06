@@ -30,6 +30,10 @@ const props = defineProps<{
     rootLabel: string;
     // When moving a folder: it can't go into itself or anything inside it
     movingFolder?: string;
+    // The same, for several folders moved at once
+    movingFolders?: string[];
+    // What the dialog says it moves, when not one thing's name: "Move 12 items"
+    title?: string;
     busy?: boolean;
 }>();
 
@@ -41,26 +45,38 @@ const emit = defineEmits<{
 const ROOT = '__root';
 const destination = ref(ROOT);
 
-watch(open, (isOpen) => {
-    if (isOpen) {
-        destination.value = props.current ?? ROOT;
-    }
-});
-
 const options = computed(() => {
-    const self = props.folders.find(
-        (folder) => folder.ref_id === props.movingFolder,
+    const moving = [
+        ...(props.movingFolder ? [props.movingFolder] : []),
+        ...(props.movingFolders ?? []),
+    ];
+    const selves = props.folders.filter((folder) =>
+        moving.includes(folder.ref_id),
     );
 
-    if (!self) {
+    if (!selves.length) {
         return props.folders;
     }
 
     return props.folders.filter(
         (folder) =>
-            folder.ref_id !== self.ref_id &&
-            !folder.path.startsWith(`${self.path} / `),
+            !selves.some(
+                (self) =>
+                    folder.ref_id === self.ref_id ||
+                    folder.path.startsWith(`${self.path} / `),
+            ),
     );
+});
+
+// Where it is now, unless that is one of the folders being moved
+watch(open, (isOpen) => {
+    if (isOpen) {
+        destination.value = options.value.some(
+            (folder) => folder.ref_id === props.current,
+        )
+            ? props.current!
+            : ROOT;
+    }
 });
 
 const submit = () =>
@@ -72,7 +88,7 @@ const submit = () =>
         <DialogContent class="sm:max-w-md">
             <form class="flex flex-col gap-4" @submit.prevent="submit">
                 <DialogHeader>
-                    <DialogTitle>Move “{{ name }}”</DialogTitle>
+                    <DialogTitle>{{ title ?? `Move “${name}”` }}</DialogTitle>
                     <DialogDescription
                         >Choose where it should go.</DialogDescription
                     >

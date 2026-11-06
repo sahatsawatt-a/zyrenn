@@ -109,6 +109,16 @@ trait OwnsContent
     }
 
     /**
+     * Its presentations: slides to show, kept as boards.
+     *
+     * @return HasMany<Board, $this>
+     */
+    public function presentations(): HasMany
+    {
+        return $this->hasMany(Board::class)->where('kind', Board::PRESENTATION);
+    }
+
+    /**
      * @return HasMany<BoardFolder, $this>
      */
     public function boardFolders(): HasMany

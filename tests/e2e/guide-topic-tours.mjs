@@ -61,7 +61,7 @@ await runBoard(
                 }
                 await open(page, `${base}/guide/${topic}`);
                 await page.evaluate(() =>
-                    sessionStorage.setItem('zyrenn:tour-pace', '0.15'),
+                    sessionStorage.setItem('zyrenn:tour-pace', '0.02'),
                 );
                 await test(`tour-play-${tour}`).click();
                 await soon(

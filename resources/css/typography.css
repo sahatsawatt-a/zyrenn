@@ -60,6 +60,11 @@
 /* ==========================================================================
    CORE BLOCK ELEMENT TYPOGRAPHY RULES
    ========================================================================== */
+/* Gone to from a table of contents: clear of the note's bar stuck to the top */
+.tiptap :is(h1, h2, h3, h4, h5, h6) {
+    scroll-margin-top: 4rem;
+}
+
 .tiptap h1 {
     font-size: 2.25em;
     font-weight: 700;

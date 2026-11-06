@@ -117,15 +117,23 @@ restores rows that point at files which are gone. Each one is a folder in
 `../zyrenn-backups`, next to the repo rather than in it:
 
 ```
-auto-20260930-141129/db.dump         # pg_restore
-auto-20260930-141129/files.tar.gz    # storage/app/private
+auto-20260930-141129/db.dump    # pg_restore
+auto-20260930-141129/files/     # storage/app/private, as plain files
 ```
+
+Each run reads as a whole copy, but a file unchanged since the previous run is a
+hard link to that run's copy, so it takes no more disk. That also means one
+stored copy: if it is damaged, every run sharing it is too, and its space only
+comes back when the last run holding it is removed. To see what the runs really
+take, give `du` all of them at once: `du -sh ../zyrenn-backups/auto-*`. A run
+that would leave under `BACKUP_RESERVE_MB` (2048) free does not start, and says
+so in the log. Older runs may hold `files.tar.gz` instead.
 
 Folders named `auto-*` older than 14 days are removed after each successful
 backup, keeping the newest 3 whatever their age. Anything else in that folder
 -- a dump taken by hand before a risky migration, say -- is never touched.
 Change the schedule in `.env` with `BACKUP_INTERVAL_HOURS`, `BACKUP_KEEP_DAYS`,
-`BACKUP_KEEP_MIN` and `BACKUP_DIR`.
+`BACKUP_KEEP_MIN`, `BACKUP_RESERVE_MB` and `BACKUP_DIR`.
 
 ```sh
 docker compose exec backup /backup.sh once   # take one now
@@ -139,7 +147,10 @@ halves:
 B=../zyrenn-backups/auto-20260930-141129
 docker compose stop app reverb
 docker compose exec -T postgres pg_restore -U zyrenn -d zyrenn --clean --if-exists --no-owner < $B/db.dump
-tar -xzf $B/files.tar.gz -C storage/app      # restores storage/app/private
+# Restores storage/app/private. Copy out of the backup, never move or link: the
+# files are shared with other runs, and -a keeps the times the next run compares.
+rsync -a --delete $B/files/ storage/app/private/
+# An older run holding files.tar.gz instead: tar -xzf $B/files.tar.gz -C storage/app
 docker compose start app reverb
 ```
 

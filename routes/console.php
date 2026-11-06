@@ -81,6 +81,22 @@ Artisan::command('workflows:prune', function () {
 
 Schedule::command('workflows:prune')->dailyAt('03:30')->withoutOverlapping();
 
+// A file deleted waits in the trash, then goes for good, one by one so its bytes go with it
+Artisan::command('drive:empty-trash', function () {
+    $count = 0;
+
+    DriveFile::onlyTrashed()
+        ->where('deleted_at', '<', now()->subDays(DriveFile::TRASH_DAYS))
+        ->each(function (DriveFile $file) use (&$count) {
+            $file->forceDelete();
+            $count++;
+        });
+
+    $this->info("{$count} files let go of");
+})->purpose('Delete for good the Drive files that have waited in the trash long enough');
+
+Schedule::command('drive:empty-trash')->dailyAt('03:45')->withoutOverlapping();
+
 // A browser check that was only a try is kept an hour after it ends, for whoever is looking at it
 Artisan::command('checks:forget-tries', function () {
     $this->info(SuiteRun::forgetTries().' tries taken away');

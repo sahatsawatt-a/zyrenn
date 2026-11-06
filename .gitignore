@@ -54,3 +54,6 @@ tools/mcp/zyrenn-mcp.sh
 # Python caches and core dumps
 __pycache__/
 /core.[0-9]*
+
+# The Lab's lifelike person, built from MakeHuman (CC0) by ~/zyrenn-lab-work/anim/make_human.py
+/public/lab/*.glb

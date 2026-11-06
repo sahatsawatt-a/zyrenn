@@ -38,6 +38,13 @@ const SAID: Record<string, string> = {
 function said(item: Activity): string {
     const what = SAID[item.action] ?? item.action;
 
+    // Tried again from a failed run: not just another press of Run
+    if (item.action === 'workflow.run' && item.details.again_of) {
+        return item.details.from === 'failed'
+            ? 'retried a failed run from the failed step'
+            : 'ran a failed run again from the start';
+    }
+
     if (item.action === 'workflow.published' && item.details.version) {
         return `published version ${item.details.version}`;
     }

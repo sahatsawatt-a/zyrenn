@@ -56,6 +56,7 @@ use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\GetTranscript;
 use App\Mcp\Tools\Drive\ListDrive;
 use App\Mcp\Tools\Drive\RequestUpload;
+use App\Mcp\Tools\Drive\RestoreFile;
 use App\Mcp\Tools\Drive\TranscribeFile;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
@@ -133,8 +134,11 @@ use App\Mcp\Tools\Workflows\ListWorkflowFolders;
 use App\Mcp\Tools\Workflows\ListWorkflowRuns;
 use App\Mcp\Tools\Workflows\ListWorkflows;
 use App\Mcp\Tools\Workflows\ListWorkflowSteps;
+use App\Mcp\Tools\Workflows\ListWorkflowVersions;
 use App\Mcp\Tools\Workflows\PublishWorkflow;
+use App\Mcp\Tools\Workflows\RestoreWorkflowVersion;
 use App\Mcp\Tools\Workflows\RunWorkflow;
+use App\Mcp\Tools\Workflows\RunWorkflowAgain;
 use App\Mcp\Tools\Workflows\SwitchWorkflow;
 use App\Mcp\Tools\Workflows\UpdateWorkflow;
 
@@ -263,8 +267,11 @@ final class Toolset
         CreateWorkflow::class,
         UpdateWorkflow::class,
         PublishWorkflow::class,
+        ListWorkflowVersions::class,
+        RestoreWorkflowVersion::class,
         DeleteWorkflow::class,
         RunWorkflow::class,
+        RunWorkflowAgain::class,
         SwitchWorkflow::class,
         ListWorkflowRuns::class,
         GetWorkflowRun::class,
@@ -281,6 +288,7 @@ final class Toolset
         RequestUpload::class,
         UpdateFile::class,
         DeleteFile::class,
+        RestoreFile::class,
     ];
 
     /**

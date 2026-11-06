@@ -1,6 +1,6 @@
 // A project as a place: made from the switcher, filled like one's own notes,
 // kept apart from them, renamed and deleted from its settings.
-import { SHOTS, runBoard, saved } from './harness.mjs';
+import { openApp, runBoard, saved, SHOTS } from './harness.mjs';
 
 // Named for this run, so one left behind by an earlier run is never mistaken for it
 const RUN = Date.now().toString().slice(-6);
@@ -13,8 +13,11 @@ await runBoard(
         const switcher = page.locator('[data-test="project-switcher"]');
         // A whole path, so /boards is never matched by /p/{project}/boards
         const at = (path) => (url) => new URL(url).pathname === path;
+        // By its whole name: "Boards" alone, not the Whiteboards family over it
         const sidebarLink = (title) =>
-            page.locator('[data-sidebar="menu-button"]', { hasText: title });
+            page.locator('[data-sidebar="menu-button"]', {
+                hasText: new RegExp(`^\\s*${title}\\s*$`),
+            });
 
         check(
             'the switcher starts on your own things',
@@ -36,7 +39,7 @@ await runBoard(
         );
         check(
             'the sidebar leads to the project’s boards',
-            (await sidebarLink('Boards').getAttribute('href')) ===
+            (await sidebarLink('Whiteboards').getAttribute('href')) ===
                 `/p/${project}/boards`,
         );
         await page.screenshot({ path: `${SHOTS}/projects-1-new.png` });
@@ -83,7 +86,7 @@ await runBoard(
         await page.screenshot({ path: `${SHOTS}/projects-2-filled.png` });
 
         // ----------------------------------------------------- Kept apart
-        await sidebarLink('Boards').click();
+        await openApp(page, 'Whiteboards');
         await page.waitForURL(new RegExp(`/p/${project}/boards$`));
         await switcher.click();
         await page.getByRole('menuitem', { name: 'Personal' }).click();

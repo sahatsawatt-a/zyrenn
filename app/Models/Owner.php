@@ -79,6 +79,13 @@ interface Owner
     public function circuits(): HasMany;
 
     /**
+     * Its presentations: slides to show, kept as boards.
+     *
+     * @return HasMany<Board, covariant Model&Owner>
+     */
+    public function presentations(): HasMany;
+
+    /**
      * Boards and prototypes together, as the MCP board tools reach them.
      *
      * @return HasMany<Board, covariant Model&Owner>
