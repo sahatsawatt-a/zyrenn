@@ -126,6 +126,11 @@ const unplaced = computed(
         !props.run.steps.some((step) => step.status === 'failed'),
 );
 
+// A run held back -- behind another of its chat, or for room among the
+// runs going at once -- says it is waiting its turn, not just queued
+const runStatus = (summary: RunSummary) =>
+    summary.held ? ('pending' as const) : summary.status;
+
 const label = (step: RunStep) =>
     props.steps[step.node_id]?.label ?? step.node_key;
 
@@ -323,15 +328,17 @@ watch(
             <template v-if="run && tab === 'run'">
                 <span
                     class="flex shrink-0 items-center gap-1.5 text-xs font-medium"
-                    :class="statusLook(run.status).tone"
+                    :class="statusLook(runStatus(run)).tone"
                     data-run-status
                 >
                     <component
-                        :is="statusLook(run.status).icon"
+                        :is="statusLook(runStatus(run)).icon"
                         class="size-3.5"
-                        :class="{ 'animate-spin': statusLook(run.status).spin }"
+                        :class="{
+                            'animate-spin': statusLook(runStatus(run)).spin,
+                        }"
                     />
-                    {{ statusLook(run.status).label }}
+                    {{ statusLook(runStatus(run)).label }}
                 </span>
                 <span
                     v-if="!compact"
@@ -659,18 +666,18 @@ watch(
                         @click="emit('open', past.ref_id)"
                     >
                         <component
-                            :is="statusLook(past.status).icon"
+                            :is="statusLook(runStatus(past)).icon"
                             class="size-4 shrink-0"
                             :class="[
-                                statusLook(past.status).tone,
+                                statusLook(runStatus(past)).tone,
                                 {
-                                    'animate-spin': statusLook(past.status)
+                                    'animate-spin': statusLook(runStatus(past))
                                         .spin,
                                 },
                             ]"
                         />
-                        <span class="w-24 shrink-0">{{
-                            statusLook(past.status).label
+                        <span class="w-32 shrink-0">{{
+                            statusLook(runStatus(past)).label
                         }}</span>
                         <span
                             class="text-muted-foreground min-w-0 flex-1 truncate text-xs"

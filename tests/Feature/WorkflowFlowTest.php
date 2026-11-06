@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Mcp\Servers\UserServer;
 use App\Mcp\Tools\Workflows\GetWorkflow;
+use App\Mcp\Tools\Workflows\GetWorkflowRun;
 use App\Mcp\Tools\Workflows\UpdateWorkflow;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
@@ -358,6 +359,17 @@ class WorkflowFlowTest extends TestCase
         // Two going (waiting on their delay counts), two held, queued
         $this->assertSame(['waiting', 'waiting', 'queued', 'queued'], $runs->map(fn ($run) => $run->fresh()->status->value)->all());
         $this->assertSame(NodeStatus::Pending, $this->step($runs[2], 'start')->status);
+
+        // Said to be waiting its turn, on the page and to an assistant
+        $this->actingAs($user)->getJson(route('workflows.runs.index', $workflow))
+            ->assertOk()
+            ->assertJsonPath('runs.*.held', [true, true, false, false]);
+        UserServer::actingAs($user)->tool(GetWorkflowRun::class, ['run' => $runs[3]->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('waiting_its_turn', true)->etc());
+        UserServer::actingAs($user)->tool(GetWorkflowRun::class, ['run' => $runs[0]->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->missing('waiting_its_turn')->etc());
 
         $this->travel(2)->minutes();
         $this->work();

@@ -371,9 +371,10 @@ final class Engine
     }
 
     /**
-     * Held: queued, its trigger not yet queued.
+     * Held: queued, its trigger not yet queued -- waiting its turn, behind
+     * another of its chat or for room among the runs going at once.
      */
-    private static function isHeld(WorkflowRun $run): bool
+    public static function isHeld(WorkflowRun $run): bool
     {
         return $run->status === RunStatus::Queued
             && $run->steps()->where('node_id', $run->trigger_node_id)->where('status', NodeStatus::Pending->value)->exists();

@@ -9,6 +9,7 @@ use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Support\Workflow\Again;
 use App\Support\Workflow\Definition;
+use App\Support\Workflow\Engine;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\DraftEdits;
 use App\Support\Workflow\Layout;
@@ -92,6 +93,8 @@ abstract class WorkflowTool extends FiledTool
             'ref_id' => $run->ref_id,
             'workflow' => $run->workflow->ref_id,
             'status' => $run->status->value,
+            // Queued, waiting its turn: behind another of its chat, or for room
+            ...Engine::isHeld($run) ? ['waiting_its_turn' => true] : [],
             'trigger' => $run->trigger,
             'reason' => $run->reason,
             'error' => $run->error,

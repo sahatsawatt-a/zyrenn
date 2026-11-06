@@ -664,6 +664,60 @@ await runBoard(
         );
         await page.keyboard.press('Escape');
 
+        // A run held back for room says it is waiting its turn: one at once,
+        // the first waiting on a minute's delay, the second held
+        const heldDefinition = Buffer.from(
+            JSON.stringify({
+                nodes: [
+                    {
+                        id: 'start',
+                        key: 'start',
+                        type: 'trigger.manual',
+                        position: { x: 0, y: 0 },
+                        atOnce: 1,
+                    },
+                    {
+                        id: 'think',
+                        key: 'think',
+                        type: 'logic.delay',
+                        position: { x: 300, y: 0 },
+                        config: { amount: '1', unit: 'minutes' },
+                    },
+                ],
+                edges: [
+                    {
+                        id: 'e',
+                        source: 'start',
+                        sourceHandle: 'out',
+                        target: 'think',
+                    },
+                ],
+            }),
+        ).toString('base64');
+        const held = tinker(
+            `$u = ${user}; $w = new App\\Models\\Workflow\\Workflow; $w->ownedBy($u, $u); $w->title = 'e2e at once ${RUN}'; $w->definition = App\\Support\\Workflow\\Definition::normalize(json_decode(base64_decode('${heldDefinition}'), true)); $w->save(); $v = $w->freeze('test', $u); App\\Support\\Workflow\\Engine::start($w, $v, $u); App\\Support\\Workflow\\Engine::start($w, $v, $u); echo $w->ref_id;`,
+        );
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Workflow\\Workflow::where('ref_id', '${held}')->delete(); echo 'ok';`,
+            ),
+        );
+        await open(page, `${base}/workflows/${held}`);
+        await page.locator('[data-runs-toggle]').click();
+        const pastRuns = page.locator('[data-history-run]');
+        await soon(
+            'a run held back for room says it is waiting its turn, the one going says waiting',
+            async () =>
+                (await pastRuns.count()) === 2 &&
+                (await pastRuns.nth(0).innerText()).includes(
+                    'Waiting its turn',
+                ) &&
+                /Waiting(?! its turn)/.test(await pastRuns.nth(1).innerText()),
+            async () => (await pastRuns.allInnerTexts()).join(' / '),
+            { timeout: 15000 },
+        );
+        await page.screenshot({ path: `${SHOTS}/expert-workflow-held.png` });
+
         // ---- Exercises: the server's clock ----
         const exercise = makeExercise(
             { afterwards },

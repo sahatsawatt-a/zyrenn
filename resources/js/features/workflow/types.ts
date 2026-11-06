@@ -209,6 +209,8 @@ export type ShownStatus = StepStatus | 'errored';
 export type RunSummary = {
     ref_id: string;
     status: RunStatus;
+    // Queued and not let go yet: waiting its turn
+    held?: boolean;
     reason: string | null;
     error: string | null;
     trigger: string;

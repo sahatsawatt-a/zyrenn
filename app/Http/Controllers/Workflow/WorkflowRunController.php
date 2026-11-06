@@ -155,6 +155,8 @@ class WorkflowRunController extends Controller
         return [
             ...$run->only(['ref_id', 'reason', 'error', 'trigger', 'created_at', 'started_at', 'finished_at']),
             'status' => $run->status->value,
+            // Queued and not let go yet: waiting its turn
+            'held' => Engine::isHeld($run),
             'version' => ['number' => $run->version->number, 'kind' => $run->version->kind],
             'started_by' => $run->starter?->name,
             'again_of' => Again::from($run),
