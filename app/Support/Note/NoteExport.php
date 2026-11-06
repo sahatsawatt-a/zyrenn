@@ -32,8 +32,9 @@ use ZipArchive;
  * full. What only the app reads is written as what any viewer does: a
  * callout as a quote, a reveal as <details>, a live value as what it comes
  * to now (TiptapToMarkdown's portable form), a quiz as its questions and
- * then their answers (Quiz::portable), and an exercise the same way
- * (Exercise\Portable).
+ * then their answers (Quiz::portable), an exercise the same way
+ * (Exercise\Portable), and a table of contents as a list of links to the
+ * file's own headings (NoteToc).
  */
 class NoteExport
 {
@@ -137,6 +138,45 @@ class NoteExport
         return ['path' => $path, 'unpictured' => $export->unpictured];
     }
 
+    /**
+     * One note, made as a folder's are: its Markdown on its own when nothing
+     * goes with it, or, when it has pictures to pack, the zip of it and them,
+     * which the caller sends and deletes. A picture that lives elsewhere on
+     * the web stays a link, so is no reason for a zip.
+     *
+     * @return array{markdown: string, unpictured: int}|array{path: string, unpictured: int}
+     */
+    public static function one(Note $note, User $user, ?string $sessionCookie): array
+    {
+        $made = self::zip([['note' => $note, 'folder' => '']], $user, $sessionCookie);
+        $zip = new ZipArchive;
+
+        if ($zip->open($made['path']) !== true) {
+            throw new RuntimeException('The zip could not be read');
+        }
+
+        $alone = $zip->numFiles === 1 ? $zip->getFromIndex(0) : false;
+        $zip->close();
+
+        if ($alone === false) {
+            return $made;
+        }
+
+        unlink($made['path']);
+
+        return ['markdown' => $alone, 'unpictured' => $made['unpictured']];
+    }
+
+    /** What to say of diagrams that stayed as their code, if there were any. */
+    public static function warning(int $unpictured): ?string
+    {
+        return match ($unpictured) {
+            0 => null,
+            1 => 'One diagram could not be pictured and is left as its code.',
+            default => "{$unpictured} diagrams could not be pictured and are left as their code.",
+        };
+    }
+
     private function add(Note $note, string $prefix, string $path): void
     {
         $doc = NoteBlocks::withIds($note->content) ?? ['type' => 'doc', 'content' => []];
@@ -148,7 +188,8 @@ class NoteExport
         $this->diagrams($doc, $wanted);
         $shots = $wanted === [] ? [] : $this->shots($note, array_keys($wanted));
 
-        $doc = $this->rewrite($doc, $note, $prefix, $shots);
+        // Last: a table of contents says what the headings say once they are words
+        $doc = NoteToc::expand($this->rewrite($doc, $note, $prefix, $shots));
 
         $this->zip->addFromString($path, (new TiptapToMarkdown(portable: true))->convert($doc));
     }

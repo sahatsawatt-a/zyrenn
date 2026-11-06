@@ -26,6 +26,7 @@ In a note, type **/** on an empty line and pick from the menu, or keep typing to
 | /reveal          | An answer kept out of sight until clicked                                | [Reveal](/guide/notes/reveal)                               |
 | /value           | A number from a table or a trip, kept up to date                         | [Live values](/guide/notes/live-values)                     |
 | /board, /trip    | Another page, shown in the note                                          | [Links and other pages](/guide/notes/links-and-other-pages) |
+| /contents        | The note's headings, listed as they are now, each going to its heading   | [Text, headings and lists](/guide/notes/writing)            |
 
 Each has a page of its own below, with examples drawn the way a note draws them.
 

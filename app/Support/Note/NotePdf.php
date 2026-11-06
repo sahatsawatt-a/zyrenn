@@ -23,8 +23,38 @@ class NotePdf
      */
     public const STYLES = ['simple', 'report'];
 
-    /** Page margins, kept in step with the width the printer lays the page out at. */
-    private const MARGIN = ['top' => '16mm', 'right' => '14mm', 'bottom' => '16mm', 'left' => '14mm'];
+    /** The sizes of paper it prints on, in millimetres: across, then down. */
+    public const PAPERS = [
+        'a4' => ['format' => 'A4', 'across' => 210, 'down' => 297],
+        'a3' => ['format' => 'A3', 'across' => 297, 'down' => 420],
+        'a5' => ['format' => 'A5', 'across' => 148, 'down' => 210],
+        'letter' => ['format' => 'Letter', 'across' => 216, 'down' => 279],
+        'legal' => ['format' => 'Legal', 'across' => 216, 'down' => 356],
+    ];
+
+    /** Margins to choose between, in millimetres at the sides; a little more at the top and bottom. */
+    public const MARGINS = ['narrow' => 8, 'normal' => 14, 'wide' => 25];
+
+    /**
+     * The page: its paper, which way round, its margins, and the width the
+     * printer lays it out at, kept in step with them so what measures itself
+     * on screen is drawn at the size it has on paper.
+     *
+     * @return array{format: string, landscape: bool, margin: array{top: string, right: string, bottom: string, left: string}, width: int}
+     */
+    public static function page(string $paper = 'a4', bool $landscape = false, string $margin = 'normal'): array
+    {
+        $sheet = self::PAPERS[$paper] ?? self::PAPERS['a4'];
+        $side = self::MARGINS[$margin] ?? self::MARGINS['normal'];
+        $across = $landscape ? $sheet['down'] : $sheet['across'];
+
+        return [
+            'format' => $sheet['format'],
+            'landscape' => $landscape,
+            'margin' => ['top' => ($side + 2).'mm', 'right' => $side.'mm', 'bottom' => ($side + 2).'mm', 'left' => $side.'mm'],
+            'width' => (int) round(($across - 2 * $side) * 96 / 25.4),
+        ];
+    }
 
     /**
      * Print the note to PDF bytes.
@@ -34,9 +64,11 @@ class NotePdf
      * incomplete (a picture that did not load, a page still drawing), which is
      * worth telling the user but not worth refusing the export over.
      *
+     * @param  array{format: string, landscape: bool, margin: array<string, string>, width: int}|null  $page  self::page(); A4 upright when left out
+     *
      * @throws RuntimeException when what came back is not a PDF of the note
      */
-    public static function bytes(Note $note, string $style, ?string $sessionCookie, ?string &$warning = null): string
+    public static function bytes(Note $note, string $style, ?string $sessionCookie, ?string &$warning = null, ?array $page = null): string
     {
         if (! in_array($style, self::STYLES, true)) {
             throw new RuntimeException("There is no PDF style called '{$style}'");
@@ -45,8 +77,7 @@ class NotePdf
         $response = Chrome::post('/pdf', [
             'url' => Chrome::at(route('notes.show', ['note' => $note, 'print' => $style], absolute: false)),
             'cookies' => Chrome::signedInAs($sessionCookie),
-            'format' => 'A4',
-            'margin' => self::MARGIN,
+            ...($page ?? self::page()),
         ]);
 
         if (Chrome::signedOut($response->header('X-Pdf-Final-Url'))) {

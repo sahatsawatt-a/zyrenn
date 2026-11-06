@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Note\Note;
 use App\Models\User;
+use App\Support\Note\NotePdf;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -180,5 +181,20 @@ class NotePdfTest extends TestCase
         $this->actingAs($user)
             ->getJson(route('notes.pdf', $note))
             ->assertStatus(502);
+    }
+
+    public function test_the_page_can_be_chosen_and_stays_as_it_was_when_not()
+    {
+        $this->assertSame(
+            ['format' => 'A4', 'landscape' => false, 'margin' => ['top' => '16mm', 'right' => '14mm', 'bottom' => '16mm', 'left' => '14mm'], 'width' => 688],
+            NotePdf::page(),
+        );
+
+        // Laid out at the width it is printed at, so what measures itself fits
+        $this->assertSame(1017, NotePdf::page('a4', true, 'normal')['width']);
+        $this->assertSame(756, NotePdf::page('letter', false, 'narrow')['width']);
+        $this->assertSame('25mm', NotePdf::page('a4', false, 'wide')['margin']['left']);
+        // Anything else asked of it isn't a page it knows
+        $this->assertSame('A4', NotePdf::page('nonsense')['format']);
     }
 }

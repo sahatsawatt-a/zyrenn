@@ -66,6 +66,8 @@ Fences a note draws, each a ``` block of lines:
   each try kept: "ref: <ref_id>", and "title: <its title>" for whoever reads the Markdown.
 - ```song: one of the Music app's songs (create-song), played in the note: "ref: <ref_id>", and
   "title: <its title>" for whoever reads the Markdown.
+- ```toc: the note's headings, listed as they are now, each going to its heading. Holds only which
+  levels to show: "levels: 1-3" or "levels: 1,3" (1-3 when left out). Never write the headings in it.
 TEXT)]
 class CreateNote extends NoteTool
 {

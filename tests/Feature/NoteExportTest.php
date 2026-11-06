@@ -338,4 +338,117 @@ class NoteExportTest extends TestCase
         auth()->logout();
         $this->get(route('notes.export'))->assertRedirect(route('login'));
     }
+
+    public function test_one_note_with_nothing_to_pack_is_its_markdown_alone()
+    {
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => 'Q3/Q4 ราคา', 'content' => TiptapMarkdown::toDoc(implode("\n\n", [
+            '## Goals',
+            'See [the site](https://example.com/x) and **this**.',
+            '![Far](https://example.com/far.png)',
+            ':::callout 💡'."\n".'Mind the step.'."\n".':::',
+        ]))]);
+
+        $response = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk();
+
+        $this->assertStringStartsWith('text/markdown', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString("filename*=utf-8''Q3-Q4%20%E0%B8%A3%E0%B8%B2%E0%B8%84%E0%B8%B2.md", (string) $response->headers->get('Content-Disposition'));
+        $this->assertSame(implode("\n", [
+            '## Goals',
+            '',
+            'See [the site](https://example.com/x) and **this**.',
+            '',
+            '![Far](https://example.com/far.png)',
+            '',
+            '> 💡 Mind the step.',
+            '',
+        ]), $response->getContent());
+        $response->assertHeaderMissing('X-Export-Warning');
+    }
+
+    public function test_one_empty_note_is_an_empty_file_and_an_untitled_one_has_a_name()
+    {
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => '', 'content' => null]);
+
+        $response = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk();
+
+        $this->assertSame('', $response->getContent());
+        $this->assertStringContainsString('Untitled.md', (string) $response->headers->get('Content-Disposition'));
+    }
+
+    public function test_one_note_with_a_picture_is_a_zip_of_both_named_after_it()
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $picture = DriveFile::factory()->for($user)->create(['name' => 'Wiring photo.png']);
+        Storage::disk('local')->put($picture->path, 'png bytes');
+        $note = Note::factory()->for($user)->create(['title' => 'Setup', 'content' => $this->doc(
+            ['type' => 'image', 'attrs' => ['id' => 'img00001', 'src' => '/drive/files/'.$picture->ref_id, 'alt' => 'wiring']],
+        )]);
+
+        $response = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk()->assertHeader('Content-Type', 'application/zip');
+
+        $this->assertStringContainsString('filename=Setup.zip', (string) $response->headers->get('Content-Disposition'));
+        $files = $this->unzip($response);
+        $this->assertSame(['Setup.md', 'assets/wiring-photo.png'], array_keys($files));
+        $this->assertSame('png bytes', $files['assets/wiring-photo.png']);
+        $this->assertStringContainsString('![wiring](assets/wiring-photo.png)', $files['Setup.md']);
+    }
+
+    public function test_one_note_with_a_diagram_is_a_zip_with_its_picture()
+    {
+        Http::fake(['chrome:3000/shots' => Http::response(['shots' => ['circ0001' => base64_encode(self::SHOT)], 'finalUrl' => 'http://web:8080/notes/x'])]);
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => 'Wired', 'content' => $this->doc($this->code('circ0001', 'circuit', 'R1 1 2 10k'))]);
+
+        $zipped = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk();
+        $files = $this->unzip($zipped);
+        $this->assertSame(self::SHOT, $files['assets/'.$note->ref_id.'-circuit.png']);
+        $zipped->assertHeaderMissing('X-Export-Warning');
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/shots'));
+    }
+
+    public function test_one_note_whose_diagram_could_not_be_pictured_is_the_file_alone_with_its_code_and_a_warning()
+    {
+        Http::fake(['chrome:3000/shots' => Http::response(['shots' => [], 'finalUrl' => 'http://web:8080/notes/x'])]);
+        $user = User::factory()->create();
+        $note = Note::factory()->for($user)->create(['title' => 'Wired', 'content' => $this->doc($this->code('circ0001', 'circuit', 'R1 1 2 10k'))]);
+
+        $alone = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk();
+        $this->assertStringStartsWith('text/markdown', (string) $alone->headers->get('Content-Type'));
+        $this->assertStringContainsString("```circuit\nR1 1 2 10k\n```", $alone->getContent());
+        $alone->assertHeader('X-Export-Warning', 'One diagram could not be pictured and is left as its code.');
+    }
+
+    public function test_one_note_leaves_a_file_the_reader_may_not_see_as_its_address()
+    {
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $theirs = DriveFile::factory()->for(User::factory())->create(['name' => 'Theirs.png']);
+        Storage::disk('local')->put($theirs->path, 'secret bytes');
+        $note = Note::factory()->for($user)->create(['title' => 'Mine', 'content' => $this->doc(
+            ['type' => 'image', 'attrs' => ['id' => 'img00001', 'src' => '/drive/files/'.$theirs->ref_id, 'alt' => 'x']],
+        )]);
+
+        $response = $this->actingAs($user)->get(route('notes.markdown', $note))->assertOk();
+
+        $this->assertStringStartsWith('text/markdown', (string) $response->headers->get('Content-Type'));
+        $this->assertStringContainsString(url('/drive/files/'.$theirs->ref_id), $response->getContent());
+        $this->assertStringNotContainsString('secret bytes', $response->getContent());
+    }
+
+    public function test_one_note_is_for_those_who_may_see_it_a_project_viewer_too()
+    {
+        $owner = User::factory()->create();
+        $viewer = User::factory()->create();
+        $project = Project::start($owner, 'Lakeshore');
+        $project->members()->attach($viewer, ['role' => 'viewer']);
+        $note = Note::factory()->create(['user_id' => null, 'project_id' => $project->id, 'title' => 'Plan', 'content' => $this->doc()]);
+
+        $this->assertStringContainsString('Hello', $this->actingAs($viewer)->get(route('notes.markdown', $note))->assertOk()->getContent());
+        $this->actingAs(User::factory()->create())->get(route('notes.markdown', $note))->assertForbidden();
+        auth()->logout();
+        $this->get(route('notes.markdown', $note))->assertRedirect();
+    }
 }

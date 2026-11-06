@@ -16,6 +16,9 @@ describe('finding a block in the slash menu', () => {
         expect(first('img')).toBe('Image');
         expect(first('location')).toBe('Map');
         expect(first('checkbox')).toBe('To-do List');
+        expect(first('toc')).toBe('Table of contents');
+        expect(first('contents')).toBe('Table of contents');
+        expect(first('table')).toBe('Table');
     });
 
     it('as Markdown writes it', () => {

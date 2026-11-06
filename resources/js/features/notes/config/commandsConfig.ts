@@ -9,6 +9,11 @@ import {
     defaultTiming,
     timingExamples,
 } from '@/features/notes/timing/examples';
+import {
+    DEFAULT_LEVELS,
+    TOC_LANGUAGE,
+    writeLevels,
+} from '@/features/notes/lib/toc';
 import { defaultMermaidTemplate, mermaidTemplates } from './mermaidTemplates';
 
 // Fired on the editor DOM so TiptapEditor opens the LaTeX popover for a new formula
@@ -339,6 +344,29 @@ export const commandItems: SlashCommandItem[] = [
         keywords: ['break', 'new page', 'pdf', 'print', 'pagebreak'],
         command: ({ editor, range }) =>
             editor.chain().focus().deleteRange(range).setPageBreak().run(),
+    },
+    {
+        title: 'Table of contents',
+        description: 'The note’s headings, listed as they are now.',
+        icon: '☰',
+        keywords: ['toc', 'contents', 'outline', 'headings', 'index'],
+        // With a line after it, so what is typed next is not in its hidden text
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent([
+                    {
+                        type: 'codeBlock',
+                        attrs: { language: TOC_LANGUAGE },
+                        content: [
+                            { type: 'text', text: writeLevels(DEFAULT_LEVELS) },
+                        ],
+                    },
+                    { type: 'paragraph' },
+                ])
+                .run(),
     },
     {
         title: 'Live value',

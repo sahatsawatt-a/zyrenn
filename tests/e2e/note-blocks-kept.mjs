@@ -64,6 +64,10 @@ const failed = await runBoard(
                 `name: Kept ${RUN}`,
                 '```',
                 '',
+                '```toc',
+                'levels: 1,3',
+                '```',
+                '',
                 'After.',
             ].join('\n'),
         );
@@ -118,6 +122,11 @@ const failed = await runBoard(
             changed.board === `ref: ${board}\nframe: ${frame}` &&
                 (changed.model ?? '').includes(`design: ${design}`),
             JSON.stringify(changed),
+        );
+        check(
+            'nor does it empty a table of contents',
+            changed.toc === 'levels: 1,3',
+            JSON.stringify(changed.toc),
         );
 
         // -------- Printed while someone has it open: the page the PDF and a

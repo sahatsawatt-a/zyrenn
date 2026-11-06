@@ -51,6 +51,23 @@ Press the emoji at its start and a small panel opens with a **Background** row o
 The venue closes at 22:00. Everything has to be out by then.
 :::
 
+## Table of contents
+
+**Where to find it:** Menu > Notes > open a note > type **/contents** on an empty line and pick **Table of contents**.
+
+A box that lists the note's headings, each set in under the bigger heading above it. Press a heading in the list and the page goes to it. The list changes by itself as headings are added, renamed or removed, for everyone who has the note open, so there is nothing to keep up to date.
+
+**Which levels:** hold the pointer over the box and **H1** to **H6** show at its top right; on a phone they are always there. Press one to show or leave out that size of heading. A new box starts with H1, H2 and H3, and one always stays on.
+
+A heading inside a reveal is not listed, so nothing kept out of sight gives itself away.
+
+**Elsewhere:**
+
+- **In a shared link:** it is there and works, and the levels can't be changed. The same goes for someone who can only read a project's note.
+- **In a PDF:** a list of links that go to each heading. It has no page numbers. A heading hidden from the PDF is not listed there.
+- **In a Markdown file:** a list of links to the file's headings. They work in viewers that name headings the way GitHub does, and are plain words elsewhere.
+- **In a text file:** the list in plain words.
+
 ## Move, turn and copy blocks
 
 Hover a block and look just to its left: a **+** and a grip made of dots. Drag the grip to move the block. Click it for the block's menu, where **Turn into** lists the other kinds, and there are also **Duplicate** and **Delete**. Only text blocks can be turned into another kind.

@@ -27,12 +27,17 @@ class NotePdfController extends Controller
     {
         Gate::authorize('view', $note);
 
-        $style = $request->validate([
+        $asked = $request->validate([
             'style' => ['nullable', Rule::in(NotePdf::STYLES)],
-        ])['style'] ?? 'simple';
+            'paper' => ['nullable', Rule::in(array_keys(NotePdf::PAPERS))],
+            'landscape' => ['nullable', 'boolean'],
+            'margin' => ['nullable', Rule::in(array_keys(NotePdf::MARGINS))],
+        ]);
+        $style = $asked['style'] ?? 'simple';
+        $page = NotePdf::page($asked['paper'] ?? 'a4', (bool) ($asked['landscape'] ?? false), $asked['margin'] ?? 'normal');
 
         try {
-            $bytes = NotePdf::bytes($note, $style, Chrome::sessionCookie($request), $warning);
+            $bytes = NotePdf::bytes($note, $style, Chrome::sessionCookie($request), $warning, $page);
         } catch (ConnectionException|RuntimeException $e) {
             report($e);
 

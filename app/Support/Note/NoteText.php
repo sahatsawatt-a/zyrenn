@@ -25,7 +25,8 @@ final class NoteText
         $doc = $note->content ?? ['type' => 'doc', 'content' => []];
         $expressions = NoteValues::expressions($doc);
         $values = $expressions === [] ? [] : NoteValues::of($note, $expressions);
-        $doc = (new self($user))->rewrite($doc, $values);
+        // Its table of contents as the headings' words, once they are words
+        $doc = NoteToc::expand((new self($user))->rewrite($doc, $values), links: false);
 
         $title = trim($note->title) !== '' ? trim($note->title) : 'Untitled';
         $words = (new TiptapToMarkdown(plain: true))->convert($doc);

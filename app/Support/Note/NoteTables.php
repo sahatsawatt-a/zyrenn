@@ -6,6 +6,7 @@ use App\Models\Owner;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Models\User;
+use App\Support\Table\TableFormats;
 use App\Support\Table\TableStorage;
 
 /**
@@ -28,7 +29,7 @@ use App\Support\Table\TableStorage;
  *
  * @phpstan-type Spec array{table: string, view: string, columns: list<string>, sort: string, rows: int|null, uses: array<string, string>, y: list<string>, chart: string, sum: string}
  * @phpstan-type Column array<string, mixed>
- * @phpstan-type View array{title: string, ref_id: string, view: string, columns: list<Column>, shown: int, all: list<array{name: string, label: string, type: string}>, uses: array<string, string>, y: list<string>, chart: string, sum: string, rows: list<array<string, mixed>>, total: int}
+ * @phpstan-type View array{title: string, ref_id: string, view: string, columns: list<Column>, shown: int, all: list<array{name: string, label: string, type: string}>, uses: array<string, string>, y: list<string>, chart: string, sum: string, formats: list<array<string, string>>, rows: list<array<string, mixed>>, total: int}
  */
 final class NoteTables
 {
@@ -144,7 +145,11 @@ final class NoteTables
             $read[] = $sortBy;
         }
 
-        $page = TableStorage::page($table, self::MOST_READ, 0, null, array_map(fn (TableColumn $column) => $column->name, $read));
+        // Its colour rules come along, with whatever columns they read: those
+        // are in the rows but not among the columns the view draws
+        $formats = TableFormats::of($table);
+        $readNames = array_map(fn (TableColumn $column) => $column->name, $read);
+        $page = TableStorage::page($table, self::MOST_READ, 0, null, [...$readNames, ...TableFormats::columnsOf($formats)]);
         $rows = $page['rows'];
 
         if ($sortBy !== null) {
@@ -152,7 +157,7 @@ final class NoteTables
             usort($rows, fn (array $a, array $b) => self::compare($a[$sortBy->name] ?? null, $b[$sortBy->name] ?? null, $down));
         }
 
-        $names = array_map(fn (TableColumn $column) => $column->name, $read);
+        $names = [...$readNames, ...TableFormats::columnsOf($formats)];
 
         return [
             'title' => $table->title,
@@ -168,6 +173,7 @@ final class NoteTables
             'y' => $ys,
             'chart' => $spec['chart'],
             'sum' => $spec['sum'],
+            'formats' => $formats,
             'rows' => array_map(fn (array $row) => array_intersect_key($row, array_flip(['id', ...$names])),
                 array_slice($rows, 0, $spec['rows'] ?? self::ROWS[$spec['view']] ?? self::MOST_ROWS)),
             'total' => (int) $page['total'],

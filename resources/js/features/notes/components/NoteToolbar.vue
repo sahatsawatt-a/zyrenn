@@ -4,6 +4,7 @@ import {
     Check,
     Eye,
     ChevronDown,
+    FileCode,
     FileDown,
     FileText,
     FolderInput,
@@ -76,6 +77,7 @@ const emit = defineEmits<{
     toggleWide: [];
     export: [];
     exportText: [];
+    exportMarkdown: [];
     restored: [];
 }>();
 
@@ -262,6 +264,13 @@ const remove = () =>
                     >
                         <FileText />
                         Text file (.txt)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="note-export-markdown"
+                        @select="emit('exportMarkdown')"
+                    >
+                        <FileCode />
+                        Markdown (.md)
                     </DropdownMenuItem>
                 </DropdownMenuContent>
             </DropdownMenu>

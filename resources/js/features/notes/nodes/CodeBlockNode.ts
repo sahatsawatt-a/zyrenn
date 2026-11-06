@@ -48,6 +48,8 @@ import SongBlock from '@/features/notes/components/SongBlock.vue';
 import PartBlock from '@/features/notes/components/PartBlock.vue';
 // One of the Exercises app's exercises, done in the note
 import ExerciseBlock from '@/features/notes/components/ExerciseBlock.vue';
+// The note's headings, listed as they are now
+import TocBlock from '@/features/notes/components/TocBlock.vue';
 import PrivateBlock from '@/features/notes/components/PrivateBlock.vue';
 import { publicNote } from '@/features/notes/lib/publicNote';
 
@@ -87,6 +89,8 @@ lowlight.register('part', plaintext);
 lowlight.register('exercise', plaintext);
 // A song is named by its ref too: "ref: …", "title: …"
 lowlight.register('song', plaintext);
+// A table of contents only says which levels of heading to show: "levels: 1-3"
+lowlight.register('toc', plaintext);
 
 export const CodeBlockNode = CodeBlockLowlight.configure({
     lowlight,
@@ -157,6 +161,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'part',
             'exercise',
             'song',
+            'toc',
         ] as const;
         // Those whose text is not on the page, only what it names
         const OUT_OF_SIGHT = new Set<string>([
@@ -169,6 +174,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'part',
             'exercise',
             'song',
+            'toc',
         ]);
         const kindOf = (
             node: ProseMirrorNode,
@@ -221,6 +227,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 part: PartBlock,
                 exercise: ExerciseBlock,
                 song: SongBlock,
+                toc: TocBlock,
                 code: CodeBlockView,
             } as const;
 

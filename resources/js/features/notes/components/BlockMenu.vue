@@ -200,7 +200,7 @@ const turnIntoOptions: TurnIntoOption[] = [
         apply: (c) => c.toggleCodeBlock(),
         isCurrent: (node) =>
             is('codeBlock')(node) &&
-            !['mermaid', 'circuit', 'plot', 'timing', 'quiz'].includes(
+            !['mermaid', 'circuit', 'plot', 'timing', 'quiz', 'toc'].includes(
                 node.attrs.language,
             ),
     },
@@ -216,9 +216,14 @@ const turnIntoOptions: TurnIntoOption[] = [
 const canTurnInto = computed(() => {
     const { node } = props.block;
     if (node.type.name === 'codeBlock')
-        return !['mermaid', 'circuit', 'plot', 'timing', 'quiz'].includes(
-            node.attrs.language,
-        );
+        return ![
+            'mermaid',
+            'circuit',
+            'plot',
+            'timing',
+            'quiz',
+            'toc',
+        ].includes(node.attrs.language);
 
     return [
         'paragraph',

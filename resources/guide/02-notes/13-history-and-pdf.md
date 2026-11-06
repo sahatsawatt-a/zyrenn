@@ -35,8 +35,28 @@ Once a note is shared, the button reads **Shared** and is coloured, so you can s
 - **Simple**: as the note looks on screen.
 - **Report**: serif type, with a header and page numbers.
 
-A block's menu (click the grip of dots to the left of the block) has **Hide in PDF**, which leaves that block out of the PDF, and **Page break below**. Typing **/page break** on an empty line also starts a new page where you want one. The other choice in the **Export** menu is **Text file (.txt)**, which downloads the note's words at once.
+A block's menu (click the grip of dots to the left of the block) has **Hide in PDF**, which leaves that block out of the PDF, and **Page break below**. Typing **/page break** on an empty line also starts a new page where you want one. The other choices in the **Export** menu are **Text file (.txt)**, which downloads the note's words at once, and **Markdown (.md)**, below.
+
+## Export as Markdown
+
+**Where to find it:** Menu > Notes > open a note > **Export** > **Markdown (.md)**.
+
+It downloads the note as a Markdown file, to read or use anywhere. Anyone who can read the note can do this.
+
+**What you get:**
+
+- **A note with only words:** one `.md` file named after the note.
+- **A note with pictures, videos or diagrams:** a `.zip` named after the note, holding the `.md` file and an `assets` folder of what it shows, so it all still shows for someone who has no account. Each diagram goes in as a picture, except a Mermaid diagram, which stays as its text. A note with diagrams takes a few seconds.
+- **A picture from elsewhere on the web:** stays a link to it, so it needs no zip.
+
+**What changes in the file:** a callout becomes a quote, a reveal becomes a part to open, a table of contents becomes a list of links, and a live value becomes what it comes to now. If a diagram can't be pictured, it stays as its text and a message says so.
+
+To export a whole folder of notes, use **Export as Markdown** on the folder's menu in the list of notes.
 
 ## The rest
 
 The **⋯** menu, at the right end of the bar, holds **Full width** for the note's width, **Copy link** and **Copy reference**, **Move to…** for the folder it is in, and **Delete**. It also shows the note's word count, and when it was created and last edited.
+
+## Paper and margins
+
+The PDF preview also chooses the paper (A4, A3, A5, Letter or Legal), **Upright** or **Sideways**, and **Narrow**, **Normal** or **Wide** margins. It prints again as you change them, and stays as you last had it.

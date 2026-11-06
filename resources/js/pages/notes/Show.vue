@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useLocalStorage } from '@vueuse/core';
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import type { JSONContent } from '@tiptap/vue-3';
 import { toast } from 'vue-sonner';
@@ -20,6 +21,8 @@ import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { deliver, fetchExport } from '@/lib/exporting';
 import { formatRelativeTime } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
+import NotePdfPage from '@/features/notes/components/NotePdfPage.vue';
+import type { PdfPage } from '@/features/notes/components/NotePdfPage.vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import { useFieldsSave } from '@/composables/useFieldsSave';
 import { usePresence } from '@/composables/usePresence';
@@ -30,6 +33,7 @@ import { quizNote } from '@/features/notes/quiz/scores';
 import { canChange, owned } from '@/lib/projects';
 import {
     index as ownIndex,
+    markdown,
     pdf,
     show,
     text as noteText,
@@ -230,6 +234,13 @@ const pdfStyles: { id: PdfStyle; label: string; hint: string }[] = [
     },
 ];
 
+// The paper it prints on, left as this person last had it
+const pdfPage = useLocalStorage<PdfPage>('zyrenn.pdfPage', {
+    paper: 'a4',
+    landscape: false,
+    margin: 'normal',
+});
+
 const PDF_STYLE_KEY = 'zyrenn.pdfStyle';
 const pdfStyle = ref<PdfStyle>('simple');
 
@@ -290,7 +301,14 @@ async function printPdf(): Promise<File> {
     await saveForExport('PDF');
 
     return fetchExport(
-        pdf.url(props.note.ref_id, { query: { style: pdfStyle.value } }),
+        pdf.url(props.note.ref_id, {
+            query: {
+                style: pdfStyle.value,
+                paper: pdfPage.value.paper,
+                landscape: pdfPage.value.landscape ? 1 : 0,
+                margin: pdfPage.value.margin,
+            },
+        }),
         `${title.value.trim() || 'Untitled'}.pdf`,
         'application/pdf',
         'Couldn’t print this note to PDF.',
@@ -312,6 +330,33 @@ async function downloadText(): Promise<void> {
         );
     } catch (error) {
         toast.error((error as Error).message);
+    }
+}
+
+// As Markdown (NoteExport): the file on its own, or a zip when it has pictures
+// to go with it. A note with diagrams takes a while, each pictured on the server
+async function downloadMarkdown(): Promise<void> {
+    const working = toast.loading('Making the Markdown file…');
+
+    try {
+        await saveForExport('Markdown file');
+        const file = await fetchExport(
+            markdown.url(props.note.ref_id),
+            `${title.value.trim() || 'Untitled'}.md`,
+            'text/markdown',
+            'Couldn’t make the Markdown file.',
+            true,
+        );
+
+        await deliver(file, 'download');
+
+        if (file.name.endsWith('.zip')) {
+            toast.info('It has pictures, so they come with it in a zip.');
+        }
+    } catch (error) {
+        toast.error((error as Error).message);
+    } finally {
+        toast.dismiss(working);
     }
 }
 
@@ -410,6 +455,7 @@ const statusLabel = computed(() => {
             @toggle-wide="toggleWide"
             @export="previewing = true"
             @export-text="downloadText"
+            @export-markdown="downloadMarkdown"
             @restored="onRestored"
         />
 
@@ -418,8 +464,13 @@ const statusLabel = computed(() => {
             :chosen="pdfStyle"
             :styles="pdfStyles"
             :print="printPdf"
+            :redraw="JSON.stringify(pdfPage)"
             @update:chosen="choosePdfStyle($event as PdfStyle)"
-        />
+        >
+            <template #options>
+                <NotePdfPage v-model="pdfPage" />
+            </template>
+        </PdfPreview>
 
         <div
             class="mx-auto w-full px-1 pt-4 sm:px-10 sm:pt-6 print:max-w-none print:px-0 print:pt-0"

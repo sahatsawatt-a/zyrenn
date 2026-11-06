@@ -3,6 +3,7 @@
 use App\Http\Controllers\Note\NoteController;
 use App\Http\Controllers\Note\NoteExportController;
 use App\Http\Controllers\Note\NoteFolderController;
+use App\Http\Controllers\Note\NoteMarkdownController;
 use App\Http\Controllers\Note\NotePdfController;
 use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteTextController;
@@ -55,6 +56,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('notes/{note}/text', [NoteTextController::class, 'show'])
         ->middleware('throttle:30,1')
         ->name('notes.text');
+    // As Markdown: a file, or a zip with its pictures. One with diagrams holds
+    // a browser on the server while each is pictured
+    Route::get('notes/{note}/markdown', [NoteMarkdownController::class, 'show'])
+        ->middleware('throttle:10,1')
+        ->name('notes.markdown');
     Route::scopeBindings()->group(function () {
         Route::resource('notes.versions', NoteVersionController::class)
             ->only(['index', 'store', 'update', 'destroy']);

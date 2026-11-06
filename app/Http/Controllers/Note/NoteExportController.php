@@ -66,11 +66,7 @@ class NoteExportController extends Controller
         return response()->download($zip['path'], $name.'.zip', array_filter([
             'Content-Type' => 'application/zip',
             'Cache-Control' => 'private, no-store',
-            'X-Export-Warning' => match ($zip['unpictured']) {
-                0 => null,
-                1 => 'One diagram could not be pictured and is left as its code.',
-                default => "{$zip['unpictured']} diagrams could not be pictured and are left as their code.",
-            },
+            'X-Export-Warning' => NoteExport::warning($zip['unpictured']),
         ]))->deleteFileAfterSend();
     }
 }

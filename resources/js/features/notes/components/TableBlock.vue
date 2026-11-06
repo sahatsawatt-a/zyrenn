@@ -19,6 +19,7 @@ import {
 import Tip from '@/components/common/Tip.vue';
 import { linksNote, searchPages } from '@/features/notes/lib/pageLinks';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
+import type { FormatRule } from '@/features/tables/lib/formats';
 import TableViews from '@/features/tables/views/TableViews.vue';
 import ViewChoices from '@/features/tables/views/ViewChoices.vue';
 import { VIEWS } from '@/features/tables/views/views';
@@ -123,6 +124,7 @@ type Loaded = {
     y: string[];
     chart: ViewOptions['chart'];
     sum: ViewOptions['sum'];
+    formats?: FormatRule[];
     rows: RowData[];
     total: number;
 };
@@ -440,6 +442,7 @@ const rowsOf = (counts: string[]) =>
                     :rows="loaded.rows"
                     :options="options"
                     :shown="loaded.shown"
+                    :rules="loaded.formats"
                 />
                 <p
                     v-if="
