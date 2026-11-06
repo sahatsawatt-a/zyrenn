@@ -256,6 +256,8 @@ export type Suite = {
         at: string;
         zone: string | null;
         tickets: boolean;
+        // Said in Chat when it starts failing, once until it passes again
+        alert?: boolean;
         // How many more times a failing check is tried
         retries?: number;
         // Its checks may reach this machine's network: an admin's to set

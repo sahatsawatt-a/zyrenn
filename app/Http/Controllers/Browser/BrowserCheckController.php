@@ -424,6 +424,8 @@ class BrowserCheckController extends Controller
                 'zone' => $suite->settings['zone'] ?? null,
                 'retries' => $suite->retries(),
                 'tickets' => (bool) ($suite->settings['tickets'] ?? false),
+                // Said in Chat when it starts failing (CheckAlerts)
+                'alert' => (bool) ($suite->settings['alert'] ?? false),
                 'local' => $suite->local(),
             ],
             // Its own, in seconds; null for the default

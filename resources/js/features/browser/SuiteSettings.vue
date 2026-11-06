@@ -6,6 +6,7 @@ import {
     LogIn,
     Network,
     Plus,
+    BellRing,
     Ticket,
     Trash2,
 } from '@lucide/vue';
@@ -298,6 +299,32 @@ function addValue() {
         </section>
 
         <TimeLimits :suite="suite" :can-change="canChange" :limits="limits" />
+
+        <!-- Told in Chat when it starts failing: one's own suites too -->
+        <section class="rounded-xl border">
+            <label class="flex items-start gap-3 px-4 py-3">
+                <BellRing
+                    class="text-muted-foreground mt-0.5 size-4 shrink-0"
+                />
+                <span class="min-w-0 flex-1">
+                    <span class="block text-sm font-medium"
+                        >Tell me in Chat when it starts failing</span
+                    >
+                    <span class="text-muted-foreground block text-xs"
+                        >In “Browser check alerts”: once, and not again until it
+                        has passed.</span
+                    >
+                </span>
+                <Switch
+                    :model-value="suite.settings.alert ?? false"
+                    :disabled="!canChange"
+                    data-test="auto-alert"
+                    @update:model-value="
+                        saveSettings({ alert: Boolean($event) })
+                    "
+                />
+            </label>
+        </section>
 
         <!-- A ticket when one fails -->
         <section v-if="suite.project" class="rounded-xl border">

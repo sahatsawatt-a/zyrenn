@@ -20,6 +20,10 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Chat\ChatMessage;
+use App\Support\Browser\CheckAlerts;
+use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\BrowserChecks\SaveBrowserSuite;
 use Tests\TestCase;
 
 /**
@@ -206,6 +210,54 @@ class BrowserChecksOnItsOwnTest extends TestCase
         $this->actingAs($owner)->getJson(route('checks.runs.show', $second))
             ->assertJsonPath('started_by', 'timetable')
             ->assertJsonPath('tickets.0.number', $ticket->number);
+    }
+
+    public function test_a_suite_set_to_tell_says_in_chat_when_it_starts_failing_once_until_it_passes()
+    {
+        $owner = User::factory()->create();
+        $suite = $this->suiteOf($owner, $owner, ['every' => 'off', 'alert' => true]);
+        $run = fn () => SuiteRun::carryOut(SuiteRun::start($suite, $owner, SuiteRun::settings('quick'), SuiteRun::TIMETABLE));
+        $said = fn () => ChatMessage::whereHas('room', fn ($room) => $room->where('external_key', CheckAlerts::ROOM_KEY)->where('user_id', $owner->id))->pluck('content')->all();
+
+        $this->browserSays(false);
+        $failed = $run();
+        $run();
+        $this->assertCount(1, $said(), 'failing again says nothing new');
+        $this->assertSame('“Shop” started failing: 1 of 1 checks, first “Logging in”. '.route('checks.runs.show', $failed), $said()[0]);
+        $this->assertSame('Browser check alerts', $owner->chatRooms()->where('external_key', CheckAlerts::ROOM_KEY)->sole()->title);
+
+        // Passed, then failing again: that is news
+        $passed = SuiteRun::start($suite, $owner, SuiteRun::settings('quick'), SuiteRun::TIMETABLE);
+        $passed->forceFill(['state' => BrowserRun::PASSED, 'results' => []])->save();
+        CheckAlerts::ended($passed, $suite);
+        $run();
+        $this->assertCount(2, $said());
+
+        // A run someone stopped says nothing, and nor does a try
+        $stopped = SuiteRun::start($suite, $owner, SuiteRun::settings('quick'), SuiteRun::TIMETABLE);
+        $stopped->forceFill(['state' => BrowserRun::STOPPED])->save();
+        CheckAlerts::ended($stopped, $suite);
+        $this->assertCount(2, $said());
+
+        // Not asked to tell: nothing
+        $quiet = $this->suiteOf($owner, $owner, ['every' => 'off']);
+        SuiteRun::carryOut(SuiteRun::start($quiet, $owner, SuiteRun::settings('quick'), SuiteRun::TIMETABLE));
+        $this->assertCount(2, $said());
+    }
+
+    public function test_tell_me_is_kept_through_other_changes_and_set_by_an_agent()
+    {
+        $owner = User::factory()->create();
+        $suite = $this->suiteOf($owner, $owner, ['every' => 'off']);
+
+        $this->actingAs($owner)->patchJson(route('checks.suites.update', $suite), ['settings' => ['every' => 'off', 'alert' => true]])->assertOk();
+        $this->assertTrue($suite->fresh()->settings['alert']);
+        // The page has it, so saving another setting keeps it
+        $this->actingAs($owner)->getJson(route('checks.suites.show', $suite))
+            ->assertJsonPath('settings.alert', true);
+
+        UserServer::actingAs($owner)->tool(SaveBrowserSuite::class, ['suite' => $suite->ref_id, 'tells_me' => false])->assertOk();
+        $this->assertFalse($suite->fresh()->settings['alert']);
     }
 
     public function test_a_workflow_runs_a_suite_and_can_go_by_whether_it_passed()

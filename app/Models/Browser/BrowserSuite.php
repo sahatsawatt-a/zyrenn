@@ -107,6 +107,8 @@ class BrowserSuite extends Model
             'settings.at' => ['nullable', 'regex:/^([01]\d|2[0-3]):[0-5]\d$/'],
             'settings.zone' => ['nullable', 'timezone:all'],
             'settings.tickets' => ['boolean'],
+            // Say in Chat when it starts failing (CheckAlerts)
+            'settings.alert' => ['boolean'],
             // How many more times a failing check is tried before it counts as failed
             'settings.retries' => ['nullable', 'integer', 'min:0', 'max:'.self::MOST_RETRIES],
             // How long its steps and checks wait, in seconds, up to the most
@@ -230,6 +232,7 @@ class BrowserSuite extends Model
                 'zone' => $given['settings']['zone'] ?? config('app.timezone'),
                 // Only a project has tickets to file
                 'tickets' => $this->project_id !== null && (bool) ($given['settings']['tickets'] ?? false),
+                'alert' => (bool) ($given['settings']['alert'] ?? false),
                 'retries' => (int) ($given['settings']['retries'] ?? $this->retries()),
                 ...($this->signIns() !== [] ? ['sign_ins' => $this->signIns()] : []),
                 ...(isset($this->settings['limits']) ? ['limits' => $this->settings['limits']] : []),

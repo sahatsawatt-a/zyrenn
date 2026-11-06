@@ -72,6 +72,7 @@ class SaveBrowserSuite extends BrowserCheckTool
                 'zone' => $schema->string()->description('A time zone, e.g. "Asia/Bangkok".'),
             ])->description('Run it as a quick test on a timetable: off, hour, day or weekdays.'),
             'files_tickets' => $schema->boolean()->description('In a project: file a bug ticket when a check fails (once while it is open).'),
+            'tells_me' => $schema->boolean()->description('Say in Chat ("Browser check alerts") when it starts failing: once, not again until it has passed.'),
             'hidden_values' => $schema->array()->items($schema->object([
                 'name' => $schema->string()->max(40)->required(),
                 'value' => $schema->string()->max(500)->description('Left out or empty, it keeps the value it had.'),
@@ -104,12 +105,13 @@ class SaveBrowserSuite extends BrowserCheckTool
         $given = array_filter([
             'title' => $request->get('title'),
             'checks' => $request->get('checks'),
-            'settings' => is_array($timetable) || $request->get('files_tickets') !== null
+            'settings' => is_array($timetable) || $request->get('files_tickets') !== null || $request->get('tells_me') !== null
                 ? [
                     'every' => $timetable['every'] ?? $suite->settings['every'] ?? 'off',
                     'at' => $timetable['at'] ?? $suite->settings['at'] ?? '09:00',
                     'zone' => $timetable['zone'] ?? $suite->settings['zone'] ?? null,
                     'tickets' => $request->get('files_tickets') ?? $suite->settings['tickets'] ?? false,
+                    'alert' => $request->get('tells_me') ?? $suite->settings['alert'] ?? false,
                 ]
                 : null,
             'values' => $request->get('hidden_values'),

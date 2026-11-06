@@ -431,6 +431,9 @@ final class SuiteRun
             self::fileTickets($run, $owner);
         }
 
+        // Said in Chat when it starts failing, if asked to be
+        CheckAlerts::ended($run, $suite);
+
         return $run;
     }
 

@@ -250,6 +250,27 @@ await runBoard(
             /Next: /.test((await test('auto-next').textContent()) ?? ''),
         );
 
+        // Told in Chat when it starts failing: a switch of its own, kept
+        const alertKept = () =>
+            tinker(
+                `echo json_encode(${user}->browserSuites()->where('title', 'Built ${RUN}')->first()->settings['alert'] ?? null);`,
+            );
+        await test('auto-alert').click();
+        await soon(
+            'it can say in Chat when it starts failing, and that is kept',
+            async () =>
+                alertKept() === 'true' &&
+                (await test('auto-alert').getAttribute('aria-checked')) ===
+                    'true',
+            alertKept,
+        );
+        await test('auto-alert').click();
+        await soon(
+            'and turned off again',
+            async () => alertKept() === 'false',
+            alertKept,
+        );
+
         await test('value-add').click();
         await test('value-value').fill('hunter2');
         await soon(
