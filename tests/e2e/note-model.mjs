@@ -333,6 +333,20 @@ const failedDesk = await runBoard(
 
         // ---------------------------------------- /model, from the Drive
         await page.locator('.ProseMirror p').last().click();
+        // The editor, focused already, takes the clicked caret a moment after
+        // the browser does: keys pressed sooner go where the caret was
+        const atLastLine = await until(() =>
+            page.evaluate(() =>
+                document
+                    .querySelector('.ProseMirror')
+                    ?.editor?.state.selection.$from.parent.textContent.startsWith(
+                        'Line 12',
+                    ),
+            ),
+        );
+        if (!atLastLine) {
+            throw new Error('the caret never came to the last line');
+        }
         await page.keyboard.press('End');
         await page.keyboard.press('Enter');
         await slash(page, 'model', '3D model');
@@ -436,6 +450,9 @@ const failedPhone = await runBoard(
             `The case.\n\n\`\`\`model\nfile: /drive/files/${box.ref_id}\nname: phone-case-${RUN}.stl\n\`\`\`\n`,
         );
         await open(page, `${base}/notes/${ref}`);
+        // Its blocks come with the note's shared copy, which takes a while
+        // to arrive on a busy machine: the block first, then its drawing
+        await page.locator('[data-test="model-block"]').waitFor();
         const viewer = page.locator('[data-test="model-viewer"]');
         await soon(
             'on a phone the model is drawn',

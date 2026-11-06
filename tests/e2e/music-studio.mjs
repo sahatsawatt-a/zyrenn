@@ -320,24 +320,38 @@ const failed = await runBoard(
                 ),
         );
         // Letting go of a solo while it plays brings the song back, whenever it is pressed
-        const loud = async () => {
-            let most = 0;
-            for (let at = 0; at < 8; at += 1) {
-                most = Math.max(
-                    most,
-                    await page
-                        .locator('[data-test="music-meter"]')
-                        .last()
-                        .evaluate((bar) =>
-                            Number(
-                                bar.style.transform.match(/[\d.]+/)?.[0] ?? 0,
-                            ),
-                        ),
+        // The master's loudest over a whole bar, read every frame: the kick
+        // that is most of the level comes every other beat, and a shorter look
+        // that fell between two kicks heard only the quiet keys
+        const BAR_MS = (CONTENT.beats * 60000) / CONTENT.tempo;
+        const loud = () =>
+            page
+                .locator('[data-test="music-meter"]')
+                .last()
+                .evaluate(
+                    (bar, span) =>
+                        new Promise((done) => {
+                            const end = performance.now() + span;
+                            let most = 0;
+                            const look = () => {
+                                most = Math.max(
+                                    most,
+                                    Number(
+                                        bar.style.transform.match(
+                                            /[\d.]+/,
+                                        )?.[0] ?? 0,
+                                    ),
+                                );
+                                if (performance.now() < end) {
+                                    requestAnimationFrame(look);
+                                } else {
+                                    done(most);
+                                }
+                            };
+                            look();
+                        }),
+                    BAR_MS,
                 );
-                await page.waitForTimeout(100); // Reads a moving meter over a beat's time
-            }
-            return most;
-        };
         const solo = page
             .locator('[data-test="music-channel"]', { hasText: 'Faint bells' })
             .locator('[data-test="music-channel-solo"]');

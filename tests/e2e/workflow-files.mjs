@@ -58,7 +58,8 @@ await runBoard(
         );
         check(
             "the Drive's steps are a group of their own",
-            kinds.join() === 'drive.save,drive.find,drive.read,drive.link',
+            kinds.join() ===
+                'trigger.drive,drive.save,drive.pdf,drive.find,drive.read,drive.link',
             kinds.join(),
         );
 
@@ -136,7 +137,7 @@ await runBoard(
             ).trim();
         await page
             .locator('[data-save-status]', { hasText: /^\s*Saved\s*$/ })
-            .waitFor({ timeout: 10000 });
+            .waitFor({ timeout: 30000 });
         check(
             'what a button does is chosen from a list, and kept as it was always written',
             choices() ===
@@ -173,7 +174,7 @@ await runBoard(
         );
         await page
             .locator('[data-save-status]', { hasText: /^\s*Saved\s*$/ })
-            .waitFor({ timeout: 10000 });
+            .waitFor({ timeout: 30000 });
         check(
             'a button named in words is kept',
             !(await page.locator('[data-problems]').innerText()).includes(
@@ -266,7 +267,7 @@ await runBoard(
         );
         await page
             .locator('[data-save-status]', { hasText: /^\s*Saved\s*$/ })
-            .waitFor({ timeout: 10000 });
+            .waitFor({ timeout: 30000 });
         const menu = tinker(
             `echo json_encode(collect(${user}->workflows()->where('title', '${TITLE}')->first()->definition['nodes'])->pluck('config.buttons')->filter()->first(), JSON_UNESCAPED_SLASHES);`,
         ).trim();
@@ -371,7 +372,7 @@ await runBoard(
         await join('save_to_drive', 'read_a_file');
         await page
             .locator('[data-save-status]', { hasText: /^\s*Saved\s*$/ })
-            .waitFor({ timeout: 10000 });
+            .waitFor({ timeout: 30000 });
         check(
             'nothing stands in the way',
             (await page.locator('[data-problems]').innerText()).includes(

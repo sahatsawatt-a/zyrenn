@@ -33,7 +33,9 @@ await runBoard(
         const base = new URL(page.url()).origin;
         const test = (name) => page.locator(`[data-test="${name}"]`);
         const USER = `App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->firstOrFail()`;
-        const TITLE = `Agent tools ${RUN} prices`;
+        // Named as the agent is told to look for it: the 7b model searches the
+        // list of tables by those words
+        const TITLE = `Agent tools ${RUN} price list`;
         let project = null;
         let owner;
 
@@ -87,6 +89,14 @@ await runBoard(
                         .locator('[data-model-picker]')
                         .innerText()
                 ).includes(FREE),
+            );
+        } else {
+            // The local 7b model keeps to the Helper's "say you do not know"
+            // over its tools (0 of 6 tries); told where the prices are, it
+            // looks them up (4 of 5). Left to search the list of tables by
+            // the words it is given, so the table is named as it is told
+            await test('agent-instructions').fill(
+                "You help a shop's customers. The shop's items and prices are in its price list, one of its tables: find the price list among the tables, read it, then answer briefly.",
             );
         }
 

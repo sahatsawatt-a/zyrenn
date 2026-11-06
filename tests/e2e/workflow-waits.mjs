@@ -1,6 +1,6 @@
 // Steps that wait, run by the worker: an approval answered from the run
 // panel, a delay that carries on by itself, and a run stopped while it waits.
-import { SHOTS, runBoard, tinker } from './harness.mjs';
+import { SHOTS, runBoard, tinker, until } from './harness.mjs';
 
 const TITLE = `e2e waits ${Date.now().toString().slice(-6)}`;
 const user = `App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->first()`;
@@ -176,15 +176,23 @@ await runBoard(
                 (await stepIs('yes')) === 'cancelled',
         );
 
-        // Its delay, due a moment later, does nothing
-        await page.waitForTimeout(7000);
+        // Its delay, due a moment later, does nothing: asked once the worker
+        // has had its wake-up -- the job put off until then is gone
+        const lastRun = `App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->runs()->latest('id')->first()`;
+        const woken = await until(
+            () =>
+                tinker(
+                    `$p = ${lastRun}->steps()->where('node_key', 'pause')->first(); echo $p->resume_at?->isPast() && ! DB::table('jobs')->where('payload', 'like', '%RunWorkflowStep%')->pluck('payload')->contains(fn ($job) => str_contains(stripslashes($job), '"nodeRunId";i:'.$p->id.';')) ? 'yes' : '';`,
+                ) === 'yes',
+            { timeout: 30000, every: 500 },
+        );
         const stillStopped = tinker(
-            `$r = App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->runs()->latest('id')->first(); echo $r->status->value.' '.$r->steps()->where('node_key', 'later')->first()->status->value;`,
+            `$r = ${lastRun}; $p = $r->steps()->where('node_key', 'pause')->first(); echo $r->status->value.' '.$r->steps()->where('node_key', 'later')->first()->status->value.($r->finished_at->lt($p->resume_at) ? '' : ' (stopped only after the delay was due)');`,
         );
         check(
             'its delay, due after, never wakes it',
-            stillStopped === 'cancelled cancelled',
-            stillStopped,
+            woken && stillStopped === 'cancelled cancelled',
+            `${stillStopped}${woken ? '' : ', its wake-up not yet handled'}`,
         );
     },
     { canvas: false },

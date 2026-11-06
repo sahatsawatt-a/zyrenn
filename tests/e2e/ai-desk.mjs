@@ -16,6 +16,8 @@ import {
 } from './harness.mjs';
 
 const OLLAMA = process.env.E2E_OLLAMA ?? 'http://ollama:11434';
+// Another model the Ollama has, to switch to (the GPU has no room for a 14b)
+const OTHER = process.env.E2E_OLLAMA_OTHER ?? 'qwen2.5-agent:7b';
 const MEMBER = process.env.E2E_MEMBER ?? 'e2e-member@example.com';
 const RUN = Date.now().toString().slice(-6);
 // A model answering takes seconds, and one being loaded longer
@@ -129,15 +131,15 @@ await runBoard(
 
         // Another model: kept as a new version, the first still there to go back to
         await test('agent-sheet').locator('[data-model-picker]').click();
-        await page.getByText('qwen2.5:14b', { exact: true }).click();
-        await test('agent-note').fill('try the larger model');
+        await page.getByText(OTHER, { exact: true }).click();
+        await test('agent-note').fill('try another model');
         await test('agent-save').click();
         await soon(
             'changed, it is version 2, with the first kept',
             async () =>
                 (await test('agent-version').count()) === 2 &&
-                /qwen2\.5:14b/.test(
-                    await test('agent-version').first().innerText(),
+                (await test('agent-version').first().innerText()).includes(
+                    OTHER,
                 ),
         );
         await test('agent-use-1').click();

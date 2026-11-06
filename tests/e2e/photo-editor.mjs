@@ -643,7 +643,11 @@ await runBoard('/demo/konva', async (ctx) => {
     // ---- edited where it is looked at ----
 
     // Opened in the viewer, a picture one may change has Edit there too
-    await card('quarters.png').first().locator('button').first().click();
+    // Its picture's own button; the tick over it chooses the file instead
+    await card('quarters.png')
+        .first()
+        .getByRole('button', { name: 'View', exact: true })
+        .click();
     await byTest('viewer-edit-photo').click();
     await byTest('photo-crop').waitFor();
     await byTest('turn-right').click();
