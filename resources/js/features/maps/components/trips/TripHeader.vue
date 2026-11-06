@@ -298,6 +298,70 @@ const field =
                                 placeholder="¥, $, €, THB…"
                             />
                         </label>
+                        <!-- Folded until wanted: costs in other currencies -->
+                        <details
+                            class="text-muted-foreground text-xs"
+                            data-test="trip-rates"
+                            :open="(plan.trip.rates ?? []).length > 0"
+                        >
+                            <summary class="cursor-pointer">
+                                Other currencies
+                            </summary>
+                            <div
+                                v-for="(one, at) in plan.trip.rates ?? []"
+                                :key="at"
+                                class="mt-1 flex items-center gap-1"
+                            >
+                                1
+                                <input
+                                    v-model="one.currency"
+                                    maxlength="8"
+                                    placeholder="฿"
+                                    class="bg-background h-7 w-12 rounded-md border px-1.5"
+                                    :data-test="`trip-rate-currency-${at}`"
+                                />
+                                =
+                                <input
+                                    v-model.number="one.rate"
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    class="bg-background h-7 w-20 rounded-md border px-1.5"
+                                    :data-test="`trip-rate-${at}`"
+                                />
+                                {{ plan.trip.currency }}
+                                <button
+                                    type="button"
+                                    class="hover:text-destructive ml-auto"
+                                    :aria-label="`Take ${one.currency || 'this currency'} away`"
+                                    @click="
+                                        plan.trip.rates = (
+                                            plan.trip.rates ?? []
+                                        ).filter((_, index) => index !== at)
+                                    "
+                                >
+                                    ×
+                                </button>
+                            </div>
+                            <button
+                                type="button"
+                                class="hover:text-foreground mt-1"
+                                data-test="trip-rate-add"
+                                @click="
+                                    plan.trip.rates = [
+                                        ...(plan.trip.rates ?? []),
+                                        { currency: '', rate: 1 },
+                                    ]
+                                "
+                            >
+                                + A currency, at what one is in
+                                {{ plan.trip.currency || 'the trip’s' }}
+                            </button>
+                            <span class="block"
+                                >A stop's cost can then be in it; totals are in
+                                the trip's own.</span
+                            >
+                        </details>
                         <div class="text-muted-foreground space-y-1 text-xs">
                             <span class="block">Routes keep off</span>
                             <div class="flex flex-wrap gap-1.5">

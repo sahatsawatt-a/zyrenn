@@ -28,6 +28,7 @@ import {
     addDays,
     daysBetween,
     clock,
+    costInTrip,
     minutesOfDay,
     timeIn,
     shortDate,
@@ -588,10 +589,7 @@ export function useTripPlan(
 
         const cost =
             fares +
-            target.stops.reduce(
-                (sum, stop) => sum + (Number(stop.cost) || 0),
-                0,
-            );
+            target.stops.reduce((sum, stop) => sum + costInTrip(trip, stop), 0);
         const warnings: string[] = [];
 
         for (const row of rows) {

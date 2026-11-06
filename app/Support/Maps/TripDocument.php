@@ -52,6 +52,13 @@ class TripDocument
         return [
             'startDate' => self::date($doc['startDate'] ?? null) ?? now()->toDateString(),
             'currency' => self::text($doc['currency'] ?? '', 8),
+            // Other currencies costs are in, each with what one of it is in the trip's own
+            'rates' => self::listOf($doc['rates'] ?? [], 10, function (array $one) {
+                $currency = self::text($one['currency'] ?? '', 8);
+                $rate = self::number($one['rate'] ?? null, 0.000001, 1000000);
+
+                return $currency === '' || $rate === null ? null : ['currency' => $currency, 'rate' => $rate];
+            }),
             'fromHotel' => (bool) ($doc['fromHotel'] ?? true),
             // Only what a route can keep off, each once, in one order
             'avoid' => array_values(array_intersect(Valhalla::AVOIDS, array_filter(is_array($doc['avoid'] ?? null) ? $doc['avoid'] : [], 'is_string'))),
@@ -129,7 +136,8 @@ class TripDocument
         $stopsCost = $ridesCost = 0.0;
 
         foreach (array_values($doc['days']) as $index => $day) {
-            $stops = round(array_sum(array_map(fn (array $stop) => (float) ($stop['cost'] ?? 0), $day['stops'])), 2);
+            // Each stop's cost in the trip's own currency, at the rate kept for its own
+            $stops = round(array_sum(array_map(fn (array $stop) => (float) ($stop['cost'] ?? 0) * self::rateOf($doc, $stop['currency'] ?? null), $day['stops'])), 2);
             $legs = (array) $day['legs'];
             $ids = array_column(TripParts::route($doc, $index), 'id');
             $rides = 0.0;
@@ -274,6 +282,8 @@ class TripDocument
             'minutes' => self::minutes($place['minutes'] ?? 60),
             'cost' => self::money($place['cost'] ?? 0),
             'note' => self::text($place['note'] ?? '', 2000),
+            // The currency its cost is in, when not the trip's own (rates)
+            'currency' => self::text($place['currency'] ?? '', 8) ?: null,
             // A time it is set for, "HH:MM" (a booking): the day waits for it
             'at' => self::clock($place['at'] ?? null),
             // The saved place it is, when it is one (once called savedId): see PlaceRefs
@@ -310,6 +320,27 @@ class TripDocument
      * @param  callable(array<string, mixed>): (array<string, mixed>|null)  $each
      * @return list<array<string, mixed>>
      */
+    /**
+     * What one of `$currency` is in the trip's own: 1 for the trip's own, or
+     * one with no rate kept.
+     *
+     * @param  array<string, mixed>  $doc
+     */
+    public static function rateOf(array $doc, ?string $currency): float
+    {
+        if ($currency === null || $currency === '' || $currency === ($doc['currency'] ?? '')) {
+            return 1.0;
+        }
+
+        foreach ($doc['rates'] ?? [] as $one) {
+            if (($one['currency'] ?? null) === $currency) {
+                return (float) $one['rate'];
+            }
+        }
+
+        return 1.0;
+    }
+
     private static function listOf(mixed $items, int $max, callable $each): array
     {
         if (! is_array($items)) {

@@ -393,7 +393,7 @@ const drop = (index: number) => emit('drop', props.dayId, index);
                             >
                                 {{ row.stop.minutes }} min{{
                                     !row.stop.rest && row.stop.cost
-                                        ? ` · ${formatMoney(currency, row.stop.cost)}`
+                                        ? ` · ${formatMoney(row.stop.currency || currency, row.stop.cost)}`
                                         : ''
                                 }}
                                 <Pencil
@@ -406,6 +406,11 @@ const drop = (index: number) => emit('drop', props.dayId, index);
                             <StopEditor
                                 :stop="row.stop"
                                 :currency="currency"
+                                :currencies="
+                                    (plan.trip.rates ?? []).map(
+                                        (one) => one.currency,
+                                    )
+                                "
                                 :weekday="timeline.weekday"
                                 @done="openStop = null"
                                 @remove="plan.removeStop(dayId, row.stop.id)"

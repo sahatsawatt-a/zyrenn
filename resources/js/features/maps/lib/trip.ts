@@ -14,6 +14,8 @@ export interface TripStop extends Candidate {
     note: string;
     /** Google's opening hours: absent until looked up, null if none were found. */
     hours?: Hours | null;
+    /** The currency its cost is in, when not the trip's own (TripContent.rates). */
+    currency?: string;
     /** A time it is set for, "HH:MM" -- a booking: the day waits for it. */
     at?: string;
     /** A rest: "here" pauses where you are (no place of its own); "hotel" goes back for it. */
@@ -73,6 +75,8 @@ export interface TripContent {
     /** The first day's date, as YYYY-MM-DD. */
     startDate: string;
     currency: string;
+    /** Other currencies costs are in, each with what one of it is in the trip's own. */
+    rates?: { currency: string; rate: number }[];
     arrival: Arrival;
     departure: Departure;
     stays: Stay[];
@@ -92,6 +96,21 @@ export const DAY_COLORS = [
     '#0891b2',
     '#db2777',
 ];
+
+/** What one of `currency` is in the trip's own: 1 for its own, or one with no rate. */
+export const rateOf = (
+    trip: Pick<TripContent, 'currency' | 'rates'>,
+    currency?: string,
+) =>
+    !currency || currency === trip.currency
+        ? 1
+        : (trip.rates?.find((one) => one.currency === currency)?.rate ?? 1);
+
+/** A stop's cost in the trip's own currency. TripDocument::totals says the same. */
+export const costInTrip = (
+    trip: Pick<TripContent, 'currency' | 'rates'>,
+    stop: Pick<TripStop, 'cost' | 'currency'>,
+) => (Number(stop.cost) || 0) * rateOf(trip, stop.currency);
 
 export const id = () => Math.random().toString(36).slice(2, 10);
 

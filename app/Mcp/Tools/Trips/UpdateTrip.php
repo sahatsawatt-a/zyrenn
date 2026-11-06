@@ -69,6 +69,10 @@ class UpdateTrip extends TripTool
             'title' => $schema->string()->max(255)->description('New title.'),
             'start_date' => $schema->string()->description('The first day\'s date, YYYY-MM-DD; every day moves with it.'),
             'currency' => $schema->string()->max(8),
+            'rates' => $schema->array()->max(10)->items($schema->object([
+                'currency' => $schema->string()->max(8)->required(),
+                'rate' => $schema->number()->min(0)->description('What one of it is in the trip\'s own currency.')->required(),
+            ]))->description('Other currencies its stops\' costs are in, each with its rate: replaces the list it had. A stop names its own with "currency".'),
             'from_hotel' => $schema->boolean()->description('Begin and end each day at the hotel booked for it.'),
             'avoid' => $schema->array()->items($schema->string()->enum(Valhalla::AVOIDS))->description('What the trip\'s routes keep off: tolls and highways by car, ferries any way. [] for none.'),
             ...$this->flightArguments($schema),
@@ -111,6 +115,9 @@ class UpdateTrip extends TripTool
             'folder' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'currency' => ['sometimes', 'nullable', 'string', 'max:8'],
+            'rates' => ['sometimes', 'array', 'max:10'],
+            'rates.*.currency' => ['required', 'string', 'max:8'],
+            'rates.*.rate' => ['required', 'numeric', 'gt:0'],
             'from_hotel' => ['sometimes', 'boolean'],
             'avoid' => ['sometimes', 'array', 'max:3'],
             'avoid.*' => ['string', 'in:'.implode(',', Valhalla::AVOIDS)],
@@ -203,7 +210,7 @@ class UpdateTrip extends TripTool
             return TripParts::dayIndex($doc, $id);
         };
 
-        foreach (['start_date' => 'startDate', 'currency' => 'currency', 'from_hotel' => 'fromHotel'] as $field => $named) {
+        foreach (['start_date' => 'startDate', 'currency' => 'currency', 'rates' => 'rates', 'from_hotel' => 'fromHotel'] as $field => $named) {
             if (array_key_exists($field, $validated)) {
                 $doc[$named] = $validated[$field] ?? '';
             }
@@ -225,7 +232,7 @@ class UpdateTrip extends TripTool
             $at = TripParts::stayAt($doc, $given['id']);
             $stay = &$doc['stays'][$at];
             $given = $this->fromSaved($owner, $given);
-            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost', 'at'])))];
+            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost', 'at', 'currency'])))];
             $stay['cost'] = $given['cost'] ?? $stay['cost'] ?? 0;
             $stay['checkIn'] = $given['check_in'] ?? $stay['checkIn'];
             $stay['checkOut'] = $given['check_out'] ?? $stay['checkOut'];

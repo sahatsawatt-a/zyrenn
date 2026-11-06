@@ -13,6 +13,8 @@ import type { TripStop } from '@/features/maps/lib/trip';
 const props = defineProps<{
     stop: TripStop;
     currency: string;
+    /** The trip's other currencies, which a stop's cost can be in. */
+    currencies?: string[];
     /** The day's weekday, for hours typed in. */
     weekday: Weekday | null;
 }>();
@@ -82,7 +84,32 @@ const field =
                 v-if="!stop.rest"
                 class="text-muted-foreground space-y-1 text-xs"
             >
-                <span class="block">Cost ({{ currency }})</span>
+                <span class="flex items-center gap-1"
+                    >Cost
+                    <select
+                        v-if="currencies?.length"
+                        class="bg-background rounded border px-1 text-xs"
+                        aria-label="Its currency"
+                        data-test="stop-currency"
+                        :value="stop.currency || currency"
+                        @change="
+                            stop.currency =
+                                ($event.target as HTMLSelectElement).value ===
+                                currency
+                                    ? undefined
+                                    : ($event.target as HTMLSelectElement).value
+                        "
+                    >
+                        <option
+                            v-for="one in [currency, ...currencies]"
+                            :key="one"
+                            :value="one"
+                        >
+                            {{ one }}
+                        </option>
+                    </select>
+                    <template v-else>({{ currency }})</template></span
+                >
                 <NumberField
                     :model-value="stop.cost"
                     label="Cost"

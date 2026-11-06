@@ -430,6 +430,34 @@ class MapsTest extends TestCase
             ->assertJsonValidationErrors('avoid.0');
     }
 
+    public function test_a_trip_counts_costs_in_other_currencies_at_the_rates_it_keeps()
+    {
+        $doc = TripDocument::normalize([
+            'currency' => '¥',
+            'rates' => [
+                ['currency' => '฿', 'rate' => 0.2],
+                ['currency' => '', 'rate' => 3],
+                ['currency' => '$', 'rate' => 0],
+                'nonsense',
+            ],
+            'days' => [['id' => 'd1', 'start' => '09:00', 'stops' => [
+                ['id' => 'a', 'name' => 'Temple', 'lat' => 13.75, 'lng' => 100.49, 'cost' => 100, 'currency' => '฿'],
+                ['id' => 'b', 'name' => 'Tea', 'lat' => 13.74, 'lng' => 100.5, 'cost' => 30],
+                ['id' => 'c', 'name' => 'Ferry', 'lat' => 13.73, 'lng' => 100.51, 'cost' => 5, 'currency' => '€'],
+            ]]],
+        ]);
+
+        // Only a rate with a currency and a real amount is kept
+        $this->assertSame([['currency' => '฿', 'rate' => 0.2]], $doc['rates']);
+        $this->assertSame('฿', $doc['days'][0]['stops'][0]['currency']);
+        $this->assertArrayNotHasKey('currency', $doc['days'][0]['stops'][1]);
+
+        // 100 ฿ at 0.2 is 20 ¥; 30 in the trip's own; € has no rate, so as it is
+        $this->assertSame(55.0, TripDocument::totals($doc)['days'][0]['cost']);
+        $this->assertSame(1.0, TripDocument::rateOf($doc, '€'));
+        $this->assertSame(0.2, TripDocument::rateOf($doc, '฿'));
+    }
+
     public function test_a_stop_keeps_the_time_it_is_set_for_and_only_a_real_one()
     {
         $stop = fn (mixed $at) => TripDocument::normalize(['days' => [[

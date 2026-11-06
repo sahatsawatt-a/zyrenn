@@ -22,6 +22,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\Fluent\AssertableJson;
+use App\Support\Maps\TripDocument;
 use Tests\TestCase;
 
 /**
@@ -75,6 +76,29 @@ class McpTripsTest extends TestCase
         }
 
         $this->fail("No stop \"{$name}\".");
+    }
+
+    public function test_an_agent_gives_a_trip_other_currencies_and_a_stop_its_own()
+    {
+        $user = User::factory()->create();
+        UserServer::actingAs($user)->tool(CreateTrip::class, [
+            'title' => 'Two currencies',
+            'start_date' => '2026-11-03',
+            'currency' => '¥',
+            'rates' => [['currency' => '฿', 'rate' => 0.2]],
+            'days' => [['stops' => [
+                ['name' => 'Temple', 'lat' => 13.75, 'lng' => 100.49, 'cost' => 100, 'currency' => '฿'],
+            ]]],
+        ])->assertOk();
+
+        $trip = Trip::where('title', 'Two currencies')->sole();
+        $this->assertSame([['currency' => '฿', 'rate' => 0.2]], $trip->content['rates']);
+        $this->assertSame('฿', $trip->content['days'][0]['stops'][0]['currency']);
+        $this->assertSame(20.0, TripDocument::totals($trip->content)['days'][0]['cost']);
+
+        // A new rate: the day's cost follows
+        UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'rates' => [['currency' => '฿', 'rate' => 0.5]]])->assertOk();
+        $this->assertSame(50.0, TripDocument::totals($trip->fresh()->content)['days'][0]['cost']);
     }
 
     public function test_an_agent_sets_a_stop_for_a_time_reads_it_back_and_takes_it_off()

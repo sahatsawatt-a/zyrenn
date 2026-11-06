@@ -470,6 +470,65 @@ print(json.dumps({
         `${gpxRead.names.length} waypoints, ${gpxRead.tracks} tracks, ${gpxRead.points} track points`,
     );
 
+    // A cost in another currency: kept with its rate, counted in the trip's own
+    await page.keyboard.press('Escape');
+    const totalOf = async () =>
+        Number(
+            (
+                (await byTest('trip-cost').innerText()).match(/[\d,.]+/)?.[0] ??
+                '0'
+            ).replace(/,/g, ''),
+        );
+    // The menu gone before it is opened again: one fading out still shows
+    await until(async () => !(await byTest('trip-rates').isVisible()));
+    await byTest('open-settings').click();
+    await byTest('trip-rates').waitFor();
+    await byTest('trip-rates').locator('summary').click();
+    await byTest('trip-rate-add').click();
+    await byTest('trip-rate-currency-0').fill('฿');
+    await byTest('trip-rate-0').fill('0.2');
+    await page.keyboard.press('Escape');
+    const firstStop = byTest('stop').first();
+    await firstStop.locator('[data-test="stop-edit"]').click();
+    await byTest('stop-cost').fill('100');
+    await byTest('stop-cost').press('Tab');
+    await byTest('stop-done').click();
+    const inOwn = await steady(totalOf);
+    await firstStop.locator('[data-test="stop-edit"]').click();
+    // The trip saving itself with the rate and the stop's currency in it
+    const bahtSaved = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname === tripPath &&
+            ['PUT', 'PATCH'].includes(response.request().method()) &&
+            (response.request().postData() ?? '').includes('"currency":"฿"') &&
+            (response.request().postData() ?? '').includes('"rates"'),
+        { timeout: 20000 },
+    );
+    await byTest('stop-currency').selectOption('฿');
+    await byTest('stop-done').click();
+    await until(async () => Math.abs(inOwn - (await totalOf()) - 80) < 0.01, {
+        timeout: 10000,
+    }).catch(() => {});
+    const inBaht = await totalOf();
+    check(
+        'a stop’s cost in another currency counts at its rate: 100 ฿ at 0.2 is 20',
+        Math.abs(inOwn - inBaht - 80) < 0.01 &&
+            /฿/.test(
+                await firstStop.locator('[data-test="stop-edit"]').innerText(),
+            ),
+        `${inOwn} then ${inBaht}; ${await firstStop.locator('[data-test="stop-edit"]').innerText()}`,
+    );
+    check('and the trip saves them', (await bahtSaved).ok());
+    await reopen(page);
+    await until(async () => (await totalOf()) > 0, { timeout: 15000 }).catch(
+        () => {},
+    );
+    check(
+        'and the trip keeps the rate and the stop’s currency',
+        Math.abs((await totalOf()) - inBaht) < 0.01,
+        `${await totalOf()} after reopening`,
+    );
+
     // The settings at a phone's width, to look at
     await page.keyboard.press('Escape');
     await until(async () => !(await byTest('trip-calendar').isVisible()));
