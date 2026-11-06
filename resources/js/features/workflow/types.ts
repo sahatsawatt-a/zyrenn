@@ -149,6 +149,9 @@ export type StepNode = {
     // When it has failed for good: stop the run, carry on down its usual way,
     // or take its error path ("branch"), a way out of its own
     onError: 'stop' | 'continue' | 'branch';
+    // With "branch": its owner is told when the path is taken, as for a
+    // failed run; left out, nobody is
+    errorAlert?: true;
     // How often and how long apart it tries again; left out, the usual
     retries?: number;
     retryWait?: number;

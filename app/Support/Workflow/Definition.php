@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * written, a step nothing leads to -- can be saved as a draft, and is only
  * refused when it is published (problems).
  *
- * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int}
+ * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
  * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array<string, mixed>}
  * @phpstan-type Problem array{message: string, node?: string, edge?: string}
@@ -176,6 +176,8 @@ final class Definition
             $label = is_string($node['label'] ?? null) ? trim($node['label']) : '';
             $config = self::config($type, is_array($node['config'] ?? null) ? $node['config'] : [], $where, $errors);
 
+            $onError = self::onError($node['onError'] ?? null, $type['trigger']);
+
             $keys[$key] = true;
             $nodes[$id] = [
                 'id' => $id,
@@ -188,9 +190,10 @@ final class Definition
                     'y' => self::coordinate($node['position']['y'] ?? 0),
                 ],
                 'config' => $config,
-                'onError' => self::onError($node['onError'] ?? null, $type['trigger']),
+                'onError' => $onError,
                 // Only when asked for, so a step left alone stays as it was saved
                 ...self::retrying($node),
+                ...self::alerting($node['errorAlert'] ?? null, $onError),
             ];
         }
 
@@ -650,6 +653,18 @@ final class Definition
             ...is_numeric($retries) ? ['retries' => max(0, min(self::MOST_RETRIES, (int) $retries))] : [],
             ...is_numeric($wait) ? ['retryWait' => max(1, min(self::LONGEST_RETRY_WAIT, (int) $wait))] : [],
         ];
+    }
+
+    /**
+     * Whether its owner is told when a step takes its error path, as for a
+     * failed run: kept only when asked for, on a step that has one. Left out,
+     * as every step was before, nobody is told.
+     *
+     * @return array{errorAlert?: bool}
+     */
+    public static function alerting(mixed $given, string $onError): array
+    {
+        return $given === true && $onError === 'branch' ? ['errorAlert' => true] : [];
     }
 
     private static function coordinate(mixed $value): float

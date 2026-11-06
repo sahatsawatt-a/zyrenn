@@ -16,7 +16,7 @@ Find the step that failed, marked in the **Run** tab: press it, and its input is
 
 A step can be set to carry on when it fails, passing on what went wrong, or to take an error path: see [Steps](/guide/workflows/steps).
 
-A step that took its error path is marked in amber, in the **Run** tab and on the canvas, saying **Took its error path** and why. The steps on its usual way show as skipped. The run itself says **Succeeded** unless a step on the path failed too.
+A step that took its error path is marked in amber, in the **Run** tab and on the canvas, saying **Took its error path** and why. The steps on its usual way show as skipped. The run itself says **Succeeded** unless a step on the path failed too. It isn't sent to you as a failed run is, unless the step is set to: see [Be told when the path is taken](/guide/workflows/steps).
 
 ## Try a failed run again
 

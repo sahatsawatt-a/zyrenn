@@ -6,11 +6,13 @@ use App\Mcp\Servers\UserServer;
 use App\Mcp\Tools\Workflows\GetWorkflow;
 use App\Mcp\Tools\Workflows\GetWorkflowRun;
 use App\Mcp\Tools\Workflows\UpdateWorkflow;
+use App\Models\Chat\ChatMessage;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
+use App\Support\Workflow\Alerts;
 use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\Engine;
@@ -18,6 +20,7 @@ use App\Support\Workflow\Layout;
 use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\RunStatus;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -492,5 +495,199 @@ class WorkflowErrorPathTest extends TestCase
                 ->where('steps.1.error', fn ($error) => str_contains($error, 'answered 400'))
                 ->where('steps.2.status', 'skipped')
                 ->etc());
+    }
+
+    // --- telling of it ---
+
+    /**
+     * hook → call → next, with call's error path → told: published, and
+     * started by its webhook, so no one is watching it.
+     *
+     * @param  array<string, mixed>  $call
+     */
+    private function byItself(User $user, array $call): WorkflowRun
+    {
+        $workflow = Workflow::factory()->for($user)->steps([
+            $this->node('hook', 'trigger.webhook', ['token' => str_repeat('a', 32)]),
+            $this->asking('call', $call),
+            $this->node('next', 'output.log', ['message' => 'went on']),
+            $this->node('told', 'output.log', ['message' => 'told']),
+        ], [
+            $this->edge('hook', 'call'),
+            $this->edge('call', 'next'),
+            $this->edge('call', 'told', NodeTypes::ERROR),
+        ])->create();
+
+        return $this->fire($workflow, $workflow->freeze(WorkflowVersion::PUBLISHED, $user));
+    }
+
+    private function fire(Workflow $workflow, WorkflowVersion $version): WorkflowRun
+    {
+        $run = Engine::start($workflow, $version, null, 'webhook', 'hook', ['service' => 'webhook', 'body' => []]);
+        $this->work();
+
+        return $run->fresh();
+    }
+
+    /**
+     * @return Collection<int, ChatMessage>
+     */
+    private function alertsOf(User $user): Collection
+    {
+        return ChatMessage::whereIn('chat_room_id', $user->chatRooms()->where('external_key', Alerts::ROOM_KEY)->select('id'))->get();
+    }
+
+    public function test_taking_the_path_tells_no_one_unless_the_step_says_to()
+    {
+        $user = User::factory()->create();
+        $this->answer = 400;
+        $run = $this->byItself($user, ['onError' => 'branch', 'retries' => 0]);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status);
+        $this->assertSame(NodeTypes::ERROR, $this->step($run, 'call')->handle);
+        $this->assertCount(0, $this->alertsOf($user));
+        $this->assertNull($run->alerted_at);
+    }
+
+    public function test_a_step_set_to_tell_sends_the_owner_one_alert_as_a_failed_run_does()
+    {
+        $user = User::factory()->create();
+        $this->answer = 400;
+        $run = $this->byItself($user, ['onError' => 'branch', 'retries' => 0, 'errorAlert' => true]);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status, 'the run still counts as succeeded');
+        $this->assertNull($run->error);
+        $this->assertSame(NodeStatus::Skipped, $this->step($run, 'next')->status);
+        $this->assertSame(NodeStatus::Succeeded, $this->step($run, 'told')->status);
+
+        $said = $this->alertsOf($user);
+        $this->assertCount(1, $said);
+        $this->assertSame('Workflow alerts', $said[0]->room->title);
+        $this->assertSame(ChatMessage::WORKFLOW, $said[0]->role);
+        $this->assertStringStartsWith("“{$run->workflow->title}”: “HTTP request” failed, so the run took its error path: ", $said[0]->content);
+        $this->assertStringContainsString('answered 400', $said[0]->content);
+        $this->assertSame(['workflow' => $run->workflow->ref_id, 'name' => 'Workflow alerts', 'run' => $run->ref_id, 'alert' => 'error_path'], $said[0]->meta);
+        // Not marked as told of: were it to fail later on, that is told too
+        $this->assertNull($run->alerted_at);
+    }
+
+    public function test_a_step_set_to_tell_says_nothing_when_it_works()
+    {
+        $user = User::factory()->create();
+        $run = $this->byItself($user, ['onError' => 'branch', 'retries' => 0, 'errorAlert' => true]);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status);
+        $this->assertSame('out', $this->step($run, 'call')->handle);
+        $this->assertCount(0, $this->alertsOf($user));
+    }
+
+    public function test_it_is_told_as_a_failed_run_is_not_of_a_run_by_hand_nor_again_and_again()
+    {
+        $user = User::factory()->create();
+        $this->answer = 400;
+
+        // Run by hand: the one who pressed Run is watching
+        $this->branching($user, ['onError' => 'branch', 'retries' => 0, 'errorAlert' => true]);
+        $this->assertCount(0, $this->alertsOf($user));
+
+        // The same step taking its path again within the half hour is told once
+        $first = $this->byItself($user, ['onError' => 'branch', 'retries' => 0, 'errorAlert' => true]);
+        $this->fire($first->workflow, $first->version);
+        $this->assertCount(1, $this->alertsOf($user));
+    }
+
+    public function test_a_run_of_a_version_kept_before_the_choice_takes_its_path_and_tells_no_one()
+    {
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->create();
+        // As frozen before there was the choice: raw, no errorAlert anywhere
+        $version = $workflow->versions()->create([
+            'number' => 1,
+            'kind' => WorkflowVersion::PUBLISHED,
+            'revision' => 0,
+            'schema_version' => 1,
+            'definition' => ['schemaVersion' => 1, 'nodes' => [
+                ['id' => 'hook', 'key' => 'hook', 'type' => 'trigger.webhook', 'nodeVersion' => 1, 'label' => 'Hook', 'position' => ['x' => 0, 'y' => 0], 'config' => ['token' => str_repeat('a', 32)], 'onError' => 'stop'],
+                ['id' => 'call', 'key' => 'call', 'type' => 'http.request', 'nodeVersion' => 1, 'label' => 'Call', 'position' => ['x' => 0, 'y' => 0], 'config' => ['method' => 'GET', 'url' => 'https://93.184.215.14/call'], 'onError' => 'branch', 'retries' => 0],
+                ['id' => 'told', 'key' => 'told', 'type' => 'output.log', 'nodeVersion' => 1, 'label' => 'Told', 'position' => ['x' => 0, 'y' => 0], 'config' => ['message' => 'told'], 'onError' => 'stop'],
+            ], 'edges' => [
+                ['id' => 'e1', 'source' => 'hook', 'sourceHandle' => 'out', 'target' => 'call', 'targetHandle' => 'in'],
+                ['id' => 'e2', 'source' => 'call', 'sourceHandle' => NodeTypes::ERROR, 'target' => 'told', 'targetHandle' => 'in'],
+            ], 'settings' => []],
+            'created_by' => $user->id,
+        ]);
+        $this->answer = 400;
+
+        $run = $this->fire($workflow, $version);
+
+        $this->assertSame(RunStatus::Succeeded, $run->status);
+        $this->assertSame(NodeTypes::ERROR, $this->step($run, 'call')->handle);
+        $this->assertSame(NodeStatus::Succeeded, $this->step($run, 'told')->status);
+        $this->assertCount(0, $this->alertsOf($user));
+    }
+
+    public function test_the_choice_is_kept_only_on_a_step_with_a_path_and_goes_into_what_is_published()
+    {
+        $kept = fn (array $more) => Definition::normalize(['nodes' => [$this->asking('call', $more)], 'edges' => []])['nodes'][0];
+
+        $this->assertTrue($kept(['onError' => 'branch', 'errorAlert' => true])['errorAlert']);
+        $this->assertArrayNotHasKey('errorAlert', $kept(['onError' => 'branch']));
+        $this->assertArrayNotHasKey('errorAlert', $kept(['onError' => 'branch', 'errorAlert' => false]));
+        $this->assertArrayNotHasKey('errorAlert', $kept(['onError' => 'branch', 'errorAlert' => 'yes']));
+        $this->assertArrayNotHasKey('errorAlert', $kept(['onError' => 'continue', 'errorAlert' => true]));
+        $this->assertArrayNotHasKey('errorAlert', $kept(['onError' => 'stop', 'errorAlert' => true]));
+
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->steps([
+            $this->start(),
+            $this->asking('call', ['onError' => 'branch', 'errorAlert' => true]),
+            $this->node('told', 'output.log', ['message' => 'told']),
+        ], [$this->edge('start', 'call'), $this->edge('call', 'told', NodeTypes::ERROR)])->create();
+
+        $published = $workflow->freeze(WorkflowVersion::PUBLISHED, $user)->fresh();
+        $this->assertTrue(collect($published->definition['nodes'])->firstWhere('key', 'call')['errorAlert']);
+    }
+
+    public function test_an_assistant_turns_the_alert_on_reads_it_and_loses_it_with_the_path()
+    {
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->steps([$this->start(), $this->asking('call', ['retries' => 0])], [$this->edge('start', 'call')])->create();
+        $call = fn () => collect($workflow->fresh()->draft()['nodes'])->firstWhere('key', 'call');
+
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'call', 'on_error' => 'branch', 'error_alert' => true]],
+            'add' => [['type' => 'output.log', 'key' => 'told', 'after' => 'call', 'way' => 'on-error', 'on_error' => 'branch', 'error_alert' => true, 'settings' => ['message' => 'told']]],
+        ])->assertOk();
+
+        $this->assertTrue($call()['errorAlert']);
+        $this->assertTrue(collect($workflow->fresh()->draft()['nodes'])->firstWhere('key', 'told')['errorAlert'], 'as a step is added');
+
+        UserServer::actingAs($user)->tool(GetWorkflow::class, ['ref_id' => $workflow->ref_id])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('steps.1.on_error', 'branch')
+                ->where('steps.1.error_alert', true)
+                ->missing('steps.0.error_alert')
+                ->etc());
+
+        // Off again
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'call', 'error_alert' => false]],
+        ])->assertOk();
+        $this->assertArrayNotHasKey('errorAlert', $call());
+        $this->assertSame('branch', $call()['onError']);
+
+        // Away from "branch", it goes with the path
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'call', 'error_alert' => true]],
+        ])->assertOk();
+        UserServer::actingAs($user)->tool(UpdateWorkflow::class, [
+            'ref_id' => $workflow->ref_id,
+            'change' => [['key' => 'call', 'on_error' => 'stop']],
+        ])->assertOk();
+        $this->assertArrayNotHasKey('errorAlert', $call());
     }
 }

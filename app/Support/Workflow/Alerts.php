@@ -15,8 +15,8 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * Telling someone when a workflow that runs by itself needs them: a run that
- * failed for good, a send that may not have gone out, steps no worker has
- * picked up. Told in a chat of their own, "Workflow alerts", so it comes
+ * failed for good, a step that failed and took its error path (when it is set
+ * to tell), a send that may not have gone out, steps no worker has picked up. Told in a chat of their own, "Workflow alerts", so it comes
  * with the unread count the sidebar already shows.
  *
  * A run is told of once. A workflow failing again and again is told of once
@@ -46,6 +46,28 @@ final class Alerts
             }
 
             self::tell($run, "“{$run->workflow->title}” failed: ".($run->error ?? 'a step failed').'.', 'failed');
+        });
+    }
+
+    /**
+     * A step set to tell of it that failed and took its error path: told as a
+     * failed run is, to the same person and on the same terms, naming the
+     * step and what went wrong. The run did not fail, so it is not marked as
+     * told of: should it fail later on, that is told too. Each step is told
+     * of once in a while, as a workflow's failures are.
+     */
+    public static function tookErrorPath(WorkflowRun $run, string $nodeId, string $label, string $message): void
+    {
+        DB::afterCommit(function () use ($run, $nodeId, $label, $message) {
+            $run = $run->fresh(['workflow', 'version']);
+
+            if ($run === null || ! self::byItself($run) || ! self::quiet("error-path:{$run->workflow_id}:{$nodeId}")) {
+                return;
+            }
+
+            $message = rtrim(mb_substr($message, 0, 1000), '.');
+
+            self::tell($run, "“{$run->workflow->title}”: “{$label}” failed, so the run took its error path: {$message}.", 'error_path', false);
         });
     }
 
@@ -96,8 +118,16 @@ final class Alerts
      */
     private static function wanted(WorkflowRun $run): bool
     {
-        return $run->alerted_at === null
-            && $run->started_by === null
+        return $run->alerted_at === null && self::byItself($run);
+    }
+
+    /**
+     * Whether a run went by itself, from what is published: no one is
+     * watching it.
+     */
+    private static function byItself(WorkflowRun $run): bool
+    {
+        return $run->started_by === null
             && $run->trigger !== 'manual'
             // One of many a "For each" started: its step says how each went
             && $run->caller_node_run_id === null
@@ -112,7 +142,7 @@ final class Alerts
         return Cache::add("workflows:alerted:{$what}", true, now()->addMinutes(self::QUIET_MINUTES));
     }
 
-    private static function tell(WorkflowRun $run, string $text, string $kind): void
+    private static function tell(WorkflowRun $run, string $text, string $kind, bool $marks = true): void
     {
         $to = self::recipient($run);
 
@@ -131,7 +161,9 @@ final class Alerts
             ],
         ]);
 
-        WorkflowRun::whereKey($run->id)->update(['alerted_at' => now()]);
+        if ($marks) {
+            WorkflowRun::whereKey($run->id)->update(['alerted_at' => now()]);
+        }
     }
 
     /**

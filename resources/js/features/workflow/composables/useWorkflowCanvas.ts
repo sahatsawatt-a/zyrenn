@@ -181,6 +181,7 @@ export function useWorkflowCanvas({
                 label: `${node.data!.step.label} copy`,
                 config: copyConfig(type, node.data!.step.config),
                 onError: node.data!.step.onError,
+                errorAlert: node.data!.step.errorAlert,
                 retries: node.data!.step.retries,
                 retryWait: node.data!.step.retryWait,
             }),

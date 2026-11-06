@@ -64,6 +64,12 @@ final class DraftEdits
                 }
             }
 
+            // Told of when it takes its error path; away from "branch", normalize lets it go
+            if (array_key_exists('error_alert', $change)) {
+                unset($node['errorAlert']);
+                $node = [...$node, ...Definition::alerting($change['error_alert'], $node['onError'])];
+            }
+
             // Null goes back to the usual
             foreach (['retries' => 'retries', 'retry_wait' => 'retryWait'] as $from => $to) {
                 if (array_key_exists($from, $change)) {
@@ -111,6 +117,7 @@ final class DraftEdits
                 unset($freed[$instead]);
             }
 
+            $onError = Definition::onError($step['on_error'] ?? null, $type['trigger']);
             $nodes[$key] = [
                 'id' => Str::lower(Str::random(8)),
                 'key' => $key,
@@ -119,7 +126,8 @@ final class DraftEdits
                 'label' => (string) ($step['label'] ?? $type['label']),
                 'position' => $position,
                 'config' => [...self::defaults($type), ...self::settings($step['settings'] ?? [])],
-                'onError' => Definition::onError($step['on_error'] ?? null, $type['trigger']),
+                'onError' => $onError,
+                ...Definition::alerting($step['error_alert'] ?? null, $onError),
             ];
 
             if ($after !== null) {

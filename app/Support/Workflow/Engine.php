@@ -793,6 +793,11 @@ final class Engine
                     'message' => mb_substr("{$node['label']} failed, so the run took its error path: {$message}", 0, 10000),
                 ]);
 
+                // Told as a failed run is, when it was set to be; a version kept before there was the choice isn't
+                if (($node['errorAlert'] ?? false) === true) {
+                    Alerts::tookErrorPath($run, $node['id'], $node['label'], $message);
+                }
+
                 self::settle($run);
 
                 return;

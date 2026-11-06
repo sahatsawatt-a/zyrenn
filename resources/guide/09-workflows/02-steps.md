@@ -74,9 +74,17 @@ Choose **Take its error path** and a red dot, called **on error**, appears on th
 
 Further along the path, read them as `{{ node("key").message }}`, with the key of the step that failed.
 
-The run counts as succeeded when the path ends, so it isn't sent to you as a failure. If a step on the path fails too, the run fails there, unless that step has an error path of its own. A line back to an earlier step isn't allowed, as with any step.
+The run counts as succeeded when the path ends, so it isn't sent to you as a failure unless you ask for that: see below. If a step on the path fails too, the run fails there, unless that step has an error path of its own. A line back to an earlier step isn't allowed, as with any step.
 
 A step set this way with nothing joined to the dot can't be run or published until something is, or until **If it fails** is changed. Changing it back takes the red dot and its lines away.
+
+### Be told when the path is taken
+
+**Where to find it:** the same step's **More** > **If it fails** > **Take its error path** > the switch **Also tell me, as for a failed run**, under the words about the red dot. It only shows once **Take its error path** is chosen.
+
+It's off at first, so a step that takes its path tells no one. Switch it on, and each time the step fails and its path is taken you get a message, as for a failed run. It names the step and what went wrong. It comes in the chat room **Workflow alerts**, under Menu > **Chat** in your own space. For a project's workflow it goes to whoever the workflow acts as.
+
+As with a failed run, a run you start by hand isn't sent, and a step that keeps failing is sent once every half hour at most. The run still counts as succeeded. Turn the switch on before you publish: a published version keeps the choice it had.
 
 ## Work on a list without code
 

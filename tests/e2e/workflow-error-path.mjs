@@ -136,6 +136,14 @@ await runBoard(
                 (await page.locator('[data-pick-option="branch"]').count()) ===
                     1,
         );
+        const alert = page.locator('[data-test="step-error-alert"]');
+        const alertKept = () =>
+            kept().nodes.find((step) => step.key === 'read').errorAlert ===
+            true;
+        check(
+            'being told of it is not offered while it stops the run',
+            (await alert.count()) === 0,
+        );
         await page.locator('[data-pick-option="branch"]').click();
         await redDot.waitFor();
         check(
@@ -144,7 +152,21 @@ await runBoard(
                 'input.message',
             ),
         );
+        await alert.waitFor();
+        check(
+            'being told of it is offered, off at first',
+            (await alert.getAttribute('data-state')) === 'unchecked' &&
+                (await page
+                    .getByText('Also tell me, as for a failed run')
+                    .count()) === 1,
+        );
+        await alert.click();
         await saved(page);
+        check(
+            'switched on, it is kept on the step',
+            !!(await until(alertKept)),
+            JSON.stringify(kept().nodes.find((step) => step.key === 'read')),
+        );
         await soon(
             'nothing joined to it yet stands in the way, saying so',
             async () =>
@@ -338,10 +360,11 @@ await runBoard(
             'set back to stop, the red dot and its lines are gone',
             (await redDot.count()) === 0 && (await redEdges.count()) === 0,
         );
+        check('and being told of it with them', (await alert.count()) === 0);
         await until(() => pathsIn(kept()) === '');
         check(
             'and are gone from what is kept',
-            pathsIn(kept()) === '',
+            pathsIn(kept()) === '' && !alertKept(),
             pathsIn(kept()),
         );
 

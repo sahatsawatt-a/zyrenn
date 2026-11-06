@@ -13,11 +13,11 @@ use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
 #[Description(<<<'TEXT'
-Get a workflow: its steps as the draft has them (key, kind, name, settings, on_error), how they are
-joined ("from" step key, the "way" out it takes, "to" step key), what stands in the way of publishing
-or running it, the version published and whether it is switched on, its latest runs, and its
-"revision" -- pass it to update-workflow so a change is never made over someone else's. A run's steps
-and what each gave out: get-workflow-run.
+Get a workflow: its steps as the draft has them (key, kind, name, settings, on_error, error_alert),
+how they are joined ("from" step key, the "way" out it takes, "to" step key), what stands in the way
+of publishing or running it, the version published and whether it is switched on, its latest runs,
+and its "revision" -- pass it to update-workflow so a change is never made over someone else's. A
+run's steps and what each gave out: get-workflow-run.
 TEXT)]
 class GetWorkflow extends WorkflowTool
 {

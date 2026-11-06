@@ -121,6 +121,10 @@ function changeKey(value: string) {
                                 $event === 'continue' || $event === 'branch'
                                     ? $event
                                     : 'stop',
+                            // Only a step with an error path is told of taking it
+                            ...($event === 'branch'
+                                ? {}
+                                : { errorAlert: undefined }),
                         })
                     "
                 />
@@ -138,6 +142,27 @@ function changeKey(value: string) {
                     then goes on, and counts as succeeded unless a step on that
                     way fails too.
                 </p>
+                <template v-if="step.onError === 'branch'">
+                    <Label class="flex items-center gap-2">
+                        <Switch
+                            :model-value="step.errorAlert === true"
+                            :disabled="!editable"
+                            data-test="step-error-alert"
+                            @update:model-value="
+                                emit('update', {
+                                    errorAlert: $event ? true : undefined,
+                                })
+                            "
+                        />
+                        Also tell me, as for a failed run
+                    </Label>
+                    <p class="text-muted-foreground text-xs">
+                        A message in your
+                        <span class="text-foreground">Workflow alerts</span>
+                        chat names the step and what went wrong. Not for runs
+                        you start by hand.
+                    </p>
+                </template>
             </div>
 
             <div v-if="!type?.trigger" class="grid grid-cols-1 gap-2">
