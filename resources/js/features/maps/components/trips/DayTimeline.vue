@@ -81,12 +81,24 @@ const hoursLine = (row: StopRow) => {
         return row.problem[0].toUpperCase() + row.problem.slice(1);
     }
 
+    // Set for a time: said first, with any wait before it
+    const fixed = row.fixed
+        ? `Set for ${row.fixed}${row.waits ? ` · ${row.waits} min to wait before` : ''}`
+        : '';
+
     if (!row.open) {
-        return row.stop.hours === undefined ? '' : 'No opening hours found';
+        return [
+            fixed,
+            row.stop.hours === undefined ? '' : 'No opening hours found',
+        ]
+            .filter(Boolean)
+            .join(' · ');
     }
 
     // Google's own words may already say it: "Open 24 hours"
-    return /^open/i.test(row.open) ? row.open : `Open ${row.open}`;
+    return [fixed, /^open/i.test(row.open) ? row.open : `Open ${row.open}`]
+        .filter(Boolean)
+        .join(' · ');
 };
 
 const drop = (index: number) => emit('drop', props.dayId, index);

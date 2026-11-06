@@ -21,7 +21,7 @@ namespace App\Support\Maps;
  *
  * A place (a stop, a hotel, an airport) is {id, name, address, kind, lat,
  * lng, minutes, cost, note}, with `hours` once looked up, `rest` for a
- * rest ("here" or "hotel"), and `placeRef` when it is one of the owner's
+ * rest ("here" or "hotel"), `at` when it is set for a time ("HH:MM"), and `placeRef` when it is one of the owner's
  * saved places -- the rest of it then a copy of that place (PlaceRefs). Times are local, YYYY-MM-DDTHH:MM or HH:MM.
  */
 class TripDocument
@@ -274,6 +274,8 @@ class TripDocument
             'minutes' => self::minutes($place['minutes'] ?? 60),
             'cost' => self::money($place['cost'] ?? 0),
             'note' => self::text($place['note'] ?? '', 2000),
+            // A time it is set for, "HH:MM" (a booking): the day waits for it
+            'at' => self::clock($place['at'] ?? null),
             // The saved place it is, when it is one (once called savedId): see PlaceRefs
             'placeRef' => self::ref($place['placeRef'] ?? $place['savedId'] ?? null),
             'hours' => array_key_exists('hours', $place) ? self::hours($place['hours']) : false,

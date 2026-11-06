@@ -118,6 +118,22 @@ const field =
             v-if="!stop.rest"
             class="text-muted-foreground block space-y-1 text-xs"
         >
+            Set for a time (a booking: the day waits for it)
+            <input
+                type="time"
+                :value="stop.at ?? ''"
+                :class="field"
+                data-test="stop-at"
+                @change="
+                    stop.at =
+                        ($event.target as HTMLInputElement).value || undefined
+                "
+            />
+        </label>
+        <label
+            v-if="!stop.rest"
+            class="text-muted-foreground block space-y-1 text-xs"
+        >
             Note
             <textarea
                 v-model="stop.note"

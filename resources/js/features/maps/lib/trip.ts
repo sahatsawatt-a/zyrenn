@@ -14,6 +14,8 @@ export interface TripStop extends Candidate {
     note: string;
     /** Google's opening hours: absent until looked up, null if none were found. */
     hours?: Hours | null;
+    /** A time it is set for, "HH:MM" -- a booking: the day waits for it. */
+    at?: string;
     /** A rest: "here" pauses where you are (no place of its own); "hotel" goes back for it. */
     rest?: 'here' | 'hotel';
     /** The saved place it is, if it is one: renamed or moved on the map, it follows. */
@@ -235,6 +237,9 @@ export type Row =
           open?: string;
           /** Why being there then won't work, if it won't. */
           problem: string | null;
+          /** The time it is set for, and how long is waited before it. */
+          fixed?: string;
+          waits?: number;
       };
 
 export type StopRow = Extract<Row, { kind: 'stop' }>;

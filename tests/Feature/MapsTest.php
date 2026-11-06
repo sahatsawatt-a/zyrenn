@@ -430,6 +430,20 @@ class MapsTest extends TestCase
             ->assertJsonValidationErrors('avoid.0');
     }
 
+    public function test_a_stop_keeps_the_time_it_is_set_for_and_only_a_real_one()
+    {
+        $stop = fn (mixed $at) => TripDocument::normalize(['days' => [[
+            'id' => 'd1', 'start' => '09:00',
+            'stops' => [['id' => 's1', 'name' => 'Lunch', 'lat' => 13.7, 'lng' => 100.5, 'minutes' => 60, 'at' => $at]],
+        ]]])['days'][0]['stops'][0];
+
+        $this->assertSame('13:00', $stop('13:00')['at']);
+        // Not a time of day: left out, as if never set
+        foreach (['25:00', '1pm', '13:00:00', 1300, null] as $wrong) {
+            $this->assertArrayNotHasKey('at', $stop($wrong), json_encode($wrong));
+        }
+    }
+
     public function test_a_trip_keeps_what_its_routes_keep_off_and_its_routes_do()
     {
         // Kept: what a route can keep off, once each, in one order; anything else dropped

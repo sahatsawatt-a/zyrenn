@@ -541,8 +541,24 @@ export function useTripPlan(
                     travelTo('stop', stop);
                 }
 
-                const arrive = seconds;
-                seconds += stop.minutes * 60;
+                // Set for a time: the day waits for it, or it says it is late
+                let arrive = seconds;
+                let waits = 0;
+                let late: string | null = null;
+
+                if (stop.at && !stop.rest) {
+                    const fixed =
+                        (minutesOfDay(stop.at) - minutesOfDay(start)) * 60;
+
+                    if (fixed >= arrive) {
+                        waits = Math.round((fixed - arrive) / 60);
+                        arrive = fixed;
+                    } else {
+                        late = `you'd get there at ${clock(start, arrive)}, after the ${stop.at} it's set for`;
+                    }
+                }
+
+                seconds = arrive + stop.minutes * 60;
                 rows.push({
                     kind: 'stop',
                     stop,
@@ -554,15 +570,18 @@ export function useTripPlan(
                         weekday && !stop.rest
                             ? stop.hours?.[weekday]
                             : undefined,
+                    fixed: stop.at && !stop.rest ? stop.at : undefined,
+                    waits,
                     problem:
-                        weekday && !stop.rest
+                        late ??
+                        (weekday && !stop.rest
                             ? visitProblem(
                                   stop.hours,
                                   weekday,
                                   at(arrive),
                                   at(seconds),
                               )
-                            : null,
+                            : null),
                 });
             }
         }

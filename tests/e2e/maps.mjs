@@ -623,6 +623,71 @@ try {
         (await names()).join(' → '),
     );
 
+    // A stop set for a time: the day waits for it, or says it is late
+    const third = byTest('stop').nth(2);
+    const arriveOf = async () =>
+        (await third.locator('span.w-11').innerText()).split('\n')[0].trim();
+    const lineOf = async () =>
+        (await third.locator('[data-test="stop-hours"]').count())
+            ? await third.locator('[data-test="stop-hours"]').innerText()
+            : '';
+    const setFor = async (time) => {
+        await third.locator('[data-test="stop-edit"]').click();
+        await byTest('stop-at').fill(time);
+        await byTest('stop-at').dispatchEvent('change');
+        await byTest('stop-done').click();
+    };
+    const waitsFor = async (name, holds) => {
+        await until(holds, { timeout: 10000 }).catch(() => {});
+        check(
+            name,
+            await holds(),
+            `${await arriveOf()} | ${await lineOf()} (was ${usual}, ${JSON.stringify(await names())})`,
+        );
+    };
+    // Its time read once the day's ways have come back from the router
+    let routing = 0;
+    let lastRoute = Date.now();
+    const isRoute = (request) => request.url().includes('/map-services/route');
+    page.on('request', (request) => {
+        if (isRoute(request)) {
+            routing++;
+            lastRoute = Date.now();
+        }
+    });
+    for (const done of ['requestfinished', 'requestfailed']) {
+        page.on(done, (request) => {
+            if (isRoute(request)) {
+                routing = Math.max(0, routing - 1);
+                lastRoute = Date.now();
+            }
+        });
+    }
+    const wayBack = () =>
+        until(() => routing === 0 && Date.now() - lastRoute > 1500, {
+            timeout: 30000,
+        }).catch(() => {});
+    await wayBack();
+    const usual = await arriveOf();
+    await setFor('23:00');
+    await waitsFor(
+        'a stop set for a time starts then, and says how long is waited',
+        async () =>
+            (await arriveOf()) === '23:00' &&
+            /Set for 23:00 · \d+ min to wait before/.test(await lineOf()),
+    );
+    await setFor('00:30');
+    await waitsFor(
+        'set for a time it can’t be reached by, it says so',
+        async () => /after the 00:30 it's set for/.test(await lineOf()),
+    );
+    await setFor('');
+    await wayBack();
+    await waitsFor(
+        'and taken off, the day runs as before',
+        async () => (await arriveOf()) === usual,
+    );
+
     // Day 3 zig-zags across the river: the quickest order walks less
     await byTest('day-3').click();
     await timed();
