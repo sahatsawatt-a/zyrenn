@@ -138,6 +138,7 @@ final class Questions
                 'match' => ['pairs' => $list('pairs', ['id', 'left', 'right', 'rid'])],
                 'written' => ['answer' => self::words($question['answer'] ?? '', 5000)],
             },
+            ...PartialMarks::draft($question['partial'] ?? null, $kind),
             'draft' => $lacks,
         ];
     }
@@ -240,6 +241,9 @@ final class Questions
             'match' => [...$kept, 'pairs' => self::pairs($question['pairs'] ?? null, $say)],
             'written' => [...$kept, 'answer' => self::model($question['answer'] ?? null, $say)],
         };
+
+        // Part of its points for an answer not wholly right, when asked for
+        $one = [...$one, ...PartialMarks::clean($question['partial'] ?? null, $one, $say)];
 
         if ($changes) {
             Values::check($one, $samples, $say);
@@ -516,7 +520,10 @@ final class Questions
             'choice', 'choices' => [...$shown, 'options' => self::each(
                 ($question['shuffle'] ?? $shuffle) ? self::shuffled($question['options'], $seed, $question['id']) : $question['options'],
                 fn (array $option) => ['id' => $option['id'], 'text' => self::doc($option['text'])],
-            )],
+            ),
+                // What a wrong choice takes off, said before they choose
+                ...(($question['partial']['penalty'] ?? 0) > 0 ? ['penalty' => $question['partial']['penalty']] : []),
+            ],
             'number' => [...$shown, 'unit' => $question['unit']],
             'order' => [...$shown, 'items' => self::each(
                 self::outOfOrder($question['items'], $seed, $question['id']),
@@ -626,13 +633,29 @@ final class Questions
             'number' => trim(self::figure($question['answer']).' '.$question['unit'])
                 .((float) $question['tolerance'] > 0
                     ? ' (± '.self::figure($question['tolerance']).($question['tolerance_kind'] === 'percent' ? '%' : ($question['unit'] !== '' ? ' '.$question['unit'] : '')).')'
-                    : ''),
+                    : '')
+                .self::bandWords($question),
             'text' => implode(' / ', $question['accepted']),
             'order' => implode(', ', array_map(fn (array $item, int|string $at) => ((int) $at + 1).'. '.$item['text'], $question['items'], array_keys($question['items']))),
             'match' => implode('; ', array_map(fn (array $pair) => $pair['left'].' → '.$pair['right'], $question['pairs'])),
             'written' => $question['answer'],
             default => '',
         };
+    }
+
+    /**
+     * A number's bands of part of its points, in words: "; 50% of the points
+     * within 5%".
+     *
+     * @param  array<string, mixed>  $question
+     */
+    private static function bandWords(array $question): string
+    {
+        return implode('', array_map(
+            fn (array $band) => '; '.self::figure($band['share']).'% of the points within '.self::figure($band['within'])
+                .($question['tolerance_kind'] === 'percent' ? '%' : ($question['unit'] !== '' ? ' '.$question['unit'] : '')),
+            $question['partial']['bands'] ?? [],
+        ));
     }
 
     /** A number as it is written: 0.1 rather than 0.10000000000000001. */

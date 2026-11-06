@@ -29,3 +29,34 @@ If you own or can edit an exercise, its **Results** tab shows:
 ## In a project
 
 An exercise in a project belongs to the project. Its members can do it, and its editors can change it and see results.
+
+## Time limits and dates
+
+Under the settings in **Edit**:
+
+- **Time each try** gives each try a number of minutes. The questions stay hidden until the person presses **Start**, a clock shows the time left, and it's handed in by itself when time runs out. The clock is kept by the app, so reloading the page gains nothing, and a try left open is handed in with the answers kept so far.
+- **Opens** and **Closes** set when it can be done. Before it opens, it says when and shows no questions. When it closes, a try still going is handed in.
+
+A timed exercise can't be done from a note's public link, because nothing is kept there. Use the exercise's own link.
+
+## Results as a spreadsheet
+
+**Spreadsheet**, in **Results**, downloads a CSV with a person to a row: name, email, tries, score, percent and whether they passed, then a column for each question, 1 for right and 0 for wrong, from their best try. When any question gives part marks, each question's column holds the points earned instead, its heading saying out of how many, such as **Q2 (of 3)**, and **Results** shows each person's points as well as their percent.
+
+## Regrade after fixing an answer
+
+**Where to find it:** Menu > **Exercises** > open one > **Results** > **Regrade**.
+
+If you fix an answer, change which options are right, change a question's points or part marks, or take a question away, the tries already handed in keep their old scores until you regrade them.
+
+1. Make the fix in **Edit**.
+2. In **Results**, press **Regrade**. It shows how many tries change, the average score before and after, how many pass before and after, and each changed try's old and new score. Nothing changes yet.
+3. Press **Regrade** with the number of tries to confirm.
+
+What people answered stays exactly as it is; only their scores change. A question with values that change is marked against the values that try was given. A question added after a try doesn't count for it, and one taken away no longer counts. If a question a try had is still being written, finish it or take it away first.
+
+People who did it see their new score, with a note that it was regraded. Under **Results**, each person shows what their best was before, and **Regrades** lists each regrade: who, when, how many tries changed and the average before and after. **Each try** shows every changed score.
+
+**Undo** puts every try that regrade changed back exactly as it was. Only the latest regrade can be undone, so undo newer ones first. An undone regrade stays in the list.
+
+With a great many tries, the regrade runs in the background and **Results** updates when it's done. Only owners and editors can regrade.

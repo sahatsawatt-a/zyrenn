@@ -11,6 +11,9 @@ import {
     until,
 } from './harness.mjs';
 
+// The lane's own account (run.mjs gives each lane its own)
+const EMAIL = process.env.E2E_EMAIL ?? 'test@example.com';
+
 const RUN = Date.now().toString().slice(-6);
 const GUEST = `Folder guest ${RUN}`;
 
@@ -26,7 +29,7 @@ const QUESTION = [
 /** A folder of the test account's, with these exercises filed in it. */
 function fileIn(ctx, name, refs) {
     const ref = tinker(
-        `$u = App\\Models\\User::where('email', 'test@example.com')->first();
+        `$u = App\\Models\\User::where('email', '${EMAIL}')->first();
          $f = (new App\\Models\\Exercise\\ExerciseFolder(['name' => '${name}']))->ownedBy($u, $u); $f->save();
          echo $f->ref_id;`.replace(/\n\s*/g, ' '),
     );

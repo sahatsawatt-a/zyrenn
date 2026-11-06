@@ -42,10 +42,22 @@ final class Attempts
             : $attempt->user_id === null && $attempt->guest_key !== null && hash_equals($attempt->guest_key, $who->key);
     }
 
-    /** Their try still going, if they left one. */
+    /**
+     * Their try still going, if they left one. One past its time isn't: it is
+     * handed in with what was kept.
+     */
     public static function open(Exercise $exercise, User|Guest $who): ?ExerciseAttempt
     {
-        return self::theirs($exercise, $who)->whereNull('finished_at')->latest('id')->first();
+        /** @var ExerciseAttempt|null $attempt */
+        $attempt = self::theirs($exercise, $who)->whereNull('finished_at')->latest('id')->first();
+
+        if ($attempt !== null && Window::over($attempt, $exercise->rules())) {
+            self::finish($attempt, $exercise);
+
+            return null;
+        }
+
+        return $attempt;
     }
 
     /** How many tries they have handed in. */
@@ -94,6 +106,12 @@ final class Attempts
                 throw new ExerciseProblem('You have used every try this exercise allows.');
             }
 
+            match (Window::state($exercise->rules())) {
+                'before' => throw new ExerciseProblem('This exercise hasn’t opened yet.'),
+                'after' => throw new ExerciseProblem('This exercise has closed.'),
+                default => null,
+            };
+
             $attempt = new ExerciseAttempt;
             $attempt->exercise_id = $exercise->id;
 
@@ -130,6 +148,12 @@ final class Attempts
     {
         if ($attempt->finished()) {
             throw new ExerciseProblem('This try has been handed in.');
+        }
+
+        if (Window::over($attempt, $exercise->rules())) {
+            self::finish($attempt, $exercise);
+
+            throw new ExerciseProblem('Time is up: this try was handed in with the answers kept so far.');
         }
 
         $question = self::question(self::asked($attempt, $exercise), $questionId);
@@ -239,11 +263,12 @@ final class Attempts
                 $marks[$question['id']] = Marking::mark($question, $answers[$question['id']] ?? null);
             }
 
-            $score = array_sum(array_column($marks, 'points'));
+            $score = PartialMarks::sum($marks);
             $total = $exercise->total();
 
             $attempt->marks = $marks;
-            $attempt->score = $score;
+            // Whole points: part of one is in its marks (ExerciseAttempt::earned)
+            $attempt->score = (int) floor($score);
             $attempt->total = $total;
             $attempt->percent = self::percent($score, $total);
             $attempt->passed = $attempt->percent >= $exercise->rules()['pass'];
@@ -323,8 +348,14 @@ final class Attempts
     public static function check(Exercise $exercise, array $answers, bool $finished, int $seed = 1, array $shown = []): array
     {
         $rules = $exercise->rules();
+
+        // Nothing is kept here, so no clock can be
+        if ($rules['minutes'] !== null || Window::state($rules) !== 'open') {
+            throw new ExerciseProblem('This exercise can’t be done here right now.');
+        }
+
         $marks = [];
-        $score = 0;
+        $came = [];
 
         foreach (Values::allAsked($exercise->live(), $seed) as $question) {
             $given = $answers[$question['id']] ?? null;
@@ -345,7 +376,7 @@ final class Attempts
             }
 
             $mark = Marking::mark($question, $given);
-            $score += $mark['points'];
+            $came[] = $mark;
             // Before the end, only what shows after each question is said
             $marks[$question['id']] = $finished || $rules['reveal'] === 'each'
                 ? self::feedback($question, $mark, $rules['reveal'], $finished)
@@ -356,6 +387,7 @@ final class Attempts
             return ['marks' => (object) $marks];
         }
 
+        $score = PartialMarks::sum($came);
         $total = $exercise->total();
         $percent = self::percent($score, $total);
 
@@ -370,7 +402,7 @@ final class Attempts
      * they may be shown now.
      *
      * @param  array<string, mixed>  $question
-     * @param  array{right: bool, points: int}  $mark
+     * @param  array{right: bool, points: int|float}  $mark
      * @return array<string, mixed>
      */
     private static function feedback(array $question, array $mark, string $reveal, bool $finished = false): array
@@ -379,7 +411,8 @@ final class Attempts
 
         return [
             'right' => (bool) $mark['right'],
-            'points' => (int) $mark['points'],
+            // Part of its points, when it gives them (PartialMarks)
+            'points' => is_float($mark['points']) ? PartialMarks::tidy($mark['points']) : (int) $mark['points'],
             ...($shows ? ['solution' => Questions::solution($question)] : []),
         ];
     }
@@ -409,8 +442,16 @@ final class Attempts
         throw new ExerciseProblem('There is no such question in this exercise.');
     }
 
-    public static function percent(int $score, int $total): int
+    /**
+     * The percent a score is, rounded down. One with part of a point in it
+     * goes in hundredths, so 2.97 of 3 is 99 and never 98.99999.
+     */
+    public static function percent(int|float $score, int $total): int
     {
-        return $total === 0 ? 100 : (int) floor($score * 100 / $total);
+        if ($total === 0) {
+            return 100;
+        }
+
+        return is_int($score) ? (int) floor($score * 100 / $total) : intdiv((int) round($score * 100), $total);
     }
 }

@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
+import DateTimeField from '@/components/common/DateTimeField.vue';
 import NumberField from '@/components/common/NumberField.vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -223,6 +224,33 @@ const limited = computed({
     set: (on: boolean) => (plan.settings.attempts = on ? 1 : null),
 });
 
+const timed = computed({
+    get: () => plan.settings.minutes !== null,
+    set: (on: boolean) => (plan.settings.minutes = on ? 30 : null),
+});
+
+// As the field writes it, in their own zone; kept with the zone said
+const localMoment = (iso: string | null) => {
+    if (!iso) {
+        return null;
+    }
+
+    const at = new Date(iso);
+    const tens = (value: number) => String(value).padStart(2, '0');
+
+    return `${at.getFullYear()}-${tens(at.getMonth() + 1)}-${tens(at.getDate())}T${tens(at.getHours())}:${tens(at.getMinutes())}`;
+};
+
+const kept = (local: string | null) =>
+    local ? new Date(local).toISOString() : null;
+
+const closesFirst = computed(
+    () =>
+        plan.settings.opens_at !== null &&
+        plan.settings.closes_at !== null &&
+        new Date(plan.settings.closes_at) <= new Date(plan.settings.opens_at),
+);
+
 const status = computed(
     () =>
         ({
@@ -364,6 +392,57 @@ const textArea =
                             plan.settings.attempts = $event ?? 1
                         "
                     />
+                </div>
+                <div class="grid gap-1 text-xs font-medium">
+                    <label class="flex items-center gap-2">
+                        <Switch v-model="timed" data-test="exercise-timed" />
+                        Time each try
+                    </label>
+                    <NumberField
+                        v-if="timed"
+                        :model-value="plan.settings.minutes"
+                        label="Minutes for each try"
+                        :min="1"
+                        :max="1440"
+                        unit="min"
+                        compact
+                        data-test="exercise-minutes"
+                        @update:model-value="
+                            plan.settings.minutes = $event ?? 1
+                        "
+                    />
+                </div>
+                <div class="grid gap-1 text-xs font-medium">
+                    Opens
+                    <DateTimeField
+                        :model-value="localMoment(plan.settings.opens_at)"
+                        kind="datetime"
+                        label="Opens"
+                        placeholder="Any time"
+                        data-test="exercise-opens"
+                        @update:model-value="
+                            plan.settings.opens_at = kept($event)
+                        "
+                    />
+                </div>
+                <div class="grid gap-1 text-xs font-medium">
+                    Closes
+                    <DateTimeField
+                        :model-value="localMoment(plan.settings.closes_at)"
+                        kind="datetime"
+                        label="Closes"
+                        placeholder="Never"
+                        data-test="exercise-closes"
+                        @update:model-value="
+                            plan.settings.closes_at = kept($event)
+                        "
+                    />
+                    <span
+                        v-if="closesFirst"
+                        class="text-destructive font-normal"
+                        data-test="exercise-closes-first"
+                        >It closes before it opens, so nobody could do it.</span
+                    >
                 </div>
                 <label class="flex items-center gap-2 text-xs font-medium">
                     <Switch

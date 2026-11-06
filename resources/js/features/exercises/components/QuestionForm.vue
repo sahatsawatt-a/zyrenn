@@ -13,8 +13,10 @@ import {
 } from '@/components/ui/select';
 import { newId } from '../lib/exercises';
 import type { Question } from '../lib/exercises';
+import { takesPartial } from '../lib/partialMarks';
 import { useDrawnWords } from '../lib/useDrawnWords';
 import DrawnWords from './DrawnWords.vue';
+import PartialMarksForm from './PartialMarksForm.vue';
 import QuestionValues from './QuestionValues.vue';
 
 // One question as its writer changes it, each kind with its own fields: the
@@ -24,7 +26,11 @@ import QuestionValues from './QuestionValues.vue';
 // place: the editor saves the whole a moment later.
 const props = defineProps<{ question: Question; refId: string }>();
 
-const more = ref(props.question.points !== 1 || props.question.hint !== '');
+const more = ref(
+    props.question.points !== 1 ||
+        props.question.hint !== '' ||
+        !!props.question.partial,
+);
 
 const MAX = 12;
 
@@ -554,7 +560,11 @@ const { drawn, unreachable } = useDrawnWords(
             class="text-muted-foreground hover:text-foreground justify-self-start text-xs"
             @click="more = true"
         >
-            More: points, a hint
+            {{
+                takesPartial(question)
+                    ? 'More: points, part marks, a hint'
+                    : 'More: points, a hint'
+            }}
         </button>
         <div v-else class="grid gap-2 sm:grid-cols-[8rem_1fr]">
             <label class="grid gap-1 text-xs font-medium">
@@ -578,6 +588,11 @@ const { drawn, unreachable } = useDrawnWords(
                 </label>
                 <DrawnWords :doc="drawn.hint" data-test="question-drawn-hint" />
             </div>
+            <PartialMarksForm
+                v-if="takesPartial(question)"
+                :question="question"
+                class="sm:col-span-2"
+            />
         </div>
     </div>
 </template>

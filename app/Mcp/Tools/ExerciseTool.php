@@ -38,6 +38,12 @@ A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas
   match     "pairs": [{"left": "LED", "right": "Light"}, ...]   right-hand side shown shuffled
 "choice"/"choices" may add "shuffle": true or false, its options shuffled or as written whatever the
 exercise's settings say.
+Part of its points for an answer not wholly right ("partial"; left out, all or nothing):
+  choices   "partial": {"each": 1, "penalty": 0.5}   points per right choice ("each" left out: its points
+            shared evenly) less "penalty" per wrong one, never below 0 nor above its points
+  number    "partial": {"bands": [{"within": 5, "share": 50}]}   50% of its points within 5 of the answer,
+            in its "tolerance_kind"; each band wider than "tolerance", a wider one earning less
+  match     "partial": {"each": 1}   points per pair right (or true: shared evenly)
 Values that change each try: "vars" names ranges {"from": 3, "to": 24, "step": 1} and lists
 {"pick": [1, 2.2, "Mali"]}; "where" (optional) is a formula saying which draws to use. Then {{V}} and
 {{= V / R}} work in the prompt, hint, why, unit, options, items, pairs, accepted and a model answer, and
@@ -97,6 +103,9 @@ TEXT;
             'reveal' => $schema->string()->enum(Settings::REVEALS)->description('When right answers and "why" show: "each" as each is answered (default), "end" once handed in, "never".'),
             'shuffle' => $schema->boolean()->description('The questions in a shuffled order for each try; off unless set.'),
             'shuffle_options' => $schema->boolean()->description('Each choice question\'s options in a shuffled order for each try; follows "shuffle" unless set. Order and match questions are always shown shuffled.'),
+            'minutes' => $schema->integer()->min(1)->max(Settings::LONGEST)->description('How long one try has, in minutes; null for no limit (the default). The questions stay hidden until the person starts, and a try past its time is handed in with what was kept.'),
+            'opens_at' => $schema->string()->description('When it opens, as ISO 8601 with a zone ("2026-11-20T09:00:00+07:00"); null for any time.'),
+            'closes_at' => $schema->string()->description('When it closes, the same way; a try still going is handed in then. Null for never.'),
         ])->description('Settings to change; the rest stay.');
     }
 

@@ -2,7 +2,9 @@
 
 namespace App\Support\Exercise;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Validation\Rule;
+use Throwable;
 
 /**
  * How an exercise is done: the percent that passes, how many tries each
@@ -10,24 +12,29 @@ use Illuminate\Validation\Rule;
  * are shown, and whether the questions come in a shuffled order, and each
  * question's options. "shuffle" is the questions' order; kept before the
  * options had a switch of their own, it shuffled both, so where
- * "shuffle_options" isn't kept it follows it.
+ * "shuffle_options" isn't kept it follows it. How long a try has and the
+ * dates it can be done between are read by Window.
  */
 final class Settings
 {
     /** Shown as each question is answered, once all are handed in, or never. */
     public const REVEALS = ['each', 'end', 'never'];
 
-    public const DEFAULTS = ['pass' => 70, 'attempts' => null, 'reveal' => 'each', 'shuffle' => false, 'shuffle_options' => false];
+    /** The longest a try can be timed for, in minutes. */
+    public const LONGEST = 1440;
+
+    public const DEFAULTS = ['pass' => 70, 'attempts' => null, 'reveal' => 'each', 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null];
 
     /**
      * The settings kept, each filled in with its default.
      *
      * @param  array<string, mixed>  $kept
-     * @return array{pass: int, attempts: int|null, reveal: string, shuffle: bool, shuffle_options: bool}
+     * @return array{pass: int, attempts: int|null, reveal: string, shuffle: bool, shuffle_options: bool, minutes: int|null, opens_at: string|null, closes_at: string|null}
      */
     public static function of(array $kept): array
     {
         $attempts = $kept['attempts'] ?? null;
+        $minutes = $kept['minutes'] ?? null;
 
         return [
             'pass' => max(0, min(100, (int) ($kept['pass'] ?? self::DEFAULTS['pass']))),
@@ -35,7 +42,24 @@ final class Settings
             'reveal' => in_array($kept['reveal'] ?? null, self::REVEALS, true) ? $kept['reveal'] : self::DEFAULTS['reveal'],
             'shuffle' => (bool) ($kept['shuffle'] ?? false),
             'shuffle_options' => (bool) ($kept['shuffle_options'] ?? $kept['shuffle'] ?? false),
+            'minutes' => $minutes === null || (int) $minutes < 1 ? null : min(self::LONGEST, (int) $minutes),
+            'opens_at' => self::moment($kept['opens_at'] ?? null),
+            'closes_at' => self::moment($kept['closes_at'] ?? null),
         ];
+    }
+
+    /** A moment as it is kept, the same whichever zone it was written in. */
+    private static function moment(mixed $value): ?string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value)->utc()->toIso8601String();
+        } catch (Throwable) {
+            return null;
+        }
     }
 
     /**
@@ -46,12 +70,15 @@ final class Settings
     public static function rules(string $prefix = 'settings'): array
     {
         return [
-            $prefix => ['sometimes', 'array:pass,attempts,reveal,shuffle,shuffle_options'],
+            $prefix => ['sometimes', 'array:pass,attempts,reveal,shuffle,shuffle_options,minutes,opens_at,closes_at'],
             "{$prefix}.pass" => ['sometimes', 'integer', 'min:0', 'max:100'],
             "{$prefix}.attempts" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             "{$prefix}.reveal" => ['sometimes', Rule::in(self::REVEALS)],
             "{$prefix}.shuffle" => ['sometimes', 'boolean'],
             "{$prefix}.shuffle_options" => ['sometimes', 'boolean'],
+            "{$prefix}.minutes" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.self::LONGEST],
+            "{$prefix}.opens_at" => ['sometimes', 'nullable', 'date'],
+            "{$prefix}.closes_at" => ['sometimes', 'nullable', 'date'],
         ];
     }
 }

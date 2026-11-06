@@ -4,9 +4,12 @@ import { currentProject } from '@/lib/projects';
 import { xsrfToken } from '@/lib/utils';
 import * as attemptRoutes from '@/routes/exercises/attempts';
 import * as exerciseRoutes from '@/routes/exercises';
+import * as regradeRoutes from '@/routes/exercises/regrade';
+import * as regradesRoutes from '@/routes/exercises/regrades';
 import * as publicRoutes from '@/routes/notes/public/exercises';
 import * as projectExerciseRoutes from '@/routes/projects/exercises';
 import sharedRoutes from '@/routes/exercises/public';
+import type { Partial } from './partialMarks';
 
 // An exercise as the server keeps it and sends it, and the calls that do
 // one and keep one (App\Http\Controllers\Exercise). The right answers are
@@ -35,6 +38,23 @@ export type Settings = {
     shuffle: boolean;
     // Each choice question's options (an order and pairs always are)
     shuffle_options: boolean;
+    // How long one try has; null for as long as they like
+    minutes: number | null;
+    // When it can be done between, in ISO 8601; null for any time
+    opens_at: string | null;
+    closes_at: string | null;
+};
+
+/** When it can be done, as the server has it: its clock, not the page's. */
+export type ExerciseWindow = {
+    state: 'before' | 'open' | 'after';
+    minutes: number | null;
+    opens_at: string | null;
+    closes_at: string | null;
+    // Until this try must be in, when it has an end
+    seconds_left: number | null;
+    // Timed and not begun: pressing Start begins the clock
+    must_start: boolean;
 };
 
 /** Words drawn as a note draws them: the document the server made of them. */
@@ -56,6 +76,8 @@ export type ShownQuestion = {
     items?: Choice[];
     lefts?: Choice[];
     rights?: Choice[];
+    // What each wrong choice takes off, when it gives part of its points
+    penalty?: number;
 };
 
 /** A written answer: what they wrote, then whether they had it. */
@@ -74,7 +96,10 @@ export type Solution = { right: Answer; words: string; why: Doc; model?: Doc };
 /** A written answer seen, not yet marked: the model answer to judge it by. */
 export type Asked = { asks: 'had'; model: Doc };
 
-/** What an answer came to; with the right answer when it may be shown. */
+/**
+ * What an answer came to; with the right answer when it may be shown. Not
+ * wholly right, "points" may still be part of its points.
+ */
 export type Mark = {
     right: boolean;
     points: number;
@@ -89,6 +114,8 @@ export type AttemptShown = {
     passed: boolean;
     started_at: string | null;
     finished_at: string | null;
+    // Marked again by its writer after an answer was fixed: when
+    regraded_at?: string;
 };
 
 export type Mine = {
@@ -103,6 +130,7 @@ export type Doing = {
     title: string;
     intro: Doc;
     settings: Settings;
+    window?: ExerciseWindow;
     total: number;
     questions: ShownQuestion[];
     attempt: {
@@ -161,6 +189,8 @@ export type Question = {
     accepted?: string[];
     items?: Item[];
     pairs?: Pair[];
+    // Part of its points for an answer not wholly right (lib/partialMarks)
+    partial?: Partial;
 };
 
 export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
@@ -570,13 +600,20 @@ export type Results = {
         attempts: number;
         best: AttemptShown;
         last_at: string | null;
+        // Their best regraded: what it was before
+        was?: { percent: number; at: string; by: string | null } | null;
     }[];
+    // Some question gives part of its points: show points, not just percents
+    partial?: boolean;
     questions: {
         id: string;
         number: number;
         kind: QuestionKind;
         prompt: string;
         right: number;
+        // Not wholly right, given part of its points
+        partly?: number;
+        points?: number;
         of: number;
     }[];
     attempts: number;
@@ -584,6 +621,84 @@ export type Results = {
 
 export const loadResults = (ref: string) =>
     call<Results>(exerciseRoutes.results.url(ref));
+
+// ---- regrading: tries marked again after an answer is fixed ----
+
+/** A try's score, as a regrade says it. */
+export type Scored = {
+    score: number;
+    total: number;
+    percent: number;
+    passed?: boolean;
+};
+
+/** What a regrade would do now (App\Support\Exercise\Regrade::preview). */
+export type RegradePreview = {
+    attempts: number;
+    changes: number;
+    up: number;
+    down: number;
+    // Points and percent on average, across every try handed in
+    from: number;
+    to: number;
+    percent_from: number;
+    percent_to: number;
+    passed_from: number;
+    passed_to: number;
+    // Answers kept as they were: their changing values no longer suit
+    kept: number;
+    // Why it can't be done now
+    blocked: string | null;
+    // Done on the queue, there are so many
+    queued: boolean;
+    tries: { name: string; guest: boolean; from: Scored; to: Scored }[];
+    // What the preview saw: sent back to regrade
+    key: string;
+};
+
+export type RegradeRun = {
+    run: string;
+    by: string | null;
+    at: string;
+    of: {
+        attempts: number;
+        changes: number;
+        from: number;
+        to: number;
+        percent_from: number;
+        percent_to: number;
+    } | null;
+    undone_at: string | null;
+    undone_by: string | null;
+    changed: number;
+    can_undo: boolean;
+    tries: { name: string; from: Scored; to: Scored | null }[];
+};
+
+export type RegradeRecord = {
+    running: { by: string; at: string } | null;
+    problem: string | null;
+    runs: RegradeRun[];
+};
+
+export const previewRegrade = (ref: string) =>
+    call<RegradePreview>(regradeRoutes.preview.url(ref));
+
+export const regrade = (ref: string, key: string) =>
+    call<{
+        done?: RegradePreview & { run: string };
+        queued?: true;
+        record: RegradeRecord;
+    }>(regradeRoutes.store.url(ref), 'POST', { key });
+
+export const loadRegrades = (ref: string) =>
+    call<RegradeRecord>(regradesRoutes.index.url(ref));
+
+export const undoRegrade = (ref: string, run: string) =>
+    call<{ undone: number; record: RegradeRecord }>(
+        regradesRoutes.destroy.url({ exercise: ref, run }),
+        'DELETE',
+    );
 
 /** The ```exercise block's text, as App\Support\Note\NoteExercises reads it. */
 export const writeFence = (ref: string, title: string) =>

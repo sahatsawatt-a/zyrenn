@@ -1,11 +1,20 @@
 <script setup lang="ts">
-import { useDebounceFn } from '@vueuse/core';
-import { Check, ChevronDown, Lightbulb, RotateCcw, Send, X } from '@lucide/vue';
+import { useDebounceFn, useIntervalFn } from '@vueuse/core';
+import {
+    Check,
+    ChevronDown,
+    Lightbulb,
+    RotateCcw,
+    Send,
+    Timer,
+    X,
+} from '@lucide/vue';
 import { computed, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import DocView from '@/features/chat/components/DocView.vue';
 import { ExerciseError } from '../lib/exercises';
+import { points } from '../lib/partialMarks';
 import type {
     Answer,
     Doc,
@@ -26,7 +35,9 @@ import QuestionAnswer from './QuestionAnswer.vue';
 // are kept as they change and the try is handed in at the end. A written
 // answer is checked whatever the exercise shows: its model answer comes
 // back, the doer says whether they had it, and that stays said. A try is
-// started by the first answer. Through a public link nothing is kept.
+// started by the first answer, or when timed, by pressing Start: only then
+// do the questions come and the clock run, the server's clock, so reloading
+// gains nothing. Through a public link nothing is kept.
 const props = withDefaults(
     defineProps<{
         doing: Doing;
@@ -46,6 +57,74 @@ const emit = defineEmits<{
 
 const settings = computed(() => props.doing.settings);
 const each = computed(() => settings.value.reveal === 'each');
+const timing = computed(() => props.doing.window);
+// Closed, with no try going: it can only be looked at
+const closed = computed(
+    () => timing.value?.state === 'after' && attemptId.value === null,
+);
+// Waiting on Start, or on the day it opens: the questions haven't come
+const notYet = computed(
+    () =>
+        (timing.value?.state === 'before' || timing.value?.must_start) &&
+        attemptId.value === null &&
+        !finished.value,
+);
+
+// ---- the clock, counted from what the server says is left ----
+const secondsLeft = ref<number | null>(null);
+let endsAt = 0;
+
+const setClock = (seconds: number | null | undefined) => {
+    secondsLeft.value = seconds ?? null;
+    endsAt =
+        seconds === null || seconds === undefined
+            ? 0
+            : performance.now() + seconds * 1000;
+};
+
+setClock(props.doing.window?.seconds_left);
+
+useIntervalFn(() => {
+    if (secondsLeft.value === null || finished.value) {
+        return;
+    }
+
+    secondsLeft.value = Math.max(
+        0,
+        Math.ceil((endsAt - performance.now()) / 1000),
+    );
+
+    if (secondsLeft.value === 0 && attemptId.value !== null && !busy.value) {
+        toast.info('Time is up, so it’s handed in.');
+        void handIn();
+    }
+}, 500);
+
+const clock = computed(() => {
+    const seconds = secondsLeft.value ?? 0;
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const tens = (value: number) => String(value).padStart(2, '0');
+
+    return hours
+        ? `${hours}:${tens(minutes)}:${tens(seconds % 60)}`
+        : `${minutes}:${tens(seconds % 60)}`;
+});
+
+async function startTimed() {
+    busy.value = true;
+
+    try {
+        const started = await props.doer.start();
+
+        attemptId.value = started.attempt.id;
+        emit('reloaded', started.doing);
+    } catch (thrown) {
+        fail(thrown);
+    } finally {
+        busy.value = false;
+    }
+}
 
 const attemptId = ref<number | null>(props.doing.attempt?.id ?? null);
 const answers = reactive<Record<string, Answer>>({
@@ -71,6 +150,7 @@ watch(
         replace(marks, doing.attempt?.marks ?? {});
         replace(models, doing.attempt?.models ?? {});
         result.value = null;
+        setClock(doing.window?.seconds_left);
     },
 );
 
@@ -112,6 +192,7 @@ const locked = (question: ShownQuestion) =>
     busy.value ||
     finished.value ||
     spent.value ||
+    closed.value ||
     said(question) ||
     (each.value && marks[question.id] !== undefined);
 
@@ -121,14 +202,22 @@ const total = computed(() => props.doing.total);
 const answered = computed(
     () => props.doing.questions.filter((q) => markOf(q) !== undefined).length,
 );
+// Part of a point added in hundredths, as the server adds it: 2.01, not 2.0100000000000002
 const scored = computed(() =>
     result.value
         ? result.value.attempt.score
         : props.doing.questions.reduce(
-              (sum, q) => sum + (markOf(q)?.points ?? 0),
+              (sum, q) => sum + Math.round((markOf(q)?.points ?? 0) * 100),
               0,
-          ),
+          ) / 100,
 );
+
+/** Not wholly right, but given part of its points. */
+const partly = (question: ShownQuestion) => {
+    const mark = markOf(question);
+
+    return !!mark && !mark.right && mark.points > 0;
+};
 const percent = computed(() =>
     total.value ? Math.floor((scored.value * 100) / total.value) : 100,
 );
@@ -354,7 +443,11 @@ const when = (iso: string | null) =>
             <b v-if="titled" class="min-w-0 truncate">{{
                 doing.title || 'Exercise'
             }}</b>
-            <span class="exercise-score" data-test="exercise-score">
+            <span
+                v-if="!notYet"
+                class="exercise-score"
+                data-test="exercise-score"
+            >
                 <span class="exercise-meter" aria-hidden="true"
                     ><i
                         :style="{
@@ -390,8 +483,62 @@ const when = (iso: string | null) =>
             <DocView :doc="doing.intro" full />
         </div>
 
+        <!-- The time left, kept in sight as they scroll -->
         <p
-            v-if="!doing.questions.length"
+            v-if="secondsLeft !== null && attemptId !== null && !finished"
+            class="bg-background sticky top-0 z-10 flex items-center gap-2 border-b px-4 py-2 text-sm font-medium tabular-nums"
+            :class="{ 'text-destructive': secondsLeft <= 60 }"
+            role="timer"
+            data-test="exercise-clock"
+        >
+            <Timer class="size-4 shrink-0" /> {{ clock }} left
+        </p>
+
+        <div
+            v-if="notYet || closed"
+            class="grid justify-items-center gap-3 px-4 py-6 text-center text-sm"
+            data-test="exercise-waiting"
+        >
+            <p v-if="timing?.state === 'before'">
+                Opens {{ when(timing.opens_at) }}.
+            </p>
+            <p v-else-if="closed">
+                Closed {{ when(timing?.closes_at ?? null) }}.
+            </p>
+            <p v-else-if="!doer.kept">
+                This one is timed, so it can’t be done from this link.
+            </p>
+            <template v-else>
+                <p>
+                    You’ll have {{ timing?.minutes }}
+                    {{ timing?.minutes === 1 ? 'minute' : 'minutes' }} from when
+                    you start. The questions show then.
+                    <template v-if="timing?.closes_at">
+                        It closes {{ when(timing.closes_at) }}.
+                    </template>
+                </p>
+                <Button
+                    size="sm"
+                    :disabled="busy || left === 0"
+                    data-test="exercise-start"
+                    @click="startTimed"
+                >
+                    <Timer /> Start
+                </Button>
+                <p v-if="left === 0" class="text-muted-foreground text-xs">
+                    You have used every try this exercise allows.
+                </p>
+            </template>
+            <p
+                v-if="timing?.state === 'before' && timing.closes_at"
+                class="text-muted-foreground text-xs"
+            >
+                It closes {{ when(timing.closes_at) }}.
+            </p>
+        </div>
+
+        <p
+            v-else-if="!doing.questions.length"
             class="text-muted-foreground px-4 py-6 text-center text-sm"
         >
             No questions yet.
@@ -411,7 +558,9 @@ const when = (iso: string | null) =>
                         'exercise-number-right':
                             markOf(question)?.right === true,
                         'exercise-number-wrong':
-                            markOf(question)?.right === false,
+                            markOf(question)?.right === false &&
+                            !partly(question),
+                        'exercise-number-part': partly(question),
                     }"
                 >
                     <Check
@@ -419,7 +568,10 @@ const when = (iso: string | null) =>
                         class="size-3.5"
                     />
                     <X
-                        v-else-if="markOf(question)?.right === false"
+                        v-else-if="
+                            markOf(question)?.right === false &&
+                            !partly(question)
+                        "
                         class="size-3.5"
                     />
                     <template v-else>{{ at + 1 }}</template>
@@ -431,9 +583,24 @@ const when = (iso: string | null) =>
                         full
                     />
                     <span
-                        v-if="question.points !== 1"
+                        v-if="partly(question)"
+                        class="text-muted-foreground text-xs font-normal"
+                        data-test="exercise-part-points"
+                        >{{ points(markOf(question)!.points) }} of
+                        {{ question.points }}
+                        {{ question.points === 1 ? 'point' : 'points' }}</span
+                    >
+                    <span
+                        v-else-if="question.points !== 1"
                         class="text-muted-foreground text-xs font-normal"
                         >{{ question.points }} points</span
+                    >
+                    <span
+                        v-if="question.penalty && !markOf(question)"
+                        class="text-muted-foreground text-xs font-normal"
+                        data-test="exercise-penalty"
+                        >{{ question.points !== 1 ? ' · ' : '' }}each wrong
+                        choice takes off {{ points(question.penalty) }}</span
                     >
                 </div>
             </div>
@@ -484,7 +651,8 @@ const when = (iso: string | null) =>
         <div class="exercise-foot">
             <span class="exercise-hint" data-test="exercise-best">
                 <template v-if="result">
-                    {{ result.attempt.score }} of {{ result.attempt.total }} ·
+                    {{ points(result.attempt.score) }} of
+                    {{ result.attempt.total }} ·
                     {{ result.attempt.percent }}%<template
                         v-if="settings.reveal === 'never'"
                     >
@@ -497,7 +665,12 @@ const when = (iso: string | null) =>
                 <template v-else-if="mine?.best">
                     Your best: {{ mine.best.percent }}%{{
                         mine.best.passed ? ' · passed' : ''
-                    }}
+                    }}<span
+                        v-if="mine.best.regraded_at"
+                        data-test="exercise-regraded"
+                    >
+                        · regraded {{ when(mine.best.regraded_at) }}</span
+                    >
                 </template>
                 <template v-else-if="!doer.kept">
                     Checked as you go; nothing is kept.
@@ -515,7 +688,13 @@ const when = (iso: string | null) =>
             </span>
 
             <Button
-                v-if="!finished && !spent && (!each || answered > 0)"
+                v-if="
+                    !finished &&
+                    !spent &&
+                    !closed &&
+                    !notYet &&
+                    (!each || answered > 0)
+                "
                 size="sm"
                 :variant="each ? 'outline' : 'default'"
                 :disabled="
@@ -527,7 +706,7 @@ const when = (iso: string | null) =>
                 <Send /> Hand in
             </Button>
             <Button
-                v-if="finished && left !== 0"
+                v-if="finished && left !== 0 && timing?.state !== 'after'"
                 size="sm"
                 variant="outline"
                 :disabled="busy"
@@ -561,6 +740,12 @@ const when = (iso: string | null) =>
                 >
                     <span class="tabular-nums">{{ one.percent }}%</span>
                     <span v-if="one.passed" class="text-success">passed</span>
+                    <span
+                        v-if="one.regraded_at"
+                        class="text-muted-foreground"
+                        data-test="exercise-try-regraded"
+                        >regraded</span
+                    >
                     <span class="text-muted-foreground ml-auto">{{
                         when(one.finished_at)
                     }}</span>
@@ -655,6 +840,20 @@ const when = (iso: string | null) =>
 .exercise-number-right {
     color: var(--success);
     background-color: color-mix(in oklch, var(--success) 14%, transparent);
+}
+
+/* Part of its points: amber, Tailwind's 700 on light and 400 on dark */
+.exercise-number-part {
+    color: oklch(0.555 0.163 49);
+    background-color: color-mix(
+        in oklch,
+        oklch(0.769 0.188 70) 18%,
+        transparent
+    );
+}
+
+:global(.dark) .exercise-number-part {
+    color: oklch(0.828 0.189 84);
 }
 
 .exercise-number-wrong {

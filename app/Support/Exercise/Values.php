@@ -378,6 +378,28 @@ final class Values
     }
 
     /**
+     * The question filled in with exactly the values a try kept, or null when
+     * they no longer suit it -- never others drawn instead: for marking a try
+     * again against what it was asked (Regrade).
+     *
+     * @param  array<string, mixed>  $question
+     * @param  array<string, mixed>  $kept
+     * @return array<string, mixed>|null
+     */
+    public static function askedExactly(array $question, array $kept): ?array
+    {
+        if (! self::changes($question) || ! self::sameNames($question['vars'], $kept)) {
+            return null;
+        }
+
+        try {
+            return self::filled($question, $kept);
+        } catch (FormulaError) {
+            return null;
+        }
+    }
+
+    /**
      * @param  list<array<string, mixed>>  $questions
      * @param  array<string, array<string, mixed>>  $kept  by question id
      * @return list<array<string, mixed>>

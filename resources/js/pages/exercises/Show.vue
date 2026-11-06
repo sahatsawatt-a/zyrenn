@@ -128,7 +128,8 @@ watch(tab, async (now, was) => {
         await editor.value?.flush();
     }
 
-    if (now === 'do' && stale) {
+    // Back from Results, where a regrade may have changed their own tries
+    if (now === 'do' && (stale || was === 'results')) {
         stale = false;
         router.reload({ only: ['doing', 'exercise'] });
     }

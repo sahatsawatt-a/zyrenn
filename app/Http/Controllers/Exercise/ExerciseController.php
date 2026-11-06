@@ -18,10 +18,13 @@ use App\Support\Folders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 class ExerciseController extends Controller
 {
@@ -131,6 +134,27 @@ class ExerciseController extends Controller
         Gate::authorize('update', $exercise);
 
         return response()->json(Results::of($exercise));
+    }
+
+    /**
+     * The same as a spreadsheet to download.
+     */
+    public function resultsCsv(Exercise $exercise): HttpResponse
+    {
+        Gate::authorize('update', $exercise);
+
+        $name = str_replace(['/', '\\'], '-', trim($exercise->title) ?: 'Exercise').' results.csv';
+
+        // A byte-order mark, so a spreadsheet opens Thai names correctly
+        return response("\u{FEFF}".Results::csv($exercise), 200, [
+            'Content-Type' => 'text/csv; charset=utf-8',
+            'Content-Disposition' => HeaderUtils::makeDisposition(
+                HeaderUtils::DISPOSITION_ATTACHMENT,
+                $name,
+                (Str::slug($exercise->title) ?: 'exercise').'-results.csv',
+            ),
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /**

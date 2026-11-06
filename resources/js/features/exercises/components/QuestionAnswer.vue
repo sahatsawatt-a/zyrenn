@@ -19,6 +19,7 @@ import type {
     ShownQuestion,
     Written,
 } from '../lib/exercises';
+import { points } from '../lib/partialMarks';
 
 // One question's answer, as its kind takes it: an option, several, true or
 // false, a number, words, an order put right with arrows, pairs chosen from
@@ -46,6 +47,10 @@ const emit = defineEmits<{
 }>();
 
 const solution = computed(() => props.mark?.solution);
+// Not wholly right, but given part of its points
+const partly = computed(
+    () => !!props.mark && !props.mark.right && props.mark.points > 0,
+);
 const right = computed(() => solution.value?.right);
 
 const textOf = (choice: Choice) => choice.text;
@@ -340,7 +345,9 @@ const check = () => {
                     mark
                         ? mark.right
                             ? 'border-success'
-                            : 'border-destructive'
+                            : partly
+                              ? 'border-amber-500'
+                              : 'border-destructive'
                         : ''
                 "
                 data-test="exercise-typed"
@@ -496,10 +503,22 @@ const check = () => {
         <div
             v-if="mark"
             class="text-sm font-semibold"
-            :class="mark.right ? 'text-success' : 'text-destructive-on-surface'"
+            :class="
+                mark.right
+                    ? 'text-success'
+                    : partly
+                      ? 'text-amber-700 dark:text-amber-400'
+                      : 'text-destructive-on-surface'
+            "
             data-test="exercise-verdict"
         >
-            {{ mark.right ? 'Right.' : 'Not quite.' }}
+            {{
+                mark.right
+                    ? 'Right.'
+                    : partly
+                      ? `Partly right: ${points(mark.points)} of ${question.points} ${question.points === 1 ? 'point' : 'points'}.`
+                      : 'Not quite.'
+            }}
         </div>
 
         <!-- The right answer, where it was not shown on the answer itself -->

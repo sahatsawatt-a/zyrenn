@@ -15,7 +15,7 @@ use Illuminate\Support\Str;
 final class Results
 {
     /**
-     * @return array{people: list<array<string, mixed>>, questions: list<array<string, mixed>>, attempts: int}
+     * @return array{people: list<array<string, mixed>>, questions: list<array<string, mixed>>, attempts: int, partial: bool}
      */
     public static function of(Exercise $exercise): array
     {
@@ -47,6 +47,12 @@ final class Results
                 'key' => substr(hash('sha256', (string) $whose), 0, 12),
                 'attempts' => $tries->count(),
                 'best' => $best->shown(),
+                // Which questions they had right in it, for the spreadsheet
+                'marks' => array_map(fn (array $mark) => $mark['right'], $best->questionMarks()),
+                // And what each came to, part of its points too
+                'earned' => array_map(fn (array $mark) => PartialMarks::tidy($mark['points']), $best->questionMarks()),
+                // Regraded, and what their best was before
+                'was' => ($regraded = $best->regraded()) !== null ? ['percent' => $regraded['was']['percent'], 'at' => $regraded['at'], 'by' => $regraded['by_name']] : null,
                 'last_at' => $last->finished_at?->toIso8601String(),
             ];
         }
@@ -62,10 +68,81 @@ final class Results
                 'kind' => $question['kind'],
                 'prompt' => Str::limit(trim((string) preg_replace('/\s+/', ' ', $question['prompt'])), 140),
                 'right' => count(array_filter($answered, fn (ExerciseAttempt $attempt) => (bool) ($attempt->marks[$question['id']]['right'] ?? false))),
+                // Not wholly right, and given part of its points
+                'partly' => count(array_filter($answered, fn (ExerciseAttempt $attempt) => ! ($attempt->marks[$question['id']]['right'] ?? false) && ($attempt->marks[$question['id']]['points'] ?? 0) > 0)),
+                'points' => (int) $question['points'],
                 'of' => count($answered),
             ];
         }, $exercise->live(), array_keys($exercise->live()));
 
-        return ['people' => $people, 'questions' => $questions, 'attempts' => $done->count()];
+        return [
+            'people' => $people,
+            'questions' => $questions,
+            'attempts' => $done->count(),
+            // Some question gives part of its points, or some best has part of one
+            'partial' => array_any($exercise->live(), fn (array $question) => isset($question['partial']))
+                || array_any($bests, fn (ExerciseAttempt $attempt) => PartialMarks::hasFraction($attempt->questionMarks())),
+        ];
+    }
+
+    /**
+     * The same as a spreadsheet, a person a row and a question a column, for
+     * a gradebook. 1 for right, 0 for wrong, nothing when their best try never
+     * came to it. When questions give part of their points, each column is the
+     * points it came to instead, its heading saying out of how many.
+     */
+    public static function csv(Exercise $exercise): string
+    {
+        $results = self::of($exercise);
+        $questions = array_column($results['questions'], 'id');
+        $points = $results['partial'];
+
+        $rows = [[
+            'Name', 'Email', 'Guest', 'Tries', 'Score', 'Out of', 'Percent', 'Passed', 'Last handed in',
+            ...array_map(fn (array $question) => 'Q'.$question['number'].($points ? ' (of '.$question['points'].')' : ''), $results['questions']),
+        ]];
+
+        foreach ($results['people'] as $person) {
+            $rows[] = [
+                $person['name'],
+                (string) $person['email'],
+                $person['guest'] ? 'yes' : 'no',
+                $person['attempts'],
+                $person['best']['score'],
+                $person['best']['total'],
+                $person['best']['percent'],
+                $person['best']['passed'] ? 'yes' : 'no',
+                (string) $person['last_at'],
+                ...array_map(
+                    fn (string $id) => match (true) {
+                        ! isset($person['marks'][$id]) => '',
+                        $points => $person['earned'][$id],
+                        default => (int) $person['marks'][$id],
+                    },
+                    $questions,
+                ),
+            ];
+        }
+
+        return implode("\r\n", array_map(
+            fn (array $row) => implode(',', array_map(self::cell(...), $row)),
+            $rows,
+        ));
+    }
+
+    /**
+     * One value as a cell. A guest's name is whatever they typed, and a
+     * spreadsheet would run one starting = + - or @ as a formula: it goes in
+     * as words. Numbers stay numbers.
+     */
+    private static function cell(int|float|string|null $value): string
+    {
+        $text = (string) $value;
+
+        if (is_string($value) && preg_match('/^[=+\-@\t\r]/', $text)) {
+            $text = "'".$text;
+        }
+
+        return preg_match('/[",\r\n]/', $text) ? '"'.str_replace('"', '""', $text).'"' : $text;
     }
 }

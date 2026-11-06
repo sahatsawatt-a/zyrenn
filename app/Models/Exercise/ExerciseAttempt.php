@@ -3,6 +3,7 @@
 namespace App\Models\Exercise;
 
 use App\Models\User;
+use App\Support\Exercise\PartialMarks;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
@@ -21,7 +22,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $guest_name
  * @property string|null $guest_key
  * @property array<string, mixed> $answers
- * @property array<string, array{right: bool, points: int}> $marks
+ * @property array<string, mixed> $marks by question id {right, points}: "right" is wholly right, "points" may be part of its points (Support\Exercise\PartialMarks); and under REGRADES, what it was before each regrade (questionMarks() for the marks alone)
  * @property array<string, array<string, mixed>>|null $drawn the values its changing questions came out with, by question id
  * @property int $seed
  * @property int $score
@@ -33,6 +34,12 @@ use Illuminate\Support\Carbon;
  */
 class ExerciseAttempt extends Model
 {
+    /**
+     * Where its marks keep what it was before each regrade (Support\Exercise\Regrade),
+     * oldest first: a key no question id can be, as an id has no "#".
+     */
+    public const REGRADES = '#regrades';
+
     /**
      * A guest's secret goes nowhere it is sent.
      *
@@ -93,20 +100,67 @@ class ExerciseAttempt extends Model
     }
 
     /**
-     * The try as its maker's list shows it.
+     * What it scored. The score column holds whole points; a try with part of
+     * a point in it (Support\Exercise\PartialMarks) is its marks added up.
+     */
+    public function earned(): int|float
+    {
+        $marks = $this->questionMarks();
+
+        return PartialMarks::hasFraction($marks) ? PartialMarks::sum($marks) : $this->score;
+    }
+
+    /**
+     * What each question came to, by its id, without what it was before any regrade.
      *
-     * @return array{id: int, score: int, total: int, percent: int, passed: bool, started_at: string|null, finished_at: string|null}
+     * @return array<string, array<string, mixed>> each {right, points}, as kept
+     */
+    public function questionMarks(): array
+    {
+        return array_diff_key($this->marks ?? [], [self::REGRADES => true]);
+    }
+
+    /**
+     * Each regrade of it, oldest first: who, when, and what it was before.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function regrades(): array
+    {
+        $kept = ($this->marks ?? [])[self::REGRADES] ?? [];
+
+        return is_array($kept) ? array_values(array_filter($kept, is_array(...))) : [];
+    }
+
+    /**
+     * The regrade it stands at now, not undone, if any.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function regraded(): ?array
+    {
+        $standing = array_filter($this->regrades(), fn (array $one) => ! isset($one['undone_at']));
+
+        return $standing === [] ? null : end($standing);
+    }
+
+    /**
+     * The try as its maker's list shows it: and when it was last regraded, if
+     * it stands regraded.
+     *
+     * @return array{id: int, score: int|float, total: int, percent: int, passed: bool, started_at: string|null, finished_at: string|null, regraded_at?: string}
      */
     public function shown(): array
     {
         return [
             'id' => $this->id,
-            'score' => $this->score,
+            'score' => $this->earned(),
             'total' => $this->total,
             'percent' => $this->percent,
             'passed' => $this->passed,
             'started_at' => $this->started_at->toIso8601String(),
             'finished_at' => $this->finished_at?->toIso8601String(),
+            ...(($regraded = $this->regraded()) !== null ? ['regraded_at' => (string) $regraded['at']] : []),
         ];
     }
 }

@@ -44,13 +44,25 @@ Under each box, what you type is drawn as it will look, including maths like `$x
 
 Questions and options can be shuffled, so two tries don't look the same. You can turn this on or off for each question, which is useful when options like "All of the above" have to stay last.
 
+## Part marks
+
+**Where to find it:** Menu > **Exercises** > open one > **Edit** > open a question > **More: points, part marks, a hint** > **Part marks**.
+
+Without it, a question gives all its points or none. Turn it on to give some points for an answer that is partly right. It works on three kinds:
+
+- **Several choices:** **Each right choice earns** some points, and **Each wrong choice takes off** some. Leave the first empty to share the question's points evenly. A question never goes below 0, and all the right choices with no wrong one always earn all its points. People see how much a wrong choice takes off before they choose.
+- **Number:** add a band, such as **Within** 5% **earns** 50% of the points. An answer inside **Give or take** still earns all of them. You can add up to five bands, each wider than the one before and earning less. A number whose values change each try is measured against the value that try was given.
+- **Match:** **Each pair right earns** some points, shared evenly if left empty.
+
+Points are kept to two decimal places. The score shows as, for example, **3.5 of 7**, and its percent is rounded down.
+
 ## Settings
 
 Under **Settings** you can set a **Pass mark**, and write the intro people see before they start.
 
 ## Editing an exercise someone is doing
 
-If you reword a question while someone has it open, their answer isn't marked against wording they never saw. Their page shows the new wording and asks again. Fixing only the answer takes effect without that step.
+If you reword a question while someone has it open, their answer isn't marked against wording they never saw. Their page shows the new wording and asks again. Fixing only the answer takes effect without that step. Tries already handed in keep their scores until you regrade them, from **Results**.
 
 ## Good questions
 

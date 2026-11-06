@@ -73,16 +73,22 @@ final class Marking
     }
 
     /**
-     * What a question's answer is worth: its points when right.
+     * What a question's answer is worth: its points when right. Not wholly
+     * right, a question whose writer asked for it gives part of them
+     * (PartialMarks); any other gives nothing, as it always has.
      *
      * @param  array<string, mixed>  $question
-     * @return array{right: bool, points: int}
+     * @return array{right: bool, points: int|float}
      */
     public static function mark(array $question, mixed $answer): array
     {
         $right = self::right($question, $answer);
 
-        return ['right' => $right, 'points' => $right ? (int) $question['points'] : 0];
+        if ($right || ! isset($question['partial'])) {
+            return ['right' => $right, 'points' => $right ? (int) $question['points'] : 0];
+        }
+
+        return ['right' => false, 'points' => PartialMarks::earned($question, $answer)];
     }
 
     /**

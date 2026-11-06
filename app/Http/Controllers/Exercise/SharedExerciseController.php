@@ -7,6 +7,7 @@ use App\Models\Exercise\Exercise;
 use App\Models\Note\Note;
 use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
+use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\QuestionChanged;
 use App\Support\Note\NoteExercises;
 use Illuminate\Http\JsonResponse;
@@ -45,6 +46,8 @@ class SharedExerciseController extends Controller
             return response()->json(Attempts::check($exercise, $validated['answers'], $validated['finished'], $validated['seed'] ?? 1, $validated['asked'] ?? []));
         } catch (QuestionChanged $changed) {
             return response()->json(['message' => $changed->getMessage(), 'changed' => true], 409);
+        } catch (ExerciseProblem $problem) {
+            return response()->json(['message' => $problem->getMessage()], 422);
         }
     }
 

@@ -27,6 +27,7 @@ final class Doing
         $seed = $open !== null ? $open->seed : ($who ? Attempts::seed($exercise, $who) : random_int(1, 2_000_000_000));
         // Those whose values change, filled in as this try asks them
         $questions = Values::allAsked($exercise->live(), $seed, $open->drawn ?? []);
+        $window = Window::shown($rules, $open);
 
         if ($rules['shuffle']) {
             $questions = Questions::shuffled($questions, $seed, 'questions');
@@ -38,7 +39,9 @@ final class Doing
             'intro' => Questions::doc($exercise->intro),
             'settings' => $rules,
             'total' => $exercise->total(),
-            'questions' => array_map(fn (array $question) => Questions::shown($question, $seed, $rules['shuffle_options']), $questions),
+            'window' => $window,
+            // Unseen until it has opened and, when timed, until the clock has started
+            'questions' => ! $editable && ($window['state'] === 'before' || $window['must_start']) ? [] : array_map(fn (array $question) => Questions::shown($question, $seed, $rules['shuffle_options']), $questions),
             'attempt' => $open ? Attempts::going($open, $exercise) : null,
             'mine' => $who ? self::mine($exercise, $who) : null,
             'key' => $editable ? self::key($questions) : null,

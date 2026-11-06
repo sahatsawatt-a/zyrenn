@@ -134,7 +134,7 @@ class ExerciseTest extends TestCase
 
         $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
         $exercise->refresh();
-        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false, 'shuffle_options' => false], $exercise->rules());
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
         $this->assertCount(3, $exercise->live());
         $this->assertSame(3, $exercise->total());
 

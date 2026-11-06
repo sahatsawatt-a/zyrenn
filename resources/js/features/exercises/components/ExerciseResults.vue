@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import { LoaderCircle } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { Download, LoaderCircle } from '@lucide/vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
+import { Button } from '@/components/ui/button';
+import { csv } from '@/routes/exercises/results';
 import { loadResults } from '../lib/exercises';
 import type { Results } from '../lib/exercises';
+import { points } from '../lib/partialMarks';
+import ExerciseRegrade from './ExerciseRegrade.vue';
+import RegradeHistory from './RegradeHistory.vue';
 
 // How everyone has done, for the exercise's owners and editors: each
 // person's best and how many tries they handed in -- a guest who did it
@@ -13,14 +18,23 @@ const props = defineProps<{ refId: string }>();
 const results = ref<Results | null>(null);
 const problem = ref('');
 
-onMounted(async () => {
+const load = async () => {
     try {
         results.value = await loadResults(props.refId);
     } catch (thrown) {
         problem.value =
             thrown instanceof Error ? thrown.message : 'Couldn’t load them.';
     }
-});
+};
+
+onMounted(load);
+
+// Regraded: the scores again, and the record of regrades with it
+const regrades =
+    useTemplateRef<InstanceType<typeof RegradeHistory>>('regrades');
+const regraded = async () => {
+    await Promise.all([load(), regrades.value?.reload()]);
+};
 
 const when = (iso: string | null) =>
     iso
@@ -54,11 +68,28 @@ const passed = computed(
         </p>
 
         <template v-else>
-            <p class="text-muted-foreground text-sm">
-                {{ results.people.length }}
-                {{ results.people.length === 1 ? 'person' : 'people' }} ·
-                {{ passed }} passed · {{ results.attempts }}
-                {{ results.attempts === 1 ? 'try' : 'tries' }}
+            <p
+                class="text-muted-foreground flex flex-wrap items-center justify-between gap-2 text-sm"
+            >
+                <span>
+                    {{ results.people.length }}
+                    {{ results.people.length === 1 ? 'person' : 'people' }} ·
+                    {{ passed }} passed · {{ results.attempts }}
+                    {{ results.attempts === 1 ? 'try' : 'tries' }}
+                </span>
+                <span class="flex flex-wrap gap-2">
+                    <ExerciseRegrade :ref-id="refId" @regraded="regraded" />
+                    <Button
+                        as="a"
+                        size="sm"
+                        variant="outline"
+                        :href="csv.url(refId)"
+                        download
+                        data-test="exercise-results-csv"
+                    >
+                        <Download /> Spreadsheet
+                    </Button>
+                </span>
             </p>
 
             <section class="grid gap-1">
@@ -81,6 +112,13 @@ const passed = computed(
                                 >guest</span
                             >
                         </span>
+                        <span
+                            v-if="results.partial"
+                            class="text-muted-foreground tabular-nums"
+                            data-test="exercise-result-points"
+                            >{{ points(person.best.score) }} of
+                            {{ person.best.total }}</span
+                        >
                         <span class="tabular-nums"
                             >{{ person.best.percent }}%</span
                         >
@@ -98,7 +136,13 @@ const passed = computed(
                             class="text-muted-foreground w-full text-xs sm:w-auto"
                             >{{ person.attempts }}
                             {{ person.attempts === 1 ? 'try' : 'tries' }} · last
-                            {{ when(person.last_at) }}</span
+                            {{ when(person.last_at)
+                            }}<span
+                                v-if="person.was"
+                                data-test="exercise-result-was"
+                            >
+                                · regraded, was {{ person.was.percent }}%</span
+                            ></span
                         >
                     </li>
                 </ul>
@@ -122,7 +166,10 @@ const passed = computed(
                                 question.prompt
                             }}</span>
                             <span class="shrink-0 tabular-nums"
-                                >{{ question.right }} of {{ question.of }}</span
+                                >{{ question.right }} of {{ question.of
+                                }}<template v-if="question.partly">
+                                    · {{ question.partly }} partly</template
+                                ></span
                             >
                         </div>
                         <span
@@ -137,6 +184,8 @@ const passed = computed(
                     </li>
                 </ul>
             </section>
+
+            <RegradeHistory ref="regrades" :ref-id="refId" @changed="load" />
         </template>
     </div>
 </template>

@@ -4,6 +4,7 @@ use App\Http\Controllers\Exercise\ExerciseAttemptController;
 use App\Http\Controllers\Exercise\ExerciseController;
 use App\Http\Controllers\Exercise\ExerciseFolderController;
 use App\Http\Controllers\Exercise\ExerciseFolderShareController;
+use App\Http\Controllers\Exercise\ExerciseRegradeController;
 use App\Http\Controllers\Exercise\ExerciseShareController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
 use Illuminate\Support\Facades\Route;
@@ -33,6 +34,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('doing', [ExerciseController::class, 'doing'])->name('doing');
         // How everyone did, for its owners and editors
         Route::get('results', [ExerciseController::class, 'results'])->name('results');
+        Route::get('results.csv', [ExerciseController::class, 'resultsCsv'])->name('results.csv');
+        // Tries marked again after an answer is fixed: a preview, the regrade, undone
+        Route::get('regrade', [ExerciseRegradeController::class, 'preview'])->name('regrade.preview');
+        Route::post('regrade', [ExerciseRegradeController::class, 'store'])->name('regrade.store');
+        Route::get('regrades', [ExerciseRegradeController::class, 'index'])->name('regrades.index');
+        Route::delete('regrades/{run}', [ExerciseRegradeController::class, 'destroy'])
+            ->where('run', '[a-z0-9]{8}')->name('regrades.destroy');
         // A question as it would come out, for its writer
         Route::post('preview', [ExerciseController::class, 'preview'])->name('preview');
         // Words being written, drawn, for under what they type
