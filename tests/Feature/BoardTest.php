@@ -78,6 +78,20 @@ class BoardTest extends TestCase
         $this->assertNull($board->content);
     }
 
+    public function test_a_board_made_with_items_none_of_them_a_part_keeps_them_all()
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->post(route('boards.store'), ['title' => 'Plan', 'items' => [
+            ['kind' => 'rect', 'text' => 'Start'],
+            ['kind' => 'text', 'text' => 'Then this'],
+        ]])->assertRedirect();
+
+        $items = $user->boards()->sole()->content['items'] ?? [];
+        $this->assertCount(2, $items);
+        $this->assertSame(['Start', 'Then this'], array_column($items, 'text'));
+    }
+
     public function test_owner_can_view_and_save_a_board()
     {
         $user = User::factory()->create();

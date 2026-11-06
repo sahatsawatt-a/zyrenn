@@ -68,7 +68,10 @@ class BoardController extends Controller
             $board->title = trim((string) $valid['title']);
         }
 
-        if (isset($valid['items'])) {
+        // What was sent, not what was validated: validated() keeps only an
+        // item's keys that have rules (its symbol), so items without one
+        // would look like none
+        if ($request->filled('items')) {
             $board->content = ['items' => self::givenItems($request)];
         }
 
