@@ -33,13 +33,13 @@ final class RunScope implements Callables, Scope
      * formulas don't reach: trigger, input, and what every step before this
      * one gave out, by key.
      *
-     * Not env: the code runner (docker/code) gives code only these, so far.
+     * env too: JavaScript code reads it as env.name (docker/code/run.mjs).
      *
-     * @return array{trigger: mixed, input: mixed, steps: array<string, mixed>}
+     * @return array{trigger: mixed, input: mixed, steps: array<string, mixed>, env: array<string, string>}
      */
     public function all(): array
     {
-        return ['trigger' => $this->trigger, 'input' => $this->input, 'steps' => $this->outputs];
+        return ['trigger' => $this->trigger, 'input' => $this->input, 'steps' => $this->outputs, 'env' => $this->env];
     }
 
     public function lookup(string $name): mixed

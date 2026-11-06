@@ -480,7 +480,7 @@ class WorkflowWorldTest extends TestCase
         // It is handed the code as written, its time, and what a formula could read: nothing else
         Http::assertSent(fn (Request $request) => $request['code'] === $code
             && $request['seconds'] === 3
-            && array_keys($request['data']) === ['trigger', 'input', 'steps']
+            && array_keys($request['data']) === ['trigger', 'input', 'steps', 'env']
             && $request['data']['trigger']['name'] === 'Ada'
             && $request['data']['steps']['sum'] === ['n' => 21]
             && $request['data']['input'] === ['n' => 21]);

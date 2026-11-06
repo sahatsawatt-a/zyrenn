@@ -3,7 +3,8 @@
  * interpreter in WebAssembly, made for this run and gone with the thread.
  *
  * The code is the body of a function. It reads `trigger`, `input`,
- * `node("key")` and `steps` as a workflow's formulas do, may `await`, and
+ * `node("key")`, `steps` and `env` (the workflow's values) as a workflow's
+ * formulas do, may `await`, and
  * what it returns is what the step gives out. `console.log` goes to the run's
  * log. There is nothing else to reach: no fetch, no timers, and require()
  * gives only the libraries the step chose, loaded ahead of its code.
@@ -30,7 +31,7 @@ const logs = [];
 
 // The lines before the code itself, taken off the line an error names
 const BEFORE = 1;
-const source = `(async () => { const require = (name) => { const lib = (globalThis.__libs ?? {})[name]; if (lib === undefined) throw new Error('There is no library "' + name + '" here: a step uses only the libraries chosen for it.'); return lib; }; const __d = JSON.parse(__data); const trigger = __d.trigger, input = __d.input, steps = __d.steps ?? {}; const node = (key) => steps[key]; const __say = (...parts) => __log(parts.map((part) => { if (typeof part === 'string') return part; try { return JSON.stringify(part) ?? String(part); } catch { return String(part); } }).join(' ')); const console = { log: __say, info: __say, warn: __say, error: __say, debug: __say }; const __out = await (async function () { "use strict";
+const source = `(async () => { const require = (name) => { const lib = (globalThis.__libs ?? {})[name]; if (lib === undefined) throw new Error('There is no library "' + name + '" here: a step uses only the libraries chosen for it.'); return lib; }; const __d = JSON.parse(__data); const trigger = __d.trigger, input = __d.input, steps = __d.steps ?? {}, env = __d.env ?? {}; const node = (key) => steps[key]; const __say = (...parts) => __log(parts.map((part) => { if (typeof part === 'string') return part; try { return JSON.stringify(part) ?? String(part); } catch { return String(part); } }).join(' ')); const console = { log: __say, info: __say, warn: __say, error: __say, debug: __say }; const __out = await (async function () { "use strict";
 ${code}
 }).call(undefined); return __out === undefined ? 'null' : (JSON.stringify(__out) ?? 'null'); })()`;
 

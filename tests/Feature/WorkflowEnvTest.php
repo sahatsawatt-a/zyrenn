@@ -12,6 +12,8 @@ use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\Engine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
@@ -106,5 +108,20 @@ class WorkflowEnvTest extends TestCase
             ->assertHasErrors();
         UserServer::actingAs($user)->tool(UpdateWorkflow::class, ['ref_id' => $workflow->ref_id, 'env' => null])->assertOk();
         $this->assertArrayNotHasKey('env', $workflow->fresh()->draft()['settings']);
+    }
+
+    public function test_code_is_handed_the_values_its_run_reads()
+    {
+        config(['queue.default' => 'database']);
+        Http::fake(['code:3000/run' => Http::response(['ok' => true, 'value' => ['url' => 'https://test.example'], 'logs' => []])]);
+        $user = User::factory()->create();
+        $definition = $this->definition();
+        $definition['nodes'][1] = ['id' => 'b2', 'key' => 'work', 'type' => 'data.code', 'position' => ['x' => 300, 'y' => 0], 'config' => ['code' => 'return { url: env.api };']];
+        $workflow = Workflow::factory()->for($user)->create(['definition' => Definition::normalize($definition)]);
+
+        Engine::start($workflow, $workflow->freeze(WorkflowVersion::TEST, $user), $user);
+        $this->work();
+
+        Http::assertSent(fn (Request $request) => $request['data']['env'] === ['api' => 'https://test.example', 'team' => 'Sales']);
     }
 }
