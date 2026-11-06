@@ -477,7 +477,10 @@ const statusLabel = computed(() => {
             :class="isWide ? 'max-w-none' : 'max-w-[800px]'"
         >
             <NoteSequence v-if="sequence" :sequence="sequence" at="top" />
-            <!-- Grows with its words: a long title wraps rather than being cut -->
+            <!-- Grows with its words: a long title wraps rather than being cut.
+                 Room above and below its lines: the font reaches past a line
+                 of this height, and with no room the box scrolls by those
+                 pixels, cutting the top or the bottom of the words -->
             <textarea
                 ref="titleInput"
                 v-model="title"
@@ -488,7 +491,7 @@ const statusLabel = computed(() => {
                 :readonly="
                     !editable || (shared !== null && !shared.synced.value)
                 "
-                class="placeholder:text-muted-foreground/60 field-sizing-content w-full resize-none overflow-hidden bg-transparent text-3xl font-bold tracking-tight break-words outline-none sm:text-4xl print:hidden"
+                class="placeholder:text-muted-foreground/60 field-sizing-content w-full resize-none overflow-hidden bg-transparent py-[0.15em] text-3xl font-bold tracking-tight break-words outline-none sm:text-4xl print:hidden"
                 @input="onTitleInput"
                 @keydown.enter.prevent="focusEditor"
             />

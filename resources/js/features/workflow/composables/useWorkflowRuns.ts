@@ -68,6 +68,13 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
     let refresh: ReturnType<typeof setTimeout> | undefined;
     // The newest picture applied, so an older message arriving late is passed over
     let seq = 0;
+    // What the socket said while a run was being started, before the start
+    // answered with which run it is: a quick worker has its first steps
+    // done, and an AI step writing, by then. Told again once it is on show.
+    let early: (
+        | { kind: 'changed'; news: RunHeard }
+        | { kind: 'text'; news: TextHeard }
+    )[] = [];
 
     const follow = () => {
         clearTimeout(timer);
@@ -136,6 +143,7 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
      */
     async function start(revision: number): Promise<Problem[] | string | null> {
         starting.value = true;
+        early = [];
 
         try {
             const response = await fetch(startRun(refId).url, {
@@ -157,7 +165,24 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
                 return body.message ?? 'It could not be run.';
             }
 
+            // A new run on show: its messages are counted afresh, and what
+            // was heard of it before now is told again
+            seq = 0;
+            writing.value = {};
             run.value = body.run;
+            const missed = early.filter(
+                (one) => one.news.run === body.run.ref_id,
+            );
+            early = [];
+
+            for (const one of missed) {
+                if (one.kind === 'changed') {
+                    heard(one.news);
+                } else {
+                    heardText(one.news);
+                }
+            }
+
             void loadHistory();
             follow();
 
@@ -166,6 +191,7 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
             return 'The connection was lost.';
         } finally {
             starting.value = false;
+            early = [];
         }
     }
 
@@ -231,6 +257,10 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
      */
     function heard(news: RunHeard) {
         if (news.run !== run.value?.ref_id) {
+            if (starting.value) {
+                early.push({ kind: 'changed', news });
+            }
+
             void loadHistory();
 
             return;
@@ -278,6 +308,10 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
      */
     function heardText(news: TextHeard) {
         if (news.run !== run.value?.ref_id) {
+            if (starting.value) {
+                early.push({ kind: 'text', news });
+            }
+
             return;
         }
 
