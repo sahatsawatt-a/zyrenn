@@ -1,4 +1,4 @@
-import { lasts } from '@/lib/mediaEdit';
+import { held } from '@/lib/mediaEdit';
 import type { Piece } from '@/lib/mediaEdit';
 
 // The video editor's pieces worked on at the playhead: which piece it is in,
@@ -12,11 +12,11 @@ export function inPiece(
     let start = 0;
 
     for (const [at, one] of pieces.entries()) {
-        if (time < start + lasts(one) || at === pieces.length - 1) {
+        if (time < start + held(pieces, at) || at === pieces.length - 1) {
             return { at, offset: Math.max(0, time - start) * one.speed };
         }
 
-        start += lasts(one);
+        start += held(pieces, at);
     }
 
     return { at: 0, offset: 0 };
@@ -32,7 +32,9 @@ export function splitAt(pieces: Piece[], time: number): number | null {
         return null;
     }
 
-    pieces.splice(at, 1, { ...one, to: cut }, { ...one, from: cut });
+    // Its transition is into the next piece, so it stays with the second half
+    const { transition: _, ...before } = one;
+    pieces.splice(at, 1, { ...before, to: cut }, { ...one, from: cut });
 
     return at + 1;
 }

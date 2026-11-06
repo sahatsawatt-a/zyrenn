@@ -52,7 +52,11 @@ const draw = () => {
                         base.width,
                         base.height,
                     ),
-                    lookLight(look.light),
+                    // Over whatever an expert has set, which a look leaves
+                    // alone; noise and sharpening don't show at this size
+                    { ...lookLight(look.light), expert: props.edit.expert },
+                    undefined,
+                    { quick: true },
                 ),
                 0,
                 0,
@@ -71,6 +75,7 @@ watch(
         props.edit.flipY,
         JSON.stringify(props.edit.crop),
         JSON.stringify(props.edit.hidden),
+        JSON.stringify(props.edit.expert ?? null),
     ],
     useDebounceFn(draw, 150),
     { immediate: true },

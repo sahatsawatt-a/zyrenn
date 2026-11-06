@@ -2,7 +2,7 @@
 import { useElementSize } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import { X } from '@lucide/vue';
-import type { Hidden, PhotoEdit, Size } from '@/lib/photo';
+import type { Hidden, Histogram, PhotoEdit, Size } from '@/lib/photo';
 import {
     HANDLES,
     HIDDEN_ROUNDING,
@@ -47,12 +47,36 @@ const props = defineProps<{
      * what the crop keeps fills the stage, cut to its shape.
      */
     tool?: 'crop' | 'adjust' | 'hide' | 'mark';
+    /** The kind of file it came as, for the size it is saved at. */
+    mime?: string | null;
+    /** A histogram of the picture is being looked at. */
+    measure?: boolean;
 }>();
 const edit = defineModel<PhotoEdit>('edit', { required: true });
 /** The mark chosen, by its place: the editor's list shows it too. */
 const markChosen = defineModel<number | null>('mark', { default: null });
-/** A drag, or a run of arrow keys, has come to rest. */
-const emit = defineEmits<{ settle: [] }>();
+const emit = defineEmits<{
+    /** A drag, or a run of arrow keys, has come to rest. */
+    settle: [];
+    /** The picture itself is held, or let go, to see the original. */
+    compare: [holding: boolean];
+    /** How its pixels are spread, as it is now. */
+    measured: [histogram: Histogram];
+}>();
+
+/** With no boxes to handle on Adjust, holding the picture itself shows the original. */
+const holdPicture = (event: PointerEvent) => {
+    if (props.tool === 'adjust') {
+        (event.currentTarget as Element).setPointerCapture(event.pointerId);
+        emit('compare', true);
+    }
+};
+
+const letGoPicture = () => {
+    if (props.tool === 'adjust' && props.comparing) {
+        emit('compare', false);
+    }
+};
 
 const view = computed(() => (props.comparing ? UNEDITED : edit.value));
 
@@ -90,7 +114,14 @@ const shown = computed(() => {
 /** A mark's size as shown, in screen pixels. */
 const shownUnit = computed(() => unitFor(edit.value, shown.value));
 
-useStagePreview(props, { preview, edit, view, turned, shown });
+useStagePreview(props, {
+    preview,
+    edit,
+    view,
+    turned,
+    shown,
+    measured: (histogram) => emit('measured', histogram),
+});
 
 const { chosen, grab, drag, drop, remove, nudge, rest, reshape } =
     useStageBoxes({
@@ -170,6 +201,8 @@ const seenThrough = computed(() => ({
                         width: `${shown.width}px`,
                         height: `${shown.height}px`,
                     }"
+                    @pointerdown="holdPicture"
+                    @contextmenu="tool === 'adjust' && $event.preventDefault()"
                     @pointermove="
                         drag($event);
                         dragMark($event);
@@ -177,10 +210,12 @@ const seenThrough = computed(() => ({
                     @pointerup="
                         drop();
                         dropMark();
+                        letGoPicture();
                     "
                     @pointercancel="
                         drop();
                         dropMark();
+                        letGoPicture();
                     "
                 >
                     <canvas ref="preview" class="block size-full" />

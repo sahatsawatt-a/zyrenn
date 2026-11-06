@@ -1,0 +1,477 @@
+{
+    "files": {
+        "clip": "/drive/a/clip.mp4",
+        "other": "/drive/a/other.mp4",
+        "voice": "/drive/a/voice.m4a"
+    },
+    "probes": {
+        "clip": {
+            "width": 1920,
+            "height": 1080,
+            "fps": 29.97,
+            "video": true,
+            "audio": true
+        },
+        "other": {
+            "width": 1280,
+            "height": 720,
+            "fps": 25,
+            "video": true,
+            "audio": false
+        },
+        "voice": {
+            "width": 0,
+            "height": 0,
+            "fps": 30,
+            "video": false,
+            "audio": true
+        }
+    },
+    "work": "/tmp/media-golden",
+    "cases": [
+        {
+            "name": "one piece as it is",
+            "edit": {
+                "frame": {
+                    "aspect": "original",
+                    "x": 0.5,
+                    "y": 0.5,
+                    "size": 0
+                },
+                "texts": [],
+                "sound": {
+                    "own": 1,
+                    "music": null,
+                    "music_volume": 0.5
+                },
+                "fade": {
+                    "in": 0,
+                    "out": 0
+                },
+                "pieces": [
+                    {
+                        "source": "clip",
+                        "from": 0,
+                        "to": 10,
+                        "speed": 1,
+                        "mute": false
+                    }
+                ]
+            },
+            "music": null,
+            "made": {
+                "args": [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-nostats",
+                    "-progress",
+                    "pipe:1",
+                    "-y",
+                    "-ss",
+                    "0.000",
+                    "-to",
+                    "10.000",
+                    "-i",
+                    "/drive/a/clip.mp4",
+                    "-filter_complex",
+                    "[0:v]setpts=(PTS-STARTPTS)/1,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*0.5:(ih-1080)*0.5,setsar=1,fps=30,format=yuv420p[v0];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];[v0][a0]concat=n=1:v=1:a=1[joined][sound];[sound]volume=1[own]",
+                    "-map",
+                    "[joined]",
+                    "-map",
+                    "[own]",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "22",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    "-t",
+                    "10.000",
+                    "-f",
+                    "mp4",
+                    "/tmp/out.mp4"
+                ],
+                "total": 10,
+                "width": 1920,
+                "height": 1080,
+                "kind": "video"
+            }
+        },
+        {
+            "name": "pieces, speed, mute, sound in video",
+            "edit": {
+                "frame": {
+                    "aspect": "original",
+                    "x": 0.5,
+                    "y": 0.5,
+                    "size": 0
+                },
+                "texts": [],
+                "sound": {
+                    "own": 1,
+                    "music": null,
+                    "music_volume": 0.5
+                },
+                "fade": {
+                    "in": 0,
+                    "out": 0
+                },
+                "pieces": [
+                    {
+                        "source": "clip",
+                        "from": 1.5,
+                        "to": 8,
+                        "speed": 2,
+                        "mute": false
+                    },
+                    {
+                        "source": "other",
+                        "from": 0,
+                        "to": 4,
+                        "speed": 1,
+                        "mute": false
+                    },
+                    {
+                        "source": "voice",
+                        "from": 2,
+                        "to": 6,
+                        "speed": 1,
+                        "mute": true
+                    },
+                    {
+                        "source": "clip",
+                        "from": 3,
+                        "to": 5,
+                        "speed": 0.25,
+                        "mute": false
+                    }
+                ]
+            },
+            "music": null,
+            "made": {
+                "args": [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-nostats",
+                    "-progress",
+                    "pipe:1",
+                    "-y",
+                    "-ss",
+                    "1.500",
+                    "-to",
+                    "8.000",
+                    "-i",
+                    "/drive/a/clip.mp4",
+                    "-ss",
+                    "0.000",
+                    "-to",
+                    "4.000",
+                    "-i",
+                    "/drive/a/other.mp4",
+                    "-ss",
+                    "2.000",
+                    "-to",
+                    "6.000",
+                    "-i",
+                    "/drive/a/voice.m4a",
+                    "-ss",
+                    "3.000",
+                    "-to",
+                    "5.000",
+                    "-i",
+                    "/drive/a/clip.mp4",
+                    "-filter_complex",
+                    "[0:v]setpts=(PTS-STARTPTS)/2,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*0.5:(ih-1080)*0.5,setsar=1,fps=30,format=yuv420p[v0];[0:a]asetpts=PTS-STARTPTS,atempo=2.0000,aresample=48000,aformat=channel_layouts=stereo[a0];[1:v]setpts=(PTS-STARTPTS)/1,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*0.5:(ih-1080)*0.5,setsar=1,fps=30,format=yuv420p[v1];anullsrc=r=48000:cl=stereo,atrim=duration=4.000[a1];color=c=black:s=1920x1080:r=30:d=4.000,format=yuv420p,setsar=1[v2];anullsrc=r=48000:cl=stereo,atrim=duration=4.000[a2];[3:v]setpts=(PTS-STARTPTS)/0.25,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*0.5:(ih-1080)*0.5,setsar=1,fps=30,format=yuv420p[v3];[3:a]asetpts=PTS-STARTPTS,atempo=0.5000,atempo=0.5000,aresample=48000,aformat=channel_layouts=stereo[a3];[v0][a0][v1][a1][v2][a2][v3][a3]concat=n=4:v=1:a=1[joined][sound];[sound]volume=1[own]",
+                    "-map",
+                    "[joined]",
+                    "-map",
+                    "[own]",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "22",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    "-t",
+                    "19.250",
+                    "-f",
+                    "mp4",
+                    "/tmp/out.mp4"
+                ],
+                "total": 19.25,
+                "width": 1920,
+                "height": 1080,
+                "kind": "video"
+            }
+        },
+        {
+            "name": "framed, sized, words, music, fades",
+            "edit": {
+                "pieces": [
+                    {
+                        "source": "clip",
+                        "from": 0,
+                        "to": 12,
+                        "speed": 1,
+                        "mute": false
+                    },
+                    {
+                        "source": "other",
+                        "from": 1,
+                        "to": 3,
+                        "speed": 1,
+                        "mute": false
+                    }
+                ],
+                "frame": {
+                    "aspect": "9:16",
+                    "x": 0.3,
+                    "y": 0.5,
+                    "size": 720
+                },
+                "texts": [
+                    {
+                        "text": "Our new menu",
+                        "from": 0,
+                        "to": 3,
+                        "place": "middle",
+                        "style": "title"
+                    },
+                    {
+                        "text": "สวัสดีครับ ทุกท่าน",
+                        "from": 2,
+                        "to": 8,
+                        "place": "bottom",
+                        "style": "caption"
+                    }
+                ],
+                "sound": {
+                    "own": 0.8,
+                    "music": "x",
+                    "music_volume": 0.3
+                },
+                "fade": {
+                    "in": 0.5,
+                    "out": 1
+                }
+            },
+            "music": "/drive/a/song.mp3",
+            "made": {
+                "args": [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-nostats",
+                    "-progress",
+                    "pipe:1",
+                    "-y",
+                    "-ss",
+                    "0.000",
+                    "-to",
+                    "12.000",
+                    "-i",
+                    "/drive/a/clip.mp4",
+                    "-ss",
+                    "1.000",
+                    "-to",
+                    "3.000",
+                    "-i",
+                    "/drive/a/other.mp4",
+                    "-stream_loop",
+                    "-1",
+                    "-i",
+                    "/drive/a/song.mp3",
+                    "-filter_complex",
+                    "[0:v]setpts=(PTS-STARTPTS)/1,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-720)*0.3:(ih-1280)*0.5,setsar=1,fps=30,format=yuv420p[v0];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];[1:v]setpts=(PTS-STARTPTS)/1,scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280:(iw-720)*0.3:(ih-1280)*0.5,setsar=1,fps=30,format=yuv420p[v1];anullsrc=r=48000:cl=stereo,atrim=duration=2.000[a1];[v0][a0][v1][a1]concat=n=2:v=1:a=1[joined][sound];[joined]drawtext=fontfile=/usr/share/fonts/noto/NotoSans-Bold.ttf:textfile=/tmp/media-golden/words-0.txt:fontsize=72:line_spacing=18:text_align=center:fontcolor=white:shadowcolor=black@0.7:shadowx=3:shadowy=3:x=(w-text_w)/2:y=(h-text_h)/2:enable='between(t,0.000,3.000)'[t0];[t0]drawtext=fontfile=/usr/share/fonts/noto/NotoSansThai-Regular.ttf:textfile=/tmp/media-golden/words-1.txt:fontsize=38:line_spacing=10:text_align=center:fontcolor=white:box=1:boxcolor=black@0.65:boxborderw=21:x=(w-text_w)/2:y=h-text_h-102:enable='between(t,2.000,8.000)'[t1];[t1]fade=t=in:st=0:d=0.500,fade=t=out:st=13.000:d=1.000[faded];[sound]volume=0.8[own];[2:a]atrim=duration=14.000,asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=0.3[music];[own][music]amix=inputs=2:duration=first:normalize=0[mixed];[mixed]afade=t=in:st=0:d=0.500,afade=t=out:st=13.000:d=1.000[soundout]",
+                    "-map",
+                    "[faded]",
+                    "-map",
+                    "[soundout]",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "22",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    "-t",
+                    "14.000",
+                    "-f",
+                    "mp4",
+                    "/tmp/out.mp4"
+                ],
+                "total": 14,
+                "width": 720,
+                "height": 1280,
+                "kind": "video"
+            }
+        },
+        {
+            "name": "sounds alone",
+            "edit": {
+                "frame": {
+                    "aspect": "original",
+                    "x": 0.5,
+                    "y": 0.5,
+                    "size": 0
+                },
+                "texts": [],
+                "sound": {
+                    "own": 1,
+                    "music": null,
+                    "music_volume": 0.5
+                },
+                "fade": {
+                    "in": 0,
+                    "out": 2
+                },
+                "pieces": [
+                    {
+                        "source": "voice",
+                        "from": 0,
+                        "to": 5,
+                        "speed": 1,
+                        "mute": false
+                    },
+                    {
+                        "source": "voice",
+                        "from": 20,
+                        "to": 30,
+                        "speed": 1.5,
+                        "mute": false
+                    }
+                ]
+            },
+            "music": null,
+            "made": {
+                "args": [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-nostats",
+                    "-progress",
+                    "pipe:1",
+                    "-y",
+                    "-ss",
+                    "0.000",
+                    "-to",
+                    "5.000",
+                    "-i",
+                    "/drive/a/voice.m4a",
+                    "-ss",
+                    "20.000",
+                    "-to",
+                    "30.000",
+                    "-i",
+                    "/drive/a/voice.m4a",
+                    "-filter_complex",
+                    "[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];[1:a]asetpts=PTS-STARTPTS,atempo=1.5000,aresample=48000,aformat=channel_layouts=stereo[a1];[a0][a1]concat=n=2:v=0:a=1[sound];[sound]volume=1[own];[own]afade=t=out:st=9.667:d=2.000[soundout]",
+                    "-map",
+                    "[soundout]",
+                    "-vn",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    "-t",
+                    "11.667",
+                    "-f",
+                    "mp4",
+                    "/tmp/out.mp4"
+                ],
+                "total": 11.666666666666668,
+                "width": 0,
+                "height": 0,
+                "kind": "audio"
+            }
+        },
+        {
+            "name": "older edit without sound or frame",
+            "edit": {
+                "pieces": [
+                    {
+                        "source": "clip",
+                        "from": 0,
+                        "to": 3,
+                        "speed": 1,
+                        "mute": false
+                    }
+                ]
+            },
+            "music": null,
+            "made": {
+                "args": [
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-nostats",
+                    "-progress",
+                    "pipe:1",
+                    "-y",
+                    "-ss",
+                    "0.000",
+                    "-to",
+                    "3.000",
+                    "-i",
+                    "/drive/a/clip.mp4",
+                    "-filter_complex",
+                    "[0:v]setpts=(PTS-STARTPTS)/1,scale=1920:1080:force_original_aspect_ratio=increase,crop=1920:1080:(iw-1920)*0.5:(ih-1080)*0.5,setsar=1,fps=30,format=yuv420p[v0];[0:a]asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a0];[v0][a0]concat=n=1:v=1:a=1[joined][sound];[sound]volume=1[own]",
+                    "-map",
+                    "[joined]",
+                    "-map",
+                    "[own]",
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-crf",
+                    "22",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-c:a",
+                    "aac",
+                    "-b:a",
+                    "160k",
+                    "-movflags",
+                    "+faststart",
+                    "-t",
+                    "3.000",
+                    "-f",
+                    "mp4",
+                    "/tmp/out.mp4"
+                ],
+                "total": 3,
+                "width": 1920,
+                "height": 1080,
+                "kind": "video"
+            }
+        }
+    ]
+}

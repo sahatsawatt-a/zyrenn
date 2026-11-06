@@ -51,7 +51,7 @@ class RenderMedia implements ShouldQueue
                 ? Project::query()->findOrFail($this->owner[1])
                 : User::query()->findOrFail($this->owner[1]);
 
-            /** @var array{pieces: list<array{source: string, from: float, to: float, speed: float, mute: bool}>, frame: array{aspect: string, x: float, y: float, size: int}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float}, fade: array{in: float, out: float}} $edit */
+            /** @var array{pieces: list<array{source: string, from: float, to: float, speed: float, mute: bool, gain?: float, grade?: array<string, float|list<float>>, transition?: array{kind: string, duration: float}}>, frame: array{aspect: string, x: float, y: float, size: int}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float, loudness?: int, duck?: float, low_cut?: int, noise?: float}, fade: array{in: float, out: float}, export?: array<string, mixed>} $edit */
             $edit = $this->edit;
             MediaRenders::make($this->render, $edit, $this->kind, $opened, $this->as, $by, $owner, $this->name);
         } catch (Throwable $problem) {

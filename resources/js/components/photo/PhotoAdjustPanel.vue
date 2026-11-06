@@ -2,15 +2,21 @@
 import RangeField from '@/components/common/RangeField.vue';
 import { Aperture, Contrast, Droplet, Sun, Thermometer } from '@lucide/vue';
 import type { Component } from 'vue';
-import type { Light, LightKey, PhotoEdit, Size } from '@/lib/photo';
+import type { Histogram, Light, LightKey, PhotoEdit, Size } from '@/lib/photo';
 import { UNEDITED } from '@/lib/photo';
+import PhotoExpertPanel from './PhotoExpertPanel.vue';
 import PhotoLooks from './PhotoLooks.vue';
 
-// The photo editor's Adjust tab: a look to start from, and a slider for each
-// of its light and colour.
+// The photo editor's Adjust tab: a look to start from, a slider for each of
+// its light and colour, and the expert controls folded away under them.
 
-defineProps<{ image: HTMLImageElement | null; size: Size }>();
+defineProps<{
+    image: HTMLImageElement | null;
+    size: Size;
+    histogram: Histogram | null;
+}>();
 const edit = defineModel<PhotoEdit>('edit', { required: true });
+const expertOpen = defineModel<boolean>('expertOpen', { default: false });
 /** A change to keep as a step to undo. */
 const emit = defineEmits<{ settle: [] }>();
 
@@ -86,5 +92,12 @@ const pickLook = (light: Light) => {
                 />
             </label>
         </section>
+
+        <PhotoExpertPanel
+            v-model:edit="edit"
+            v-model:open="expertOpen"
+            :histogram="histogram"
+            @settle="emit('settle')"
+        />
     </div>
 </template>

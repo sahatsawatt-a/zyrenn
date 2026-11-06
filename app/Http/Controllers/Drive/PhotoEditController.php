@@ -24,6 +24,13 @@ class PhotoEditController extends Controller
 {
     use ActsForOwner;
 
+    /** The expert tone controls measured from -100 to 100. */
+    private const TONE = ['highlights', 'shadows', 'whites', 'blacks', 'temperature', 'tint'];
+
+    private const CURVES = ['rgb', 'r', 'g', 'b'];
+
+    private const HUES = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta'];
+
     /**
      * Keep an edited picture in the Drive of wherever the page is.
      */
@@ -136,7 +143,8 @@ class PhotoEditController extends Controller
             'edit.vignette' => ['required_with:edit', 'integer', 'between:0,100'],
             'edit.angle' => ['required_with:edit', 'numeric', 'between:-45,45'],
             'edit.shape' => ['required_with:edit', 'string', 'in:rect,rounded,circle'],
-            'edit.maxSide' => ['required_with:edit', 'integer', 'in:0,1024,1600,2560'],
+            // 0 for as it is, or any longest side a canvas can have
+            'edit.maxSide' => ['required_with:edit', 'integer', 'between:0,32767'],
             // Areas blurred, pixelated or blacked out; a form sends none at all
             // when there are none
             'edit.hidden' => ['nullable', 'array', 'max:50'],
@@ -160,7 +168,62 @@ class PhotoEditController extends Controller
             'edit.markSize' => ['nullable', 'string', 'in:small,medium,large'],
             'edit.markKey' => ['nullable', 'boolean'],
             'edit.keyPlace' => ['nullable', 'string', 'in:below,side'],
+            ...self::expertRules(),
         ];
+    }
+
+    /**
+     * What an expert may set beyond the simple sliders. All of it may be left
+     * out: a page built before these existed sends none, and a form sends
+     * nothing at all for an empty list.
+     *
+     * @return array<string, mixed>
+     */
+    private static function expertRules(): array
+    {
+        $number = fn (float $least, float $most) => ['nullable', 'numeric', "between:{$least},{$most}"];
+
+        $rules = [
+            'edit.expert' => ['nullable', 'array'],
+            'edit.expert.exposure' => $number(-5, 5),
+            'edit.expert.curves' => ['nullable', 'array'],
+            'edit.expert.levels' => ['nullable', 'array'],
+            'edit.expert.levels.inBlack' => $number(0, 255),
+            'edit.expert.levels.gamma' => $number(0.1, 10),
+            'edit.expert.levels.inWhite' => $number(0, 255),
+            'edit.expert.levels.outBlack' => $number(0, 255),
+            'edit.expert.levels.outWhite' => $number(0, 255),
+            'edit.expert.hsl' => ['nullable', 'array'],
+            'edit.expert.sharpen' => ['nullable', 'array'],
+            'edit.expert.sharpen.amount' => $number(0, 300),
+            'edit.expert.sharpen.radius' => $number(0.3, 5),
+            'edit.expert.sharpen.threshold' => $number(0, 64),
+            'edit.expert.noise' => ['nullable', 'array'],
+            'edit.expert.noise.luminance' => $number(0, 100),
+            'edit.expert.noise.colour' => $number(0, 100),
+            'edit.expert.format' => ['nullable', 'string', 'in:original,jpeg,png,webp'],
+            'edit.expert.quality' => $number(1, 100),
+        ];
+
+        foreach (self::TONE as $key) {
+            $rules["edit.expert.{$key}"] = $number(-100, 100);
+        }
+
+        foreach (self::CURVES as $channel) {
+            $rules["edit.expert.curves.{$channel}"] = ['nullable', 'array', 'max:16'];
+            $rules["edit.expert.curves.{$channel}.*.x"] = $number(0, 1);
+            $rules["edit.expert.curves.{$channel}.*.y"] = $number(0, 1);
+        }
+
+        foreach (self::HUES as $band) {
+            $rules["edit.expert.hsl.{$band}"] = ['nullable', 'array'];
+
+            foreach (['hue', 'saturation', 'luminance'] as $key) {
+                $rules["edit.expert.hsl.{$band}.{$key}"] = $number(-100, 100);
+            }
+        }
+
+        return $rules;
     }
 
     /**
@@ -224,6 +287,63 @@ class PhotoEditController extends Controller
             'markSize' => $edit['markSize'] ?? 'medium',
             'markKey' => filter_var($edit['markKey'] ?? true, FILTER_VALIDATE_BOOLEAN),
             'keyPlace' => $edit['keyPlace'] ?? 'below',
+            ...(($expert = $this->expert($edit['expert'] ?? null)) ? ['expert' => $expert] : []),
         ];
+    }
+
+    /**
+     * An expert's settings as kept: numbers as numbers, only what was sent, and
+     * nothing at all when that comes to nothing.
+     *
+     * @param  array<string, mixed>|null  $expert
+     * @return array<string, mixed>
+     */
+    private function expert(?array $expert): array
+    {
+        if (! $expert) {
+            return [];
+        }
+
+        // Only the named numbers that were sent
+        $numbers = fn (mixed $from, array $keys) => array_map(
+            'floatval',
+            array_filter(
+                array_intersect_key(is_array($from) ? $from : [], array_flip($keys)),
+                fn (mixed $value) => $value !== null,
+            ),
+        );
+
+        // A point needs both its numbers, and a curve at least two points
+        $curves = [];
+
+        foreach (self::CURVES as $channel) {
+            $points = array_values(array_filter(
+                $expert['curves'][$channel] ?? [],
+                fn (mixed $point) => isset($point['x'], $point['y']),
+            ));
+
+            if (count($points) >= 2) {
+                $curves[$channel] = array_map(fn (array $point) => ['x' => (float) $point['x'], 'y' => (float) $point['y']], $points);
+            }
+        }
+
+        $hsl = [];
+
+        foreach (self::HUES as $band) {
+            if ($shift = $numbers($expert['hsl'][$band] ?? null, ['hue', 'saturation', 'luminance'])) {
+                $hsl[$band] = $shift;
+            }
+        }
+
+        return array_filter([
+            ...$numbers($expert, ['exposure', ...self::TONE]),
+            'curves' => $curves,
+            'levels' => $numbers($expert['levels'] ?? null, ['inBlack', 'gamma', 'inWhite', 'outBlack', 'outWhite']),
+            'hsl' => $hsl,
+            'sharpen' => $numbers($expert['sharpen'] ?? null, ['amount', 'radius', 'threshold']),
+            'noise' => $numbers($expert['noise'] ?? null, ['luminance', 'colour']),
+            'format' => $expert['format'] ?? null,
+            ...$numbers($expert, ['quality']),
+        ], fn (mixed $value) => $value !== null && $value !== []);
     }
 }

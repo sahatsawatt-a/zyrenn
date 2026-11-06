@@ -1,11 +1,20 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { clock, framesOf, lasts, total, waveOf } from '@/lib/mediaEdit';
+import {
+    clock,
+    framesOf,
+    held,
+    lasts,
+    overlap,
+    total,
+    waveOf,
+} from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
 
 // The edit along a line: each piece as wide as it lasts, with pictures of
 // it, the one chosen marked; the words below, each where it shows; and where
-// the playhead is. A tap or a drag on it moves the playhead there and chooses
+// the playhead is. A piece with a transition is as wide as it holds the line,
+// without what it overlaps the next by, marked at its end. A tap or a drag on it moves the playhead there and chooses
 // the piece under it.
 
 const props = defineProps<{
@@ -104,8 +113,8 @@ function at(event: PointerEvent): number {
 function pieceAt(t: number): number {
     let start = 0;
 
-    for (const [n, piece] of props.edit.pieces.entries()) {
-        start += lasts(piece);
+    for (const n of props.edit.pieces.keys()) {
+        start += held(props.edit.pieces, n);
 
         if (t < start) {
             return n;
@@ -147,7 +156,7 @@ function move(event: PointerEvent) {
                     v-for="(piece, n) in edit.pieces"
                     :key="n"
                     class="relative flex h-full min-w-0 overflow-hidden border-r border-black/40 last:border-r-0"
-                    :style="{ width: share(lasts(piece)) }"
+                    :style="{ width: share(held(edit.pieces, n)) }"
                     data-test="video-piece"
                 >
                     <img
@@ -188,6 +197,11 @@ function move(event: PointerEvent) {
                         }}{{ piece.mute ? ' · muted' : '' }}</span
                     >
                     <span
+                        v-if="overlap(edit.pieces, n) > 0"
+                        class="pointer-events-none absolute inset-y-0 right-0 w-1.5 bg-amber-300/80"
+                        data-test="video-transition-mark"
+                    />
+                    <span
                         v-if="n === chosen"
                         class="ring-primary pointer-events-none absolute inset-0 ring-2 ring-inset"
                     />
@@ -224,5 +238,13 @@ function move(event: PointerEvent) {
                 {{ words.text }}
             </button>
         </div>
+        <p
+            v-if="edit.pieces.some((_, n) => overlap(edit.pieces, n) > 0)"
+            class="text-muted-foreground text-xs"
+            data-test="video-transition-hint"
+        >
+            The preview shows a hard cut at each transition. The saved video has
+            the transition.
+        </p>
     </div>
 </template>

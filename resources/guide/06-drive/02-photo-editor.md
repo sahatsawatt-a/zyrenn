@@ -22,6 +22,8 @@ Open the **Hide** tab. Cover a face, a number plate or a password: press **Blur*
 
 In the **Adjust** tab, **Looks** are ready-made styles to start from. Under them, **Light & colour** sets **Brightness**, **Contrast**, **Saturation**, **Warmth** and a **Vignette**, darker at the edges.
 
+Under those, the **Expert** fold holds finer controls: exposure, curves and levels, colour by hue, sharpening and noise. They are in [Expert photo controls](/guide/drive/photo-expert).
+
 ## Number, label and point at things
 
 Open the **Mark** tab, the last of the four tabs. Use it to explain a picture: number the parts of a gadget, name them, or point at one. The marks are drawn onto the picture you save. The original is not touched.
@@ -36,4 +38,4 @@ For example, on a photo of a circuit board, add three **Number** marks and drag 
 
 ## Before you save
 
-The **Hold to compare** button sits on the picture: press and hold it (or hold **\\**) to see the original. At the foot of the editor, at the left, are **Undo** and **Redo** (the two arrows, also **Ctrl + Z** and **Ctrl + Shift + Z**) and **Reset to original**, which starts again. At the right, choose the size to save at, then press **Save as new**. The small arrow beside it chooses how to save: **Save as a new picture** or **Replace this picture**; the button then reads **Replace**.
+The **Hold to compare** button sits on the picture: press and hold it (or hold **\\**) to see the original. At the foot of the editor, at the left, are **Undo** and **Redo** (the two arrows, also **Ctrl + Z** and **Ctrl + Shift + Z**) and **Reset to original**, which starts again. At the right, choose the size to save at, then press **Save as new**. **Expert export** above it sets the [file's format, quality and exact size](/guide/drive/photo-expert). The small arrow beside it chooses how to save: **Save as a new picture** or **Replace this picture**; the button then reads **Replace**.

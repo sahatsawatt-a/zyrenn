@@ -1,7 +1,9 @@
 // What is put into a photo's pixels: the areas hidden -- blurred,
 // pixelated or blacked out, in their shapes -- and the light and colour.
 
-import type { Hidden, Light, Rect, Shape } from './edit';
+import { reduceNoise, sharpenPixels } from './detail';
+import type { Hidden, Light, PhotoEdit, Rect, Shape } from './edit';
+import { gradePixels } from './grade';
 
 /** A rounded hidden area's corners, as a share of its shorter side. */
 export const HIDDEN_ROUNDING = 0.25;
@@ -250,17 +252,56 @@ const blur = (
 };
 
 /**
- * Light and colour put into the pixels: brightness, then contrast, then
- * saturation (as CSS filters work them), then warmth, then the vignette --
- * darkening towards the corners of `frame`, the part of the pixels that is
- * the picture as cropped (all of them, unless said).
+ * Everything that is light and colour, put into the pixels, the same way for
+ * the preview and the saved picture. Any expert settings come round the simple
+ * sliders: noise first, while it is still as the camera made it; then tone,
+ * curves and colour by hue; then the sliders; and sharpening last, so it works
+ * on the finished picture.
+ *
+ * `frame` is the part of the pixels that is the picture as cropped (all of
+ * them, unless said). `scale` is how many of these pixels make one of the saved
+ * picture's, for what reaches across pixels. `quick` leaves out noise and
+ * sharpening, the slow parts, while a slider is moving; they come back once it
+ * rests.
  */
 export const adjustPixels = <
     P extends { data: Uint8ClampedArray; width: number; height: number },
 >(
     pixels: P,
-    light: Light,
+    light: Light & Pick<PhotoEdit, 'expert'>,
     frame: Rect = { x: 0, y: 0, width: pixels.width, height: pixels.height },
+    { scale = 1, quick = false }: { scale?: number; quick?: boolean } = {},
+) => {
+    const { expert } = light;
+
+    if (expert && !quick) {
+        reduceNoise(pixels, expert.noise, scale);
+    }
+
+    if (expert) {
+        gradePixels(pixels, expert);
+    }
+
+    putLight(pixels, light, frame);
+
+    if (expert && !quick) {
+        sharpenPixels(pixels, expert.sharpen, scale);
+    }
+
+    return pixels;
+};
+
+/**
+ * The simple sliders: brightness, then contrast, then saturation (as CSS
+ * filters work them), then warmth, then the vignette -- darkening towards the
+ * corners of `frame`.
+ */
+const putLight = <
+    P extends { data: Uint8ClampedArray; width: number; height: number },
+>(
+    pixels: P,
+    light: Light,
+    frame: Rect,
 ) => {
     const { data, width } = pixels;
     const b = light.brightness / 100;

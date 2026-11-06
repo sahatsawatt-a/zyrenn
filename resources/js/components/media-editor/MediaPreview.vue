@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { useResizeObserver } from '@vueuse/core';
 import { Music } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { ASPECTS, lasts, total } from '@/lib/mediaEdit';
+import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
+import { isNeutral, saturationMatrix, tables } from '@/lib/mediaGrade.mjs';
+import { ASPECTS, held, overlap, total } from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
 
 // The edit played as it will be made: each piece of its video one after
 // another at its speed, cut to the frame (as the video service cuts it:
 // covering the frame, the cut centred where it says), its words on it, its
 // fades and its music -- by the browser's own video, so nothing is made
-// until it is saved.
+// until it is saved. A transition plays as a plain cut where it starts, the
+// next piece's own time still right; the timeline says so. A piece's colour is drawn by an SVG filter from the same
+// tables the video service makes it with (lib/mediaGrade.mjs).
 
 const props = defineProps<{
     edit: MediaEdit;
@@ -27,9 +30,9 @@ const length = computed(() => total(props.edit.pieces));
 const starts = computed(() => {
     let at = 0;
 
-    return props.edit.pieces.map((piece) => {
+    return props.edit.pieces.map((_, n) => {
         const start = at;
-        at += lasts(piece);
+        at += held(props.edit.pieces, n);
 
         return start;
     });
@@ -38,7 +41,7 @@ const starts = computed(() => {
 /** The piece showing at `t`, and how far into the edit it starts. */
 function pieceAt(t: number): number {
     const at = starts.value.findIndex(
-        (start, n) => t < start + lasts(props.edit.pieces[n]) - 0.001,
+        (start, n) => t < start + held(props.edit.pieces, n) - 0.001,
     );
 
     return at === -1 ? props.edit.pieces.length - 1 : at;
@@ -78,7 +81,7 @@ watch(ratio, () => {
 });
 
 // ------------------------------------------------------------ Playing
-let showing = -1;
+const showing = ref(-1);
 let frame = 0;
 // A sound playing: no picture of its own, so it says what it is
 const sound = ref<string | null>(null);
@@ -99,11 +102,14 @@ async function show(at: number, offset: number) {
         );
     }
 
-    showing = at;
+    showing.value = at;
     sound.value = video.info.video ? null : video.name;
     el.playbackRate = piece.speed;
     el.muted = piece.mute || props.edit.sound.own === 0;
-    el.volume = Math.min(1, props.edit.sound.own);
+    el.volume = Math.min(
+        1,
+        props.edit.sound.own * 10 ** ((piece.gain ?? 0) / 20),
+    );
     el.currentTime = piece.from + offset * piece.speed;
 }
 
@@ -115,7 +121,7 @@ async function seek(t: number) {
 
 function follow() {
     const el = player.value;
-    const piece = props.edit.pieces[showing];
+    const piece = props.edit.pieces[showing.value];
 
     if (!el || !piece || !playing.value) {
         return;
@@ -123,12 +129,15 @@ function follow() {
 
     time.value = Math.min(
         length.value,
-        starts.value[showing] + (el.currentTime - piece.from) / piece.speed,
+        starts.value[showing.value] +
+            (el.currentTime - piece.from) / piece.speed,
     );
 
-    if (el.currentTime >= piece.to - 0.03 || el.ended) {
-        if (showing + 1 < props.edit.pieces.length) {
-            void show(showing + 1, 0).then(() => el.play());
+    const into = overlap(props.edit.pieces, showing.value) * piece.speed;
+
+    if (el.currentTime >= piece.to - into - 0.03 || el.ended) {
+        if (showing.value + 1 < props.edit.pieces.length) {
+            void show(showing.value + 1, 0).then(() => el.play());
         } else {
             playing.value = false;
             time.value = length.value;
@@ -169,9 +178,12 @@ watch(time, (now, before) => {
     }
 });
 
-// The edit changed under it: shown again where it is
+// The edit changed under it: shown again where it is. Its colour is not a
+// reason: a filter redraws by itself, and seeking at each step of a slider flickers
 watch(
-    () => JSON.stringify(props.edit.pieces) + props.edit.sound.own,
+    () =>
+        JSON.stringify(props.edit.pieces.map(({ grade: _, ...rest }) => rest)) +
+        props.edit.sound.own,
     () => {
         if (!playing.value) {
             void seek(Math.min(time.value, length.value));
@@ -200,6 +212,20 @@ function playMusic() {
 // Shown where the playhead is from the start, not only once it moves
 onMounted(() => void seek(time.value));
 onBeforeUnmount(() => cancelAnimationFrame(frame));
+
+// ------------------------------------------------------------ Its colour
+const filterId = useId();
+const grade = computed(() => {
+    const now = props.edit.pieces[showing.value]?.grade;
+
+    return isNeutral(now) ? null : now!;
+});
+const channels = computed(() =>
+    grade.value ? tables(grade.value).map((table) => table.join(' ')) : [],
+);
+const saturation = computed(() =>
+    saturationMatrix(grade.value?.saturation ?? 1).join(' '),
+);
 
 // ------------------------------------------------------------ On it
 const shownWords = computed(() =>
@@ -249,11 +275,35 @@ defineExpose({ seek });
                 :style="{
                     objectFit: 'cover',
                     objectPosition: `${edit.frame.x * 100}% ${edit.frame.y * 100}%`,
+                    filter: grade ? `url(#${filterId})` : undefined,
                 }"
                 playsinline
                 preload="auto"
                 @loadeddata="!playing && seek(time)"
             />
+            <!-- sRGB: the tables are of values as stored, not of linear light -->
+            <svg
+                v-if="grade"
+                class="absolute size-0"
+                aria-hidden="true"
+                data-test="video-preview-grade"
+            >
+                <filter
+                    :id="filterId"
+                    x="0"
+                    y="0"
+                    width="100%"
+                    height="100%"
+                    color-interpolation-filters="sRGB"
+                >
+                    <feComponentTransfer>
+                        <feFuncR type="table" :tableValues="channels[0]" />
+                        <feFuncG type="table" :tableValues="channels[1]" />
+                        <feFuncB type="table" :tableValues="channels[2]" />
+                    </feComponentTransfer>
+                    <feColorMatrix type="matrix" :values="saturation" />
+                </filter>
+            </svg>
             <div
                 v-for="(words, at) in shownWords"
                 :key="at"

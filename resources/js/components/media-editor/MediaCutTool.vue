@@ -14,13 +14,19 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { SPEEDS, total } from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
+import MediaExpertFold from './MediaExpertFold.vue';
+import MediaGradeControls from './MediaGradeControls.vue';
+import MediaTransitionControls from './MediaTransitionControls.vue';
 import { setHereAt } from './pieces';
 
 // The video editor's Cut tool: the chosen piece -- moved earlier or later,
 // taken out, its start and end typed or set to the playhead, its speed, and
-// whether it is muted.
+// whether it is muted. Folded away until wanted: its colour and its transition.
 
-const props = defineProps<{ videos: Record<string, EditorMedia> }>();
+const props = defineProps<{
+    videos: Record<string, EditorMedia>;
+    isVideo: boolean;
+}>();
 const edit = defineModel<MediaEdit>('edit', { required: true });
 const chosen = defineModel<number>('chosen', { required: true });
 const time = defineModel<number>('time', { required: true });
@@ -190,6 +196,27 @@ function setEnd(end: 'from' | 'to', value: string | number) {
                 Split at the playhead to cut a part out, then take that piece
                 out. Tap a piece on the line below to choose it.
             </p>
+            <MediaExpertFold
+                name="piece"
+                :title="
+                    isVideo
+                        ? 'Expert: colour, transition'
+                        : 'Expert: transition'
+                "
+            >
+                <div class="space-y-3">
+                    <MediaTransitionControls
+                        v-model:edit="edit"
+                        :chosen="chosen"
+                        :is-video="isVideo"
+                    />
+                    <MediaGradeControls
+                        v-if="videos[piece.source]?.info.video"
+                        v-model:edit="edit"
+                        :chosen="chosen"
+                    />
+                </div>
+            </MediaExpertFold>
         </template>
     </div>
 </template>

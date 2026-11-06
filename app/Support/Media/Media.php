@@ -105,11 +105,12 @@ final class Media
 
     /**
      * Makes `$edit` of the videos in `$files` (by ref_id) and writes the MP4
-     * to `$out`; answers its length and size. `$music` is the edit's music.
+     * to `$out`; answers its length and size, and -- with a loudness target --
+     * how that came out. `$music` is the edit's music.
      *
      * @param  array<string, mixed>  $edit
      * @param  array<string, DriveFile>  $files
-     * @return array{kind: 'video'|'audio', duration: float, width: int, height: int}
+     * @return array{kind: 'video'|'audio', duration: float, width: int, height: int, loudness: array<string, mixed>|null}
      *
      * @throws RuntimeException with what ffmpeg said when it cannot be made
      */
@@ -131,6 +132,7 @@ final class Media
             'duration' => (float) $response->header('X-Duration'),
             'width' => (int) $response->header('X-Width'),
             'height' => (int) $response->header('X-Height'),
+            'loudness' => is_array($loudness = json_decode($response->header('X-Loudness'), true)) ? $loudness : null,
         ];
     }
 

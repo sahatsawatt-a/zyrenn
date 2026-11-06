@@ -22,12 +22,25 @@ use Illuminate\Validation\ValidationException;
  *   texts   (a video) words on it between two times of the edit, at the top, middle or bottom
  *   sound   how loud its own sound is; music from a Drive audio file, how loud
  *   fade    from black at the start, to black at the end (s)
+ *   piece's grade  (optional) its colour: exposure, contrast, saturation,
+ *           temperature, tint, and lift, gamma and gain each as [r, g, b]; what
+ *           they do is docker/media/grade.mjs
+ *   piece's gain  (optional) dB on its own sound
+ *   piece's transition  (optional) into the next piece: {kind, duration}; the
+ *           two overlap, so the edit is that much shorter
+ *   sound's loudness, duck, low_cut, noise  (optional) a loudness target in LUFS,
+ *           how far music drops under its own sound (dB), its own sound's
+ *           low-cut (Hz) and noise reduction (dB)
+ *   export  (optional, for those who know) how it is encoded: codec, CRF or
+ *           bitrate, preset, frame rate, sound bitrate, tagged BT.709. Left out
+ *           of what is kept when not set, so an edit without any of it is made
+ *           by exactly the same ffmpeg arguments as one from before these were
  *
  * With any video in it, it is made an MP4; of sounds alone, an M4A.
  * docker/media/render.mjs makes it.
  *
- * @phpstan-type Piece array{source: string, from: float, to: float, speed: float, mute: bool}
- * @phpstan-type Edit array{pieces: list<Piece>, frame: array{aspect: string, x: float, y: float, size: int}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float}, fade: array{in: float, out: float}}
+ * @phpstan-type Piece array{source: string, from: float, to: float, speed: float, mute: bool, gain?: float, grade?: array<string, float|list<float>>, transition?: array{kind: string, duration: float}}
+ * @phpstan-type Edit array{pieces: list<Piece>, frame: array{aspect: string, x: float, y: float, size: int}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float, loudness?: int, duck?: float, low_cut?: int, noise?: float}, fade: array{in: float, out: float}, export?: array<string, mixed>}
  */
 final class MediaEdit
 {
@@ -48,6 +61,43 @@ final class MediaEdit
     /** The longest an edit may be, in seconds. */
     public const LONGEST = 30 * 60;
 
+    public const CODECS = ['h264', 'hevc'];
+
+    /** The CRF each codec may be given: x265's scale runs about four higher than x264's. */
+    public const CRF = ['h264' => [10, 40], 'hevc' => [12, 44]];
+
+    public const PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow', 'slower', 'veryslow'];
+
+    /** The frame rates it may be made at; none is as the first video is. */
+    public const FRAME_RATES = [24, 25, 30, 50, 60];
+
+    /** A loudness target, LUFS: for streaming, for a podcast, for broadcast. */
+    public const LOUDNESS = [-14, -16, -23];
+
+    /** How one piece goes into the next. */
+    public const TRANSITIONS = ['fade', 'fadeblack', 'wipeleft', 'wiperight', 'slideleft', 'slideright', 'dissolve'];
+
+    /** The longest transition, in seconds, and the shortest. */
+    public const LONGEST_TRANSITION = 10;
+
+    private const SHORTEST_TRANSITION = 0.04;
+
+    /** A grade's plain numbers: what changes nothing, the least and the most. */
+    public const GRADE = [
+        'exposure' => [0, -4, 4],
+        'contrast' => [1, 0.25, 3],
+        'saturation' => [1, 0, 3],
+        'temperature' => [0, -1, 1],
+        'tint' => [0, -1, 1],
+    ];
+
+    /** A grade's numbers for each of red, green and blue. */
+    public const GRADE_RGB = [
+        'lift' => [0, -0.5, 0.5],
+        'gamma' => [1, 0.2, 5],
+        'gain' => [1, 0, 4],
+    ];
+
     /** The shortest piece, in seconds. */
     private const SHORTEST = 0.1;
 
@@ -66,6 +116,16 @@ final class MediaEdit
             "{$prefix}.pieces.*.to" => ['required', 'numeric', 'gt:'."{$prefix}.pieces.*.from"],
             "{$prefix}.pieces.*.speed" => ['nullable', 'numeric', 'between:0.25,4'],
             "{$prefix}.pieces.*.mute" => ['nullable', 'boolean'],
+            "{$prefix}.pieces.*.gain" => ['nullable', 'numeric', 'between:-30,12'],
+            "{$prefix}.pieces.*.transition" => ['nullable', 'array'],
+            "{$prefix}.pieces.*.transition.kind" => ['nullable', Rule::in(self::TRANSITIONS)],
+            "{$prefix}.pieces.*.transition.duration" => ['nullable', 'numeric', 'between:'.self::SHORTEST_TRANSITION.','.self::LONGEST_TRANSITION],
+            "{$prefix}.pieces.*.grade" => ['nullable', 'array'],
+            ...collect(self::GRADE)->mapWithKeys(fn (array $range, string $key) => ["{$prefix}.pieces.*.grade.{$key}" => ['nullable', 'numeric', "between:{$range[1]},{$range[2]}"]])->all(),
+            ...collect(self::GRADE_RGB)->flatMap(fn (array $range, string $key) => [
+                "{$prefix}.pieces.*.grade.{$key}" => ['nullable', 'array', 'size:3'],
+                "{$prefix}.pieces.*.grade.{$key}.*" => ['required', 'numeric', "between:{$range[1]},{$range[2]}"],
+            ])->all(),
             "{$prefix}.frame" => ['nullable', 'array'],
             "{$prefix}.frame.aspect" => ['nullable', Rule::in(self::ASPECTS)],
             "{$prefix}.frame.x" => ['nullable', 'numeric', 'between:0,1'],
@@ -82,9 +142,21 @@ final class MediaEdit
             "{$prefix}.sound.own" => ['nullable', 'numeric', 'between:0,2'],
             "{$prefix}.sound.music" => ['nullable', 'string', 'max:16'],
             "{$prefix}.sound.music_volume" => ['nullable', 'numeric', 'between:0,2'],
+            "{$prefix}.sound.loudness" => ['nullable', 'integer', Rule::in(self::LOUDNESS)],
+            "{$prefix}.sound.duck" => ['nullable', 'numeric', 'between:0,18'],
+            "{$prefix}.sound.low_cut" => ['nullable', 'integer', 'between:0,400'],
+            "{$prefix}.sound.noise" => ['nullable', 'numeric', 'between:0,40'],
             "{$prefix}.fade" => ['nullable', 'array'],
             "{$prefix}.fade.in" => ['nullable', 'numeric', 'between:0,5'],
             "{$prefix}.fade.out" => ['nullable', 'numeric', 'between:0,5'],
+            "{$prefix}.export" => ['nullable', 'array'],
+            "{$prefix}.export.codec" => ['nullable', Rule::in(self::CODECS)],
+            "{$prefix}.export.crf" => ['nullable', 'integer', 'between:0,51'],
+            "{$prefix}.export.bitrate" => ['nullable', 'integer', 'between:100,200000'],
+            "{$prefix}.export.preset" => ['nullable', Rule::in(self::PRESETS)],
+            "{$prefix}.export.fps" => ['nullable', 'integer', Rule::in(self::FRAME_RATES)],
+            "{$prefix}.export.audio_bitrate" => ['nullable', 'integer', 'between:96,320'],
+            "{$prefix}.export.bt709" => ['nullable', 'boolean'],
         ];
     }
 
@@ -120,9 +192,13 @@ final class MediaEdit
                 'to' => $to,
                 'speed' => round((float) ($piece['speed'] ?? 1), 3),
                 'mute' => filter_var($piece['mute'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                ...(isset($piece['gain']) && (float) $piece['gain'] != 0 ? ['gain' => round((float) $piece['gain'], 2)] : []),
+                ...self::graded($piece['grade'] ?? null),
+                ...self::transition($piece['transition'] ?? null),
             ];
         }
 
+        $pieces = self::joined($pieces, $field);
         $duration = self::duration($pieces);
 
         if ($duration > self::LONGEST) {
@@ -156,11 +232,13 @@ final class MediaEdit
                     'own' => round((float) ($given['sound']['own'] ?? 1), 3),
                     'music' => $music?->ref_id,
                     'music_volume' => round((float) ($given['sound']['music_volume'] ?? 0.5), 3),
+                    ...self::heard($given['sound'] ?? [], $music !== null),
                 ],
                 'fade' => [
                     'in' => round((float) ($given['fade']['in'] ?? 0), 2),
                     'out' => round((float) ($given['fade']['out'] ?? 0), 2),
                 ],
+                ...self::exported($given['export'] ?? null, $field),
             ],
             'videos' => $videos,
             'music' => $music,
@@ -170,13 +248,96 @@ final class MediaEdit
     }
 
     /**
-     * How long the edit is, in seconds: each piece at its speed.
+     * How long the edit is, in seconds: each piece at its speed, less what
+     * each transition overlaps. The last piece has nothing to go into.
      *
-     * @param  list<array{from: float, to: float, speed?: float}>  $pieces
+     * @param  list<array{from: float, to: float, speed?: float, transition?: array{duration: float}}>  $pieces
      */
     public static function duration(array $pieces): float
     {
-        return round(array_sum(array_map(fn (array $piece) => ($piece['to'] - $piece['from']) / ($piece['speed'] ?? 1 ?: 1), $pieces)), 3);
+        $last = array_key_last($pieces);
+        $seconds = 0.0;
+
+        foreach ($pieces as $at => $piece) {
+            $seconds += self::lasts($piece) - ($at === $last ? 0 : ($piece['transition']['duration'] ?? 0));
+        }
+
+        return round($seconds, 3);
+    }
+
+    /** @param  array{from: float, to: float, speed?: float}  $piece */
+    private static function lasts(array $piece): float
+    {
+        return ($piece['to'] - $piece['from']) / ($piece['speed'] ?? 1 ?: 1);
+    }
+
+    /**
+     * The pieces with their transitions as they can be: none on the last,
+     * which has nothing to go into, and each no longer than either piece it
+     * joins, nor overlapping another in the same piece.
+     *
+     * @param  list<Piece>  $pieces
+     * @return list<Piece>
+     *
+     * @throws ValidationException naming the piece
+     */
+    private static function joined(array $pieces, string $field): array
+    {
+        $last = array_key_last($pieces);
+        unset($pieces[$last]['transition']);
+        $before = 0.0;
+
+        foreach ($pieces as $at => $piece) {
+            $into = $piece['transition']['duration'] ?? 0.0;
+
+            if ($into > 0) {
+                $here = self::lasts($piece);
+                $next = self::lasts($pieces[$at + 1]);
+
+                if ($into > $here || $into > $next) {
+                    throw ValidationException::withMessages(["{$field}.pieces.{$at}.transition" => 'The transition after piece '.($at + 1)." is {$into} s, longer than the piece it joins: piece ".($into > $here ? $at + 1 : $at + 2).' is only '.round(min($here, $next), 2).' s long.']);
+                }
+
+                if ($before + $into > $here) {
+                    throw ValidationException::withMessages(["{$field}.pieces.{$at}.transition" => 'The transitions into and out of piece '.($at + 1).' take '.round($before + $into, 2).' s together, and it is only '.round($here, 2).' s long.']);
+                }
+            }
+
+            $before = $into;
+        }
+
+        return $pieces;
+    }
+
+    /**
+     * A piece's transition, if it has one.
+     *
+     * @param  array<string, mixed>|null  $given
+     * @return array{transition?: array{kind: string, duration: float}}
+     */
+    private static function transition(?array $given): array
+    {
+        return empty($given) ? [] : ['transition' => [
+            'kind' => (string) ($given['kind'] ?? 'fade'),
+            'duration' => round((float) ($given['duration'] ?? 1), 3),
+        ]];
+    }
+
+    /**
+     * The sound's expert settings, only those that do something: ducking is
+     * of music, so without it there is none.
+     *
+     * @param  array<string, mixed>  $given
+     * @return array{loudness?: int, duck?: float, low_cut?: int, noise?: float}
+     */
+    private static function heard(array $given, bool $withMusic): array
+    {
+        return array_filter([
+            'loudness' => isset($given['loudness']) ? (int) $given['loudness'] : null,
+            'duck' => $withMusic && (float) ($given['duck'] ?? 0) > 0 ? round((float) $given['duck'], 1) : null,
+            'low_cut' => (int) ($given['low_cut'] ?? 0) > 0 ? (int) $given['low_cut'] : null,
+            'noise' => (float) ($given['noise'] ?? 0) > 0 ? round((float) $given['noise'], 1) : null,
+        ], fn ($one) => $one !== null);
     }
 
     /**
@@ -195,7 +356,76 @@ final class MediaEdit
             $edit['texts'] !== [] ? count($edit['texts']).' '.(count($edit['texts']) === 1 ? 'caption' : 'captions') : null,
             $edit['sound']['music'] !== null ? 'music' : null,
             $edit['sound']['own'] == 0 ? 'its sound off' : null,
+            array_filter(array_column($edit['pieces'], 'grade')) !== [] ? 'colour' : null,
+            ($transitions = count(array_column($edit['pieces'], 'transition'))) > 0 ? ($transitions === 1 ? '1 transition' : "{$transitions} transitions") : null,
+            isset($edit['sound']['loudness']) ? "{$edit['sound']['loudness']} LUFS" : null,
+            ($edit['export']['codec'] ?? null) === 'hevc' ? 'H.265' : null,
         ]));
+    }
+
+    /**
+     * A piece's colour, only what differs from no change: nothing kept for a
+     * grade that changes nothing, so the piece gets no filter for it.
+     *
+     * @param  array<string, mixed>|null  $given
+     * @return array{grade?: array<string, float|list<float>>}
+     */
+    private static function graded(?array $given): array
+    {
+        $kept = [];
+
+        foreach (self::GRADE as $key => [$neutral]) {
+            if (isset($given[$key]) && abs((float) $given[$key] - $neutral) > 0.0001) {
+                $kept[$key] = round((float) $given[$key], 4);
+            }
+        }
+
+        foreach (self::GRADE_RGB as $key => [$neutral]) {
+            $three = array_map(fn ($one) => round((float) $one, 4), array_values($given[$key] ?? []));
+
+            if (array_filter($three, fn (float $one) => abs($one - $neutral) > 0.0001) !== []) {
+                $kept[$key] = $three;
+            }
+        }
+
+        return $kept === [] ? [] : ['grade' => $kept];
+    }
+
+    /**
+     * How it is encoded, only what was set: nothing kept for none of it, so
+     * the edit stays as it would have been without.
+     *
+     * @param  array<string, mixed>|null  $given
+     * @return array{export?: array<string, mixed>}
+     *
+     * @throws ValidationException for a CRF out of the codec's range, or a CRF and a bitrate at once
+     */
+    private static function exported(?array $given, string $field): array
+    {
+        $given ??= [];
+        $codec = (string) ($given['codec'] ?? 'h264');
+        $crf = isset($given['crf']) ? (int) $given['crf'] : null;
+        $bitrate = isset($given['bitrate']) ? (int) $given['bitrate'] : null;
+
+        if ($crf !== null && $bitrate !== null) {
+            throw ValidationException::withMessages(["{$field}.export.crf" => 'Give a CRF or a bitrate, not both.']);
+        }
+
+        if ($crf !== null && ($crf < self::CRF[$codec][0] || $crf > self::CRF[$codec][1])) {
+            throw ValidationException::withMessages(["{$field}.export.crf" => strtoupper($codec).' takes a CRF from '.self::CRF[$codec][0].' to '.self::CRF[$codec][1].'.']);
+        }
+
+        $kept = array_filter([
+            'codec' => $codec === 'h264' ? null : $codec,
+            'crf' => $crf,
+            'bitrate' => $bitrate,
+            'preset' => $given['preset'] ?? null,
+            'fps' => isset($given['fps']) ? (int) $given['fps'] : null,
+            'audio_bitrate' => isset($given['audio_bitrate']) ? (int) $given['audio_bitrate'] : null,
+            'bt709' => filter_var($given['bt709'] ?? false, FILTER_VALIDATE_BOOLEAN) ?: null,
+        ], fn ($one) => $one !== null);
+
+        return $kept === [] ? [] : ['export' => $kept];
     }
 
     /** Seconds as a clock: 0:42, 1:05:09. */

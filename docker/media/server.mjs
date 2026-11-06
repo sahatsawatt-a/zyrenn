@@ -35,7 +35,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { command, ffmpeg } from './render.mjs';
+import { ffmpeg, make } from './render.mjs';
 
 const PORT = 3000;
 const ORIGIN = (process.env.APP_ORIGIN || 'http://web:8080').replace(/\/$/, '');
@@ -233,6 +233,7 @@ async function probe(path) {
         audio: Boolean(audio),
         codec: video?.codec_name ?? audio?.codec_name ?? null,
         size: Number(said.format.size) || 0,
+        matrix: video?.color_space ?? null,
     };
 }
 
@@ -348,17 +349,15 @@ async function render(body, res) {
 
             const music = body.music ? await local(body.music) : null;
             const out = join(work, 'edit.mp4');
-            const made = await command(
+            progress.set(id, { state: 'making', done: 0 });
+            const made = await make(
                 body.edit,
                 files,
                 probes,
                 music,
                 work,
                 out,
-            );
-            progress.set(id, { state: 'making', done: 0 });
-            await ffmpeg(made.args, made.total, (done) =>
-                progress.set(id, { state: 'making', done }),
+                (done) => progress.set(id, { state: 'making', done }),
             );
             progress.set(id, { state: 'done', done: 1 });
             await sendFile(res, out, {
@@ -368,6 +367,9 @@ async function render(body, res) {
                 'X-Duration': made.total.toFixed(3),
                 'X-Width': made.width,
                 'X-Height': made.height,
+                ...(made.loudness
+                    ? { 'X-Loudness': JSON.stringify(made.loudness) }
+                    : {}),
             });
         } finally {
             await rm(work, { recursive: true, force: true });

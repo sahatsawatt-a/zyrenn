@@ -1,6 +1,9 @@
 // What a photo edit is, and the arithmetic of its shape: turning,
 // flipping, the areas hidden and the crop box dragged about.
 
+import type { PhotoExpert } from './expert';
+import { cleanExpert } from './expert';
+
 export interface Rect {
     x: number;
     y: number;
@@ -44,6 +47,8 @@ export interface PhotoEdit {
     markKey: boolean;
     /** Where the names go: under the picture, or down its side. */
     keyPlace: KeyPlace;
+    /** What an expert set beyond all this: absent when they set nothing. */
+    expert?: PhotoExpert;
 }
 
 export type KeyPlace = 'below' | 'side';
@@ -120,19 +125,25 @@ export const UNEDITED: PhotoEdit = {
 /** An edit as kept, filled out to the whole of an edit today. */
 export const fullEdit = (
     edit: Partial<PhotoEdit> | null | undefined,
-): PhotoEdit => ({
-    ...UNEDITED,
-    ...edit,
-    crop: { ...WHOLE, ...edit?.crop },
-    hidden: (edit?.hidden ?? []).map((area) => ({
-        ...area,
-        shape: area.shape ?? 'rect',
-    })),
-    marks: (edit?.marks ?? []).map((mark) => ({
-        ...mark,
-        text: mark.text ?? '',
-    })),
-});
+): PhotoEdit => {
+    const { expert, ...rest } = edit ?? {};
+    const kept = cleanExpert(expert);
+
+    return {
+        ...UNEDITED,
+        ...rest,
+        crop: { ...WHOLE, ...edit?.crop },
+        hidden: (edit?.hidden ?? []).map((area) => ({
+            ...area,
+            shape: area.shape ?? 'rect',
+        })),
+        marks: (edit?.marks ?? []).map((mark) => ({
+            ...mark,
+            text: mark.text ?? '',
+        })),
+        ...(kept ? { expert: kept } : {}),
+    };
+};
 
 /** Looks to start from: light and colour only, the crop left alone. */
 export const LOOKS: { id: string; label: string; light: Partial<Light> }[] = [
@@ -165,6 +176,7 @@ export const lookLight = (look: Partial<Light>): Light => ({
 
 /** The edit changes nothing at all. */
 export const isUnedited = (edit: PhotoEdit) =>
+    !cleanExpert(edit.expert) &&
     (Object.keys(UNEDITED) as (keyof PhotoEdit)[]).every((key) =>
         key === 'crop'
             ? (['x', 'y', 'width', 'height'] as const).every(

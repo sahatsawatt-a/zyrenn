@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import type { Ref } from 'vue';
 import { toast } from 'vue-sonner';
 import type { DriveFile } from '@/lib/drive';
-import { makeMediaEdit, renderOf } from '@/lib/mediaEdit';
+import { loudnessSaid, makeMediaEdit, renderOf } from '@/lib/mediaEdit';
 import type { MediaEdit, Render } from '@/lib/mediaEdit';
 
 // The video editor's Save: the edit sent to the video service, as a copy or
@@ -54,6 +54,13 @@ export function useMediaSave(
                         saveAs.value === 'replace'
                             ? 'Replaced. The original is kept in your Drive.'
                             : `Saved as “${render.value.file.name}”.`,
+                        render.value.loudness
+                            ? {
+                                  description: loudnessSaid(
+                                      render.value.loudness,
+                                  ),
+                              }
+                            : undefined,
                     );
                     made(render.value.file);
                     break;

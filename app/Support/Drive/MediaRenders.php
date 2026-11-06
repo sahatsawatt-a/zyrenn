@@ -27,7 +27,7 @@ use RuntimeException;
  *
  * @phpstan-import-type Edit from MediaEdit
  *
- * @phpstan-type Render array{state: string, by: int, opened: string, as: string, say: string, duration: float, done?: float, file?: array<string, mixed>, error?: string}
+ * @phpstan-type Render array{state: string, by: int, opened: string, as: string, say: string, duration: float, done?: float, file?: array<string, mixed>, error?: string, loudness?: array<string, mixed>}
  */
 final class MediaRenders
 {
@@ -111,7 +111,7 @@ final class MediaRenders
         $out = (string) tempnam(sys_get_temp_dir(), 'media');
 
         try {
-            Media::render($id, $edit, $videos, $music, $out);
+            $made = Media::render($id, $edit, $videos, $music, $out);
             $ext = $kind === 'audio' ? 'm4a' : 'mp4';
             $file = $as === 'replace'
                 ? self::replace($opened, $out, $edit, $ext, $by)
@@ -121,7 +121,12 @@ final class MediaRenders
         }
 
         // Kept as the page and MCP read it: dates as text, not objects
-        self::put($id, ['state' => 'done', 'done' => 1, 'file' => json_decode((string) json_encode(($file->fresh() ?? $file)->card()), true)]);
+        self::put($id, [
+            'state' => 'done',
+            'done' => 1,
+            'file' => json_decode((string) json_encode(($file->fresh() ?? $file)->card()), true),
+            ...($made['loudness'] !== null ? ['loudness' => $made['loudness']] : []),
+        ]);
 
         return $file;
     }

@@ -14,7 +14,7 @@ import {
     Undo2,
 } from '@lucide/vue';
 import type { Component } from 'vue';
-import { useLocalStorage } from '@vueuse/core';
+import { useEventListener, useLocalStorage } from '@vueuse/core';
 import { computed, ref, shallowRef, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
@@ -32,7 +32,7 @@ import {
     savePhotoEdit,
 } from '@/lib/drive';
 import type { DriveFile } from '@/lib/drive';
-import type { HideStyle, PhotoEdit, Size } from '@/lib/photo';
+import type { HideStyle, Histogram, PhotoEdit, Size } from '@/lib/photo';
 import {
     fullEdit,
     heldRatio,
@@ -85,6 +85,14 @@ const loading = ref(false);
 const saving = ref(false);
 const error = ref('');
 const comparing = ref(false);
+/** The expert controls are open, on Adjust, and how the picture's pixels lie for them. */
+const expertOpen = ref(false);
+const histogram = shallowRef<Histogram | null>(null);
+
+// A key let go in another window never says so here
+useEventListener(window, 'blur', () => {
+    comparing.value = false;
+});
 
 /** The ratio the crop is held to, by its id. */
 const ratio = ref('free');
@@ -127,6 +135,8 @@ const begin = async () => {
     opened.value = null;
     wasEdited.value = false;
     comparing.value = false;
+    expertOpen.value = false;
+    histogram.value = null;
     ratio.value = 'free';
     tool.value = 'crop';
     markChosen.value = null;
@@ -359,8 +369,14 @@ watch(open, (now) => now && begin(), { immediate: true });
             </DialogHeader>
 
             <div class="flex min-w-0 flex-col gap-4 md:flex-row">
+                <!-- Scrolling down to the expert controls on a phone, the picture stays in sight -->
                 <div
-                    class="relative h-[min(42dvh,360px)] min-w-0 shrink-0 md:h-[min(60vh,560px)] md:flex-1 md:shrink"
+                    class="h-[min(42dvh,360px)] min-w-0 shrink-0 md:h-[min(60vh,560px)] md:flex-1 md:shrink"
+                    :class="
+                        expertOpen && tool === 'adjust'
+                            ? 'bg-background sticky -top-6 z-10 md:relative md:top-0'
+                            : 'relative'
+                    "
                 >
                     <div
                         v-if="loading"
@@ -379,7 +395,11 @@ watch(open, (now) => now && begin(), { immediate: true });
                         v-model:mark="markChosen"
                         :tool="tool"
                         :comparing="comparing"
+                        :mime="mime"
+                        :measure="expertOpen && tool === 'adjust'"
                         @settle="record"
+                        @compare="comparing = $event"
+                        @measured="histogram = $event"
                     >
                         <Tip text="Hold to see the original (or hold \)">
                             <button
@@ -388,6 +408,7 @@ watch(open, (now) => now && begin(), { immediate: true });
                                 :class="comparing && 'ring-primary ring-2'"
                                 :aria-pressed="comparing"
                                 data-test="photo-compare"
+                                @contextmenu.prevent
                                 @pointerdown="
                                     (
                                         $event.currentTarget as Element
@@ -446,8 +467,10 @@ watch(open, (now) => now && begin(), { immediate: true });
                     <PhotoAdjustPanel
                         v-show="tool === 'adjust'"
                         v-model:edit="edit"
+                        v-model:expert-open="expertOpen"
                         :image="image"
                         :size="size"
+                        :histogram="histogram"
                         @settle="record"
                     />
                     <div
@@ -496,7 +519,9 @@ watch(open, (now) => now && begin(), { immediate: true });
                 {{ error }}
             </p>
 
-            <DialogFooter class="gap-2 sm:justify-between">
+            <DialogFooter
+                class="bg-background gap-2 pt-2 pb-1 sm:items-end sm:justify-between md:sticky md:-bottom-6 md:z-10"
+            >
                 <div class="flex gap-1">
                     <Tip text="Undo (Ctrl+Z)">
                         <Button
@@ -534,6 +559,7 @@ watch(open, (now) => now && begin(), { immediate: true });
                 <PhotoSaveBar
                     v-model:edit="edit"
                     v-model:save-as="saveAs"
+                    :image="image"
                     :size="size"
                     :mime="mime"
                     :ready="!!image"

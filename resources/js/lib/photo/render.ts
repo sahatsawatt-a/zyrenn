@@ -3,6 +3,8 @@
 
 import type { PhotoEdit, Shape, Size } from './edit';
 import { pictureFrame, turnedSize, WHOLE } from './edit';
+import type { ExportFormat } from './expert';
+import { PLAIN_QUALITY } from './expert';
 import { drawMarks, markUnit, withKey } from './marks';
 import { adjustPixels, hidePixels } from './pixels';
 
@@ -100,16 +102,36 @@ export const drawPhoto = (
 /** Browsers on phones refuse canvases much past this many pixels. */
 const MOST_PIXELS = 16_777_216;
 
-/** What an edited picture is saved as: PNG keeps a see-through background. */
+/**
+ * What an edited picture is saved as: the type chosen, or else its own. PNG
+ * keeps a see-through background and so does WebP, but a JPEG can't, so a
+ * shape cut out of the picture makes a chosen JPEG a PNG.
+ */
 export const outputType = (
     mime: string | null | undefined,
     shape: Shape = 'rect',
-) =>
-    mime === 'image/webp'
+    format: ExportFormat = 'original',
+) => {
+    if (format === 'png' || format === 'webp') {
+        return `image/${format}`;
+    }
+
+    const jpeg = format === 'jpeg' || mime === 'image/jpeg';
+
+    return format === 'original' && mime === 'image/webp'
         ? 'image/webp'
-        : mime === 'image/jpeg' && shape === 'rect'
+        : jpeg && shape === 'rect'
           ? 'image/jpeg'
           : 'image/png';
+};
+
+/** Whether this browser can write a type: Safari, for one, writes PNG when asked for WebP. */
+export const canWrite = (type: string) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+
+    return canvas.toDataURL(type).startsWith(`data:${type}`);
+};
 
 /** A rounded crop's corners, as a share of its shorter side. */
 export const ROUNDING = 0.08;
@@ -179,6 +201,12 @@ export const renderPhoto = async (
     edit: PhotoEdit,
     mime: string | null | undefined,
 ): Promise<{ blob: Blob; width: number; height: number }> => {
+    // Noise and sharpening hold a large picture up for seconds: a moment first
+    // for the page to show that it is saving
+    if (edit.expert?.noise || edit.expert?.sharpen) {
+        await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+
     const scale = saveScale(size, edit, mime);
     const canvas = drawPhoto(image, size, edit, { scale });
     const context = canvas.getContext('2d')!;
@@ -191,15 +219,124 @@ export const renderPhoto = async (
     drawMarks(context, edit.marks, frame, unit);
     cutShape(canvas, edit.shape);
     const kept = withKey(canvas, edit, unit);
-
-    const type = outputType(mime, edit.shape);
-    const blob = await new Promise<Blob | null>((resolve) =>
-        kept.toBlob(resolve, type, 0.92),
-    );
+    const blob = await writeFile(kept, edit, mime);
 
     if (!blob) {
         throw new Error('The picture couldn’t be made.');
     }
 
     return { blob, width: kept.width, height: kept.height };
+};
+
+/**
+ * A canvas as the file an edit asks for. A JPEG has no see-through, and would
+ * show a see-through picture's background black, so one made from any other
+ * type is laid on white first.
+ */
+const writeFile = (
+    canvas: HTMLCanvasElement,
+    edit: PhotoEdit,
+    mime: string | null | undefined,
+) => {
+    const type = outputType(mime, edit.shape, edit.expert?.format);
+    let written = canvas;
+
+    if (type === 'image/jpeg' && mime !== 'image/jpeg') {
+        written = document.createElement('canvas');
+        written.width = canvas.width;
+        written.height = canvas.height;
+        const context = written.getContext('2d')!;
+        context.fillStyle = 'white';
+        context.fillRect(0, 0, written.width, written.height);
+        context.drawImage(canvas, 0, 0);
+    }
+
+    return new Promise<Blob | null>((resolve) =>
+        written.toBlob(
+            resolve,
+            type,
+            (edit.expert?.quality ?? PLAIN_QUALITY) / 100,
+        ),
+    );
+};
+
+/** The sides of the pieces a file's size is judged from, in saved pixels. */
+const SAMPLE = 256;
+
+/**
+ * About how large the saved file will be, in bytes. Making the whole picture
+ * would take as long as saving it, so five pieces of it (the middle and each
+ * quarter's middle) go through the same arithmetic at the size they are saved
+ * at, are written the same way, and their bytes per pixel are scaled up. An
+ * estimate: it leaves out the marks and the areas hidden.
+ */
+export const estimateFileSize = async (
+    image: CanvasImageSource,
+    size: Size,
+    edit: PhotoEdit,
+    mime: string | null | undefined,
+) => {
+    const scale = saveScale(size, edit, mime);
+    const out = outputSize(size, edit, scale);
+    const side = Math.min(SAMPLE, out.width, out.height);
+    const turned = turnedSize(size, edit.rotate);
+    const across = side / (turned.width * scale);
+    const down = side / (turned.height * scale);
+    const places = [
+        [0.5, 0.5],
+        [0.25, 0.25],
+        [0.75, 0.25],
+        [0.25, 0.75],
+        [0.75, 0.75],
+    ];
+    const strip = document.createElement('canvas');
+    strip.width = side * places.length;
+    strip.height = side;
+    const context = strip.getContext('2d')!;
+
+    places.forEach(([x, y], index) => {
+        const crop = {
+            x: Math.max(
+                edit.crop.x,
+                Math.min(
+                    edit.crop.x + edit.crop.width - across,
+                    edit.crop.x + edit.crop.width * x - across / 2,
+                ),
+            ),
+            y: Math.max(
+                edit.crop.y,
+                Math.min(
+                    edit.crop.y + edit.crop.height - down,
+                    edit.crop.y + edit.crop.height * y - down / 2,
+                ),
+            ),
+            width: across,
+            height: down,
+        };
+
+        context.drawImage(
+            drawPhoto(image, size, { ...edit, crop }, { scale }),
+            index * side,
+            0,
+        );
+    });
+
+    context.putImageData(
+        adjustPixels(
+            context.getImageData(0, 0, strip.width, strip.height),
+            edit,
+        ),
+        0,
+        0,
+    );
+
+    const blob = await writeFile(strip, edit, mime);
+
+    return blob
+        ? Math.round(
+              (blob.size / (strip.width * strip.height)) *
+                  out.width *
+                  out.height,
+          )
+        : null;
 };

@@ -36,6 +36,9 @@ const props = withDefaults(
         // Draw nothing until a style is picked: for files that are slow or
         // many to make, where a guess at the wrong one is wasted
         waitForChoice?: boolean;
+        // Changes when what is printed changes other than by style (a page's
+        // paper): what was drawn no longer holds, and it is drawn again
+        redraw?: string;
         // Handed over as one zip with more beside it (a board's videos):
         // what it holds, said, and the zip made of what was drawn
         bundle?: {
@@ -49,6 +52,7 @@ const props = withDefaults(
         stylesLabel: 'PDF style',
         working: 'Printing…',
         waitForChoice: false,
+        redraw: undefined,
         bundle: null,
     },
 );
@@ -159,6 +163,16 @@ watch(chosen, () => {
     }
 });
 
+watch(
+    () => props.redraw,
+    () => {
+        if (open.value && !choosing.value) {
+            forget();
+            void reprint();
+        }
+    },
+);
+
 onBeforeUnmount(forget);
 
 /** What a picture is called under it: its name, less the type. */
@@ -245,6 +259,8 @@ async function hand(
                         </button>
                     </Tip>
                 </div>
+
+                <slot name="options" />
 
                 <div class="ml-auto flex gap-2">
                     <Tip

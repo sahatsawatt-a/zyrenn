@@ -13,7 +13,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('How an edit edit-media started is going: waiting, making (how far, 0 to 1), done (the Drive file made) or failed (why). With "wait", answers once it has ended or the time is up.')]
+#[Description('How an edit edit-media started is going: waiting, making (how far, 0 to 1), done (the Drive file made, and for a loudness target what came of it: "mode" linear is one gain throughout, dynamic means it rode the level to stay under the peak limit) or failed (why). With "wait", answers once it has ended or the time is up.')]
 class GetMediaEdit extends DriveTool
 {
     protected function arguments(JsonSchema $schema): array
@@ -64,6 +64,7 @@ class GetMediaEdit extends DriveTool
             'as' => $render['as'],
             ...(isset($render['done']) && $render['state'] === 'making' ? ['done' => round($render['done'], 2)] : []),
             ...(isset($render['file']) ? ['file' => $render['file']] : []),
+            ...(isset($render['loudness']) ? ['loudness' => $render['loudness']] : []),
             ...(isset($render['error']) ? ['error' => $render['error']] : []),
         ];
     }

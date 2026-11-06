@@ -3,11 +3,14 @@ import { Music, X } from '@lucide/vue';
 import RangeField from '@/components/common/RangeField.vue';
 import { Button } from '@/components/ui/button';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
+import MediaExpertFold from './MediaExpertFold.vue';
+import MediaSoundExpert from './MediaSoundExpert.vue';
 
 // The video editor's Sound tool: how loud its own sound is, music from the
-// Drive under it and how loud, and the fades in and out.
+// Drive under it and how loud, and the fades in and out. Folded away until
+// wanted: the chosen piece's gain, loudness, ducking, low-cut and noise reduction.
 
-defineProps<{ videos: Record<string, EditorMedia> }>();
+defineProps<{ videos: Record<string, EditorMedia>; chosen: number }>();
 const edit = defineModel<MediaEdit>('edit', { required: true });
 defineEmits<{
     /** Music asked for, to be picked from the Drive. */
@@ -90,5 +93,8 @@ defineEmits<{
                 unit=" s"
             />
         </label>
+        <MediaExpertFold name="sound" title="Expert: sound">
+            <MediaSoundExpert v-model:edit="edit" :chosen="chosen" />
+        </MediaExpertFold>
     </div>
 </template>

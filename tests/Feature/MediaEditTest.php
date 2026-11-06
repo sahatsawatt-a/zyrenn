@@ -243,6 +243,168 @@ class MediaEditTest extends TestCase
         $this->assertSame($clip->ref_id, DriveFile::query()->where('name', 'Short.mp4')->sole()->edit['pieces'][0]['source']);
     }
 
+    public function test_an_edit_with_no_expert_settings_goes_to_the_service_as_ever()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+
+        // Empty and do-nothing settings count as none, so an old page, or one
+        // that opened a fold and changed nothing, sends what it always did
+        foreach ([
+            [],
+            ['export' => [], 'sound' => ['loudness' => null, 'duck' => 0, 'low_cut' => 0, 'noise' => 0]],
+        ] as $more) {
+            ['edit' => $edit] = MediaEdit::checked([
+                'pieces' => [['source' => $clip->ref_id, 'from' => 0, 'to' => 5, 'gain' => 0, 'grade' => ['exposure' => 0, 'gamma' => [1, 1, 1]]]],
+                ...$more,
+            ], $this->owner);
+
+            $this->assertSame([
+                'pieces' => [['source' => $clip->ref_id, 'from' => 0.0, 'to' => 5.0, 'speed' => 1.0, 'mute' => false]],
+                'frame' => ['aspect' => 'original', 'x' => 0.5, 'y' => 0.5, 'size' => 0],
+                'texts' => [],
+                'sound' => ['own' => 1.0, 'music' => null, 'music_volume' => 0.5],
+                'fade' => ['in' => 0.0, 'out' => 0.0],
+            ], $edit);
+            $this->assertSame('1 piece, 0:05', MediaEdit::say($edit));
+        }
+    }
+
+    public function test_expert_settings_are_kept_and_sent_to_the_service()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $music = $this->media('Song.mp3', 'audio/mpeg', 60, video: false);
+        $this->mediaAnswers();
+
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $clip->ref_id,
+            'as' => 'copy',
+            'edit' => [
+                'pieces' => [
+                    ['source' => $clip->ref_id, 'from' => 0, 'to' => 5, 'gain' => -3.5, 'grade' => ['exposure' => 0.5, 'saturation' => 1, 'lift' => [0.1, 0, 0]], 'transition' => ['kind' => 'wipeleft', 'duration' => 1]],
+                    ['source' => $clip->ref_id, 'from' => 5, 'to' => 10, 'transition' => ['kind' => 'fade', 'duration' => 1]],
+                ],
+                'texts' => [['text' => 'Past the shorter end', 'from' => 8, 'to' => 20]],
+                'sound' => ['music' => $music->ref_id, 'loudness' => -16, 'duck' => 12, 'low_cut' => 80, 'noise' => 10],
+                'export' => ['codec' => 'hevc', 'crf' => 28, 'preset' => 'slow', 'fps' => 25, 'audio_bitrate' => 192, 'bt709' => true],
+            ],
+        ])->assertAccepted();
+
+        $kept = DriveFile::query()->where('name', 'Clip (edited).mp4')->sole()->edit;
+
+        $this->assertEquals(['exposure' => 0.5, 'lift' => [0.1, 0, 0]], $kept['pieces'][0]['grade']);
+        $this->assertSame(-3.5, $kept['pieces'][0]['gain']);
+        $this->assertEquals(['kind' => 'wipeleft', 'duration' => 1], $kept['pieces'][0]['transition']);
+        // The last piece has nothing to go into; the words end where the shorter edit does
+        $this->assertArrayNotHasKey('transition', $kept['pieces'][1]);
+        $this->assertEquals(9, $kept['texts'][0]['to']);
+        $this->assertEquals(['own' => 1, 'music' => $music->ref_id, 'music_volume' => 0.5, 'loudness' => -16, 'duck' => 12, 'low_cut' => 80, 'noise' => 10], $kept['sound']);
+        $this->assertSame(['codec' => 'hevc', 'crf' => 28, 'preset' => 'slow', 'fps' => 25, 'audio_bitrate' => 192, 'bt709' => true], $kept['export']);
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/render')
+            && $request->data()['edit']['export']['codec'] === 'hevc'
+            && $request->data()['edit']['pieces'][0]['grade']['exposure'] === 0.5);
+        $this->assertSame('2 pieces, 0:09 · 1 caption · music · colour · 1 transition · -16 LUFS · H.265', MediaEdit::say($kept));
+    }
+
+    public function test_an_edit_counts_what_its_transitions_overlap()
+    {
+        $this->assertSame(8.0, MediaEdit::duration([
+            ['from' => 0.0, 'to' => 4.0, 'transition' => ['duration' => 1.0]],
+            ['from' => 0.0, 'to' => 2.0, 'speed' => 2.0],
+            ['from' => 0.0, 'to' => 4.0, 'transition' => ['duration' => 1.0]],
+        ]));
+        $this->assertSame(10.0, MediaEdit::duration([['from' => 0.0, 'to' => 10.0]]));
+    }
+
+    public function test_settings_that_cannot_be_are_refused_saying_why()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+        $store = route('projects.drive.media-edits.store', $this->project);
+        $post = fn (array $edit) => $this->actingAs($this->owner)->postJson($store, ['file' => $clip->ref_id, 'as' => 'copy', 'edit' => $edit]);
+        $one = fn (float $to, array $more = []) => ['source' => $clip->ref_id, 'from' => 0, 'to' => $to, ...$more];
+
+        // Longer than either piece it joins
+        $post(['pieces' => [$one(2, ['transition' => ['kind' => 'fade', 'duration' => 3]]), $one(8)]])
+            ->assertJsonValidationErrors(['edit.pieces.0.transition' => 'piece 1 is only 2 s long']);
+        $post(['pieces' => [$one(8, ['transition' => ['kind' => 'fade', 'duration' => 3]]), $one(2)]])
+            ->assertJsonValidationErrors(['edit.pieces.0.transition' => 'piece 2 is only 2 s long']);
+        // At its speed
+        $post(['pieces' => [$one(8, ['transition' => ['kind' => 'fade', 'duration' => 3]]), $one(4, ['speed' => 2])]])
+            ->assertJsonValidationErrors(['edit.pieces.0.transition' => 'piece 2 is only 2 s long']);
+        // Two in one piece that do not fit it
+        $post(['pieces' => [$one(8, ['transition' => ['kind' => 'fade', 'duration' => 2]]), $one(3, ['transition' => ['kind' => 'fade', 'duration' => 2]]), $one(8)]])
+            ->assertJsonValidationErrors(['edit.pieces.1.transition' => 'take 4 s together']);
+        $post(['pieces' => [$one(8, ['transition' => ['kind' => 'spin', 'duration' => 1]]), $one(8)]])
+            ->assertJsonValidationErrors(['edit.pieces.0.transition.kind']);
+
+        // A CRF by its codec's range, and not with a bitrate
+        $post(['pieces' => [$one(5)], 'export' => ['crf' => 44]])
+            ->assertJsonValidationErrors(['edit.export.crf' => 'H264 takes a CRF from 10 to 40']);
+        $post(['pieces' => [$one(5)], 'export' => ['crf' => 20, 'bitrate' => 2000]])
+            ->assertJsonValidationErrors(['edit.export.crf' => 'not both']);
+        $post(['pieces' => [$one(5)], 'export' => ['codec' => 'hevc', 'crf' => 44, 'fps' => 29]])
+            ->assertJsonValidationErrors(['edit.export.fps']);
+        $post(['pieces' => [$one(5)], 'export' => ['audio_bitrate' => 64]])
+            ->assertJsonValidationErrors(['edit.export.audio_bitrate']);
+
+        // A grade's numbers, and only three of them for a colour
+        $post(['pieces' => [$one(5, ['grade' => ['gamma' => [1, 1]]])]])
+            ->assertJsonValidationErrors(['edit.pieces.0.grade.gamma']);
+        $post(['pieces' => [$one(5, ['grade' => ['exposure' => 9]])]])
+            ->assertJsonValidationErrors(['edit.pieces.0.grade.exposure']);
+        $post(['pieces' => [$one(5)], 'sound' => ['loudness' => -20]])
+            ->assertJsonValidationErrors(['edit.sound.loudness']);
+    }
+
+    public function test_how_a_loudness_target_came_out_is_said()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $said = ['target' => -16, 'before' => -30.9, 'after' => -16.0, 'peak' => -2.9, 'mode' => 'dynamic'];
+        Http::fake(function (Request $request) use ($said) {
+            return match (parse_url($request->url(), PHP_URL_PATH)) {
+                '/probe' => Http::response($this->probes[explode('-', $request->data()['video']['key'])[0]]),
+                '/render' => Http::response('made bytes', 200, ['X-Kind' => 'video', 'X-Duration' => '5', 'X-Width' => '720', 'X-Height' => '1280', 'X-Loudness' => json_encode($said)]),
+                default => Http::response(['state' => 'unknown', 'done' => 0]),
+            };
+        });
+
+        $render = $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $clip->ref_id, 'as' => 'copy',
+            'edit' => ['pieces' => [['source' => $clip->ref_id, 'from' => 0, 'to' => 5]], 'sound' => ['loudness' => -16]],
+        ])->assertAccepted()->json('render');
+
+        $this->getJson(route('drive.media-edits.show', $render))
+            ->assertJsonPath('state', 'done')
+            ->assertJsonPath('loudness.mode', 'dynamic')
+            ->assertJsonPath('loudness.after', -16);
+    }
+
+    public function test_expert_settings_go_through_mcp()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+
+        UserServer::actingAs($this->owner)->tool(EditMedia::class, [
+            'project' => 'Shop', 'ref_id' => $clip->ref_id, 'name' => 'Graded',
+            'pieces' => [
+                ['from' => 0, 'to' => 5, 'gain' => 3, 'grade' => ['contrast' => 1.2, 'gain' => [1.1, 1, 0.9]], 'transition' => ['kind' => 'dissolve', 'duration' => 0.5]],
+                ['from' => 5, 'to' => 10],
+            ],
+            'sound' => ['loudness' => -14, 'low_cut' => 100],
+            'export' => ['crf' => 20, 'fps' => 30],
+            'wait' => 5,
+        ])->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->where('state', 'done')
+            ->where('edit', '2 pieces, 0:10 · colour · 1 transition · -14 LUFS')
+            ->etc());
+
+        $kept = DriveFile::query()->where('name', 'Graded.mp4')->sole()->edit;
+        $this->assertSame(['crf' => 20, 'fps' => 30], $kept['export']);
+        $this->assertEquals(['contrast' => 1.2, 'gain' => [1.1, 1, 0.9]], $kept['pieces'][0]['grade']);
+    }
+
     public function test_the_media_editor_app_lists_a_spaces_videos_sounds_and_photos()
     {
         $this->media('Clip.mp4', 'video/mp4', 20);

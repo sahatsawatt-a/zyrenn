@@ -35,6 +35,7 @@ import {
 } from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
 import MediaCutTool from './MediaCutTool.vue';
+import MediaExportTool from './MediaExportTool.vue';
 import MediaFrameTool from './MediaFrameTool.vue';
 import MediaPreview from './MediaPreview.vue';
 import MediaSaveButton from './MediaSaveButton.vue';
@@ -350,7 +351,7 @@ const { saveAs, render, saving, save } = useMediaSave(
 
                     <!-- One tool at a time -->
                     <div
-                        class="flex min-w-0 flex-col gap-3 md:w-72 md:shrink-0"
+                        class="flex min-w-0 flex-col gap-3 md:max-h-[min(70vh,600px)] md:w-72 md:shrink-0 md:overflow-y-auto md:pr-1"
                     >
                         <div
                             class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1"
@@ -390,6 +391,7 @@ const { saveAs, render, saving, save } = useMediaSave(
                             v-model:chosen="chosen"
                             v-model:time="time"
                             :videos="videos"
+                            :is-video="isVideo"
                         />
                         <MediaWordsTool
                             v-show="tool === 'words'"
@@ -405,7 +407,12 @@ const { saveAs, render, saving, save } = useMediaSave(
                             v-show="tool === 'sound'"
                             v-model:edit="edit"
                             :videos="videos"
+                            :chosen="chosen"
                             @music="picking = 'music'"
+                        />
+                        <MediaExportTool
+                            v-model:edit="edit"
+                            :is-video="isVideo"
                         />
                     </div>
                 </div>
