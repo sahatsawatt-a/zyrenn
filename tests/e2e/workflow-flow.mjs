@@ -2,7 +2,7 @@
 // a dot of its own on the canvas, a way renamed lets go of what was joined
 // to it, For each offers the workflows it may run, and a run gathers what
 // each item's run gave.
-import { SHOTS, runBoard, tinker } from './harness.mjs';
+import { SHOTS, runBoard, tinker, until } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 const TITLE = `e2e flow ${RUN}`;
@@ -139,9 +139,14 @@ await runBoard(
             .locator('[data-run-status]', { hasText: 'Succeeded' })
             .waitFor({ timeout: 60000 });
         await page.locator('[data-run-step="each"]').click();
-        const output = (
-            await page.locator('[data-run-output]').innerText()
-        ).replace(/\s+/g, ' ');
+        // The run's end comes by the socket; what each step gave is asked for after it
+        const read = async () =>
+            (await page.locator('[data-run-output]').innerText()).replace(
+                /\s+/g,
+                ' ',
+            );
+        await until(async () => (await read()) !== 'empty');
+        const output = await read();
         check(
             'For each runs the other workflow per item and gathers what each gave',
             output.includes('doubled 2') &&

@@ -18,3 +18,12 @@ Steps that send messages, post, or change tables do so for real when they run, e
 ## Two people at once
 
 If someone else changes a workflow you have open, it says so: keep yours, or take theirs.
+
+## Going back to an earlier version
+
+**Versions**, at the top of the editor, lists everything published, with when, who and how many steps. Each publish is kept as it was.
+
+- **Run this one** makes that version the one that runs, at once. Your draft isn't touched, and shows as changed. It's refused if something the version used has gone, such as a connection, and says what.
+- **Copy to draft** puts that version's steps in the draft, to change and publish again. If the draft has changes that were never published, it asks first, because those would be lost.
+
+Runs already under way finish on the version they started with.

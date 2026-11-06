@@ -13,7 +13,7 @@ import { ref } from 'vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import type { StepData } from '@/features/workflow/canvas';
-import type { NodeType, StepStatus } from '@/features/workflow/types';
+import type { NodeType, ShownStatus } from '@/features/workflow/types';
 import HopEdge from './HopEdge.vue';
 import StepNode from './StepNode.vue';
 
@@ -36,7 +36,7 @@ defineProps<{
     canConnect: (connection: Connection) => boolean;
     problemsOf: (id: string) => string[];
     joinedOf: (id: string) => string[];
-    statusOf: (id: string) => StepStatus | undefined;
+    statusOf: (id: string) => ShownStatus | undefined;
 }>();
 
 const emit = defineEmits<{
@@ -229,6 +229,12 @@ defineExpose({ el });
 .workflow-canvas .vue-flow__edge.edge-false .vue-flow__edge-path,
 .workflow-canvas .vue-flow__edge.edge-rejected .vue-flow__edge-path {
     stroke: var(--color-rose-500);
+}
+
+/* What a failure follows: not one of the ways a step means to go */
+.workflow-canvas .vue-flow__edge.edge-on-error .vue-flow__edge-path {
+    stroke: var(--color-rose-500);
+    stroke-dasharray: 6 4;
 }
 
 .workflow-canvas .vue-flow__edge.selected .vue-flow__edge-path {

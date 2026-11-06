@@ -7,6 +7,7 @@ use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowFolder;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
+use App\Support\Workflow\Again;
 use App\Support\Workflow\Definition;
 use App\Support\Workflow\DefinitionInvalid;
 use App\Support\Workflow\DraftEdits;
@@ -97,17 +98,36 @@ abstract class WorkflowTool extends FiledTool
             'version' => $run->version->kind === 'test' ? 'draft' : $run->version->number,
             'started_at' => $run->started_at?->toIso8601String(),
             'finished_at' => $run->finished_at?->toIso8601String(),
+            ...array_filter(['again_of' => Again::from($run), 'tried_again' => Again::tries($run)]),
             'steps' => $run->steps()->orderBy('id')->get()->map(fn (WorkflowNodeRun $step) => array_filter([
                 'key' => $step->node_key,
                 'type' => $step->node_type,
                 'status' => $step->status->value,
                 'way' => $step->handle,
                 'waiting_for' => $step->waiting_for,
+                // Done in the run before, and not done again in this one
+                'kept' => Again::kept($run, $step) ?: null,
                 'output' => $step->node_key === $full ? $step->output : self::cut($step->output),
                 'error' => $step->error['message'] ?? null,
             ], fn ($value) => $value !== null))->values()->all(),
             'log' => $run->logs()->orderBy('id')->limit(50)->pluck('message')->all(),
         ];
+    }
+
+    /**
+     * A run just started, reported once it has ended or the seconds are up.
+     *
+     * @return array<string, mixed>
+     */
+    protected function reportAfter(WorkflowRun $run, int $seconds): array
+    {
+        $until = microtime(true) + $seconds;
+
+        while (microtime(true) < $until && ! $run->refresh()->status->isFinal()) {
+            usleep(250_000);
+        }
+
+        return $this->report($run->fresh() ?? $run);
     }
 
     /**
@@ -142,6 +162,7 @@ abstract class WorkflowTool extends FiledTool
                 'label' => $node['label'],
                 'settings' => $node['config'],
                 'on_error' => $node['onError'],
+                ...array_filter(['retries' => $node['retries'] ?? null, 'retry_wait' => $node['retryWait'] ?? null], fn (?int $set) => $set !== null),
             ], $draft['nodes']),
             'joins' => array_map(fn (array $edge) => [
                 'from' => $keys[$edge['source']] ?? $edge['source'],
@@ -181,20 +202,22 @@ abstract class WorkflowTool extends FiledTool
                 'label' => $schema->string()->max(80)->description('Its name on the canvas.'),
                 'settings' => $settings,
                 'after' => $schema->string()->max(40)->description('The key of the step it follows: it is placed beside it and joined from it.'),
-                'way' => $schema->string()->max(40)->description('Which way out of "after" leads to it, for a step with several (If: true/false; Switch: a way\'s name or otherwise; Approval: approved/rejected).'),
-                'on_error' => $schema->string()->enum(['stop', 'continue'])->description('When it fails: stop the run (the default), or carry on, passing what went wrong.'),
+                'way' => $schema->string()->max(40)->description('Which way out of "after" leads to it, for a step with several (If: true/false; Switch: a way\'s name or otherwise; Approval: approved/rejected; any step with on_error "branch": on-error).'),
+                'on_error' => $schema->string()->enum(['stop', 'continue', 'branch'])->description('When it fails, after its tries: stop the run (the default), carry on down its usual way, passing what went wrong, or "branch": take its error path, the way "on-error" (join a step to it), whose steps read input.message, input.step, input.key and input.attempt.'),
             ]))->description('Steps to add, set up with their kind\'s defaults and these settings.'),
             'change' => $schema->array()->max(100)->items($schema->object([
                 'key' => $schema->string()->max(40)->required(),
                 'new_key' => $schema->string()->max(40)->description('A new key; node("old") in other steps\' settings follows it.'),
                 'label' => $schema->string()->max(80),
                 'settings' => $settings->description('Only the settings to change; null takes one away.'),
-                'on_error' => $schema->string()->enum(['stop', 'continue']),
+                'on_error' => $schema->string()->enum(['stop', 'continue', 'branch'])->description('As for "add". Away from "branch", what was joined to "on-error" is let go.'),
+                'retries' => $schema->integer()->min(0)->max(Definition::MOST_RETRIES)->nullable()->description('How many more times to try when trouble is only for the moment (a service busy or unreachable). 0: not again. Null: the usual two.'),
+                'retry_wait' => $schema->integer()->min(1)->max(Definition::LONGEST_RETRY_WAIT)->nullable()->description('Seconds between those tries; a service saying how long comes first. Null: longer each time.'),
             ]))->description('Steps to change, by key.'),
             'remove' => $schema->array()->max(100)->items($schema->string()->max(40))->description('Keys of steps to take away, with their joins.'),
             'join' => $schema->array()->max(200)->items($schema->object([
                 'from' => $schema->string()->max(40)->required(),
-                'way' => $schema->string()->max(40)->description('Which way out, for a step with several.'),
+                'way' => $schema->string()->max(40)->description('Which way out, for a step with several; "on-error" for the error path of a step with on_error "branch".'),
                 'to' => $schema->string()->max(40)->required(),
             ]))->description('Joins to make: "to" runs after "from" goes that way.'),
             'unjoin' => $schema->array()->max(200)->items($schema->object([

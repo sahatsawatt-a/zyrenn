@@ -22,6 +22,8 @@ use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Outside\RemoteDownload;
 use App\Support\Table\TableStorage;
 use App\Support\Workflow\Choices;
+use App\Support\Workflow\Definition;
+use App\Support\Workflow\DraftEdits;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Inbound\Schedules;
 use App\Support\Workflow\Inbound\TableWatch;
@@ -554,6 +556,63 @@ class WorkflowWorldTest extends TestCase
 
         $this->assertSame(RunStatus::Succeeded, $run->fresh()->status);
         $this->assertSame(2, $this->step($run, 'call')->attempt);
+    }
+
+    public function test_a_step_can_be_told_how_often_and_how_long_to_try_again()
+    {
+        // Told not to try again: failed at the first busy answer
+        Http::fake(['93.184.215.14/*' => Http::response('busy', 503)]);
+        $user = User::factory()->create();
+        $once = $this->runChain($user, [[...$this->node('call', 'http.request', ['url' => 'https://93.184.215.14/']), 'retries' => 0]]);
+        $this->assertSame(RunStatus::Failed, $once->status);
+        $this->assertSame(1, $this->step($once, 'call')->attempt);
+
+        // Told five more, a minute apart: past the usual three, at the wait it was given
+        $run = $this->runChain($user, [[...$this->node('call', 'http.request', ['url' => 'https://93.184.215.14/']), 'retries' => 5, 'retryWait' => 60]]);
+
+        foreach (range(1, 5) as $tried) {
+            $step = $this->step($run, 'call');
+            $this->assertSame(NodeStatus::RetryWait, $step->status, "after try {$tried}");
+            $this->assertSame($tried, $step->attempt);
+            $this->assertEqualsWithDelta(now()->addSeconds(60)->timestamp, $step->resume_at->timestamp, 5);
+            $this->travel(61)->seconds();
+            $this->work();
+        }
+
+        $this->assertSame(RunStatus::Failed, $run->fresh()->status);
+        $this->assertSame(6, $this->step($run, 'call')->attempt);
+    }
+
+    public function test_a_service_saying_how_long_comes_before_the_wait_a_step_was_given()
+    {
+        Http::fake(['93.184.215.14/*' => Http::sequence()->push('busy', 429, ['Retry-After' => '300'])->push(['ok' => true])]);
+        $user = User::factory()->create();
+
+        $run = $this->runChain($user, [[...$this->node('call', 'http.request', ['url' => 'https://93.184.215.14/']), 'retryWait' => 5]]);
+
+        $this->assertEqualsWithDelta(now()->addSeconds(300)->timestamp, $this->step($run, 'call')->resume_at->timestamp, 5);
+    }
+
+    public function test_how_a_step_tries_again_is_kept_within_bounds_and_only_when_set()
+    {
+        $this->assertSame([], Definition::retrying(['retries' => null]));
+        $this->assertSame(['retries' => 10, 'retryWait' => 3600], Definition::retrying(['retries' => 99, 'retryWait' => 99999]));
+        $this->assertSame(['retries' => 0, 'retryWait' => 1], Definition::retrying(['retries' => -1, 'retryWait' => 0]));
+
+        $user = User::factory()->create();
+        $workflow = Workflow::factory()->for($user)->steps([
+            $this->node('start', 'trigger.manual'),
+            $this->node('call', 'http.request', ['url' => 'https://93.184.215.14/']),
+        ], [['id' => 'e', 'source' => 'start', 'sourceHandle' => 'out', 'target' => 'call']])->create();
+
+        $edited = DraftEdits::apply($workflow->draft(), ['change' => [['key' => 'call', 'retries' => 4, 'retry_wait' => 30]]]);
+        $call = collect($edited['nodes'])->firstWhere('key', 'call');
+        $this->assertSame([4, 30], [$call['retries'], $call['retryWait']]);
+
+        $edited = DraftEdits::apply($edited, ['change' => [['key' => 'call', 'retries' => null]]]);
+        $call = collect($edited['nodes'])->firstWhere('key', 'call');
+        $this->assertArrayNotHasKey('retries', $call);
+        $this->assertSame(30, $call['retryWait']);
     }
 
     // --- Telegram and LINE ---

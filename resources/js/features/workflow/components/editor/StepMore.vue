@@ -2,13 +2,15 @@
 import { ChevronRight } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Input } from '@/components/ui/input';
+import NumberField from '@/components/common/NumberField.vue';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import type { NodeType, StepNode } from '@/features/workflow/types';
 
 // What is seldom changed in a step's settings, under "More": the key
 // formulas know it by (kept only once it is one a formula can name) and
-// what a failure does.
+// what a failure does and how it is tried again.
 
 const props = defineProps<{
     step: StepNode;
@@ -35,7 +37,20 @@ const keyProblem = computed(() => {
 });
 
 // Seldom changed, so folded away -- unless it already says something unusual
-const more = ref(props.step.onError === 'continue');
+const more = ref(
+    props.step.onError !== 'stop' ||
+        props.step.retries !== undefined ||
+        props.step.retryWait !== undefined,
+);
+
+// Whether it keeps to the usual tries, or was told otherwise
+const ownTries = computed(() => props.step.retries !== undefined);
+
+const setOwnTries = (on: boolean) =>
+    emit('update', {
+        retries: on ? 2 : undefined,
+        retryWait: on ? 30 : undefined,
+    });
 
 function changeKey(value: string) {
     key.value = value;
@@ -94,15 +109,87 @@ function changeKey(value: string) {
                             value: 'continue',
                             label: 'Carry on, passing on what went wrong',
                         },
+                        {
+                            value: 'branch',
+                            label: 'Take its error path',
+                        },
                     ]"
                     :disabled="!editable"
                     @update:model-value="
                         emit('update', {
                             onError:
-                                $event === 'continue' ? 'continue' : 'stop',
+                                $event === 'continue' || $event === 'branch'
+                                    ? $event
+                                    : 'stop',
                         })
                     "
                 />
+                <p
+                    v-if="step.onError === 'branch'"
+                    class="text-muted-foreground text-xs"
+                    data-error-path-help
+                >
+                    A red way out appears on the step, called “on error”. Draw a
+                    line from it to what should run when the step has failed,
+                    after any tries. Those steps read
+                    <code class="text-foreground">input.message</code>,
+                    <code class="text-foreground">input.step</code> and
+                    <code class="text-foreground">input.attempt</code>. The run
+                    then goes on, and counts as succeeded unless a step on that
+                    way fails too.
+                </p>
+            </div>
+
+            <div v-if="!type?.trigger" class="grid grid-cols-1 gap-2">
+                <Label class="flex items-center gap-2">
+                    <Switch
+                        :model-value="ownTries"
+                        :disabled="!editable"
+                        data-test="step-own-tries"
+                        @update:model-value="setOwnTries"
+                    />
+                    Set how it tries again
+                </Label>
+                <div v-if="ownTries" class="grid grid-cols-2 gap-2">
+                    <label class="grid gap-1 text-xs font-medium">
+                        Tries again
+                        <NumberField
+                            :model-value="step.retries ?? 2"
+                            label="Tries again"
+                            :min="0"
+                            :max="10"
+                            unit="times"
+                            compact
+                            :disabled="!editable"
+                            data-test="step-retries"
+                            @update:model-value="
+                                emit('update', { retries: $event ?? 0 })
+                            "
+                        />
+                    </label>
+                    <label class="grid gap-1 text-xs font-medium">
+                        Waits between
+                        <NumberField
+                            :model-value="step.retryWait ?? 30"
+                            label="Waits between"
+                            :min="1"
+                            :max="3600"
+                            unit="s"
+                            compact
+                            :disabled="!editable"
+                            data-test="step-retry-wait"
+                            @update:model-value="
+                                emit('update', { retryWait: $event ?? 1 })
+                            "
+                        />
+                    </label>
+                </div>
+                <p class="text-muted-foreground text-xs">
+                    Only when trouble may pass, such as a service that’s busy or
+                    can’t be reached. A service saying how long to wait comes
+                    first. Left off, it tries twice more, waiting longer each
+                    time.
+                </p>
             </div>
         </div>
     </div>

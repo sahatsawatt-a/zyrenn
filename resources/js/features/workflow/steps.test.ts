@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { summaryOf } from './steps';
-import type { NodeType } from './types';
+import {
+    errorSample,
+    outputsOf,
+    shownStatus,
+    statusLook,
+    summaryOf,
+} from './steps';
+import type { NodeType, StepNode } from './types';
 
 const said = (description: string) => summaryOf({ description } as NodeType);
 
@@ -37,5 +43,56 @@ describe('summaryOf', () => {
 
     it('is empty with no description', () => {
         expect(summaryOf(undefined)).toBe('');
+    });
+});
+
+describe('a step set to take its error path', () => {
+    const step = (onError: StepNode['onError'], type = 'output.log') =>
+        ({ type, onError, config: {} }) as unknown as StepNode;
+    const kind = (trigger = false) =>
+        ({ trigger, outputs: ['out'] }) as unknown as NodeType;
+
+    it('has that way out last, only when set to', () => {
+        expect(outputsOf(step('branch'), kind())).toEqual(['out', 'on-error']);
+        expect(outputsOf(step('stop'), kind())).toEqual(['out']);
+        expect(outputsOf(step('continue'), kind())).toEqual(['out']);
+    });
+
+    it('comes after a Switch its own ways, otherwise last among them', () => {
+        const parted = {
+            ...step('branch', 'logic.switch'),
+            config: { ways: [{ name: 'big' }] },
+        };
+
+        expect(outputsOf(parted, kind())).toEqual([
+            'big',
+            'otherwise',
+            'on-error',
+        ]);
+    });
+
+    it('never on what starts a run', () => {
+        expect(outputsOf(step('branch'), kind(true))).toEqual(['out']);
+    });
+
+    it('reads as neither failed nor succeeded once it went that way', () => {
+        expect(shownStatus({ status: 'succeeded', handle: 'on-error' })).toBe(
+            'errored',
+        );
+        expect(shownStatus({ status: 'succeeded', handle: 'out' })).toBe(
+            'succeeded',
+        );
+        expect(shownStatus({ status: 'failed', handle: null })).toBe('failed');
+        expect(statusLook('errored').label).toBe('Failed, took its error path');
+    });
+
+    it('offers what the steps after it will read', () => {
+        expect(errorSample({ label: 'Pay', key: 'pay' })).toEqual({
+            error: 'What went wrong',
+            message: 'What went wrong',
+            step: 'Pay',
+            key: 'pay',
+            attempt: 1,
+        });
     });
 });

@@ -91,6 +91,7 @@ final class Web
                         'default' => 'fail',
                         'options' => ['fail' => 'Fails the step', 'continue' => 'Is given out like any other'],
                     ],
+                    ['name' => 'timeout', 'label' => 'Waits for an answer', 'type' => 'number', 'required' => false, 'default' => 30, 'help' => 'Seconds, from 1 to '.Steps\HttpRequest::LONGEST_TIMEOUT.'.'],
                     [...Kind::UNSURE, 'help' => 'Only for a request that changes something (not GET), when its worker stops partway.'],
                 ],
             ],

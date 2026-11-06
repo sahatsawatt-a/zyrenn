@@ -2,9 +2,9 @@ import { LogIn, Zap } from '@lucide/vue';
 import { computed } from 'vue';
 import type { Ref } from 'vue';
 import { before } from '../canvas';
-import { iconOf, toneOf } from '../steps';
+import { ERROR_WAY, errorSample, iconOf, toneOf } from '../steps';
 import type { NodeType } from '../types';
-import type { useTestData } from './useTestData';
+import type { Sample, useTestData } from './useTestData';
 import type { useWorkflowCanvas } from './useWorkflowCanvas';
 
 // The test data a step being set up can read, each part on a card with the
@@ -46,6 +46,20 @@ export function useStepSamples({
             : null;
     }
 
+    // A step on an error path, whose chosen run didn't go down it: what it
+    // came from gave something else, so it is shown what it will read
+    function onThePath(sample: Sample, id?: string) {
+        const way = edges.value.find(
+            (edge) => edge.target === id && edge.sourceHandle === ERROR_WAY,
+        );
+        const from = nodeOf(way?.source)?.data?.step;
+        const gave = sample.value as { message?: unknown } | null | undefined;
+
+        return sample.name === 'input' && from && gave?.message === undefined
+            ? { ...sample, value: errorSample(from), reached: true }
+            : sample;
+    }
+
     return computed(() => {
         const selected = nodeOf(selectedId.value);
 
@@ -60,19 +74,24 @@ export function useStepSamples({
                           .map((edge) => edge.source),
                   )
                 : []
-        ).map((sample) => ({
-            ...sample,
-            ...(sample.name === 'input'
-                ? { title: 'What came in', icon: LogIn }
-                : sample.name === 'trigger'
-                  ? // The step that began the run; before any run, the one that would
-                    (lookOf(
-                        sample.id ??
-                            nodes.value.find(
-                                (one) => types[one.data!.step.type]?.trigger,
-                            )?.id,
-                    ) ?? { title: 'Trigger', icon: Zap })
-                  : lookOf(sample.id)),
-        }));
+        ).map((found) => {
+            const sample = onThePath(found, selected?.id);
+
+            return {
+                ...sample,
+                ...(sample.name === 'input'
+                    ? { title: 'What came in', icon: LogIn }
+                    : sample.name === 'trigger'
+                      ? // The step that began the run; before any run, the one that would
+                        (lookOf(
+                            sample.id ??
+                                nodes.value.find(
+                                    (one) =>
+                                        types[one.data!.step.type]?.trigger,
+                                )?.id,
+                        ) ?? { title: 'Trigger', icon: Zap })
+                      : lookOf(sample.id)),
+            };
+        });
     });
 }

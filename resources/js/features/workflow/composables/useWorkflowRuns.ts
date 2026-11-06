@@ -9,6 +9,7 @@ import type {
 } from '@/features/workflow/types';
 import { xsrfToken } from '@/lib/utils';
 import {
+    again as againRoute,
     answer as answerRoute,
     cancel as cancelRoute,
     show as showRun,
@@ -211,6 +212,18 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
         return why;
     };
 
+    /** Try the failed run on show again, as a new run; answers with why not, or nothing. */
+    const again = async (from: 'start' | 'failed') => {
+        if (!run.value) {
+            return null;
+        }
+
+        const why = await post(againRoute(run.value.ref_id).url, { from });
+        void loadHistory();
+
+        return why;
+    };
+
     /**
      * A run moved on, as the socket tells it: its steps are recoloured at
      * once, and the rest asked for a moment later -- straight away when it
@@ -304,6 +317,7 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
         loadHistory,
         answer,
         cancel,
+        again,
         heard,
         heardText,
         writing,

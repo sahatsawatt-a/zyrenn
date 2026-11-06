@@ -11,6 +11,7 @@ import {
     CalendarClock,
     ChartBar,
     CheckCheck,
+    CircleAlert,
     CircleCheck,
     CircleDashed,
     CircleDot,
@@ -144,8 +145,9 @@ import type {
     Does,
     NodeType,
     RunStatus,
+    RunStep,
+    ShownStatus,
     StepNode,
-    StepStatus,
 } from '@/features/workflow/types';
 
 const ICONS: Record<string, Component> = {
@@ -612,6 +614,9 @@ export function summaryOf(type?: NodeType): string {
 }
 
 // What a way out is called on the canvas; a single one needs no name
+// The way a failed step goes, when it is set to (App\Support\Workflow\NodeTypes::ERROR)
+export const ERROR_WAY = 'on-error';
+
 export const handleLabel = (handle: string) =>
     ({
         true: 'true',
@@ -620,6 +625,7 @@ export const handleLabel = (handle: string) =>
         rejected: 'rejected',
         // A reply that could not go, for a push to send instead
         unsent: 'not sent',
+        [ERROR_WAY]: 'on error',
     })[handle] ?? '';
 
 /**
@@ -627,6 +633,15 @@ export const handleLabel = (handle: string) =>
  * names, then "otherwise" (App\Support\Workflow\NodeTypes::outputsOf).
  */
 export function outputsOf(step: StepNode, type?: NodeType): string[] {
+    const ways = ownWays(step, type);
+
+    // Its error path comes last, only on a step set to have one (waysOutOf)
+    return step.onError === 'branch' && !type?.trigger
+        ? [...ways, ERROR_WAY]
+        : ways;
+}
+
+function ownWays(step: StepNode, type?: NodeType): string[] {
     if (step.type === 'logic.switch') {
         const named = (Array.isArray(step.config.ways) ? step.config.ways : [])
             .map((way: { name?: unknown }) =>
@@ -642,7 +657,27 @@ export function outputsOf(step: StepNode, type?: NodeType): string[] {
 
 // Which ways out mean no, drawn in red; the other named ones in green
 export const isNo = (handle: string) =>
-    ['false', 'rejected', 'unsent'].includes(handle);
+    ['false', 'rejected', 'unsent', ERROR_WAY].includes(handle);
+
+/** How a step of a run reads: one that took its error path didn't just succeed. */
+export const shownStatus = (
+    step: Pick<RunStep, 'status' | 'handle'>,
+): ShownStatus =>
+    step.status === 'succeeded' && step.handle === ERROR_WAY
+        ? 'errored'
+        : step.status;
+
+/**
+ * What a step on an error path can read, for one that has not been down it
+ * yet: as App\Support\Workflow\Engine::fail gives it, with its words made up.
+ */
+export const errorSample = (step: Pick<StepNode, 'label' | 'key'>) => ({
+    error: 'What went wrong',
+    message: 'What went wrong',
+    step: step.label,
+    key: step.key,
+    attempt: 1,
+});
 
 /** "Set data 2" → "set_data_2": a key a formula can name, not yet taken. */
 export function freshKey(label: string, taken: Set<string>): string {
@@ -728,7 +763,7 @@ export const edgeId = (
 ): string => `${source}.${sourceHandle}.${target}`;
 
 // How a run or a step's status is shown: an icon, its colour, a word
-export function statusLook(status: StepStatus | RunStatus): {
+export function statusLook(status: ShownStatus | RunStatus): {
     icon: Component;
     tone: string;
     label: string;
@@ -764,6 +799,12 @@ export function statusLook(status: StepStatus | RunStatus): {
             };
         case 'failed':
             return { icon: CircleX, tone: 'text-destructive', label: 'Failed' };
+        case 'errored':
+            return {
+                icon: CircleAlert,
+                tone: 'text-amber-600 dark:text-amber-400',
+                label: 'Failed, took its error path',
+            };
         case 'skipped':
             return {
                 icon: CircleSlash,

@@ -2,7 +2,7 @@ import { useVueFlow } from '@vue-flow/core';
 import { computed, nextTick, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { clear } from '../canvas';
-import { outputsOf } from '../steps';
+import { handleLabel, outputsOf } from '../steps';
 import type { NodeType } from '../types';
 import { keep, kept } from './useEditorSpace';
 import type { useWorkflowCanvas } from './useWorkflowCanvas';
@@ -78,7 +78,11 @@ export function useStepPalette({
         return from
             ? {
                   label: from.data.step.label as string,
-                  way: nextFrom.value!.way === 'out' ? '' : nextFrom.value!.way,
+                  way:
+                      nextFrom.value!.way === 'out'
+                          ? ''
+                          : handleLabel(nextFrom.value!.way) ||
+                            nextFrom.value!.way,
               }
             : null;
     });

@@ -71,6 +71,13 @@ final class NodeTypes
     /** A Switch's way when none of its others is taken. */
     public const OTHERWISE = 'otherwise';
 
+    /**
+     * The way a failed step goes, when it is set to (onError "branch"). It has
+     * a mark no Switch's way may have (Definition::settingProblems), so it is
+     * never taken for one, and no step can choose it: only a failure takes it.
+     */
+    public const ERROR = 'on-error';
+
     /** The longest a webhook keeps its caller waiting for a run's answer, in seconds. */
     public const MOST_ANSWER_WAIT = 55;
 
@@ -151,6 +158,18 @@ final class NodeTypes
         }
 
         return self::get($node['type'])['outputs'] ?? [self::OUT];
+    }
+
+    /**
+     * The ways out that may be joined: its own, and its error path when it is
+     * set to have one.
+     *
+     * @param  array{type: string, config?: array<string, mixed>, onError?: string}  $node
+     * @return list<string>
+     */
+    public static function waysOutOf(array $node): array
+    {
+        return [...self::outputsOf($node), ...(($node['onError'] ?? null) === 'branch' ? [self::ERROR] : [])];
     }
 
     /**

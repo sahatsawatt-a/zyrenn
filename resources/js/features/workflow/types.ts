@@ -146,7 +146,12 @@ export type StepNode = {
     label: string;
     position: { x: number; y: number };
     config: Record<string, unknown>;
-    onError: 'stop' | 'continue';
+    // When it has failed for good: stop the run, carry on down its usual way,
+    // or take its error path ("branch"), a way out of its own
+    onError: 'stop' | 'continue' | 'branch';
+    // How often and how long apart it tries again; left out, the usual
+    retries?: number;
+    retryWait?: number;
 };
 
 export type StepEdge = {
@@ -192,6 +197,10 @@ export type StepStatus =
     | 'skipped'
     | 'cancelled';
 
+// How a step is shown: one that failed and took its error path is kept as
+// succeeded, with that way, and reads as neither
+export type ShownStatus = StepStatus | 'errored';
+
 export type RunSummary = {
     ref_id: string;
     status: RunStatus;
@@ -200,6 +209,8 @@ export type RunSummary = {
     trigger: string;
     version: { number: number; kind: 'published' | 'test' };
     started_by: string | null;
+    // Tried again from another run; its ref_id is null once that run is let go of
+    again_of?: { ref_id: string | null; how: 'start' | 'failed' } | null;
     created_at: string;
     started_at: string | null;
     finished_at: string | null;
@@ -211,6 +222,8 @@ export type RunStep = {
     node_key: string;
     node_type: string;
     status: StepStatus;
+    // Done in the run before, and not done again in this one
+    kept?: boolean;
     handle: string | null;
     attempt: number;
     input: { input: unknown; settings: Record<string, unknown> } | null;
@@ -236,8 +249,28 @@ export type RunLog = {
     node_id: string | null;
 };
 
+// What trying a failed run again would do: why not, when not, and the steps
+// it touches, by name (App\Support\Workflow\Again::choices)
+export type RunChoices = {
+    version: { number: number; kind: 'published' | 'test' } | null;
+    start: { why: string | null; sends: string[] };
+    failed: {
+        why: string | null;
+        runs: string[];
+        kept: string[];
+        sent: string[];
+        unsure: string[];
+    };
+};
+
 export type Run = RunSummary & {
     can: { act: boolean };
+    again?: RunChoices | null;
+    tried_again?: {
+        ref_id: string;
+        how: 'start' | 'failed';
+        status: RunStatus;
+    }[];
     steps: RunStep[];
     logs: RunLog[];
 };

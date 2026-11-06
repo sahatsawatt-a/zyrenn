@@ -76,12 +76,6 @@ class RunWorkflow extends WorkflowTool
         $run = Engine::start($workflow, $version, $user, 'manual', null, isset($validated['data']) ? $validated['data'] : null);
         Audit::record($workflow, 'workflow.run', $user, ['run' => $run->ref_id, 'by' => 'mcp']);
 
-        $until = microtime(true) + (int) ($validated['wait'] ?? 0);
-
-        while (microtime(true) < $until && ! $run->refresh()->status->isFinal()) {
-            usleep(250_000);
-        }
-
-        return Response::structured($this->report($run->fresh() ?? $run));
+        return Response::structured($this->reportAfter($run, (int) ($validated['wait'] ?? 0)));
     }
 }

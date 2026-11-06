@@ -9,8 +9,10 @@ use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowRunLog;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Audit\Audit;
+use App\Support\Workflow\Again;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\References;
+use App\Support\Workflow\RunStatus;
 use Carbon\CarbonInterface;
 use DomainException;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +33,7 @@ class WorkflowRunController extends Controller
 
         return response()->json([
             'runs' => $workflow->runs()
-                ->with(['version:id,number,kind', 'starter:id,name'])
+                ->with(['version:id,number,kind', 'starter:id,name', 'origin:id,ref_id'])
                 ->latest('id')
                 ->limit(30)
                 ->get()
@@ -112,6 +114,27 @@ class WorkflowRunController extends Controller
     }
 
     /**
+     * Try a failed run again, as a new run: from the start, or keeping what
+     * was done and starting at the step that failed. Saying why not, when not.
+     */
+    public function again(Request $request, WorkflowRun $run): JsonResponse
+    {
+        Gate::authorize('update', $run->workflow);
+
+        $validated = $request->validate(['from' => ['required', 'in:start,failed']]);
+
+        try {
+            $new = Engine::again($run, $request->user(), $validated['from'] === 'failed');
+        } catch (DomainException $e) {
+            return response()->json(['message' => $e->getMessage()], 409);
+        }
+
+        Audit::record($run->workflow, 'workflow.run', $request->user(), ['run' => $new->ref_id, 'again_of' => $run->ref_id, 'from' => $validated['from']]);
+
+        return response()->json(['run' => $this->detail($new->fresh() ?? $new)], 201);
+    }
+
+    /**
      * Stop a run that has not ended.
      */
     public function cancel(Request $request, WorkflowRun $run): JsonResponse
@@ -134,6 +157,7 @@ class WorkflowRunController extends Controller
             'status' => $run->status->value,
             'version' => ['number' => $run->version->number, 'kind' => $run->version->kind],
             'started_by' => $run->starter?->name,
+            'again_of' => Again::from($run),
             'duration_ms' => $this->duration($run->started_at, $run->finished_at),
         ];
     }
@@ -143,14 +167,19 @@ class WorkflowRunController extends Controller
      */
     private function detail(WorkflowRun $run): array
     {
-        $run->loadMissing(['version:id,number,kind', 'starter:id,name']);
+        $run->loadMissing(['version:id,number,kind', 'starter:id,name', 'origin:id,ref_id']);
+        $canAct = Gate::allows('update', $run->workflow);
 
         return [
             ...$this->summary($run),
-            'can' => ['act' => Gate::allows('update', $run->workflow)],
+            'can' => ['act' => $canAct],
+            'tried_again' => Again::tries($run),
+            // What trying it again would do, for whoever may
+            'again' => $canAct && $run->status === RunStatus::Failed ? Again::choices($run) : null,
             'steps' => $run->steps()->orderBy('id')->get()->map(fn (WorkflowNodeRun $step) => [
                 ...$step->only(['node_id', 'node_key', 'node_type', 'handle', 'attempt', 'input', 'output', 'error', 'started_at', 'finished_at', 'waiting_for', 'resume_at', 'wait']),
                 'status' => $step->status->value,
+                'kept' => Again::kept($run, $step),
                 'duration_ms' => $this->duration($step->started_at, $step->finished_at),
             ]),
             'logs' => $run->logs()->orderBy('id')->get()->map(fn (WorkflowRunLog $log) => [

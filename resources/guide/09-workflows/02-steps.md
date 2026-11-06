@@ -53,7 +53,30 @@ What a formula such as `{{ trigger.row.name }}` gives is escaped, so a value can
 
 ## When a step fails
 
-**If it fails**, in the step's panel on the right, under the fold called **More** at its foot, chooses: stop the run, or carry on and pass on what went wrong, for the steps after it to deal with.
+**Where to find it:** Menu > **Workflows** > open a workflow > press a step on the canvas > **More**, at the foot of its panel on the right > **If it fails**.
+
+A step that fails is first tried again if it says so and the trouble may pass. When its tries are over, **If it fails** decides:
+
+- **Stop the run**, the usual. The run fails.
+- **Carry on, passing on what went wrong**: the run goes on down the step's usual way, for the steps after it to deal with. They read the words as `input.error`.
+- **Take its error path**: the run goes a different way, and the usual way is skipped.
+
+### An error path
+
+Choose **Take its error path** and a red dot, called **on error**, appears on the step. Press the **+** beside it for a new step, or draw a line from the dot to a step already there. The line is dashed and red, and only a failure follows it. A step on it reads what went wrong:
+
+| Formula               | What it is                                           |
+| --------------------- | ---------------------------------------------------- |
+| `{{ input.message }}` | The words of the failure (`input.error` is the same) |
+| `{{ input.step }}`    | The name of the step that failed                     |
+| `{{ input.key }}`     | Its key                                              |
+| `{{ input.attempt }}` | Which try it failed on                               |
+
+Further along the path, read them as `{{ node("key").message }}`, with the key of the step that failed.
+
+The run counts as succeeded when the path ends, so it isn't sent to you as a failure. If a step on the path fails too, the run fails there, unless that step has an error path of its own. A line back to an earlier step isn't allowed, as with any step.
+
+A step set this way with nothing joined to the dot can't be run or published until something is, or until **If it fails** is changed. Changing it back takes the red dot and its lines away.
 
 ## Work on a list without code
 
@@ -74,3 +97,11 @@ These are steps in the step list too, under the **Tables** and **Notes** groups.
 - **Delete a row** removes a row from a table, by its id.
 - **Read a note** gives out a note's title and its words as Markdown, found by title or ref_id.
 - **Find notes** gives out the notes whose title has some words, latest first.
+
+## How a step tries again
+
+Under **More** in a step's settings, **Set how it tries again** sets how many more times it tries, up to 10, and how many seconds it waits between tries, up to an hour. Left off, it tries twice more, waiting longer each time.
+
+This is only for trouble that may pass, such as a service that's busy or can't be reached. A service saying how long to wait comes first. A step that may have already done its work isn't sent again unasked, whatever this says.
+
+An **HTTP request** step also has **Waits for an answer**: from 1 to 120 seconds, 30 if left alone.

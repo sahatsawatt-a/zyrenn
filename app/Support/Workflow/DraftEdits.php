@@ -56,7 +56,20 @@ final class DraftEdits
             }
 
             if (array_key_exists('on_error', $change)) {
-                $node['onError'] = $change['on_error'] === 'continue' ? 'continue' : 'stop';
+                $node['onError'] = Definition::onError($change['on_error'], (bool) (NodeTypes::get($node['type'])['trigger'] ?? false));
+
+                // No longer one with an error path: what was joined to it is let go, as a Switch's way
+                if ($node['onError'] !== 'branch') {
+                    $edges = array_values(array_filter($edges, fn (array $edge) => ! ($edge['source'] === $node['id'] && $edge['sourceHandle'] === NodeTypes::ERROR)));
+                }
+            }
+
+            // Null goes back to the usual
+            foreach (['retries' => 'retries', 'retry_wait' => 'retryWait'] as $from => $to) {
+                if (array_key_exists($from, $change)) {
+                    unset($node[$to]);
+                    $node = [...$node, ...Definition::retrying([$to => $change[$from]])];
+                }
             }
 
             // Merged: a setting given null goes back to nothing
@@ -106,7 +119,7 @@ final class DraftEdits
                 'label' => (string) ($step['label'] ?? $type['label']),
                 'position' => $position,
                 'config' => [...self::defaults($type), ...self::settings($step['settings'] ?? [])],
-                'onError' => ($step['on_error'] ?? 'stop') === 'continue' ? 'continue' : 'stop',
+                'onError' => Definition::onError($step['on_error'] ?? null, $type['trigger']),
             ];
 
             if ($after !== null) {
@@ -152,14 +165,14 @@ final class DraftEdits
      */
     private static function edge(array $from, ?string $way, array $to): array
     {
-        /** @var array{id: string, key: string, type: string, config?: array<string, mixed>} $from */
+        /** @var array{id: string, key: string, type: string, config?: array<string, mixed>, onError?: string} $from */
         $outputs = NodeTypes::outputsOf($from);
         $way ??= count($outputs) === 1 ? $outputs[0] : throw new InvalidArgumentException(
             "\"{$from['key']}\" has more than one way out; say which: ".implode(', ', $outputs).'.',
         );
 
-        if (! in_array($way, $outputs, true)) {
-            throw new InvalidArgumentException("\"{$from['key']}\" has no way out called \"{$way}\"; its ways are ".implode(', ', $outputs).'.');
+        if (! in_array($way, NodeTypes::waysOutOf($from), true)) {
+            throw new InvalidArgumentException("\"{$from['key']}\" has no way out called \"{$way}\"; its ways are ".implode(', ', NodeTypes::waysOutOf($from)).'.');
         }
 
         return [

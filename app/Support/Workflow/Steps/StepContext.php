@@ -12,6 +12,7 @@ use App\Models\Workflow\WorkflowRunLog;
 use App\Support\Formula\Evaluator;
 use App\Support\Formula\Formula;
 use App\Support\Formula\FormulaError;
+use App\Support\Workflow\Again;
 use App\Support\Workflow\References;
 use App\Support\Workflow\RunScope;
 use App\Support\Workflow\Template;
@@ -226,11 +227,12 @@ final class StepContext
 
     /**
      * A key for this step's send that is the same however often it is tried,
-     * for services that take one to deliver a repeat only once.
+     * for services that take one to deliver a repeat only once. A retry from
+     * the failed step is one more try, so it goes by the same key.
      */
     public function sendKey(): string
     {
-        $hash = md5("workflow-step:{$this->nodeRun->id}");
+        $hash = md5('workflow-step:'.Again::firstTry($this->run, $this->nodeRun));
 
         return sprintf('%s-%s-4%s-a%s-%s', substr($hash, 0, 8), substr($hash, 8, 4), substr($hash, 13, 3), substr($hash, 17, 3), substr($hash, 20, 12));
     }

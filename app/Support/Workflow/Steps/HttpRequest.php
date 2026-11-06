@@ -19,6 +19,9 @@ use Psr\Http\Message\StreamInterface;
 final class HttpRequest implements Step
 {
     /** The most of an answer read. */
+    /** Seconds, kept under what a worker may hold a step (RunWorkflowStep). */
+    public const LONGEST_TIMEOUT = 120;
+
     private const MAX_BYTES = 1024 * 1024;
 
     public function run(StepContext $step): StepResult
@@ -59,7 +62,7 @@ final class HttpRequest implements Step
             ->withUserAgent(RemoteDownload::userAgent())
             ->withHeaders($headers)
             ->connectTimeout(10)
-            ->timeout((int) ($step->setting('timeout') ?: 30))
+            ->timeout(max(1, min(self::LONGEST_TIMEOUT, (int) ($step->setting('timeout') ?: 30))))
             ->withOptions([
                 'stream' => true,
                 'curl' => str_contains($ip, ':') ? [] : [CURLOPT_RESOLVE => ["{$host}:{$port}:{$ip}"]],

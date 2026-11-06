@@ -87,6 +87,16 @@ class WorkflowRun extends Model
     }
 
     /**
+     * The run that set this one off, or that this one tried again (Again::is).
+     *
+     * @return BelongsTo<WorkflowRun, $this>
+     */
+    public function origin(): BelongsTo
+    {
+        return $this->belongsTo(WorkflowRun::class, 'origin_run_id');
+    }
+
+    /**
      * Who the run acts as: whoever started it, or -- for a trigger that fired
      * by itself -- whoever published the version it runs, then whoever made
      * the workflow. What it does is shown as the workflow's, naming them.

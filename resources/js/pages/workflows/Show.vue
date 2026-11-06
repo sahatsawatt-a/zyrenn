@@ -12,6 +12,7 @@ import type { Activity } from '@/features/audit/ActivityList.vue';
 import ConflictDialog from '@/components/common/ConflictDialog.vue';
 import ProblemsButton from '@/features/workflow/components/editor/ProblemsButton.vue';
 import PublishedBadge from '@/features/workflow/components/editor/PublishedBadge.vue';
+import WorkflowVersions from '@/features/workflow/components/editor/WorkflowVersions.vue';
 import RunPanel from '@/features/workflow/components/editor/RunPanel.vue';
 import SaveStatus from '@/features/workflow/components/editor/SaveStatus.vue';
 import StepPalette from '@/features/workflow/components/editor/StepPalette.vue';
@@ -39,6 +40,7 @@ import type {
     Problem,
     Publishing,
 } from '@/features/workflow/types';
+import { shownStatus } from '@/features/workflow/steps';
 import { owned } from '@/lib/projects';
 import { index as projectIndex } from '@/routes/projects/workflows';
 import { arrange, index as ownIndex, show } from '@/routes/workflows';
@@ -209,8 +211,23 @@ const palette = useStepPalette({
 const { nextFrom, paletteShown } = palette;
 
 function updateStep(patch: Parameters<typeof graph.updateStep>[1]) {
-    if (selectedId.value) {
-        graph.updateStep(selectedId.value, patch);
+    const id = selectedId.value;
+
+    if (id) {
+        graph.updateStep(id, patch);
+
+        // Its red dot is what comes next: the panels may have left it out of sight
+        if (patch.onError === 'branch' && !compact.value) {
+            void nextTick(() =>
+                fitView({
+                    nodes: [id],
+                    // The dot's "+" and its name are beside the step
+                    padding: 0.45,
+                    maxZoom: 1,
+                    duration: 300,
+                }),
+            );
+        }
     }
 }
 
@@ -322,6 +339,13 @@ async function publish() {
     }
 }
 
+// What is on screen saved before a version takes the draft's place
+const saveFirst = async () => {
+    await saving.flush();
+
+    return saving.status.value === 'saved';
+};
+
 // ---- switched on: its own triggers start runs ----
 
 const { enabled, switching, switchOn } = useWorkflowSwitch(
@@ -426,10 +450,13 @@ const running = computed(
 );
 
 // Where each step stands in the run on show, for the canvas
-const statusOf = (id: string) =>
-    panelOpen.value
-        ? runs.run.value?.steps.find((step) => step.node_id === id)?.status
+const statusOf = (id: string) => {
+    const step = panelOpen.value
+        ? runs.run.value?.steps.find((one) => one.node_id === id)
         : undefined;
+
+    return step ? shownStatus(step) : undefined;
+};
 
 async function runNow() {
     await saving.flush();
@@ -495,6 +522,16 @@ async function stop() {
     }
 }
 
+async function again(from: 'start' | 'failed') {
+    const why = await runs.again(from);
+
+    if (why) {
+        toast.error(why);
+    } else {
+        panelTab.value = 'run';
+    }
+}
+
 async function openRun(ref: string) {
     await runs.load(ref);
     panelTab.value = 'run';
@@ -551,6 +588,17 @@ function takeTheirs() {
             />
 
             <PublishedBadge :publishing="publishing" :compact="compact" />
+
+            <WorkflowVersions
+                :ref-id="workflow.ref_id"
+                :editable="editable"
+                :revision="() => saving.revision.value"
+                :before-change="saveFirst"
+                :publishing="publishing"
+                :compact="compact"
+                @live="publishing = $event"
+                @draft="reloadDraft($event)"
+            />
 
             <Button
                 :size="compact ? 'icon-sm' : 'sm'"
@@ -701,6 +749,7 @@ function takeTheirs() {
                 @close="closePanel"
                 @answer="answer"
                 @cancel="stop"
+                @again="again"
             />
         </div>
     </div>

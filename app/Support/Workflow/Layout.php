@@ -28,11 +28,11 @@ final class Layout
      * A step's height on the canvas: taller with each way out past the
      * first, as StepNode.vue makes room for them (30px each, and 16).
      *
-     * @param  array{type: string, config?: array<string, mixed>}  $node
+     * @param  array{type: string, config?: array<string, mixed>, onError?: string}  $node
      */
     public static function heightOf(array $node): float
     {
-        $ways = count(NodeTypes::outputsOf($node));
+        $ways = count(NodeTypes::waysOutOf($node));
 
         return (float) max(self::HEIGHT, $ways > 1 ? $ways * 30 + 16 : 0);
     }
@@ -114,8 +114,8 @@ final class Layout
         $next = [];
 
         foreach ($nodes as $id => $node) {
-            /** @var array{type: string, config?: array<string, mixed>} $node */
-            $ways = array_flip(NodeTypes::outputsOf($node));
+            /** @var array{type: string, config?: array<string, mixed>, onError?: string} $node */
+            $ways = array_flip(NodeTypes::waysOutOf($node));
             $out = array_values(array_filter($edges, fn (array $edge) => $edge['source'] === $id && isset($nodes[$edge['target']])));
             usort($out, fn (array $a, array $b) => ($ways[$a['sourceHandle']] ?? PHP_INT_MAX) <=> ($ways[$b['sourceHandle']] ?? PHP_INT_MAX));
             $next[$id] = array_values(array_unique(array_column($out, 'target')));

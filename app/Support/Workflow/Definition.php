@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * written, a step nothing leads to -- can be saved as a draft, and is only
  * refused when it is published (problems).
  *
- * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string}
+ * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
  * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array<string, mixed>}
  * @phpstan-type Problem array{message: string, node?: string, edge?: string}
@@ -38,6 +38,12 @@ final class Definition
     public const MAX_NODES = 200;
 
     public const MAX_EDGES = 500;
+
+    /** The most times a step can be set to try again. */
+    public const MOST_RETRIES = 10;
+
+    /** The longest wait a step can be set to have between tries, in seconds. */
+    public const LONGEST_RETRY_WAIT = 3600;
 
     private const MAX_TEXT = 10000;
 
@@ -182,7 +188,9 @@ final class Definition
                     'y' => self::coordinate($node['position']['y'] ?? 0),
                 ],
                 'config' => $config,
-                'onError' => ($node['onError'] ?? 'stop') === 'continue' ? 'continue' : 'stop',
+                'onError' => self::onError($node['onError'] ?? null, $type['trigger']),
+                // Only when asked for, so a step left alone stays as it was saved
+                ...self::retrying($node),
             ];
         }
 
@@ -220,7 +228,7 @@ final class Definition
             $handle = $edge['sourceHandle'] ?? null;
             $handle = $handle === null && count($outputs) === 1 ? $outputs[0] : $handle;
 
-            if (! in_array($handle, $outputs, true)) {
+            if (! in_array($handle, NodeTypes::waysOutOf($source), true)) {
                 $errors[] = "\"{$source['label']}\" has no way out called ".json_encode($handle).'.';
 
                 continue;
@@ -317,6 +325,10 @@ final class Definition
 
             if (! isset($reached[$id])) {
                 $problems[] = ['message' => 'Nothing leads to this step, so it would never run.', 'node' => $id];
+            }
+
+            if ($node['onError'] === 'branch' && ! array_any($definition['edges'], fn (array $edge) => $edge['source'] === $id && $edge['sourceHandle'] === NodeTypes::ERROR)) {
+                $problems[] = ['message' => 'It is set to take its error path if it fails, and nothing is joined to it. Join a step to its red dot, or change "If it fails" under More.', 'node' => $id];
             }
 
             // The steps before it, whose output it may read
@@ -605,6 +617,39 @@ final class Definition
         }
 
         return null;
+    }
+
+    /**
+     * What a step does when it has failed for good: stop the run (anything
+     * unknown too), carry on down its first way, or take its error path. What
+     * starts a run has nothing before it to go round, so no path of its own.
+     */
+    public static function onError(mixed $given, bool $trigger = false): string
+    {
+        return match (true) {
+            $given === 'continue' => 'continue',
+            $given === 'branch' && ! $trigger => 'branch',
+            default => 'stop',
+        };
+    }
+
+    /**
+     * How a step is tried again, when its builder said: how many more times
+     * after the first, and the seconds between. Left out, the engine's own
+     * rule holds (Engine::MAX_ATTEMPTS, waiting longer each time).
+     *
+     * @param  array<string, mixed>  $node
+     * @return array{retries?: int, retryWait?: int}
+     */
+    public static function retrying(array $node): array
+    {
+        $retries = $node['retries'] ?? null;
+        $wait = $node['retryWait'] ?? null;
+
+        return [
+            ...is_numeric($retries) ? ['retries' => max(0, min(self::MOST_RETRIES, (int) $retries))] : [],
+            ...is_numeric($wait) ? ['retryWait' => max(1, min(self::LONGEST_RETRY_WAIT, (int) $wait))] : [],
+        ];
     }
 
     private static function coordinate(mixed $value): float

@@ -3,6 +3,7 @@ import { CircleAlert, Plus } from '@lucide/vue';
 import { Handle, Position } from '@vue-flow/core';
 import { computed } from 'vue';
 import {
+    ERROR_WAY,
     handleLabel,
     iconOf,
     isNo,
@@ -11,7 +12,11 @@ import {
     toneOf,
     TRIGGER_STRIP,
 } from '@/features/workflow/steps';
-import type { NodeType, StepNode, StepStatus } from '@/features/workflow/types';
+import type {
+    NodeType,
+    ShownStatus,
+    StepNode,
+} from '@/features/workflow/types';
 import Tip from '@/components/common/Tip.vue';
 
 // One step on the canvas: its kind's icon and colour, its name, and a dot
@@ -30,15 +35,16 @@ const props = defineProps<{
         editable: boolean;
     };
     // Where it stands in the run being looked at
-    status?: StepStatus;
+    status?: ShownStatus;
 }>();
 
 const emit = defineEmits<{ next: [way: string] }>();
 
-const RINGS: Partial<Record<StepStatus, string>> = {
+const RINGS: Partial<Record<ShownStatus, string>> = {
     running: 'border-sky-500 ring-2 ring-sky-500/30',
     succeeded: 'border-emerald-500/70',
     failed: 'border-destructive ring-2 ring-destructive/25',
+    errored: 'border-amber-500 ring-2 ring-amber-500/25',
     skipped: 'border-dashed opacity-60',
     cancelled: 'opacity-60',
 };
@@ -52,9 +58,11 @@ const icon = computed(() => iconOf(type.value));
 // Tidy up lines steps up by their middles from that (Layout::heightOf)
 const outputs = computed(() => outputsOf(props.data.step, type.value));
 
-// A Switch's ways are called what it names them
+// A Switch's ways are called what it names them; its error path, as any step's
 const labelOf = (handle: string) =>
-    props.data.step.type === 'logic.switch' ? handle : handleLabel(handle);
+    props.data.step.type === 'logic.switch' && handle !== ERROR_WAY
+        ? handle
+        : handleLabel(handle);
 
 // Several ways out are spread down the right side
 const top = (index: number) =>

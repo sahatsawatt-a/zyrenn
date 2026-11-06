@@ -16,6 +16,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('workflows', WorkflowController::class)->only(['show', 'update', 'destroy']);
     Route::post('workflows/{workflow}/publish', [WorkflowController::class, 'publish'])->name('workflows.publish');
+    // What was published, and going back to it
+    Route::get('workflows/{workflow}/versions', [WorkflowController::class, 'versions'])->name('workflows.versions');
+    Route::post('workflows/{workflow}/versions/{number}/live', [WorkflowController::class, 'restoreLive'])->whereNumber('number')->name('workflows.versions.live');
+    Route::post('workflows/{workflow}/versions/{number}/draft', [WorkflowController::class, 'restoreDraft'])->whereNumber('number')->name('workflows.versions.draft');
     Route::post('workflows/{workflow}/arrange', [WorkflowController::class, 'arrange'])->name('workflows.arrange');
     Route::patch('workflows/{workflow}/enabled', [WorkflowController::class, 'enable'])->name('workflows.enable');
 
@@ -28,6 +32,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('workflows/{workflow}/runs', [WorkflowRunController::class, 'store'])
         ->middleware('throttle:30,1')->name('workflows.runs.store');
     Route::get('workflow-runs/{run}', [WorkflowRunController::class, 'show'])->name('workflow-runs.show');
+    Route::post('workflow-runs/{run}/again', [WorkflowRunController::class, 'again'])
+        ->middleware('throttle:30,1')->name('workflow-runs.again');
     Route::post('workflow-runs/{run}/cancel', [WorkflowRunController::class, 'cancel'])->name('workflow-runs.cancel');
     Route::post('workflow-runs/{run}/steps/{node}/answer', [WorkflowRunController::class, 'answer'])->name('workflow-runs.answer');
     Route::resource('workflow-folders', WorkflowFolderController::class)

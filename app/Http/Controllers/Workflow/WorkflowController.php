@@ -21,6 +21,7 @@ use App\Support\Workflow\Listeners;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
 use App\Support\Workflow\Templates;
+use App\Support\Workflow\Versions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -207,6 +208,63 @@ class WorkflowController extends Controller
         }
 
         return response()->json(['positions' => collect($arranged['nodes'])->pluck('position', 'id')]);
+    }
+
+    /**
+     * Its published versions, the latest first.
+     */
+    public function versions(Workflow $workflow): JsonResponse
+    {
+        Gate::authorize('view', $workflow);
+
+        return response()->json(['versions' => Versions::of($workflow)]);
+    }
+
+    /**
+     * An earlier version runs from now on; the draft is left alone. Refused
+     * when what it used has gone since, saying what.
+     */
+    public function restoreLive(Request $request, Workflow $workflow, int $number): JsonResponse
+    {
+        Gate::authorize('update', $workflow);
+
+        $version = Versions::find($workflow, $number) ?? abort(404);
+        $problems = Versions::problems($workflow, $version);
+
+        if ($problems !== []) {
+            return response()->json([
+                'message' => __('Version :number can’t run today.', ['number' => $number]),
+                'problems' => array_map(fn (string $message) => ['message' => $message], $problems),
+            ], 422);
+        }
+
+        Versions::makeLive($workflow, $version, $request->user());
+
+        return response()->json([...$this->publishing($workflow), 'versions' => Versions::of($workflow)]);
+    }
+
+    /**
+     * An earlier version's steps become the draft, to change and publish
+     * again. A draft someone saved since is not overwritten (409).
+     */
+    public function restoreDraft(Request $request, Workflow $workflow, int $number): JsonResponse
+    {
+        Gate::authorize('update', $workflow);
+
+        $validated = $request->validate(['revision' => ['required', 'integer', 'min:0']]);
+
+        if ($stale = $this->stale($workflow, $validated['revision'])) {
+            return $stale;
+        }
+
+        Versions::toDraft($workflow, Versions::find($workflow, $number) ?? abort(404), $request->user());
+
+        return response()->json([
+            ...$workflow->only(['revision', 'updated_at']),
+            'definition' => $workflow->definition,
+            'problems' => References::allProblems($workflow),
+            ...$this->publishing($workflow),
+        ]);
     }
 
     /**

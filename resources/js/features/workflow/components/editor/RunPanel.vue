@@ -20,9 +20,16 @@ import {
 } from '@/components/ui/dialog';
 import ActivityList from '@/features/audit/ActivityList.vue';
 import type { Activity } from '@/features/audit/ActivityList.vue';
+import RunAgain from '@/features/workflow/components/editor/RunAgain.vue';
 import RunStepDetail from '@/features/workflow/components/editor/RunStepDetail.vue';
 import type { Written } from '@/features/workflow/composables/useWorkflowRuns';
-import { duration, statusLook } from '@/features/workflow/steps';
+import {
+    ERROR_WAY,
+    duration,
+    handleLabel,
+    shownStatus,
+    statusLook,
+} from '@/features/workflow/steps';
 import type {
     Run,
     RunStep,
@@ -60,6 +67,7 @@ const emit = defineEmits<{
     close: [];
     answer: [nodeId: string, approved: boolean, note: string];
     cancel: [];
+    again: [from: 'start' | 'failed'];
 }>();
 
 const note = ref('');
@@ -217,9 +225,20 @@ function gist(step: RunStep): { text: string; tone: string } {
         case 'skipped':
             return { text: 'not on the way the run took', tone: MUTED };
         case 'succeeded': {
+            // It failed, and the run went on another way: that is the news
+            if (step.handle === ERROR_WAY) {
+                return {
+                    text: `${step.kept ? 'Kept from the run before · ' : ''}Took its error path${step.error ? `: ${step.error.message}` : ''}`,
+                    tone: 'text-amber-700 dark:text-amber-400',
+                };
+            }
+
             // Which way it went is the news of a step with ways out
             if (step.handle && step.handle !== 'out') {
-                return { text: `went "${step.handle}"`, tone: MUTED };
+                return {
+                    text: `${step.kept ? 'Kept from the run before · ' : ''}went "${step.handle}"`,
+                    tone: MUTED,
+                };
             }
 
             // And of a Log, the line it wrote
@@ -227,10 +246,14 @@ function gist(step: RunStep): { text: string; tone: string } {
                 step.node_type === 'output.log'
                     ? logsOf(step).at(-1)?.message
                     : undefined;
+            const said = wrote ? clip(wrote, 160) : preview(step.output);
 
             return {
-                text: wrote ? clip(wrote, 160) : preview(step.output),
-                tone: 'text-foreground/80',
+                // Done in the run before: it did nothing this time
+                text: step.kept
+                    ? `Kept from the run before${said ? ` · ${said}` : ''}`
+                    : said,
+                tone: step.kept ? MUTED : 'text-foreground/80',
             };
         }
         default:
@@ -364,6 +387,12 @@ watch(
             </p>
 
             <template v-else>
+                <RunAgain
+                    :run="run"
+                    @again="emit('again', $event)"
+                    @open="emit('open', $event)"
+                />
+
                 <!-- Someone's answer is wanted -->
                 <div
                     v-for="step in asking"
@@ -478,7 +507,8 @@ watch(
                             }"
                             :aria-expanded="step.node_id === selectedId"
                             :data-run-step="step.node_key"
-                            :data-run-step-status="step.status"
+                            :data-run-step-status="shownStatus(step)"
+                            :data-run-step-kept="step.kept || undefined"
                             @click="
                                 emit(
                                     'select',
@@ -489,16 +519,18 @@ watch(
                             "
                         >
                             <component
-                                :is="statusLook(step.status).icon"
+                                :is="statusLook(shownStatus(step)).icon"
                                 class="mt-0.5 size-4 shrink-0"
                                 :class="[
-                                    statusLook(step.status).tone,
+                                    statusLook(shownStatus(step)).tone,
                                     {
                                         'animate-spin': statusLook(step.status)
                                             .spin,
                                     },
                                 ]"
-                                :aria-label="statusLook(step.status).label"
+                                :aria-label="
+                                    statusLook(shownStatus(step)).label
+                                "
                             />
                             <span
                                 class="min-w-0 flex-1"
@@ -648,6 +680,14 @@ watch(
                             <template v-if="past.started_by">
                                 · by {{ past.started_by }}</template
                             >
+                            <template v-if="past.again_of">
+                                ·
+                                {{
+                                    past.again_of.how === 'failed'
+                                        ? 'retried'
+                                        : 'run again'
+                                }}</template
+                            >
                         </span>
                         <span
                             class="text-muted-foreground shrink-0 text-xs tabular-nums"
@@ -671,10 +711,10 @@ watch(
                 <DialogHeader>
                     <DialogTitle class="flex items-center gap-2">
                         <component
-                            :is="statusLook(expanded.status).icon"
+                            :is="statusLook(shownStatus(expanded)).icon"
                             class="size-4 shrink-0"
                             :class="[
-                                statusLook(expanded.status).tone,
+                                statusLook(shownStatus(expanded)).tone,
                                 {
                                     'animate-spin': statusLook(expanded.status)
                                         .spin,
@@ -684,14 +724,16 @@ watch(
                         {{ label(expanded) }}
                     </DialogTitle>
                     <DialogDescription>
-                        {{ statusLook(expanded.status).label }}
+                        {{ statusLook(shownStatus(expanded)).label }}
                         <template v-if="expanded.duration_ms !== null">
                             · {{ duration(expanded.duration_ms) }}</template
                         >
                         <template
                             v-if="expanded.handle && expanded.handle !== 'out'"
                         >
-                            · went "{{ expanded.handle }}"</template
+                            · went "{{
+                                handleLabel(expanded.handle) || expanded.handle
+                            }}"</template
                         >
                     </DialogDescription>
                 </DialogHeader>

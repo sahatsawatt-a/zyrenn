@@ -9,6 +9,7 @@ use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowDelivery;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
+use App\Models\Workflow\WorkflowRunLog;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Live\Live;
 use App\Support\Workflow\Steps\Approval;
@@ -147,6 +148,86 @@ final class Engine
 
             return $run;
         });
+    }
+
+    /**
+     * A failed run tried again, as a run of its own on the same version, with
+     * the same trigger data, by whoever asked. From the start every step does
+     * its work again; from the failed step, what was done is kept as it was
+     * and only what was not done runs. The old run isn't touched.
+     *
+     * It doesn't come in as a message would: it is no repeat of anything for
+     * Ingest to turn away, stops no chat's other runs and waits behind none,
+     * and answers to no "For each". It goes no deeper than the run it tries.
+     *
+     * @throws DomainException saying why not (Again::refusal)
+     */
+    public static function again(WorkflowRun $from, User $by, bool $fromFailed): WorkflowRun
+    {
+        return DB::transaction(function () use ($from, $by, $fromFailed) {
+            $from = self::lock($from->id);
+            $why = Again::refusal($from, $fromFailed);
+
+            if ($why !== null) {
+                throw new DomainException($why);
+            }
+
+            /** @var Shape $definition */
+            $definition = $from->version->definition;
+
+            $run = WorkflowRun::create([
+                'workflow_id' => $from->workflow_id,
+                'workflow_version_id' => $from->workflow_version_id,
+                'status' => RunStatus::Queued,
+                'trigger' => $fromFailed ? Again::FROM_FAILED : Again::FROM_START,
+                'trigger_node_id' => $from->trigger_node_id,
+                'trigger_data' => $from->trigger_data,
+                'started_by' => $by->id,
+                'origin_run_id' => $from->id,
+                'depth' => $from->depth,
+                'max_executed_steps' => self::MAX_STEPS,
+            ]);
+
+            $now = now();
+            WorkflowNodeRun::insert(array_map(fn (array $node) => [
+                'workflow_run_id' => $run->id,
+                'node_id' => $node['id'],
+                'node_key' => $node['key'],
+                'node_type' => $node['type'],
+                'node_version' => $node['nodeVersion'],
+                'status' => NodeStatus::Pending->value,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $definition['nodes']));
+
+            if ($fromFailed) {
+                self::keepDone($from, $run);
+            }
+
+            // A trigger that was done is kept; one that failed starts it, as any run
+            self::queue($run, $from->trigger_node_id);
+            self::settle($run);
+
+            return $run;
+        });
+    }
+
+    /**
+     * What a retry takes from the run before, as it was: each step that was
+     * done, with what it gave and the way it went. Not a step's move, so not
+     * by move(): it did not happen in this run.
+     */
+    private static function keepDone(WorkflowRun $from, WorkflowRun $run): void
+    {
+        $steps = $run->steps()->get()->keyBy('node_id');
+
+        foreach ($from->steps()->get() as $old) {
+            if (Again::keeps($old) && $steps->has($old->node_id)) {
+                $steps->get($old->node_id)->forceFill([
+                    ...$old->only(['status', 'attempt', 'handle', 'input', 'output', 'error', 'queued_at', 'started_at', 'finished_at']),
+                ])->save();
+            }
+        }
     }
 
     /**
@@ -398,12 +479,13 @@ final class Engine
                     } elseif ($unsure === 'never') {
                         self::fail($run, $step, $node, 'Its worker stopped partway, so it may not have gone out; it is not sent again unasked.', false, null);
                         $done['failed']++;
-                    } elseif ($step->attempt < self::MAX_ATTEMPTS) {
+                    } elseif ($step->attempt < max(self::MAX_ATTEMPTS, self::triesOf($node))) {
+                        // A worker dying is not the step failing: "don't try again" doesn't stop this
                         self::move($step, NodeStatus::Queued, ['lease_until' => null]);
                         RunWorkflowStep::dispatch($step->id);
                         $done['requeued']++;
                     } else {
-                        self::fail($run, $step, $node, 'Its worker stopped before it finished, '.self::MAX_ATTEMPTS.' times.', false, null);
+                        self::fail($run, $step, $node, 'Its worker stopped before it finished, '.$step->attempt.' times.', false, null);
                         $done['failed']++;
                     }
                 });
@@ -615,8 +697,37 @@ final class Engine
     }
 
     /**
-     * A step that failed. One set to carry on gives out what went wrong and
-     * the run goes on down its first way out; otherwise the run stops.
+     * How many times in all a step is tried when trouble is only for the
+     * moment: as many as its builder said, or the usual.
+     *
+     * @param  Node  $node
+     */
+    private static function triesOf(array $node): int
+    {
+        return isset($node['retries']) ? $node['retries'] + 1 : self::MAX_ATTEMPTS;
+    }
+
+    /**
+     * Whether a step is set to take its error path, and something is joined to it.
+     *
+     * @param  Node  $node
+     */
+    private static function hasErrorPath(WorkflowRun $run, array $node): bool
+    {
+        if ($node['onError'] !== 'branch') {
+            return false;
+        }
+
+        /** @var Shape $definition */
+        $definition = $run->version->definition;
+
+        return array_any($definition['edges'], fn (array $edge) => $edge['source'] === $node['id'] && $edge['sourceHandle'] === NodeTypes::ERROR);
+    }
+
+    /**
+     * A step that failed. One with an error path goes down it. One set to
+     * carry on gives out what went wrong and the run goes on down its first
+     * way out. Otherwise the run stops.
      *
      * @param  Node  $node
      */
@@ -639,8 +750,8 @@ final class Engine
             $input = $context === null ? null : ['input' => $context->input, 'settings' => $context->settingsWorkedOut()];
 
             // A moment's trouble: tried again later, sooner if the service said when
-            if ($retryable && $nodeRun->status === NodeStatus::Running && $nodeRun->attempt < self::MAX_ATTEMPTS) {
-                $wait = $retryAfter ?? 5 * 3 ** ($nodeRun->attempt - 1) + random_int(0, 2);
+            if ($retryable && $nodeRun->status === NodeStatus::Running && $nodeRun->attempt < self::triesOf($node)) {
+                $wait = $retryAfter ?? $node['retryWait'] ?? 5 * 3 ** ($nodeRun->attempt - 1) + random_int(0, 2);
                 $at = now()->addSeconds(min(max($wait, 1), 3600));
 
                 self::move($nodeRun, NodeStatus::RetryWait, [
@@ -650,6 +761,38 @@ final class Engine
                     'lease_until' => null,
                 ]);
                 RunWorkflowStep::dispatch($nodeRun->id)->delay($at);
+                self::settle($run);
+
+                return;
+            }
+
+            // Its tries are over, and it has a way to go when that happens: the
+            // run follows it rather than failing, and what follows can read why
+            if (self::hasErrorPath($run, $node)) {
+                self::move($nodeRun, NodeStatus::Succeeded, [
+                    'handle' => NodeTypes::ERROR,
+                    'input' => $input,
+                    'output' => [
+                        ...(NodeTypes::get($node['type'])['empty'] ?? []),
+                        // "error", as a step set to carry on gives it
+                        'error' => $message,
+                        'message' => $message,
+                        'step' => $node['label'],
+                        'key' => $node['key'],
+                        'attempt' => $nodeRun->attempt,
+                    ],
+                    'error' => $error,
+                    'finished_at' => now(),
+                    'lease_until' => null,
+                ]);
+
+                WorkflowRunLog::create([
+                    'workflow_run_id' => $run->id,
+                    'workflow_node_run_id' => $nodeRun->id,
+                    'level' => 'warning',
+                    'message' => mb_substr("{$node['label']} failed, so the run took its error path: {$message}", 0, 10000),
+                ]);
+
                 self::settle($run);
 
                 return;
@@ -849,7 +992,7 @@ final class Engine
      *
      * @param  Node  $node
      */
-    private static function repeatable(array $node): bool
+    public static function repeatable(array $node): bool
     {
         if ($node['type'] === 'http.request') {
             return in_array(strtoupper((string) ($node['config']['method'] ?? 'GET')), ['GET', 'HEAD'], true);

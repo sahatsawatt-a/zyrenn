@@ -107,6 +107,7 @@ are still in the project.
   gives out each item, how its run went, and what its last step gave. A run
   stopped stops the runs it started. Runs started this way don't alert; the
   step's output says which failed.
+- **An error path.** A step with `onError: "branch"` has one more way out, `on-error` (`NodeTypes::ERROR`), drawn in red and joined like any other. When its tries are over `Engine::fail` marks it `succeeded` with that handle, keeping the words in `error` as "carry on" does, and gives out `error`, `message`, `step` (its name), `key` and `attempt`, with its kind's `empty` so later reads don't fail. So `settle` and `context` needed nothing new, the step's usual way is skipped, and the run ends `succeeded` unless a step on the path fails. It writes a warning in the run's log; no alert goes out, since the run didn't fail. No loop can come of it: the path is an edge like any other, so a circle is a problem at publishing, and a step runs once. `outputsOf` is what a step may choose and leaves the handle out, so only a failure takes it; `waysOutOf` is what may be joined. The handle has a mark a Switch's way may not have, so the two can't meet. It is `onError` and not an edge's presence that says so, as one setting with "stop" and "continue": with `branch` and nothing joined it is a problem at publishing, and the run stops as usual if one runs anyway. Away from `branch` the editor and MCP let go of what was joined. A worker holding the old `Engine` stops the run instead: `queue:restart` after deploying. Screens: `shownStatus` shows it as `errored`, which is a word for the page and never kept.
 - **When messages come quickly** (chat, Telegram and LINE triggers): each
   message runs at once (the default); one at a time per chat, in order (later
   runs are held, queued, until the one before ends); or only the latest per
@@ -786,6 +787,7 @@ Reading and running: `list-workflows`, `list-workflow-folders`, `get-workflow`
 (steps by key, joins, problems, latest runs, and its `revision`),
 `list-workflow-runs`, `get-workflow-run`, `run-workflow` (the draft or what is
 published, with data of its own, optionally waiting up to 60 s),
+`run-workflow-again` (a failed run, from the failed step or the start),
 `switch-workflow`.
 
 Building: `list-workflow-steps` (asked by `group`, `search` or `type`, since there are hundreds: the kinds of step and their settings, and the
@@ -810,6 +812,18 @@ deleting are kept in the activity record.
   database transaction.
 - **Run Code:** steps are formulas and templates only, until there is a real
   sandbox for code.
+
+## Trying a failed run again
+
+`Engine::again` starts a new run of a failed one: `from: start` or `from: failed` (`POST /workflow-runs/{run}/again`, MCP `run-workflow-again`). `Support/Workflow/Again` says what may be done and what it would do; the panel and MCP read it.
+
+No new columns. The new run's `trigger` says which it is (`rerun`, `retry`), its `origin_run_id` names the run it came from (set null once that run is pruned), `depth` is that run's and not one more, `run_key` and `caller_node_run_id` are empty, `started_by` is whoever asked, and `trigger_data` is copied. It doesn't go through `Ingest`, so nothing is taken for a repeat and no `inbound_events` row is added. The old run is locked and never written to.
+
+A retry copies each `succeeded` and `skipped` step, with its output, way and times; everything else starts as `pending` and `settle` decides. A step counts as kept when its `finished_at` is before the run's `created_at`. Kept copies are kept as long as the new run is, so what a step gave can outlive the old run by `WORKFLOWS_KEEP_RUNS_DAYS`.
+
+The key a send goes by (`StepContext::sendKey`) follows a retry back to the first try's step (`Again::firstTry`), so a service that takes a key (LINE push, Stripe, an HTTP request that changes something) knows the retried send as the same one. From the start a step has a new key. The catch: a service that remembers its answer to a key gives the same refusal for as long as it keeps it (a day on Stripe), and from the start is the way round that.
+
+Refused, in words (`Again::refusal`): a run that didn't fail, one with a step still running, one being tried already (or a try of a try), a retry where no step failed or where a try already succeeded, and a step to run whose kind or version this app no longer runs or whose connection or table has gone. Versions are never deleted but with their workflow, and their runs go with them, so `version === null` is only a guard. "Only new items" (`Seen`) still counts what the old run gave out, so a run from the start gives those out no more.
 
 ## Versions
 
