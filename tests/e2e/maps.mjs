@@ -225,6 +225,59 @@ try {
         (await byTest('distance-unit').innerText()) === inKm,
     );
 
+    // A stop on the way: asked for through it, in order, and longer for it
+    const metresOf = (text) => {
+        const shown = /([\d.,]+) (km|m)$/.exec(text.trim());
+
+        return shown
+            ? Number(shown[1].replace(/,/g, '')) *
+                  (shown[2] === 'km' ? 1000 : 1)
+            : 0;
+    };
+    const direct = metresOf(await byTest('distance-unit').innerText());
+    await byTest('add-stop').click();
+    const [through] = await Promise.all([
+        page.waitForRequest(
+            (request) =>
+                request.url().endsWith('/map-services/route') &&
+                request.method() === 'POST' &&
+                request.postDataJSON().stops.length === 3,
+            { timeout: 15000 },
+        ),
+        page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.7),
+    ]);
+    await until(
+        async () =>
+            metresOf(await byTest('distance-unit').innerText()) !== direct,
+        { timeout: 45000 },
+    ).catch(() => {});
+    const viaWay = metresOf(await byTest('distance-unit').innerText());
+    check(
+        'a stop on the way is a third place the way goes through, in the middle',
+        through.postDataJSON().stops.length === 3 && viaWay > direct,
+        `${direct} m direct, ${viaWay} m through the stop`,
+    );
+    await page.screenshot({ path: `${SHOTS}/maps-via.png` });
+    const [without] = await Promise.all([
+        page.waitForRequest(
+            (request) =>
+                request.url().endsWith('/map-services/route') &&
+                request.method() === 'POST',
+            { timeout: 15000 },
+        ),
+        byTest('via-remove-0').click(),
+    ]);
+    check(
+        'taken away, the way goes straight again',
+        without.postDataJSON().stops.length === 2,
+        String(without.postDataJSON().stops.length),
+    );
+    await until(
+        async () =>
+            metresOf(await byTest('distance-unit').innerText()) === direct,
+        { timeout: 45000 },
+    ).catch(() => {});
+
     // Kept off tolls: the way is asked again, saying so, and still comes back
     await byTest('avoid').locator('summary').click();
     const [asked] = await Promise.all([

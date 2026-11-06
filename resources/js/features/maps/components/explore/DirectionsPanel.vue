@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownUp, LoaderCircle } from '@lucide/vue';
+import { ArrowDownUp, LoaderCircle, Plus, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import Tip from '@/components/common/Tip.vue';
 import type { Avoid, Candidate, Route, TravelMode } from '@/lib/maps';
@@ -23,6 +23,11 @@ const props = defineProps<{
 }>();
 const from = defineModel<Candidate | null>('from', { required: true });
 const to = defineModel<Candidate | null>('to', { required: true });
+// Stops on the way, in order; an empty one waits for a search or a click on the map
+const vias = defineModel<(Candidate | null)[]>('vias', {
+    default: () => [],
+});
+const MOST_VIAS = 3;
 const emit = defineEmits<{
     route: [route: Route | null];
     focus: [at: [number, number]];
@@ -67,6 +72,29 @@ const toggleAvoid = (one: Avoid) => {
         ? avoid.value.filter((each) => each !== one)
         : [...avoid.value, one];
 };
+const viaTexts = ref<string[]>([]);
+watch(
+    vias,
+    (list) => (viaTexts.value = list.map((place) => place?.name ?? '')),
+    { deep: true, immediate: true },
+);
+const addStop = () => {
+    if (vias.value.length < MOST_VIAS) {
+        vias.value = [...vias.value, null];
+    }
+};
+const removeStop = (at: number) => {
+    vias.value = vias.value.filter((_, index) => index !== at);
+};
+const pickStop = (at: number, place: Candidate) => {
+    const next = [...vias.value];
+    next[at] = place;
+    vias.value = next;
+};
+const placedVias = computed(() =>
+    vias.value.filter((place): place is Candidate => place !== null),
+);
+
 const fromText = ref(from.value?.name ?? '');
 const toText = ref(to.value?.name ?? '');
 const found = ref<Route | null>(null);
@@ -89,6 +117,7 @@ watch(
             from.value?.lng,
             to.value?.lat,
             to.value?.lng,
+            placedVias.value.map((place) => [place.lat, place.lng]),
             mode.value,
             avoiding.value,
         ]),
@@ -108,7 +137,7 @@ watch(
 
         try {
             found.value = await findRoute(
-                [from.value, to.value],
+                [from.value, ...placedVias.value, to.value],
                 mode.value,
                 pending.signal,
                 avoiding.value,
@@ -119,7 +148,7 @@ watch(
                 found.value = null;
                 emit('route', null);
                 error.value = /No path/i.test((thrown as Error).message)
-                    ? `No ${travelModes.find((each) => each.id === mode.value)?.verb} route between these two.`
+                    ? `No ${travelModes.find((each) => each.id === mode.value)?.verb} route between these ${placedVias.value.length ? 'places' : 'two'}.`
                     : (thrown as Error).message;
             }
         } finally {
@@ -133,6 +162,7 @@ onBeforeUnmount(() => pending?.abort());
 
 const swap = () => {
     [from.value, to.value] = [to.value, from.value];
+    vias.value = [...vias.value].reverse();
 };
 </script>
 
@@ -208,6 +238,30 @@ const swap = () => {
                         data-test="from"
                         @pick="from = $event"
                     />
+                    <div
+                        v-for="(stop, at) in vias"
+                        :key="at"
+                        class="flex items-center gap-1"
+                    >
+                        <PlaceSearch
+                            v-model="viaTexts[at]"
+                            class="flex-1"
+                            :placeholder="`Stop ${at + 1} -- or click the map`"
+                            :near="props.near"
+                            :local="props.local"
+                            :data-test="`via-${at}`"
+                            @pick="pickStop(at, $event)"
+                        />
+                        <button
+                            type="button"
+                            class="text-muted-foreground hover:bg-accent rounded-md p-1.5"
+                            :aria-label="`Take stop ${at + 1} away`"
+                            :data-test="`via-remove-${at}`"
+                            @click="removeStop(at)"
+                        >
+                            <X class="size-3.5" />
+                        </button>
+                    </div>
                     <PlaceSearch
                         v-model="toText"
                         placeholder="Destination -- or click the map"
@@ -227,6 +281,15 @@ const swap = () => {
                     <ArrowDownUp class="size-4" />
                 </button>
             </div>
+            <button
+                v-if="vias.length < MOST_VIAS"
+                type="button"
+                class="text-muted-foreground hover:text-foreground flex items-center gap-1 self-start text-xs"
+                data-test="add-stop"
+                @click="addStop"
+            >
+                <Plus class="size-3.5" /> Add a stop on the way
+            </button>
         </div>
 
         <div class="min-h-0 flex-1 overflow-y-auto">

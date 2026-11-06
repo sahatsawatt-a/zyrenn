@@ -59,6 +59,8 @@ const folded = ref(false);
 const current = ref<Candidate | null>(null);
 const from = ref<Candidate | null>(null);
 const to = ref<Candidate | null>(null);
+// Stops on the way, in order; an empty one is filled by the next click on the map
+const vias = ref<(Candidate | null)[]>([]);
 const searchText = ref('');
 
 // ---- what is drawn: saved places, and the route ----
@@ -152,6 +154,32 @@ watch([to, panel, map], () =>
         map.value,
         panel.value === 'directions' ? to.value : null,
     ),
+);
+// A numbered pin for each stop on the way
+let viaPins: ReturnType<typeof pin>[] = [];
+// Watched by where they are, not deeply: the map itself is too big to walk
+watch(
+    [
+        () =>
+            JSON.stringify(
+                vias.value.map((stop) => stop && [stop.lat, stop.lng]),
+            ),
+        panel,
+        map,
+    ],
+    () => {
+        viaPins.forEach((marker) => marker.remove());
+        viaPins = vias.value.map((stop, at) => {
+            const marker = pin('#f59e0b', String(at + 1));
+            placePin(
+                marker,
+                map.value,
+                panel.value === 'directions' ? stop : null,
+            );
+
+            return marker;
+        });
+    },
 );
 
 // ---- looking at a place ----
@@ -261,6 +289,24 @@ const clicked = (event: {
 
     // Planning a route: a click fills whichever end is still empty
     if (panel.value === 'directions') {
+        // A stop on the way still to choose comes first
+        const waiting = vias.value.indexOf(null);
+
+        if (waiting !== -1 && from.value) {
+            vias.value = vias.value.map((stop, at) =>
+                at === waiting ? target : stop,
+            );
+            void fillAddress(target, (filled) => {
+                if (toRaw(vias.value[waiting]) === target) {
+                    vias.value = vias.value.map((stop, at) =>
+                        at === waiting ? filled : stop,
+                    );
+                }
+            });
+
+            return;
+        }
+
         const end = from.value ? to : from;
         end.value = target;
         void fillAddress(target, (filled) => {
@@ -365,6 +411,7 @@ const closeDirections = () => {
     showRoute(null);
     from.value = null;
     to.value = null;
+    vias.value = [];
     panel.value = current.value ? 'place' : 'places';
 };
 </script>
@@ -428,6 +475,7 @@ const closeDirections = () => {
                 v-else-if="panel === 'directions'"
                 v-model:from="from"
                 v-model:to="to"
+                v-model:vias="vias"
                 :near="centre"
                 :local="local"
                 @route="showRoute"
