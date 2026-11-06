@@ -177,6 +177,35 @@ class BoardRenderTest extends TestCase
             ->assertNotFound();
     }
 
+    public function test_a_picture_is_drawn_at_the_size_asked_and_a_tall_one_kept_within_the_renderer()
+    {
+        $this->fakeRenderer();
+        $user = User::factory()->create();
+        $board = $this->board($user);
+
+        // Larger: twice as many pixels across, the same shape
+        $this->actingAs($user)->get(route('boards.png', [$board, 'frame' => 'two', 'width' => 3200]))->assertOk();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/png')
+            && $request['width'] === 3200 && $request['height'] === 1800);
+
+        // A frame twice as tall as wide: at 3200 across it would be 6400 high,
+        // more than the renderer draws, so it is made narrower to fit
+        $tall = Board::factory()->for($user)->create([
+            'content' => ['items' => BoardItems::fromSpec([
+                ['id' => 'poster', 'kind' => 'frame', 'text' => 'Poster', 'x' => 0, 'y' => 0, 'width' => 500, 'height' => 1000],
+            ])],
+        ]);
+        $this->actingAs($user)->get(route('boards.png', [$tall, 'frame' => 'poster', 'width' => 3200]))->assertOk();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/png')
+            && $request['width'] === 2000 && $request['height'] === 4000);
+
+        // Only the sizes offered
+        $this->actingAs($user)
+            ->getJson(route('boards.png', [$board, 'width' => 1234]))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('width');
+    }
+
     public function test_the_render_page_opens_only_by_its_signed_link_and_signs_its_pictures_too()
     {
         $this->fakeRenderer();

@@ -22,6 +22,12 @@ class BoardRender
     /** How wide a picture of a board comes out, in pixels. */
     public const PICTURE_WIDTH = 1600;
 
+    /** The widths a picture can be asked for: small, the usual, large and largest. */
+    public const PICTURE_WIDTHS = [800, 1600, 2400, 3200];
+
+    /** The most the renderer draws either way. */
+    private const MOST_PIXELS = 4000;
+
     /** How wide a PDF page is: 13.33 inches, a widescreen slide. */
     public const PAGE_WIDTH = 1280;
 
@@ -32,12 +38,18 @@ class BoardRender
      * A PNG of one frame, or of the whole board.
      *
      * @param  array<string, mixed>|null  $frame  the frame item, or null for everything
+     * @param  int  $wide  how many pixels across; a tall picture is made narrower
+     *                     so that its height stays within what the renderer draws
      *
      * @throws RuntimeException when what came back is not a picture
      */
-    public static function png(Board $board, ?array $frame = null): string
+    public static function png(Board $board, ?array $frame = null, int $wide = self::PICTURE_WIDTH): string
     {
-        [$width, $height] = self::size($board, $frame, self::PICTURE_WIDTH);
+        [$width, $height] = self::size($board, $frame, $wide);
+
+        if ($height > self::MOST_PIXELS) {
+            [$width, $height] = self::size($board, $frame, (int) floor($wide * self::MOST_PIXELS / $height));
+        }
 
         $response = Chrome::post('/png', [
             'url' => self::url($board, 'picture', $frame),

@@ -235,6 +235,40 @@ await runBoard(
             file.suggestedFilename(),
         );
 
+        // A picture's size, chosen: drawn again at it, and the file is that wide
+        const wideOf = (path) => fs.readFileSync(path).readUInt32BE(16);
+        const usual = wideOf(`${SHOTS}/labels-export.png`);
+        const size = page.locator('[data-test="board-png-size"]');
+        check(
+            'pictures offer a size, usually 1600 px across',
+            (await size.getAttribute('data-value')) === '1600' &&
+                usual === 1600,
+            `${await size.getAttribute('data-value')}, ${usual} px`,
+        );
+        const larger = page.waitForRequest((request) =>
+            /\/png\?.*width=2400/.test(request.url()),
+        );
+        await size.click();
+        await page
+            .getByRole('option', { name: 'Large · 2400 px', exact: true })
+            .click();
+        await larger;
+        await page
+            .locator('[data-test="pdf-preview-gallery"]')
+            .waitFor({ timeout: 90000 });
+        download = page.waitForEvent('download', { timeout: 60000 });
+        await page
+            .locator('[data-test="pdf-preview-download-one"]')
+            .nth(1)
+            .click();
+        file = await download;
+        await file.saveAs(`${SHOTS}/labels-export-large.png`);
+        check(
+            'chosen Large, the picture is drawn again 2400 px across',
+            wideOf(`${SHOTS}/labels-export-large.png`) === 2400,
+            `${wideOf(`${SHOTS}/labels-export-large.png`)} px`,
+        );
+
         const all = [];
         page.on('download', (each) => all.push(each.suggestedFilename()));
         await page.locator('[data-test="pdf-preview-download"]').click();

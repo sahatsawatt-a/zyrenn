@@ -62,6 +62,7 @@ import ScreenFeedback from '@/features/prototypes/ScreenFeedback.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
 import { fetchExport, nameFrom } from '@/lib/exporting';
+import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import { zip } from '@/lib/zip';
 import type { ZipEntry } from '@/lib/zip';
 import { index as projectIndex } from '@/routes/projects/boards';
@@ -304,6 +305,18 @@ const formats = computed<{ id: Format; label: string; hint: string }[]>(() => [
 ]);
 
 const format = ref<Format>('pdf');
+
+// How many pixels across a picture is drawn: BoardRender::PICTURE_WIDTHS.
+// A tall one comes out narrower, so its height stays within what is drawn
+const PICTURE_SIZES = [
+    { value: '800', label: 'Small · 800 px' },
+    { value: '1600', label: 'Usual · 1600 px' },
+    { value: '2400', label: 'Large · 2400 px' },
+    { value: '3200', label: 'Largest · 3200 px' },
+];
+const pictureWidth = ref('1600');
+const sized = () =>
+    pictureWidth.value === '1600' ? {} : { width: pictureWidth.value };
 const previewing = ref(false);
 const deleting = ref(false);
 const drawing = ref('Drawing the board…');
@@ -430,7 +443,7 @@ function drawFrame(frame: Item, number?: number): Promise<File> {
     const named = frame.text?.trim() || 'Frame';
 
     return fetchExport(
-        png.url(props.board.ref_id, { query: { frame: frame.id } }),
+        png.url(props.board.ref_id, { query: { frame: frame.id, ...sized() } }),
         `${boardName()} - ${number ? `${number}. ` : ''}${named}.png`,
         'image/png',
         `Couldn’t draw “${named}” as a picture.`,
@@ -473,7 +486,9 @@ async function printBoard(): Promise<File | File[]> {
     }
 
     return fetchExport(
-        (type === 'pdf' ? pdf : png).url(props.board.ref_id),
+        type === 'pdf'
+            ? pdf.url(props.board.ref_id)
+            : png.url(props.board.ref_id, { query: sized() }),
         `${boardName()}.${type}`,
         type === 'pdf' ? 'application/pdf' : 'image/png',
         `Couldn’t draw this board as a ${type.toUpperCase()}.`,
@@ -734,8 +749,20 @@ const statusLabel = computed(() => {
         styles-label="Export as"
         :working="drawing"
         :bundle="bundle"
+        :redraw="pictureWidth"
         wait-for-choice
-    />
+    >
+        <template #options>
+            <TicketPick
+                v-if="format === 'png'"
+                v-model="pictureWidth"
+                compact
+                label="Size"
+                data-test="board-png-size"
+                :options="PICTURE_SIZES"
+            />
+        </template>
+    </PdfPreview>
 </template>
 
 <style scoped>

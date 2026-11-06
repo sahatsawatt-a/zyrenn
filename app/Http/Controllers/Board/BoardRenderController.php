@@ -63,20 +63,24 @@ class BoardRenderController extends Controller
      */
     public function png(Request $request, Board $board): Response|JsonResponse
     {
-        $named = $request->validate([
+        $asked = $request->validate([
             'frame' => ['nullable', 'string', 'max:255'],
-        ])['frame'] ?? null;
+            // Pixels across: the usual 1600, or another of the sizes offered
+            'width' => ['nullable', 'integer', Rule::in(BoardRender::PICTURE_WIDTHS)],
+        ]);
+        $named = $asked['frame'] ?? null;
+        $wide = (int) ($asked['width'] ?? BoardRender::PICTURE_WIDTH);
 
-        return $this->send($board, 'png', function () use ($board, $named) {
+        return $this->send($board, 'png', function () use ($board, $named, $wide) {
             if ($named === null) {
-                return [BoardRender::png($board), null];
+                return [BoardRender::png($board, null, $wide), null];
             }
 
             $frame = BoardParts::frame($board->content['items'] ?? [], $named);
 
             abort_if($frame === null, 404, __('This board has no frame “:frame”.', ['frame' => $named]));
 
-            return [BoardRender::png($board, $frame), trim((string) ($frame['text'] ?? '')) ?: null];
+            return [BoardRender::png($board, $frame, $wide), trim((string) ($frame['text'] ?? '')) ?: null];
         });
     }
 
