@@ -24,6 +24,8 @@ import TicketList from '@/features/tickets/components/TicketList.vue';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import TicketReasonDialog from '@/features/tickets/components/TicketReasonDialog.vue';
 import TicketView from '@/features/tickets/components/TicketView.vue';
+import { ORDERS, hasIt, inOrder } from '@/features/tickets/lib/listing';
+import type { TicketOrder, Who } from '@/features/tickets/lib/listing';
 import { REASONS, TYPES, UNITS } from '@/features/tickets/tickets';
 import type {
     Ticket,
@@ -71,6 +73,10 @@ const view = useLocalStorage<'list' | 'board'>('tickets.view', 'list');
 const kind = ref<'all' | TicketType>('all');
 const unit = ref('');
 const search = ref('');
+// Who has them, and the order they come in: that order is how a person likes it, so kept
+const who = ref<Who>('anyone');
+const order = useLocalStorage<TicketOrder>('tickets.order', 'newest');
+const me = computed<number | null>(() => page.props.auth.user?.id ?? null);
 
 const kinds = computed(() => {
     const left = (type?: TicketType) =>
@@ -130,17 +136,38 @@ const units = computed(() => [
     ...unitsUsed.value.map((one) => ({ value: one, label: one })),
 ]);
 
+// Offered once somebody has a ticket: before that, there is no one to pick
+const anyAssigned = computed(() =>
+    props.tickets.some((ticket) => ticket.assigned_to !== null),
+);
+
+const whoOptions = computed(() => [
+    { value: 'anyone', label: 'Anyone has it' },
+    { value: 'me', label: 'Mine' },
+    { value: 'nobody', label: 'Nobody has it' },
+    ...props.people
+        .filter((person) => person.id !== me.value)
+        .map((person) => ({
+            value: `person:${person.id}`,
+            label: person.name,
+        })),
+]);
+
 const shown = computed(() => {
     const words = search.value.trim().toLowerCase();
 
-    return props.tickets.filter(
-        (ticket) =>
-            (kind.value === 'all' || ticket.type === kind.value) &&
-            (!unit.value || ticket.unit === unit.value) &&
-            (!words ||
-                `#${ticket.number} ${ticket.title} ${ticket.body} ${ticket.unit}`
-                    .toLowerCase()
-                    .includes(words)),
+    return inOrder(
+        props.tickets.filter(
+            (ticket) =>
+                (kind.value === 'all' || ticket.type === kind.value) &&
+                (!unit.value || ticket.unit === unit.value) &&
+                hasIt(ticket, who.value, me.value) &&
+                (!words ||
+                    `#${ticket.number} ${ticket.title} ${ticket.body} ${ticket.unit}`
+                        .toLowerCase()
+                        .includes(words)),
+        ),
+        order.value,
     );
 });
 
@@ -318,6 +345,25 @@ const remove = () => {
                     class="w-auto max-w-40"
                     data-test="tickets-unit"
                     @update:model-value="unit = $event === EVERY ? '' : $event"
+                />
+
+                <TicketPick
+                    v-if="anyAssigned"
+                    :model-value="who"
+                    :options="whoOptions"
+                    label="Who has it"
+                    class="w-auto max-w-44"
+                    data-test="tickets-who"
+                    @update:model-value="who = $event as Who"
+                />
+
+                <TicketPick
+                    :model-value="order"
+                    :options="ORDERS"
+                    label="Order"
+                    class="w-auto max-w-52"
+                    data-test="tickets-order"
+                    @update:model-value="order = $event as TicketOrder"
                 />
 
                 <SearchField

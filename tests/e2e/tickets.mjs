@@ -120,6 +120,27 @@ await runBoard(
                 /no fill/.test(await rows().first().innerText()),
         );
         await test('tickets-search').fill('');
+        check(
+            'who has it is offered only once someone has one',
+            (await test('tickets-who').count()) === 0,
+        );
+        const numbersShown = async () =>
+            (await rows().allInnerTexts())
+                .map((text) => /#(\d+)/.exec(text)?.[1])
+                .join(',');
+        await pick(test('tickets-order'), 'priority');
+        await soon(
+            'highest priority first, newest first among equals',
+            async () => (await numbersShown()) === '1,3,2',
+            numbersShown,
+        );
+        await pick(test('tickets-order'), 'oldest');
+        await soon(
+            'or oldest first',
+            async () => (await numbersShown()) === '1,2,3',
+            numbersShown,
+        );
+        await pick(test('tickets-order'), 'newest');
 
         // ---------------------------------------------- Moving them along
         await pick(
@@ -171,6 +192,27 @@ await runBoard(
             'done folds it away',
             async () => (await rows().count()) === 2,
         );
+        // Someone has one now: who has it narrows the list
+        const doneGroup = () =>
+            page.locator('[data-test="ticket-list"] [data-status="done"]');
+        const hadDone = await doneGroup().count();
+        await pick(test('tickets-who'), 'me');
+        await soon(
+            'none are mine',
+            async () =>
+                await page.getByText('No ticket matches that').isVisible(),
+        );
+        await pick(test('tickets-who'), 'nobody');
+        await soon(
+            'the ones nobody has: the done one, given to them, goes',
+            async () =>
+                hadDone === 1 &&
+                (await doneGroup().count()) === 0 &&
+                (await rows().count()) === 2,
+            async () => `done groups ${hadDone} → ${await doneGroup().count()}`,
+        );
+        await page.screenshot({ path: `${SHOTS}/tickets-who.png` });
+        await pick(test('tickets-who'), 'anyone');
 
         // ------------------------------------------------------ As a board
         await test('tickets-as-board').click();
