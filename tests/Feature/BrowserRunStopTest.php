@@ -205,6 +205,9 @@ class BrowserRunStopTest extends TestCase
         UserServer::actingAs($this->user)->tool(GetBrowserRun::class, ['ref_id' => $waiting->ref_id])
             ->assertStructuredContent(fn (AssertableJson $json) => $json
                 ->where('summary', 'Not started yet. Waiting for a run going now: runs of browser checks go one at a time.')
+                // How far, and how to be told when it ends
+                ->where('progress.checks_done', 0)
+                ->where('next', fn (string $next) => str_contains($next, '"wait": 120') && str_contains($next, $waiting->ref_id))
                 ->etc());
 
         // Nothing ahead of it for a while: the worker is not there to take it

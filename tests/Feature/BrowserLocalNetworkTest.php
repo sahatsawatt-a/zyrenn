@@ -3,8 +3,10 @@
 namespace Tests\Feature;
 
 use App\Jobs\RunBrowserChecks;
+use App\Mcp\Servers\GlobalServer;
 use App\Mcp\Servers\UserServer;
 use App\Mcp\Tools\BrowserChecks\LookAtPage;
+use App\Mcp\Tools\BrowserChecks\SaveBrowserCheck;
 use App\Mcp\Tools\BrowserChecks\SaveBrowserSuite;
 use App\Models\Browser\BrowserSuite;
 use App\Models\User;
@@ -142,5 +144,30 @@ class BrowserLocalNetworkTest extends TestCase
             ->assertOk()->assertSee('local_network');
 
         $this->assertSame([false, true], BrowserSuite::orderBy('id')->get()->map->local()->all());
+    }
+
+    public function test_a_check_saved_over_mcp_keeps_it_on_the_local_network_unless_someone_not_an_admin_saves_it()
+    {
+        $admin = User::factory()->create(['is_admin' => true]);
+        $suite = $this->suite($admin)->onLocalNetwork(true, $admin);
+        $suite->save();
+        $check = fn (string $title) => ['suite' => 'App at home', 'check' => $title, 'steps' => [['do' => 'open', 'url' => self::LOCAL]]];
+
+        // The admin server, where no one is signed in
+        $this->assertNull(auth()->user());
+        GlobalServer::tool(SaveBrowserCheck::class, ['user_id' => $admin->id, ...$check('Tables')])->assertOk();
+        $this->assertTrue($suite->refresh()->local());
+
+        // An admin's own key, and settings alone given
+        UserServer::actingAs($admin)->tool(SaveBrowserCheck::class, $check('Boards'))->assertOk();
+        UserServer::actingAs($admin)->tool(SaveBrowserSuite::class, ['suite' => 'App at home', 'tells_me' => true])->assertOk();
+        $this->assertTrue($suite->refresh()->local());
+
+        // A change to its checks by someone not an admin: off again
+        $user = User::factory()->create();
+        $theirs = $this->suite($user);
+        $theirs->forceFill(['settings' => [...($theirs->settings ?? []), 'local' => true]])->saveQuietly();
+        UserServer::actingAs($user)->tool(SaveBrowserCheck::class, $check('Tables'))->assertOk();
+        $this->assertFalse($theirs->refresh()->local());
     }
 }

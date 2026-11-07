@@ -125,7 +125,7 @@ class EditBrowserCheck extends BrowserCheckTool
         $checks = array_map(fn (array $one) => $one['id'] === $check['id'] ? $changed : $one, $suite->checks);
 
         validator(['checks' => $checks], $suite::rules())->validate();
-        $suite->take(['checks' => $checks])->save();
+        $this->changedHere($suite, $request)->take(['checks' => $checks])->save();
 
         return Response::structured(['suite' => $suite->title, 'check' => $this->checkDescribed($this->checkCalled($suite, $changed['title']))]);
     }

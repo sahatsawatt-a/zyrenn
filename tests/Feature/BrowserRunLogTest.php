@@ -112,13 +112,16 @@ class BrowserRunLogTest extends TestCase
         $run = $this->runOf($this->suite($user), $user);
 
         $this->actingAs($user)->getJson(route('checks.runs.show', $run))->assertJsonPath('log', null);
-        UserServer::actingAs($user)->tool(GetBrowserRun::class, ['ref_id' => $run->ref_id])
-            ->assertStructuredContent(fn (AssertableJson $json) => $json->missing('log')->etc());
+        UserServer::actingAs($user)->tool(GetBrowserRun::class, ['ref_id' => $run->ref_id, 'log' => true])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->missing('log')->missing('log_entries')->etc());
 
         $user->forceFill(['is_admin' => true])->save();
 
         $this->actingAs($user)->getJson(route('checks.runs.show', $run))->assertJsonPath('log.0.check', 'Sign in');
+        // Over MCP only when asked for: it can be large; else how many entries it has
         UserServer::actingAs($user)->tool(GetBrowserRun::class, ['ref_id' => $run->ref_id])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->missing('log')->where('log_entries', count($run->refresh()->log))->etc());
+        UserServer::actingAs($user)->tool(GetBrowserRun::class, ['ref_id' => $run->ref_id, 'log' => true])
             ->assertStructuredContent(fn (AssertableJson $json) => $json->where('log.0.waited', 250)->etc());
     }
 }

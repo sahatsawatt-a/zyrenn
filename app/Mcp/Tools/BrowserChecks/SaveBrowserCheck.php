@@ -65,7 +65,7 @@ class SaveBrowserCheck extends BrowserCheckTool
             : array_map(fn (array $one) => $one['title'] === $title ? $check + ['id' => $one['id']] : $one, $suite->checks);
 
         validator(['checks' => $checks], $suite::rules(checkIds: false))->validate();
-        $suite->take(['checks' => $checks])->save();
+        $this->changedHere($suite, $request)->take(['checks' => $checks])->save();
 
         return Response::structured([
             'suite' => $suite->title,

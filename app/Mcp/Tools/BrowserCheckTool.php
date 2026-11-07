@@ -212,7 +212,7 @@ abstract class BrowserCheckTool extends ScopedTool
      *
      * @return array<string, mixed>
      */
-    protected function runDescribed(BrowserRun $run, bool $log = false): array
+    protected function runDescribed(BrowserRun $run, bool $log = false, bool $logCounted = false): array
     {
         return [
             'ref_id' => $run->ref_id,
@@ -247,9 +247,25 @@ abstract class BrowserCheckTool extends ScopedTool
             ], $run->results ?? []),
             'tickets' => array_column($run->tickets ?? [], 'number'),
             'created_at' => $run->created_at?->toIso8601String(),
-            // What each step met in the browser, for an admin
-            ...($log ? ['log' => $run->log ?? []] : []),
+            // Not over yet: how far, and how to be told when it is
+            ...($run->ended() ? [] : [
+                // Sign-ins are added as it starts, so only what is done is told
+                'progress' => ['checks_done' => count($run->results ?? [])],
+                'next' => "Still going: get-browser-run with \"ref_id\": \"{$run->ref_id}\" and \"wait\": 120 answers the moment it ends.",
+            ]),
+            // What each step met in the browser, for an admin: whole when asked for, else how much there is
+            ...($log ? ['log' => $run->log ?? []] : ($logCounted ? ['log_entries' => count($run->log ?? [])] : [])),
         ];
+    }
+
+    /** Up to `$seconds` (at most 120), until `$run` has ended. */
+    protected function waitFor(BrowserRun $run, int $seconds): void
+    {
+        $until = microtime(true) + min(120, max(0, $seconds));
+
+        while (microtime(true) < $until && ! $run->refresh()->ended()) {
+            usleep(500_000);
+        }
     }
 
     /**
@@ -258,7 +274,25 @@ abstract class BrowserCheckTool extends ScopedTool
      */
     protected function seesLogs(Request $request): bool
     {
+        return $this->byAdmin($request);
+    }
+
+    /** Whether one of the app's admins is asking: the admin server, or an admin's key. */
+    protected function byAdmin(Request $request): bool
+    {
         return $this->global || ($request->user() instanceof User && $request->user()->is_admin);
+    }
+
+    /**
+     * The suite as changed by whoever asks: an admin's change to its checks
+     * keeps it on the local network -- over the admin server too, where no
+     * one is signed in.
+     */
+    protected function changedHere(BrowserSuite $suite, Request $request): BrowserSuite
+    {
+        $suite->changedByAdmin = $this->byAdmin($request);
+
+        return $suite;
     }
 
     /** One of the owner's runs, by ref_id. */

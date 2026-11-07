@@ -481,12 +481,19 @@ class BrowserSuite extends Model
     /** Being put back as an earlier version: kept as a version of its own. */
     public bool $restoring = false;
 
+    /**
+     * Whether whoever changes it now is one of the app's admins, when that
+     * isn't the signed-in user -- over MCP, where the admin server has none.
+     * Null: the signed-in user says.
+     */
+    public ?bool $changedByAdmin = null;
+
     protected static function booted(): void
     {
         // Its checks changed by someone not an admin: kept to the public
         // internet again, so no step reaches this network an admin didn't write
         static::saving(function (BrowserSuite $suite) {
-            if ($suite->local() && $suite->isDirty('checks') && ! (Auth::user()->is_admin ?? false)) {
+            if ($suite->local() && $suite->isDirty('checks') && ! ($suite->changedByAdmin ?? Auth::user()->is_admin ?? false)) {
                 $settings = $suite->settings ?? [];
                 unset($settings['local']);
                 $suite->settings = $settings;

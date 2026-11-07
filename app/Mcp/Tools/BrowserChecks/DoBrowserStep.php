@@ -43,7 +43,7 @@ class DoBrowserStep extends BrowserCheckTool
         $validated = validator(['steps' => [$request->get('step')]], BrowserCheck::stepRules('steps'))->validate();
 
         try {
-            $page = LivePages::step($user, $id, $validated['steps'][0], (bool) $request->get('keep', false));
+            $page = LivePages::step($user, $id, $validated['steps'][0], (bool) $request->get('keep', false), $this->byAdmin($request));
         } catch (RuntimeException $problem) {
             return Response::error($problem->getMessage());
         }

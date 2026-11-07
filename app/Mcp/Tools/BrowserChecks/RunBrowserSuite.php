@@ -18,7 +18,8 @@ or "demo" for a demo video -- the pointer glides and types, a film of each check
 Drive, and each step's "note" (if it has one) captioned while it is done. A demo goes at the "steady"
 pace unless "speed" says otherwise: "watch" is a little quicker, "slow" slower still. "check" runs
 only the one of that name. With "wait" (seconds, up to 120) it answers once the run has ended or the
-time is up, with how it went; otherwise at once, and get-browser-run follows it.
+time is up, with how it went; otherwise at once. Still going, its answer says so ("next"): get-browser-run
+with "wait" answers the moment it ends, so a long filmed run is followed a call every two minutes.
 TEXT)]
 class RunBrowserSuite extends BrowserCheckTool
 {
@@ -74,11 +75,7 @@ class RunBrowserSuite extends BrowserCheckTool
         ), trial: $try);
         RunBrowserChecks::dispatch($run->id);
 
-        $until = microtime(true) + min(120, max(0, (int) $request->get('wait', 0)));
-
-        while (microtime(true) < $until && ! $run->refresh()->ended()) {
-            usleep(500_000);
-        }
+        $this->waitFor($run, (int) $request->get('wait', 0));
 
         return Response::structured($this->runDescribed($run->refresh()));
     }

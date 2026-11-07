@@ -52,7 +52,7 @@ class OpenBrowserPage extends BrowserCheckTool
             }
 
             $check = ['id' => Str::lower(Str::random(8)), 'title' => $title, 'size' => $request->get('size') ?? 'desktop', 'steps' => $given];
-            $suite->take(['checks' => [...$suite->checks, $check]])->save();
+            $this->changedHere($suite, $request)->take(['checks' => [...$suite->checks, $check]])->save();
         }
 
         $steps = $check !== null && $given === null ? $check['steps'] : ($given ?? []);

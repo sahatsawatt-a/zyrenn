@@ -129,7 +129,7 @@ class SaveBrowserSuite extends BrowserCheckTool
         }
 
         validator($given, BrowserSuite::rules(checkIds: false))->validate();
-        $suite->take($given);
+        $this->changedHere($suite, $request)->take($given);
 
         if ($request->get('local_network') !== null) {
             if (! $this->targetUser($request)->is_admin) {

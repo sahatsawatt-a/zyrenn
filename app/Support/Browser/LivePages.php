@@ -68,14 +68,15 @@ final class LivePages
 
     /**
      * One more step on a page of theirs: what came of it, and the page now.
-     * With `$keep`, a step that worked is added to the page's check.
+     * With `$keep`, a step that worked is added to the page's check;
+     * `$byAdmin` says whether an admin keeps it, when no one is signed in.
      *
      * @param  array<string, mixed>  $step
      * @return array<string, mixed>
      *
      * @throws ValidationException when the page is not theirs, or gone
      */
-    public static function step(User $by, string $id, array $step, bool $keep = false): array
+    public static function step(User $by, string $id, array $step, bool $keep = false, ?bool $byAdmin = null): array
     {
         [$known, $suite] = self::theirsCalled($by, $id);
         $page = ($known['device'] ?? false)
@@ -84,6 +85,7 @@ final class LivePages
         self::remember($id, $known);
 
         if ($keep && $page['step']['ok'] && $known['check'] !== null) {
+            $suite->changedByAdmin = $byAdmin;
             $suite->take(['checks' => array_map(
                 fn (array $check) => $check['id'] === $known['check']
                     ? [...$check, 'steps' => [...$check['steps'], BrowserCheck::only($step)]]
