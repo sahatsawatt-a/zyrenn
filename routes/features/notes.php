@@ -9,6 +9,7 @@ use App\Http\Controllers\Note\NotePdfController;
 use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteTextController;
 use App\Http\Controllers\Note\NoteValueController;
+use App\Http\Controllers\Note\NoteValueNamesController;
 use App\Http\Controllers\Note\NoteVersionController;
 use App\Http\Controllers\Note\NoteWordController;
 use App\Http\Controllers\Note\PageLinkController;
@@ -36,6 +37,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('notes/{note}/share', [NoteShareController::class, 'destroy'])->name('notes.share.destroy');
     // What its live values, {{ … }}, come to now
     Route::post('notes/{note}/values', NoteValueController::class)->name('notes.values');
+    // What they can name: the owner's tables and trips, and the functions
+    Route::get('notes/{note}/value-names', NoteValueNamesController::class)->name('notes.value-names');
     // Its links to other pages, [[ … ]]: what there is to link to, what each
     // points at now, and the notes that link here
     Route::get('notes/{note}/page-links/pick', [PageLinkController::class, 'pick'])->name('notes.page-links.pick');

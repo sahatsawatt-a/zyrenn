@@ -30,6 +30,12 @@ const props = withDefaults(
         dotted?: boolean;
         // A template: names offered only inside {{ }}
         template?: boolean;
+        // A screen's own suggestions where it has them (a note's titles and
+        // columns); null leaves the box's own
+        suggestWith?: (
+            text: string,
+            cursor: number,
+        ) => { from: number; items: BoxOption[] } | null;
         rows?: number;
         placeholder?: string;
         id?: string;
@@ -78,6 +84,12 @@ const suggestions = computed(() => {
 
     if (props.template && !inFormula(text.value, cursor.value)) {
         return null;
+    }
+
+    const own = props.suggestWith?.(text.value, cursor.value);
+
+    if (own) {
+        return own;
     }
 
     return suggestFrom(
