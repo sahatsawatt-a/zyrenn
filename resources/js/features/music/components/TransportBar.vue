@@ -38,6 +38,7 @@ import type { SoundMode } from '../engine/studio';
 import { useLevel } from '../composables/useLevel';
 import LatencyInfo from './LatencyInfo.vue';
 import SongParts from './SongParts.vue';
+import { tapped, tempoOf } from '@/features/music/lib/tapTempo';
 
 // The song's controls along its top: play and record, where it is, its
 // tempo, the metronome; behind Song, its beats to a bar, its bars and the
@@ -115,6 +116,17 @@ const addTempo = () => {
 
 const setTempo = (value: string | number) =>
     (props.song.content.value.tempo = clamp(Number(value), 30, 300));
+
+// Tapped in time: from the second tap, the song goes at the taps' tempo
+const taps = ref<number[]>([]);
+const tap = () => {
+    taps.value = tapped(taps.value, performance.now());
+    const tempo = tempoOf(taps.value);
+
+    if (tempo !== null) {
+        setTempo(tempo);
+    }
+};
 </script>
 
 <template>
@@ -409,6 +421,21 @@ const setTempo = (value: string | number) =>
                             }}
                         </button>
                     </div>
+                </div>
+
+                <!-- Tapped in time: the song takes the tempo of the taps -->
+                <div class="flex items-center justify-between gap-2">
+                    <span>Tap the tempo</span>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        class="h-7 min-w-24 px-2 text-xs tabular-nums"
+                        :disabled="!editable"
+                        data-test="music-tap-tempo"
+                        @click="tap"
+                    >
+                        {{ taps.length > 1 ? `${tempoOf(taps)} bpm` : 'Tap' }}
+                    </Button>
                 </div>
             </PopoverContent>
         </Popover>

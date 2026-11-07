@@ -214,6 +214,39 @@ const failedDesk = await runBoard(
         );
         await page.keyboard.up('d');
 
+        // ------------------------------------------------- Tapping a tempo
+        const tempoBefore = contentOf(ref).tempo;
+        await byTest('music-song-settings').click();
+        await byTest('music-tap-tempo').waitFor();
+        // Five taps half a second apart, in the page: the rhythm is the input
+        await page.evaluate(async () => {
+            const button = document.querySelector(
+                '[data-test="music-tap-tempo"]',
+            );
+
+            for (let n = 0; n < 5; n++) {
+                button.click();
+                await new Promise((done) => setTimeout(done, 500));
+            }
+        });
+        const tapTempo = Number(await byTest('music-tempo').inputValue());
+        check(
+            'five taps half a second apart set the song to 120 a minute',
+            Math.abs(tapTempo - 120) <= 2 &&
+                /1[12]\d bpm/.test(await byTest('music-tap-tempo').innerText()),
+            `${tapTempo} (${await byTest('music-tap-tempo').innerText()})`,
+        );
+        await savedHere();
+        check(
+            'and the song keeps it',
+            Math.abs(contentOf(ref).tempo - 120) <= 2,
+            String(contentOf(ref).tempo),
+        );
+        await page.keyboard.press('Escape');
+        await byTest('music-tempo').fill(String(tempoBefore));
+        await byTest('music-tempo').press('Tab');
+        await savedHere();
+
         // ------------------------------------------------- Counting in
         // How long after Record the song starts moving: the count-in's bars,
         // then a beat for the place to read 1.2
