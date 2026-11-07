@@ -71,3 +71,18 @@ A heading inside a reveal is not listed, so nothing kept out of sight gives itse
 ## Move, turn and copy blocks
 
 Hover a block and look just to its left: a **+** and a grip made of dots. Drag the grip to move the block. Click it for the block's menu, where **Turn into** lists the other kinds, and there are also **Duplicate** and **Delete**. Only text blocks can be turned into another kind.
+
+## Find and replace
+
+**Where to find it:** Menu > Notes > open a note > press **Ctrl + F** (**⌘ + F** on a Mac) while writing, or **⋯ > Find and replace**.
+
+A small bar opens at the top right of the note. Type some words and every place they are is lit, the one shown in orange, with a count such as **2 of 5**. **Enter** goes to the next and **Shift + Enter** to the one before, round from the last to the first; the note scrolls to each. **Esc** closes the bar and takes the colour away.
+
+Two buttons beside the count narrow what is found: **Match case** (Aa) finds "Cat" but not "cat", and **Whole words only** finds "cat" but not the "cat" inside "concatenate".
+
+**Replacing:** press the arrow at the bar's left and a second line opens. Type what goes in instead, then **Replace this one** (or Enter there), which moves on to the next, or **Replace all**. A bold or linked word stays bold or linked. One **Ctrl + Z** takes back a whole Replace all.
+
+**Good to know:**
+
+- Nothing lit is saved or seen by anyone else in the note, and words are not found across a live value or a page link in the middle of them.
+- Someone who can only read the note can find, but not replace.

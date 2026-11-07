@@ -237,3 +237,21 @@
 .tiptap .page-break.ProseMirror-selectednode::before {
     border-top-color: var(--primary);
 }
+
+/* The find bar's matches (FindMarks): all of them lit, the one shown more so */
+.tiptap .find-match {
+    border-radius: 2px;
+    background-color: color-mix(in oklab, #facc15 40%, transparent);
+}
+
+.tiptap .find-match.find-current {
+    background-color: #fb923c;
+    color: #111;
+}
+
+@media print {
+    .tiptap .find-match {
+        background: none;
+        color: inherit;
+    }
+}

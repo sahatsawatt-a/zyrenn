@@ -1,6 +1,19 @@
 <template>
     <div class="editor-surface" :class="{ 'is-wide': wide }">
         <div class="editor-container">
+            <!-- Find and replace, kept in sight under the note's bar as it scrolls -->
+            <div
+                v-if="editor && finding"
+                class="sticky top-14 z-20 flex h-0 items-start justify-end print:hidden"
+            >
+                <NoteFind
+                    ref="findBar"
+                    v-model:open="finding"
+                    :editor="editor"
+                    :editable="editable"
+                />
+            </div>
+
             <!-- Core Interactive Tiptap Writing Surface -->
             <editor-content :editor="editor" />
 
@@ -64,7 +77,7 @@
 </template>
 
 <script setup lang="ts">
-import { onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
+import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { Editor } from '@tiptap/core';
 import type { EditorState } from '@tiptap/pm/state';
@@ -100,6 +113,8 @@ import { RevealNode } from '@/features/notes/nodes/RevealNode';
 import { BlockAnchors } from '@/features/notes/nodes/BlockAnchors';
 import { IgnoreHiding } from '@/features/notes/nodes/IgnoreHiding';
 import { PdfHidden } from '@/features/notes/nodes/PdfHidden';
+import { FindMarks } from '@/features/notes/nodes/FindMarks';
+import NoteFind from './NoteFind.vue';
 import { ImageNode } from '@/features/notes/nodes/ImageNode';
 import { VideoNode } from '@/features/notes/nodes/VideoNode';
 import { YouTubeNode } from '@/features/notes/nodes/YouTubeNode';
@@ -268,6 +283,25 @@ const uploadMedia = async (files: File[], pos: number) => {
 
 // /image and /video open the picker; its choice goes where the command was typed
 const showPicker = ref(false);
+
+// ---- find and replace (NoteFind) ----
+const finding = ref(false);
+const findBar = useTemplateRef('findBar');
+
+/** The find bar opened, or focused again, looking for the words picked out. */
+function openFind() {
+    const { state } = editor.value ?? {};
+    const picked = state
+        ? state.doc.textBetween(state.selection.from, state.selection.to)
+        : '';
+    const short = picked.length <= 100 && !picked.includes('\n') ? picked : '';
+
+    finding.value = true;
+    void nextTick(() => findBar.value?.begin(short));
+}
+
+// Closed: back to writing where the caret was
+watch(finding, (open) => !open && editor.value?.view.focus());
 const pickKind = ref<PickKind>('image');
 let pickPos = 0;
 
@@ -416,6 +450,9 @@ const editor = useEditor({
         // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
         CurrentLinePlaceholder,
 
+        // The find bar's matches lit in the text, and Ctrl/Cmd+F to open it
+        FindMarks.configure({ onOpen: () => openFind() }),
+
         // Slash commands pipeline hook injection
         CustomSlash(suggestionRenderOptions as any, ({ query }) => {
             searchQuery.value = query;
@@ -551,6 +588,8 @@ useEventListener(
 const words = new Intl.Segmenter(undefined, { granularity: 'word' });
 
 defineExpose({
+    /** The find bar, for the note's menu. */
+    find: openFind,
     /** How long the note is, for its menu. */
     stats: () => {
         const text = editor.value?.getText({ blockSeparator: '\n' }) ?? '';

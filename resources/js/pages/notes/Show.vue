@@ -528,6 +528,7 @@ const statusLabel = computed(() => {
             @export-markdown="downloadMarkdown"
             @export-word="downloadWord"
             @make-copy="makeCopy"
+            @find="editorRef?.find()"
             @restored="onRestored"
         />
 

@@ -15,6 +15,7 @@ import {
     MoveHorizontal,
     Trash2,
     CopyPlus,
+    TextSearch,
 } from '@lucide/vue';
 import { useIntersectionObserver } from '@vueuse/core';
 import { computed, ref, useTemplateRef } from 'vue';
@@ -81,8 +82,20 @@ const emit = defineEmits<{
     exportMarkdown: [];
     exportWord: [];
     makeCopy: [];
+    find: [];
     restored: [];
 }>();
+
+// Find is asked for once the menu has closed, so the menu handing focus back
+// to its button doesn't take it from the find bar's words
+const findAsked = ref(false);
+const afterMenu = (event: Event) => {
+    if (findAsked.value) {
+        event.preventDefault();
+        findAsked.value = false;
+        emit('find');
+    }
+};
 
 // ------------------------------------------------------------------ Stuck
 // The bar gets an edge once the page has scrolled under it
@@ -296,7 +309,23 @@ const remove = () =>
                         <MoreHorizontal />
                     </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" class="w-64">
+                <DropdownMenuContent
+                    align="end"
+                    class="w-64"
+                    @close-auto-focus="afterMenu"
+                >
+                    <DropdownMenuItem
+                        data-test="note-find-open"
+                        @select="findAsked = true"
+                    >
+                        <TextSearch />
+                        {{ editable ? 'Find and replace' : 'Find' }}
+                        <kbd
+                            class="text-muted-foreground ml-auto font-sans text-xs"
+                            >Ctrl F</kbd
+                        >
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
                     <template v-if="editable">
                         <!-- Kept open, so the change can be seen and undone -->
                         <DropdownMenuItem
