@@ -3,6 +3,7 @@ import { LoaderCircle, Upload } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -23,6 +24,7 @@ import type { ColumnMeta } from '@/types';
 import {
     MOST_ROWS,
     guessMatches,
+    layoutRows,
     parseCsv,
     prepareRows,
     takesWords,
@@ -39,6 +41,9 @@ const SKIP = '__skip';
 const NEW = '__new';
 
 const fileName = ref('');
+// Every row read, and whether the first of them names the columns
+const parsed = ref<string[][]>([]);
+const firstIsNames = ref(true);
 const headers = ref<string[]>([]);
 const lines = ref<string[][]>([]);
 const choices = ref<string[]>([]);
@@ -48,6 +53,8 @@ const tooMany = ref(false);
 watch(open, (isOpen) => {
     if (isOpen) {
         fileName.value = '';
+        parsed.value = [];
+        firstIsNames.value = true;
         headers.value = [];
         lines.value = [];
         choices.value = [];
@@ -66,21 +73,38 @@ async function read(event: Event) {
 
     const rows = parseCsv(await file.text());
 
-    if (rows.length < 2) {
-        toast.error('That file has no rows under its first line.');
+    if (!rows.length) {
+        toast.error('That file is empty.');
 
         return;
     }
 
     fileName.value = file.name;
-    headers.value = rows[0].map((one, at) => one.trim() || `Column ${at + 1}`);
-    tooMany.value = rows.length - 1 > MOST_ROWS;
-    lines.value = rows.slice(1, MOST_ROWS + 1);
-    // A column with no match comes in as a new field: leaving it out is a choice
-    choices.value = guessMatches(headers.value, store.columns.value).map(
-        (name) => name ?? NEW,
-    );
+    parsed.value = rows;
+    layout();
 }
+
+/**
+ * The rows read as names and lines. Matched by name when the first row names
+ * the columns, or else in order to the table's fields; a column with no
+ * match comes in as a new field, as leaving it out is a choice.
+ */
+function layout() {
+    const {
+        names,
+        lines: body,
+        tooMany: over,
+    } = layoutRows(parsed.value, firstIsNames.value);
+
+    headers.value = names;
+    lines.value = body;
+    tooMany.value = over;
+    choices.value = firstIsNames.value
+        ? guessMatches(names, store.columns.value).map((name) => name ?? NEW)
+        : names.map((_, at) => columns.value[at]?.name ?? NEW);
+}
+
+watch(firstIsNames, () => parsed.value.length && layout());
 
 const sampleOf = (at: number) =>
     lines.value
@@ -161,9 +185,10 @@ async function bring() {
             <DialogHeader>
                 <DialogTitle>Import a CSV file</DialogTitle>
                 <DialogDescription>
-                    Its first line is taken as the names of its columns. The
-                    rows go at the end of this table, and Undo takes them all
-                    back. Dates are read day first, as in 5/11/2026.
+                    Its first line is taken as the names of its columns, unless
+                    you say it holds none. The rows go at the end of this table,
+                    and Undo takes them all back. Dates are read day first, as
+                    in 5/11/2026.
                 </DialogDescription>
             </DialogHeader>
 
@@ -191,6 +216,15 @@ async function bring() {
                         Only the first {{ MOST_ROWS }} can be brought in.
                     </span>
                 </p>
+                <!-- A file with no names at the top: its first row is a row too -->
+                <label class="flex items-center gap-2 text-sm">
+                    <Checkbox
+                        :model-value="firstIsNames"
+                        data-test="table-import-names"
+                        @update:model-value="firstIsNames = $event === true"
+                    />
+                    The first row holds the column names
+                </label>
 
                 <ul class="grid gap-2">
                     <li

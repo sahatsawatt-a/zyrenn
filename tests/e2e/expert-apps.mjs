@@ -147,6 +147,45 @@ await runBoard(
                 rowsNow().length === 3,
         );
 
+        // A file with no names at the top: its first row is a row too, its
+        // columns matched to the table's fields in order
+        await test('table-import').click();
+        await test('table-import-file').setInputFiles({
+            name: 'bare.csv',
+            mimeType: 'text/csv',
+            buffer: Buffer.from('Pie,6/11/2026\nJam,7/11/2026\n'),
+        });
+        await test('table-import-column').first().waitFor();
+        const found = () => page.getByText(/\d+ rows? found/).innerText();
+        const tookNames = await found();
+        await test('table-import-names').click();
+        await soon(
+            'told the first row holds no names, both rows count',
+            async () => (await found()).startsWith('2 rows'),
+            found,
+        );
+        check(
+            'where before only one did',
+            tookNames.startsWith('1 row'),
+            tookNames,
+        );
+        await test('table-import-go').click();
+        await soon(
+            'both come in, matched to the fields in order',
+            async () => {
+                const rows = rowsNow();
+                const pie = rows.find((row) => row.name === 'Pie');
+
+                return rows.length === 5 && pie?.due === '2026-11-06';
+            },
+            async () => JSON.stringify(rowsNow().slice(-2)),
+        );
+        await page.keyboard.press('Control+z');
+        await soon(
+            'and undo takes them back',
+            async () => rowsNow().length === 3,
+        );
+
         // ---- Tables: the first column frozen stays put as the rest scroll ----
         await page.setViewportSize({ width: 700, height: 900 });
         await test('column-header').first().hover();

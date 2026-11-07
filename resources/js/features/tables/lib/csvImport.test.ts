@@ -1,9 +1,51 @@
 import { describe, expect, it } from 'vitest';
 import type { ColumnMeta } from '@/types';
-import { castCell, guessMatches, parseCsv, prepareRows } from './csvImport';
+import {
+    castCell,
+    guessMatches,
+    layoutRows,
+    parseCsv,
+    prepareRows,
+} from './csvImport';
 
 const column = (name: string, type: string, label = name) =>
     ({ name, label, type }) as ColumnMeta;
+
+describe('layoutRows', () => {
+    const rows = [
+        ['Name', '', 'Shop'],
+        ['Tea', '5', 'Cafe'],
+        ['Cake', '7', 'Bakery', 'extra'],
+    ];
+
+    it('takes the first row as the names, a blank one numbered', () => {
+        const { names, lines, tooMany } = layoutRows(rows, true);
+
+        expect(names).toEqual(['Name', 'Column 2', 'Shop']);
+        expect(lines).toEqual(rows.slice(1));
+        expect(tooMany).toBe(false);
+    });
+
+    it('or, when it holds no names, keeps every row and numbers the columns as wide as the widest', () => {
+        const { names, lines } = layoutRows(rows, false);
+
+        expect(names).toEqual(['Column 1', 'Column 2', 'Column 3', 'Column 4']);
+        expect(lines).toEqual(rows);
+    });
+
+    it('says when there are more lines than are taken', () => {
+        const many = Array.from({ length: 20001 }, () => ['x']);
+
+        expect(layoutRows(many, false).tooMany).toBe(true);
+        expect(layoutRows(many, false).lines).toHaveLength(20000);
+        expect(layoutRows(many, true).tooMany).toBe(false);
+        expect(layoutRows([], true)).toEqual({
+            names: [],
+            lines: [],
+            tooMany: false,
+        });
+    });
+});
 
 describe('parseCsv', () => {
     it('reads quotes, commas and line breaks inside them', () => {

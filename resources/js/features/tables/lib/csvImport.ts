@@ -25,6 +25,28 @@ const separatorOf = (text: string): string => {
         : ',';
 };
 
+/**
+ * A file's rows as the names of its columns and the lines under them: its
+ * first row the names, or -- when it holds none -- every row a line, and its
+ * columns numbered. At most MOST_ROWS lines are taken.
+ */
+export function layoutRows(
+    rows: string[][],
+    firstIsNames: boolean,
+): { names: string[]; lines: string[][]; tooMany: boolean } {
+    const width = Math.max(0, ...rows.map((row) => row.length));
+    const names = firstIsNames
+        ? (rows[0] ?? []).map((one, at) => one.trim() || `Column ${at + 1}`)
+        : Array.from({ length: width }, (_, at) => `Column ${at + 1}`);
+    const body = firstIsNames ? rows.slice(1) : rows;
+
+    return {
+        names,
+        lines: body.slice(0, MOST_ROWS),
+        tooMany: body.length > MOST_ROWS,
+    };
+}
+
 /** Rows of cells, with quoted commas and line breaks kept inside their cell. */
 export function parseCsv(given: string): string[][] {
     const text = given.replace(/^﻿/, '');

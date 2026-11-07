@@ -88,7 +88,7 @@ In a project, only owners and editors can change the rules. Colours show in the 
 
 ## Bring rows in from a file
 
-**Import**, in the bar, takes a CSV or tab-separated file. Its first line is read as the names of its columns.
+**Import**, in the bar, takes a CSV or tab-separated file. Its first line is read as the names of its columns. If the file has no names at the top, untick **The first row holds the column names**. The first line then comes in as a row too, and the file's columns go into the table's fields in order (Column 1 into the first, and so on).
 
 - Each column in the file is matched to a field of the same name. Choose another field, **A new field**, or **Leave out** beside each.
 - Dates are read day first, as in 5/11/2026. Buddhist years come back to the same day, so 5/11/2569 is the same date.
