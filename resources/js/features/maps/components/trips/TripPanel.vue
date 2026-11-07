@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import {
     AlertTriangle,
+    ArrowLeft,
+    ArrowRight,
     Clock,
     Coffee,
     LoaderCircle,
@@ -418,6 +420,31 @@ const rest = (where: 'here' | 'hotel') => {
                         <span v-if="restError" class="text-destructive">{{
                             restError
                         }}</span>
+                    </div>
+                    <!-- A day moved along the trip: it takes the date it lands on -->
+                    <div
+                        v-if="plan.trip.days.length > 1"
+                        class="text-muted-foreground flex items-center gap-3 text-xs"
+                    >
+                        <span>Move Day {{ dayIndex + 1 }}:</span>
+                        <button
+                            type="button"
+                            class="hover:text-foreground flex items-center gap-1 disabled:opacity-40"
+                            :disabled="dayIndex === 0"
+                            data-test="day-earlier"
+                            @click="plan.moveDay(day.id, -1)"
+                        >
+                            <ArrowLeft class="size-3.5" /> Earlier
+                        </button>
+                        <button
+                            type="button"
+                            class="hover:text-foreground flex items-center gap-1 disabled:opacity-40"
+                            :disabled="dayIndex === plan.trip.days.length - 1"
+                            data-test="day-later"
+                            @click="plan.moveDay(day.id, 1)"
+                        >
+                            Later <ArrowRight class="size-3.5" />
+                        </button>
                     </div>
                     <button
                         v-if="plan.trip.days.length > 1"

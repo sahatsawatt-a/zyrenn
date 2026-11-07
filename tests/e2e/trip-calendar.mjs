@@ -12,6 +12,7 @@
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync } from 'node:fs';
 import {
+    tinker,
     openBoard,
     open,
     removeAt,
@@ -527,6 +528,55 @@ print(json.dumps({
         'and the trip keeps the rate and the stop’s currency',
         Math.abs((await totalOf()) - inBaht) < 0.01,
         `${await totalOf()} after reopening`,
+    );
+
+    // A day moved along the trip: its stops go with it, and it takes the date
+    // of where it lands; moved back, all is as it was
+    await page.keyboard.press('Escape');
+    const daysKept = () =>
+        tinker(
+            `echo json_encode(collect(App\\Models\\Map\\Trip::where('ref_id', '${tripRef}')->first()->content['days'])->map(fn ($d) => collect($d['stops'])->pluck('name')->join('|'))->all());`,
+        );
+    const before = JSON.parse(daysKept());
+    const moved = () =>
+        page.waitForResponse(
+            (response) =>
+                new URL(response.url()).pathname === tripPath &&
+                ['PUT', 'PATCH'].includes(response.request().method()),
+            { timeout: 20000 },
+        );
+    await byTest('day-2').click();
+    let saving = moved();
+    await byTest('day-earlier').click();
+    await saving;
+    let after;
+    await soon(
+        'Day 2 moved earlier: its stops are now the first day’s, saved',
+        async () => {
+            after = JSON.parse(daysKept());
+
+            return (
+                after[0] === before[1] &&
+                after[1] === before[0] &&
+                (await byTest('day-earlier').isDisabled())
+            );
+        },
+        () => `${JSON.stringify(before)} → ${JSON.stringify(after)}`,
+        { timeout: 15000 },
+    );
+    check(
+        'and the day shown is still the one moved, now Day 1',
+        await page.getByText('Move Day 1:').isVisible(),
+    );
+    saving = moved();
+    await byTest('day-later').click();
+    await saving;
+    await soon(
+        'moved back later, the trip is as it was',
+        async () =>
+            JSON.stringify(JSON.parse(daysKept())) === JSON.stringify(before),
+        daysKept,
+        { timeout: 15000 },
     );
 
     // A budget: the trip's total held against it, red once past it, kept

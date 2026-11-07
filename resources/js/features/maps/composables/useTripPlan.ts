@@ -661,6 +661,23 @@ export function useTripPlan(
         selectedDayId.value = neighbour.id;
     };
 
+    /**
+     * A day moved one place earlier or later, its stops and ways with it: it
+     * takes the date of where it lands, and the day there takes its date.
+     */
+    const moveDay = (dayId: string, by: -1 | 1) => {
+        const index = trip.days.findIndex((day) => day.id === dayId);
+        const to = index + by;
+
+        if (index < 0 || to < 0 || to >= trip.days.length) {
+            return;
+        }
+
+        const [day] = trip.days.splice(index, 1);
+        trip.days.splice(to, 0, day);
+        selectedDayId.value = day.id;
+    };
+
     const addStop = (dayId: string, place: Candidate, hours?: Hours | null) => {
         dayOf(dayId)?.stops.push({
             ...asStop(place),
@@ -972,6 +989,7 @@ export function useTripPlan(
         timelineOf,
         addDay,
         removeDay,
+        moveDay,
         addStop,
         removeStop,
         moveStop,
