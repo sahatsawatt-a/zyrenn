@@ -214,9 +214,46 @@ const failedDesk = await runBoard(
         );
         await page.keyboard.up('d');
 
+        // ------------------------------------------------- Counting in
+        // How long after Record the song starts moving: the count-in's bars,
+        // then a beat for the place to read 1.2
+        const untilMoving = async (bars) => {
+            await byTest('music-song-settings').click();
+            await byTest(`music-count-in-${bars}`).click();
+            await page.keyboard.press('Escape');
+            const began = Date.now();
+            await byTest('music-record').click();
+            await until(
+                async () =>
+                    (await byTest('music-position').innerText()) !== '1.1',
+                { timeout: 20000 },
+            );
+            const took = (Date.now() - began) / 1000;
+            await byTest('music-record').click();
+            await until(
+                async () =>
+                    (await byTest('music-record').getAttribute(
+                        'aria-pressed',
+                    )) === 'false' &&
+                    (await byTest('music-position').innerText()) === '1.1',
+                { timeout: 10000 },
+            );
+
+            return took;
+        };
+        const oneBar = await untilMoving(1);
+        const twoBars = await untilMoving(2);
+        const song = contentOf(ref);
+        const bar = (song.beats * 60) / song.tempo;
+        check(
+            'two bars of clicks before recording take one bar longer than one',
+            Math.abs(twoBars - oneBar - bar) < 0.4,
+            `1 bar ${oneBar.toFixed(2)} s, 2 bars ${twoBars.toFixed(2)} s, a bar at ${song.tempo} bpm in ${song.beats} is ${bar.toFixed(2)} s`,
+        );
+
         // ----------------------------------------------------- Recording
         await byTest('music-song-settings').click();
-        await byTest('music-count-in').click();
+        await byTest('music-count-in-0').click();
         await page.keyboard.press('Escape');
         await byTest('music-record').click();
         await until(
@@ -1000,7 +1037,7 @@ const failedTakes = await runBoard(
 
         // Four bars at 100 a minute: under ten seconds, once through
         await byTest('music-song-settings').click();
-        await byTest('music-count-in').click();
+        await byTest('music-count-in-0').click();
         await page.keyboard.press('Escape');
         await byTest('music-record').click();
         await soon(

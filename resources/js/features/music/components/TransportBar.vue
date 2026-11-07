@@ -380,13 +380,36 @@ const setTempo = (value: string | number) =>
                     </Button>
                 </div>
 
-                <label class="flex items-center justify-between gap-2">
-                    <span>A bar of clicks before recording</span>
-                    <Switch
-                        v-model="studio.countIn.value"
+                <div class="flex items-center justify-between gap-2">
+                    <span>Clicks before recording</span>
+                    <div
+                        class="bg-muted flex gap-0.5 rounded-md p-0.5"
+                        role="group"
+                        aria-label="Bars of clicks before recording"
                         data-test="music-count-in"
-                    />
-                </label>
+                    >
+                        <button
+                            v-for="bars in [0, 1, 2, 4]"
+                            :key="bars"
+                            type="button"
+                            class="rounded px-2 py-0.5 text-xs font-medium tabular-nums transition-colors"
+                            :class="
+                                studio.countIn.value === bars
+                                    ? 'bg-background shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-pressed="studio.countIn.value === bars"
+                            :data-test="`music-count-in-${bars}`"
+                            @click="studio.countIn.value = bars"
+                        >
+                            {{
+                                bars === 0
+                                    ? 'Off'
+                                    : `${bars} bar${bars > 1 ? 's' : ''}`
+                            }}
+                        </button>
+                    </div>
+                </div>
             </PopoverContent>
         </Popover>
 

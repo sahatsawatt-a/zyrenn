@@ -1,4 +1,4 @@
-import { useEventListener, useRafFn } from '@vueuse/core';
+import { useEventListener, useLocalStorage, useRafFn } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import { toast } from 'vue-sonner';
@@ -65,7 +65,8 @@ export function useStudio(
     const takes = useTakes(studio, content, name);
     const playing = ref(false);
     const recording = ref(false);
-    const countIn = ref(true);
+    // Bars of clicks before recording: 0 for none; how a person likes it, so kept
+    const countIn = useLocalStorage<number>('music.countIn', 1);
     // Where the song is, as its bar and beat read: changed once a beat, not
     // each frame, so nothing else on the page redraws as it plays; what
     // moves each frame (Playhead) asks now() itself
@@ -127,7 +128,12 @@ export function useStudio(
         studio.counting = recording.value;
         const start = studio.play(
             from,
-            recording.value && countIn.value ? 1 : 0,
+            recording.value
+                ? Math.max(
+                      0,
+                      Math.min(4, Math.round(Number(countIn.value) || 0)),
+                  )
+                : 0,
         );
         playing.value = true;
 

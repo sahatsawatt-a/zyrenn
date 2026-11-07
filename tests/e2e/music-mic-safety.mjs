@@ -145,7 +145,7 @@ const failed = await runBoard(
 
         // ---- The input going away mid-take ----
         await byTest('music-song-settings').click();
-        await byTest('music-count-in').click();
+        await byTest('music-count-in-0').click();
         await page.keyboard.press('Escape');
         await byTest('music-record').click();
         await soon(
@@ -197,7 +197,7 @@ const failed = await runBoard(
         await page.locator('[data-test="music-track-pick"]').last().click();
         await byTest('music-takes').waitFor();
         await byTest('music-song-settings').click();
-        await byTest('music-count-in').click();
+        await byTest('music-count-in-0').click();
         await page.keyboard.press('Escape');
         await byTest('music-record').click();
         await page
