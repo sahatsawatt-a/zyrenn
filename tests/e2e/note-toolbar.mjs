@@ -114,6 +114,54 @@ await runBoard(
             ),
         );
 
+        // ------------------------------------------------ Make a copy
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Note\\Note::where('title', 'Toolbar ${RUN} (copy)')->get()->each->delete(); echo 'ok';`,
+            ),
+        );
+        // Typed just before: the copy has it, so what is typed is saved first
+        await page.locator('.ProseMirror p').last().click();
+        await page.keyboard.press('End');
+        await page.keyboard.type(` Typed ${RUN}.`);
+        await page.locator('[data-test="note-more"]').click();
+        await page.locator('[data-test="note-make-copy"]').click();
+        await page.waitForURL(
+            (url) =>
+                /^\/notes\/[A-Za-z0-9]+$/.test(url.pathname) &&
+                !url.pathname.endsWith(ref),
+            { timeout: 15000 },
+        );
+        const copyRef = new URL(page.url()).pathname.split('/').pop();
+        await page.waitForSelector('.ProseMirror p');
+        await soon(
+            'a copy opens, called so, with what was typed a moment before',
+            async () => {
+                const text = await page.locator('.ProseMirror').innerText();
+
+                return (
+                    (await page
+                        .locator('textarea[aria-label="Note title"]')
+                        .inputValue()) === `Toolbar ${RUN} (copy)` &&
+                    text.includes('สวัสดีครับ') &&
+                    text.includes(`Typed ${RUN}.`)
+                );
+            },
+            async () =>
+                `${await page.locator('textarea[aria-label="Note title"]').inputValue()} | thai ${(await page.locator('.ProseMirror').innerText()).includes('สวัสดีครับ')} | typed ${(await page.locator('.ProseMirror').innerText()).includes(`Typed ${RUN}.`)}`,
+            // Its live copy is made afresh from what it says, which takes a moment
+            { timeout: 20000 },
+        );
+        check(
+            'beside the note in its folder',
+            tinker(
+                `echo App\\Models\\Note\\Note::where('ref_id', '${copyRef}')->first()?->folder?->ref_id;`,
+            ) === folder,
+        );
+        await page.screenshot({ path: `${SHOTS}/note-copy.png` });
+        await open(page, `${base}/notes/${ref}`);
+        await page.waitForSelector('[data-test="note-toolbar"]');
+
         // ------------------------------------------------ Delete
         await page.locator('[data-test="note-more"]').click();
         await page.locator('[data-test="note-delete"]').click();

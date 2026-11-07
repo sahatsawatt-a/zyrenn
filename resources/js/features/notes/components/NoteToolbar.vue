@@ -14,6 +14,7 @@ import {
     MoreHorizontal,
     MoveHorizontal,
     Trash2,
+    CopyPlus,
 } from '@lucide/vue';
 import { useIntersectionObserver } from '@vueuse/core';
 import { computed, ref, useTemplateRef } from 'vue';
@@ -79,6 +80,7 @@ const emit = defineEmits<{
     exportText: [];
     exportMarkdown: [];
     exportWord: [];
+    makeCopy: [];
     restored: [];
 }>();
 
@@ -337,6 +339,14 @@ const remove = () =>
                     >
                         <FolderInput />
                         Move to…
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        v-if="editable"
+                        data-test="note-make-copy"
+                        @select="emit('makeCopy')"
+                    >
+                        <CopyPlus />
+                        Make a copy
                     </DropdownMenuItem>
 
                     <DropdownMenuSeparator />

@@ -43,6 +43,7 @@ import {
     markdown,
     pdf,
     show,
+    copy as copyNote,
     text as noteText,
     update,
     word,
@@ -413,6 +414,22 @@ async function downloadWord(): Promise<void> {
     }
 }
 
+// A copy beside it, as it is now: what is being typed is saved first, then
+// the copy opens
+async function makeCopy(): Promise<void> {
+    try {
+        await saveForExport('copy');
+        // A page of its own, not this one's state: its title and live copy are the copy's
+        router.post(
+            copyNote.url(props.note.ref_id),
+            {},
+            { preserveState: false },
+        );
+    } catch (error) {
+        toast.error((error as Error).message);
+    }
+}
+
 // The PDF, printed and shown before it is downloaded or saved (PdfPreview)
 const previewing = ref(false);
 
@@ -510,6 +527,7 @@ const statusLabel = computed(() => {
             @export-text="downloadText"
             @export-markdown="downloadMarkdown"
             @export-word="downloadWord"
+            @make-copy="makeCopy"
             @restored="onRestored"
         />
 

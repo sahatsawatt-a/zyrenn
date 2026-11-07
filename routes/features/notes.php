@@ -1,15 +1,16 @@
 <?php
 
 use App\Http\Controllers\Note\NoteController;
+use App\Http\Controllers\Note\NoteCopyController;
 use App\Http\Controllers\Note\NoteExportController;
 use App\Http\Controllers\Note\NoteFolderController;
 use App\Http\Controllers\Note\NoteMarkdownController;
-use App\Http\Controllers\Note\NoteWordController;
 use App\Http\Controllers\Note\NotePdfController;
 use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteTextController;
 use App\Http\Controllers\Note\NoteValueController;
 use App\Http\Controllers\Note\NoteVersionController;
+use App\Http\Controllers\Note\NoteWordController;
 use App\Http\Controllers\Note\PageLinkController;
 use App\Http\Controllers\Note\PlotController;
 use App\Http\Controllers\Note\QuizScoreController;
@@ -62,6 +63,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('notes/{note}/markdown', [NoteMarkdownController::class, 'show'])
         ->middleware('throttle:10,1')
         ->name('notes.markdown');
+    // A copy of it, beside it, opened
+    Route::post('notes/{note}/copy', [NoteCopyController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('notes.copy');
     // As Word, made as the Markdown is, its pictures inside it
     Route::get('notes/{note}/word', [NoteWordController::class, 'show'])
         ->middleware('throttle:10,1')
