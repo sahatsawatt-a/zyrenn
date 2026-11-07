@@ -578,11 +578,13 @@ const roleLabel = (role: string) =>
                     ></span
                 >
             </p>
-            <DashboardSections
-                v-model="sectionsKept"
-                :kind="sectionsKind"
-                class="ml-auto"
-            />
+            <!-- Its own box: the popover draws no element to push right -->
+            <div class="ml-auto">
+                <DashboardSections
+                    v-model="sectionsKept"
+                    :kind="sectionsKind"
+                />
+            </div>
         </div>
     </div>
 </template>

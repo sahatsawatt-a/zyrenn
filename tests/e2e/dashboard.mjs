@@ -167,6 +167,20 @@ await runBoard(
                 /2 hidden/.test(await choose.innerText()),
             async () => choose.innerText(),
         );
+        const edge = () =>
+            choose.evaluate((el) => {
+                const row = el.closest('div.ml-auto').parentElement;
+
+                return Math.round(
+                    row.getBoundingClientRect().right -
+                        el.getBoundingClientRect().right,
+                );
+            });
+        check(
+            'the button sits at the right of the foot, counts or not',
+            (await edge()) <= 2,
+            `${await edge()} px from the right`,
+        );
         await page.screenshot({
             path: `${SHOTS}/dash-sections.png`,
             fullPage: true,
@@ -215,6 +229,11 @@ await runBoard(
             'and Show all brings them back there too',
             async () =>
                 (await there('counts')) === 1 && (await there('recent')) === 1,
+        );
+        check(
+            'with the counts shown, the button still sits at the right',
+            (await edge()) <= 2,
+            `${await edge()} px from the right`,
         );
     },
     { canvas: false },
