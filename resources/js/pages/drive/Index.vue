@@ -162,7 +162,9 @@ const sortOptions = [
     { value: 'newest', label: 'Newest first' },
     { value: 'oldest', label: 'Oldest first' },
     { value: 'name', label: 'Name A–Z' },
+    { value: 'name_desc', label: 'Name Z–A' },
     { value: 'size', label: 'Largest first' },
+    { value: 'smallest', label: 'Smallest first' },
 ];
 
 const typeOptions = [

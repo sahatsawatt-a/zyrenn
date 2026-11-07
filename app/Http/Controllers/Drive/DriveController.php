@@ -33,6 +33,9 @@ class DriveController extends Controller
         'oldest' => ['created_at', 'asc'],
         'name' => ['name', 'asc'],
         'size' => ['size', 'desc'],
+        // Each the other way round
+        'name_desc' => ['name', 'desc'],
+        'smallest' => ['size', 'asc'],
     ];
 
     private const KINDS = ['image', 'pdf', 'doc', 'audio', 'video', 'model', 'archive', 'other'];

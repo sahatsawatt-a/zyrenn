@@ -15,7 +15,7 @@ Press **Upload**, at the top right, or drop files anywhere on the page; dropped 
 
 ## Find them
 
-The search box under the title (**Search file and folder names in your Drive**) looks through every folder by name. Beside it are two menus. The first sorts: **Newest first**, **Oldest first**, **Name A–Z** or **Largest first**. The second shows only one kind: **Images**, **PDFs**, **Documents**, **Audio**, **Video**, **3D models**, **Archives** or **Other**. It starts on **All types**.
+The search box under the title (**Search file and folder names in your Drive**) looks through every folder by name. Beside it are two menus. The first sorts: **Newest first**, **Oldest first**, **Name A–Z**, **Name Z–A**, **Largest first** or **Smallest first**. Each folder keeps the order you last chose for it. The second shows only one kind: **Images**, **PDFs**, **Documents**, **Audio**, **Video**, **3D models**, **Archives** or **Other**. It starts on **All types**.
 
 ## Open them
 

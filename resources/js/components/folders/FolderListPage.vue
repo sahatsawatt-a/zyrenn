@@ -202,8 +202,11 @@ const {
 const sortOptions = [
     ...(props.order ? [{ value: 'order', label: 'Own order' }] : []),
     { value: 'edited', label: 'Last edited' },
-    { value: 'created', label: 'Date created' },
+    { value: 'edited_oldest', label: 'Least recently edited' },
+    { value: 'created', label: 'Newest created' },
+    { value: 'created_oldest', label: 'Oldest created' },
     { value: 'title', label: 'Title A–Z' },
+    { value: 'title_desc', label: 'Title Z–A' },
 ];
 
 const editedOptions = [
@@ -212,7 +215,7 @@ const editedOptions = [
     { value: 'month', label: 'Past 30 days' },
 ];
 
-const byCreated = computed(() => props.filters.sort === 'created');
+const byCreated = computed(() => props.filters.sort.startsWith('created'));
 
 // ------------------------------------------------ Folders, dialogs and drag
 const {

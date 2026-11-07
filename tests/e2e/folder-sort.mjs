@@ -59,6 +59,38 @@ await runBoard(
             shownAs,
         );
 
+        // The other way round: Z to A, two notes in the folder to show it
+        tinker(
+            `foreach (['Alpha ${RUN}', 'Zulu ${RUN}'] as $t) { $n = new App\\Models\\Note\\Note(['title' => $t, 'content' => ['type' => 'doc', 'content' => []]]); $n->user_id = ${user}->id; $n->folder_id = App\\Models\\Note\\NoteFolder::where('ref_id', '${sorted}')->value('id'); $n->save(); }`,
+        );
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Note\\Note::whereIn('title', ['Alpha ${RUN}', 'Zulu ${RUN}'])->get()->each->delete();`,
+            ),
+        );
+        const zuluFirst = async () => {
+            const text = await page.locator('main').innerText();
+            const [alpha, zulu] = [
+                text.indexOf(`Alpha ${RUN}`),
+                text.indexOf(`Zulu ${RUN}`),
+            ];
+
+            return alpha >= 0 && zulu >= 0 && zulu < alpha;
+        };
+        await open(page, `${base}/notes?folder=${sorted}`);
+        await sort.click();
+        await page.getByRole('option', { name: 'Title Z–A' }).click();
+        await page.waitForURL(/sort=title_desc/);
+        await soon('Title Z–A puts Zulu before Alpha', zuluFirst);
+        await open(page, `${base}/notes?folder=${sorted}`);
+        await sort.waitFor();
+        await soon(
+            'and is remembered like the others',
+            async () =>
+                (await shownAs()) === 'Title Z–A' && (await zuluFirst()),
+            shownAs,
+        );
+
         // Put back the usual way, it stays that way too
         await open(page, `${base}/notes?folder=${sorted}`);
         await sort.click();

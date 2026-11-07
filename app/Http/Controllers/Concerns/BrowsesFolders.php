@@ -44,6 +44,10 @@ trait BrowsesFolders
         'edited' => ['updated_at', 'desc'],
         'created' => ['created_at', 'desc'],
         'title' => ['title', 'asc'],
+        // Each the other way round
+        'edited_oldest' => ['updated_at', 'asc'],
+        'created_oldest' => ['created_at', 'asc'],
+        'title_desc' => ['title', 'desc'],
     ];
 
     /**
