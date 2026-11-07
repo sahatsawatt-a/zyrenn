@@ -8,6 +8,7 @@ import AnswerSources from './AnswerSources.vue';
 import MessageBody from './MessageBody.vue';
 import MessageFace from './MessageFace.vue';
 import MessageFile from './MessageFile.vue';
+import MessageLink from './MessageLink.vue';
 import UpdateCard from './UpdateCard.vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -59,24 +60,33 @@ const emit = defineEmits<{
         data-chat-user
         data-chat-mine
     >
-        <div class="flex max-w-[85%] min-w-0 flex-col items-end sm:max-w-[70%]">
-            <p
-                v-if="message.internal && first"
-                class="mb-0.5 flex items-center gap-1 px-1 text-[11px] text-amber-700 dark:text-amber-400"
-                data-chat-note
-            >
-                <StickyNote class="size-3" /> Note · not sent to them
-            </p>
-            <MessageBody
-                :message="message"
-                :album="album"
-                :bubble="[
-                    message.internal
-                        ? NOTE
-                        : 'bg-primary text-primary-foreground',
-                    { 'rounded-br-md': last },
-                ]"
+        <div class="group flex w-full items-end justify-end gap-1">
+            <MessageLink
+                v-if="message.id > 0"
+                :id="message.id"
+                class="mb-0.5"
             />
+            <div
+                class="flex max-w-[85%] min-w-0 flex-col items-end sm:max-w-[70%]"
+            >
+                <p
+                    v-if="message.internal && first"
+                    class="mb-0.5 flex items-center gap-1 px-1 text-[11px] text-amber-700 dark:text-amber-400"
+                    data-chat-note
+                >
+                    <StickyNote class="size-3" /> Note · not sent to them
+                </p>
+                <MessageBody
+                    :message="message"
+                    :album="album"
+                    :bubble="[
+                        message.internal
+                            ? NOTE
+                            : 'bg-primary text-primary-foreground',
+                        { 'rounded-br-md': last },
+                    ]"
+                />
+            </div>
         </div>
         <Tip v-if="last && message.created_at" :text="whenOf(message)">
             <time
@@ -153,6 +163,7 @@ const emit = defineEmits<{
                 </time>
             </Tip>
         </div>
+        <MessageLink v-if="message.id > 0" :id="message.id" class="mb-5" />
         <template v-if="canFile && fromOutside(message)">
             <Tip text="Make a ticket of this">
                 <button

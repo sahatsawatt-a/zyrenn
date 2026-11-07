@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { StickyNote } from '@lucide/vue';
-import { computed, nextTick, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
@@ -140,6 +140,18 @@ const { loadingEarlier, loadEarlier } = useEarlierMessages({
 // pages loaded until it is there -- then scrolled to and lit up a moment
 const searching = ref(false);
 const lit = ref<number | null>(null);
+
+// A link to a message (MessageLink): the room opens at it, lit up
+onMounted(() => {
+    const asked = Number(
+        new URLSearchParams(window.location.search).get('message'),
+    );
+
+    if (asked > 0) {
+        // After the room has settled at its latest, which it does first
+        requestAnimationFrame(() => void jumpTo(asked));
+    }
+});
 
 async function jumpTo(id: number) {
     // Scrolled back on purpose: the room mustn't take itself down to the

@@ -254,6 +254,47 @@ await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/chat-search-found.png` });
 
+        // A link to that message: copied from it, and opened afresh the room
+        // goes back to it and lights it up
+        await page
+            .context()
+            .grantPermissions(['clipboard-read', 'clipboard-write'], {
+                origin: new URL(page.url()).origin,
+            });
+        await target().hover();
+        await target().locator('[data-test="chat-message-link"]').click();
+        let copied = '';
+        await soon(
+            'a message gives a link to itself',
+            async () => {
+                copied = await page.evaluate(() =>
+                    navigator.clipboard.readText(),
+                );
+
+                return /\/chats\/\w+\?message=\d+$/.test(copied);
+            },
+            () => copied,
+        );
+        await open(page, new URL('/notes', page.url()).href);
+        await open(page, copied);
+        await page.waitForSelector('[data-chat-input]');
+        await soon(
+            'opened, the room goes back to it, in view and lit up',
+            async () =>
+                (await target().count()) === 1 &&
+                /ring-2/.test((await target().getAttribute('class')) ?? '') &&
+                (await target().evaluate((el) => {
+                    const box = el.getBoundingClientRect();
+                    const room = el
+                        .closest('[data-chat-messages]')
+                        .getBoundingClientRect();
+
+                    return box.top >= room.top && box.bottom <= room.bottom;
+                })),
+            async () => `${await target().count()} found`,
+        );
+        await page.screenshot({ path: `${SHOTS}/chat-message-link.png` });
+
         // Kept as a file: every message, by day, the times in this browser's zone
         await page.locator('[data-chat-about-toggle]').click();
         const keep = page.locator('[data-test="chat-download"]');

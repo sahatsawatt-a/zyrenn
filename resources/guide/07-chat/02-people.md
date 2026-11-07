@@ -20,6 +20,10 @@ Words, emoji (an emoji sent on its own is drawn large), pictures, videos, files 
 
 **About this chat** opens beside the room from the **i** button in the bar along the top. It shows who is in it, and keeps notes of your own about them, such as a phone number or a birthday: press **Add a note** at the foot of the panel, say what it is, and its value.
 
+## Link to one message
+
+Point at a message and a small link button appears beside it: **Copy a link to this message**. Anyone who may read the chat and opens that link lands on the message itself, lit up for a moment, even when it is far back.
+
 ## Keep a copy of a chat
 
 **Where to find it:** Menu > Chat > open a room > the **i** button > **Download the chat**, at the foot of the panel.
