@@ -1,6 +1,73 @@
 import { describe, expect, it } from 'vitest';
-import { distance, legs, lengthOf, said } from './measure';
+import {
+    areaOf,
+    distance,
+    legs,
+    lengthOf,
+    perimeterOf,
+    said,
+    saidArea,
+} from './measure';
 import type { LngLat } from './measure';
+
+describe('an area on a map', () => {
+    it('finds the area inside the points, closed back to the first', () => {
+        // A degree square on the equator: R² × 1° in radians × sin 1°
+        const R = 6_371_008.8;
+        const square: LngLat[] = [
+            [0, 0],
+            [1, 0],
+            [1, 1],
+            [0, 1],
+        ];
+        const exact = R * R * (Math.PI / 180) * Math.sin(Math.PI / 180);
+
+        expect(areaOf(square) / exact).toBeCloseTo(1, 3);
+        // About 12,364 km², whichever way round it is clicked
+        expect(areaOf([...square].reverse()) / 1e6).toBeCloseTo(12364, -1);
+    });
+
+    it('measures a small plot near Bangkok to within a percent', () => {
+        // 100 m each way: a degree of latitude is 111.2 km, of longitude
+        // that times cos(13.75°)
+        const dLat = 100 / 111_195;
+        const dLng = dLat / Math.cos((13.75 * Math.PI) / 180);
+        const plot: LngLat[] = [
+            [100.5, 13.75],
+            [100.5 + dLng, 13.75],
+            [100.5 + dLng, 13.75 + dLat],
+            [100.5, 13.75 + dLat],
+        ];
+
+        expect(areaOf(plot) / 10_000).toBeCloseTo(1, 2);
+        expect(perimeterOf(plot)).toBeCloseTo(400, 0);
+    });
+
+    it('has none under three points', () => {
+        expect(areaOf([])).toBe(0);
+        expect(
+            areaOf([
+                [0, 0],
+                [1, 1],
+            ]),
+        ).toBe(0);
+        expect(
+            perimeterOf([
+                [0, 0],
+                [1, 1],
+            ]),
+        ).toBe(0);
+    });
+
+    it('says an area in the words for its size', () => {
+        expect(saidArea(850)).toBe('850 m²');
+        expect(saidArea(23_500)).toBe('2.35 ha');
+        expect(saidArea(3_420_000)).toBe('3.42 km²');
+        expect(saidArea(1000, 'mi')).toBe('10,764 ft²');
+        expect(saidArea(4046.8564224 * 12.5, 'mi')).toBe('12.5 acres');
+        expect(saidArea(1609.344 ** 2 * 2.5, 'mi')).toBe('2.50 mi²');
+    });
+});
 
 describe('measuring on a map', () => {
     it('finds the distance over the earth between two points', () => {

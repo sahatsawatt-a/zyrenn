@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, ref, watch } from 'vue';
 import type { Ref } from 'vue';
-import { legs, lengthOf } from '../lib/measure';
+import { areaOf, legs, lengthOf, perimeterOf } from '../lib/measure';
 import { distanceUnit } from '../lib/format';
 import type { LngLat } from '../lib/measure';
 
@@ -16,6 +16,9 @@ export const MEASURE_SOURCE = 'measure';
 export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
     const active = ref(false);
     const points = ref<LngLat[]>([]);
+    // Read as the area the points go round, closed back to the first
+    const asArea = ref(false);
+    const closed = computed(() => asArea.value && points.value.length > 2);
     // Kilometres or miles: the one choice the maps keep for this person, as
     // Directions reads distances too
     const units = distanceUnit;
@@ -23,6 +26,18 @@ export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
     const data = computed<GeoJSON.FeatureCollection>(() => ({
         type: 'FeatureCollection',
         features: [
+            ...(closed.value
+                ? [
+                      {
+                          type: 'Feature' as const,
+                          properties: {},
+                          geometry: {
+                              type: 'Polygon' as const,
+                              coordinates: [[...points.value, points.value[0]]],
+                          },
+                      },
+                  ]
+                : []),
             ...(points.value.length > 1
                 ? [
                       {
@@ -30,7 +45,9 @@ export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
                           properties: {},
                           geometry: {
                               type: 'LineString' as const,
-                              coordinates: points.value,
+                              coordinates: closed.value
+                                  ? [...points.value, points.value[0]]
+                                  : points.value,
                           },
                       },
                   ]
@@ -60,6 +77,10 @@ export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
         active,
         points,
         units,
+        asArea,
+        closed,
+        area: computed(() => areaOf(points.value)),
+        perimeter: computed(() => perimeterOf(points.value)),
         data,
         total: computed(() => lengthOf(points.value)),
         legs: computed(() => legs(points.value)),
@@ -74,6 +95,7 @@ export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
         },
         stop: () => {
             active.value = false;
+            asArea.value = false;
             points.value = [];
         },
     };

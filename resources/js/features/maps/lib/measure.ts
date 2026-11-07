@@ -31,6 +31,36 @@ export function legs(points: LngLat[]): number[] {
 export const lengthOf = (points: LngLat[]) =>
     legs(points).reduce((sum, leg) => sum + leg, 0);
 
+/** The way round a shape: the line, and back from its last point to its first. */
+export const perimeterOf = (points: LngLat[]) =>
+    points.length < 3
+        ? 0
+        : lengthOf(points) + distance(points[points.length - 1], points[0]);
+
+/**
+ * The area inside the shape the points go round, closed back to the first,
+ * over the earth's curve, in square metres -- the spherical excess, as
+ * mapping tools reckon it. Under three points there is no area.
+ */
+export function areaOf(points: LngLat[]): number {
+    if (points.length < 3) {
+        return 0;
+    }
+
+    let sum = 0;
+
+    for (let at = 0; at < points.length; at += 1) {
+        const [lng1, lat1] = points[at];
+        const [lng2, lat2] = points[(at + 1) % points.length];
+
+        sum +=
+            radians(lng2 - lng1) *
+            (2 + Math.sin(radians(lat1)) + Math.sin(radians(lat2)));
+    }
+
+    return Math.abs((sum * EARTH * EARTH) / 2);
+}
+
 import type { DistanceUnit } from './format';
 
 const MILE = 1609.344;
@@ -45,6 +75,35 @@ const sized = (amount: number) => {
         maximumFractionDigits: places,
     });
 };
+
+const ACRE = 4046.8564224;
+
+/**
+ * An area as it is read: 850 m², 2.35 ha, 3.42 km² -- or, in imperial,
+ * square feet below an acre, then acres, then square miles from 640 acres.
+ */
+export function saidArea(
+    squareMetres: number,
+    unit: DistanceUnit = 'km',
+): string {
+    if (unit === 'mi') {
+        if (squareMetres < ACRE) {
+            return `${Math.round(squareMetres / FOOT ** 2).toLocaleString('en-US')} ft²`;
+        }
+
+        return squareMetres < MILE ** 2
+            ? `${sized(squareMetres / ACRE)} acres`
+            : `${sized(squareMetres / MILE ** 2)} mi²`;
+    }
+
+    if (squareMetres < 10_000) {
+        return `${Math.round(squareMetres).toLocaleString('en-US')} m²`;
+    }
+
+    return squareMetres < 1_000_000
+        ? `${sized(squareMetres / 10_000)} ha`
+        : `${sized(squareMetres / 1_000_000)} km²`;
+}
 
 /**
  * A length as it is read: 850 m, 3.42 km, 1,234 km -- or, in imperial,

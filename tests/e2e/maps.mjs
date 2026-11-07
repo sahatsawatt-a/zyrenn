@@ -159,6 +159,46 @@ try {
     await page.screenshot({ path: `${SHOTS}/maps-measure-miles.png` });
     await byTest('map-measure-km').click();
     await page.screenshot({ path: `${SHOTS}/maps-measure.png` });
+
+    // A third point makes a shape: its area, a right triangle 200 px a side,
+    // read against the same scale (half of 200 × 200 px), then back to a line
+    await page.mouse.click(middle.x + 100, middle.y + 200);
+    await byTest('map-measure-area').click();
+    const squareMetres = async () => {
+        const text = await byTest('map-measure-total').innerText();
+        const [, number, unit] = /([\d,.]+)\s*(km²|ha|m²)/.exec(text) ?? [];
+        const size = { 'km²': 1e6, ha: 1e4, 'm²': 1 };
+
+        return Number((number ?? '0').replace(/,/g, '')) * (size[unit] ?? 0);
+    };
+    const triangle = 0.5 * (200 * metresPerPixel) ** 2;
+    const areaClose = async () =>
+        Math.abs((await squareMetres()) - triangle) < 0.03 * triangle;
+    await until(areaClose).catch(() => {});
+    check(
+        'three points go round a shape: its area, to within 3% of the map’s scale',
+        await areaClose(),
+        `${await byTest('map-measure-total').innerText()} vs ${Math.round(triangle)} m²`,
+    );
+    check(
+        'with the way round it beside',
+        /3 points · around/.test(await byTest('map-measure-panel').innerText()),
+        await byTest('map-measure-panel').innerText(),
+    );
+    const panelFits = await byTest('map-measure-panel').evaluate((panel) => {
+        const box = panel.getBoundingClientRect();
+
+        return [...panel.querySelectorAll('button')].every((button) => {
+            const it = button.getBoundingClientRect();
+
+            return it.right <= box.right + 0.5 && it.left >= box.left - 0.5;
+        });
+    });
+    check('and every button stays inside the ruler’s panel', panelFits);
+    await page.screenshot({ path: `${SHOTS}/maps-measure-area.png` });
+    await byTest('map-measure-area').click();
+    await byTest('map-measure-undo').click();
+    await until(close).catch(() => {});
     await byTest('map-measure-undo').click();
     const zero = async () =>
         (await byTest('map-measure-total').innerText()) === '0 m';

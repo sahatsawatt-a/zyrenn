@@ -3,7 +3,7 @@ import { Ruler, Undo2, X } from '@lucide/vue';
 import { useEventListener } from '@vueuse/core';
 import { Button } from '@/components/ui/button';
 import type { Measure } from '@/features/maps/composables/useMeasure';
-import { said } from '@/features/maps/lib/measure';
+import { said, saidArea } from '@/features/maps/lib/measure';
 import Tip from '@/components/common/Tip.vue';
 
 // A ruler under the map's styles: folded to one button until used, then
@@ -41,7 +41,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
         </Tip>
         <div
             v-else
-            class="bg-background/95 w-56 rounded-lg border p-3 text-sm shadow-md backdrop-blur"
+            class="bg-background/95 w-60 rounded-lg border p-3 text-sm shadow-md backdrop-blur"
             data-test="map-measure-panel"
         >
             <div class="flex items-center gap-2">
@@ -49,7 +49,11 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                 <span
                     class="font-semibold whitespace-nowrap tabular-nums"
                     data-test="map-measure-total"
-                    >{{ said(measure.total.value, measure.units.value) }}</span
+                    >{{
+                        measure.closed.value
+                            ? saidArea(measure.area.value, measure.units.value)
+                            : said(measure.total.value, measure.units.value)
+                    }}</span
                 >
                 <div
                     class="bg-muted ml-auto flex gap-0.5 rounded-md p-0.5"
@@ -90,6 +94,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                 <template v-else-if="measure.points.value.length === 1">
                     Click where it goes next.
                 </template>
+                <template v-else-if="measure.closed.value">
+                    {{ measure.points.value.length }} points · around
+                    {{ said(measure.perimeter.value, measure.units.value) }}
+                </template>
                 <template v-else>
                     {{ measure.points.value.length }} points · last leg
                     {{
@@ -100,7 +108,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                     }}
                 </template>
             </p>
-            <div v-if="measure.points.value.length" class="mt-2 flex gap-1">
+            <div
+                v-if="measure.points.value.length"
+                class="mt-2 flex flex-wrap gap-1"
+            >
                 <Button
                     variant="outline"
                     size="sm"
@@ -119,6 +130,19 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                     @click="measure.clear()"
                 >
                     Start again
+                </Button>
+                <!-- Three points or more go round a shape: its area instead -->
+                <Button
+                    v-if="measure.points.value.length > 2"
+                    variant="ghost"
+                    size="sm"
+                    class="ml-auto h-7 px-2 text-xs"
+                    :class="{ 'bg-accent': measure.asArea.value }"
+                    :aria-pressed="measure.asArea.value"
+                    data-test="map-measure-area"
+                    @click="measure.asArea.value = !measure.asArea.value"
+                >
+                    Area
                 </Button>
             </div>
         </div>

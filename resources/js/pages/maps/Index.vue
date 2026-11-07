@@ -124,6 +124,14 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
         type: 'geojson',
         data: measure.data.value,
     });
+    // An area measured: the shape the points go round, lightly filled
+    made.addLayer({
+        id: 'measure-fill',
+        type: 'fill',
+        source: MEASURE_SOURCE,
+        filter: ['==', ['geometry-type'], 'Polygon'],
+        paint: { 'fill-color': '#f97316', 'fill-opacity': 0.15 },
+    });
     made.addLayer({
         id: 'measure-line',
         type: 'line',

@@ -28,6 +28,14 @@ A saved place can be a stop on a trip, a value in a table's **Location** field, 
 
 The buttons at the top right of the map, beside the layers picture, change its look: **Map**, **Light**, **Dark** or **Satellite**.
 
+## Measure a distance or an area
+
+**Where to find it:** Menu > Maps > the ruler button under the map styles, at the top right.
+
+Click the map where the line starts, then at each turn. The panel gives the whole length and the last leg, in **km** or **mi**. **Take back** removes the last point, **Start again** clears them, and Esc or **×** stops measuring. While it is on, a click on the map puts a point down rather than opening a place.
+
+With three points or more, **Area** closes the shape back to the first point and shades it. The panel then gives the area inside it, in m², hectares or km² (or ft², acres or mi²), and the way round it. Press **Area** again to go back to the line.
+
 ## GPX files
 
 Under **Your places**, **GPX** downloads your places as waypoints, for GPS units and walking or cycling apps. **Import** takes a GPX or GeoJSON file. A waypoint goes in the list its type names. A file's routes and tracks are lines rather than places, so they're counted and left out.
