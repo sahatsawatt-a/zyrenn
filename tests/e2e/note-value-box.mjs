@@ -148,6 +148,26 @@ await runBoard(
         await page.setViewportSize({ width: 390, height: 844 });
         await chip.click();
         await box.waitFor();
+        const slipsShown = () =>
+            page.locator('[data-test="formula-slips"]').count();
+        check(
+            'reopened, a kept title isn’t called a slip while the names come',
+            (await slipsShown()) === 0,
+            `${await slipsShown()} slips`,
+        );
+        await soon(
+            'and once the tables are there, still none, with what it comes to',
+            async () =>
+                (
+                    await page
+                        .locator('[data-test="formula-chips"]')
+                        .innerText()
+                        .catch(() => '')
+                ).includes(TABLE) &&
+                (await now()).includes('175') &&
+                (await slipsShown()) === 0,
+            async () => `${await slipsShown()} slips | ${await now()}`,
+        );
         const right = await page
             .locator('[data-test="note-value-expression"]')
             .evaluate((el) => el.getBoundingClientRect().right);

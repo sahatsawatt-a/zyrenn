@@ -33,6 +33,8 @@ const box = useTemplateRef<InstanceType<typeof FormulaBox>>('box');
 
 // ---- what it can name, asked for once a note ----
 const names = ref<ValueNames>({ tables: [], trips: [], functions: {} });
+// Until they arrive nothing is called a slip: every title would look unknown
+const loaded = ref(false);
 const known = new Map<string, ValueNames>();
 
 watch(
@@ -44,10 +46,12 @@ watch(
 
         if (known.has(note)) {
             names.value = known.get(note)!;
+            loaded.value = true;
 
             return;
         }
 
+        loaded.value = false;
         const response = await fetch(valueNames.url(note), {
             headers: { Accept: 'application/json' },
         }).catch(() => null);
@@ -55,12 +59,15 @@ watch(
         if (response?.ok) {
             names.value = await response.json();
             known.set(note, names.value);
+            loaded.value = true;
         }
     },
     { immediate: true },
 );
 
-const slips = computed(() => noteSlips(text.value, names.value));
+const slips = computed(() =>
+    loaded.value ? noteSlips(text.value, names.value) : [],
+);
 
 // ---- what it comes to now ----
 const answer = ref<{ text?: string; error?: string } | null>(null);
