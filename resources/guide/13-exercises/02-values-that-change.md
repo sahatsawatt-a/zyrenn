@@ -26,6 +26,18 @@ A shop sells {{a}} pens at {{b}} baht each. How much is that in total?
 
 For a **Number** or **True or false** question, the answer can be a formula instead of a fixed value, such as `a * b`. The explanation can use the same values, so it shows the working with the numbers that person was given.
 
+## Help while you write one
+
+Once a question has values, its formulas get help as you type: the answer of a **Number** question, the formula of a **True or false**, and **Only when**.
+
+- **Values as chips.** The values sit above each formula box. Click one to put its name in where the cursor is. As you type, names and maths functions are offered, and **Tab** takes the first.
+- **A slip pointed out.** A name that isn't one of the values (`Rr` for `R`) is underlined, with "did you mean **R**?". One click puts it right.
+- **What it comes to.** Under the box, the formula is worked out on one draw of the values, for example "With R = 8, a = 10: 1.25". **Other values** draws again. The answer is only worked out on values that **Only when** lets through. **Only when** itself shows a draw it lets through, or says when none can pass.
+- **In the question's words.** Each value is a chip under the question: a click puts `{{a}}` in where the cursor is, and `{{= …}}` starts a worked-out one. A name inside `{{ }}` that isn't a value is pointed out, with a click to put it right.
+- **Make blank.** In a **Fill in the blanks** question, pick out some words and press **Make blank**: they become `[[words]]`, with those words as the blank's answer.
+
+The text stays yours to write. Enter doesn't break a formula's line, and nothing here changes how a question is kept.
+
 ## Check it before sharing
 
 - In the editor, a value shows by its name, marked so it stands out.

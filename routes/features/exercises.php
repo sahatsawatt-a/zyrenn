@@ -4,6 +4,7 @@ use App\Http\Controllers\Exercise\ExerciseAttemptController;
 use App\Http\Controllers\Exercise\ExerciseController;
 use App\Http\Controllers\Exercise\ExerciseFolderController;
 use App\Http\Controllers\Exercise\ExerciseFolderShareController;
+use App\Http\Controllers\Exercise\ExerciseFormulaCheckController;
 use App\Http\Controllers\Exercise\ExerciseRegradeController;
 use App\Http\Controllers\Exercise\ExerciseShareController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
@@ -45,6 +46,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('preview', [ExerciseController::class, 'preview'])->name('preview');
         // Words being written, drawn, for under what they type
         Route::post('words', [ExerciseController::class, 'words'])->name('words');
+        // A formula being written, worked out on one draw of its values
+        Route::post('formula-check', ExerciseFormulaCheckController::class)
+            ->middleware('throttle:240,1')->name('formula-check');
         // Its public link, switched on and off by them
         Route::post('share', [ExerciseShareController::class, 'store'])->name('share.store');
         Route::delete('share', [ExerciseShareController::class, 'destroy'])->name('share.destroy');

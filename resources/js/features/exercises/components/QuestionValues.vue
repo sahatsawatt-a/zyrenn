@@ -14,6 +14,7 @@ import {
 import DocView from '@/features/chat/components/DocView.vue';
 import { sameness } from '@/composables/useRevisionedSave';
 import { previewQuestion } from '../lib/exercises';
+import ExerciseFormulaBox from './ExerciseFormulaBox.vue';
 import type { Preview, Question, Var } from '../lib/exercises';
 
 // A question's values that change each try, folded away until it has some:
@@ -305,7 +306,7 @@ const look = async () => {
             </Button>
         </div>
 
-        <label class="grid gap-1 text-xs font-medium">
+        <div class="grid gap-1 text-xs font-medium">
             <span
                 >Only when
                 <span class="text-muted-foreground font-normal"
@@ -313,8 +314,16 @@ const look = async () => {
                     <code v-text="`${numberName} != 0`"
                 /></span>
             </span>
-            <Input v-model="where" data-test="question-where" />
-        </label>
+            <ExerciseFormulaBox
+                v-model="where"
+                :exercise="refId"
+                :vars="question.vars"
+                :where="where"
+                aria-label="Only when"
+                box-test="question-where"
+                result-test="question-where-result"
+            />
+        </div>
 
         <p
             v-if="problem"

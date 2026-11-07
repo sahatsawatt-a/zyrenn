@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ArrowDown, ArrowUp, Check, Plus, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,8 +18,10 @@ import type { Question } from '../lib/exercises';
 import { takesPartial } from '../lib/partialMarks';
 import { useDrawnWords } from '../lib/useDrawnWords';
 import DrawnWords from './DrawnWords.vue';
+import ExerciseFormulaBox from './ExerciseFormulaBox.vue';
 import PartialMarksForm from './PartialMarksForm.vue';
 import QuestionValues from './QuestionValues.vue';
+import QuestionWordsHelp from './QuestionWordsHelp.vue';
 
 // One question as its writer changes it, each kind with its own fields: the
 // options and which are right, true or false, a number with its tolerance
@@ -106,6 +108,26 @@ const truthFormula = computed(() =>
     typeof props.question.answer === 'string' ? props.question.answer : '',
 );
 
+// Its values' names: for the formula boxes and the chips over its words
+const valueNames = computed(() => Object.keys(props.question.vars ?? {}));
+
+// Written in the formula box; nothing written, and it is plain true again
+const truthText = computed({
+    get: () => truthFormula.value,
+    set: (now: string) => {
+        props.question.answer = now.trim() ? now : true;
+    },
+});
+
+const numberFormula = computed({
+    get: () => String(props.question.answer ?? ''),
+    set: (now: string) => {
+        props.question.answer = now;
+    },
+});
+
+const promptBox = useTemplateRef<HTMLTextAreaElement>('promptBox');
+
 // ---- a number ----
 
 const toleranceKind = (value: unknown) => {
@@ -186,6 +208,7 @@ const { drawn, unreachable } = useDrawnWords(
             <label class="grid gap-1 text-xs font-medium">
                 Question
                 <textarea
+                    ref="promptBox"
                     v-model="question.prompt"
                     rows="2"
                     :class="textArea"
@@ -197,6 +220,12 @@ const { drawn, unreachable } = useDrawnWords(
                     data-test="question-prompt"
                 />
             </label>
+            <QuestionWordsHelp
+                v-model="question.prompt"
+                :box="promptBox"
+                :names="valueNames"
+                :blanks="question.kind === 'blanks'"
+            />
             <DrawnWords :doc="drawn.prompt" data-test="question-drawn-prompt" />
         </div>
 
@@ -307,18 +336,18 @@ const { drawn, unreachable } = useDrawnWords(
             >
                 {{ truth ? 'True' : 'False' }}
             </Button>
-            <Input
-                v-if="changing"
-                :model-value="truthFormula"
-                class="min-w-40 flex-1"
-                placeholder="Or a formula: V > 12"
-                data-test="question-truth-formula"
-                @update:model-value="
-                    question.answer = String($event).trim()
-                        ? String($event)
-                        : true
-                "
-            />
+            <div v-if="changing" class="min-w-40 flex-1">
+                <ExerciseFormulaBox
+                    v-model="truthText"
+                    :exercise="refId"
+                    :vars="question.vars"
+                    :where="question.where"
+                    placeholder="Or a formula: V > 12"
+                    aria-label="Or a formula"
+                    box-test="question-truth-formula"
+                    result-test="question-truth-result"
+                />
+            </div>
         </div>
 
         <!-- A number, its tolerance and unit -->
@@ -326,17 +355,25 @@ const { drawn, unreachable } = useDrawnWords(
             v-else-if="question.kind === 'number'"
             class="grid gap-2 sm:grid-cols-[1fr_1fr_auto]"
         >
-            <label class="grid gap-1 text-xs font-medium">
+            <div
+                v-if="changing"
+                class="grid min-w-0 gap-1 text-xs font-medium sm:col-span-3"
+            >
+                The answer
+                <ExerciseFormulaBox
+                    v-model="numberFormula"
+                    :exercise="refId"
+                    :vars="question.vars"
+                    :where="question.where"
+                    placeholder="A formula: V / R"
+                    aria-label="The answer"
+                    box-test="question-number-formula"
+                    result-test="question-number-result"
+                />
+            </div>
+            <label v-else class="grid gap-1 text-xs font-medium">
                 The answer
                 <Input
-                    v-if="changing"
-                    :model-value="String(question.answer ?? '')"
-                    placeholder="A formula: V / R"
-                    data-test="question-number-formula"
-                    @update:model-value="question.answer = String($event)"
-                />
-                <Input
-                    v-else
                     :model-value="String(question.answer ?? 0)"
                     inputmode="decimal"
                     data-test="question-number"

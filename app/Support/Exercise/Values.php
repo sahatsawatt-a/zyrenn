@@ -337,6 +337,33 @@ final class Values
     }
 
     /**
+     * A formula being written, worked out on one draw of the values: the first
+     * its "where" lets through, the same for the same `draw`. For the formula
+     * box's example under what its writer types; nothing is kept.
+     *
+     * @param  array<string, array<string, mixed>>  $vars  as cleaned
+     * @return array{values: array<string, mixed>, value: mixed}
+     *
+     * @throws FormulaError
+     */
+    public static function tried(array $vars, ?string $where, string $formula, int $draw): array
+    {
+        $where = $where !== null && trim($where) !== '' ? $where : null;
+
+        for ($try = 0; $try < self::TRIES; $try++) {
+            $values = self::draw($vars, "{$draw}:box:{$try}");
+
+            if ($where !== null && ! Evaluator::truthy(Formula::evaluate($where, self::scope($values)))) {
+                continue;
+            }
+
+            return ['values' => $values, 'value' => Formula::evaluate($formula, self::scope($values))];
+        }
+
+        throw new FormulaError('No values drawn pass its "Only when" test.');
+    }
+
+    /**
      * The values each changing question draws for this seed, to keep on a try.
      *
      * @param  list<array<string, mixed>>  $questions
