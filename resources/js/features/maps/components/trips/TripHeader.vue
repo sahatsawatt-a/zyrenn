@@ -5,12 +5,15 @@ import {
     CalendarPlus,
     Check,
     CloudOff,
+    CopyPlus,
     LoaderCircle,
     Plane,
     Route,
     Settings2,
 } from '@lucide/vue';
+import { router } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
+import { toast } from 'vue-sonner';
 import DateTimeField from '@/components/common/DateTimeField.vue';
 import {
     Popover,
@@ -25,6 +28,7 @@ import FlightsDialog from './FlightsDialog.vue';
 import HotelsDialog from './HotelsDialog.vue';
 import type { TripPlan } from '@/features/maps/composables/useTripPlan';
 import { addDays, shortDate, timeIn } from '@/features/maps/lib/trip';
+import { copy as copyTrip } from '@/routes/trips';
 
 // The top of the trip panel: what it's called, when, what it costs, whether
 // it's saved -- and the flights, hotels and settings, each a click away.
@@ -38,6 +42,26 @@ const props = defineProps<{
 }>();
 
 const flights = ref(false);
+
+// A copy beside it, as it is now: what is changing is saved first, then the
+// copy opens as a page of its own -- its plan, not this one's
+async function makeCopy() {
+    if (!props.tripRef) {
+        return;
+    }
+
+    await props.plan.flush();
+
+    if (props.plan.status.value === 'error') {
+        toast.error(
+            'Couldn’t save the latest changes, so the copy would be out of date.',
+        );
+
+        return;
+    }
+
+    router.post(copyTrip.url(props.tripRef), {}, { preserveState: false });
+}
 const hotels = ref(false);
 
 const dates = computed(() => {
@@ -407,6 +431,16 @@ const field =
                     >
                         <Route class="size-3.5" />
                         For a GPS or maps app (.gpx)
+                    </button>
+                    <button
+                        v-if="editable && tripRef"
+                        type="button"
+                        class="hover:bg-accent flex w-full items-center gap-2 rounded-md border px-2 py-1.5 text-xs"
+                        data-test="trip-make-copy"
+                        @click="makeCopy"
+                    >
+                        <CopyPlus class="size-3.5" />
+                        Make a copy
                     </button>
                 </PopoverContent>
             </Popover>

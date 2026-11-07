@@ -5,6 +5,7 @@ use App\Http\Controllers\Map\MapServiceController;
 use App\Http\Controllers\Map\PlaceController;
 use App\Http\Controllers\Map\PlaceListController;
 use App\Http\Controllers\Map\TripController;
+use App\Http\Controllers\Map\TripCopyController;
 use App\Http\Controllers\Map\TripFolderController;
 use App\Support\Maps\MapStyle;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::resource('trips', TripController::class)->only(['show', 'update', 'destroy']);
     Route::get('trips/{trip}/content', [TripController::class, 'content'])->name('trips.content');
+    // A copy of it, beside it, opened
+    Route::post('trips/{trip}/copy', [TripCopyController::class, 'store'])->middleware('throttle:30,1')->name('trips.copy');
     Route::resource('trip-folders', TripFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['trip-folders' => 'folder']);

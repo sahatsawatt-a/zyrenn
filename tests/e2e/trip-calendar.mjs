@@ -529,6 +529,30 @@ print(json.dumps({
         `${await totalOf()} after reopening`,
     );
 
+    // A copy of it, from the same menu: opened as a trip of its own, the same plan
+    await page.keyboard.press('Escape');
+    await until(async () => !(await byTest('trip-calendar').isVisible()));
+    await byTest('open-settings').click();
+    await byTest('trip-make-copy').click();
+    await page.waitForURL(
+        (url) =>
+            /^\/trips\/[A-Za-z0-9]+$/.test(url.pathname) &&
+            !url.pathname.endsWith(tripRef),
+        { timeout: 15000 },
+    );
+    const copyPath = new URL(page.url()).pathname;
+    afterwards(() => removeAt(page, copyPath));
+    await soon(
+        'a copy opens, called so, costing the same in the trip’s own money',
+        async () =>
+            (await byTest('trip-title').inputValue()) === `${title} (copy)` &&
+            Math.abs((await totalOf()) - inBaht) < 0.01,
+        async () =>
+            `${await byTest('trip-title').inputValue()} | ${await totalOf()} (was ${inBaht})`,
+        { timeout: 15000 },
+    );
+    await page.screenshot({ path: `${dir}/copy.png` });
+
     // The settings at a phone's width, to look at
     await page.keyboard.press('Escape');
     await until(async () => !(await byTest('trip-calendar').isVisible()));
