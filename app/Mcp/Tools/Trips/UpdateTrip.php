@@ -24,7 +24,8 @@ Change a trip a part at a time, by the ids get-trip shows. Only what you pass ch
   the fields given ("airport": null takes the flight's airport off).
 - Days -- named by number (1 is the first, counted as the trip was before this call) or id:
   "add_days" ({position, mode, start, stops}; at the end unless "position" says, 1 for first),
-  "update_days" ({day, mode, start}), "delete_days".
+  "update_days" ({day, mode, start, position} -- a "position" moves the day there, 1 for first,
+  counted once any are deleted, and it takes that place's date), "delete_days".
 - Stops: "add_stops" (a place with the "day" it goes in, and a "position" in it -- at the end unless
   said), "update_stops" ({id, and just the fields to change}; a "day" and/or "position" moves it),
   "delete_stops" (ids).
@@ -88,6 +89,7 @@ class UpdateTrip extends TripTool
                 'day' => $day()->required(),
                 'mode' => $schema->string()->enum(TripDocument::TRAVEL_MODES),
                 'start' => $schema->string()->description('HH:MM.'),
+                'position' => $schema->integer()->min(1)->description('Moves the day there: 1 is first, counted once any days are deleted. It takes that place\'s date.'),
             ])),
             'delete_days' => $schema->array()->max(TripDocument::MAX_DAYS)->items($day())->description('Days to take off, with their stops.'),
             'add_stops' => $schema->array()->max(TripDocument::MAX_STOPS)->items($this->placeArgument($schema, ['day' => $day()->required(), 'position' => $position()])),
@@ -134,6 +136,7 @@ class UpdateTrip extends TripTool
             'update_days.*.day' => ['required', 'max:32'],
             'update_days.*.mode' => ['nullable', 'in:'.implode(',', TripDocument::TRAVEL_MODES)],
             'update_days.*.start' => ['nullable', 'date_format:H:i'],
+            'update_days.*.position' => ['nullable', 'integer', 'min:1'],
             'delete_days' => ['sometimes', 'array', 'max:'.TripDocument::MAX_DAYS],
             'delete_days.*' => ['required', 'max:32'],
             ...$this->placeRules('add_stops', TripDocument::MAX_STOPS),
@@ -269,6 +272,15 @@ class UpdateTrip extends TripTool
 
         if ($doc['days'] === [] && empty($validated['add_days'])) {
             throw new InvalidArgumentException('A trip keeps at least one day.');
+        }
+
+        // A day moved along the trip, its stops and ways with it: it takes the
+        // date of where it lands
+        foreach ($this->listed($validated, 'update_days') as $given) {
+            if (isset($given['position'])) {
+                [$moved] = array_splice($doc['days'], $index($dayId($given['day'])), 1);
+                array_splice($doc['days'], max(0, min((int) $given['position'] - 1, count($doc['days']))), 0, [$moved]);
+            }
         }
 
         // ---- stops ----
