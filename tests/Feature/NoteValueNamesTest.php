@@ -27,6 +27,9 @@ class NoteValueNamesTest extends TestCase
         TableStorage::newColumn($table, ['label' => 'THB', 'type' => 'numeric']);
         Trip::factory()->for($user)->create(['title' => 'Shanghai', 'content' => ['days' => [['stops' => []], ['stops' => []]]]]);
         Table::factory()->for(User::factory()->create())->create(['title' => 'Someone else\'s']);
+        // Untitled, so a formula can't name them
+        Table::factory()->for($user)->create(['title' => '']);
+        Trip::factory()->for($user)->create(['title' => ' ']);
 
         $answer = $this->actingAs($user)->getJson(route('notes.value-names', $note))->assertOk()->json();
 

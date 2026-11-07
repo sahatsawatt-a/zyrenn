@@ -27,9 +27,11 @@ class NoteValueNamesController extends Controller
         Gate::authorize('view', $note);
 
         $owner = $note->owner();
+        // One with no title can't be named in a formula, so it isn't offered
+        $titled = "trim(coalesce(title, '')) <> ''";
 
         return response()->json([
-            'tables' => $owner->tables()->with('columns')->latest('updated_at')->limit(self::MOST)->get()
+            'tables' => $owner->tables()->whereRaw($titled)->with('columns')->latest('updated_at')->limit(self::MOST)->get()
                 ->map(fn (Table $table) => [
                     'title' => $table->title,
                     'columns' => $table->columns->map(fn (TableColumn $column) => [
@@ -38,7 +40,7 @@ class NoteValueNamesController extends Controller
                         'type' => $column->type,
                     ])->values(),
                 ])->values(),
-            'trips' => $owner->trips()->latest('updated_at')->limit(self::MOST)->get(['id', 'title', 'content'])
+            'trips' => $owner->trips()->whereRaw($titled)->latest('updated_at')->limit(self::MOST)->get(['id', 'title', 'content'])
                 ->map(fn (Trip $trip) => [
                     'title' => $trip->title,
                     'days' => count(is_array($trip->content['days'] ?? null) ? $trip->content['days'] : []),
