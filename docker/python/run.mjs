@@ -2,8 +2,9 @@
  * One run of someone's Python (server.mjs), in a thread of its own: a fresh
  * Pyodide, made for this run and gone with the thread.
  *
- * The code reads `trigger`, `input`, `steps` and `node("key")` as a
- * workflow's formulas do, and may `await`. What it gives out is `result`
+ * The code reads `trigger`, `input`, `steps`, `node("key")` and `env` (the
+ * workflow's values, a dict: env["api_url"]) as a workflow's formulas do,
+ * and may `await`. What it gives out is `result`
  * when it sets one, else what its last line works out to. `print()` goes to
  * the run's log. The libraries asked for are loaded first, from what the
  * app put in the cache (PythonRunner::install): Pyodide's own packages by
@@ -125,6 +126,7 @@ __d = __json.loads(__data)
 trigger = __d.get('trigger')
 input = __d.get('input')
 steps = __d.get('steps') or {}
+env = __d.get('env') or {}
 
 def node(key):
     return steps.get(key)

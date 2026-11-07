@@ -92,7 +92,7 @@ final class Flow
                         'javascript' => "// trigger, input and node(\"key\") are what formulas read.\n// What is returned is what the step gives out.\nreturn {\n    text: String(trigger.text ?? '').trim(),\n};\n",
                         'python' => "# trigger, input and node(\"key\") are what formulas read.\n# What result holds (or the last line) is what the step gives out.\nresult = {\n    \"text\": str(trigger.get(\"text\", \"\")).strip(),\n}\n",
                     ],
-                    'help' => 'JavaScript: the body of a function, giving out what it returns; env.name reads the workflow\'s values there. Python: giving out what result holds, or its last line. A record is given out as it is; anything else as "value". console.log, or print, writes in the run\'s log.',
+                    'help' => 'JavaScript: the body of a function, giving out what it returns; env.name reads the workflow\'s values there. Python: giving out what result holds, or its last line; env["name"] reads them there. A record is given out as it is; anything else as "value". console.log, or print, writes in the run\'s log.',
                 ],
                 ['name' => 'libraries', 'label' => 'Libraries', 'type' => 'libraries', 'required' => false, 'default' => [], 'help' => 'What it may use, as the app\'s admins added them: require("lodash") in JavaScript, import numpy in Python.'],
                 ['name' => 'seconds', 'label' => 'Stop it after, in seconds', 'type' => 'number', 'required' => false, 'default' => Steps\RunCode::SECONDS, 'help' => 'At most what the app\'s admins allow: 30, unless they say more.'],
