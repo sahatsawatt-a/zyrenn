@@ -148,6 +148,55 @@ async function lookFor(
     throw new Error(`Timeout ${stepMax()}ms exceeded`);
 }
 
+/** Whether `step`'s target -- by its words, or its selector -- shows now, without waiting for it. */
+export async function foundNow(page, step) {
+    for (const one of candidates(
+        page,
+        step.target,
+        false,
+        step.selector ?? null,
+        step.frame ?? null,
+        step.nth ?? 1,
+    )) {
+        if (await one.count().catch(() => 0)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Looks for `step`'s target from now on, while something else goes on -- a
+ * caption being read, the pause after a step -- and says whether it showed
+ * at any moment: `stop()` ends the looking and answers. So a message that
+ * comes and goes in that while is still seen by the "see" that follows.
+ */
+export function watchFor(page, step) {
+    let seen = false;
+    let going = true;
+    const looking = (async () => {
+        while (going && !seen) {
+            seen = await foundNow(page, step);
+
+            if (!seen) {
+                await page.waitForTimeout(100).catch(() => {
+                    going = false;
+                });
+            }
+        }
+    })();
+
+    return {
+        stop: async () => {
+            going = false;
+            await looking.catch(() => {});
+
+            return seen;
+        },
+    };
+}
+
 /** Whether anything showing goes by `target` now, without waiting for it. */
 export async function showingNow(page, target, frame = null) {
     for (const one of candidates(page, target, false, null, frame)) {

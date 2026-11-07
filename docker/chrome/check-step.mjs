@@ -121,7 +121,13 @@ export async function doStep(opened, step, options = {}) {
 async function stepWith(
     opened,
     step,
-    { pace = paceOf(null), captions = false, pictures = true } = {},
+    {
+        pace = paceOf(null),
+        captions = false,
+        pictures = true,
+        // Called the moment its action is done, before its note is held
+        onActed = null,
+    } = {},
 ) {
     const { page, refused } = opened;
     const began = Date.now();
@@ -167,6 +173,8 @@ async function stepWith(
                     : 'The page could not be opened.',
             );
         }
+
+        onActed?.();
 
         if (note) {
             // Again: a page the step changed has lost it

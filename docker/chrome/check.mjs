@@ -36,6 +36,7 @@ import {
     STEP_MAX,
     within,
 } from './check-limits.mjs';
+import { foundNow, watchFor } from './check-find.mjs';
 import { lookAt } from './check-look.mjs';
 import {
     afterCuts,
@@ -403,7 +404,11 @@ async function checkWith(browser, body) {
                 await titleCard(opened.page, null);
             }
 
-            for (const step of chapter.steps) {
+            // A "see" whose target was looked for while the step before it
+            // was captioned, and whether it showed then
+            let ahead = null;
+
+            for (const [index, step] of chapter.steps.entries()) {
                 if (token && stops.has(token)) {
                     halted = true;
                     stopped = true;
@@ -422,11 +427,31 @@ async function checkWith(browser, body) {
 
                 const began = inFilm();
                 const from = opened.journal.now();
-                const result = await doStep(opened, step, {
-                    pace,
-                    captions,
-                    pictures: !look,
-                });
+                // At demo pace a step's caption is held, and a pause follows,
+                // longer than a short message may stay: the next "see" looks
+                // for it from the moment this step's action is done, so a
+                // demo sees what a test run sees
+                const next = chapter.steps[index + 1];
+                let watching = null;
+                const result =
+                    ahead?.step === step &&
+                    ahead.seen &&
+                    !(await foundNow(opened.page, step))
+                        ? { ok: true, took: 0, seen_early: true }
+                        : await doStep(opened, step, {
+                              pace,
+                              captions,
+                              pictures: !look,
+                              onActed:
+                                  captions && next?.do === 'see'
+                                      ? () => {
+                                            watching = watchFor(
+                                                opened.page,
+                                                next,
+                                            );
+                                        }
+                                      : null,
+                          });
                 done[at].push(record ? { ...result, at: began } : result);
                 // What it met, for the run's log
                 log.push({
@@ -442,11 +467,15 @@ async function checkWith(browser, body) {
                 });
 
                 if (!result.ok) {
+                    await watching?.stop();
                     stopped = true;
                     break;
                 }
 
                 await linger(opened.page, step, pace, captions);
+                ahead = watching
+                    ? { step: next, seen: await watching.stop() }
+                    : null;
             }
 
             // Not left held into the next check, however this one ended
