@@ -33,11 +33,12 @@ class TableExcelTest extends TestCase
         $first = TableStorage::insertRow($table, [$name => 'Teak chair', $count => 3, $price => 1234.5, $share => 25, $since => '2026-11-07', $done => true]);
         $hidden = TableStorage::insertRow($table, [$name => 'Filtered out', $count => 1]);
         $second = TableStorage::insertRow($table, [$name => 'ม้านั่ง', $count => 12, $price => 99, $done => false]);
+        $sneaky = TableStorage::insertRow($table, [$name => '=HYPERLINK("http://example.com","click")', $count => 1]);
 
         $response = $this->actingAs($user)->post(route('tables.excel', $table), [
             // The page's order: shown columns, the second row first, one row filtered out
             'columns' => [$price, $name, $count, $share, $since, $done, 'not_a_column'],
-            'rows' => [$second, $first],
+            'rows' => [$second, $first, $sneaky],
         ])->assertOk()->assertHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
         $this->assertStringContainsString("filename*=utf-8''Stock%20%E0%B9%84%E0%B8%97%E0%B8%A2.xlsx", (string) $response->headers->get('Content-Disposition'));
 
@@ -55,7 +56,9 @@ class TableExcelTest extends TestCase
         $reader->close();
 
         $this->assertSame(['Price', 'Name', 'Count', 'Share', 'Since', 'Done'], $rows[0]);
-        $this->assertCount(3, $rows, 'the header and the two rows shown, not the filtered one');
+        $this->assertCount(4, $rows, 'the header and the three rows shown, not the filtered one');
+        // Words that look like a formula stay words: no formula anywhere in the sheet
+        $this->assertSame('=HYPERLINK("http://example.com","click")', $rows[3][1]);
         $this->assertSame([99, 'ม้านั่ง', 12], array_slice($rows[1], 0, 3));
         $this->assertFalse($rows[1][5]);
         $this->assertEquals(1234.5, $rows[2][0]);
@@ -70,6 +73,7 @@ class TableExcelTest extends TestCase
         $zip = new ZipArchive;
         $zip->open($path);
         $styles = (string) $zip->getFromName('xl/styles.xml');
+        $this->assertStringNotContainsString('<f>', (string) $zip->getFromName('xl/worksheets/sheet1.xml'));
         $zip->close();
         $this->assertStringContainsString('formatCode="&quot;฿&quot;#,##0"', $styles);
         // 0% is Excel's own format 9, so it is named by number, not written out

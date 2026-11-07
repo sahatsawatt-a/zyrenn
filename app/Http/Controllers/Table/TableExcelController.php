@@ -11,6 +11,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use OpenSpout\Common\Entity\Cell;
+use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Writer\XLSX\Writer;
@@ -46,7 +47,7 @@ class TableExcelController extends Controller
         $path = (string) tempnam(sys_get_temp_dir(), 'table-xlsx-');
         $writer = new Writer;
         $writer->openToFile($path);
-        $writer->addRow(new Row(array_map(fn (TableColumn $column) => Cell::fromValue($column->label, (new Style)->setFontBold()), $columns)));
+        $writer->addRow(new Row(array_map(fn (TableColumn $column) => new StringCell($column->label, (new Style)->setFontBold()), $columns)));
 
         foreach ($validated['rows'] as $id) {
             if ($row = $rows->get($id)) {
@@ -89,7 +90,9 @@ class TableExcelController extends Controller
             $column->type === 'formula' && is_numeric($value) => Cell::fromValue((float) $value, $decimals === null ? null : (new Style)->setFormat('#,##0'.$places(0))),
             $column->type === 'boolean' => Cell::fromValue((bool) $value),
             $column->type === 'date' && is_string($value) && ($date = DateTimeImmutable::createFromFormat('!Y-m-d', substr($value, 0, 10))) !== false => Cell::fromValue($date, (new Style)->setFormat('yyyy-mm-dd')),
-            default => Cell::fromValue(self::words($value)),
+            // Words always as words: Cell::fromValue would make "=..." a live formula,
+            // and one member's text opens on another's machine
+            default => new StringCell(self::words($value), null),
         };
     }
 
