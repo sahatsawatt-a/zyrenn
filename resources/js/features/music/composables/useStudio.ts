@@ -4,6 +4,7 @@ import type { Ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Studio, follow } from '../engine/studio';
 import * as Tone from 'tone';
+import { clickDb } from '../lib/clickLevel';
 import { barBeat, songBeats, standingInMessage } from '../lib/song';
 import { secondsAt } from '../lib/tempo';
 import type { Note, SongContent, Track } from '../lib/song';
@@ -67,6 +68,11 @@ export function useStudio(
     const recording = ref(false);
     // Bars of clicks before recording: 0 for none; how a person likes it, so kept
     const countIn = useLocalStorage<number>('music.countIn', 1);
+    // How loud the clicks are against the song: a step in dB, kept the same way
+    const clickLevel = useLocalStorage<number>('music.clickLevel', 0);
+    watch(clickLevel, (db) => studio.clickLevel(clickDb(db)), {
+        immediate: true,
+    });
     // Where the song is, as its bar and beat read: changed once a beat, not
     // each frame, so nothing else on the page redraws as it plays; what
     // moves each frame (Playhead) asks now() itself
@@ -571,6 +577,7 @@ export function useStudio(
         resume,
         recording,
         countIn,
+        clickLevel,
         position,
         now,
         startAt,

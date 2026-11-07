@@ -284,6 +284,72 @@ const failedDesk = await runBoard(
             `1 bar ${oneBar.toFixed(2)} s, 2 bars ${twoBars.toFixed(2)} s, a bar at ${song.tempo} bpm in ${song.beats} is ${bar.toFixed(2)} s`,
         );
 
+        // ------------------------------------------------ The click's volume
+        // Chosen in the song's settings and kept in this browser
+        await byTest('music-song-settings').click();
+        await byTest('music-click-level-loud').click();
+        await page.keyboard.press('Escape');
+        await byTest('music-song-settings').click();
+        check(
+            'a louder click is chosen and kept in this browser',
+            (await byTest('music-click-level-loud').getAttribute(
+                'aria-pressed',
+            )) === 'true' &&
+                (await page.evaluate(() =>
+                    localStorage.getItem('music.clickLevel'),
+                )) === '6',
+        );
+        await byTest('music-click-level-normal').click();
+        await page.keyboard.press('Escape');
+
+        // How loud the click itself comes out at each step, rendered with
+        // the app's own click (the dev server's modules: not on a build)
+        if (!process.env.APP_URL) {
+            const peaks = await page.evaluate(async () => {
+                const path =
+                    '/resources/js/features/music/engine/instruments.ts';
+                const source = await (await fetch(path)).text();
+                const tonePath = source.match(
+                    /from\s+["'](\/node_modules\/\.vite\/deps\/tone\.js[^"']*)["']/,
+                )?.[1];
+                const Tone = await import(tonePath);
+                const { makeClick } = await import(path);
+                const peakAt = async (db) => {
+                    const sound = await Tone.Offline(() => {
+                        const click = makeClick();
+                        click.output.toDestination();
+                        click.level(db);
+                        click.click(0.01, true);
+                    }, 0.1);
+                    const wave = sound.getChannelData(0);
+
+                    return wave.reduce(
+                        (most, x) => Math.max(most, Math.abs(x)),
+                        0,
+                    );
+                };
+
+                return {
+                    quiet: await peakAt(-12),
+                    soft: await peakAt(-6),
+                    normal: await peakAt(0),
+                    loud: await peakAt(6),
+                };
+            });
+            const db = (a, b) => 20 * Math.log10(a / b);
+            check(
+                'each step is 6 dB from the next in the click itself',
+                [
+                    db(peaks.soft, peaks.quiet),
+                    db(peaks.normal, peaks.soft),
+                    db(peaks.loud, peaks.normal),
+                ].every((step) => Math.abs(step - 6) < 0.5),
+                `peaks ${Object.entries(peaks)
+                    .map(([name, peak]) => `${name} ${peak.toFixed(4)}`)
+                    .join(', ')}`,
+            );
+        }
+
         // ----------------------------------------------------- Recording
         await byTest('music-song-settings').click();
         await byTest('music-count-in-0').click();

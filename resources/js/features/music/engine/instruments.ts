@@ -1,5 +1,6 @@
 import type { SamplerSettings, SynthSettings } from '../lib/song';
 import * as Tone from 'tone';
+import { CLICK_BASE_DB } from '../lib/clickLevel';
 import { noiseChannel, partsOf } from '../lib/noise';
 import { GRAND_TOUCH, PLAYED_TOUCH, cutoffFor, gainFor } from '../lib/touch';
 import type { Touch } from '../lib/touch';
@@ -1465,12 +1466,14 @@ export function makeVoice(instrument: string, samples?: Samples): Voice {
 export function makeClick(): {
     output: Tone.ToneAudioNode;
     click(time: number, first: boolean): void;
+    /** Up or down from its own level, in dB (lib/clickLevel). */
+    level(db: number): void;
     dispose(): void;
 } {
     const synth = new Tone.Synth({
         oscillator: { type: 'square' },
         envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.01 },
-        volume: -14,
+        volume: CLICK_BASE_DB,
     });
     const strike = once((time, first) =>
         synth.triggerAttackRelease(first ? 1760 : 1320, 0.03, time),
@@ -1479,6 +1482,9 @@ export function makeClick(): {
     return {
         output: synth,
         click: (time, first) => strike(time, first ? 1 : 0),
+        level: (db) => {
+            synth.volume.value = CLICK_BASE_DB + db;
+        },
         dispose: () => synth.dispose(),
     };
 }

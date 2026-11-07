@@ -1317,6 +1317,11 @@ export class Studio {
         played.channel.dispose();
     }
 
+    /** How loud the metronome is, up or down from its own level, in dB. */
+    clickLevel(db: number): void {
+        this.click.level(db);
+    }
+
     /** The metronome on the Transport: a click a beat, higher on the bar. */
     private listen(): void {
         const transport = Tone.getTransport();

@@ -39,6 +39,7 @@ import { useLevel } from '../composables/useLevel';
 import LatencyInfo from './LatencyInfo.vue';
 import SongParts from './SongParts.vue';
 import { tapped, tempoOf } from '@/features/music/lib/tapTempo';
+import { CLICK_LEVELS, clickDb } from '@/features/music/lib/clickLevel';
 
 // The song's controls along its top: play and record, where it is, its
 // tempo, the metronome; behind Song, its beats to a bar, its bars and the
@@ -419,6 +420,35 @@ const tap = () => {
                                     ? 'Off'
                                     : `${bars} bar${bars > 1 ? 's' : ''}`
                             }}
+                        </button>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                    <span>Click volume</span>
+                    <div
+                        class="bg-muted flex gap-0.5 rounded-md p-0.5"
+                        role="group"
+                        aria-label="How loud the clicks are"
+                        data-test="music-click-level"
+                    >
+                        <button
+                            v-for="level in CLICK_LEVELS"
+                            :key="level.name"
+                            type="button"
+                            class="rounded px-2 py-0.5 text-xs font-medium transition-colors"
+                            :class="
+                                clickDb(studio.clickLevel.value) === level.db
+                                    ? 'bg-background shadow-sm'
+                                    : 'text-muted-foreground hover:text-foreground'
+                            "
+                            :aria-pressed="
+                                clickDb(studio.clickLevel.value) === level.db
+                            "
+                            :data-test="`music-click-level-${level.name}`"
+                            @click="studio.clickLevel.value = level.db"
+                        >
+                            {{ level.label }}
                         </button>
                     </div>
                 </div>

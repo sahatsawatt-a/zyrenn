@@ -58,3 +58,5 @@ Notes placed perfectly can sound stiff. In Full view, **Loosen the timing, as pl
 - **Beats a bar**
 - **Key**, which the chord strip follows
 - **Swing**, which pushes off-beat notes late for a shuffled feel
+- **Clicks before recording**, from Off to 4 bars, and **Click volume**: Quiet, Soft, Normal or Loud, each twice or half as loud as the next. Both are kept in this browser for every song, and the metronome is never in an export.
+- **Tap the tempo**: tap in time, and the song takes the tempo of the taps
