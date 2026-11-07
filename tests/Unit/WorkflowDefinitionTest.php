@@ -306,7 +306,7 @@ class WorkflowDefinitionTest extends TestCase
             '{{ trigger.missing }}' => 'There is no "missing" here.',
             '{{ node("skipped").x }}' => 'node("skipped") was skipped in this run, so it gave nothing.',
             '{{ node("later").x }}' => 'node("later") is not a step before this one.',
-            '{{ secrets }}' => 'Nothing is called "secrets". A step can read trigger, input, and node("key").',
+            '{{ secrets }}' => 'Nothing is called "secrets". A step can read trigger, input, env, and node("key").',
         ] as $template => $message) {
             try {
                 Template::render($template, $scope);
