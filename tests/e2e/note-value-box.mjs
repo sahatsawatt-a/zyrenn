@@ -50,8 +50,12 @@ await runBoard(
                 .catch(() => '');
 
         await page.goto(`${base}/notes/${ref}`);
-        await soon('the value shows what it comes to', async () =>
-            (await chip.innerText()).includes('350'),
+        // The first page after a deploy loads its pieces cold: a longer wait
+        await soon(
+            'the value shows what it comes to',
+            async () => (await chip.innerText()).includes('350'),
+            () => chip.innerText().catch(() => ''),
+            { timeout: 15000 },
         );
 
         // ------------------------------------------- opened to change
