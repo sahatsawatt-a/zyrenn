@@ -12,6 +12,11 @@ import Tip from '@/components/common/Tip.vue';
 
 const props = defineProps<{ measure: Measure }>();
 
+const UNITS = [
+    { value: 'km' as const, label: 'km' },
+    { value: 'mi' as const, label: 'mi' },
+];
+
 // Esc stops measuring, as it closes other things
 useEventListener('keydown', (event: KeyboardEvent) => {
     if (event.key === 'Escape' && props.measure.active.value) {
@@ -44,12 +49,33 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                 <span
                     class="font-semibold tabular-nums"
                     data-test="map-measure-total"
-                    >{{ said(measure.total.value) }}</span
+                    >{{ said(measure.total.value, measure.units.value) }}</span
                 >
+                <div
+                    class="bg-muted ml-auto flex gap-0.5 rounded-md p-0.5"
+                    role="group"
+                    aria-label="Units"
+                >
+                    <button
+                        v-for="option in UNITS"
+                        :key="option.value"
+                        type="button"
+                        class="rounded px-1.5 py-0.5 text-xs font-medium"
+                        :class="
+                            measure.units.value === option.value
+                                ? 'bg-background shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-pressed="measure.units.value === option.value"
+                        :data-test="`map-measure-${option.value}`"
+                        @click="measure.units.value = option.value"
+                    >
+                        {{ option.label }}
+                    </button>
+                </div>
                 <Button
                     variant="ghost"
                     size="icon-sm"
-                    class="ml-auto"
                     aria-label="Stop measuring"
                     data-test="map-measure-stop"
                     @click="measure.stop()"
@@ -67,7 +93,10 @@ useEventListener('keydown', (event: KeyboardEvent) => {
                 <template v-else>
                     {{ measure.points.value.length }} points · last leg
                     {{
-                        said(measure.legs.value[measure.legs.value.length - 1])
+                        said(
+                            measure.legs.value[measure.legs.value.length - 1],
+                            measure.units.value,
+                        )
                     }}
                 </template>
             </p>

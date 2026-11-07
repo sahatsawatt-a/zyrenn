@@ -2,6 +2,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import { legs, lengthOf } from '../lib/measure';
+import { distanceUnit } from '../lib/format';
 import type { LngLat } from '../lib/measure';
 
 /** The map source the measuring line and its points are drawn from. */
@@ -15,6 +16,9 @@ export const MEASURE_SOURCE = 'measure';
 export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
     const active = ref(false);
     const points = ref<LngLat[]>([]);
+    // Kilometres or miles: the one choice the maps keep for this person, as
+    // Directions reads distances too
+    const units = distanceUnit;
 
     const data = computed<GeoJSON.FeatureCollection>(() => ({
         type: 'FeatureCollection',
@@ -55,6 +59,7 @@ export function useMeasure(map: Ref<MapLibreMap | null | undefined>) {
     return {
         active,
         points,
+        units,
         data,
         total: computed(() => lengthOf(points.value)),
         legs: computed(() => legs(points.value)),

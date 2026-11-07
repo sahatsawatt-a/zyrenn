@@ -36,4 +36,14 @@ describe('measuring on a map', () => {
         expect(said(42_460)).toBe('42.5 km');
         expect(said(1_234_400)).toBe('1,234 km');
     });
+
+    it('says it in feet and miles too', () => {
+        expect(said(152.4, 'mi')).toBe('500 ft');
+        expect(said(160.9, 'mi')).toBe('528 ft');
+        expect(said(160.94, 'mi')).toBe('0.10 mi');
+        expect(said(3428, 'mi')).toBe('2.13 mi');
+        // A marathon
+        expect(said(42_195, 'mi')).toBe('26.2 mi');
+        expect(said(1_609_344, 'mi')).toBe('1,000 mi');
+    });
 });

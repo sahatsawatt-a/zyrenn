@@ -31,14 +31,33 @@ export function legs(points: LngLat[]): number[] {
 export const lengthOf = (points: LngLat[]) =>
     legs(points).reduce((sum, leg) => sum + leg, 0);
 
-/** A length as it is read: 850 m, 3.42 km, 42.5 km, 1,234 km. */
-export function said(metres: number): string {
-    if (metres < 1000) {
-        return `${Math.round(metres)} m`;
+import type { DistanceUnit } from './format';
+
+const MILE = 1609.344;
+const FOOT = 0.3048;
+
+/** A number to as many places as its size wants: 3.42, 42.5, 1,234. */
+const sized = (amount: number) => {
+    const places = amount < 10 ? 2 : amount < 100 ? 1 : 0;
+
+    return amount.toLocaleString('en-US', {
+        minimumFractionDigits: places,
+        maximumFractionDigits: places,
+    });
+};
+
+/**
+ * A length as it is read: 850 m, 3.42 km, 1,234 km -- or, in imperial,
+ * 500 ft below a tenth of a mile, then 2.13 mi, 26.2 mi.
+ */
+export function said(metres: number, unit: DistanceUnit = 'km'): string {
+    if (unit === 'mi') {
+        return metres < MILE / 10
+            ? `${Math.round(metres / FOOT).toLocaleString('en-US')} ft`
+            : `${sized(metres / MILE)} mi`;
     }
 
-    const km = metres / 1000;
-    const places = km < 10 ? 2 : km < 100 ? 1 : 0;
-
-    return `${km.toLocaleString('en-US', { minimumFractionDigits: places, maximumFractionDigits: places })} km`;
+    return metres < 1000
+        ? `${Math.round(metres)} m`
+        : `${sized(metres / 1000)} km`;
 }

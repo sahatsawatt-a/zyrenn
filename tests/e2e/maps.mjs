@@ -127,12 +127,10 @@ try {
     await page.mouse.click(middle.x + 100, middle.y);
     const measured = async () => {
         const text = await byTest('map-measure-total').innerText();
-        const [, number, unit] = /([\d,.]+)\s*(km|m)/.exec(text) ?? [];
+        const [, number, unit] = /([\d,.]+)\s*(km|mi|ft|m)/.exec(text) ?? [];
+        const metres = { km: 1000, mi: 1609.344, ft: 0.3048, m: 1 };
 
-        return (
-            Number((number ?? '0').replace(/,/g, '')) *
-            (unit === 'km' ? 1000 : 1)
-        );
+        return Number((number ?? '0').replace(/,/g, '')) * (metres[unit] ?? 1);
     };
     const expected = 200 * metresPerPixel;
     const close = async () =>
@@ -147,6 +145,19 @@ try {
         'and the clicks put points down rather than opening places',
         (await byTest('map-measure-panel').innerText()).includes('2 points'),
     );
+    // In miles, the same length
+    await byTest('map-measure-mi').click();
+    const measuredInMiles = async () =>
+        (await byTest('map-measure-total').innerText()).endsWith(' mi') &&
+        (await close());
+    await until(measuredInMiles).catch(() => {});
+    check(
+        'in miles, the same length to within 2%',
+        await measuredInMiles(),
+        `${await byTest('map-measure-total').innerText()} vs ${(expected / 1609.344).toFixed(2)} mi`,
+    );
+    await page.screenshot({ path: `${SHOTS}/maps-measure-miles.png` });
+    await byTest('map-measure-km').click();
     await page.screenshot({ path: `${SHOTS}/maps-measure.png` });
     await byTest('map-measure-undo').click();
     const zero = async () =>
