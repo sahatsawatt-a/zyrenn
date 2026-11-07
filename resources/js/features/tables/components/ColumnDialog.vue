@@ -18,6 +18,7 @@ import {
     canBecome,
 } from '@/features/tables/composables/columnTypes';
 import { SUMMARIES } from '@/features/tables/composables/formulas';
+import FormulaEditor from './FormulaEditor.vue';
 import { LIMITED, WORDS } from '@/features/tables/lib/limits';
 import type { Tone } from '@/features/tables/composables/tones';
 import {
@@ -356,35 +357,13 @@ const segment = (active: boolean) =>
 
                 <div v-else-if="type === 'formula'" class="grid gap-2">
                     <Label for="column-expression">Formula</Label>
-                    <textarea
-                        id="column-expression"
+                    <!-- Fields to click in, plain-words builders, suggestions and a live preview -->
+                    <FormulaEditor
                         v-model="expression"
-                        rows="3"
-                        spellcheck="false"
-                        placeholder="e.g. cny * rate"
-                        class="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2"
-                        :aria-invalid="!!error"
-                        data-test="column-expression"
-                        @keydown.enter.exact.prevent="save"
+                        :column="column?.name ?? null"
+                        :error="error"
+                        @save="save"
                     />
-                    <p
-                        v-if="error"
-                        class="text-destructive text-xs"
-                        data-test="column-expression-error"
-                    >
-                        {{ error }}
-                    </p>
-                    <p v-else class="text-muted-foreground text-xs leading-5">
-                        Worked out for each row, like a spreadsheet. Name a
-                        field by its name or, in brackets, its label:
-                        <code>[Cost (THB)] / people</code>. Parameters above the
-                        table can be named too. Functions include
-                        <code>if</code>, <code>round</code>, <code>sum</code>,
-                        <code>text</code> and <code>date</code>. Reach a trip or
-                        another table by its title:
-                        <code>trip("Shanghai").day(day).cost</code>,
-                        <code>sum(table("Budget").thb)</code>.
-                    </p>
                     <div class="flex items-center gap-2">
                         <span class="text-muted-foreground text-xs">
                             Show as money

@@ -98,6 +98,46 @@ final class TableFormulas
     }
 
     /**
+     * What an expression being written would come to on some rows, before it
+     * is saved: what is wrong with it (as problem() says), or each row's
+     * value, worked out as the grid would -- the column being edited, $for,
+     * as it would be with this expression; a new one beside the rest.
+     *
+     * @param  list<array<string, mixed>>  $rows  as the grid reads them
+     * @return array{problem: string|null, values: list<mixed>}
+     */
+    public static function preview(Table $table, string $expression, ?string $for, array $rows): array
+    {
+        if (trim($expression) === '') {
+            return ['problem' => null, 'values' => []];
+        }
+
+        $problem = self::problem($table, $expression, $for);
+
+        if ($problem !== null) {
+            return ['problem' => $problem, 'values' => []];
+        }
+
+        $name = $for ?? '__preview';
+        $trial = (new TableColumn)->forceFill([
+            'name' => $name,
+            'label' => $table->columns->firstWhere('name', $for)->label ?? $name,
+            'type' => 'formula',
+            'options_meta' => ['expression' => $expression],
+        ]);
+        // A copy of the table, never saved: its columns with this one in
+        $table = (clone $table)->setRelation(
+            'columns',
+            $table->columns->reject(fn (TableColumn $column) => $column->name === $name)->values()->push($trial),
+        );
+
+        return [
+            'problem' => null,
+            'values' => array_map(fn (array $row) => $row[$name] ?? null, self::apply($table, $rows)),
+        ];
+    }
+
+    /**
      * Each summed column's total over every row, by column name.
      *
      * @param  list<array<string, mixed>>|null  $rows  every row as the grid reads it, when already at hand

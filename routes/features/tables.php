@@ -4,6 +4,7 @@ use App\Http\Controllers\Table\TableColumnController;
 use App\Http\Controllers\Table\TableController;
 use App\Http\Controllers\Table\TableExcelController;
 use App\Http\Controllers\Table\TableFolderController;
+use App\Http\Controllers\Table\TableFormulaPreviewController;
 use App\Http\Controllers\Table\TableRowController;
 use App\Http\Controllers\Table\TableSavedViewController;
 use Illuminate\Support\Facades\Route;
@@ -28,6 +29,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->whereNumber('row')->name('rows.duplicate');
         Route::post('rows/restore', [TableRowController::class, 'restore'])->name('rows.restore');
         Route::post('rows/import', [TableRowController::class, 'import'])->middleware('throttle:60,1')->name('rows.import');
+        // A formula as it is written: what it comes to on the first rows, or what is wrong
+        Route::post('formula-preview', TableFormulaPreviewController::class)->middleware('throttle:240,1')->name('formula-preview');
         // The rows and columns shown, as an Excel workbook
         Route::post('excel', [TableExcelController::class, 'store'])->middleware('throttle:20,1')->name('excel');
         Route::delete('rows', [TableRowController::class, 'destroy'])->name('rows.destroy');

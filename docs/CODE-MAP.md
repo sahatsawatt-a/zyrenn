@@ -56,6 +56,7 @@ Each feature keeps the same shape front and back:
     - filters: `composables/useTableFilters.ts`; any-of and groups `lib/filterGroups.ts` (`rowPasses`), one condition `components/FilterRow.vue`, the box in `TableToolbar.vue`
     - saved views: `lib/savedViews.ts`, `composables/useSavedViews.ts`, `components/SavedViews.vue` (beside the title in `pages/tables/Show.vue`, outside the fieldset that switches a viewer's controls off); a view hides columns on one screen only, `storedHidden` remembering what the table keeps
     - colour rules: `lib/formats.ts` (`formatOf` works them out, by the same `cellPasses` as a filter, `composables/filterCompare.ts`), `components/TableFormatRules.vue`, drawn by `GridDataRow` and `views/TableGridView`
+    - a formula column's box: `components/FormulaEditor.vue` in `ColumnDialog` (fields as chips, formulas built from plain words, examples, suggestions and "did you mean", what it comes to on the first rows from `Http/Controllers/Table/TableFormulaPreviewController` → `Support/Table/TableFormulas::preview`, which also sends the fields, parameters and `Support/Formula/Functions::SIGNATURES`); its helpers `lib/formulaEdit.ts`; names offered and "did you mean" shared with Designs' `FormulaField`: `resources/js/lib/suggest.ts` (`lang/edit.ts` passes `closestName` on)
 
 ### Exercises
 
