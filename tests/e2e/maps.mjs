@@ -107,6 +107,62 @@ try {
         `${Math.round(box.width)}×${Math.round(box.height)}`,
     );
 
+    // ---- measuring: two clicks 200 px apart, read against the map's own scale ----
+    await byTest('map-measure').click();
+    await byTest('map-measure-panel').waitFor();
+    // MapLibre's ground resolution at the map's middle, in metres a pixel
+    const metresPerPixel = await page.evaluate(() => {
+        const made = window.__maps.map();
+
+        return (
+            (78271.517 * Math.cos((made.getCenter().lat * Math.PI) / 180)) /
+            2 ** made.getZoom()
+        );
+    });
+    const middle = {
+        x: box.x + box.width * 0.6,
+        y: box.y + box.height * 0.5,
+    };
+    await page.mouse.click(middle.x - 100, middle.y);
+    await page.mouse.click(middle.x + 100, middle.y);
+    const measured = async () => {
+        const text = await byTest('map-measure-total').innerText();
+        const [, number, unit] = /([\d,.]+)\s*(km|m)/.exec(text) ?? [];
+
+        return (
+            Number((number ?? '0').replace(/,/g, '')) *
+            (unit === 'km' ? 1000 : 1)
+        );
+    };
+    const expected = 200 * metresPerPixel;
+    const close = async () =>
+        Math.abs((await measured()) - expected) < 0.02 * expected;
+    await until(close).catch(() => {});
+    check(
+        'two clicks 200 px apart measure 200 px of the map’s own scale, within 2%',
+        await close(),
+        `${await byTest('map-measure-total').innerText()} vs ${expected.toFixed(0)} m`,
+    );
+    check(
+        'and the clicks put points down rather than opening places',
+        (await byTest('map-measure-panel').innerText()).includes('2 points'),
+    );
+    await page.screenshot({ path: `${SHOTS}/maps-measure.png` });
+    await byTest('map-measure-undo').click();
+    const zero = async () =>
+        (await byTest('map-measure-total').innerText()) === '0 m';
+    await until(zero).catch(() => {});
+    check(
+        'a point taken back leaves the first, and nothing measured',
+        await zero(),
+    );
+    await page.keyboard.press('Escape');
+    const folded = async () =>
+        (await byTest('map-measure').isVisible()) &&
+        !(await byTest('map-measure-panel').count());
+    await until(folded).catch(() => {});
+    check('Esc stops measuring, folded back to its button', await folded());
+
     // Search through our server, then save -- the first save makes a list
     const search = byTest('map-panel').locator('[data-test="place-search"]');
     await search.fill('Central World Bangkok');

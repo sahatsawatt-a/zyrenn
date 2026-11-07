@@ -4,6 +4,11 @@ import { ArrowLeft } from '@lucide/vue';
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
+import MeasurePanel from '@/features/maps/components/MeasurePanel.vue';
+import {
+    MEASURE_SOURCE,
+    useMeasure,
+} from '@/features/maps/composables/useMeasure';
 import DirectionsPanel from '@/features/maps/components/explore/DirectionsPanel.vue';
 import PlaceCard from '@/features/maps/components/explore/PlaceCard.vue';
 import PlacesPanel from '@/features/maps/components/explore/PlacesPanel.vue';
@@ -113,6 +118,36 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
         },
     });
     made.addLayer(pointLabels('saved-labels', 'saved', 12, dark));
+
+    // The line being measured, over everything else
+    made.addSource(MEASURE_SOURCE, {
+        type: 'geojson',
+        data: measure.data.value,
+    });
+    made.addLayer({
+        id: 'measure-line',
+        type: 'line',
+        source: MEASURE_SOURCE,
+        filter: ['==', ['geometry-type'], 'LineString'],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': '#f97316',
+            'line-width': 3,
+            'line-dasharray': [2, 1.5],
+        },
+    });
+    made.addLayer({
+        id: 'measure-points',
+        type: 'circle',
+        source: MEASURE_SOURCE,
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+            'circle-color': '#ffffff',
+            'circle-radius': 5,
+            'circle-stroke-color': '#f97316',
+            'circle-stroke-width': 2.5,
+        },
+    });
 };
 
 const host = ref<HTMLElement>();
@@ -120,6 +155,8 @@ const { map, basemap, pointer, centre, frame } = useMap(host, {
     hash: 'map',
     onStyle: addLayers,
 });
+// Measuring a distance: while on, a click puts a point down and opens nothing
+const measure = useMeasure(map);
 
 watch(
     savedData,
@@ -265,6 +302,12 @@ const clicked = (event: {
     const made = map.value;
 
     if (!made) {
+        return;
+    }
+
+    if (measure.active.value) {
+        measure.add(event.lngLat);
+
         return;
     }
 
@@ -434,6 +477,7 @@ const closeDirections = () => {
              position: relative, which would undo an inset-0 -->
         <div ref="host" class="h-full w-full" data-test="maps-map" />
         <BasemapSwitcher v-model="basemap" />
+        <MeasurePanel :measure="measure" />
 
         <FloatingPanel v-model:folded="folded">
             <template #header>
