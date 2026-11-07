@@ -3,6 +3,7 @@ import SearchField from '@/components/common/SearchField.vue';
 import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import {
     Columns3,
+    Download,
     List,
     Plus,
     Search,
@@ -24,7 +25,10 @@ import TicketList from '@/features/tickets/components/TicketList.vue';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import TicketReasonDialog from '@/features/tickets/components/TicketReasonDialog.vue';
 import TicketView from '@/features/tickets/components/TicketView.vue';
+import Tip from '@/components/common/Tip.vue';
+import { ticketsCsv } from '@/features/tickets/lib/export';
 import { ORDERS, hasIt, inOrder } from '@/features/tickets/lib/listing';
+import { downloadCsv } from '@/lib/csv';
 import type { TicketOrder, Who } from '@/features/tickets/lib/listing';
 import { REASONS, TYPES, UNITS } from '@/features/tickets/tickets';
 import type {
@@ -170,6 +174,22 @@ const shown = computed(() => {
         order.value,
     );
 });
+
+// The tickets shown, in the order shown, as a spreadsheet file
+const download = () =>
+    downloadCsv(
+        `${project.value.name} tickets`,
+        ticketsCsv(
+            shown.value,
+            (ticket) =>
+                new URL(
+                    projectTickets(project.value.ref_id, {
+                        query: { ticket: ticket.number },
+                    }).url,
+                    window.location.origin,
+                ).href,
+        ),
+    );
 
 // A unit nobody uses any more is not a filter to be stuck on
 watch(unitsUsed, (units) => {
@@ -374,6 +394,19 @@ const remove = () => {
                 />
 
                 <SegmentTabs v-model="view" :options="VIEWS" label="View" />
+
+                <Tip text="Download the tickets shown (.csv)">
+                    <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        :disabled="!shown.length"
+                        aria-label="Download the tickets shown"
+                        data-test="tickets-download"
+                        @click="download"
+                    >
+                        <Download />
+                    </Button>
+                </Tip>
             </div>
 
             <p

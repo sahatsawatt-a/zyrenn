@@ -2,6 +2,7 @@
 // along, talked over in a chat of the project -- and all of it on a phone.
 //
 // Needs a second account, E2E_MEMBER, to be given a ticket.
+import { readFileSync } from 'node:fs';
 import {
     SHOTS,
     deleteProject,
@@ -139,6 +140,24 @@ await runBoard(
             'or oldest first',
             async () => (await numbersShown()) === '1,2,3',
             numbersShown,
+        );
+
+        // The tickets shown, as a file: in the order shown, each linking back
+        const [sheet] = await Promise.all([
+            page.waitForEvent('download'),
+            test('tickets-download').click(),
+        ]);
+        const csv = readFileSync(await sheet.path(), 'utf8')
+            .replace(/^\uFEFF/, '')
+            .split('\r\n');
+        const numbers = csv.slice(1).map((line) => line.split(',')[0]);
+        check(
+            'the tickets shown download as CSV, in the order shown, each with its link',
+            sheet.suggestedFilename() === `Tickets ${RUN} tickets.csv` &&
+                csv[0].startsWith('Number,Title,Kind,Status,Priority') &&
+                numbers.join(',') === '1,2,3' &&
+                csv[1].endsWith(`/p/${project}/tickets?ticket=1`),
+            `${sheet.suggestedFilename()}: ${csv.length - 1} rows, ${numbers.join(',')}; ${csv[1]}`,
         );
         await pick(test('tickets-order'), 'newest');
 

@@ -27,6 +27,8 @@ See them **As a list**, or **As a board** of a column for each status but **Won'
 
 That bar also narrows the tickets: **All**, **Bugs** and **Features** at the left, a **Part** menu (it appears once tickets belong to more than one part), and **Search tickets**. The bar only shows once there is a ticket. The counts beside All, Bugs and Features are of those still to do.
 
+**Download** (the arrow at the right end of the bar) gives the tickets shown as a CSV file a spreadsheet opens. It keeps the same filters, search and order. Each row has the ticket's number, title, kind, status, priority, part, who has it, who filed it, why it waits or won't be done, when it was opened, changed and closed, and a link back to it.
+
 ## On hold, and Won't do
 
 Two of the statuses ask for a few words before they are set, so that the next person knows why.
