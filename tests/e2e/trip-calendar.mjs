@@ -529,6 +529,103 @@ print(json.dumps({
         `${await totalOf()} after reopening`,
     );
 
+    // A budget: the trip's total held against it, red once past it, kept
+    await page.keyboard.press('Escape');
+    await until(async () => !(await byTest('trip-budget-fold').isVisible()));
+    const spent = await totalOf();
+    const setBudget = async (value) => {
+        await byTest('open-settings').click();
+        await byTest('trip-budget-fold').waitFor();
+        if (!(await byTest('trip-budget-input').isVisible())) {
+            await byTest('trip-budget-fold').locator('summary').click();
+        }
+        await byTest('trip-budget-input').fill(value);
+        await byTest('trip-budget-input').press('Tab');
+        await page.keyboard.press('Escape');
+        await until(
+            async () => !(await byTest('trip-budget-fold').isVisible()),
+        );
+    };
+    const filled = () =>
+        byTest('trip-budget-bar')
+            .locator('div')
+            .evaluate((el) => ({
+                width: parseFloat(el.style.width),
+                red: el.classList.contains('bg-destructive'),
+            }));
+    const roomy = Math.round(spent * 4);
+    await setBudget(String(roomy));
+    let bar;
+    await soon(
+        'under a budget: the total is shown of it, a quarter filled, and what is left',
+        async () => {
+            bar = await filled();
+
+            return (
+                /of /.test(await byTest('trip-budget').innerText()) &&
+                Math.abs(bar.width - (spent / roomy) * 100) < 0.5 &&
+                !bar.red &&
+                (await byTest('trip-left').isVisible())
+            );
+        },
+        async () =>
+            `${spent} of ${roomy}: ${JSON.stringify(bar)}, ${await byTest(
+                'trip-budget',
+            )
+                .innerText()
+                .catch(() => 'no budget')}`,
+    );
+    const tight = Math.max(1, Math.floor(spent / 2));
+    const budgetSaved = page.waitForResponse(
+        (response) =>
+            new URL(response.url()).pathname === tripPath &&
+            ['PUT', 'PATCH'].includes(response.request().method()) &&
+            (response.request().postData() ?? '').includes(`"budget":${tight}`),
+        { timeout: 20000 },
+    );
+    await setBudget(String(tight));
+    await soon(
+        'past it: the bar full and red, and how far over',
+        async () => {
+            bar = await filled();
+            const over = Number(
+                (
+                    (await byTest('trip-over').innerText()).match(
+                        /[\d,.]+/,
+                    )?.[0] ?? '0'
+                ).replace(/,/g, ''),
+            );
+
+            return (
+                bar.width === 100 &&
+                bar.red &&
+                Math.abs(over - (spent - tight)) < 1
+            );
+        },
+        async () =>
+            `${spent} of ${tight}: ${JSON.stringify(bar)}, ${await byTest(
+                'trip-over',
+            )
+                .innerText()
+                .catch(() => 'no over')}`,
+    );
+    await page.screenshot({ path: `${SHOTS}/trip-budget.png` });
+    check('and the trip saves its budget', (await budgetSaved).ok());
+    await reopen(page);
+    await soon(
+        'and keeps it',
+        async () => (await byTest('trip-over').count()) === 1,
+        '',
+        { timeout: 15000 },
+    );
+    await setBudget('');
+    await soon(
+        'emptied, there is no budget',
+        async () =>
+            (await byTest('trip-budget').count()) === 0 &&
+            (await byTest('trip-budget-bar').count()) === 0,
+    );
+
     // A copy of it, from the same menu: opened as a trip of its own, the same plan
     await page.keyboard.press('Escape');
     await until(async () => !(await byTest('trip-calendar').isVisible()));

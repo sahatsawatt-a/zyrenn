@@ -12,6 +12,7 @@ namespace App\Support\Maps;
  *
  *     startDate   YYYY-MM-DD, the first day
  *     currency    what costs are shown in, "¥"
+ *     budget      what the whole trip may cost, in that currency; null for none
  *     fromHotel   whether days start and end at the hotel
  *     avoid       what its routes keep off: tolls, highways, ferries (Valhalla::AVOIDS)
  *     arrival     {airport, at, clearMinutes, restMinutes}
@@ -59,6 +60,8 @@ class TripDocument
 
                 return $currency === '' || $rate === null ? null : ['currency' => $currency, 'rate' => $rate];
             }),
+            // What the whole trip may cost, in its own currency: none, or above nothing
+            'budget' => self::number($doc['budget'] ?? null, 0.01, 1e9),
             'fromHotel' => (bool) ($doc['fromHotel'] ?? true),
             // Only what a route can keep off, each once, in one order
             'avoid' => array_values(array_intersect(Valhalla::AVOIDS, array_filter(is_array($doc['avoid'] ?? null) ? $doc['avoid'] : [], 'is_string'))),

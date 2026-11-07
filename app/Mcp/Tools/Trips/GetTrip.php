@@ -71,6 +71,8 @@ class GetTrip extends TripTool
                 ...$this->summary($trip),
                 ...$outline,
                 'totals' => array_diff_key($totals, ['days' => true, 'stays' => true]),
+                // What the whole trip may cost, when it has a budget; null for none
+                'budget' => $doc['budget'],
             ]);
         }
 

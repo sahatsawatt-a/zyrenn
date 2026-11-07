@@ -39,6 +39,8 @@ It is worked out for you, and shown between two stops as a line such as "12 min 
 
 **All days**, the first of the day buttons at the top of the panel, shows every day on the map in a colour of its own, and lists them. The trip's total cost is at the top of the panel, on the right of the line with the dates: stops, rides and hotels together.
 
+**A budget:** under **Trip > Budget**, type what the whole trip may cost, in its currency. The total then reads, for example, "¥20,000 of ¥25,000", with a thin bar under it and how much is left. Once the costs go past the budget, the bar turns red and says how much over it is. Empty the box to take the budget away.
+
 ## Add it to a calendar
 
 **Where to find it:** Menu > **Trips** > open a trip > **Trip** (the third button under the trip's name) > **Add to a calendar (.ics)**.

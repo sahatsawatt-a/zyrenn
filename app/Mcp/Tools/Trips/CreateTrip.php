@@ -42,6 +42,7 @@ class CreateTrip extends TripTool
                 'currency' => $schema->string()->max(8)->required(),
                 'rate' => $schema->number()->min(0)->description('What one of it is in the trip\'s own currency.')->required(),
             ]))->description('Other currencies its stops\' costs are in, each with its rate: replaces the list it had. A stop names its own with "currency".'),
+            'budget' => $schema->number()->min(0)->description('What the whole trip may cost, in its own currency: its total is shown against it.'),
             'from_hotel' => $schema->boolean()->description('Begin and end each day at the hotel booked for it. True unless said.'),
             'avoid' => $schema->array()->items($schema->string()->enum(Valhalla::AVOIDS))->description('What the trip\'s routes keep off: tolls and highways by car, ferries any way. Nothing unless said.'),
             'days' => $schema->array()->max(TripDocument::MAX_DAYS)->items($schema->object([
@@ -72,6 +73,7 @@ class CreateTrip extends TripTool
             'rates' => ['sometimes', 'array', 'max:10'],
             'rates.*.currency' => ['required', 'string', 'max:8'],
             'rates.*.rate' => ['required', 'numeric', 'gt:0'],
+            'budget' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:1000000000'],
             'from_hotel' => ['nullable', 'boolean'],
             'avoid' => ['nullable', 'array', 'max:3'],
             'avoid.*' => ['string', 'in:'.implode(',', Valhalla::AVOIDS)],
@@ -94,6 +96,7 @@ class CreateTrip extends TripTool
                 'startDate' => $validated['start_date'] ?? null,
                 'currency' => $validated['currency'] ?? '',
                 'rates' => $validated['rates'] ?? [],
+                'budget' => $validated['budget'] ?? null,
                 'fromHotel' => $validated['from_hotel'] ?? true,
                 'avoid' => $validated['avoid'] ?? [],
                 'stays' => array_map(fn (array $stay) => [

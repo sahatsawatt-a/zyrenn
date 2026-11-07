@@ -87,6 +87,19 @@ const cost = computed(
         ),
 );
 
+// What the whole trip may cost, and how far past it the costs are
+const budget = computed(() => Number(props.plan.trip.budget) || 0);
+const over = computed(() =>
+    budget.value ? Math.max(0, cost.value - budget.value) : 0,
+);
+
+// Empty, nothing or less: no budget at all
+const setBudget = (event: Event) => {
+    const value = Number((event.target as HTMLInputElement).value);
+
+    props.plan.trip.budget = value > 0 ? value : null;
+};
+
 const flightLabel = computed(() => {
     const { arrival, departure } = props.plan.trip;
     const parts = [
@@ -252,9 +265,51 @@ const field =
                 >{{ dates }} · {{ plan.trip.days.length }}
                 {{ plan.trip.days.length === 1 ? 'day' : 'days' }}</span
             >
-            <span class="text-foreground font-medium" data-test="trip-cost">{{
-                cost ? formatMoney(plan.trip.currency, cost) : 'No costs yet'
-            }}</span>
+            <span class="text-foreground font-medium" data-test="trip-cost"
+                >{{
+                    cost
+                        ? formatMoney(plan.trip.currency, cost)
+                        : 'No costs yet'
+                }}<span
+                    v-if="budget"
+                    class="text-muted-foreground font-normal"
+                    data-test="trip-budget"
+                >
+                    of {{ formatMoney(plan.trip.currency, budget) }}</span
+                ></span
+            >
+        </div>
+        <!-- Against its budget, when it has one: red once past it -->
+        <div v-if="budget" class="flex items-center gap-2 text-xs">
+            <div
+                class="bg-muted h-1 flex-1 overflow-hidden rounded-full"
+                role="meter"
+                aria-label="Spent of the budget"
+                :aria-valuenow="Math.round(cost)"
+                aria-valuemin="0"
+                :aria-valuemax="budget"
+                data-test="trip-budget-bar"
+            >
+                <div
+                    class="h-full rounded-full"
+                    :class="over > 0 ? 'bg-destructive' : 'bg-primary'"
+                    :style="{
+                        width: `${Math.min(100, (cost / budget) * 100)}%`,
+                    }"
+                />
+            </div>
+            <span
+                v-if="over > 0"
+                class="text-destructive shrink-0"
+                data-test="trip-over"
+                >{{ formatMoney(plan.trip.currency, over) }} over</span
+            >
+            <span
+                v-else
+                class="text-muted-foreground shrink-0"
+                data-test="trip-left"
+                >{{ formatMoney(plan.trip.currency, budget - cost) }} left</span
+            >
         </div>
 
         <div class="flex flex-wrap gap-1.5">
@@ -322,6 +377,31 @@ const field =
                                 placeholder="¥, $, €, THB…"
                             />
                         </label>
+                        <!-- Folded until wanted: what the whole trip may cost -->
+                        <details
+                            class="text-muted-foreground text-xs"
+                            data-test="trip-budget-fold"
+                            :open="Boolean(plan.trip.budget)"
+                        >
+                            <summary class="cursor-pointer">Budget</summary>
+                            <input
+                                :value="plan.trip.budget ?? ''"
+                                type="number"
+                                min="0"
+                                step="any"
+                                inputmode="decimal"
+                                :class="field"
+                                class="mt-1"
+                                placeholder="None"
+                                aria-label="Budget for the whole trip"
+                                data-test="trip-budget-input"
+                                @change="setBudget"
+                            />
+                            <span class="mt-1 block"
+                                >For the whole trip, in its currency. Empty for
+                                none.</span
+                            >
+                        </details>
                         <!-- Folded until wanted: costs in other currencies -->
                         <details
                             class="text-muted-foreground text-xs"

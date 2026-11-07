@@ -77,6 +77,8 @@ export interface TripContent {
     currency: string;
     /** Other currencies costs are in, each with what one of it is in the trip's own. */
     rates?: { currency: string; rate: number }[];
+    /** What the whole trip may cost, in its own currency; none when unset. */
+    budget?: number | null;
     arrival: Arrival;
     departure: Departure;
     stays: Stay[];
