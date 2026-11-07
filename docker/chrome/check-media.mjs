@@ -16,10 +16,21 @@ import { CHANNELS, RATE } from './sound.mjs';
  * The stretches to cut from a film, from the waits noted in it: each long
  * enough, overlapping ones joined, the last moment of each kept.
  */
-export function cutsOf(waits) {
+export function cutsOf(waits, whole = []) {
+    return joinedSpans([
+        ...joinedSpans(waits)
+            .filter(([from, to]) => to - from >= CUT_FROM)
+            .map(([from, to]) => [from, to - CUT_KEEP]),
+        // Steps done but not filmed: out, all of them
+        ...whole,
+    ]);
+}
+
+/** Spans of a film, in order, those that meet or overlap made one. */
+function joinedSpans(spans) {
     const joined = [];
 
-    for (const [from, to] of [...waits].sort((a, b) => a[0] - b[0])) {
+    for (const [from, to] of [...spans].sort((a, b) => a[0] - b[0])) {
         const last = joined.at(-1);
 
         if (last && from <= last[1]) {
@@ -29,9 +40,7 @@ export function cutsOf(waits) {
         }
     }
 
-    return joined
-        .filter(([from, to]) => to - from >= CUT_FROM)
-        .map(([from, to]) => [from, to - CUT_KEEP]);
+    return joined;
 }
 
 /** Where a moment of a film falls once `cuts` are taken out of it. */

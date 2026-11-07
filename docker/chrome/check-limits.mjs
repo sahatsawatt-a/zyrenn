@@ -45,7 +45,8 @@ export async function waitingOn(work) {
             store.stepClock.waited += ended - began;
         }
 
-        if (film) {
+        // A step not filmed is cut out whole: its waits are not told of
+        if (film && !film.off) {
             film.waits.push([began - film.from, ended - film.from]);
 
             if (film.captions && ended - began >= CUT_FROM) {

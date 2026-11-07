@@ -51,6 +51,8 @@ export type Step = {
     wait?: number | string | null;
     // How long it waits for the site before it fails, in seconds: in place of its suite's step limit
     timeout?: number | string | null;
+    // Done in a demo but left out of its film (setting it up): no caption, no pause, cut out
+    unfilmed?: boolean | string | null;
     // Holding the pointer (down, move, up, drag) -- see BrowserCheck::stepRules.
     // Where in the thing it is pressed, or a move ends: "0.2,0.3" of its box
     at?: string;

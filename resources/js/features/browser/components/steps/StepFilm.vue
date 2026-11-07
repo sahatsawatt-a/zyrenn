@@ -47,6 +47,10 @@ const autoStay = (step: Step) => {
     return at === 0 ? 'no pause' : `${Math.round(at)} s`;
 };
 
+/** Done in a demo but cut from its film: kept as "1" once saved. */
+const filmedOut = (step: Step) =>
+    step.unfilmed === true || step.unfilmed === '1';
+
 /** How long its caption is up for, all told. */
 const shownFor = (step: Step) =>
     `${Math.round(step.wait == null ? lingers(step) : Number(step.wait))} s`;
@@ -80,7 +84,11 @@ const vGrow = {
 <template>
     <div
         v-if="
-            !readonly || step.note || step.wait != null || step.timeout != null
+            !readonly ||
+            step.note ||
+            step.wait != null ||
+            step.timeout != null ||
+            filmedOut(step)
         "
         class="space-y-2 sm:col-span-2"
     >
@@ -194,5 +202,29 @@ const vGrow = {
                 </Select>
             </label>
         </div>
+        <!-- Setting up what the film shows (sample data put back, signed in
+             again): done, but not in the film -->
+        <label class="flex items-start gap-2 text-sm">
+            <input
+                type="checkbox"
+                class="accent-primary mt-0.5 size-4"
+                :checked="filmedOut(step)"
+                :disabled="readonly"
+                data-test="step-unfilmed"
+                @change="
+                    step.unfilmed = ($event.target as HTMLInputElement).checked
+                        ? true
+                        : null;
+                    emit('change');
+                "
+            />
+            <span>
+                Leave out of a demo film
+                <span class="text-muted-foreground block text-xs"
+                    >Done, but cut from the film with no caption: for setting
+                    up, such as putting sample data back</span
+                >
+            </span>
+        </label>
     </div>
 </template>

@@ -33,6 +33,10 @@ Good checks go by what a person reads on the page, so they keep working when the
 
 For a film people can follow, write a short caption on each step. **Stays on screen** sets how long it's up, and is automatic from the caption's length unless you set it. Waits for the site are cut from the film, with a note saying how long was skipped.
 
+A step that only sets things up, such as putting sample data back before what the film shows, can be ticked **Leave out of a demo film**. It's still done, quickly and with no caption, and its time is cut from the film, so each filmed check can set itself up without the film showing it. A test runs it like any other step.
+
+At demo pace a caption stays up for a few seconds, which can outlast a short message such as a toast. So a **see** right after a captioned step looks for its words from the moment that step is done. A message that came and went while the caption was up still counts.
+
 Runs keep their films and pictures in the Drive. **Open its folder in the Drive** takes you there.
 
 ## Slow sites

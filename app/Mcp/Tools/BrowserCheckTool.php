@@ -49,6 +49,7 @@ abstract class BrowserCheckTool extends ScopedTool
             'frame' => $schema->string()->max(1000)->description('For a thing inside a frame of the page (a card form), its "frame" as look-at-page gives it.'),
             'file' => $schema->string()->max(40)->description('For "upload": the ref_id of the Drive file to add (list-drive finds it). For "install" on a device: the ref_id of the .apk in the Drive.'),
             'note' => $schema->string()->max(600)->description('For any step: what to tell someone watching it, a few sentences at most -- how to do this in the app, why it matters. A demo video captions only steps with a note, in these words.'),
+            'unfilmed' => $schema->boolean()->description('For any step: true has a demo do it but leave it out of the film -- no caption, no pause, its time cut out -- such as resetting sample data before what the film shows. A quick test runs it as any other.'),
             'wait' => $schema->number()->min(0)->max(30)->description('For any step: how many seconds a demo video stays on it after it is done (0 to 30, e.g. 4.5) -- in place of its note\'s own time (3 to 8 s by its length) or, with no note, its pause. 0 goes straight on. Left out, the defaults.'),
             // Holding the pointer: "down" ... "move" ... "up", or "drag" in one
             'at' => $schema->string()->description('For "down" and "drag": where in the thing it is pressed; for "move" with a target: where it ends. Fractions of the thing\'s box, "0.2,0.3" (0,0 top left, 1,1 bottom right); left out, its middle.'),

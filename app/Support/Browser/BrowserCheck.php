@@ -111,6 +111,8 @@ class BrowserCheck
             "{$prefix}.*.selector" => ['nullable', 'string', 'max:1000'],
             // Which of those sharing its name it is: the 3rd "Add to cart"
             "{$prefix}.*.nth" => ['nullable', 'integer', 'between:1,50'],
+            // Done in a demo but left out of its film: setting it up, say
+            "{$prefix}.*.unfilmed" => ['nullable', 'boolean'],
             // What its writer tells whoever watches the step: a demo video's caption
             "{$prefix}.*.note" => ['nullable', 'string', 'max:600'],
             // How long a demo video stays on it, in seconds: in place of its note's hold or its pause
@@ -609,6 +611,11 @@ class BrowserCheck
         // Any step may be told about
         if (is_string($step['note'] ?? null) && trim($step['note']) !== '') {
             $kept['note'] = trim($step['note']);
+        }
+
+        // Or done in a demo without being filmed: no caption, no pause, cut out
+        if (filter_var($step['unfilmed'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $kept['unfilmed'] = '1';
         }
 
         // And how long a demo stays on it, to a tenth of a second

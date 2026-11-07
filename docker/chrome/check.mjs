@@ -359,6 +359,8 @@ async function checkWith(browser, body) {
         const log = [];
         // Where in the film each check begins, and each step, in ms
         const inFilm = () => Date.now() - opened.filmedFrom;
+        // Where steps done but not filmed are in the film, to cut out whole
+        const unfilmed = [];
         const starts = [];
         let stopped = false;
         // Asked to stop by whoever started it: the film so far is kept
@@ -427,6 +429,15 @@ async function checkWith(browser, body) {
 
                 const began = inFilm();
                 const from = opened.journal.now();
+                // Done in a demo but not filmed (setting it up): quickly, no
+                // caption, no pause, and its time cut from the film whole
+                const offFilm =
+                    record && (step.unfilmed === true || step.unfilmed === '1');
+                const film = limits.getStore().film;
+
+                if (offFilm && film) {
+                    film.off = true;
+                }
                 // At demo pace a step's caption is held, and a pause follows,
                 // longer than a short message may stay: the next "see" looks
                 // for it from the moment this step's action is done, so a
@@ -439,11 +450,11 @@ async function checkWith(browser, body) {
                     !(await foundNow(opened.page, step))
                         ? { ok: true, took: 0, seen_early: true }
                         : await doStep(opened, step, {
-                              pace,
-                              captions,
+                              pace: offFilm ? paceOf(null) : pace,
+                              captions: captions && !offFilm,
                               pictures: !look,
                               onActed:
-                                  captions && next?.do === 'see'
+                                  captions && !offFilm && next?.do === 'see'
                                       ? () => {
                                             watching = watchFor(
                                                 opened.page,
@@ -452,6 +463,14 @@ async function checkWith(browser, body) {
                                         }
                                       : null,
                           });
+                if (offFilm) {
+                    unfilmed.push([began, inFilm()]);
+
+                    if (film) {
+                        film.off = false;
+                    }
+                }
+
                 done[at].push(record ? { ...result, at: began } : result);
                 // What it met, for the run's log
                 log.push({
@@ -472,7 +491,10 @@ async function checkWith(browser, body) {
                     break;
                 }
 
-                await linger(opened.page, step, pace, captions);
+                if (!offFilm) {
+                    await linger(opened.page, step, pace, captions);
+                }
+
                 ahead = watching
                     ? { step: next, seen: await watching.stop() }
                     : null;
@@ -513,7 +535,7 @@ async function checkWith(browser, body) {
         let video = null;
 
         if (record) {
-            const cuts = cutsOf(limits.getStore().film?.waits ?? []);
+            const cuts = cutsOf(limits.getStore().film?.waits ?? [], unfilmed);
             await opened.context.close();
             const path = await opened.page.video()?.path();
             const heard = own ? await sound.stop() : null;
