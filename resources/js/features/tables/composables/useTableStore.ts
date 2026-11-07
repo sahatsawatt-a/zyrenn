@@ -668,5 +668,11 @@ export function useTableStore() {
                 colModule.visibleColumns.value,
                 filteredRows.value,
             ),
+        exportToExcel: () =>
+            exporter.downloadExcel(
+                activeTable.value,
+                colModule.visibleColumns.value,
+                filteredRows.value,
+            ),
     };
 }

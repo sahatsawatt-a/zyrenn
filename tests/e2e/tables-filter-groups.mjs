@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 // A table's filters joined by any, and groups of them (#138): out of the way
 // until asked for, and giving the same rows in the grid, the other views, the
 // count and the export. The plain list of filters stays as it was.
@@ -230,7 +231,8 @@ await runBoard(
         await test('table-row').first().waitFor();
 
         const download = page.waitForEvent('download');
-        await page.getByRole('button', { name: 'Export' }).click();
+        await test('table-export').click();
+        await test('table-export-csv').click();
         const file = readFileSync(await (await download).path(), 'utf8');
         check(
             'Export takes the same rows',
@@ -239,6 +241,30 @@ await runBoard(
                 !file.includes('Door') &&
                 !file.includes('Paint'),
             file.replace(/\n/g, ' / ').slice(0, 160),
+        );
+
+        // The same rows as an Excel workbook: its words are in its sheet
+        const workbook = page.waitForEvent('download');
+        await test('table-export').click();
+        await test('table-export-excel').click();
+        const saved = await workbook;
+        const words = execFileSync(
+            'unzip',
+            ['-p', await saved.path(), 'xl/worksheets/sheet1.xml'],
+            { encoding: 'utf8' },
+        );
+        check(
+            'and as Excel, the same rows, in a workbook named after the table',
+            saved.suggestedFilename() !== 'table.xlsx' &&
+                saved.suggestedFilename().endsWith('.xlsx') &&
+                words.includes('Roof') &&
+                words.includes('Fence') &&
+                !words.includes('Door') &&
+                !words.includes('Paint'),
+            `${saved.suggestedFilename()}: ${words
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .slice(0, 160)}`,
         );
 
         // ---- Taken away ----

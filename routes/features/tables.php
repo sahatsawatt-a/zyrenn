@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Table\TableColumnController;
 use App\Http\Controllers\Table\TableController;
+use App\Http\Controllers\Table\TableExcelController;
 use App\Http\Controllers\Table\TableFolderController;
 use App\Http\Controllers\Table\TableRowController;
 use App\Http\Controllers\Table\TableSavedViewController;
@@ -27,6 +28,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->whereNumber('row')->name('rows.duplicate');
         Route::post('rows/restore', [TableRowController::class, 'restore'])->name('rows.restore');
         Route::post('rows/import', [TableRowController::class, 'import'])->middleware('throttle:60,1')->name('rows.import');
+        // The rows and columns shown, as an Excel workbook
+        Route::post('excel', [TableExcelController::class, 'store'])->middleware('throttle:20,1')->name('excel');
         Route::delete('rows', [TableRowController::class, 'destroy'])->name('rows.destroy');
 
         // How this person looks at it: the grid or a view, kept for them alone

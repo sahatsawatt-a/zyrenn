@@ -22,6 +22,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuRadioGroup,
     DropdownMenuRadioItem,
@@ -564,15 +565,36 @@ const field =
                 <span class="hidden md:inline">Import</span>
             </Button>
             <TableImportDialog v-model:open="importing" />
-            <Button
-                variant="ghost"
-                size="sm"
-                title="Download the rows shown as a CSV file"
-                @click="store.exportToCsv()"
-            >
-                <Download />
-                <span class="hidden md:inline">Export</span>
-            </Button>
+            <DropdownMenu>
+                <DropdownMenuTrigger as-child>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        title="Download the rows shown"
+                        data-test="table-export"
+                    >
+                        <Download />
+                        <span class="hidden md:inline">Export</span>
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" class="w-48">
+                    <DropdownMenuLabel class="text-muted-foreground text-xs">
+                        The rows and columns shown
+                    </DropdownMenuLabel>
+                    <DropdownMenuItem
+                        data-test="table-export-csv"
+                        @select="store.exportToCsv()"
+                    >
+                        CSV (.csv)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        data-test="table-export-excel"
+                        @select="store.exportToExcel()"
+                    >
+                        Excel (.xlsx)
+                    </DropdownMenuItem>
+                </DropdownMenuContent>
+            </DropdownMenu>
             <Button
                 variant="outline"
                 size="sm"
