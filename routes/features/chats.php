@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Chat\ChatDownloadController;
 use App\Http\Controllers\Chat\ChatMessageController;
 use App\Http\Controllers\Chat\ChatRoomController;
 use App\Http\Controllers\Chat\SavedReplyController;
@@ -32,6 +33,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('chats/{room}/messages', [ChatRoomController::class, 'earlier'])->name('chats.messages.index');
     // Its messages holding some words, to jump to
     Route::get('chats/{room}/search', [ChatRoomController::class, 'search'])->middleware('throttle:60,1')->name('chats.search');
+    // Its messages as a Markdown file to keep
+    Route::get('chats/{room}/download', ChatDownloadController::class)->middleware('throttle:20,1')->name('chats.download');
     Route::post('chats/{room}/read', [ChatRoomController::class, 'read'])->name('chats.read');
     Route::get('chats/{room}/files', [ChatRoomController::class, 'files'])->name('chats.files');
 

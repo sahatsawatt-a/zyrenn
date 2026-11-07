@@ -4,7 +4,7 @@
 //
 // A model answering in a room is a workflow's: tests/e2e/workflow-steps.mjs
 // (a chat answered by a workflow) and tests/e2e/workflow-ai.mjs (Ask AI).
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { SHOTS, runBoard, tinker, reopen, open } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
@@ -253,6 +253,63 @@ await runBoard(
                 }`,
         );
         await page.screenshot({ path: `${SHOTS}/chat-search-found.png` });
+
+        // Kept as a file: every message, by day, the times in this browser's zone
+        await page.locator('[data-chat-about-toggle]').click();
+        const keep = page.locator('[data-test="chat-download"]');
+        await keep.waitFor();
+        const fetched = async () => {
+            const [file] = await Promise.all([
+                page.waitForEvent('download'),
+                keep.click(),
+            ]);
+            const path = `${SHOTS}/${file.suggestedFilename()}`;
+            await file.saveAs(path);
+
+            return {
+                name: file.suggestedFilename(),
+                text: readFileSync(path, 'utf8'),
+            };
+        };
+        const zone = await page.evaluate(
+            () => Intl.DateTimeFormat().resolvedOptions().timeZone,
+        );
+        const total = tinker(
+            `echo App\\Models\\Chat\\ChatRoom::where('ref_id', '${roomRef}')->first()->messages()->count();`,
+        );
+        const whole = await fetched();
+        check(
+            'the chat downloads as Markdown: all of it, by day, in this zone',
+            whole.name.endsWith(' - chat.md') &&
+                whole.text.startsWith(`# Note to self ${RUN}`) &&
+                whole.text.includes(`(${zone}) · ${total} messages_`) &&
+                whole.text.includes(`The ${needle} is in the shed.`) &&
+                whole.text.includes('Filler 150') &&
+                /\n## \w+day \d+ \w+ \d{4}\n/.test(whole.text),
+            `${whole.name}: ${whole.text.split('\n').slice(0, 3).join(' | ')}`,
+        );
+        await page.locator('[data-test="chat-download-choose"]').click();
+        await page
+            .locator('[data-test="chat-download-from"]')
+            .fill('2099-01-02');
+        await page.locator('[data-test="chat-download-to"]').fill('2099-01-01');
+        await soon(
+            'a last day before the first is said, and nothing downloads',
+            async () =>
+                (await page
+                    .getByText('The last day comes before the first.')
+                    .count()) === 1 && (await keep.count()) === 0,
+        );
+        await page.screenshot({ path: `${SHOTS}/chat-download.png` });
+        await page.locator('[data-test="chat-download-to"]').fill('2099-01-03');
+        const later = await fetched();
+        check(
+            'days chosen keep only those',
+            later.text.includes('0 messages · 2 Jan 2099 to 3 Jan 2099_') &&
+                !later.text.includes('Filler'),
+            later.text.split('\n')[2],
+        );
+        await page.keyboard.press('Escape');
 
         const chatLink = page
             .locator('[data-sidebar="menu"]')

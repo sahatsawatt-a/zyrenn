@@ -32,6 +32,7 @@ import {
     leave as notSame,
     update as nameContact,
 } from '@/routes/chats/contact';
+import ChatDownload from './ChatDownload.vue';
 import FaceViewer from './FaceViewer.vue';
 import SameAsDialog from './SameAsDialog.vue';
 import Tip from '@/components/common/Tip.vue';
@@ -659,6 +660,12 @@ const service = computed(() =>
                         </div>
                     </form>
                 </section>
+
+                <!-- Its messages as a file to keep -->
+                <ChatDownload
+                    :room="room.ref_id"
+                    :customer="Boolean(room.contact)"
+                />
             </div>
 
             <FaceViewer

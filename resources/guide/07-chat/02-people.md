@@ -19,3 +19,16 @@ Words, emoji (an emoji sent on its own is drawn large), pictures, videos, files 
 ## About a chat
 
 **About this chat** opens beside the room from the **i** button in the bar along the top. It shows who is in it, and keeps notes of your own about them, such as a phone number or a birthday: press **Add a note** at the foot of the panel, say what it is, and its value.
+
+## Keep a copy of a chat
+
+**Where to find it:** Menu > Chat > open a room > the **i** button > **Download the chat**, at the foot of the panel.
+
+You get the room's messages as a Markdown file (.md), which any text editor opens. Each day has its own heading, and each message says who wrote it and at what time. Times are in your device's time zone. A file, a place or a sticker is said in words.
+
+**Choose** opens two more settings:
+
+- **From** and **To** keep only the messages from those days. Leave either one empty to start from the beginning or run up to now.
+- **With the team's notes** appears in a chat with a customer. Untick it to leave out the notes your team wrote among themselves, for a copy you can hand the customer.
+
+A file holds at most the latest 20,000 messages, and it says so when a room has more.
