@@ -2,6 +2,7 @@
 import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { StickyNote } from '@lucide/vue';
 import { computed, nextTick, ref, watch } from 'vue';
+import { toast } from 'vue-sonner';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Button } from '@/components/ui/button';
@@ -13,6 +14,7 @@ import MessageItem from '@/features/chat/components/MessageItem.vue';
 import PromoteDialog from '@/features/chat/components/PromoteDialog.vue';
 import RoomAbout from '@/features/chat/components/RoomAbout.vue';
 import RoomDesk from '@/features/chat/components/RoomDesk.vue';
+import ChatSearch from '@/features/chat/components/ChatSearch.vue';
 import RoomHeader from '@/features/chat/components/RoomHeader.vue';
 import type { Suggested } from '@/features/chat/components/SuggestReply.vue';
 import TeamNotes from '@/features/chat/components/TeamNotes.vue';
@@ -134,6 +136,47 @@ const { loadingEarlier, loadEarlier } = useEarlierMessages({
     scroller,
 });
 
+// Searching the room: a message found is brought into the list -- earlier
+// pages loaded until it is there -- then scrolled to and lit up a moment
+const searching = ref(false);
+const lit = ref<number | null>(null);
+
+async function jumpTo(id: number) {
+    // Scrolled back on purpose: the room mustn't take itself down to the
+    // latest as earlier pages come in and the list grows
+    atLatest.value = false;
+    // Each page is a hundred messages; a thousand back is far enough to go
+    for (
+        let pages = 0;
+        pages < 10 &&
+        !list.value.some((one) => one.id === id) &&
+        hasEarlier.value;
+        pages++
+    ) {
+        await loadEarlier();
+    }
+
+    await nextTick();
+    const found = scroller.value?.querySelector<HTMLElement>(
+        `[data-chat-message-id="${id}"]`,
+    );
+
+    if (!found) {
+        toast.info('That message is too far back to show here.');
+
+        return;
+    }
+
+    atLatest.value = false;
+    found.scrollIntoView({ block: 'center' });
+    lit.value = id;
+    window.setTimeout(() => {
+        if (lit.value === id) {
+            lit.value = null;
+        }
+    }, 2500);
+}
+
 // A reply an agent suggests: put in what is being written, to read and change before it is
 // sent -- with what it answered from, to check it by
 const suggestion = ref<Suggested | null>(null);
@@ -212,6 +255,13 @@ function remove() {
             @settings="settingsOpen = true"
             @leave="leaving = true"
             @remove="removing = true"
+            @search="searching = true"
+        />
+
+        <ChatSearch
+            v-model:open="searching"
+            :room="room.ref_id"
+            @jump="jumpTo"
         />
 
         <RoomDesk
@@ -324,6 +374,11 @@ function remove() {
                     </p>
 
                     <MessageItem
+                        :data-chat-message-id="message.id"
+                        :class="{
+                            'ring-primary/60 rounded-lg ring-2 transition-shadow':
+                                lit === message.id,
+                        }"
                         :message="message"
                         :album="album"
                         :first="first"

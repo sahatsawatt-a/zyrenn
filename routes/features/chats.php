@@ -30,6 +30,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('chats/{room}/messages', [ChatMessageController::class, 'store'])->name('chats.messages.store');
     Route::get('chats/{room}/messages', [ChatRoomController::class, 'earlier'])->name('chats.messages.index');
+    // Its messages holding some words, to jump to
+    Route::get('chats/{room}/search', [ChatRoomController::class, 'search'])->middleware('throttle:60,1')->name('chats.search');
     Route::post('chats/{room}/read', [ChatRoomController::class, 'read'])->name('chats.read');
     Route::get('chats/{room}/files', [ChatRoomController::class, 'files'])->name('chats.files');
 

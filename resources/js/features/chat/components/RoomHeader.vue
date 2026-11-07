@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { router } from '@inertiajs/vue3';
-import { Info, Link2, LogOut, Settings2, Trash2 } from '@lucide/vue';
+import { Info, Link2, LogOut, Search, Settings2, Trash2 } from '@lucide/vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -32,6 +32,7 @@ const emit = defineEmits<{
     settings: [];
     leave: [];
     remove: [];
+    search: [];
 }>();
 
 // The room's own title is saved as it is left
@@ -113,6 +114,17 @@ function saveTitle() {
         >
             {{ people.length }} people
         </p>
+        <Tip text="Search this chat">
+            <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Search this chat"
+                data-test="chat-search-open"
+                @click="emit('search')"
+            >
+                <Search />
+            </Button>
+        </Tip>
         <Tip text="About this chat">
             <Button
                 variant="ghost"

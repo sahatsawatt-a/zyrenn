@@ -12,7 +12,7 @@ const SAID = `Note to self ${RUN}: buy coffee`;
 
 await runBoard(
     '/chats',
-    async ({ page, check, afterwards }) => {
+    async ({ page, check, soon, afterwards }) => {
         const user = `App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->first()`;
         afterwards(() =>
             tinker(
@@ -196,6 +196,63 @@ await runBoard(
         await page.keyboard.press('Escape');
         await viewer.waitFor({ state: 'detached' });
         await page.screenshot({ path: `${SHOTS}/chat-album.png` });
+
+        // Searching it: a message from before the hundred shown is found,
+        // brought in and scrolled to
+        const needle = `needle${RUN}`;
+        const roomRef = tinker(
+            `$room = ${user}->chatRooms()->where('title', 'like', 'Note to self ${RUN}%')->first(); $room->messages()->create(['role' => 'user', 'user_id' => ${user}->id, 'content' => 'The ${needle} is in the shed.']); $room->messages()->createMany(array_map(fn ($n) => ['role' => 'user', 'user_id' => ${user}->id, 'content' => "Filler {$n}"], range(1, 150))); echo $room->ref_id;`,
+        );
+        await open(page, new URL(`/chats/${roomRef}`, page.url()).href);
+        await page.waitForSelector('[data-chat-input]');
+        const target = () =>
+            page.locator('[data-chat-messages] [data-chat-message-id]', {
+                hasText: `The ${needle} is in the shed.`,
+            });
+        check(
+            'an old message is not among those shown at first',
+            (await target().count()) === 0,
+        );
+        await page.locator('[data-test="chat-search-open"]').click();
+        await page
+            .locator(
+                '[data-test="chat-search-words"] input, input[data-test="chat-search-words"]',
+            )
+            .first()
+            .fill(needle.toUpperCase());
+        const result = page.locator('[data-test="chat-search-found"]');
+        await soon(
+            'searching finds it, in any case, with who said it',
+            async () =>
+                (await result.count()) === 1 &&
+                (await result.first().innerText()).includes('in the shed'),
+            async () => (await result.allInnerTexts()).join(' | '),
+        );
+        await page.screenshot({ path: `${SHOTS}/chat-search.png` });
+        await result.first().click();
+        await soon(
+            'picking it brings it in, scrolls to it and lights it up',
+            async () =>
+                (await target().count()) === 1 &&
+                /ring-2/.test((await target().getAttribute('class')) ?? '') &&
+                // In view in the room, not only somewhere in its list
+                (await target().evaluate((el) => {
+                    const box = el.getBoundingClientRect();
+                    const room = el
+                        .closest('[data-chat-messages]')
+                        .getBoundingClientRect();
+
+                    return box.top >= room.top && box.bottom <= room.bottom;
+                })),
+            async () =>
+                `${await target().count()} ${
+                    (await target()
+                        .first()
+                        .getAttribute('class')
+                        .catch(() => '')) ?? ''
+                }`,
+        );
+        await page.screenshot({ path: `${SHOTS}/chat-search-found.png` });
 
         const chatLink = page
             .locator('[data-sidebar="menu"]')

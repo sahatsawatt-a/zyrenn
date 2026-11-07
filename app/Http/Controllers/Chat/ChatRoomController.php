@@ -492,6 +492,49 @@ class ChatRoomController extends Controller
         ]);
     }
 
+    /** The most messages a search of a room gives. */
+    public const MOST_FOUND = 30;
+
+    /**
+     * Messages of the room holding the words asked for, any case, newest
+     * first: each with who said it, when, and a few words round the first
+     * place they are, for the page to jump to.
+     */
+    public function search(Request $request, ChatRoom $room): JsonResponse
+    {
+        Gate::authorize('view', $room);
+
+        $words = trim((string) $request->validate(['q' => ['required', 'string', 'max:200']])['q']);
+        $like = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], mb_strtolower($words)).'%';
+
+        $found = $words === '' ? collect() : $room->messages()->with('author:id,name')
+            ->whereRaw("LOWER(content) LIKE ? ESCAPE '\\'", [$like])
+            ->reorder('id', 'desc')
+            ->limit(self::MOST_FOUND)
+            ->get();
+
+        return response()->json([
+            'found' => $found->map(fn (ChatMessage $message) => [
+                'id' => $message->id,
+                'who' => $message->role === ChatMessage::USER
+                    ? ($message->author->name ?? 'Deleted user')
+                    : ($message->role === ChatMessage::WORKFLOW ? ($message->meta['name'] ?? 'Workflow') : 'Agent'),
+                'words' => self::around((string) $message->content, $words),
+                'at' => $message->created_at?->toIso8601String(),
+            ])->values(),
+        ]);
+    }
+
+    /** A few words either side of where `$words` first are, on one line. */
+    private static function around(string $text, string $words): string
+    {
+        $text = trim((string) preg_replace('/\s+/u', ' ', $text));
+        $at = mb_stripos($text, $words);
+        $from = $at === false ? 0 : max(0, $at - 60);
+
+        return ($from > 0 ? '…' : '').mb_substr($text, $from, 160).(mb_strlen($text) > $from + 160 ? '…' : '');
+    }
+
     /**
      * Note how far the user has read, as messages arrive while the room is open.
      */
