@@ -14,12 +14,15 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('List a project\'s tickets -- the bugs to fix and features to add it has been asked for -- newest first, each as a line: number, type, status, priority, title, unit. Those still to do unless "status" says otherwise; "commit" finds the ones a commit found or fixed. get-ticket reads one in full.')]
+#[Description('List a project\'s tickets -- the bugs to fix and features to add it has been asked for -- newest first unless "order" says, each as a line: number, type, status, priority, title, unit. Those still to do unless "status" says otherwise; "assignee" and "priority" narrow them, as the tickets page does; "commit" finds the ones a commit found or fixed. get-ticket reads one in full.')]
 class ListTickets extends TicketTool
 {
     private const LEFT = 'left';
 
     private const ALL = 'all';
+
+    /** The orders a list can come in, as the tickets page offers them. */
+    private const ORDERS = ['newest', 'oldest', 'priority', 'changed'];
 
     protected function arguments(JsonSchema $schema): array
     {
@@ -30,6 +33,9 @@ class ListTickets extends TicketTool
             'unit' => $schema->string()->max(64)->description('Only those about this part of the product.'),
             'search' => $schema->string()->max(255)->description('Only those with this text in the title or the body.'),
             'commit' => $schema->string()->max(300)->description('Only those found or fixed in this commit: its id (seven characters or more) or its GitHub address.'),
+            'assignee' => $schema->string()->max(255)->description('Only those given to this member, by email; "me" for whoever asks, "" for those given to nobody.'),
+            'priority' => $schema->string()->enum(Ticket::PRIORITIES)->description('Only those of this priority.'),
+            'order' => $schema->string()->enum(self::ORDERS)->description('"newest" (the default) or "oldest" by number, "priority" (high first, newest first among equals), or "changed" (most recently changed first).'),
         ];
     }
 
@@ -43,7 +49,18 @@ class ListTickets extends TicketTool
             'unit' => ['sometimes', 'string', 'max:64'],
             'search' => ['sometimes', 'string', 'max:255'],
             'commit' => ['sometimes', 'string', 'max:300'],
+            'assignee' => ['sometimes', 'nullable', 'string', 'max:255'],
+            'priority' => ['sometimes', 'in:'.implode(',', Ticket::PRIORITIES)],
+            'order' => ['sometimes', 'in:'.implode(',', self::ORDERS)],
         ]);
+
+        // Whose: one member by email (refused when nobody has it), the one asking, or nobody
+        $who = array_key_exists('assignee', $validated) ? trim((string) $validated['assignee']) : null;
+        $assignee = match (true) {
+            $who === null, $who === '' => null,
+            mb_strtolower($who) === 'me' => $request->user(),
+            default => $this->memberWith($project, $who),
+        };
 
         $status = $validated['status'] ?? self::LEFT;
         $search = mb_strtolower(trim($validated['search'] ?? ''));
@@ -57,6 +74,13 @@ class ListTickets extends TicketTool
             ->when($search !== '', fn (Builder $query) => $query->where(fn (Builder $either) => $either
                 ->whereRaw('lower(title) like ?', ["%{$search}%"])
                 ->orWhereRaw('lower(body) like ?', ["%{$search}%"])))
+            ->when($who === '', fn (Builder $query) => $query->whereNull('assigned_to'))
+            ->when($assignee !== null, fn (Builder $query) => $query->where('assigned_to', $assignee?->getAuthIdentifier()))
+            ->when(isset($validated['priority']), fn (Builder $query) => $query->where('priority', $validated['priority']))
+            ->when(($validated['order'] ?? 'newest') === 'oldest', fn (Builder $query) => $query->orderBy('number'))
+            ->when(($validated['order'] ?? null) === 'priority', fn (Builder $query) => $query
+                ->orderByRaw("case priority when 'high' then 0 when 'normal' then 1 else 2 end"))
+            ->when(($validated['order'] ?? null) === 'changed', fn (Builder $query) => $query->orderByDesc('updated_at'))
             ->orderByDesc('number')
             ->get();
 

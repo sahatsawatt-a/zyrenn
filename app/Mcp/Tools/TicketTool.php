@@ -200,7 +200,7 @@ abstract class TicketTool extends UserTool
     /**
      * The project member with that email; nobody, for "".
      */
-    private function memberWith(Project $project, string $email): ?User
+    protected function memberWith(Project $project, string $email): ?User
     {
         if ($email === '') {
             return null;
