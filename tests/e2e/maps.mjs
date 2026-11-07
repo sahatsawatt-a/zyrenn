@@ -558,10 +558,25 @@ try {
     afterwards(() => removeAt(page, tripPath));
 
     await open(page, `${base}${tripPath}`);
+    // The trip's own lines and stops drawn: not every street tile under them,
+    // which comes from OpenFreeMap and can take a while for a dense city
+    // (a 234 KB tile of central Shanghai hung 14 s once), the suite's
+    // business being the trip, not the base map
     const tripReady = () =>
-        page.waitForFunction(() => window.__trip?.map()?.loaded(), null, {
-            timeout: 30000,
-        });
+        page.waitForFunction(
+            () => {
+                const made = window.__trip?.map();
+
+                return (
+                    !!made?.getSource('trip-stops') &&
+                    !!made.getSource('trip-lines') &&
+                    made.isSourceLoaded('trip-stops') &&
+                    made.isSourceLoaded('trip-lines')
+                );
+            },
+            null,
+            { timeout: 30000 },
+        );
     await tripReady();
     const timed = () =>
         page
@@ -861,7 +876,14 @@ try {
         JSON.stringify(kept),
     );
 
-    // Someone else saves while nothing is unsaved here: it just shows up
+    // Someone else saves while nothing is unsaved here: it just shows up --
+    // once the page is in the trip's channel, as it is moments after opening
+    const tripChannel = `trips.${tripPath.split('/').pop()}`;
+    await page.waitForFunction(
+        (channel) => window.__joined?.has(channel),
+        tripChannel,
+        { timeout: 15000 },
+    );
     await request(tripPath, 'PATCH', { title: 'Shanghai (from elsewhere)' });
     await page
         .waitForFunction(
@@ -1197,9 +1219,18 @@ try {
 
     // The rows on a map, coloured by status
     await byTest('tab-map').click();
-    await page.waitForFunction(() => window.__tableMap?.map()?.loaded(), null, {
-        timeout: 30000,
-    });
+    // Its rows drawn, as for a trip: not every street tile under them
+    const rowsDrawn = () =>
+        page.waitForFunction(
+            () => {
+                const made = window.__tableMap?.map();
+
+                return !!made?.getSource('rows') && made.isSourceLoaded('rows');
+            },
+            null,
+            { timeout: 30000 },
+        );
+    await rowsDrawn();
     check(
         'the map shows every row with a place',
         /3 of 3 rows placed/.test(await byTest('map-count').innerText()),
@@ -1214,19 +1245,27 @@ try {
     await page.screenshot({ path: `${SHOTS}/table-map.png` });
 
     // A row picked on the map, then found in the grid
-    await page
-        .waitForFunction(() => window.__tableMap.map()?.loaded(), null, {
-            timeout: 20000,
-        })
-        .catch(() => {});
-    const dot = await page.evaluate(() => {
-        const map = window.__tableMap.map();
-        map.jumpTo({ center: [100.5347, 13.7462], zoom: 14 });
+    await rowsDrawn().catch(() => {});
+    await page.evaluate(() =>
+        window.__tableMap
+            .map()
+            .jumpTo({ center: [100.5347, 13.7462], zoom: 14 }),
+    );
+    // Its dot drawn where the map now centres, not a set time
+    await page.waitForFunction(
+        () => {
+            const map = window.__tableMap.map();
+            const at = map.project([100.5347, 13.7462]);
 
-        return null;
-    });
-    void dot;
-    await page.waitForTimeout(1200);
+            return (
+                map.queryRenderedFeatures([at.x, at.y], {
+                    layers: ['row-points'],
+                }).length > 0
+            );
+        },
+        null,
+        { timeout: 15000 },
+    );
     const mapBox = await byTest('table-map').boundingBox();
     await page.mouse.click(
         mapBox.x + mapBox.width / 2,

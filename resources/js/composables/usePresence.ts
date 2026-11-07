@@ -38,8 +38,15 @@ export function usePresence(
 
     let joined: string | null = null;
 
+    // For the e2e suites to wait on: the channels this page is in, once each
+    // has said who is there -- from then, what is changed elsewhere reaches it
+    const inChannels = () =>
+        ((window as Window & { __joined?: Set<string> }).__joined ??=
+            new Set());
+
     const leave = () => {
         if (joined) {
+            inChannels().delete(joined);
             echo().leave(joined);
             joined = null;
         }
@@ -59,7 +66,10 @@ export function usePresence(
 
         const presence = echo()
             .join(channel)
-            .here((here: Member[]) => (members.value = here))
+            .here((here: Member[]) => {
+                members.value = here;
+                inChannels().add(channel);
+            })
             .joining((member: Member) => members.value.push(member))
             .leaving((member: Member) => {
                 const at = members.value.findIndex(
