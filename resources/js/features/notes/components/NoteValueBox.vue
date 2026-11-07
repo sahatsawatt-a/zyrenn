@@ -72,8 +72,16 @@ const slips = computed(() =>
 );
 
 // ---- what it comes to now ----
-const answer = ref<{ value?: unknown; text?: string; error?: string } | null>(
-    null,
+// What it comes to, and the words it was worked out for: an answer shows only
+// while the box still says them, so one for the words before doesn't linger
+const answer = ref<{
+    value?: unknown;
+    text?: string;
+    error?: string;
+    for: string;
+} | null>(null);
+const current = computed(() =>
+    answer.value?.for === text.value ? answer.value : null,
 );
 let asked = 0;
 
@@ -104,7 +112,9 @@ watchDebounced(
         }
 
         const { values } = await response.json();
-        answer.value = values[written] ?? null;
+        answer.value = values[written]
+            ? { ...values[written], for: written }
+            : null;
     },
     { debounce: 400, immediate: true },
 );
@@ -182,7 +192,7 @@ const select =
         :chips="noteChips(names)"
         :functions="names.functions"
         :slips="slips"
-        :problem="!slips.length ? (answer?.error ?? null) : null"
+        :problem="!slips.length ? (current?.error ?? null) : null"
         :suggest-with="(written, at) => suggestNote(written, at, names)"
         :rows="2"
         :placeholder="PLACEHOLDER"
@@ -192,13 +202,15 @@ const select =
         @save="emit('save')"
     >
         <p
-            v-if="answer?.text !== undefined && !answer?.error && !slips.length"
+            v-if="
+                current?.text !== undefined && !current?.error && !slips.length
+            "
             class="text-muted-foreground text-xs"
             data-test="note-value-now"
         >
             Comes to now:
             <span class="text-foreground font-medium">{{
-                valueShown(answer)
+                valueShown(current)
             }}</span>
         </p>
 
