@@ -4,6 +4,7 @@ use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\PasskeysWhereYouAre;
 use App\Http\Middleware\QuietOutside;
+use App\Http\Middleware\ThrottlePerRoute;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -28,6 +29,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // First of all, so that whatever fails after it fails quietly outside
         $middleware->prepend(QuietOutside::class);
+
+        // A throttle:N,M limit is each route's own, not one count of all a
+        // person's throttled calls (ThrottlePerRoute)
+        $middleware->alias(['throttle' => ThrottlePerRoute::class]);
 
         // Note and board autosave send a document, not a form: spaces at the edges
         // of a note's text nodes are content (e.g. "Energy is " before a formula),
