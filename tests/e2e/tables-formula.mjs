@@ -168,6 +168,9 @@ await runBoard(
             async () =>
                 (await page.locator('[data-test="formula-editor"]').count()) ===
                 0,
+            '',
+            // Saved through the server first: a moment longer on the built app
+            { timeout: 10000 },
         );
         const kept = await until(
             () =>
