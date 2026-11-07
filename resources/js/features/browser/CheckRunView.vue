@@ -15,6 +15,7 @@ import { Link } from '@inertiajs/vue3';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
+import FilmStrip from './components/FilmStrip.vue';
 import type { Chapter } from '@/components/media/VideoPlayer.vue';
 import PictureDialog from '@/features/chat/components/PictureDialog.vue';
 import { SPEEDS, seconds, shotUrl } from './types';
@@ -153,6 +154,33 @@ const chapters = computed<Chapter[]>(() =>
 const playing = computed(
     () => parts.value.findLast((part) => part.from <= now.value + 0.05) ?? null,
 );
+
+// The one film at a glance: the strip its checks share
+const filmFrames = computed(
+    () =>
+        props.run.results.find(
+            (check) => check.frames && check.video?.url === film.value?.url,
+        )?.frames ?? null,
+);
+
+// Each check's own film, by check, for its strip to play from
+const players = new Map<string, InstanceType<typeof VideoPlayer>>();
+const keepPlayer = (id: string, player: unknown) => {
+    if (player) {
+        players.set(id, player as InstanceType<typeof VideoPlayer>);
+    } else {
+        players.delete(id);
+    }
+};
+const playCheckFrom = (id: string, seconds: number) => {
+    const one = players.get(id);
+
+    if (one) {
+        one.seek(seconds);
+        void one.play();
+        one.video?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+};
 
 /** The film from `ms` in, played, in view. */
 function playFrom(ms: number) {
@@ -316,6 +344,11 @@ const show = (check: string, at: number) =>
                 {{ playing.number }} of {{ parts.length }} ·
                 {{ playing.check.title }}
             </p>
+            <FilmStrip
+                v-if="filmFrames"
+                :frames="filmFrames"
+                @seek="playFrom($event * 1000)"
+            />
             <p
                 v-if="film.cut"
                 class="text-muted-foreground text-xs"
@@ -400,9 +433,15 @@ const show = (check: string, at: number) =>
                 <div v-if="isOpen(check)" class="space-y-3 px-3 pb-3">
                     <VideoPlayer
                         v-if="check.video && !film"
+                        :ref="(one) => keepPlayer(check.id, one)"
                         :src="check.video.url"
                         class="w-full rounded-md border"
                         data-test="check-video"
+                    />
+                    <FilmStrip
+                        v-if="check.video && check.frames && !film"
+                        :frames="check.frames"
+                        @seek="playCheckFrom(check.id, $event)"
                     />
                     <p
                         v-if="check.video?.cut && !film"

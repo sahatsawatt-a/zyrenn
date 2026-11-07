@@ -246,6 +246,7 @@ A board of kind `circuit`, at /circuits/{ref}.
     - `Models/Browser`
     - `Support/Browser` (`SuiteVersions` a suite's versions, `StepTimings` how long each step took, `Limits` time limits; a suite an admin let onto the local network, `BrowserSuite::local()`, its proxy in `docker/chrome/check-proxy.mjs` let past public-only -- the app as `http://web.:8080`)
     - `Jobs/RunBrowserChecks` (its own `checks` queue and `checks-worker`, so a long demo never holds up workflow steps)
+    - a film at a glance: `Support/Browser/FilmFrames` (a picture every few seconds joined into one strip in the run's Drive folder, the caption up at each), made by `Jobs/MakeFilmFrames` on the `media` queue once a filmed run ends (or its page is opened); shown by `features/browser/components/FilmStrip.vue` in `CheckRunView`, and over MCP by get-browser-run's `frames`
     - `Events/BrowserRunChanged` (each run's progress, live on the suite's `checks.{suite}` channel)
     - device checks on Android phones and tablets: `Support/Device` (`DeviceCheck`, `Devices` who may, `Android` the only way to the `android` container, `docker/android`, overlay `docker/android/compose.yml`)
     - `Mcp/Tools/Devices`

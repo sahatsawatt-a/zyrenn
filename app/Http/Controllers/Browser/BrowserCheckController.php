@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Browser;
 
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
+use App\Jobs\MakeFilmFrames;
 use App\Jobs\RunBrowserChecks;
 use App\Models\Browser\BrowserRun;
 use App\Models\Browser\BrowserSuite;
@@ -13,6 +14,7 @@ use App\Models\Owner;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\Browser\BrowserCheck;
+use App\Support\Browser\FilmFrames;
 use App\Support\Browser\Limits;
 use App\Support\Browser\LivePages;
 use App\Support\Browser\SuiteRun;
@@ -342,6 +344,11 @@ class BrowserCheckController extends Controller
     public function showRun(BrowserRun $browserRun): JsonResponse
     {
         Gate::authorize('view', $browserRun->suite);
+
+        // A film from before its frames were made: made now, on the media queue
+        if (FilmFrames::wanted($browserRun)) {
+            MakeFilmFrames::dispatch($browserRun->id);
+        }
 
         return response()->json($this->runFull($browserRun));
     }

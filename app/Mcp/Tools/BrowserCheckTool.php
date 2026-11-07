@@ -213,7 +213,7 @@ abstract class BrowserCheckTool extends ScopedTool
      *
      * @return array<string, mixed>
      */
-    protected function runDescribed(BrowserRun $run, bool $log = false, bool $logCounted = false): array
+    protected function runDescribed(BrowserRun $run, bool $log = false, bool $logCounted = false, bool $frames = false): array
     {
         return [
             'ref_id' => $run->ref_id,
@@ -245,6 +245,12 @@ abstract class BrowserCheckTool extends ScopedTool
                     fn (array $step) => is_array($step['shot'] ?? null) ? $step['shot']['url'] : null,
                     $check['steps'],
                 ))),
+                // Its film at a glance, when asked: one strip of pictures, each with the caption up then
+                ...($frames && isset($check['video']['url']) ? ['frames' => isset($check['frames']) ? [
+                    'strip' => $check['frames']['url'],
+                    'each_width' => $check['frames']['width'],
+                    'shots' => $check['frames']['shots'],
+                ] : 'Being made: ask again in a minute.'] : []),
             ], $run->results ?? []),
             'tickets' => array_column($run->tickets ?? [], 'number'),
             'created_at' => $run->created_at?->toIso8601String(),

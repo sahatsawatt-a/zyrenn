@@ -144,10 +144,14 @@ class DeviceChecksTest extends TestCase
 
         // The device was asked, with the app to install as a link it fetches from the app
         Http::assertSent(function (Request $request) use ($apk) {
+            // (Its film's frames are asked of the media service as well)
+            if ($request->url() !== 'http://android:3000/check') {
+                return false;
+            }
+
             $steps = $request->data()['steps'];
 
-            return $request->url() === 'http://android:3000/check'
-                && $request->data()['device'] === 'SM-T835'
+            return $request->data()['device'] === 'SM-T835'
                 && $request->data()['logTag'] === 'FBMS'
                 && $request->data()['record'] === true
                 && $steps[0]['file']['name'] === 'app-debug.apk'

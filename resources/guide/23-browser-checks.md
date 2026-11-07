@@ -39,6 +39,8 @@ At demo pace a caption stays up for a few seconds, which can outlast a short mes
 
 Runs keep their films and pictures in the Drive. **Open its folder in the Drive** takes you there.
 
+Under each film, **The film at a glance** opens a strip of pictures taken every few seconds. Each picture shows its time and the caption that was up then, so you can check the captions match the screen without playing the film. Click a picture to play the film from there. The strip is made a moment after a filmed run ends and kept in the run's Drive folder.
+
 ## Slow sites
 
 If a site is slow, raise the suite's time limits in **Settings**, or set **Gives up after** on one step.

@@ -131,6 +131,18 @@ export type StepResult = {
 };
 
 /** What one check did in a run. */
+// A film at a glance (Support/Browser/FilmFrames): a picture every few
+// seconds, side by side in one strip, each with the caption up then
+export type FilmFrames = {
+    url: string;
+    ref_id: string;
+    // Each picture's size in the strip
+    width: number;
+    height: number;
+    // Its time in the film, in seconds
+    shots: { at: number; caption: string | null }[];
+};
+
 export type CheckResult = {
     id: string;
     title: string;
@@ -145,6 +157,8 @@ export type CheckResult = {
     video: (Kept & { partial?: boolean; cut?: number }) | null;
     // Where in the run's one film it begins, in ms
     film_at?: number;
+    // Its film at a glance, once made after the run
+    frames?: FilmFrames;
     problem?: string;
     // Cut short by someone stopping the run
     stopped?: boolean;

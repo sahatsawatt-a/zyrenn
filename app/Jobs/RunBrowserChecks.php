@@ -3,6 +3,7 @@
 namespace App\Jobs;
 
 use App\Models\Browser\BrowserRun;
+use App\Support\Browser\FilmFrames;
 use App\Support\Browser\SuiteRun;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -39,6 +40,11 @@ class RunBrowserChecks implements ShouldQueue
 
         if ($run !== null) {
             SuiteRun::carryOut($run);
+
+            // Its films read at a glance: a picture every few seconds, made on the media queue
+            if (FilmFrames::wanted($run->refresh())) {
+                MakeFilmFrames::dispatch($run->id);
+            }
         }
     }
 
