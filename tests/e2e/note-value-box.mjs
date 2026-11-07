@@ -122,9 +122,14 @@ await runBoard(
         await page
             .locator('[data-test="note-value-build-how"]')
             .selectOption('avg');
-        await page
+        const startsOn = await page
             .locator('[data-test="note-value-build-column"]')
-            .selectOption({ label: 'THB' });
+            .inputValue();
+        check(
+            'it starts on the number column, not the row’s id',
+            startsOn === 'thb',
+            startsOn,
+        );
         await page.locator('[data-test="note-value-build-use"]').click();
         await soon(
             'an average built from the table comes to 175',

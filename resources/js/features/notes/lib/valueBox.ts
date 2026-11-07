@@ -11,11 +11,38 @@ import { closestName, startingWith } from '@/lib/suggest';
 export type ValueNames = {
     tables: {
         title: string;
-        columns: { name: string; label: string; type: string }[];
+        columns: {
+            name: string;
+            label: string;
+            type: string;
+            primary?: boolean;
+        }[];
     }[];
     trips: { title: string; days: number }[];
     functions: Record<string, string>;
 };
+
+/** A value as the note shows it: a number to two places, else its words. */
+export const valueShown = (
+    answer: { value?: unknown; text?: string } | null | undefined,
+): string =>
+    typeof answer?.value === 'number'
+        ? answer.value.toLocaleString('en-US', { maximumFractionDigits: 2 })
+        : (answer?.text ?? '');
+
+/** The column a value built from a table starts on: a number, not the row's id. */
+export function firstColumn(
+    columns: { name: string; type: string; primary?: boolean }[],
+): string {
+    const own = columns.filter((one) => !one.primary);
+    const numbers = own.find((one) =>
+        ['numeric', 'integer', 'currency', 'percent', 'formula'].includes(
+            one.type,
+        ),
+    );
+
+    return (numbers ?? own[0] ?? columns[0])?.name ?? '';
+}
 
 /** What a trip gives a formula, by name (App\Support\Formula\TripValues). */
 export const TRIP_PARTS: Record<string, string> = {

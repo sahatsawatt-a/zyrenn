@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+    firstColumn,
     fromTable,
     fromTrip,
     noteChips,
     noteSlips,
     suggestNote,
+    valueShown,
 } from './valueBox';
 import type { ValueNames } from './valueBox';
 
@@ -89,5 +91,33 @@ describe('a note’s value, as it is typed', () => {
             'Books',
             'Shanghai',
         ]);
+    });
+});
+
+describe('a value built from a table, and how a value is shown', () => {
+    it('starts on a number column, never the row’s id', () => {
+        expect(
+            firstColumn([
+                { name: 'id', type: 'integer', primary: true },
+                { name: 'item', type: 'varchar' },
+                { name: 'price', type: 'numeric' },
+            ]),
+        ).toBe('price');
+        expect(
+            firstColumn([
+                { name: 'id', type: 'integer', primary: true },
+                { name: 'item', type: 'varchar' },
+            ]),
+        ).toBe('item');
+        expect(firstColumn([])).toBe('');
+    });
+
+    it('shows a number to two places, and words as they are', () => {
+        expect(
+            valueShown({ value: 61.6666666667, text: '61.6666666667' }),
+        ).toBe('61.67');
+        expect(valueShown({ value: 1250, text: '1250' })).toBe('1,250');
+        expect(valueShown({ value: 'Tea', text: 'Tea' })).toBe('Tea');
+        expect(valueShown(null)).toBe('');
     });
 });

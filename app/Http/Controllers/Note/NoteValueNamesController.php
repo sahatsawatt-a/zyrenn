@@ -38,6 +38,7 @@ class NoteValueNamesController extends Controller
                         'name' => $column->name,
                         'label' => $column->label,
                         'type' => $column->type,
+                        'primary' => (bool) $column->is_primary,
                     ])->values(),
                 ])->values(),
             'trips' => $owner->trips()->whereRaw($titled)->latest('updated_at')->limit(self::MOST)->get(['id', 'title', 'content'])

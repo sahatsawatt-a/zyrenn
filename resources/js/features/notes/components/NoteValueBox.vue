@@ -7,12 +7,14 @@ import { Button } from '@/components/ui/button';
 import {
     TABLE_HOW,
     TRIP_PARTS,
+    firstColumn,
     fromTable,
     fromTrip,
     noteChips,
     noteOptions,
     noteSlips,
     suggestNote,
+    valueShown,
 } from '@/features/notes/lib/valueBox';
 import type { ValueNames } from '@/features/notes/lib/valueBox';
 import { xsrfToken } from '@/lib/utils';
@@ -70,7 +72,9 @@ const slips = computed(() =>
 );
 
 // ---- what it comes to now ----
-const answer = ref<{ text?: string; error?: string } | null>(null);
+const answer = ref<{ value?: unknown; text?: string; error?: string } | null>(
+    null,
+);
 let asked = 0;
 
 watchDebounced(
@@ -125,12 +129,7 @@ const trip = computed(() =>
 );
 
 watch(table, (picked) => {
-    const numbers = picked?.columns.find((one) =>
-        ['numeric', 'integer', 'currency', 'percent', 'formula'].includes(
-            one.type,
-        ),
-    );
-    column.value = (numbers ?? picked?.columns[0])?.name ?? '';
+    column.value = firstColumn(picked?.columns ?? []);
 });
 
 const built = computed(() => {
@@ -198,7 +197,9 @@ const select =
             data-test="note-value-now"
         >
             Comes to now:
-            <span class="text-foreground font-medium">{{ answer.text }}</span>
+            <span class="text-foreground font-medium">{{
+                valueShown(answer)
+            }}</span>
         </p>
 
         <Button

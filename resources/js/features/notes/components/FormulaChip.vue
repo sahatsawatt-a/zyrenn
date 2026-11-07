@@ -11,6 +11,7 @@ import {
 } from '@/components/ui/popover';
 import NoteValueBox from '@/features/notes/components/NoteValueBox.vue';
 import { valueOf, valuesNote, want } from '@/features/notes/lib/noteValues';
+import { valueShown } from '@/features/notes/lib/valueBox';
 import { holdPrint } from '@/lib/printReady';
 
 // A live value: what its formula comes to now, as the server works it out.
@@ -22,15 +23,7 @@ const answer = computed(() =>
     expression.value ? valueOf(expression.value) : undefined,
 );
 
-const shown = computed(() => {
-    const value = answer.value?.value;
-
-    if (typeof value === 'number') {
-        return value.toLocaleString('en-US', { maximumFractionDigits: 2 });
-    }
-
-    return answer.value?.text ?? '';
-});
+const shown = computed(() => valueShown(answer.value));
 
 watch(expression, (now) => now && want(now), { immediate: true });
 

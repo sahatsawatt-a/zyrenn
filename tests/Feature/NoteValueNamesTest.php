@@ -35,6 +35,9 @@ class NoteValueNamesTest extends TestCase
 
         $this->assertSame(['Budget'], array_column($answer['tables'], 'title'));
         $this->assertContains('THB', array_column($answer['tables'][0]['columns'], 'label'));
+        // The row's own id is marked, so a value built from the table doesn't start on it
+        $this->assertSame(['THB' => false], array_column(array_filter($answer['tables'][0]['columns'], fn ($column) => $column['label'] === 'THB'), 'primary', 'label'));
+        $this->assertContains(true, array_column($answer['tables'][0]['columns'], 'primary'));
         $this->assertSame([['title' => 'Shanghai', 'days' => 2]], $answer['trips']);
         $this->assertSame('sum(values…)', $answer['functions']['sum']);
     }
