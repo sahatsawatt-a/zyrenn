@@ -47,7 +47,7 @@ useEventListener('keydown', (event: KeyboardEvent) => {
             <div class="flex items-center gap-2">
                 <Ruler class="text-muted-foreground size-4" />
                 <span
-                    class="font-semibold tabular-nums"
+                    class="font-semibold whitespace-nowrap tabular-nums"
                     data-test="map-measure-total"
                     >{{ said(measure.total.value, measure.units.value) }}</span
                 >
