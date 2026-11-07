@@ -171,7 +171,8 @@ await runBoard(
                 (url) =>
                     url.pathname === '/notes' &&
                     url.searchParams.get('folder') === folder,
-                { timeout: 5000 },
+                // Its live copy is let go first: a moment longer just after a deploy
+                { timeout: 15000 },
             )
             .catch(() => {});
         // Its own delete reaches this page live too, and isn't taken for someone else's
