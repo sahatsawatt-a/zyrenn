@@ -5,6 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PickOne from '@/features/workflow/components/editor/PickOne.vue';
+import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
+import type { Sample } from '@/features/workflow/composables/useTestData';
 import { readDoes, textBox, writeDoes } from '@/features/workflow/steps';
 import type { Field, Setting } from '@/features/workflow/types';
 import { show as driveFile } from '@/routes/drive/files';
@@ -24,6 +26,9 @@ const props = defineProps<{
     // Its table's columns, where they name the values, and whether it has one
     columns: { value: string; label: string }[];
     table: boolean;
+    // The test data, for the formula box to offer and work out its names
+    samples?: Sample[];
+    workflow?: string | null;
 }>();
 
 const emit = defineEmits<{ update: [fields: Field[]] }>();
@@ -256,7 +261,25 @@ const spare = computed(() =>
                     @update:model-value="pickWay(index, $event)"
                 />
             </div>
+            <!-- A value or a test, in the shared formula box; one with a way of
+                 doing it, or plain words, stays a plain box -->
+            <WorkflowFormulaBox
+                v-if="!does.length && !setting.labels"
+                :model-value="field.value"
+                :kind="setting.ways ? 'formula' : 'template'"
+                :samples="samples ?? []"
+                :workflow="workflow ?? null"
+                :chips="false"
+                :placeholder="
+                    setting.ways ? 'input.total > 100' : '{{ input.total }}'
+                "
+                :disabled="!editable"
+                :aria-label="setting.ways ? 'When' : 'Value'"
+                :data-takes-data="setting.ways ? 'formula' : 'template'"
+                @update:model-value="change(index, { value: $event })"
+            />
             <textarea
+                v-else
                 :value="does.length ? doing(field).rest : field.value"
                 rows="1"
                 :placeholder="

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Workflow\CodeAdminController;
+use App\Http\Controllers\Workflow\FormulaCheckController;
 use App\Http\Controllers\Workflow\HtmlPreviewController;
 use App\Http\Controllers\Workflow\WorkflowController;
 use App\Http\Controllers\Workflow\WorkflowFolderController;
@@ -26,6 +27,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // A step's HTML as its test data fills it, beside its settings
     Route::post('workflows/{workflow}/html-preview', HtmlPreviewController::class)
         ->middleware('throttle:120,1')->name('workflows.html-preview');
+    // A step's formula or template worked out on that test data, as it is written
+    Route::post('workflows/{workflow}/formula-check', FormulaCheckController::class)
+        ->middleware('throttle:240,1')->name('workflows.formula-check');
 
     // Running it, and how its runs went
     Route::get('workflows/{workflow}/runs', [WorkflowRunController::class, 'index'])->name('workflows.runs.index');

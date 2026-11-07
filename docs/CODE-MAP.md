@@ -56,7 +56,7 @@ Each feature keeps the same shape front and back:
     - filters: `composables/useTableFilters.ts`; any-of and groups `lib/filterGroups.ts` (`rowPasses`), one condition `components/FilterRow.vue`, the box in `TableToolbar.vue`
     - saved views: `lib/savedViews.ts`, `composables/useSavedViews.ts`, `components/SavedViews.vue` (beside the title in `pages/tables/Show.vue`, outside the fieldset that switches a viewer's controls off); a view hides columns on one screen only, `storedHidden` remembering what the table keeps
     - colour rules: `lib/formats.ts` (`formatOf` works them out, by the same `cellPasses` as a filter, `composables/filterCompare.ts`), `components/TableFormatRules.vue`, drawn by `GridDataRow` and `views/TableGridView`
-    - a formula column's box: `components/FormulaEditor.vue` in `ColumnDialog` (fields as chips, formulas built from plain words, examples, suggestions and "did you mean", what it comes to on the first rows from `Http/Controllers/Table/TableFormulaPreviewController` → `Support/Table/TableFormulas::preview`, which also sends the fields, parameters and `Support/Formula/Functions::SIGNATURES`); its helpers `lib/formulaEdit.ts`; names offered and "did you mean" shared with Designs' `FormulaField`: `resources/js/lib/suggest.ts` (`lang/edit.ts` passes `closestName` on)
+    - a formula column's box: `components/FormulaEditor.vue` in `ColumnDialog` (fields as chips, formulas built from plain words, examples, suggestions and "did you mean", what it comes to on the first rows from `Http/Controllers/Table/TableFormulaPreviewController` → `Support/Table/TableFormulas::preview`, which also sends the fields, parameters and `Support/Formula/Functions::SIGNATURES`); its helpers `lib/formulaEdit.ts`; built on the shared formula box (`components/formula/FormulaBox.vue` + `lib/formulaBox.ts`: chips, suggestions, slips, the box itself, for tables, workflows, note values and exercises); names offered and "did you mean" shared with Designs' `FormulaField`: `resources/js/lib/suggest.ts` (`lang/edit.ts` passes `closestName` on)
 
 ### Exercises
 
@@ -192,6 +192,7 @@ A board of kind `circuit`, at /circuits/{ref}.
     - `Models/Workflow`
     - `Support/Workflow` (Engine, NodeTypes + ServiceKinds over `Kinds/`, `Steps/`, `Inbound/`; steps laid out left to right by `Layout` -- Tidy up, MCP `arrange`; mail coming in: `Inbound/MailPoll` (each minute, `workflows:mail-poll`) + `Inbound/MailMessage`, over `Support/Outside/Imap` (ImapClient, ImapMailboxes bound for tests), steps `Steps/Mail*`)
 - **Frontend:** `pages/workflows`, `features/workflow`
+    - a formula, or a template's `{{ }}`, in the shared formula box: `components/editor/WorkflowFormulaBox.vue` (in `StepSettings`, `SettingText`, `NamedValues`), its names and slips `features/workflow/formulaBox.ts`, what it comes to on the test data from `Http/Controllers/Workflow/FormulaCheckController` (a `RunScope` of `useTestData`'s `runData`, the test values of env)
 
 ### Connections (CMP-16)
 

@@ -2,7 +2,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { ChevronDown, Sparkles, Wand2 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -11,18 +11,17 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
+import FormulaBox from '@/components/formula/FormulaBox.vue';
 import {
     BUILDERS,
     fieldText,
-    replaced,
+    optionsOf,
     slipsIn,
-    suggest,
     valueText,
 } from '@/features/tables/lib/formulaEdit';
 import type {
     FormulaCan,
     FormulaField,
-    Suggestion,
 } from '@/features/tables/lib/formulaEdit';
 import { xsrfToken } from '@/lib/utils';
 import { formulaPreview } from '@/routes/tables';
@@ -51,9 +50,7 @@ const tableRef = computed(
 );
 const tableTitle = computed(() => page.props.table?.title ?? '');
 
-const box = useTemplateRef<HTMLTextAreaElement>('box');
-const cursor = ref(0);
-const focused = ref(false);
+const box = useTemplateRef<InstanceType<typeof FormulaBox>>('box');
 
 // ------------------------------------------------- tried as it is written
 
@@ -111,83 +108,15 @@ watch(text, () => void tryIt(), { immediate: true });
 
 // ------------------------------------------------- writing it
 
-const keepCursor = () => {
-    cursor.value = box.value?.selectionStart ?? text.value.length;
-};
-
-/** `insert` put in where the cursor is (in place of what is picked out). */
-const insertAtCursor = async (insert: string) => {
-    const from = box.value?.selectionStart ?? text.value.length;
-    const to = box.value?.selectionEnd ?? from;
-    text.value = replaced(text.value, from, to, insert);
-    await nextTick();
-    box.value?.focus();
-    box.value?.setSelectionRange(from + insert.length, from + insert.length);
-    keepCursor();
-};
-
-const suggestions = computed(() =>
-    focused.value ? suggest(text.value, cursor.value, can.value) : null,
-);
-
-const pick = async (item: Suggestion) => {
-    if (!suggestions.value) {
-        return;
-    }
-
-    const from = suggestions.value.from;
-    text.value = replaced(text.value, from, cursor.value, item.insert);
-    await nextTick();
-    box.value?.focus();
-    box.value?.setSelectionRange(
-        from + item.insert.length,
-        from + item.insert.length,
-    );
-    keepCursor();
-};
-
-// Tab takes the first suggestion; Enter still saves, as it always has
-const tab = (event: KeyboardEvent) => {
-    const first = suggestions.value?.items[0];
-
-    if (first) {
-        event.preventDefault();
-        void pick(first);
-    }
-};
-
-// ------------------------------------------------- slips, by name
-
+const options = computed(() => optionsOf(can.value));
 const slips = computed(() => slipsIn(text.value, can.value));
 
-const fix = (at: number) => {
-    const slip = slips.value[at];
-
-    if (slip?.insert) {
-        text.value = replaced(text.value, slip.from, slip.to, slip.insert);
-    }
-};
-
-/** The formula in pieces, each slip marked where it is. */
-const pieces = computed(() => {
-    const out: { words: string; slip: boolean }[] = [];
-    let at = 0;
-
-    for (const slip of slips.value) {
-        out.push({ words: text.value.slice(at, slip.from), slip: false });
-        out.push({ words: text.value.slice(slip.from, slip.to), slip: true });
-        at = slip.to;
-    }
-
-    out.push({ words: text.value.slice(at), slip: false });
-
-    return out.filter((piece) => piece.words);
-});
-
-/** What is wrong, in plain words: a slip by name first, then what the server says. */
+/** What is wrong, in plain words: what the server said on Save, always; else, when no slip says it, what the check found. */
 const wrong = computed(
     () => props.error || (slips.value.length ? null : problem.value),
 );
+
+const insertAtCursor = (insert: string) => box.value?.insertAtCursor(insert);
 
 // ------------------------------------------------- what it comes to
 
@@ -413,122 +342,21 @@ const select =
 
 <template>
     <div class="grid min-w-0 gap-2" data-test="formula-editor">
-        <!-- The table's fields and parameters: a click puts one in -->
-        <div
-            v-if="can.fields.length || can.parameters.length"
-            class="flex flex-wrap gap-1"
-            data-test="formula-chips"
-        >
-            <button
-                v-for="field in can.fields"
-                :key="field.name"
-                type="button"
-                class="bg-muted hover:bg-accent max-w-full truncate rounded-full px-2 py-0.5 text-xs"
-                :data-test="`formula-chip-${field.name}`"
-                @mousedown.prevent
-                @click="insertAtCursor(fieldText(field))"
-            >
-                {{ field.label }}
-            </button>
-            <button
-                v-for="name in can.parameters"
-                :key="`p-${name}`"
-                type="button"
-                class="hover:bg-accent rounded-full border border-dashed px-2 py-0.5 text-xs"
-                :data-test="`formula-chip-${name}`"
-                @mousedown.prevent
-                @click="insertAtCursor(name)"
-            >
-                {{ name }}
-            </button>
-        </div>
-
-        <div class="relative">
-            <textarea
-                id="column-expression"
-                ref="box"
-                v-model="text"
-                rows="3"
-                spellcheck="false"
-                placeholder="e.g. [Price] * [Qty]"
-                class="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 font-mono text-sm outline-none focus-visible:ring-2"
-                :aria-invalid="!!wrong || slips.length > 0"
-                data-test="column-expression"
-                @input="keepCursor"
-                @click="keepCursor"
-                @keyup="keepCursor"
-                @focus="focused = true"
-                @blur="focused = false"
-                @keydown.tab="tab"
-                @keydown.enter.exact.prevent="emit('save')"
-            />
-            <!-- What goes on from the word typed: Tab takes the first -->
-            <ul
-                v-if="suggestions?.items.length"
-                class="bg-popover absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-md border p-1 shadow-md"
-                data-test="formula-suggestions"
-            >
-                <li
-                    v-for="item in suggestions.items"
-                    :key="item.kind + item.label"
-                >
-                    <button
-                        type="button"
-                        class="hover:bg-accent flex w-full items-baseline gap-2 rounded px-2 py-1 text-left text-sm"
-                        @mousedown.prevent
-                        @click="pick(item)"
-                    >
-                        <span class="font-medium">{{ item.label }}</span>
-                        <span
-                            class="text-muted-foreground min-w-0 truncate font-mono text-xs"
-                            >{{ item.hint }}</span
-                        >
-                    </button>
-                </li>
-            </ul>
-        </div>
-
-        <!-- A name the table doesn't have: shown where it is, and its likely meaning -->
-        <div
-            v-if="slips.length"
-            class="grid gap-1 text-xs"
-            data-test="formula-slips"
-        >
-            <p class="text-muted-foreground font-mono break-all">
-                <template v-for="(piece, at) in pieces" :key="at">
-                    <span
-                        v-if="piece.slip"
-                        class="decoration-destructive text-destructive underline decoration-wavy underline-offset-4"
-                        >{{ piece.words }}</span
-                    ><template v-else>{{ piece.words }}</template>
-                </template>
-            </p>
-            <p
-                v-for="(slip, at) in slips"
-                :key="slip.from"
-                class="text-destructive"
-            >
-                No field called “{{ slip.word }}”<template v-if="slip.meant"
-                    >: did you mean
-                    <button
-                        type="button"
-                        class="font-semibold underline underline-offset-2"
-                        :data-test="`formula-fix-${at}`"
-                        @click="fix(at)"
-                    >
-                        {{ slip.meant }}</button
-                    >?</template
-                >
-            </p>
-        </div>
-        <!-- What the server said on Save, always; else what is wrong, when no slip says it -->
-        <p
-            v-if="wrong"
-            class="text-destructive text-xs"
-            data-test="column-expression-error"
-        >
-            {{ wrong }}
-        </p>
+        <FormulaBox
+            id="column-expression"
+            ref="box"
+            v-model="text"
+            :options="options"
+            :chips="options"
+            :functions="can.functions"
+            :slips="slips"
+            :problem="wrong"
+            placeholder="e.g. [Price] * [Qty]"
+            box-test="column-expression"
+            problem-test="column-expression-error"
+            enter-saves
+            @save="emit('save')"
+        />
 
         <!-- What it comes to on the first rows, before anything is saved -->
         <div

@@ -50,6 +50,38 @@ export function formulaNames(samples: Sample[]): string[] {
     return names.slice(0, 300);
 }
 
+/**
+ * What the test data gives each name a formula reads, as a run would hand it
+ * to the server: the trigger, the way in, and each step's output by key.
+ */
+export function runData(samples: Sample[]): {
+    trigger: unknown;
+    input: unknown;
+    steps: Record<string, unknown>;
+} {
+    const steps: Record<string, unknown> = {};
+    let trigger: unknown = null;
+    let input: unknown = null;
+
+    for (const sample of samples) {
+        if (!sample.reached) {
+            continue;
+        }
+
+        const key = sample.name.match(/^node\("(.+)"\)$/)?.[1];
+
+        if (key) {
+            steps[key] = sample.value;
+        } else if (sample.name === 'trigger') {
+            trigger = sample.value;
+        } else if (sample.name === 'input') {
+            input = sample.value;
+        }
+    }
+
+    return { trigger, input, steps };
+}
+
 const FINAL = ['succeeded', 'failed', 'cancelled'];
 
 export function useTestData(

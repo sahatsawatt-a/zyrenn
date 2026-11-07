@@ -13,6 +13,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import {
     formulaNames,
+    runData,
     type Sample,
 } from '@/features/workflow/composables/useTestData';
 import { xsrfToken } from '@/lib/utils';
@@ -55,29 +56,7 @@ const wrap = ref(false);
 const largeTab = ref<'html' | 'page'>('page');
 
 // What the test data gives each name a formula reads
-const data = computed(() => {
-    const steps: Record<string, unknown> = {};
-    let trigger: unknown = null;
-    let input: unknown = null;
-
-    for (const sample of props.samples) {
-        if (!sample.reached) {
-            continue;
-        }
-
-        const key = sample.name.match(/^node\("(.+)"\)$/)?.[1];
-
-        if (key) {
-            steps[key] = sample.value;
-        } else if (sample.name === 'trigger') {
-            trigger = sample.value;
-        } else if (sample.name === 'input') {
-            input = sample.value;
-        }
-    }
-
-    return { trigger, input, steps };
-});
+const data = computed(() => runData(props.samples));
 
 const noData = computed(() => !props.samples.some((one) => one.reached));
 

@@ -4,6 +4,7 @@ import CodeEditor from '@/components/common/CodeEditor.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import HtmlPreview from '@/features/workflow/components/editor/HtmlPreview.vue';
+import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
 import {
     formulaNames,
     type Sample,
@@ -91,11 +92,25 @@ const jsonProblem = (text: unknown) => {
             :names="formulaNames(samples ?? [])"
             @update:model-value="emit('set', $event)"
         />
+        <!-- A template: the shared formula box, its {{ }} worked out on the test data -->
+        <WorkflowFormulaBox
+            v-else-if="setting.type !== 'json'"
+            :id="`setting-${setting.name}`"
+            :model-value="text()"
+            kind="template"
+            :samples="samples ?? []"
+            :workflow="workflow"
+            :rows="3"
+            :placeholder="setting.placeholder"
+            :disabled="!editable"
+            data-takes-data="template"
+            @update:model-value="emit('set', $event)"
+        />
         <textarea
             v-else
             :id="`setting-${setting.name}`"
             :value="text()"
-            :rows="setting.type === 'json' ? 7 : 3"
+            :rows="7"
             :class="textBox"
             data-takes-data="template"
             :placeholder="setting.placeholder"

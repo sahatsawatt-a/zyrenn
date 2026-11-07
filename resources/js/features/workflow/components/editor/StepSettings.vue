@@ -30,6 +30,7 @@ import SettingHook from './SettingHook.vue';
 import SettingLibraries from './SettingLibraries.vue';
 import SettingPick from './SettingPick.vue';
 import SettingRoom from './SettingRoom.vue';
+import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
 import SettingText from './SettingText.vue';
 import StepMore from './StepMore.vue';
 import StepSettingsHead from './StepSettingsHead.vue';
@@ -228,6 +229,8 @@ const zones: string[] =
                     :config="step.config"
                     :columns="columns"
                     :table="!!table"
+                    :samples="samples"
+                    :workflow="workflowRef"
                     @update="set(setting, $event)"
                 />
 
@@ -330,9 +333,30 @@ const zones: string[] =
                     />
                 </div>
 
-                <!-- A formula, or plain text, on one line -->
+                <!-- A formula: the shared formula box, worked out on the test data -->
                 <div
-                    v-else-if="['formula', 'text'].includes(setting.type)"
+                    v-else-if="setting.type === 'formula'"
+                    class="grid grid-cols-1 gap-2"
+                >
+                    <Label :for="`setting-${setting.name}`">{{
+                        setting.label
+                    }}</Label>
+                    <WorkflowFormulaBox
+                        :id="`setting-${setting.name}`"
+                        :model-value="String(value(setting) ?? '')"
+                        kind="formula"
+                        :samples="samples"
+                        :workflow="workflowRef"
+                        :placeholder="setting.placeholder"
+                        :disabled="!editable"
+                        data-takes-data="formula"
+                        @update:model-value="set(setting, String($event))"
+                    />
+                </div>
+
+                <!-- Plain text, on one line -->
+                <div
+                    v-else-if="setting.type === 'text'"
                     class="grid grid-cols-1 gap-2"
                 >
                     <Label :for="`setting-${setting.name}`">{{
@@ -341,10 +365,6 @@ const zones: string[] =
                     <Input
                         :id="`setting-${setting.name}`"
                         :model-value="String(value(setting) ?? '')"
-                        :class="{ 'font-mono': setting.type === 'formula' }"
-                        :data-takes-data="
-                            setting.type === 'formula' ? 'formula' : undefined
-                        "
                         class="text-xs"
                         :placeholder="setting.placeholder"
                         :disabled="!editable"
