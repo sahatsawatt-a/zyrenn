@@ -19,7 +19,7 @@ const RUN = Date.now().toString().slice(-6);
 await runBoard(
     '/dashboard',
     async (ctx) => {
-        const { page, check, afterwards } = ctx;
+        const { page, check, soon, afterwards } = ctx;
         await makeNote(
             ctx,
             `Dash todos ${RUN}`,
@@ -139,6 +139,82 @@ await runBoard(
             'project in own list',
             proj.includes(`Dash ${RUN}`),
             proj.replace(/\n/g, ' | '),
+        );
+
+        // ------------------------------------------------ Choosing what shows
+        const choose = page.locator('[data-test="dashboard-sections"]');
+        const part = (key) =>
+            page.locator(`[data-test="dashboard-section-${key}"]`);
+        const there = (name) => page.locator(`[data-test="${name}"]`).count();
+        afterwards(() =>
+            page.evaluate(() => localStorage.removeItem('dashboard.hidden')),
+        );
+        await choose.click();
+        await part('recent').click();
+        await part('counts').click();
+        await soon(
+            "parts left off go from one's own dashboard at once",
+            async () => !(await there('recent')) && !(await there('counts')),
+        );
+        await page.keyboard.press('Escape');
+        await open(page, page.url());
+        await soon(
+            'and stay off after a reload, the button saying how many',
+            async () =>
+                !(await there('recent')) &&
+                !(await there('counts')) &&
+                (await there('projects')) === 1 &&
+                /2 hidden/.test(await choose.innerText()),
+            async () => choose.innerText(),
+        );
+        await page.screenshot({
+            path: `${SHOTS}/dash-sections.png`,
+            fullPage: true,
+        });
+
+        // A project's dashboard has its own choice, and leaves one's own as it was
+        await open(page, `${base}/p/${project}/dashboard`);
+        await soon(
+            "a project's dashboard is not touched by one's own choice",
+            async () =>
+                (await there('members')) === 1 &&
+                (await there('counts')) === 1 &&
+                !/hidden/.test(await choose.innerText()),
+        );
+        await choose.click();
+        await part('members').click();
+        await part('activity').click();
+        await soon(
+            'members and what happened left off, chat still there',
+            async () =>
+                !(await there('members')) && (await there('chats')) === 1,
+        );
+        await page.keyboard.press('Escape');
+        await page.screenshot({
+            path: `${SHOTS}/dash-project-sections.png`,
+            fullPage: true,
+        });
+        await page.locator('[data-test="dashboard-sections"]').click();
+        await page.locator('[data-test="dashboard-sections-all"]').click();
+        await soon(
+            'Show all brings them back',
+            async () => (await there('members')) === 1,
+        );
+        await page.keyboard.press('Escape');
+
+        await open(page, `${base}/dashboard`);
+        await soon(
+            "one's own still has its two left off",
+            async () =>
+                !(await there('recent')) &&
+                /2 hidden/.test(await choose.innerText()),
+        );
+        await choose.click();
+        await page.locator('[data-test="dashboard-sections-all"]').click();
+        await soon(
+            'and Show all brings them back there too',
+            async () =>
+                (await there('counts')) === 1 && (await there('recent')) === 1,
         );
     },
     { canvas: false },

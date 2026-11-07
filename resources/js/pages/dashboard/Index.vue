@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
 import { BookOpen, ChevronDown, MessageCircle, Plus, Users } from '@lucide/vue';
-import { watchDebounced } from '@vueuse/core';
+import { useLocalStorage, watchDebounced } from '@vueuse/core';
 import { computed } from 'vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
@@ -15,6 +15,13 @@ import { getInitials } from '@/composables/useInitials';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import { chatChanges } from '@/composables/useUnreadChats';
 import ActivityFeed from '@/features/dashboard/components/ActivityFeed.vue';
+import DashboardSections from '@/features/dashboard/components/DashboardSections.vue';
+import { hiddenOn } from '@/features/dashboard/sections';
+import type {
+    DashboardKind,
+    Hidden,
+    SectionKey,
+} from '@/features/dashboard/sections';
 import type {
     Glance,
     ProjectGlance as ProjectGlanceData,
@@ -120,6 +127,16 @@ defineOptions({
 
 const page = usePage();
 const project = computed(() => page.props.project);
+
+// The parts left off, as chosen in this browser (DashboardSections)
+const sectionsKind = computed<DashboardKind>(() =>
+    project.value ? 'project' : 'mine',
+);
+const sectionsKept = useLocalStorage<Hidden>('dashboard.hidden', {});
+const hiddenSections = computed(() =>
+    hiddenOn(sectionsKept.value, sectionsKind.value),
+);
+const shows = (key: SectionKey) => !hiddenSections.value.includes(key);
 const firstName = computed(
     () => page.props.auth.user.name.trim().split(/\s+/)[0],
 );
@@ -340,7 +357,7 @@ const roleLabel = (role: string) =>
             </DropdownMenu>
         </div>
 
-        <WaitingList :items="waiting" :todos="todos" />
+        <WaitingList v-if="shows('waiting')" :items="waiting" :todos="todos" />
 
         <!-- A new account: where to begin -->
         <section
@@ -367,10 +384,10 @@ const roleLabel = (role: string) =>
             </div>
         </section>
 
-        <WhatsNew v-else />
+        <WhatsNew v-else-if="shows('news')" />
 
         <!-- Your projects at a glance -->
-        <section v-if="!project" data-test="projects">
+        <section v-if="!project && shows('projects')" data-test="projects">
             <h2 class="mb-2.5 text-[15px] font-semibold">Your projects</h2>
             <!-- Side by side where there is room; on a phone, a row to slide -->
             <div
@@ -408,13 +425,27 @@ const roleLabel = (role: string) =>
 
         <!-- This project at a glance, and what happened in it -->
         <template v-if="projectGlance">
-            <ProjectGlance :glance="projectGlance" :enabled="enabled" />
+            <ProjectGlance
+                v-if="shows('glance')"
+                :glance="projectGlance"
+                :enabled="enabled"
+            />
 
-            <div class="grid items-start gap-6 lg:grid-cols-[1.5fr_1fr]">
-                <ActivityFeed :lines="projectGlance.activity" />
+            <div
+                class="grid items-start gap-6"
+                :class="{ 'lg:grid-cols-[1.5fr_1fr]': shows('activity') }"
+            >
+                <ActivityFeed
+                    v-if="shows('activity')"
+                    :lines="projectGlance.activity"
+                />
 
-                <div class="grid gap-6">
-                    <section data-test="chats">
+                <!-- Side by side when what happened is left off -->
+                <div
+                    class="grid items-start gap-6"
+                    :class="{ 'lg:grid-cols-2': !shows('activity') }"
+                >
+                    <section v-if="shows('chats')" data-test="chats">
                         <h2
                             class="mb-2.5 flex items-center text-[15px] font-semibold"
                         >
@@ -473,7 +504,10 @@ const roleLabel = (role: string) =>
                         </div>
                     </section>
 
-                    <section v-if="members" data-test="members">
+                    <section
+                        v-if="members && shows('members')"
+                        data-test="members"
+                    >
                         <h2 class="mb-2.5 text-[15px] font-semibold">
                             Members
                         </h2>
@@ -508,7 +542,7 @@ const roleLabel = (role: string) =>
         </template>
 
         <!-- Where you left off -->
-        <section v-if="latest.length" data-test="recent">
+        <section v-if="latest.length && shows('recent')" data-test="recent">
             <h2 class="mb-2.5 text-[15px] font-semibold">
                 Pick up where you left off
             </h2>
@@ -527,20 +561,28 @@ const roleLabel = (role: string) =>
             </div>
         </section>
 
-        <!-- What is here, quietly -->
-        <p
-            class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
-            data-test="counts"
-        >
-            <span v-for="line in quiet" :key="line.word"
-                ><b class="text-foreground font-semibold tabular-nums">{{
-                    line.n.toLocaleString()
-                }}</b>
-                {{ line.n === 1 ? line.word : `${line.word}s`
-                }}<template v-if="line.after">
-                    · {{ line.after }}</template
-                ></span
+        <!-- What is here, quietly, and which of these parts show -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <p
+                v-if="shows('counts')"
+                class="text-muted-foreground flex flex-wrap gap-x-4 gap-y-1 text-xs"
+                data-test="counts"
             >
-        </p>
+                <span v-for="line in quiet" :key="line.word"
+                    ><b class="text-foreground font-semibold tabular-nums">{{
+                        line.n.toLocaleString()
+                    }}</b>
+                    {{ line.n === 1 ? line.word : `${line.word}s`
+                    }}<template v-if="line.after">
+                        · {{ line.after }}</template
+                    ></span
+                >
+            </p>
+            <DashboardSections
+                v-model="sectionsKept"
+                :kind="sectionsKind"
+                class="ml-auto"
+            />
+        </div>
     </div>
 </template>

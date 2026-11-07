@@ -52,3 +52,11 @@ To-dos you haven't ticked yet are gathered from your notes, so a task written in
 ## Your own space or a project
 
 The menu at the top left switches between **Personal** and each of your projects. The dashboard, and every app, shows what belongs to the space you've chosen. See [Projects and tickets](/guide/projects).
+
+## Choose what shows
+
+**Where to find it:** Menu > Dashboard > **Choose what shows**, at the foot of the page.
+
+Untick a part of the dashboard you don't use, such as **What's new** or **How much is here**, and it goes at once. Tick it to bring it back, or press **Show all**. The button says how many parts are hidden.
+
+Your own dashboard has one choice. Every project's dashboard shares another, so hiding **Members** hides it on all of them. The choice is kept in this browser, so another device starts with everything shown.
