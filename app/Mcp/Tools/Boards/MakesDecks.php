@@ -58,6 +58,7 @@ trait MakesDecks
             'number' => $slot('For "big-number": the figure, "42%", "3x".'),
             'caption' => $slot('What the number means.'),
             'quote' => $slot('For "quote": the words said.'),
+            'formula' => $slot('A formula, typeset, as LaTeX ("h^2 = a^2 + b^2", "\\frac{V}{R}"): under the body\'s words (which keep the top of the box), in the body\'s box when there are none, or under a "title-only" slide\'s title. Words on a slide are plain: $...$ in them is not typeset, so put the maths here.'),
             'by' => $slot('Who said them: "-- A customer".'),
             'notes' => $schema->string()->max(10000)->description('Speaker notes, shown to the presenter alone.'),
             'section' => $schema->string()->max(120)->description('The part of the deck this slide begins, for a {section} in the header or footer. A "section" slide begins one with its title.'),

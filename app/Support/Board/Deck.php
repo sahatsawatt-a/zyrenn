@@ -23,7 +23,10 @@ class Deck
     public const NAMES = ['n', 'count', 'section', 'title', 'slide'];
 
     /** What a slide can be filled with, by its layout's parts. */
-    public const SLOTS = ['kicker', 'title', 'subtitle', 'body', 'left', 'right', 'picture', 'number', 'caption', 'quote', 'by'];
+    public const SLOTS = ['kicker', 'title', 'subtitle', 'body', 'left', 'right', 'picture', 'number', 'caption', 'quote', 'by', 'formula'];
+
+    /** The slots a formula goes under, and where it goes on a slide with a title alone. */
+    private const FORMULA_UNDER = ['body', 'left'];
 
     /** No deck needs more slides than this added in one call. */
     public const MAX_SLIDES = 60;
@@ -471,6 +474,19 @@ class Deck
 
             $specs[] = $frame;
 
+            // A formula, typeset: under the words of the slide's body (they
+            // keep the top of its box), or in it whole when it has none, or
+            // under a title that is alone
+            $formula = $words('formula');
+            $under = null;
+
+            if ($formula !== '') {
+                $under = collect($layout['parts'])->first(fn (array $part) => in_array($part['slot'], self::FORMULA_UNDER, true))
+                    ?? (($layout['id'] ?? null) === 'title-only' ? ['slot' => '', 'x' => 56, 'y' => 124, 'width' => 848, 'height' => 360] : null);
+            }
+
+            $shared = $under !== null && $under['slot'] !== '' && $words($under['slot']) !== '';
+
             foreach ($layout['parts'] as $part) {
                 $text = $words($part['slot']);
 
@@ -483,7 +499,7 @@ class Deck
                     'x' => $at['x'] + $part['x'],
                     'y' => $at['y'] + $part['y'],
                     'width' => (float) $part['width'],
-                    'height' => (float) $part['height'],
+                    'height' => (float) $part['height'] * ($shared && $part['slot'] === $under['slot'] ? 0.6 : 1),
                 ];
 
                 // A picture's part takes a picture's address, and fills its box
@@ -504,6 +520,21 @@ class Deck
                     'rich' => (bool) ($role['rich'] ?? false),
                     ...(($role['caps'] ?? false) ? ['caps' => true] : []),
                     ...(isset($role['letterSpacing']) ? ['letterSpacing' => (float) $role['letterSpacing']] : []),
+                ];
+            }
+
+            if ($under !== null) {
+                $top = (float) $under['height'] * ($shared ? 0.62 : 0);
+                $specs[] = [
+                    'id' => "{$id}-formula",
+                    'kind' => 'math',
+                    'text' => $formula,
+                    'x' => $at['x'] + $under['x'],
+                    'y' => $at['y'] + $under['y'] + $top,
+                    'width' => (float) $under['width'],
+                    'height' => (float) $under['height'] - $top,
+                    'fontSize' => 34.0,
+                    'color' => $look['ink'],
                 ];
             }
         }

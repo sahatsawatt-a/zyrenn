@@ -83,6 +83,37 @@ class BoardDeckTest extends TestCase
         $this->assertArrayNotHasKey('slide1-kicker', $items);
     }
 
+    public function test_a_slide_carries_a_formula_typeset_under_its_words_or_in_their_place()
+    {
+        UserServer::actingAs($this->user)
+            ->tool(CreateBoard::class, [
+                'title' => 'Maths',
+                'deck' => ['theme' => 'paper'],
+                'slides' => [
+                    ['id' => 'both', 'layout' => 'title-body', 'title' => 'Pythagoras', 'body' => '- the longest side is h', 'formula' => 'h^2 = a^2 + b^2'],
+                    ['id' => 'alone', 'layout' => 'picture-right', 'title' => 'Alone', 'formula' => '\frac{V}{R}'],
+                    ['id' => 'lone', 'layout' => 'title-only', 'title' => 'Halving', 'formula' => '\tau \ln 2'],
+                    ['id' => 'none', 'layout' => 'big-number', 'number' => '42', 'formula' => 'x'],
+                ],
+            ])
+            ->assertOk();
+
+        $items = $this->byId(Board::query()->sole());
+
+        // Under the words, which keep the top of the body's box
+        $formula = $items['both-formula'];
+        $this->assertSame(['math', 'h^2 = a^2 + b^2'], [$formula['kind'], $formula['text']]);
+        $this->assertEquals(360 * 0.6, $items['both-body']['height']);
+        $this->assertEquals([124 + 360 * 0.62, 360 - 360 * 0.62], [$formula['y'], $formula['height']]);
+
+        // No words: the body's whole box; a title alone: the space under it
+        $this->assertEquals([1040.0 + 56, 124.0, 412.0, 360.0], [$items['alone-formula']['x'], $items['alone-formula']['y'], $items['alone-formula']['width'], $items['alone-formula']['height']]);
+        $this->assertEquals([124.0, 848.0], [$items['lone-formula']['y'], $items['lone-formula']['width']]);
+
+        // A layout with nowhere for one leaves it off
+        $this->assertArrayNotHasKey('none-formula', $items);
+    }
+
     public function test_slides_are_added_after_the_last_frame_under_the_ids_asked_for()
     {
         $board = Board::factory()->for($this->user)->create([
