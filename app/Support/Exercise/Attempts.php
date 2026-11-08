@@ -145,6 +145,9 @@ final class Attempts
      * The questions a try asks, by id, when it asks only some ("draw"): that
      * many, drawn by its seed -- the same before it starts as once it has --
      * and kept with it, so questions added later don't change what it asked.
+     * Drawn evenly ("draw_even"), each topic gives as many as the others --
+     * one from each in turn, those without a topic counted as one more, a
+     * topic run out passed over -- so an exam of six lessons asks each alike.
      * Null for all of them.
      *
      * @return list<string>|null
@@ -158,7 +161,30 @@ final class Attempts
             return null;
         }
 
-        return array_slice(Questions::shuffled($ids, $seed, 'draw'), 0, $draw);
+        if (! $exercise->rules()['draw_even']) {
+            return array_slice(Questions::shuffled($ids, $seed, 'draw'), 0, $draw);
+        }
+
+        $topics = [];
+
+        foreach ($exercise->live() as $question) {
+            $topics[$question['topic'] ?? ''][] = $question['id'];
+        }
+
+        // Each topic's own draw, and which of them gives first
+        $piles = array_map(fn (string $topic) => Questions::shuffled($topics[$topic], $seed, 'draw:'.$topic), Questions::shuffled(array_map('strval', array_keys($topics)), $seed, 'topics'));
+        $picked = [];
+
+        while (count($picked) < $draw) {
+            foreach ($piles as &$pile) {
+                if ($pile !== [] && count($picked) < $draw) {
+                    $picked[] = array_shift($pile);
+                }
+            }
+            unset($pile);
+        }
+
+        return $picked;
     }
 
     /**

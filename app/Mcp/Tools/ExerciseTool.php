@@ -119,6 +119,7 @@ TEXT;
             'reveal' => $schema->string()->enum(Settings::REVEALS)->description('When right answers and "why" show: "each" as each is answered (default), "end" once handed in, "never".'),
             'choose' => $schema->boolean()->description('Let the one doing it choose, as a try starts, whether answers show after each question or at the end ("reveal" is then what is picked for them); off unless set, and never with "reveal": "never". Leave it off for an exam.'),
             'draw' => $schema->integer()->min(1)->max(Questions::MAX)->description('A question bank: each try asks only this many of its questions, drawn afresh for each try and kept with it; null for all (the default). Results and regrades count only what each try asked.'),
+            'draw_even' => $schema->boolean()->description('With "draw": as many from each question "topic" as from the others (an exam of six lessons asks each alike); off unless set.'),
             'shuffle' => $schema->boolean()->description('The questions in a shuffled order for each try; off unless set.'),
             'shuffle_options' => $schema->boolean()->description('Each choice question\'s options in a shuffled order for each try; follows "shuffle" unless set. Order and match questions are always shown shuffled.'),
             'minutes' => $schema->integer()->min(1)->max(Settings::LONGEST)->description('How long one try has, in minutes; null for no limit (the default). The questions stay hidden until the person starts, and a try past its time is handed in with what was kept.'),

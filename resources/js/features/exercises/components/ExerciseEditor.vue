@@ -512,6 +512,19 @@ const textArea =
                         >Drawn afresh for each try. Scores count only the
                         questions it asked.</span
                     >
+                    <label
+                        v-if="drawing"
+                        class="flex items-center gap-2 font-normal"
+                    >
+                        <Switch
+                            :model-value="!!plan.settings.draw_even"
+                            data-test="exercise-draw-even"
+                            @update:model-value="
+                                plan.settings.draw_even = $event
+                            "
+                        />
+                        Evenly from each topic
+                    </label>
                 </div>
             </div>
         </div>

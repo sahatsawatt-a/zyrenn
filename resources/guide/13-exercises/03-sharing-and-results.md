@@ -46,7 +46,8 @@ An exercise in a project belongs to the project. Its members can do it, and its 
 - A try keeps the questions it drew. Adding questions later doesn't change it.
 - **Results** count each question over the tries that asked it. The spreadsheet leaves a cell empty where a try never asked that question.
 - Questions whose values change get new values in every try too, so a question can come back with different numbers.
-- For an exam, put every lesson's questions in one exercise, ask 60 of them, set the pass mark, and show answers **Once handed in**.
+- **Evenly from each topic** draws as many questions from each question's **Topic** as from the others. Questions with no topic count as one more topic, and a topic that runs out is passed over. Without it, the draw falls as it may, and one lesson can come up far more than another.
+- For an exam, put every lesson's questions in one exercise, give each its lesson as its topic, ask 60 of them evenly from each topic, set the pass mark, and show answers **Once handed in**.
 
 ## Time limits and dates
 

@@ -18,6 +18,7 @@ use Throwable;
  * question or at the end ("reveal" is then what is picked for them); never
  * with answers that never show. "draw" asks only that many of its questions
  * in each try, drawn afresh each time (Attempts::picked); none said, all.
+ * "draw_even" draws them evenly from each of its questions' topics.
  */
 final class Settings
 {
@@ -30,13 +31,13 @@ final class Settings
     /** The longest a try can be timed for, in minutes. */
     public const LONGEST = 1440;
 
-    public const DEFAULTS = ['pass' => 70, 'attempts' => null, 'reveal' => 'each', 'choose' => false, 'draw' => null, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null];
+    public const DEFAULTS = ['pass' => 70, 'attempts' => null, 'reveal' => 'each', 'choose' => false, 'draw' => null, 'draw_even' => false, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null];
 
     /**
      * The settings kept, each filled in with its default.
      *
      * @param  array<string, mixed>  $kept
-     * @return array{pass: int, attempts: int|null, reveal: string, choose: bool, draw: int|null, shuffle: bool, shuffle_options: bool, minutes: int|null, opens_at: string|null, closes_at: string|null}
+     * @return array{pass: int, attempts: int|null, reveal: string, choose: bool, draw: int|null, draw_even: bool, shuffle: bool, shuffle_options: bool, minutes: int|null, opens_at: string|null, closes_at: string|null}
      */
     public static function of(array $kept): array
     {
@@ -51,6 +52,7 @@ final class Settings
             'reveal' => $reveal,
             'choose' => (bool) ($kept['choose'] ?? false) && in_array($reveal, self::CHOICES, true),
             'draw' => $draw === null || (int) $draw < 1 ? null : min(Questions::MAX, (int) $draw),
+            'draw_even' => (bool) ($kept['draw_even'] ?? false),
             'shuffle' => (bool) ($kept['shuffle'] ?? false),
             'shuffle_options' => (bool) ($kept['shuffle_options'] ?? $kept['shuffle'] ?? false),
             'minutes' => $minutes === null || (int) $minutes < 1 ? null : min(self::LONGEST, (int) $minutes),
@@ -81,12 +83,13 @@ final class Settings
     public static function rules(string $prefix = 'settings'): array
     {
         return [
-            $prefix => ['sometimes', 'array:pass,attempts,reveal,choose,draw,shuffle,shuffle_options,minutes,opens_at,closes_at'],
+            $prefix => ['sometimes', 'array:pass,attempts,reveal,choose,draw,draw_even,shuffle,shuffle_options,minutes,opens_at,closes_at'],
             "{$prefix}.pass" => ['sometimes', 'integer', 'min:0', 'max:100'],
             "{$prefix}.attempts" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:100'],
             "{$prefix}.reveal" => ['sometimes', Rule::in(self::REVEALS)],
             "{$prefix}.choose" => ['sometimes', 'boolean'],
             "{$prefix}.draw" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.Questions::MAX],
+            "{$prefix}.draw_even" => ['sometimes', 'boolean'],
             "{$prefix}.shuffle" => ['sometimes', 'boolean'],
             "{$prefix}.shuffle_options" => ['sometimes', 'boolean'],
             "{$prefix}.minutes" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.self::LONGEST],

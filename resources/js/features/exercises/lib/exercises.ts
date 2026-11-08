@@ -44,6 +44,8 @@ export type Settings = {
     choose?: boolean;
     // A bank: each try asks only this many of its questions; null for all
     draw?: number | null;
+    // As many from each question's topic as from the others
+    draw_even?: boolean;
     // The questions' order, for each try
     shuffle: boolean;
     // Each choice question's options (an order and pairs always are)

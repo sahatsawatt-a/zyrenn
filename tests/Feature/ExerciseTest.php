@@ -136,7 +136,7 @@ class ExerciseTest extends TestCase
 
         $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
         $exercise->refresh();
-        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'choose' => false, 'draw' => null, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'choose' => false, 'draw' => null, 'draw_even' => false, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
         $this->assertCount(3, $exercise->live());
         $this->assertSame(3, $exercise->total());
 
@@ -317,6 +317,49 @@ class ExerciseTest extends TestCase
         $exercise->settings = ['draw' => 2, 'reveal' => 'end'];
         $exercise->save();
         $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()->assertJsonCount(5, 'questions')->assertJsonPath('total', 5);
+    }
+
+    public function test_a_bank_drawn_evenly_asks_each_topic_alike()
+    {
+        $user = User::factory()->create();
+        $exercise = (new Exercise(['title' => 'Exam']))->ownedBy($user, $user);
+        // Six lessons of 25, and three questions with no topic
+        $questions = [];
+        foreach (range(1, 6) as $lesson) {
+            foreach (range(1, 25) as $at) {
+                $questions[] = ['id' => "q-{$lesson}-{$at}", 'kind' => 'truefalse', 'prompt' => "Lesson {$lesson}, {$at}", 'answer' => true, 'topic' => "B1.{$lesson}"];
+            }
+        }
+        foreach (range(1, 3) as $at) {
+            $questions[] = ['id' => "q-none-{$at}", 'kind' => 'truefalse', 'prompt' => "Loose {$at}", 'answer' => true];
+        }
+        $exercise->questions = Questions::clean($questions);
+        $exercise->settings = ['draw' => 60, 'draw_even' => true];
+        $exercise->save();
+
+        foreach ([1, 2, 3, 42] as $seed) {
+            $picked = Attempts::picked($exercise, $seed);
+            $this->assertCount(60, array_unique($picked));
+            $byTopic = array_count_values(array_map(fn (string $id) => explode('-', $id)[1], $picked));
+            // The three loose ones run out; the six lessons share the rest alike
+            $this->assertSame(3, $byTopic['none']);
+            unset($byTopic['none']);
+            $this->assertLessThanOrEqual(1, max($byTopic) - min($byTopic), json_encode($byTopic));
+            // The same seed, the same draw
+            $this->assertSame($picked, Attempts::picked($exercise, $seed));
+        }
+
+        // Not evenly: as it falls
+        $exercise->settings = ['draw' => 60];
+        $exercise->save();
+        $this->assertCount(60, Attempts::picked($exercise->fresh(), 7));
+
+        // A try started keeps the even draw
+        $exercise->settings = ['draw' => 12, 'draw_even' => true];
+        $exercise->save();
+        $id = $this->start($user, $exercise);
+        $kept = array_count_values(array_map(fn (string $id) => explode('-', $id)[1], ExerciseAttempt::find($id)->choices['picked']));
+        $this->assertLessThanOrEqual(1, max($kept) - min($kept), json_encode($kept));
     }
 
     public function test_through_a_shared_note_a_bank_asks_what_its_seed_drew()
