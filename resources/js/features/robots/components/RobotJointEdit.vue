@@ -2,6 +2,13 @@
 import { Check } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { parseDesign } from '@/features/designs/lang/parse';
 import { MOTORS } from '@/features/designs/lang/robot';
 import type { Motor } from '@/features/designs/lang/robot';
@@ -90,21 +97,27 @@ function keep() {
             Change a joint
         </summary>
         <div class="mt-2 grid gap-2 text-xs">
-            <select
-                v-model="picked"
-                class="border-input bg-background h-8 rounded-md border px-2"
-                aria-label="Which joint"
-                data-test="joint-edit-pick"
+            <Select
+                :model-value="picked || undefined"
+                @update:model-value="picked = String($event)"
             >
-                <option value="">Which joint…</option>
-                <option
-                    v-for="each in joints"
-                    :key="each.name"
-                    :value="each.name"
+                <SelectTrigger
+                    class="h-8 w-full text-xs"
+                    aria-label="Which joint"
+                    data-test="joint-edit-pick"
                 >
-                    {{ each.name }} ({{ each.kind }})
-                </option>
-            </select>
+                    <SelectValue placeholder="Which joint…" />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="each in joints"
+                        :key="each.name"
+                        :value="each.name"
+                        class="text-xs"
+                        >{{ each.name }} ({{ each.kind }})</SelectItem
+                    >
+                </SelectContent>
+            </Select>
 
             <form
                 v-if="joint"
@@ -136,15 +149,27 @@ function keep() {
                 </template>
                 <label class="col-span-2 grid gap-1">
                     <span class="text-muted-foreground">What moves it</span>
-                    <select
-                        v-model="motor"
-                        class="border-input bg-background h-8 rounded-md border px-2"
-                        data-test="joint-edit-motor"
+                    <Select
+                        :model-value="motor"
+                        @update:model-value="motor = $event as Motor"
                     >
-                        <option v-for="one in MOTORS" :key="one" :value="one">
-                            {{ MOTOR_SAID[one] }}
-                        </option>
-                    </select>
+                        <SelectTrigger
+                            class="h-8 w-full text-xs"
+                            aria-label="What moves it"
+                            data-test="joint-edit-motor"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="one in MOTORS"
+                                :key="one"
+                                :value="one"
+                                class="text-xs"
+                                >{{ MOTOR_SAID[one] }}</SelectItem
+                            >
+                        </SelectContent>
+                    </Select>
                 </label>
                 <label class="grid gap-1">
                     <span class="text-muted-foreground">Torque (kg·cm)</span>

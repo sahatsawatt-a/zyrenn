@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { HardDrive } from '@lucide/vue';
-import { useTemplateRef } from 'vue';
+import { ref, useTemplateRef } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import JsonField from '@/components/formula/JsonField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import HtmlPreview from '@/features/workflow/components/editor/HtmlPreview.vue';
+import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
 import { SNIPPETS } from '@/features/workflow/codeSnippets';
 import {
@@ -42,10 +43,11 @@ const text = () => String(props.value ?? '');
 const codeBox = useTemplateRef<{ insert: (text: string) => void }>('codeBox');
 const lang = () => (props.codeLanguage === 'python' ? 'python' : 'javascript');
 
-function startFrom(event: Event) {
-    const select = event.target as HTMLSelectElement;
-    const snippet = SNIPPETS[lang()][Number(select.value)];
-    select.value = '';
+const snippetPicks = ref(0);
+
+function startFrom(at: number) {
+    const snippet = SNIPPETS[lang()][at];
+    snippetPicks.value++;
 
     if (snippet) {
         codeBox.value?.insert(snippet.code);
@@ -74,22 +76,25 @@ const jsonProblem = (text: unknown) => {
     <div v-if="setting.type === 'code'" class="grid grid-cols-1 gap-2">
         <div class="flex items-center justify-between gap-2">
             <Label>{{ setting.label }}</Label>
-            <select
-                v-if="editable"
-                class="border-input bg-background h-7 max-w-48 rounded-md border px-2 text-xs"
-                aria-label="Start from a piece of code"
-                data-test="code-snippet"
-                @change="startFrom"
-            >
-                <option value="">Start from…</option>
-                <option
-                    v-for="(snippet, at) in SNIPPETS[lang()]"
-                    :key="snippet.label"
-                    :value="at"
-                >
-                    {{ snippet.label }}
-                </option>
-            </select>
+            <div v-if="editable" class="w-48">
+                <!-- An action, not a value: back to "Start from…" after each -->
+                <PickOne
+                    :key="snippetPicks"
+                    :model-value="null"
+                    :options="
+                        SNIPPETS[lang()].map((snippet, at) => ({
+                            value: String(at),
+                            label: snippet.label,
+                        }))
+                    "
+                    placeholder="Start from…"
+                    label="Start from a piece of code"
+                    test="code-snippet"
+                    @update:model-value="
+                        (picked) => picked !== null && startFrom(Number(picked))
+                    "
+                />
+            </div>
         </div>
         <CodeEditor
             :id="`setting-${setting.name}`"

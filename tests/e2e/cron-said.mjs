@@ -23,6 +23,12 @@ const ref = tinker(
     `$u = ${user}; $w = App\\Models\\Workflow\\Workflow::factory()->for($u)->create(['title' => '${TITLE}', 'definition' => App\\Support\\Workflow\\Definition::normalize(json_decode(base64_decode('${Buffer.from(definition).toString('base64')}'), true))]); echo $w->ref_id;`,
 );
 
+/** One of a dropdown's choices, picked as a person does: opened, then clicked. */
+const choose = async (page, trigger, label) => {
+    await trigger.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+};
+
 const opened = async (page) => {
     const base = new URL(page.url()).origin;
     await page.goto(`${base}/workflows/${ref}`);
@@ -62,11 +68,10 @@ await runBoard(
                 .evaluateAll((all) => all.map((one) => one.dataset.day));
         check(
             'its own line is shown as choices: every 15 minutes, Monday to Friday',
-            (await pick.locator('[data-test="cron-often"]').inputValue()) ===
-                'minutes' &&
-                (await pick
-                    .locator('[data-test="cron-every"]')
-                    .inputValue()) === '15' &&
+            (await pick.locator('[data-test="cron-often"]').innerText()) ===
+                'Every few minutes' &&
+                (await pick.locator('[data-test="cron-every"]').innerText()) ===
+                    '15' &&
                 JSON.stringify(await pressed()) ===
                     JSON.stringify(['1', '2', '3', '4', '5']),
             JSON.stringify(await pressed()),
@@ -74,7 +79,11 @@ await runBoard(
         check('and its cron line is folded away', !(await line.isVisible()));
 
         // Picked: some days of the week, two of them, at a time
-        await pick.locator('[data-test="cron-often"]').selectOption('weekly');
+        await choose(
+            page,
+            pick.locator('[data-test="cron-often"]'),
+            'On some days of the week',
+        );
         for (const n of [2, 3, 4]) {
             await day(n).click();
             await soon(
@@ -248,9 +257,11 @@ await runBoard(
             .evaluate((el) => el.getBoundingClientRect().right);
         check('and fits the screen', right <= 390, `${right}`);
         // Its choices, part by part too, fit a phone
-        await settings
-            .locator('[data-test="cron-often"]')
-            .selectOption('parts');
+        await choose(
+            page,
+            settings.locator('[data-test="cron-often"]'),
+            'Pick each part (any schedule)',
+        );
         await settings.locator('[data-test="cron-parts"]').waitFor();
         const widest = await settings
             .locator('[data-test="cron-pick"]')

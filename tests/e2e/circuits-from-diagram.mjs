@@ -21,6 +21,12 @@ const kinds = (items) =>
     Object.values(items).map((item) => item.symbol || item.kind);
 const byName = (a, b) => a.localeCompare(b);
 
+/** One of a dropdown's choices, picked as a person does: opened, then clicked. */
+const choose = async (page, trigger, label) => {
+    await trigger.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+};
+
 await runBoard(
     '/circuits',
     async (ctx) => {
@@ -50,9 +56,7 @@ await runBoard(
         );
 
         // Another example, picked; then a part's pins offered after its name
-        await byTest('circuit-new-example').selectOption({
-            label: 'Voltage divider',
-        });
+        await choose(page, byTest('circuit-new-example'), 'Voltage divider');
         await soon(
             'an example picked is put in to start from',
             async () => /R2: 4k7/.test(await text.innerText()),

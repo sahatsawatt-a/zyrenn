@@ -18,6 +18,12 @@ const sourceOf = (ref) =>
 const lineOf = (source, name) =>
     source.split('\n').find((line) => line.startsWith(`${name}:`)) ?? '';
 
+/** One of a dropdown's choices, picked as a person does: opened, then clicked. */
+const choose = async (page, trigger, label) => {
+    await trigger.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+};
+
 await runBoard(
     '/designs',
     async ({ page, check, soon, afterwards }) => {
@@ -42,16 +48,17 @@ await runBoard(
             !(await byTest('joint-edit-pick').isVisible()),
         );
         await edit.locator('summary').click();
-        await byTest('joint-edit-pick').selectOption('elbow');
+        await choose(page, byTest('joint-edit-pick'), 'elbow (hinge)');
         await soon(
             'picked, the elbow’s line is shown as it is written',
             async () =>
                 (await byTest('joint-edit-from').inputValue()) === '-90' &&
                 (await byTest('joint-edit-to').inputValue()) === '90' &&
-                (await byTest('joint-edit-motor').inputValue()) === 'servo' &&
+                (await byTest('joint-edit-motor').innerText()) ===
+                    'A servo: holds an angle' &&
                 (await byTest('joint-edit-by').inputValue()) === 'elbow_servo',
             async () =>
-                `${await byTest('joint-edit-from').inputValue()}..${await byTest('joint-edit-to').inputValue()} ${await byTest('joint-edit-motor').inputValue()} by ${await byTest('joint-edit-by').inputValue()}`,
+                `${await byTest('joint-edit-from').inputValue()}..${await byTest('joint-edit-to').inputValue()} ${await byTest('joint-edit-motor').innerText()} by ${await byTest('joint-edit-by').inputValue()}`,
         );
 
         const before = sourceOf(ref);
@@ -99,7 +106,11 @@ await runBoard(
         );
 
         // Moved by hand: no servo needed, so none is named
-        await byTest('joint-edit-motor').selectOption('none');
+        await choose(
+            page,
+            byTest('joint-edit-motor'),
+            'Nothing: moved by hand',
+        );
         await byTest('joint-edit-by').fill('');
         await byTest('joint-edit-keep').click();
         await soon(

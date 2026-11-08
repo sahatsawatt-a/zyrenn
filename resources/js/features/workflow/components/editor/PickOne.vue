@@ -22,6 +22,12 @@ const props = defineProps<{
     none?: string;
     disabled?: boolean;
     id?: string;
+    // Its name to a screen reader, where no label is beside it
+    label?: string;
+    // A test's handle on it
+    test?: string;
+    // Small, inside a sentence: "Every [15] minutes"
+    inline?: boolean;
 }>();
 
 const emit = defineEmits<{ 'update:modelValue': [value: string | null] }>();
@@ -46,7 +52,17 @@ function pick(value: unknown) {
         :disabled="disabled"
         @update:model-value="pick"
     >
-        <SelectTrigger :id="id" class="h-8.5 w-full text-xs" data-pick-one>
+        <SelectTrigger
+            :id="id"
+            :class="
+                inline
+                    ? 'h-7 w-auto min-w-14 gap-1 px-2 text-xs'
+                    : 'h-8.5 w-full text-xs'
+            "
+            :aria-label="label"
+            :data-test="test"
+            data-pick-one
+        >
             <SelectValue :placeholder="placeholder ?? 'Choose…'">
                 <template v-if="chosen">
                     {{ chosen.label }}

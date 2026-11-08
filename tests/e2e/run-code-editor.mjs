@@ -62,6 +62,12 @@ const ref = tinker(
     `$u = ${user}; $w = App\\Models\\Workflow\\Workflow::factory()->for($u)->create(['title' => '${TITLE}', 'definition' => ${definition(false)}]); App\\Mcp\\Servers\\UserServer::actingAs($u)->tool(App\\Mcp\\Tools\\Workflows\\RunWorkflow::class, ['ref_id' => $w->ref_id, 'wait' => 30]); $w->forceFill(['definition' => ${definition(true)}])->save(); echo $w->runs()->count() ? $w->ref_id : 'not run';`,
 );
 
+/** One of a dropdown's choices, picked as a person does: opened, then clicked. */
+const choose = async (page, trigger, label) => {
+    await trigger.click();
+    await page.getByRole('option', { name: label, exact: true }).click();
+};
+
 await runBoard(
     '/workflows',
     async ({ page, check, soon, afterwards }) => {
@@ -121,9 +127,11 @@ await runBoard(
         await page.keyboard.press('Escape');
 
         // ------------------------------------------- a piece to start from
-        await settings
-            .locator('[data-test="code-snippet"]')
-            .selectOption({ label: 'Add up a list' });
+        await choose(
+            page,
+            settings.locator('[data-test="code-snippet"]'),
+            'Add up a list',
+        );
         await soon(
             'a piece of code is put in where the cursor is',
             async () => (await text()).includes('reduce('),
@@ -139,9 +147,11 @@ await runBoard(
             async () => (await text()).includes('result = 1'),
             text,
         );
-        await settings
-            .locator('[data-test="code-snippet"]')
-            .selectOption({ label: 'Count the words in a text' });
+        await choose(
+            page,
+            settings.locator('[data-test="code-snippet"]'),
+            'Count the words in a text',
+        );
         await soon(
             'Python is coloured: its keywords marked',
             async () => (await editor.locator('.tok-keyword').count()) > 0,

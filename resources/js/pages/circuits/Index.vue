@@ -25,6 +25,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import BoardGlimpse from '@/features/dashboard/components/BoardGlimpse.vue';
 import type { Preview } from '@/features/dashboard/preview';
@@ -98,10 +105,10 @@ const STARTS: { key: Start; title: string; about: string; icon: Component }[] =
 // with it as it is typed
 const diagram = ref(circuitExamples[0].source);
 // An example to start from, put in place of what is written
-const startFrom = (event: Event) => {
-    const select = event.target as HTMLSelectElement;
-    const chosen = circuitExamples.find((each) => each.id === select.value);
-    select.value = '';
+const examplePicks = ref(0);
+const startFrom = (id: string) => {
+    const chosen = circuitExamples.find((each) => each.id === id);
+    examplePicks.value++;
 
     if (chosen) {
         diagram.value = chosen.source;
@@ -257,21 +264,30 @@ const make = () => {
                     </button>
                 </div>
                 <template v-if="fresh.start === 'diagram'">
-                    <select
-                        class="border-input bg-background h-8 w-full rounded-md border px-2 text-xs"
-                        aria-label="Start from an example"
-                        data-test="circuit-new-example"
-                        @change="startFrom"
+                    <!-- An action, not a value: back to its prompt after each -->
+                    <Select
+                        :key="examplePicks"
+                        @update:model-value="
+                            (picked) => startFrom(String(picked))
+                        "
                     >
-                        <option value="">Start from an example…</option>
-                        <option
-                            v-for="each in circuitExamples"
-                            :key="each.id"
-                            :value="each.id"
+                        <SelectTrigger
+                            class="h-8 w-full text-xs"
+                            aria-label="Start from an example"
+                            data-test="circuit-new-example"
                         >
-                            {{ each.label }}
-                        </option>
-                    </select>
+                            <SelectValue placeholder="Start from an example…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="each in circuitExamples"
+                                :key="each.id"
+                                :value="each.id"
+                                class="text-xs"
+                                >{{ each.label }}</SelectItem
+                            >
+                        </SelectContent>
+                    </Select>
                     <CodeEditor
                         v-model="diagram"
                         language="circuit"

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import { PARTS, fieldsToCron } from '@/lib/cronFields';
 import type { Field, FieldKey, Fields } from '@/lib/cronFields';
 
@@ -96,27 +97,18 @@ const number = (event: Event) =>
                 <span class="text-muted-foreground w-28 shrink-0">{{
                     part.label
                 }}</span>
-                <select
-                    :value="fields[part.key].kind"
-                    class="border-input bg-background h-7 min-w-0 flex-1 rounded-md border px-1.5"
-                    :aria-label="`${part.label}: how`"
-                    :disabled="disabled"
-                    data-test="cron-part-kind"
-                    @change="
-                        kindOf(
-                            part,
-                            ($event.target as HTMLSelectElement).value as Kind,
-                        )
-                    "
-                >
-                    <option
-                        v-for="one in KINDS"
-                        :key="one.value"
-                        :value="one.value"
-                    >
-                        {{ one.label }}
-                    </option>
-                </select>
+                <div class="min-w-0 flex-1">
+                    <PickOne
+                        :model-value="fields[part.key].kind"
+                        :options="KINDS"
+                        :label="`${part.label}: how`"
+                        test="cron-part-kind"
+                        :disabled="disabled"
+                        @update:model-value="
+                            (picked) => picked && kindOf(part, picked as Kind)
+                        "
+                    />
+                </div>
             </div>
 
             <label
@@ -174,27 +166,23 @@ const number = (event: Event) =>
             >
                 <template v-for="end in ['from', 'to'] as const" :key="end">
                     {{ end }}
-                    <select
-                        :value="rangeOf(part)[end]"
-                        class="border-input bg-background h-7 rounded-md border px-1.5"
-                        :aria-label="`${part.label}: ${end}`"
-                        :disabled="disabled"
-                        :data-end="end"
-                        data-test="cron-part-range"
-                        @change="
-                            setRange(
-                                part,
-                                end,
-                                Number(
-                                    ($event.target as HTMLSelectElement).value,
-                                ),
-                            )
+                    <PickOne
+                        :model-value="String(rangeOf(part)[end])"
+                        :options="
+                            values(part).map((n) => ({
+                                value: String(n),
+                                label: said(part, n),
+                            }))
                         "
-                    >
-                        <option v-for="n in values(part)" :key="n" :value="n">
-                            {{ said(part, n) }}
-                        </option>
-                    </select>
+                        :label="`${part.label}: ${end}`"
+                        :test="`cron-part-${end}`"
+                        inline
+                        :disabled="disabled"
+                        @update:model-value="
+                            (picked) =>
+                                picked && setRange(part, end, Number(picked))
+                        "
+                    />
                 </template>
             </div>
         </div>

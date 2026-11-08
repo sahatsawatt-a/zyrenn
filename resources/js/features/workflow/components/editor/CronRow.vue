@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Input } from '@/components/ui/input';
 import CronParts from '@/features/workflow/components/editor/CronParts.vue';
+import PickOne from '@/features/workflow/components/editor/PickOne.vue';
 import { fieldsFromCron } from '@/lib/cronFields';
 import { DAYS, EVERY, fromCron, plainPlan, toCron } from '@/lib/cronPlan';
 import type { CronPlan, Often } from '@/lib/cronPlan';
@@ -86,25 +87,20 @@ function setTime(text: string) {
     <div class="grid gap-2">
         <!-- One's own, picked: how often, which days, what time -->
         <div v-if="pickable" class="grid gap-2 text-xs" data-test="cron-pick">
-            <select
-                :value="partsShown ? PARTS_CHOICE : shown.often"
-                class="border-input bg-background h-8 rounded-md border px-2"
-                aria-label="How often"
+            <PickOne
+                :model-value="partsShown ? PARTS_CHOICE : shown.often"
+                :options="[
+                    ...OFTEN,
+                    {
+                        value: PARTS_CHOICE,
+                        label: 'Pick each part (any schedule)',
+                    },
+                ]"
+                label="How often"
+                test="cron-often"
                 :disabled="!editable"
-                data-test="cron-often"
-                @change="pickOften(($event.target as HTMLSelectElement).value)"
-            >
-                <option
-                    v-for="one in OFTEN"
-                    :key="one.value"
-                    :value="one.value"
-                >
-                    {{ one.label }}
-                </option>
-                <option :value="PARTS_CHOICE">
-                    Pick each part (any schedule)
-                </option>
-            </select>
+                @update:model-value="(picked) => picked && pickOften(picked)"
+            />
 
             <CronParts
                 v-if="partsShown && fields"
@@ -118,24 +114,23 @@ function setTime(text: string) {
                     class="flex items-center gap-2"
                 >
                     Every
-                    <select
-                        :value="shown.every"
-                        class="border-input bg-background h-8 rounded-md border px-2"
-                        aria-label="Every how many minutes"
-                        :disabled="!editable"
-                        data-test="cron-every"
-                        @change="
-                            change({
-                                every: Number(
-                                    ($event.target as HTMLSelectElement).value,
-                                ),
-                            })
+                    <PickOne
+                        :model-value="String(shown.every)"
+                        :options="
+                            EVERY.map((n) => ({
+                                value: String(n),
+                                label: String(n),
+                            }))
                         "
-                    >
-                        <option v-for="n in EVERY" :key="n" :value="n">
-                            {{ n }}
-                        </option>
-                    </select>
+                        label="Every how many minutes"
+                        test="cron-every"
+                        inline
+                        :disabled="!editable"
+                        @update:model-value="
+                            (picked) =>
+                                picked && change({ every: Number(picked) })
+                        "
+                    />
                     minutes
                 </label>
 
@@ -144,24 +139,23 @@ function setTime(text: string) {
                     class="flex items-center gap-2"
                 >
                     At
-                    <select
-                        :value="shown.minute"
-                        class="border-input bg-background h-8 rounded-md border px-2"
-                        aria-label="Minutes past the hour"
-                        :disabled="!editable"
-                        data-test="cron-minute"
-                        @change="
-                            change({
-                                minute: Number(
-                                    ($event.target as HTMLSelectElement).value,
-                                ),
-                            })
+                    <PickOne
+                        :model-value="String(shown.minute)"
+                        :options="
+                            MINUTES.map((n) => ({
+                                value: String(n),
+                                label: `:${two(n)}`,
+                            }))
                         "
-                    >
-                        <option v-for="n in MINUTES" :key="n" :value="n">
-                            :{{ two(n) }}
-                        </option>
-                    </select>
+                        label="Minutes past the hour"
+                        test="cron-minute"
+                        inline
+                        :disabled="!editable"
+                        @update:model-value="
+                            (picked) =>
+                                picked && change({ minute: Number(picked) })
+                        "
+                    />
                     past each hour
                 </label>
 
@@ -170,24 +164,23 @@ function setTime(text: string) {
                     class="flex items-center gap-2"
                 >
                     On day
-                    <select
-                        :value="shown.date"
-                        class="border-input bg-background h-8 rounded-md border px-2"
-                        aria-label="Day of the month"
-                        :disabled="!editable"
-                        data-test="cron-date"
-                        @change="
-                            change({
-                                date: Number(
-                                    ($event.target as HTMLSelectElement).value,
-                                ),
-                            })
+                    <PickOne
+                        :model-value="String(shown.date)"
+                        :options="
+                            DATES.map((n) => ({
+                                value: String(n),
+                                label: String(n),
+                            }))
                         "
-                    >
-                        <option v-for="n in DATES" :key="n" :value="n">
-                            {{ n }}
-                        </option>
-                    </select>
+                        label="Day of the month"
+                        test="cron-date"
+                        inline
+                        :disabled="!editable"
+                        @update:model-value="
+                            (picked) =>
+                                picked && change({ date: Number(picked) })
+                        "
+                    />
                     of each month
                 </label>
 
