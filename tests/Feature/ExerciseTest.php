@@ -408,6 +408,45 @@ class ExerciseTest extends TestCase
         $this->assertArrayNotHasKey('topic', $results['questions'][2]);
     }
 
+    public function test_the_ones_missed_are_practised_again_without_counting_as_a_try()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user, ['reveal' => 'end', 'pass' => 50]);
+
+        // A try with one of three right
+        $first = $this->start($user, $exercise);
+        $this->answer($user, $exercise, $first, 'q-volts', '10')->assertOk();
+        $this->answer($user, $exercise, $first, 'q-law', 'Newton')->assertOk();
+        $this->answer($user, $exercise, $first, 'q-led', false)->assertOk();
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $first]))->assertOk()
+            ->assertJsonPath('attempt.percent', 33);
+
+        // The two missed, again, and something not in it left out
+        $practice = $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise), ['only' => ['q-led', 'q-law', 'q-gone']])->assertOk()
+            ->assertJsonCount(2, 'doing.questions')
+            ->assertJsonPath('doing.total', 2)
+            ->json('attempt.id');
+        $this->assertSame(['q-law', 'q-led'], ExerciseAttempt::find($practice)->choices['picked']);
+        $this->answer($user, $exercise, $practice, 'q-law', "Ohm's law")->assertOk();
+        $this->answer($user, $exercise, $practice, 'q-led', true)->assertOk();
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $practice]))->assertOk()
+            ->assertJsonPath('attempt.percent', 100)
+            ->assertJsonPath('attempt.practice', true);
+
+        // Listed as practice, but not their best, and not in its results
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
+            ->assertJsonPath('mine.best.id', $first)
+            ->assertJsonPath('mine.attempts.0.practice', true);
+        $results = Results::of($exercise);
+        $this->assertSame(33, $results['people'][0]['best']['percent']);
+        $this->assertSame(1, $results['attempts']);
+
+        // Not where tries or time are limited, and not with nothing of it
+        $limited = $this->exercise($user, ['attempts' => 3]);
+        $this->actingAs($user)->postJson(route('exercises.attempts.store', $limited), ['only' => ['q-led']])->assertUnprocessable();
+        $this->actingAs($user)->postJson(route('exercises.attempts.store', $this->exercise($user)), ['only' => ['q-gone']])->assertUnprocessable();
+    }
+
     public function test_two_answers_kept_at_once_are_both_kept()
     {
         $user = User::factory()->create();

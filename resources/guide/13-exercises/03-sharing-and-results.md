@@ -38,6 +38,10 @@ An exercise in a project belongs to the project. Its members can do it, and its 
 - For practice, leave it on **As each is answered**: seeing the right answer and why straight away keeps a mistake from being repeated on the next question.
 - For an exam, set **Once handed in** and leave the pick off, so nothing is shown until every question is done.
 
+## Practise the ones you missed
+
+Once a try is handed in, **Practise the N I missed** starts a short try of only the questions that weren't wholly right. Their values are drawn afresh where they change. It's listed under **Your tries** as practice. It never counts as your best, toward a pass, or in the exercise's **Results**. It's offered where tries and time aren't limited, so it can't stand in for a try.
+
 ## A question bank
 
 **Ask some of the questions each try**, under the settings in **Edit**, turns an exercise into a bank. Each try asks only that many of its questions, for example 15 of 40, drawn afresh each time, so trying again gives a different set.

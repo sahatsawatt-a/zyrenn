@@ -28,10 +28,11 @@ class ExerciseAttemptController extends Controller
     {
         Gate::authorize('view', $exercise);
         // When its answers show, where the exercise lets them choose
-        $request->validate(['reveal' => ['sometimes', 'nullable', Rule::in(Settings::CHOICES)]]);
+        // The ones missed, to practise again
+        $request->validate(['reveal' => ['sometimes', 'nullable', Rule::in(Settings::CHOICES)], 'only' => ['sometimes', 'nullable', 'array', 'max:200'], 'only.*' => ['string', 'max:32']]);
 
         try {
-            $attempt = Attempts::start($exercise, $request->user(), $request->input('reveal'));
+            $attempt = Attempts::start($exercise, $request->user(), $request->input('reveal'), $request->input('only'));
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }

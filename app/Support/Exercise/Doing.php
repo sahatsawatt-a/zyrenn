@@ -67,7 +67,8 @@ final class Doing
             ->limit(50)
             ->get();
 
-        $best = $done->sortByDesc(fn (ExerciseAttempt $attempt) => [$attempt->percent, $attempt->id])->first();
+        // Practice of the ones missed is listed, but isn't their best
+        $best = $done->reject(fn (ExerciseAttempt $attempt) => $attempt->practising())->sortByDesc(fn (ExerciseAttempt $attempt) => [$attempt->percent, $attempt->id])->first();
 
         return [
             'attempts' => $done->map(fn (ExerciseAttempt $attempt) => $attempt->shown())->values()->all(),

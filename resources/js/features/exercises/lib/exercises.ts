@@ -173,6 +173,8 @@ export type AttemptShown = {
     finished_at: string | null;
     // Marked again by its writer after an answer was fixed: when
     regraded_at?: string;
+    // Practice of the ones missed, not a try at it
+    practice?: boolean;
 };
 
 export type Mine = {
@@ -414,7 +416,11 @@ export type Doer = {
     load: () => Promise<Doing>;
     // When answers show, where it is theirs to say: with a new try's start,
     // or through a public link, with each check
-    start: (reveal?: RevealChoice) => Promise<{
+    // or only the questions given, the ones missed, practised again
+    start: (
+        reveal?: RevealChoice,
+        only?: string[],
+    ) => Promise<{
         attempt: NonNullable<Doing['attempt']>;
         doing: Doing;
     }>;
@@ -446,8 +452,11 @@ export type Doer = {
 export const signedIn = (ref: string): Doer => ({
     kept: true,
     load: () => call<Doing>(exerciseRoutes.doing.url(ref)),
-    start: (reveal) =>
-        call(attemptRoutes.store.url(ref), 'POST', reveal ? { reveal } : {}),
+    start: (reveal, only) =>
+        call(attemptRoutes.store.url(ref), 'POST', {
+            ...(reveal ? { reveal } : {}),
+            ...(only ? { only } : {}),
+        }),
     answer: (attempt, question, answer, _all, asked) =>
         call(
             attemptRoutes.answer.url({
@@ -485,12 +494,11 @@ export type Who = { name: string; guest: boolean };
 export const throughShare = (token: string): Doer => ({
     kept: true,
     load: () => call<Doing>(sharedRoutes.doing.url(token)),
-    start: (reveal) =>
-        call(
-            sharedRoutes.attempts.store.url(token),
-            'POST',
-            reveal ? { reveal } : {},
-        ),
+    start: (reveal, only) =>
+        call(sharedRoutes.attempts.store.url(token), 'POST', {
+            ...(reveal ? { reveal } : {}),
+            ...(only ? { only } : {}),
+        }),
     answer: (attempt, question, answer, _all, asked) =>
         call(
             sharedRoutes.attempts.answer.url({

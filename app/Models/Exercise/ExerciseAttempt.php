@@ -162,6 +162,13 @@ class ExerciseAttempt extends Model
             'started_at' => $this->started_at->toIso8601String(),
             'finished_at' => $this->finished_at?->toIso8601String(),
             ...(($regraded = $this->regraded()) !== null ? ['regraded_at' => (string) $regraded['at']] : []),
+            ...($this->practising() ? ['practice' => true] : []),
         ];
+    }
+
+    /** Practice of the questions missed in a try (Attempts::start), not a try at it. */
+    public function practising(): bool
+    {
+        return (bool) (($this->choices ?? [])['focus'] ?? false);
     }
 }

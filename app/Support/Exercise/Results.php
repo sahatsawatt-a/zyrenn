@@ -22,6 +22,8 @@ final class Results
     {
         $done = $exercise->attempts()
             ->whereNotNull('finished_at')
+            // Practice of the ones missed isn't a try at it
+            ->whereNull('choices->focus')
             ->with('user:id,name,email')
             ->orderBy('id')
             ->get();

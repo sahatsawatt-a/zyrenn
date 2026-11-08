@@ -90,11 +90,15 @@ final class Attempts
     /**
      * Their try: the one still going, or a new one if they have tries left.
      * Where the exercise lets them choose, a new one shows its answers as
-     * they said (`$reveal`, after "each" question or at the "end").
+     * they said (`$reveal`, after "each" question or at the "end"). Given
+     * `$only`, a new one asks only those questions -- the ones they missed,
+     * practised again -- and counts as practice, not as a try at it.
+     *
+     * @param  list<string>|null  $only
      */
-    public static function start(Exercise $exercise, User|Guest $who, ?string $reveal = null): ExerciseAttempt
+    public static function start(Exercise $exercise, User|Guest $who, ?string $reveal = null, ?array $only = null): ExerciseAttempt
     {
-        return DB::transaction(function () use ($exercise, $who, $reveal) {
+        return DB::transaction(function () use ($exercise, $who, $reveal, $only) {
             // One at a time per person, even from two tabs at once; guests,
             // who have no row of their own, wait on the exercise's
             $who instanceof User
@@ -127,11 +131,14 @@ final class Attempts
 
             $attempt->seed = self::seed($exercise, $who);
             $attempt->drawn = Values::drawnFor($exercise->live(), $attempt->seed) ?: null;
-            // When its answers show, as they chose; the questions it asks, when only some
-            $picked = self::picked($exercise, $attempt->seed);
+            // When its answers show, as they chose; the questions it asks, when
+            // only some; and whether it is practice of the ones they missed
+            $focus = $only !== null ? self::focus($exercise, $only) : null;
+            $picked = $focus ?? self::picked($exercise, $attempt->seed);
             $attempt->choices = array_filter([
                 'reveal' => $exercise->rules()['choose'] && in_array($reveal, Settings::CHOICES, true) ? $reveal : null,
                 'picked' => $picked,
+                'focus' => $focus !== null ? true : null,
             ], fn (mixed $one) => $one !== null) ?: null;
             $attempt->total = self::total(self::only($exercise->live(), $picked));
             $attempt->started_at = Carbon::now();
@@ -185,6 +192,31 @@ final class Attempts
         }
 
         return $picked;
+    }
+
+    /**
+     * The questions asked again for practice, in the exercise's order: only
+     * where tries and time aren't limited, so practice can't stand in for a
+     * try, and only questions it has.
+     *
+     * @param  list<string>  $only
+     * @return list<string>
+     */
+    private static function focus(Exercise $exercise, array $only): array
+    {
+        $rules = $exercise->rules();
+
+        if ($rules['attempts'] !== null || $rules['minutes'] !== null) {
+            throw new ExerciseProblem('Practising the ones you missed needs an exercise with no limit on tries or time.');
+        }
+
+        $ids = array_values(array_filter(array_column($exercise->live(), 'id'), fn (string $id) => in_array($id, $only, true)));
+
+        if ($ids === []) {
+            throw new ExerciseProblem('None of those questions are in this exercise now.');
+        }
+
+        return $ids;
     }
 
     /**

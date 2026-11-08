@@ -6,6 +6,7 @@ import {
     Lightbulb,
     RotateCcw,
     Send,
+    Target,
     Timer,
     X,
 } from '@lucide/vue';
@@ -597,6 +598,37 @@ async function handIn() {
     }
 }
 
+// Handed in: the ones not wholly right, to practise again on their own --
+// where tries and time aren't limited, as practice isn't a try at it
+const missed = computed(() =>
+    result.value &&
+    props.doer.kept &&
+    settings.value.attempts === null &&
+    !settings.value.minutes
+        ? props.doing.questions
+              .filter(
+                  (q) =>
+                      (result.value!.marks[q.id] as Mark | undefined)?.right ===
+                      false,
+              )
+              .map((q) => q.id)
+        : [],
+);
+
+/** The ones missed, as a short try of their own. */
+async function practiseMissed() {
+    busy.value = true;
+
+    try {
+        const started = await props.doer.start(startsWith(), missed.value);
+        emit('reloaded', started.doing);
+    } catch (thrown) {
+        fail(thrown);
+    } finally {
+        busy.value = false;
+    }
+}
+
 /** Another try: the exercise sent again, in the order the new try shows it. */
 async function again() {
     busy.value = true;
@@ -971,6 +1003,16 @@ const when = (iso: string | null) =>
             >
                 <RotateCcw /> Try again
             </Button>
+            <Button
+                v-if="missed.length && timing?.state !== 'after'"
+                size="sm"
+                variant="outline"
+                :disabled="busy"
+                data-test="exercise-practise-missed"
+                @click="practiseMissed"
+            >
+                <Target /> Practise the {{ missed.length }} I missed
+            </Button>
         </div>
 
         <!-- Their own tries, behind a click -->
@@ -995,7 +1037,15 @@ const when = (iso: string | null) =>
                     class="flex gap-2"
                 >
                     <span class="tabular-nums">{{ one.percent }}%</span>
-                    <span v-if="one.passed" class="text-success">passed</span>
+                    <span
+                        v-if="one.practice"
+                        class="text-muted-foreground"
+                        data-test="exercise-try-practice"
+                        >practice</span
+                    >
+                    <span v-else-if="one.passed" class="text-success"
+                        >passed</span
+                    >
                     <span
                         v-if="one.regraded_at"
                         class="text-muted-foreground"
