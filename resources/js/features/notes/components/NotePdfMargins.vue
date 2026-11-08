@@ -75,7 +75,7 @@ const set = (patch: Partial<PdfMargins>) =>
                 <code class="text-foreground">{pages}</code>,
                 <code class="text-foreground">{title}</code> and
                 <code class="text-foreground">{date}</code> are filled in on
-                each page. Kept for this note in this browser.
+                each page. Kept on the note for everyone who prints it.
             </p>
             <Label class="flex items-center gap-2 text-sm font-normal">
                 <Switch

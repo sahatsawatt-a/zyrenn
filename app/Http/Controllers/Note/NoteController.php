@@ -110,6 +110,8 @@ class NoteController extends Controller
                 'edited_by' => $note->editor?->name,
                 // Its public link, while it is shared
                 'share_url' => $note->shareUrl(),
+                // Its PDF's own header and footer, when it has them
+                'pdf_margins' => $note->pdf_margins,
             ],
             'breadcrumbs' => self::crumbs($note->folder),
             // Its place among its folder's notes, when they are kept in order

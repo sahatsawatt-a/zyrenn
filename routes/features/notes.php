@@ -6,6 +6,7 @@ use App\Http\Controllers\Note\NoteExportController;
 use App\Http\Controllers\Note\NoteFolderController;
 use App\Http\Controllers\Note\NoteMarkdownController;
 use App\Http\Controllers\Note\NotePdfController;
+use App\Http\Controllers\Note\NotePdfMarginsController;
 use App\Http\Controllers\Note\NoteShareController;
 use App\Http\Controllers\Note\NoteTextController;
 use App\Http\Controllers\Note\NoteValueController;
@@ -35,6 +36,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Shared with anyone who has its link, or no longer
     Route::post('notes/{note}/share', [NoteShareController::class, 'store'])->name('notes.share.store');
     Route::delete('notes/{note}/share', [NoteShareController::class, 'destroy'])->name('notes.share.destroy');
+    // Its PDF's own header and footer, kept for everyone
+    Route::put('notes/{note}/pdf-margins', NotePdfMarginsController::class)->name('notes.pdf-margins');
     // What its live values, {{ … }}, come to now
     Route::post('notes/{note}/values', NoteValueController::class)->name('notes.values');
     // What they can name: the owner's tables and trips, and the functions

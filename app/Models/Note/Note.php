@@ -177,6 +177,8 @@ class Note extends Model
             'content' => 'array',
             'is_wide' => 'boolean',
             'shared_at' => 'datetime',
+            // Its PDF's own header and footer, and page numbers (NotePdfMarginsController)
+            'pdf_margins' => 'array',
         ];
     }
 

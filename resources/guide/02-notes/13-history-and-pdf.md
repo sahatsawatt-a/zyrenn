@@ -60,3 +60,5 @@ The **⋯** menu, at the right end of the bar, holds **Full width** for the note
 ## Paper and margins
 
 The PDF preview also chooses the paper (A4, A3, A5, Letter or Legal), **Upright** or **Sideways**, and **Narrow**, **Normal** or **Wide** margins. It prints again as you change them, and stays as you last had it.
+
+**Header and footer**, in the same bar, puts the note's own words at the top and bottom of each page: `{page}`, `{pages}`, `{title}` and `{date}` are filled in. **Page numbers in the corner** turns them off. These are kept on the note, so everyone who prints it gets them. In a project, its editors set them. Viewers can try some for their own print, but they aren't kept. Changing them doesn't count as an edit to the note.

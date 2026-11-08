@@ -1,6 +1,6 @@
 /**
  * A note's own header and footer on its PDF, and whether its pages are
- * numbered: kept for each note in this browser, sent with each print, and
+ * numbered: kept on the note for everyone (NotePdfMarginsController), sent with each print, and
  * drawn by the print page in the paper's margins (print.css's @page boxes,
  * which read the CSS values made here).
  */

@@ -19,7 +19,7 @@ import NoteToolbar from '@/features/notes/components/NoteToolbar.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
 import { deliver, fetchExport } from '@/lib/exporting';
-import { formatRelativeTime } from '@/lib/utils';
+import { formatRelativeTime, xsrfToken } from '@/lib/utils';
 import PdfPreview from '@/components/media/PdfPreview.vue';
 import NotePdfMargins from '@/features/notes/components/NotePdfMargins.vue';
 import NotePdfPage from '@/features/notes/components/NotePdfPage.vue';
@@ -42,6 +42,7 @@ import {
     index as ownIndex,
     markdown,
     pdf,
+    pdfMargins as pdfMarginsRoute,
     show,
     copy as copyNote,
     text as noteText,
@@ -63,6 +64,8 @@ type Note = {
     edited_by: string | null;
     // Its public link, while it is shared to read
     share_url: string | null;
+    // Its PDF's own header and footer, when it has them
+    pdf_margins?: PdfMargins | null;
 };
 
 const props = defineProps<{
@@ -250,14 +253,65 @@ const pdfPage = useLocalStorage<PdfPage>('zyrenn.pdfPage', {
     margin: 'normal',
 });
 
-// This note's own header and footer, and whether its pages are numbered;
-// printed again a moment after the typing stops, not at every key
-const pdfMargins = useLocalStorage<PdfMargins>(
-    `zyrenn.pdfMargins.${props.note.ref_id}`,
-    { ...NO_MARGINS },
-    { mergeDefaults: true },
-);
+// This note's own header and footer, and whether its pages are numbered:
+// kept on the note for everyone who prints it, saved by those who may change
+// it, and printed again a moment after the typing stops, not at every key.
+// Before they were kept on the note, each browser kept its own: one kept
+// here is taken up while the note has none
+const browsersMargins = (): Partial<PdfMargins> => {
+    try {
+        const kept = localStorage.getItem(
+            `zyrenn.pdfMargins.${props.note.ref_id}`,
+        );
+
+        return kept ? (JSON.parse(kept) as Partial<PdfMargins>) : {};
+    } catch {
+        return {};
+    }
+};
+const marginsSaid = (margins: PdfMargins) =>
+    JSON.stringify({
+        header: margins.header,
+        footer: margins.footer,
+        numbers: margins.numbers,
+    });
+const pdfMargins = ref<PdfMargins>({
+    ...NO_MARGINS,
+    ...(props.note.pdf_margins ?? browsersMargins()),
+});
 const pdfMarginsSettled = refDebounced(pdfMargins, 700);
+let marginsKept = marginsSaid({ ...NO_MARGINS, ...props.note.pdf_margins });
+
+watch(pdfMarginsSettled, async (now) => {
+    const said = marginsSaid(now);
+
+    if (!editable || printing || said === marginsKept) {
+        return;
+    }
+
+    marginsKept = said;
+
+    try {
+        const answer = await fetch(pdfMarginsRoute.url(props.note.ref_id), {
+            method: 'PUT',
+            headers: {
+                Accept: 'application/json',
+                'Content-Type': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': xsrfToken(),
+            },
+            body: said,
+        });
+
+        if (!answer.ok) {
+            throw new Error(String(answer.status));
+        }
+    } catch {
+        // Tried again with the next change
+        marginsKept = '';
+        toast.error('The header and footer weren’t saved.');
+    }
+});
 
 const PDF_STYLE_KEY = 'zyrenn.pdfStyle';
 const pdfStyle = ref<PdfStyle>('simple');
