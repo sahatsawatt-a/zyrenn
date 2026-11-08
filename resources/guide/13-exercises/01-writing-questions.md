@@ -17,6 +17,14 @@
 | **Fill in the blanks**             | types in each gap    | Automatically, each gap as words or as a number                      |
 | **Robot challenge**                | programs a robot     | On the server, by running their program in the physics               |
 
+## Pictures and tables
+
+Under a question's words, and under its **Why**, are **Picture** and **Table**.
+
+- **Picture** opens the picture picker: upload one from your computer, pick one from the Drive, or paste a link. It goes in where the cursor is.
+- **Table** puts in a table of 2, 3 or 4 columns, with a heading row and two rows to fill in. Write in its cells, and add a row by copying a line.
+- Both go in as Markdown, and are drawn beneath the box as the person doing it will see them. A wide table scrolls sideways on a phone.
+
 ## Examples of each kind
 
 | Kind                   | Example question                        | Answer                          |

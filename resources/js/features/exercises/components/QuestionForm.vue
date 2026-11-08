@@ -150,6 +150,7 @@ const numberFormula = computed({
 });
 
 const promptBox = useTemplateRef<HTMLTextAreaElement>('promptBox');
+const whyBox = useTemplateRef<HTMLTextAreaElement>('whyBox');
 
 // ---- a number ----
 
@@ -248,6 +249,7 @@ const { drawn, unreachable } = useDrawnWords(
                 :box="promptBox"
                 :names="valueNames"
                 :blanks="question.kind === 'blanks'"
+                media
             />
             <DrawnWords :doc="drawn.prompt" data-test="question-drawn-prompt" />
         </div>
@@ -817,6 +819,7 @@ const { drawn, unreachable } = useDrawnWords(
             <label class="grid gap-1 text-xs font-medium">
                 Why
                 <textarea
+                    ref="whyBox"
                     v-model="question.why"
                     rows="2"
                     :class="textArea"
@@ -824,6 +827,13 @@ const { drawn, unreachable } = useDrawnWords(
                     data-test="question-why"
                 />
             </label>
+            <QuestionWordsHelp
+                v-model="question.why"
+                :box="whyBox"
+                :names="valueNames"
+                media
+                tests="question-why-words"
+            />
             <DrawnWords :doc="drawn.why" data-test="question-drawn-why" />
         </div>
 
