@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import { HardDrive } from '@lucide/vue';
+import { useTemplateRef } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import JsonField from '@/components/formula/JsonField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import HtmlPreview from '@/features/workflow/components/editor/HtmlPreview.vue';
 import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
+import { SNIPPETS } from '@/features/workflow/codeSnippets';
 import {
     formulaNames,
     type Sample,
@@ -27,19 +29,27 @@ const props = defineProps<{
     samples?: Sample[];
     // The workflow it is in, for that preview
     workflow: string | null;
+    // A Run code step's language, for its code's colours, names and snippets
+    codeLanguage?: string;
 }>();
 
 const emit = defineEmits<{ set: [next: unknown]; choose: [] }>();
 
 const text = () => String(props.value ?? '');
 
-// In code, Tab sets in rather than leaving the box
-function indent(event: KeyboardEvent) {
-    const box = event.target as HTMLTextAreaElement;
-    const at = box.selectionStart;
+// Code: written in the shared code editor, coloured as its language, the
+// test data's names offered as code, with pieces of code to start from
+const codeBox = useTemplateRef<{ insert: (text: string) => void }>('codeBox');
+const lang = () => (props.codeLanguage === 'python' ? 'python' : 'javascript');
 
-    box.setRangeText('    ', at, box.selectionEnd, 'end');
-    emit('set', box.value);
+function startFrom(event: Event) {
+    const select = event.target as HTMLSelectElement;
+    const snippet = SNIPPETS[lang()][Number(select.value)];
+    select.value = '';
+
+    if (snippet) {
+        codeBox.value?.insert(snippet.code);
+    }
 }
 
 const jsonProblem = (text: unknown) => {
@@ -62,20 +72,37 @@ const jsonProblem = (text: unknown) => {
 <template>
     <!-- Code: as it is written, its lines unbroken -->
     <div v-if="setting.type === 'code'" class="grid grid-cols-1 gap-2">
-        <Label :for="`setting-${setting.name}`">{{ setting.label }}</Label>
-        <textarea
+        <div class="flex items-center justify-between gap-2">
+            <Label>{{ setting.label }}</Label>
+            <select
+                v-if="editable"
+                class="border-input bg-background h-7 max-w-48 rounded-md border px-2 text-xs"
+                aria-label="Start from a piece of code"
+                data-test="code-snippet"
+                @change="startFrom"
+            >
+                <option value="">Start from…</option>
+                <option
+                    v-for="(snippet, at) in SNIPPETS[lang()]"
+                    :key="snippet.label"
+                    :value="at"
+                >
+                    {{ snippet.label }}
+                </option>
+            </select>
+        </div>
+        <CodeEditor
             :id="`setting-${setting.name}`"
-            :value="text()"
-            rows="14"
-            wrap="off"
-            :class="textBox"
-            class="leading-relaxed"
-            data-takes-data="formula"
-            :disabled="!editable"
-            spellcheck="false"
-            autocapitalize="off"
-            @keydown.tab.exact.prevent="indent"
-            @input="emit('set', ($event.target as HTMLTextAreaElement).value)"
+            ref="codeBox"
+            :key="lang()"
+            :model-value="text()"
+            :language="lang()"
+            :label="setting.label"
+            :readonly="!editable"
+            :names="formulaNames(samples ?? [])"
+            :height="320"
+            data-test="setting-code-editor"
+            @update:model-value="emit('set', $event)"
         />
     </div>
 

@@ -129,9 +129,12 @@ const failedStep = await runBoard(
         await settings.locator('#setting-language').click();
         await page.getByRole('option', { name: 'Python' }).click();
         await soon('in Python, the code starts again as Python', async () =>
-            (await settings.locator('#setting-code').inputValue()).startsWith(
-                '# trigger',
-            ),
+            (
+                await settings
+                    .locator('[data-test="setting-code-editor"] .cm-content')
+                    .innerText()
+                    .catch(() => '')
+            ).startsWith('# trigger'),
         );
         check(
             'and JavaScript’s libraries are not offered to it',

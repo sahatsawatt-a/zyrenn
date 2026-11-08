@@ -420,6 +420,9 @@ const zones: string[] =
                     :html="isHtml(setting)"
                     :samples="samples"
                     :workflow="workflowRef"
+                    :code-language="
+                        String(step.config.language ?? 'javascript')
+                    "
                     @set="set(setting, $event)"
                     @choose="choosing = setting"
                 />

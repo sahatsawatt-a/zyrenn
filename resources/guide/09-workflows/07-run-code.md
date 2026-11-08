@@ -21,6 +21,12 @@ return {
 - It can only work things out: it reaches no network and no files.
 - **Stop it after, in seconds** ends it if it runs too long: at most 30, unless the app's admins have allowed more.
 
+## Writing the code
+
+The code box is a code editor: lines numbered, the language coloured, brackets closed as they are opened, Tab to indent, Ctrl+F to find. As you type a name such as `trigger.or`, it offers the names the step's test data has, written as the language reads them: `trigger.order.total` in JavaScript, `trigger["order"]["total"]` in Python. Run the workflow once, or press **Run this step**, for there to be test data; Ctrl+Space offers them without typing.
+
+**Start from…**, above the box on the right, puts a piece of code in where the cursor is, in the step's language: counting the words in a text, adding up a list, keeping only some of a list, the days until a date, picking some fields. Change it to fit what came before.
+
 ## Language
 
 **Language** is the first setting in the step's panel on the right, above the code box. It offers **JavaScript**, which a step starts with, and **Python**. Use Python when the work is easier to say that way, or when you want a Python package.

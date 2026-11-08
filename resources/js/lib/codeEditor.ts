@@ -2,7 +2,7 @@ import type { Completion, CompletionContext } from '@codemirror/autocomplete';
 import { indentWithTab } from '@codemirror/commands';
 import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
-import { syntaxHighlighting } from '@codemirror/language';
+import { StreamLanguage, syntaxHighlighting } from '@codemirror/language';
 import { Compartment, EditorState, Transaction } from '@codemirror/state';
 import {
     Decoration,
@@ -24,8 +24,112 @@ import {
 // opened (CodeEditor.vue imports this), so no other page carries it. Its
 // colours are classes (tok-*), set in CodeEditor.vue for light and dark.
 
-// OpenSCAD is coloured as JavaScript, which it reads much like
-export type Language = 'html' | 'design' | 'openscad' | 'arduino';
+// OpenSCAD is coloured as JavaScript, which it reads much like; a Run code
+// step's JavaScript and Python offer the workflow's names as code
+export type Language =
+    | 'html'
+    | 'design'
+    | 'openscad'
+    | 'arduino'
+    | 'javascript'
+    | 'python';
+
+// Python's words, coloured: enough to read a Run code step by
+const PYTHON_KEYWORDS = new Set(
+    'and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(
+        ' ',
+    ),
+);
+const PYTHON_ATOMS = new Set(['None', 'True', 'False']);
+const QUOTES = ['"""', "'''", '"', "'"];
+
+export const python = StreamLanguage.define<{ inString: string | null }>({
+    name: 'python',
+    startState: () => ({ inString: null }),
+    token(stream, state) {
+        if (state.inString) {
+            while (!stream.eol()) {
+                if (stream.match(state.inString)) {
+                    state.inString = null;
+
+                    return 'string';
+                }
+
+                stream.next();
+            }
+
+            return 'string';
+        }
+
+        if (stream.eatSpace()) {
+            return null;
+        }
+
+        if (stream.match('#')) {
+            stream.skipToEnd();
+
+            return 'comment';
+        }
+
+        // A string; a long one stays open across lines until it is closed
+        stream.match(/^[rbfu]{0,2}(?=["'])/i);
+        const mark = QUOTES.find((one) => stream.match(one));
+
+        if (mark) {
+            while (!stream.eol()) {
+                if (stream.match(mark)) {
+                    return 'string';
+                }
+
+                if (stream.next() === '\\') {
+                    stream.next();
+                }
+            }
+
+            if (mark.length === 3) {
+                state.inString = mark;
+            }
+
+            return 'string';
+        }
+
+        if (stream.match(/^\d[\d_]*(\.\d+)?([eE][+-]?\d+)?/)) {
+            return 'number';
+        }
+
+        const word = stream.match(/^[A-Za-z_]\w*/) as RegExpMatchArray | null;
+
+        if (word) {
+            return PYTHON_KEYWORDS.has(word[0])
+                ? 'keyword'
+                : PYTHON_ATOMS.has(word[0])
+                  ? 'atom'
+                  : 'variableName';
+        }
+
+        stream.next();
+
+        return null;
+    },
+});
+
+/**
+ * A workflow's names (trigger.order.total, node("key").rows) as code reads
+ * them: as they are in JavaScript; in Python, where data is a dict,
+ * trigger["order"]["total"].
+ */
+export function asCode(
+    name: string,
+    language: 'javascript' | 'python',
+): string {
+    if (language === 'javascript') {
+        return name;
+    }
+
+    const [head, ...rest] = name.split(/\.(?![^(]*\))/);
+
+    return head + rest.map((part) => `["${part}"]`).join('');
+}
 
 export type Made = {
     view: EditorView;
@@ -119,6 +223,32 @@ export function makeEditor(
         };
     }
 
+    // In a Run code step's code: the workflow's names, as the word typed goes on
+    function inCode(context: CompletionContext) {
+        const before = context.matchBefore(/[\w."()[\]]*$/);
+
+        if (
+            !before ||
+            offered.length === 0 ||
+            (before.from === before.to && !context.explicit)
+        ) {
+            return null;
+        }
+
+        return {
+            from: before.from,
+            options: offered.map((name): Completion => ({
+                label: asCode(
+                    name,
+                    language === 'python' ? 'python' : 'javascript',
+                ),
+                type: 'variable',
+                detail: 'from the test data',
+            })),
+            validFor: /^[\w."()[\]]*$/,
+        };
+    }
+
     const view = new EditorView({
         parent,
         state: EditorState.create({
@@ -128,10 +258,14 @@ export function makeEditor(
                 keymap.of([indentWithTab]),
                 language === 'html'
                     ? html({ autoCloseTags: true, matchClosingTags: true })
-                    : // OpenSCAD and an Arduino's C++ read near enough as JavaScript
-                      language === 'openscad' || language === 'arduino'
-                      ? javascript()
-                      : designLanguage,
+                    : language === 'python'
+                      ? python
+                      : // OpenSCAD and an Arduino's C++ read near enough as JavaScript
+                        language === 'openscad' ||
+                          language === 'arduino' ||
+                          language === 'javascript'
+                        ? javascript()
+                        : designLanguage,
                 syntaxHighlighting(classHighlighter),
                 formulaMarks,
                 // Offered beside the language's own -- HTML's tags and names
@@ -140,7 +274,10 @@ export function makeEditor(
                         autocomplete:
                             language === 'design'
                                 ? designCompletions(() => offered)
-                                : inFormula,
+                                : language === 'javascript' ||
+                                    language === 'python'
+                                  ? inCode
+                                  : inFormula,
                     },
                 ]),
                 marking.of([]),

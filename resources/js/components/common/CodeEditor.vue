@@ -92,6 +92,8 @@ watch(
 defineExpose({
     /** The cursor to a line (from 1), scrolled to; focused unless said. */
     goTo: (line: number, focus = true) => made?.goTo(line, focus),
+    /** Text put in where the cursor is (a snippet chosen). */
+    insert: (text: string) => made?.insert(text),
 });
 
 // A part of the test data clicked in (useDataInsert), where the cursor is
