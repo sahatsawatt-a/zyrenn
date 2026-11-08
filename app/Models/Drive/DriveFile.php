@@ -149,6 +149,9 @@ class DriveFile extends Model
 
         // Back from the trash: the lists showing it follow
         static::restored(fn (DriveFile $file) => Listed::changed($file));
+        // Back from the trash, it isn't shared: a link it had before stays dead
+        static::restored(fn (DriveFile $file) => $file->share_token === null
+            || $file->forceFill(['share_token' => null, 'share_until' => null])->saveQuietly());
 
         // Deleting puts it in the trash; its bytes go when it goes for good
         static::forceDeleted(function (DriveFile $file) {

@@ -57,6 +57,10 @@ class DriveShareController extends Controller
         // Ended: said so, rather than not found
         abort_if($file->share_until?->isPast(), 410, 'This link has ended.');
 
-        return $files->sendShared($request, $file);
+        $sent = $files->sendShared($request, $file);
+        // A link posted somewhere public isn't for search engines to keep
+        $sent->headers->set('X-Robots-Tag', 'noindex, nofollow');
+
+        return $sent;
     }
 }

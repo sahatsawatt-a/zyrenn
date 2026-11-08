@@ -50,9 +50,9 @@ class DriveShareTest extends TestCase
         $this->assertEqualsWithDelta(now()->addDays(7)->getTimestamp(), strtotime($shared['until']), 5);
         $this->assertFalse($shared['ended']);
 
-        // Opened by anyone with the link
+        // Opened by anyone with the link, and not for search engines to keep
         Auth::logout();
-        $this->get($shared['url'])->assertOk();
+        $this->get($shared['url'])->assertOk()->assertHeader('X-Robots-Tag', 'noindex, nofollow');
 
         // A week and a day later: said to have ended
         $this->travel(8)->days();
@@ -79,6 +79,13 @@ class DriveShareTest extends TestCase
 
         $again = $this->actingAs($user)->postJson(route('drive.files.share.store', $file), ['for' => '30d'])->json('shared.url');
         $this->assertNotSame($first, $again);
+
+        // Thrown away and brought back from the trash: its old link stays dead
+        $file->fresh()->delete();
+        DriveFile::withTrashed()->find($file->id)->restore();
+        Auth::logout();
+        $this->get($again)->assertNotFound();
+        $this->assertNull($file->fresh()->share_token);
     }
 
     public function test_only_who_may_change_it_shares_it_and_its_card_says_so()
