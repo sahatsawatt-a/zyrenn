@@ -494,7 +494,7 @@ final class Definition
                     $lines = CronSaid::lines((string) $value);
 
                     foreach ($lines as $at => $line) {
-                        if (! CronExpression::isValidExpression($line)) {
+                        if (! CronSaid::valid($line)) {
                             return [(count($lines) > 1 ? 'time '.($at + 1).' ' : 'it ').'is not a cron line, like "0 9 * * 1-5" for 9:00 on weekdays.'];
                         }
                     }

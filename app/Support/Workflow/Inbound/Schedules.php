@@ -44,14 +44,16 @@ final class Schedules
         $zone = in_array($zone, DateTimeZone::listIdentifiers(), true) ? $zone : (string) config('app.timezone');
         // One line, or several -- a time each -- any of them due
         $lines = CronSaid::lines((string) ($settings['cron'] ?? ''));
-        $lines = array_filter($lines, fn (string $line) => CronExpression::isValidExpression($line));
+        $lines = array_filter($lines, CronSaid::valid(...));
 
         if ($lines === []) {
             return 0;
         }
 
         $now = now($zone)->startOfMinute();
-        $due = array_filter($lines, fn (string $line) => (new CronExpression($line))->isDue($now));
+        $due = array_filter($lines, fn (string $line) => ($once = CronSaid::once($line, $zone))
+            ? $once->equalTo($now)
+            : (new CronExpression($line))->isDue($now));
 
         if ($due === []) {
             return 0;

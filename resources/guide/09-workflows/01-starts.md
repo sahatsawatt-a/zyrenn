@@ -15,6 +15,7 @@ Runs at a time: every hour, weekdays at 9:00, the first of the month. In the ste
 - **How often:** every few minutes (every 1, 2, 5, 10, 15, 20 or 30), every hour (at a minute past it), every day, on some days of the week, or once a month. Then the days, ticked (Mon to Sun), and the time.
 - **Pick each part (any schedule):** for anything else, pick each part on its own: the minutes, the hours, the days of the month, the months and the days of the week. Each can be **Every one**, **Every so many**, **Only these** (ticked) or **From … to …**. Ticking 8, 12 and 17 under the hours, for example, runs it three times a day.
 
+- **Once, on a date:** for a run on one day only, such as 3 March 2027 at 9:00: pick the date on the calendar, then the hour and minute. It runs that once, in the schedule's time zone, and never again. A schedule can mix it with other times.
 - **+ Add another time:** a schedule can run at several times, each picked the same way, such as weekdays at 8:15 and every day at 17:30. Each time is a row with **Remove**; two times that fall in the same minute run it once.
 
 What you pick is written as the schedule's cron line for you. **As a cron line**, folded under the choices, shows that line and lets you write it yourself; a line the choices can't say stays a line, with **Pick one instead** to start again by picking. Choose the **Time zone** the schedule is read in, in the same panel.

@@ -165,6 +165,7 @@ function pickCron(picked: string | null) {
                 <CronRow
                     :line="line"
                     :editable="editable"
+                    :once="several"
                     @set="setLine(at, $event)"
                 />
             </div>

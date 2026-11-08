@@ -109,6 +109,28 @@ class CronSaidTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_once_on_a_date_said_and_run_once()
+    {
+        // A Friday at 10:30 in Bangkok
+        Carbon::setTestNow(Carbon::parse('2026-11-06 10:30', 'Asia/Bangkok'));
+
+        $of = CronSaid::of("@once 2027-03-03T09:00\n0 9 * * 1", 'Asia/Bangkok');
+
+        $this->assertTrue($of['valid']);
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00 · Mondays at 9:00', $of['said']);
+        // Mondays first; the date's one time among them, in its turn
+        $this->assertSame(['2026-11-09T09:00:00+07:00', '2026-11-16T09:00:00+07:00', '2026-11-23T09:00:00+07:00'], $of['next']);
+        $this->assertSame(['2027-03-03T09:00:00+07:00'], CronSaid::of('@once 2027-03-03T09:00', 'Asia/Bangkok')['next']);
+
+        // Past, it runs no more
+        $this->assertSame([], CronSaid::of('@once 2026-01-01T09:00', 'Asia/Bangkok')['next']);
+
+        // A date that doesn't exist isn't one
+        $this->assertFalse(CronSaid::of('@once 2027-06-31T09:00')['valid']);
+        $this->assertFalse(CronSaid::of('@once tomorrow')['valid']);
+        Carbon::setTestNow();
+    }
+
     public function test_a_line_that_isnt_one_is_said_at_once()
     {
         foreach (['', '0 9 * *', '61 9 * * *', 'every day'] as $line) {

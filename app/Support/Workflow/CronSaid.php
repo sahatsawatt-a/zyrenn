@@ -36,7 +36,7 @@ final class CronSaid
         }
 
         foreach ($lines as $at => $line) {
-            if (! CronExpression::isValidExpression($line)) {
+            if (! self::valid($line)) {
                 $which = count($lines) > 1 ? ' (time '.($at + 1).')' : '';
 
                 return ['valid' => false, 'said' => "Not a schedule yet{$which}: five parts -- minute, hour, day, month, weekday -- such as \"0 9 * * 1-5\".", 'next' => [], 'zone' => $zone];
@@ -47,6 +47,15 @@ final class CronSaid
         $next = [];
 
         foreach ($lines as $line) {
+            // Once, on a date: its one time, while it is still to come
+            if ($once = self::once($line, $zone)) {
+                if ($once->isFuture()) {
+                    $next[$once->getTimestamp()] = $once->toIso8601String();
+                }
+
+                continue;
+            }
+
             $cron = new CronExpression($line);
             $from = Carbon::now($zone);
 
@@ -60,7 +69,7 @@ final class CronSaid
 
         return [
             'valid' => true,
-            'said' => implode(' · ', array_map(self::words(...), $lines)),
+            'said' => implode(' · ', array_map(fn (string $line) => self::words($line, $zone), $lines)),
             'next' => array_slice(array_values($next), 0, $count),
             'zone' => $zone,
         ];
@@ -78,9 +87,40 @@ final class CronSaid
         return array_values(array_filter($lines, fn (string $line) => $line !== ''));
     }
 
-    /** A valid cron line in words, short: "Every 5 minutes, 9:00–9:30". */
-    public static function words(string $line): string
+    /**
+     * A time a schedule runs at once, on a date -- "@once 2027-03-03T09:00",
+     * which a cron line can't say (it has no year) -- in the schedule's zone;
+     * null for any other line.
+     */
+    public static function once(string $line, ?string $zone = null): ?Carbon
     {
+        if (! preg_match('/^@once (\d{4}-\d{2}-\d{2}T\d{2}:\d{2})$/', trim($line), $m)) {
+            return null;
+        }
+
+        try {
+            $at = Carbon::createFromFormat('Y-m-d\TH:i', $m[1], $zone ?: (string) config('app.timezone'));
+        } catch (\Throwable) {
+            return null;
+        }
+
+        // A date that doesn't exist (the 31st of June) isn't one
+        return $at && $at->format('Y-m-d\TH:i') === $m[1] ? $at->startOfMinute() : null;
+    }
+
+    /** A line a schedule can run by: a cron line, or once, on a date. */
+    public static function valid(string $line): bool
+    {
+        return self::once($line) !== null || CronExpression::isValidExpression($line);
+    }
+
+    /** A valid cron line in words, short: "Every 5 minutes, 9:00–9:30". */
+    public static function words(string $line, ?string $zone = null): string
+    {
+        if ($once = self::once($line, $zone)) {
+            return 'Once, '.$once->format('D j M Y').' at '.$once->format('G:i');
+        }
+
         $parts = explode(' ', $line);
 
         if (count($parts) !== 5) {

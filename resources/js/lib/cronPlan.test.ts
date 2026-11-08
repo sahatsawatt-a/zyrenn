@@ -74,6 +74,26 @@ describe('a schedule picked', () => {
         }
     });
 
+    it('runs once on a date, a year and all, written apart from cron', () => {
+        const plan = {
+            ...plainPlan(),
+            often: 'once' as const,
+            on: '2027-03-03',
+            hour: 9,
+            minute: 5,
+        };
+
+        expect(toCron(plan)).toBe('@once 2027-03-03T09:05');
+        expect(fromCron('@once 2027-03-03T09:05')).toMatchObject({
+            often: 'once',
+            on: '2027-03-03',
+            hour: 9,
+            minute: 5,
+        });
+        // Tomorrow, until a date is picked
+        expect(plainPlan().on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    });
+
     it('reads Sunday written as 7 as Sunday', () => {
         expect(fromCron('0 9 * * 7')?.days).toEqual([0]);
     });

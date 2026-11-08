@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
+import DateTimeField from '@/components/common/DateTimeField.vue';
 import { Input } from '@/components/ui/input';
 import CronParts from '@/features/workflow/components/editor/CronParts.vue';
 import PickOne from '@/features/workflow/components/editor/PickOne.vue';
@@ -12,7 +13,13 @@ import type { CronPlan, Often } from '@/lib/cronPlan';
 // folded for experts and for what the choices can't say. A schedule has one
 // of these, or several (SettingCron).
 
-const props = defineProps<{ line: string; editable: boolean }>();
+const props = defineProps<{
+    line: string;
+    editable: boolean;
+    // Whether "Once, on a date" may be picked (a workflow's own schedule;
+    // a service's reads cron alone)
+    once?: boolean;
+}>();
 const emit = defineEmits<{ set: [line: string] }>();
 
 // ---- one of one's own, picked ----
@@ -93,6 +100,9 @@ const EVERY_MINUTE = Array.from({ length: 60 }, (_, m) => ({
                 :model-value="partsShown ? PARTS_CHOICE : shown.often"
                 :options="[
                     ...OFTEN,
+                    ...(once || shown.often === 'once'
+                        ? [{ value: 'once', label: 'Once, on a date' }]
+                        : []),
                     {
                         value: PARTS_CHOICE,
                         label: 'Pick each part (any schedule)',
@@ -220,7 +230,26 @@ const EVERY_MINUTE = Array.from({ length: 60 }, (_, m) => ({
                 </div>
 
                 <label
-                    v-if="['daily', 'weekly', 'monthly'].includes(shown.often)"
+                    v-if="shown.often === 'once'"
+                    class="flex items-center gap-2"
+                >
+                    On
+                    <DateTimeField
+                        :model-value="shown.on"
+                        label="On what date"
+                        :disabled="!editable"
+                        compact
+                        data-test="cron-on"
+                        @update:model-value="(on) => on && change({ on })"
+                    />
+                </label>
+
+                <label
+                    v-if="
+                        ['daily', 'weekly', 'monthly', 'once'].includes(
+                            shown.often,
+                        )
+                    "
                     class="flex items-center gap-2"
                 >
                     At

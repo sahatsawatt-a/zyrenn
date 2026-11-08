@@ -35,6 +35,7 @@ use App\Support\Workflow\RunStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -860,6 +861,26 @@ class WorkflowWorldTest extends TestCase
         $this->assertSame(0, Schedules::tick());
 
         $this->travelTo(now()->setTime(9, 1));
+        $this->assertSame(0, Schedules::tick());
+        $this->assertSame(1, $workflow->runs()->count());
+    }
+
+    public function test_a_schedule_once_on_a_date_runs_at_that_minute_in_its_zone()
+    {
+        $this->travelTo(Carbon::parse('2027-03-03 08:59:30', 'Asia/Bangkok'));
+        $user = User::factory()->create();
+        $workflow = $this->listening($user, $this->node('once', 'trigger.schedule', ['cron' => '@once 2027-03-03T09:00', 'timezone' => 'Asia/Bangkok']), [
+            $this->node('log', 'output.log', ['message' => 'Ran']),
+        ]);
+
+        $this->assertSame(0, Schedules::tick());
+
+        $this->travelTo(Carbon::parse('2027-03-03 09:00:10', 'Asia/Bangkok'));
+        $this->assertSame(1, Schedules::tick());
+        $this->work();
+
+        // And never again
+        $this->travelTo(Carbon::parse('2027-03-03 09:01:05', 'Asia/Bangkok'));
         $this->assertSame(0, Schedules::tick());
         $this->assertSame(1, $workflow->runs()->count());
     }

@@ -229,6 +229,37 @@ await runBoard(
             { timeout: 15000 },
         );
 
+        // ------------------------------------------- once, on a date
+        await settings.locator('[data-test="cron-time-add"]').click();
+        await soon(
+            'a second time again',
+            async () => (await rows.count()) === 2,
+        );
+        await choose(
+            page,
+            rows.nth(1).locator('[data-test="cron-often"]'),
+            'Once, on a date',
+        );
+        await soon(
+            'once, on a date: said with its date and year, and kept apart from cron',
+            async () =>
+                /· Once, \w{3} \d{1,2} \w{3} \d{4} at 9:00$/.test(
+                    await words.innerText(),
+                ) && /\n@once \d{4}-\d{2}-\d{2}T09:00$/.test(saved()),
+            async () =>
+                `${await words.innerText()} | ${JSON.stringify(saved())}`,
+            { timeout: 15000 },
+        );
+        check(
+            'with the app’s calendar for its date',
+            (await rows.nth(1).locator('[data-test="cron-on"]').count()) === 1,
+        );
+        await rows.nth(1).locator('[data-test="cron-time-remove"]').click();
+        await soon(
+            'and taken away again',
+            async () => (await rows.count()) === 1,
+        );
+
         await page.screenshot({ path: `${SHOTS}/cron-said.png` });
     },
     { canvas: false },

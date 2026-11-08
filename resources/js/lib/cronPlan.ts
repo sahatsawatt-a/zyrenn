@@ -3,7 +3,14 @@
 // one. A line the choices can't say (two times a day, a range of hours...)
 // reads as null, and is left as a line.
 
-export type Often = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly';
+export type Often =
+    | 'minutes'
+    | 'hourly'
+    | 'daily'
+    | 'weekly'
+    | 'monthly'
+    // Once, on a date (a year and all): "@once 2027-03-03T09:00", not cron
+    | 'once';
 
 export type CronPlan = {
     often: Often;
@@ -16,10 +23,21 @@ export type CronPlan = {
     days: number[];
     // Day of the month (monthly), 1 to 28
     date: number;
+    // The date it runs once on (once): "2027-03-03"
+    on: string;
 };
 
 export const EVERY = [1, 2, 5, 10, 15, 20, 30];
 export const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+const two = (n: number) => String(n).padStart(2, '0');
+
+/** Tomorrow's date, as a date field writes it: "2027-03-03". */
+const tomorrow = () => {
+    const day = new Date(Date.now() + 86400000);
+
+    return `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}`;
+};
 
 export const plainPlan = (): CronPlan => ({
     often: 'daily',
@@ -28,6 +46,7 @@ export const plainPlan = (): CronPlan => ({
     hour: 9,
     days: [],
     date: 1,
+    on: tomorrow(),
 });
 
 /** Days as cron writes them: "1-5" for weekdays, else a list. */
@@ -62,6 +81,8 @@ export function toCron(plan: CronPlan): string {
             return `${plan.minute} ${plan.hour} * * ${days === '*' ? '1' : days}`;
         case 'monthly':
             return `${plan.minute} ${plan.hour} ${plan.date} * *`;
+        case 'once':
+            return `@once ${plan.on}T${two(plan.hour)}:${two(plan.minute)}`;
     }
 }
 
@@ -95,6 +116,20 @@ const daysFrom = (field: string): number[] | null => {
 
 /** The plan a cron line is, when the choices can say it; else null. */
 export function fromCron(line: string): CronPlan | null {
+    const once = /^@once (\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(
+        line.trim(),
+    );
+
+    if (once) {
+        return {
+            ...plainPlan(),
+            often: 'once',
+            on: once[1],
+            hour: Number(once[2]),
+            minute: Number(once[3]),
+        };
+    }
+
     const fields = line.trim().split(/\s+/);
 
     if (fields.length !== 5) {
