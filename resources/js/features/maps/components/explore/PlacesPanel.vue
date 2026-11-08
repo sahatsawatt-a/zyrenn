@@ -5,6 +5,7 @@ import {
     Download,
     Eye,
     EyeOff,
+    MapPin,
     MoreHorizontal,
     Pencil,
     Plus,
@@ -12,12 +13,15 @@ import {
     Upload,
 } from '@lucide/vue';
 import { ref } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import IconPicker from '@/components/icons/IconPicker.vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { SavedPlace } from '@/lib/maps';
@@ -31,6 +35,23 @@ const props = defineProps<{ store: PlaceStore; editable: boolean }>();
 const emit = defineEmits<{ open: [place: SavedPlace] }>();
 
 const expanded = ref<Record<string, boolean>>({});
+
+// A right-click on a list or a place: its menu where it was clicked, in
+// place of the browser's -- a list's show or hide, rename and delete; a
+// place's open, move to another list and delete
+type List = PlaceStore['lists']['value'][number];
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
+const menuFor = ref<
+    { list: List; place?: never } | { place: SavedPlace; list?: never } | null
+>(null);
+
+function rightClicked(
+    event: MouseEvent,
+    on: NonNullable<typeof menuFor.value>,
+) {
+    menuFor.value = on;
+    menu.value?.openAt(event);
+}
 const naming = ref<string | null>(null);
 const nameDraft = ref('');
 const newList = ref('');
@@ -148,7 +169,11 @@ const upload = async (event: Event) => {
             :key="list.ref_id"
             class="border-b last:border-b-0"
         >
-            <div class="group flex items-center gap-2 px-4 py-2">
+            <div
+                class="group flex items-center gap-2 px-4 py-2"
+                data-test="place-list-row"
+                @contextmenu="rightClicked($event, { list })"
+            >
                 <button
                     type="button"
                     class="shrink-0"
@@ -253,7 +278,9 @@ const upload = async (event: Event) => {
                     v-for="place in store.placesIn(list.ref_id)"
                     :key="place.ref_id"
                     class="hover:bg-accent cursor-pointer py-1.5 pr-4 pl-12"
+                    data-test="place-row"
                     @click="emit('open', place)"
+                    @contextmenu="rightClicked($event, { place })"
                 >
                     <div class="truncate text-sm">{{ place.name }}</div>
                     <div
@@ -333,5 +360,73 @@ const upload = async (event: Event) => {
                 </p>
             </div>
         </template>
+
+        <RightClickMenu ref="menu">
+            <template v-if="menuFor?.list">
+                <DropdownMenuItem @select="store.toggle(menuFor.list.ref_id)">
+                    <template v-if="store.visible(menuFor.list.ref_id)">
+                        <EyeOff /> Hide on the map
+                    </template>
+                    <template v-else><Eye /> Show on the map</template>
+                </DropdownMenuItem>
+                <template v-if="editable">
+                    <DropdownMenuItem
+                        @select="rename(menuFor.list.ref_id, menuFor.list.name)"
+                    >
+                        <Pencil /> Rename
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant="destructive"
+                        @select="store.removeList(menuFor.list.ref_id)"
+                    >
+                        <Trash2 /> Delete
+                    </DropdownMenuItem>
+                </template>
+            </template>
+            <template v-else-if="menuFor?.place">
+                <DropdownMenuItem @select="emit('open', menuFor.place)">
+                    <MapPin /> Open
+                </DropdownMenuItem>
+                <template v-if="editable">
+                    <template
+                        v-if="
+                            store.lists.value.some(
+                                (one) => one.ref_id !== menuFor?.place?.list,
+                            )
+                        "
+                    >
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel class="text-xs font-normal"
+                            >Move to</DropdownMenuLabel
+                        >
+                        <DropdownMenuItem
+                            v-for="other in store.lists.value.filter(
+                                (one) => one.ref_id !== menuFor?.place?.list,
+                            )"
+                            :key="other.ref_id"
+                            @select="
+                                store.update(menuFor.place.ref_id, {
+                                    list: other.ref_id,
+                                })
+                            "
+                        >
+                            <span
+                                class="size-2.5 shrink-0 rounded-full"
+                                :style="{ backgroundColor: other.color }"
+                            />
+                            {{ other.name }}
+                        </DropdownMenuItem>
+                    </template>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant="destructive"
+                        @select="store.remove(menuFor.place.ref_id)"
+                    >
+                        <Trash2 /> Delete
+                    </DropdownMenuItem>
+                </template>
+            </template>
+        </RightClickMenu>
     </div>
 </template>
