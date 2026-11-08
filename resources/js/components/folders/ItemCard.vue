@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import { Folder } from '@lucide/vue';
+import { useTemplateRef } from 'vue';
 import type { Component } from 'vue';
 import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from './ItemActions.vue';
@@ -35,11 +36,15 @@ defineProps<{
 }>();
 
 defineEmits<{ rename: []; move: []; remove: [] }>();
+
+// Right-clicked, its menu opens there (ItemActions)
+const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
 </script>
 
 <template>
     <div
         class="group bg-card relative transition-all"
+        @contextmenu="actions?.openAt($event)"
         :class="[
             layout === 'grid'
                 ? 'hover:border-primary/40 flex flex-col rounded-xl border hover:shadow-sm'
@@ -144,6 +149,8 @@ defineEmits<{ rename: []; move: []; remove: [] }>();
         </Link>
 
         <ItemActions
+            ref="actions"
+            :href="href"
             :class="layout === 'grid' ? 'absolute top-3 right-3' : 'mx-2'"
             label="Actions"
             @rename="$emit('rename')"

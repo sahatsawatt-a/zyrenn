@@ -2,6 +2,7 @@
 import { Link } from '@inertiajs/vue3';
 import type { InertiaLinkProps } from '@inertiajs/vue3';
 import { Download, Folder } from '@lucide/vue';
+import { useTemplateRef } from 'vue';
 import Highlight from '@/components/common/Highlight.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import ItemActions from './ItemActions.vue';
@@ -19,11 +20,15 @@ defineProps<{
 }>();
 
 defineEmits<{ rename: []; move: []; remove: []; export: [] }>();
+
+// Right-clicked, its menu opens there (ItemActions)
+const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
 </script>
 
 <template>
     <div
         class="group bg-card hover:border-primary/40 relative flex items-center rounded-xl border transition-all hover:shadow-sm"
+        @contextmenu="actions?.openAt($event)"
         :class="{
             'border-primary! bg-primary/5 ring-primary/30 ring-2': over,
             'opacity-50': dragging,
@@ -54,6 +59,8 @@ defineEmits<{ rename: []; move: []; remove: []; export: [] }>();
         </Link>
 
         <ItemActions
+            ref="actions"
+            :href="href"
             class="mr-2"
             label="Folder actions"
             @rename="$emit('rename')"

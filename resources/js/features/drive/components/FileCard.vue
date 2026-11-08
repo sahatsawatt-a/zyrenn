@@ -16,7 +16,7 @@ import {
     SlidersHorizontal,
 } from '@lucide/vue';
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
 import { toast } from 'vue-sonner';
 import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from '@/components/folders/ItemActions.vue';
@@ -145,6 +145,9 @@ const icon = computed(
             model: Box,
         })[props.file.kind as string] ?? FileIcon,
 );
+
+// Right-clicked, its menu opens there (ItemActions)
+const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
 </script>
 
 <template>
@@ -157,6 +160,7 @@ const icon = computed(
             'border-primary! ring-primary/40 ring-2': chosen,
         }"
         :data-layout="layout ?? 'grid'"
+        @contextmenu="actions?.openAt($event)"
     >
         <!-- The tick that chooses it: over the picture, or first in a row -->
         <div
@@ -317,6 +321,7 @@ const icon = computed(
             </div>
 
             <ItemActions
+                ref="actions"
                 label="File actions"
                 @rename="$emit('rename')"
                 @move="$emit('move')"
