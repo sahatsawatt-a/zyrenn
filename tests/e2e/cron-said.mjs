@@ -2,7 +2,7 @@
 // own time zone: a line of one's own said ("Every 15 minutes, weekdays"),
 // changed and said again, a line that isn't one said at once -- and on a
 // phone. Makes a workflow for E2E_EMAIL, and takes it away again.
-import { runBoard, SHOTS, tinker } from './harness.mjs';
+import { open, runBoard, SHOTS, tinker } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 const TITLE = `e2e schedule ${RUN}`;
@@ -31,7 +31,8 @@ const choose = async (page, trigger, label) => {
 
 const opened = async (page) => {
     const base = new URL(page.url()).origin;
-    await page.goto(`${base}/workflows/${ref}`);
+    // (open: a page cut off by the network changing is asked for again)
+    await open(page, `${base}/workflows/${ref}`);
     await page.locator('[data-step="when"]').click();
     const settings = page.locator('[data-step-settings]');
     await settings.waitFor();
@@ -272,12 +273,12 @@ await runBoard(
         await soon(
             'a time once that has passed and not run is said to be missed, to run as soon as it can',
             async () =>
-                /: missed so far, runs as soon as it can$/.test(
+                (
                     await again
                         .locator('[data-test="cron-words"]')
                         .innerText()
-                        .catch(() => ''),
-                ),
+                        .catch(() => '')
+                ).endsWith(': missed so far, runs as soon as it can'),
             () =>
                 again
                     .locator('[data-test="cron-words"]')
