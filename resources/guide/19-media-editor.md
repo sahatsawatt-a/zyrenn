@@ -28,6 +28,11 @@ No files yet? **Add them in the Drive**. See [Files and folders](/guide/drive/fi
 
 A video among the pieces makes an MP4. Sounds alone make an M4A. A sound placed in a video shows black while it plays.
 
+### Title cards, and films of different shapes
+
+- **A title card** is words on a plain background, shown between pieces: in **Cut**, choose a piece and press **Add a title card after this**, then set **Its words** and how long it's **Shown for** (up to 10 seconds). It shows on the timeline and in the preview like any piece.
+- **Films of different shapes**, such as a phone's upright film beside a desktop's wide one, can each be shown whole instead of cut to fill the shape: in **Frame**, turn on **Fit each film whole, on a background** and choose its colour. Title cards are drawn on the same colour.
+
 ## Save it
 
 - **Save as new** keeps your original, and adds the result beside it.

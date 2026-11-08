@@ -41,6 +41,8 @@ Runs keep their films and pictures in the Drive. **Open its folder in the Drive*
 
 Under each film, **The film at a glance** opens a strip of pictures taken every few seconds. Each picture shows its time and the caption that was up then, so you can check the captions match the screen without playing the film. Click a picture to play the film from there. The strip is made a moment after a filmed run ends and kept in the run's Drive folder.
 
+**Join the films into one video**, on a filmed run, makes one video of the suite: an opening card with its name, then for each check a card with its name and the check's latest film, every film fitted whole on one background, whatever its shape. Filming one check again and joining again changes just that part. The video is kept in the run's Drive folder and opens in the media editor like any other edit, to change and make again.
+
 ## Slow sites
 
 If a site is slow, raise the suite's time limits in **Settings**, or set **Gives up after** on one step.

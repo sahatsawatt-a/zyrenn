@@ -16,6 +16,7 @@ import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import FilmStrip from './components/FilmStrip.vue';
+import FilmJoin from './components/FilmJoin.vue';
 import type { Chapter } from '@/components/media/VideoPlayer.vue';
 import PictureDialog from '@/features/chat/components/PictureDialog.vue';
 import { SPEEDS, seconds, shotUrl } from './types';
@@ -118,6 +119,13 @@ const toggle = (check: CheckResult) => {
 
     opened.value = next;
 };
+
+// A filmed run that has ended with films: they can be joined into one video
+const joinable = computed(
+    () =>
+        !['waiting', 'running'].includes(props.run.state) &&
+        props.run.results.some((check) => !!check.video),
+);
 
 // ------------------------------------------------------------ One film
 // The checks done one after another and filmed as one: the film once, at the
@@ -312,6 +320,8 @@ const show = (check: string, at: number) =>
             }}
             · {{ how }}
         </p>
+        <!-- A demo's films, joined into one video -->
+        <FilmJoin v-if="joinable" :key="run.ref_id" :run="run.ref_id" />
         <ul
             v-if="run.tickets.length"
             class="space-y-1 text-xs"

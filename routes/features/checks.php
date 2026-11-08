@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Browser\BrowserCheckController;
+use App\Http\Controllers\Browser\BrowserFilmJoinController;
 use App\Http\Controllers\Browser\TestRunController;
 use Illuminate\Support\Facades\Route;
 
@@ -29,6 +30,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('checks/suites/{suite}/runs', [BrowserCheckController::class, 'startRun'])->middleware('throttle:20,1')->name('checks.runs.store');
     Route::get('checks/runs/{browserRun}', [BrowserCheckController::class, 'showRun'])->name('checks.runs.show');
     Route::post('checks/runs/{browserRun}/stop', [BrowserCheckController::class, 'stopRun'])->name('checks.runs.stop');
+    // A demo's films joined into one video, and followed until made
+    Route::post('checks/runs/{browserRun}/join', [BrowserFilmJoinController::class, 'store'])->middleware('throttle:10,1')->name('checks.runs.join');
+    Route::get('checks/joins/{join}', [BrowserFilmJoinController::class, 'show'])->whereUuid('join')->name('checks.joins.show');
 
     // The most anyone's checks may wait: the app's admins set it
     Route::patch('admin/checks/limits', [BrowserCheckController::class, 'setLimits'])->name('admin.checks.limits');
