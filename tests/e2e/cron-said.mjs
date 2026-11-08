@@ -111,9 +111,12 @@ await runBoard(
             () => words.innerText(),
         );
 
+        // (as JSON: a schedule of several times is several lines)
         const saved = () =>
-            tinker(
-                `echo App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->definition['nodes'][0]['config']['cron'];`,
+            JSON.parse(
+                tinker(
+                    `echo json_encode(App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->definition['nodes'][0]['config']['cron']);`,
+                ),
             );
         const parts = settings.locator('[data-test="cron-parts"]');
         const ticks = (part) =>
@@ -174,6 +177,44 @@ await runBoard(
             async () =>
                 `${await words.innerText()} | ${await next.innerText()}`,
         );
+        // ------------------------------------- several times in one schedule
+        const rows = settings.locator('[data-test="cron-time-row"]');
+        await settings.locator('[data-test="cron-time-add"]').click();
+        await soon(
+            'another time is added, a row of its own',
+            async () => (await rows.count()) === 2,
+        );
+        await rows.nth(1).locator('[data-test="cron-time"]').fill('17:30');
+        await rows
+            .nth(1)
+            .locator('[data-test="cron-time"]')
+            .dispatchEvent('change');
+        await soon(
+            'set to 17:30, both are said and kept, a line each',
+            async () =>
+                (await words.innerText()) ===
+                    'Every 5 minutes, 9:00–9:30 · Every day at 17:30' &&
+                saved() === '0-30/5 9 * * *\n30 17 * * *',
+            async () =>
+                `${await words.innerText()} | ${JSON.stringify(saved())}`,
+            { timeout: 15000 },
+        );
+        check(
+            'its next runs are of both, the soonest first',
+            /9:00 ·.*9:05/.test(await next.innerText()) ||
+                /17:30/.test(await next.innerText()),
+            await next.innerText(),
+        );
+        await page.screenshot({ path: `${SHOTS}/cron-said-two.png` });
+        await rows.nth(1).locator('[data-test="cron-time-remove"]').click();
+        await soon(
+            'taken away again, one time is left',
+            async () =>
+                (await rows.count()) === 1 && saved() === '0-30/5 9 * * *',
+            saved,
+            { timeout: 15000 },
+        );
+
         await page.screenshot({ path: `${SHOTS}/cron-said.png` });
     },
     { canvas: false },

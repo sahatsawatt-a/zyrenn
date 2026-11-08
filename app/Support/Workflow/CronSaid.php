@@ -26,25 +26,56 @@ final class CronSaid
      *
      * @return array{valid: bool, said: string, next: list<string>, zone: string}
      */
-    public static function of(string $line, ?string $zone = null, int $count = 3): array
+    public static function of(string $text, ?string $zone = null, int $count = 3): array
     {
         $zone = in_array($zone, DateTimeZone::listIdentifiers(), true) ? $zone : (string) config('app.timezone');
-        $line = trim(preg_replace('/\s+/', ' ', $line) ?? '');
+        $lines = self::lines($text);
 
-        if ($line === '' || ! CronExpression::isValidExpression($line)) {
+        if ($lines === []) {
             return ['valid' => false, 'said' => 'Not a schedule yet: five parts -- minute, hour, day, month, weekday -- such as "0 9 * * 1-5".', 'next' => [], 'zone' => $zone];
         }
 
-        $cron = new CronExpression($line);
-        $next = [];
-        $from = Carbon::now($zone);
+        foreach ($lines as $at => $line) {
+            if (! CronExpression::isValidExpression($line)) {
+                $which = count($lines) > 1 ? ' (time '.($at + 1).')' : '';
 
-        for ($at = 0; $at < $count; $at++) {
-            $from = Carbon::instance($cron->getNextRunDate($from, 0, false, $zone));
-            $next[] = $from->toIso8601String();
+                return ['valid' => false, 'said' => "Not a schedule yet{$which}: five parts -- minute, hour, day, month, weekday -- such as \"0 9 * * 1-5\".", 'next' => [], 'zone' => $zone];
+            }
         }
 
-        return ['valid' => true, 'said' => self::words($line), 'next' => $next, 'zone' => $zone];
+        // The next runs of each line, together: the soonest, once each
+        $next = [];
+
+        foreach ($lines as $line) {
+            $cron = new CronExpression($line);
+            $from = Carbon::now($zone);
+
+            for ($at = 0; $at < $count; $at++) {
+                $from = Carbon::instance($cron->getNextRunDate($from, 0, false, $zone));
+                $next[$from->getTimestamp()] = $from->toIso8601String();
+            }
+        }
+
+        ksort($next);
+
+        return [
+            'valid' => true,
+            'said' => implode(' · ', array_map(self::words(...), $lines)),
+            'next' => array_slice(array_values($next), 0, $count),
+            'zone' => $zone,
+        ];
+    }
+
+    /**
+     * A schedule's lines: one, or several -- a time each, one to a line.
+     *
+     * @return list<string>
+     */
+    public static function lines(string $text): array
+    {
+        $lines = array_map(fn (string $line) => trim(preg_replace('/\s+/', ' ', $line) ?? ''), preg_split('/\R/', $text) ?: []);
+
+        return array_values(array_filter($lines, fn (string $line) => $line !== ''));
     }
 
     /** A valid cron line in words, short: "Every 5 minutes, 9:00–9:30". */

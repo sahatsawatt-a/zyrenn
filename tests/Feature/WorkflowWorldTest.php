@@ -864,6 +864,27 @@ class WorkflowWorldTest extends TestCase
         $this->assertSame(1, $workflow->runs()->count());
     }
 
+    public function test_a_schedule_with_several_times_runs_at_each_and_once_when_two_meet()
+    {
+        $this->travelTo(now()->setTime(9, 0, 10));
+        $user = User::factory()->create();
+        // 9:00 every day, 17:30 every day, and 9:00 on weekdays again: one line each
+        $workflow = $this->listening($user, $this->node('every', 'trigger.schedule', ['cron' => "0 9 * * *\n30 17 * * *\n0 9 * * 1-5"]), [
+            $this->node('log', 'output.log', ['message' => 'Ran']),
+        ]);
+
+        $this->assertSame(1, Schedules::tick());
+        $this->work();
+
+        $this->travelTo(now()->setTime(12, 0));
+        $this->assertSame(0, Schedules::tick());
+
+        $this->travelTo(now()->setTime(17, 30, 5));
+        $this->assertSame(1, Schedules::tick());
+        $this->work();
+        $this->assertSame(2, $workflow->runs()->count());
+    }
+
     // --- templates ---
 
     public function test_a_template_is_made_with_ones_own_connections_only()

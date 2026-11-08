@@ -90,6 +90,25 @@ class CronSaidTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_several_times_each_said_their_runs_together()
+    {
+        // A Friday at 10:30 in Bangkok
+        Carbon::setTestNow(Carbon::parse('2026-11-06 10:30', 'Asia/Bangkok'));
+
+        $of = CronSaid::of("15 8 * * 1-5\n30 17 * * 1-5", 'Asia/Bangkok');
+
+        $this->assertTrue($of['valid']);
+        $this->assertSame('Weekdays at 8:15 · Weekdays at 17:30', $of['said']);
+        // The soonest of both, in order: Friday 17:30, then Monday 8:15 and 17:30
+        $this->assertSame(['2026-11-06T17:30:00+07:00', '2026-11-09T08:15:00+07:00', '2026-11-09T17:30:00+07:00'], $of['next']);
+
+        // One that isn't a line: which time is said
+        $bad = CronSaid::of("0 9 * * *\nevery day");
+        $this->assertFalse($bad['valid']);
+        $this->assertStringStartsWith('Not a schedule yet (time 2)', $bad['said']);
+        Carbon::setTestNow();
+    }
+
     public function test_a_line_that_isnt_one_is_said_at_once()
     {
         foreach (['', '0 9 * *', '61 9 * * *', 'every day'] as $line) {

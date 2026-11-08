@@ -490,9 +490,20 @@ final class Definition
                     break;
 
                 case 'cron':
-                    return CronExpression::isValidExpression((string) $value)
-                        ? []
-                        : ['it is not a cron line, like "0 9 * * 1-5" for 9:00 on weekdays.'];
+                    // One line, or several (a time each): every one a cron line
+                    $lines = CronSaid::lines((string) $value);
+
+                    foreach ($lines as $at => $line) {
+                        if (! CronExpression::isValidExpression($line)) {
+                            return [(count($lines) > 1 ? 'time '.($at + 1).' ' : 'it ').'is not a cron line, like "0 9 * * 1-5" for 9:00 on weekdays.'];
+                        }
+                    }
+
+                    return match (true) {
+                        $lines === [] => ['it is not a cron line, like "0 9 * * 1-5" for 9:00 on weekdays.'],
+                        count($lines) > 10 => ['at most 10 times.'],
+                        default => [],
+                    };
 
                 case 'json':
                     $decoded = json_decode((string) $value, true);

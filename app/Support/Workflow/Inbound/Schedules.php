@@ -3,6 +3,7 @@
 namespace App\Support\Workflow\Inbound;
 
 use App\Models\Workflow\WorkflowListener;
+use App\Support\Workflow\CronSaid;
 use App\Support\Workflow\Ingest;
 use App\Support\Workflow\Listeners;
 use App\Support\Workflow\RunStatus;
@@ -41,15 +42,18 @@ final class Schedules
         $settings = $listener->settings ?? [];
         $zone = $settings['timezone'] ?? '';
         $zone = in_array($zone, DateTimeZone::listIdentifiers(), true) ? $zone : (string) config('app.timezone');
-        $cron = (string) ($settings['cron'] ?? '');
+        // One line, or several -- a time each -- any of them due
+        $lines = CronSaid::lines((string) ($settings['cron'] ?? ''));
+        $lines = array_filter($lines, fn (string $line) => CronExpression::isValidExpression($line));
 
-        if (! CronExpression::isValidExpression($cron)) {
+        if ($lines === []) {
             return 0;
         }
 
         $now = now($zone)->startOfMinute();
+        $due = array_filter($lines, fn (string $line) => (new CronExpression($line))->isDue($now));
 
-        if (! (new CronExpression($cron))->isDue($now)) {
+        if ($due === []) {
             return 0;
         }
 

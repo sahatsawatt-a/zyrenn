@@ -16,7 +16,8 @@ class CronSaidController extends Controller
     public function __invoke(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'line' => ['present', 'nullable', 'string', 'max:200'],
+            // One line, or several: a time each
+            'line' => ['present', 'nullable', 'string', 'max:2000'],
             'zone' => ['nullable', 'string', 'max:64'],
         ]);
 

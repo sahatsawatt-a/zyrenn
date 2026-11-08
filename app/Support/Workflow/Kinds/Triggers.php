@@ -103,7 +103,7 @@ final class Triggers
                 'inputs' => [],
                 'outputs' => [NodeTypes::OUT],
                 'config' => [
-                    ['name' => 'cron', 'label' => 'When', 'type' => 'cron', 'required' => true, 'default' => '0 9 * * 1-5', 'help' => 'A cron line: minute, hour, day, month, weekday. "0 9 * * 1-5" is 9:00 on weekdays; "*/15 * * * *" every quarter hour.'],
+                    ['name' => 'cron', 'label' => 'When', 'type' => 'cron', 'required' => true, 'default' => '0 9 * * 1-5', 'several' => true, 'help' => 'Pick when it runs. Add another time for a different time or day.'],
                     ['name' => 'timezone', 'label' => 'Time zone', 'type' => 'timezone', 'required' => false, 'help' => 'Left empty, the app\'s own.'],
                 ],
             ],
