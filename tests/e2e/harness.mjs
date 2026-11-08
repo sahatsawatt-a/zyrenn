@@ -423,6 +423,12 @@ export async function saved(page, timeout = 15000) {
 const BROWSER_NOISE =
     /GL Driver Message|GPU stall due to ReadPixels|WebGL: CONTEXT_LOST_WEBGL: loseContext|__laravel_vite_plugin__\/fonts\/.* was preloaded using link preload but not used|The AudioContext was not allowed to start|\b[WIE]\d{4} [\d:.]+ +\d+ [\w.]+\.cc:\d+\]|^INFO: Created TensorFlow Lite/;
 
+// What Chrome says when a page is left while its live socket (Echo) is still
+// connecting -- the page going, not the socket failing: a real failure says
+// it was refused, or how the handshake went wrong
+const LEFT_NOISE =
+    /WebSocket connection to .* failed: WebSocket is closed before the connection is established/;
+
 // What the dev server's own client says when a file is edited while a suite
 // runs -- someone else at work in the same checkout, not the app going wrong
 const DEV_SERVER_NOISE = /\/@vite\/client|^\[vite\] /;
@@ -741,7 +747,8 @@ export async function openBoard(path = '/demo/konva', size = {}) {
                     (message.type() === 'error' ||
                         message.type() === 'warning') &&
                     !BROWSER_NOISE.test(message.text()) &&
-                    !DEV_SERVER_NOISE.test(message.text())
+                    !DEV_SERVER_NOISE.test(message.text()) &&
+                    !LEFT_NOISE.test(message.text())
                 ) {
                     // (a resource that failed to load is named: the message
                     // only ever says that one did)
