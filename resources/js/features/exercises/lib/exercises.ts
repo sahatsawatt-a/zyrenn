@@ -42,6 +42,8 @@ export type Settings = {
     reveal: Reveal;
     // The one doing it picks, as a try starts, after each or at the end
     choose?: boolean;
+    // A bank: each try asks only this many of its questions; null for all
+    draw?: number | null;
     // The questions' order, for each try
     shuffle: boolean;
     // Each choice question's options (an order and pairs always are)

@@ -25,8 +25,10 @@ final class Doing
         // A try's own order; before one, the order it will have (one nobody
         // keeps, a new one each time it is opened)
         $seed = $open !== null ? $open->seed : ($who ? Attempts::seed($exercise, $who) : random_int(1, 2_000_000_000));
-        // Those whose values change, filled in as this try asks them
-        $questions = Values::allAsked($exercise->live(), $seed, $open->drawn ?? []);
+        // Those whose values change, filled in as this try asks them; asking
+        // only some, those this try drew or will draw
+        $picked = $open !== null ? (($open->choices ?? [])['picked'] ?? null) : Attempts::picked($exercise, $seed);
+        $questions = Attempts::only(Values::allAsked($exercise->live(), $seed, $open->drawn ?? []), is_array($picked) ? $picked : null);
         $window = Window::shown($rules, $open);
 
         if ($rules['shuffle']) {
@@ -38,7 +40,7 @@ final class Doing
             'title' => $exercise->title,
             'intro' => Questions::doc($exercise->intro),
             'settings' => $rules,
-            'total' => $exercise->total(),
+            'total' => Attempts::total($questions),
             'window' => $window,
             // Unseen until it has opened and, when timed, until the clock has started
             'questions' => ! $editable && ($window['state'] === 'before' || $window['must_start']) ? [] : array_map(fn (array $question) => Questions::shown($question, $seed, $rules['shuffle_options']), $questions),

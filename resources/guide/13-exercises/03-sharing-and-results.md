@@ -38,6 +38,16 @@ An exercise in a project belongs to the project. Its members can do it, and its 
 - For practice, leave it on **As each is answered**: seeing the right answer and why straight away keeps a mistake from being repeated on the next question.
 - For an exam, set **Once handed in** and leave the pick off, so nothing is shown until every question is done.
 
+## A question bank
+
+**Ask some of the questions each try**, under the settings in **Edit**, turns an exercise into a bank. Each try asks only that many of its questions, for example 15 of 40, drawn afresh each time, so trying again gives a different set.
+
+- The score counts only the questions that try asked: 12 right of 15 is 80%.
+- A try keeps the questions it drew. Adding questions later doesn't change it.
+- **Results** count each question over the tries that asked it. The spreadsheet leaves a cell empty where a try never asked that question.
+- Questions whose values change get new values in every try too, so a question can come back with different numbers.
+- For an exam, put every lesson's questions in one exercise, ask 60 of them, set the pass mark, and show answers **Once handed in**.
+
 ## Time limits and dates
 
 Under the settings in **Edit**:

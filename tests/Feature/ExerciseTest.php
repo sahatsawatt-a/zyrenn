@@ -13,6 +13,7 @@ use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\Guest;
 use App\Support\Exercise\Questions;
+use App\Support\Exercise\Results;
 use App\Support\Exercise\Settings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -135,7 +136,7 @@ class ExerciseTest extends TestCase
 
         $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
         $exercise->refresh();
-        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'choose' => false, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'choose' => false, 'draw' => null, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
         $this->assertCount(3, $exercise->live());
         $this->assertSame(3, $exercise->total());
 
@@ -238,6 +239,104 @@ class ExerciseTest extends TestCase
         // Never with answers that never show, and nothing else is taken
         $this->assertFalse($this->exercise($user, ['reveal' => 'never', 'choose' => true])->rules()['choose']);
         $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise), ['reveal' => 'never'])->assertUnprocessable();
+    }
+
+    /** A bank of five questions, one point each, of which each try asks `$draw`. */
+    private function bank(User $owner, int $draw): Exercise
+    {
+        $exercise = (new Exercise(['title' => 'Ohm\'s law bank']))->ownedBy($owner, $owner);
+        $exercise->questions = Questions::clean(array_map(fn (int $volts) => [
+            'id' => "q-{$volts}", 'kind' => 'number', 'prompt' => "{$volts} V across 1 Ω: how many amps?", 'answer' => $volts, 'why' => 'I = V / R.',
+        ], [1, 2, 3, 4, 5]));
+        $exercise->settings = ['draw' => $draw, 'reveal' => 'end'];
+        $exercise->save();
+
+        return $exercise;
+    }
+
+    public function test_a_bank_asks_each_try_only_some_of_its_questions_and_counts_only_those()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->bank($user, 2);
+
+        // Before a try: the two it will ask, worth two points
+        $doing = $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
+            ->assertJsonCount(2, 'questions')
+            ->assertJsonPath('total', 2)
+            ->json();
+        $shown = array_column($doing['questions'], 'id');
+
+        // Started, the same two, kept with it
+        $id = $this->start($user, $exercise);
+        $attempt = ExerciseAttempt::find($id);
+        $this->assertEqualsCanonicalizing($shown, $attempt->choices['picked']);
+        $this->assertSame(2, $attempt->total);
+
+        // Another of the bank isn't this try's to answer
+        $other = array_values(array_diff(['q-1', 'q-2', 'q-3', 'q-4', 'q-5'], $shown))[0];
+        $this->answer($user, $exercise, $id, $other, '1')->assertUnprocessable();
+
+        // One right of two: 50%, and only those two marked
+        $this->answer($user, $exercise, $id, $shown[0], substr($shown[0], 2))->assertOk();
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $id]))->assertOk()
+            ->assertJsonPath('attempt.score', 1)
+            ->assertJsonPath('attempt.total', 2)
+            ->assertJsonPath('attempt.percent', 50);
+        $this->assertEqualsCanonicalizing($shown, array_keys(ExerciseAttempt::find($id)->marks));
+
+        // A question added later changes nothing of what it asked
+        $exercise->questions = [...$exercise->questions, ...Questions::clean([['id' => 'q-6', 'kind' => 'number', 'prompt' => '6 V across 1 Ω?', 'answer' => 6]])];
+        $exercise->save();
+        $this->assertEqualsCanonicalizing($shown, ExerciseAttempt::find($id)->choices['picked']);
+
+        // Each try draws afresh: over several, more of the bank comes up
+        $seen = $shown;
+        foreach (range(1, 6) as $ignored) {
+            $next = $this->start($user, $exercise);
+            $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $next]))->assertOk()
+                ->assertJsonPath('attempt.total', 2);
+            $seen = [...$seen, ...ExerciseAttempt::find($next)->choices['picked']];
+        }
+        $this->assertGreaterThan(3, count(array_unique($seen)));
+
+        // Its results count each question over the tries that asked it
+        $results = Results::of($exercise->fresh());
+        $asked = array_sum(array_column($results['questions'], 'of'));
+        $this->assertSame(2, $asked, 'one person: their best try asked two');
+    }
+
+    public function test_a_bank_drawing_as_many_as_it_has_asks_them_all_and_old_tries_are_as_they_were()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->bank($user, 5);
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()->assertJsonCount(5, 'questions');
+        $this->assertNull(ExerciseAttempt::find($this->start($user, $exercise))->choices);
+        $this->assertNull(Settings::of(['draw' => 0])['draw']);
+
+        // A try from before the bank: every question, as it was
+        $exercise->settings = ['draw' => 2, 'reveal' => 'end'];
+        $exercise->save();
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()->assertJsonCount(5, 'questions')->assertJsonPath('total', 5);
+    }
+
+    public function test_through_a_shared_note_a_bank_asks_what_its_seed_drew()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->bank($user, 2);
+        $token = Str::random(40);
+        Note::factory()->for($user)->create([
+            'share_token' => $token,
+            'content' => ['type' => 'doc', 'content' => [
+                ['type' => 'codeBlock', 'attrs' => ['language' => 'exercise'], 'content' => [['type' => 'text', 'text' => "ref: {$exercise->ref_id}"]]],
+            ]],
+        ]);
+        $shown = $this->getJson(route('notes.public.exercises.show', ['token' => $token, 'exercise' => $exercise]))->assertOk()
+            ->assertJsonCount(2, 'questions')
+            ->json();
+
+        $this->postJson(route('notes.public.exercises.check', ['token' => $token, 'exercise' => $exercise]), ['answers' => [], 'finished' => true, 'seed' => $shown['seed']])
+            ->assertOk()
+            ->assertJsonPath('attempt.total', 2);
     }
 
     public function test_two_answers_kept_at_once_are_both_kept()

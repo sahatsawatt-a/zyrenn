@@ -224,6 +224,15 @@ const reveal = (value: unknown) => {
     }
 };
 
+// A bank: each try asks only some of its questions
+const drawing = computed({
+    get: () => (plan.settings.draw ?? null) !== null,
+    set: (on: boolean) =>
+        (plan.settings.draw = on
+            ? Math.max(1, Math.min(15, plan.questions.length - 1))
+            : null),
+});
+
 const limited = computed({
     get: () => plan.settings.attempts !== null,
     set: (on: boolean) => (plan.settings.attempts = on ? 1 : null),
@@ -331,6 +340,10 @@ const textArea =
                             ? `${plan.settings.attempts} ${plan.settings.attempts === 1 ? 'try' : 'tries'}`
                             : 'any number of tries'
                     }}
+                    <template v-if="plan.settings.draw"
+                        >· {{ plan.settings.draw }} of
+                        {{ plan.questions.length }} each try</template
+                    >
                     · answers
                     {{
                         REVEALS.find(
@@ -474,6 +487,32 @@ const textArea =
                     />
                     Shuffle each question’s options
                 </label>
+                <div class="grid gap-1 text-xs font-medium">
+                    <label class="flex items-center gap-2">
+                        <Switch
+                            v-model="drawing"
+                            data-test="exercise-draw-on"
+                        />
+                        Ask some of the questions each try
+                    </label>
+                    <NumberField
+                        v-if="drawing"
+                        :model-value="plan.settings.draw ?? null"
+                        label="Questions each try"
+                        :min="1"
+                        :max="200"
+                        :unit="`of ${plan.questions.length}`"
+                        compact
+                        data-test="exercise-draw"
+                        @update:model-value="plan.settings.draw = $event ?? 1"
+                    />
+                    <span
+                        v-if="drawing"
+                        class="text-muted-foreground font-normal"
+                        >Drawn afresh for each try. Scores count only the
+                        questions it asked.</span
+                    >
+                </div>
             </div>
         </div>
 

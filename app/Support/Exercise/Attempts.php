@@ -127,16 +127,60 @@ final class Attempts
 
             $attempt->seed = self::seed($exercise, $who);
             $attempt->drawn = Values::drawnFor($exercise->live(), $attempt->seed) ?: null;
-
-            if ($exercise->rules()['choose'] && in_array($reveal, Settings::CHOICES, true)) {
-                $attempt->choices = ['reveal' => $reveal];
-            }
-            $attempt->total = $exercise->total();
+            // When its answers show, as they chose; the questions it asks, when only some
+            $picked = self::picked($exercise, $attempt->seed);
+            $attempt->choices = array_filter([
+                'reveal' => $exercise->rules()['choose'] && in_array($reveal, Settings::CHOICES, true) ? $reveal : null,
+                'picked' => $picked,
+            ], fn (mixed $one) => $one !== null) ?: null;
+            $attempt->total = self::total(self::only($exercise->live(), $picked));
             $attempt->started_at = Carbon::now();
             $attempt->save();
 
             return $attempt;
         });
+    }
+
+    /**
+     * The questions a try asks, by id, when it asks only some ("draw"): that
+     * many, drawn by its seed -- the same before it starts as once it has --
+     * and kept with it, so questions added later don't change what it asked.
+     * Null for all of them.
+     *
+     * @return list<string>|null
+     */
+    public static function picked(Exercise $exercise, int $seed): ?array
+    {
+        $draw = $exercise->rules()['draw'];
+        $ids = array_column($exercise->live(), 'id');
+
+        if ($draw === null || $draw >= count($ids)) {
+            return null;
+        }
+
+        return array_slice(Questions::shuffled($ids, $seed, 'draw'), 0, $draw);
+    }
+
+    /**
+     * Only the questions picked, in their own order; all, when none were.
+     *
+     * @param  list<array<string, mixed>>  $questions
+     * @param  list<string>|null  $picked
+     * @return list<array<string, mixed>>
+     */
+    public static function only(array $questions, ?array $picked): array
+    {
+        return $picked === null ? $questions : array_values(array_filter($questions, fn (array $question) => in_array($question['id'], $picked, true)));
+    }
+
+    /**
+     * What questions are worth together.
+     *
+     * @param  list<array<string, mixed>>  $questions
+     */
+    public static function total(array $questions): int
+    {
+        return array_sum(array_map(fn (array $question) => (int) ($question['points'] ?? 1), $questions));
     }
 
     /**
@@ -410,7 +454,7 @@ final class Attempts
             }
 
             $score = PartialMarks::sum($marks);
-            $total = $exercise->total();
+            $total = self::total(self::asked($attempt, $exercise));
 
             $attempt->marks = $marks;
             // Whole points: part of one is in its marks (ExerciseAttempt::earned)
@@ -506,7 +550,9 @@ final class Attempts
         $marks = [];
         $came = [];
 
-        foreach (Values::allAsked($exercise->live(), $seed) as $question) {
+        $questions = self::only(Values::allAsked($exercise->live(), $seed), self::picked($exercise, $seed));
+
+        foreach ($questions as $question) {
             $given = $answers[$question['id']] ?? null;
 
             if ($given !== null && is_string($shown[$question['id']] ?? null) && ! hash_equals(Questions::asked($question), $shown[$question['id']])) {
@@ -537,7 +583,7 @@ final class Attempts
         }
 
         $score = PartialMarks::sum($came);
-        $total = $exercise->total();
+        $total = self::total($questions);
         $percent = self::percent($score, $total);
 
         return [
@@ -575,7 +621,9 @@ final class Attempts
      */
     private static function asked(ExerciseAttempt $attempt, Exercise $exercise): array
     {
-        return Values::allAsked($exercise->live(), $attempt->seed, $attempt->drawn ?? []);
+        $picked = ($attempt->choices ?? [])['picked'] ?? null;
+
+        return self::only(Values::allAsked($exercise->live(), $attempt->seed, $attempt->drawn ?? []), is_array($picked) ? $picked : null);
     }
 
     /**
