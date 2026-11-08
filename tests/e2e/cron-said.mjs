@@ -52,6 +52,51 @@ await runBoard(
                 `${await words.innerText().catch(() => '')} | ${await next.innerText().catch(() => '')}`,
         );
 
+        // ---------------------------- picked, not written: what it is now
+        const pick = settings.locator('[data-test="cron-pick"]');
+        const day = (n) =>
+            pick.locator(`[data-test="cron-day"][data-day="${n}"]`);
+        const pressed = async () =>
+            pick
+                .locator('[data-test="cron-day"][aria-pressed="true"]')
+                .evaluateAll((all) => all.map((one) => one.dataset.day));
+        check(
+            'its own line is shown as choices: every 15 minutes, Monday to Friday',
+            (await pick.locator('[data-test="cron-often"]').inputValue()) ===
+                'minutes' &&
+                (await pick
+                    .locator('[data-test="cron-every"]')
+                    .inputValue()) === '15' &&
+                JSON.stringify(await pressed()) ===
+                    JSON.stringify(['1', '2', '3', '4', '5']),
+            JSON.stringify(await pressed()),
+        );
+        check('and its cron line is folded away', !(await line.isVisible()));
+
+        // Picked: some days of the week, two of them, at a time
+        await pick.locator('[data-test="cron-often"]').selectOption('weekly');
+        for (const n of [2, 3, 4]) {
+            await day(n).click();
+            await soon(
+                `${n} taken off`,
+                async () => !(await pressed()).includes(String(n)),
+            );
+        }
+        await pick.locator('[data-test="cron-time"]').fill('08:15');
+        await pick.locator('[data-test="cron-time"]').dispatchEvent('change');
+        await soon(
+            'picked -- Mondays and Fridays at 8:15 -- it is written for you, and said',
+            async () =>
+                (await words.innerText()) === 'Mondays and Fridays at 8:15' &&
+                tinker(
+                    `echo App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->definition['nodes'][0]['config']['cron'];`,
+                ) === '15 8 * * 1,5',
+            () => words.innerText(),
+            { timeout: 15000 },
+        );
+
+        // ------------------------------ the line itself, for what can't be picked
+        await settings.locator('[data-test="cron-line"] summary').click();
         await line.fill('every day at nine');
         await soon(
             'a line that isn’t one is said at once, in red, with no runs',
@@ -66,20 +111,60 @@ await runBoard(
             () => words.innerText(),
         );
 
+        const saved = () =>
+            tinker(
+                `echo App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first()->definition['nodes'][0]['config']['cron'];`,
+            );
+        const parts = settings.locator('[data-test="cron-parts"]');
+        const ticks = (part) =>
+            parts
+                .locator(
+                    `[data-part="${part}"] [data-test="cron-part-value"][aria-pressed="true"]`,
+                )
+                .evaluateAll((all) => all.map((one) => one.dataset.value));
+
         await line.fill('15 8,17 * * 1,5');
         await soon(
-            'changed, it is said again',
+            'what the simple choices can’t say is said, and shown part by part',
             async () =>
                 (await words.innerText()) ===
                     'Mondays and Fridays at 8:15 and 17:15' &&
-                (await next.count()) === 1,
-            () => words.innerText(),
+                (await parts.isVisible()) &&
+                JSON.stringify(await ticks('hour')) === '["8","17"]' &&
+                JSON.stringify(await ticks('weekday')) === '["1","5"]' &&
+                JSON.stringify(await ticks('minute')) === '["15"]',
+            async () =>
+                `${await words.innerText()} | hours ${JSON.stringify(await ticks('hour'))}`,
         );
         check(
             'its next runs are on Mondays and Fridays',
             /^Next: (Mon|Fri) /.test(await next.innerText()) &&
                 !/Tue|Wed|Thu|Sat|Sun/.test(await next.innerText()),
             await next.innerText(),
+        );
+
+        // Picked part by part: noon ticked too
+        await parts
+            .locator(
+                '[data-part="hour"] [data-test="cron-part-value"][data-value="12"]',
+            )
+            .click();
+        await soon(
+            'a part ticked is written for you',
+            async () => saved() === '15 8,12,17 * * 1,5',
+            saved,
+            { timeout: 15000 },
+        );
+
+        // A line not even the parts can say stays a line, open, to write
+        await line.fill('0-30/5 9 * * *');
+        await soon(
+            'a line not even the parts can say stays a line',
+            async () =>
+                (await parts.count()) === 0 &&
+                (await settings
+                    .locator('[data-test="cron-pick-instead"]')
+                    .isVisible()),
         );
         await page.screenshot({ path: `${SHOTS}/cron-said.png` });
     },
@@ -108,6 +193,25 @@ await runBoard(
             .locator('[data-test="cron-said"]')
             .evaluate((el) => el.getBoundingClientRect().right);
         check('and fits the screen', right <= 390, `${right}`);
+        // Its choices, part by part too, fit a phone
+        await settings
+            .locator('[data-test="cron-often"]')
+            .selectOption('parts');
+        await settings.locator('[data-test="cron-parts"]').waitFor();
+        const widest = await settings
+            .locator('[data-test="cron-pick"]')
+            .evaluate((el) =>
+                Math.max(
+                    ...[el, ...el.querySelectorAll('*')].map(
+                        (one) => one.getBoundingClientRect().right,
+                    ),
+                ),
+            );
+        check(
+            'and its choices fit it, part by part',
+            widest <= 390,
+            `${widest}`,
+        );
         await page.screenshot({ path: `${SHOTS}/cron-said-phone.png` });
     },
     { canvas: false, width: 390, height: 844 },

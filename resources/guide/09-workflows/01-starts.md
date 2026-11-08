@@ -10,7 +10,12 @@ Runs when **Run** is pressed, in the bar along the top of the workflow. Give it 
 
 ## On a schedule
 
-Runs at a time: every hour, weekdays at 9:00, the first of the month. Write when as a cron line, such as `0 9 * * 1-5` for 9:00 on weekdays, and choose the **Time zone** it is read in. Both are in the step's panel.
+Runs at a time: every hour, weekdays at 9:00, the first of the month. In the step's panel, **When** offers the usual ones; **Something else…** lets you pick your own, with nothing to write:
+
+- **How often:** every few minutes (every 1, 2, 5, 10, 15, 20 or 30), every hour (at a minute past it), every day, on some days of the week, or once a month. Then the days, ticked (Mon to Sun), and the time.
+- **Pick each part (any schedule):** for anything else, pick each part on its own: the minutes, the hours, the days of the month, the months and the days of the week. Each can be **Every one**, **Every so many**, **Only these** (ticked) or **From … to …**. Ticking 8, 12 and 17 under the hours, for example, runs it three times a day.
+
+What you pick is written as the schedule's cron line for you. **As a cron line**, folded under the choices, shows that line and lets you write it yourself; a line the choices can't say stays a line, with **Pick one instead** to start again by picking. Choose the **Time zone** the schedule is read in, in the same panel.
 
 Under it, the schedule is read back in words, such as "Weekdays at 9:00" or "Every 15 minutes, weekdays", with its next three runs in its time zone. A line that isn't a schedule is pointed out in red at once.
 
