@@ -167,6 +167,22 @@ class DriveFile extends Model
     {
         return [
             'edit' => 'array',
+            'share_until' => 'datetime',
+        ];
+    }
+
+    /**
+     * Its link for anyone, and until when (null: no end) -- or null when it
+     * isn't shared (Drive\DriveShareController).
+     *
+     * @return array{url: string, until: string|null, ended: bool}|null
+     */
+    public function shared(): ?array
+    {
+        return $this->share_token === null ? null : [
+            'url' => route('drive.files.public', $this->share_token),
+            'until' => $this->share_until?->toIso8601String(),
+            'ended' => (bool) $this->share_until?->isPast(),
         ];
     }
 
@@ -444,6 +460,8 @@ class DriveFile extends Model
             // from, and how many copies an original has -- in the same Drive
             ...($this->relationLoaded('source') ? ['edited_from' => $this->sameOwner($this->source) ? $this->source->only(['ref_id', 'name']) : null] : []),
             ...(isset($this->edits_count) ? ['edits_count' => (int) $this->edits_count] : []),
+            // Shared with anyone who has its link, and until when
+            ...($this->share_token !== null ? ['shared' => $this->shared()] : []),
             // A recording's transcript, how far it has got, when the Drive is listed
             ...($this->relationLoaded('transcript') ? ['transcript' => $this->transcript === null ? null : [
                 ...$this->transcript->only(['state', 'progress']),

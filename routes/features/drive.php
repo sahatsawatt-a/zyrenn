@@ -4,6 +4,7 @@ use App\Http\Controllers\Drive\DriveController;
 use App\Http\Controllers\Drive\DriveFileController;
 use App\Http\Controllers\Drive\DriveFolderController;
 use App\Http\Controllers\Drive\DriveSelectionController;
+use App\Http\Controllers\Drive\DriveShareController;
 use App\Http\Controllers\Drive\DriveTrashController;
 use App\Http\Controllers\Drive\DriveUploadLinkController;
 use App\Http\Controllers\Drive\DriveZipController;
@@ -52,6 +53,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::prefix('drive')->name('drive.')->group(function () {
         Route::resource('files', DriveFileController::class)->only(['show', 'update', 'destroy']);
+        // Shared with anyone who has its link, for a while or with no end
+        Route::post('files/{file}/share', [DriveShareController::class, 'store'])->name('files.share.store');
+        Route::delete('files/{file}/share', [DriveShareController::class, 'destroy'])->name('files.share.destroy');
         Route::get('files/{file}/original', [PhotoEditController::class, 'original'])->name('files.original');
         // The photo editor's picture put in the place of the one opened
         Route::post('files/{file}/photo-edit', [PhotoEditController::class, 'replace'])->name('files.photo-edit');
@@ -96,3 +100,9 @@ Route::get('drive/files/{file}/signed/{name?}', [DriveFileController::class, 'si
 Route::post('drive/upload', DriveUploadLinkController::class)
     ->middleware('throttle:mcp')
     ->name('drive.upload-link');
+
+// A Drive file shared with anyone who has its link: read without signing in,
+// while the link lasts
+Route::get('shared/files/{token}', [DriveShareController::class, 'show'])
+    ->middleware('throttle:120,1')
+    ->name('drive.files.public');

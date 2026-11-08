@@ -10,6 +10,7 @@ import {
     FileText,
     FileVideo,
     Folder,
+    Link2,
     Play,
     ScanSearch,
     ScrollText,
@@ -22,6 +23,7 @@ import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from '@/components/folders/ItemActions.vue';
 import PhotoEditor from '@/components/photo/PhotoEditor.vue';
 import MediaEditor from '@/components/media-editor/MediaEditor.vue';
+import FileShareDialog from '@/features/drive/components/FileShareDialog.vue';
 import TranscriptDialog from '@/features/drive/components/TranscriptDialog.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { DriveFile } from '@/lib/drive';
@@ -148,6 +150,10 @@ const icon = computed(
 
 // Right-clicked, its menu opens there (ItemActions)
 const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
+
+// Shared with anyone who has its link (FileShareDialog), as it is now
+const sharing = ref(false);
+const shared = ref(props.file.shared ?? null);
 </script>
 
 <template>
@@ -369,8 +375,22 @@ const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
                 <DropdownMenuItem as-child>
                     <a :href="downloadUrl"><Download /> Download</a>
                 </DropdownMenuItem>
+                <DropdownMenuItem
+                    v-if="canChange()"
+                    data-test="share-file"
+                    @select="sharing = true"
+                >
+                    <Link2 /> {{ shared ? 'Shared by link…' : 'Share a link…' }}
+                </DropdownMenuItem>
             </ItemActions>
         </div>
+
+        <FileShareDialog
+            v-if="sharing"
+            v-model:open="sharing"
+            :file="{ ...file, shared }"
+            @changed="shared = $event ?? null"
+        />
 
         <TranscriptDialog
             v-if="reading"

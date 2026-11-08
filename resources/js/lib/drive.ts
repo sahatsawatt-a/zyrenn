@@ -35,6 +35,8 @@ export type DriveFile = {
     // from in the photo editor, and how many copies an original has
     edited_from?: { ref_id: string; name: string } | null;
     edits_count?: number;
+    // Shared with anyone who has its link, and until when (null: no end)
+    shared?: { url: string; until: string | null; ended: boolean } | null;
     // Only among a picture's look-alikes: how alike, 0 to 1, and whether it
     // is almost the same picture (PictureLooks::SAME)
     alike?: number;
