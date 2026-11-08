@@ -53,10 +53,11 @@ final class Doing
     }
 
     /**
-     * The person's own tries handed in, newest first, their best, and how
-     * many more they may start.
+     * The person's own tries handed in, newest first, their best and their
+     * average over every try (practice of the ones missed left out of both),
+     * and how many more they may start.
      *
-     * @return array{attempts: array<int, array<string, mixed>>, best: array<string, mixed>|null, left: int|null}
+     * @return array{attempts: array<int, array<string, mixed>>, best: array<string, mixed>|null, average: int|null, left: int|null}
      */
     public static function mine(Exercise $exercise, User|Guest $who): array
     {
@@ -73,8 +74,15 @@ final class Doing
         return [
             'attempts' => $done->map(fn (ExerciseAttempt $attempt) => $attempt->shown())->values()->all(),
             'best' => $best?->shown(),
+            'average' => self::average(Attempts::theirs($exercise, $who)->whereNotNull('finished_at')->whereNull('choices->focus')->avg('percent')),
             'left' => Attempts::left($exercise, $who),
         ];
+    }
+
+    /** An average of percents, to the nearest whole one; none with no tries. */
+    public static function average(mixed $average): ?int
+    {
+        return $average === null ? null : (int) round((float) $average);
     }
 
     /**

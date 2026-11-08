@@ -180,7 +180,7 @@ class ExerciseWindowTest extends TestCase
             ->assertHeader('Content-Type', 'text/csv; charset=utf-8');
         $lines = explode("\r\n", substr((string) $response->getContent(), 3));
 
-        $this->assertSame('Name,Email,Guest,Tries,Score,Out of,Percent,Passed,"Last handed in",Q1,Q2', str_replace('Last handed in', '"Last handed in"', $lines[0]));
+        $this->assertSame('Name,Email,Guest,Tries,Score,Out of,Percent,Average (%),Passed,"Last handed in",Q1,Q2', str_replace('Last handed in', '"Last handed in"', $lines[0]));
         $this->assertStringStartsWith('"Ada, Lovelace",'.$owner->email.',no,1,', $lines[1]);
         $this->assertStringEndsWith(',0,1', $lines[1]);
     }

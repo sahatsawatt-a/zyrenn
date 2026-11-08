@@ -374,8 +374,8 @@ class ExerciseBlanksTest extends TestCase
         $this->assertArrayNotHasKey('blanks', $results['questions'][1]);
 
         $rows = array_map(str_getcsv(...), explode("\r\n", Results::csv($exercise)));
-        $this->assertSame(['Q1', 'Q1 blanks', 'Q2'], array_slice($rows[0], 9));
-        $byName = array_column(array_map(fn (array $row) => [$row[0], array_slice($row, 9)], array_slice($rows, 1)), 1, 0);
+        $this->assertSame(['Q1', 'Q1 blanks', 'Q2'], array_slice($rows[0], 10));
+        $byName = array_column(array_map(fn (array $row) => [$row[0], array_slice($row, 10)], array_slice($rows, 1)), 1, 0);
         $this->assertSame(['1', 'current ✓ · r ✓ · 10 ✓', '1'], $byName['Ann']);
         $this->assertSame(['0', 'V ✗ · — ✗ · 10.4 ✓', '0'], $byName['Ben']);
         $this->assertSame(['0', '— ✗ · — ✗ · — ✗', '1'], $byName['Cal']);
@@ -383,7 +383,7 @@ class ExerciseBlanksTest extends TestCase
         // An exercise without blanks has its sheet as it was
         $plain = $this->exercise($owner, [['kind' => 'truefalse', 'prompt' => 'True?', 'answer' => true]]);
         $this->handedIn($plain, $owner, [$plain->questions[0]['id'] => true]);
-        $this->assertSame('Q1', explode(',', explode("\r\n", Results::csv($plain))[0])[9]);
+        $this->assertSame('Q1', explode(',', explode("\r\n", Results::csv($plain))[0])[10]);
         $this->assertArrayNotHasKey('blanks', Results::of($plain)['people'][0]);
     }
 

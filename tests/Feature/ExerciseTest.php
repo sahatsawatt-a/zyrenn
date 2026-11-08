@@ -436,9 +436,22 @@ class ExerciseTest extends TestCase
         // Listed as practice, but not their best, and not in its results
         $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
             ->assertJsonPath('mine.best.id', $first)
+            ->assertJsonPath('mine.average', 33)
             ->assertJsonPath('mine.attempts.0.practice', true);
         $results = Results::of($exercise);
         $this->assertSame(33, $results['people'][0]['best']['percent']);
+        $this->assertSame(33, $results['people'][0]['average']);
+
+        // Another try at it: the best stays, the average takes both
+        $second = $this->start($user, $exercise);
+        $this->answer($user, $exercise, $second, 'q-volts', '10')->assertOk();
+        $this->answer($user, $exercise, $second, 'q-law', "Ohm's law")->assertOk();
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $second]))->assertOk()
+            ->assertJsonPath('attempt.percent', 66);
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
+            ->assertJsonPath('mine.best.percent', 66)
+            ->assertJsonPath('mine.average', 50);
+        $this->assertSame(50, Results::of($exercise)['people'][0]['average']);
         $this->assertSame(1, $results['attempts']);
 
         // Not where tries or time are limited, and not with nothing of it
@@ -478,9 +491,9 @@ class ExerciseTest extends TestCase
         $this->assertNotFalse($angles, json_encode($head));
         $this->assertSame('33', $row[$angles]);
 
-        // One topic only: no columns for it
+        // One topic only: no columns for it, only the average
         $one = $this->exercise($user);
-        $this->assertStringNotContainsString('(%)', Results::csv($one));
+        $this->assertSame(1, substr_count(Results::csv($one), '(%)'));
     }
 
     public function test_two_answers_kept_at_once_are_both_kept()

@@ -1,7 +1,9 @@
 // The ones missed, practised again: three questions, one right in a try.
 // Handed in, "Practise the 2 I missed" starts a short try of just those two;
 // both right, it scores 2 of 2 and is listed as practice, while their best,
-// and the exercise's results, still come from the try.
+// and the exercise's results, still come from the try. Another try at it:
+// the best and the average over both, practice left out, on its page and in
+// its results.
 import { makeExercise, open, runBoard, tinker } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
@@ -89,6 +91,39 @@ const failed = await runBoard(
             'their best and the results still come from the try: 33%, one try',
             said === JSON.stringify({ results: 1, best: 33 }),
             said,
+        );
+
+        // ------------------------------------------------ An average too
+        await test('exercise-again', runner).click();
+        await soon(
+            'another try at it',
+            async () => (await test('exercise-question', runner).count()) === 3,
+        );
+        await pick(1, 'true');
+        await pick(2, 'true');
+        await pick(3, 'false');
+        await test('exercise-hand-in', runner).click();
+        await soon(
+            'two of three: 2 of 3',
+            async () => /2 of 3 points/.test(await score()),
+            score,
+        );
+        await open(page, `${base}/exercises/${ref}`);
+        const best = test('exercise-best');
+        await soon(
+            'their best, and their average over both tries (not the practice)',
+            async () =>
+                /Your best: 66% · passed\s*· average 50%/.test(
+                    await best.innerText(),
+                ),
+            () => best.innerText(),
+        );
+        await open(page, `${base}/exercises/${ref}?tab=results`);
+        const person = test('exercise-result-person').first();
+        await soon(
+            'its results say each person’s best and average',
+            async () => /best 66%\s*· avg 50%/.test(await person.innerText()),
+            () => person.innerText(),
         );
     },
     { canvas: false },

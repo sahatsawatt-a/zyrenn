@@ -180,6 +180,8 @@ export type AttemptShown = {
 export type Mine = {
     attempts: AttemptShown[];
     best: AttemptShown | null;
+    // Over every try, practice left out
+    average?: number | null;
     left: number | null;
 };
 
@@ -720,6 +722,8 @@ export type Results = {
         key: string;
         attempts: number;
         best: AttemptShown;
+        // Over every try, not only the best
+        average?: number | null;
         last_at: string | null;
         // Their best regraded: what it was before
         was?: { percent: number; at: string; by: string | null } | null;

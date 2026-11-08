@@ -52,6 +52,8 @@ final class Results
                 'key' => substr(hash('sha256', (string) $whose), 0, 12),
                 'attempts' => $tries->count(),
                 'best' => $best->shown(),
+                // And how their tries went on the whole, not only at their best
+                'average' => Doing::average($tries->avg('percent')),
                 // Which questions they had right in it, for the spreadsheet
                 'marks' => array_map(fn (array $mark) => $mark['right'], $best->questionMarks()),
                 // And what each came to, part of its points too
@@ -124,7 +126,7 @@ final class Results
         $topics = count($topics) > 1 ? $topics : [];
 
         $rows = [[
-            'Name', 'Email', 'Guest', 'Tries', 'Score', 'Out of', 'Percent', 'Passed', 'Last handed in',
+            'Name', 'Email', 'Guest', 'Tries', 'Score', 'Out of', 'Percent', 'Average (%)', 'Passed', 'Last handed in',
             ...array_map(fn (string $topic) => $topic.' (%)', array_keys($topics)),
             // Blanks have what was typed in each beside their mark
             ...array_merge(...array_map(fn (array $question) => [
@@ -142,6 +144,7 @@ final class Results
                 $person['best']['score'],
                 $person['best']['total'],
                 $person['best']['percent'],
+                $person['average'],
                 $person['best']['passed'] ? 'yes' : 'no',
                 (string) $person['last_at'],
                 ...array_map(fn (array $questions) => self::topicPercent($person, $questions), array_values($topics)),

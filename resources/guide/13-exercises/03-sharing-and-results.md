@@ -23,7 +23,7 @@ Type **/exercise** in a note, or choose **Show an exercise**, and pick one. It's
 
 If you own or can edit an exercise, its **Results** tab shows:
 
-- each person's best score and their tries
+- each person's best score and their tries, with their average over every try once they have more than one
 - how many people got each question right, which shows you which questions are hard or unclear
 
 ## In a project
@@ -40,7 +40,7 @@ An exercise in a project belongs to the project. Its members can do it, and its 
 
 ## Practise the ones you missed
 
-Once a try is handed in, **Practise the N I missed** starts a short try of only the questions that weren't wholly right. Their values are drawn afresh where they change. It's listed under **Your tries** as practice. It never counts as your best, toward a pass, or in the exercise's **Results**. It's offered where tries and time aren't limited, so it can't stand in for a try.
+Once a try is handed in, **Practise the N I missed** starts a short try of only the questions that weren't wholly right. Their values are drawn afresh where they change. It's listed under **Your tries** as practice. It never counts as your best, in your average, toward a pass, or in the exercise's **Results**. Under an exercise, **Your best** also says your average over every try once you have more than one, so a lucky best try doesn't hide how you usually do. It's offered where tries and time aren't limited, so it can't stand in for a try.
 
 ## A question bank
 
@@ -64,7 +64,7 @@ A timed exercise can't be done from a note's public link, because nothing is kep
 
 ## Results as a spreadsheet
 
-**Spreadsheet**, in **Results**, downloads a CSV with a person to a row: name, email, tries, score, percent and whether they passed, then a column for each question, 1 for right and 0 for wrong, from their best try. When any question gives part marks, each question's column holds the points earned instead, its heading saying out of how many, such as **Q2 (of 3)**, and **Results** shows each person's points as well as their percent.
+**Spreadsheet**, in **Results**, downloads a CSV with a person to a row: name, email, tries, score, percent, their average over every try (**Average (%)**) and whether they passed, then a column for each question, 1 for right and 0 for wrong, from their best try. When any question gives part marks, each question's column holds the points earned instead, its heading saying out of how many, such as **Q2 (of 3)**, and **Results** shows each person's points as well as their percent.
 
 ## Regrade after fixing an answer
 

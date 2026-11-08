@@ -643,6 +643,10 @@ async function again() {
 }
 
 const triesOpen = ref(false);
+// Tries at it, practice left out: an average of one is only the best again
+const tried = computed(
+    () => mine.value?.attempts.filter((one) => !one.practice).length ?? 0,
+);
 const when = (iso: string | null) =>
     iso
         ? new Date(iso).toLocaleString(undefined, {
@@ -954,6 +958,11 @@ const when = (iso: string | null) =>
                     Your best: {{ mine.best.percent }}%{{
                         mine.best.passed ? ' · passed' : ''
                     }}<span
+                        v-if="tried > 1 && mine.average != null"
+                        data-test="exercise-average"
+                    >
+                        · average {{ mine.average }}%</span
+                    ><span
                         v-if="mine.best.regraded_at"
                         data-test="exercise-regraded"
                     >

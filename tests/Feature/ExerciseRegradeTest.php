@@ -236,7 +236,7 @@ class ExerciseRegradeTest extends TestCase
         $results = Results::of($exercise);
         $this->assertSame(33, $results['people'][0]['was']['percent']);
         $this->assertSame(['q-pick' => true, 'q-volts' => true], $results['people'][0]['marks']);
-        $this->assertStringContainsString(',3,3,100,yes,', Results::csv($exercise));
+        $this->assertStringContainsString(',3,3,100,100,yes,', Results::csv($exercise));
     }
 
     public function test_a_try_with_changing_values_is_regraded_against_its_own()

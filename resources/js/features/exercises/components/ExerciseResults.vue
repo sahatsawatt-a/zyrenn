@@ -148,7 +148,18 @@ const passed = computed(
                             {{ person.best.total }}</span
                         >
                         <span class="tabular-nums"
-                            >{{ person.best.percent }}%</span
+                            ><template v-if="person.attempts > 1"
+                                >best </template
+                            >{{ person.best.percent }}%<span
+                                v-if="
+                                    person.attempts > 1 &&
+                                    person.average != null
+                                "
+                                class="text-muted-foreground"
+                                data-test="exercise-result-average"
+                            >
+                                · avg {{ person.average }}%</span
+                            ></span
                         >
                         <span
                             :class="

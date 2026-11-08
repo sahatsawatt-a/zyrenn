@@ -304,7 +304,7 @@ class ExercisePartialMarksTest extends TestCase
 
         [$head, $row] = explode("\r\n", Results::csv($exercise));
         $this->assertStringEndsWith('Q1 (of 3),Q2 (of 1)', $head);
-        $this->assertStringStartsWith('Malee,malee@example.com,no,1,2.5,4,62,no,', $row);
+        $this->assertStringStartsWith('Malee,malee@example.com,no,1,2.5,4,62,62,no,', $row);
         $this->assertStringEndsWith(',1.5,1', $row);
 
         // Without part marks the sheet is as it was: 1 for right, 0 for wrong
