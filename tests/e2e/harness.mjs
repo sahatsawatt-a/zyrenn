@@ -310,42 +310,92 @@ export const quiet = ({ problems }) => {
     problems.push = (...more) => push(...more.filter((one) => !cut(one)));
 };
 
-/** The page's app is up: its first screen is drawn, and can be clicked. */
-export const mounted = (page) =>
-    page.waitForFunction(() => {
-        const app = document.getElementById('app');
+// Drawn, and Vue's: a page drawn on the server takes no clicks until Vue has
+// taken it over
+const isUp = () => {
+    const app = document.getElementById('app');
 
-        // Drawn, and Vue's: a page drawn on the server takes no clicks until
-        // Vue has taken it over
-        return app?.childElementCount > 0 && Boolean(app.__vue_app__);
-    });
+    return app?.childElementCount > 0 && Boolean(app.__vue_app__);
+};
+
+/** The page's app is up: its first screen is drawn, and can be clicked. */
+export const mounted = (page) => page.waitForFunction(isUp);
+
+// What Chrome says of every request in flight when the machine's network
+// changes under it -- a container restarted, as bin/deploy restarts them:
+// the page's own scripts are cut off and its app never starts. Not the app
+// going wrong: the page is asked for again (open)
+const NETWORK_CHANGED = /ERR_NETWORK_CHANGED/;
 
 /**
  * Opens `url` and waits for the app to be up -- not for the network to fall
  * quiet, which is half a second of nothing after every page.
  */
 export async function open(page, url) {
-    for (let tries = 1; ; tries++) {
+    for (let cuts = 0; ; cuts++) {
+        // Whether its loads were cut off by the network changing (see
+        // NETWORK_CHANGED): then it is asked for again, not waited on
+        let cut = false;
+        const cutOff = (request) => {
+            if (NETWORK_CHANGED.test(request.failure()?.errorText ?? '')) {
+                cut = true;
+            }
+        };
+
+        page.on('requestfailed', cutOff);
+
         try {
-            await page.goto(url, { waitUntil: 'load' });
-            break;
-        } catch (error) {
-            // The page it was on went somewhere of its own just then -- the
-            // dashboard reloads itself when the lists it shows change, as
-            // making a project or a board behind the scenes does -- and took
-            // the visit with it: ask for it again
-            if (
-                tries < 3 &&
-                /interrupted by another navigation/.test(error.message)
-            ) {
-                continue;
+            // While the network goes on changing (a few seconds, as
+            // containers come back), asked for again until it settles
+            const settled = Date.now() + 20000;
+
+            for (let tries = 1; ; tries++) {
+                try {
+                    await page.goto(url, { waitUntil: 'load' });
+                    break;
+                } catch (error) {
+                    // The page it was on went somewhere of its own just then
+                    // -- the dashboard reloads itself when the lists it
+                    // shows change, as making a project or a board behind
+                    // the scenes does -- and took the visit with it: ask for
+                    // it again
+                    if (
+                        tries < 3 &&
+                        /interrupted by another navigation/.test(error.message)
+                    ) {
+                        continue;
+                    }
+
+                    if (
+                        NETWORK_CHANGED.test(error.message) &&
+                        Date.now() < settled
+                    ) {
+                        await new Promise((done) => setTimeout(done, 250));
+                        continue;
+                    }
+
+                    throw error;
+                }
             }
 
-            throw error;
-        }
-    }
+            const state = await until(
+                async () =>
+                    cut ? 'cut' : (await page.evaluate(isUp)) ? 'up' : null,
+                { timeout: 30000 },
+            );
 
-    await mounted(page);
+            if (state === 'cut' && cuts < 10) {
+                continue;
+            }
+        } finally {
+            page.off('requestfailed', cutOff);
+        }
+
+        // Up -- or, if not by now, said so as before
+        await mounted(page);
+
+        return;
+    }
 }
 
 /** The same, for the page it is already on. */
@@ -748,7 +798,8 @@ export async function openBoard(path = '/demo/konva', size = {}) {
                         message.type() === 'warning') &&
                     !BROWSER_NOISE.test(message.text()) &&
                     !DEV_SERVER_NOISE.test(message.text()) &&
-                    !LEFT_NOISE.test(message.text())
+                    !LEFT_NOISE.test(message.text()) &&
+                    !NETWORK_CHANGED.test(message.text())
                 ) {
                     // (a resource that failed to load is named: the message
                     // only ever says that one did)

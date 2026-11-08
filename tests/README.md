@@ -39,6 +39,7 @@ Everything below is in `tests/e2e/harness.mjs`.
   open, a change that must not be undone), and says so in a comment.
 - **Never `networkidle`.** Open a page with `open(page, url)` and reload it with
   `reopen(page)`, then wait for the element the next step uses.
+- **A page cut off by the network changing is opened again.** When a container restarts (bin/deploy restarts them), Chrome drops every request in flight with `ERR_NETWORK_CHANGED`: a page's own scripts don't load and its app never starts. `open` asks for the page again until the network settles (up to 20 s), and those failures aren't counted as the app's. So a suite can start straight after a deploy.
 - **Two kinds of "saved".** `saved(page)` waits for the page to say so, which
   is enough before leaving or reloading. What the app itself has kept comes a
   couple of seconds later for a note or board the collaboration server keeps,
