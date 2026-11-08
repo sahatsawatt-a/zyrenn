@@ -18,19 +18,33 @@ services:
         volumes:
             # The server itself from the checkout, so a change to it needs only a restart
             - ./docker/arduino/server.py:/srv/server.py:ro
+            # #170 (the owner's OK, 2026-11-08): this machine's /dev, read-only, so the boards on its USB
+            # are seen -- plugged in later too -- for flash-thing and thing-serial
+            - /dev:/host-dev:ro
+        environment:
+            ARDUINO_USB_DEV: /host-dev
+        # ...and of its devices only USB serial ports may be opened: ttyUSB (CP210x, CH340), ttyACM
+        device_cgroup_rules:
+            - 'c 188:* rmw'
+            - 'c 166:* rmw'
+        # The dialout group (gid 20) owns those ports
+        group_add:
+            - '20'
         tmpfs:
-            # Each compile's folder and the compiled core it reuses: gone on a restart, and kept small
-            - /tmp:size=256m,mode=1777
+            # Each compile's folder and the compiled cores it reuses (the ESP32's is the big one): gone on
+            # a restart. exec: the ESP32's esptool is a packed Python program that unpacks itself here
+            # and runs from here
+            - /tmp:size=1g,mode=1777,exec
         expose:
             - '3000'
         cap_drop:
             - ALL
         security_opt:
             - no-new-privileges:true
-        # avr-gcc on one sketch at a time: well under 200 MB
-        mem_limit: 384m
-        cpus: 1
-        pids_limit: 64
+        # One sketch at a time: avr-gcc well under 200 MB; the ESP32's compiler and linker near 1 GB at most
+        mem_limit: 1536m
+        cpus: 2
+        pids_limit: 256
         healthcheck:
             test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
             interval: 15s

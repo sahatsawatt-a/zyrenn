@@ -29,4 +29,19 @@ class ArduinoController extends Controller
             return response()->json(['message' => $e->getMessage().'.'], 503);
         }
     }
+
+    /**
+     * Libraries in the Arduino library list, by words (#169): what a thing's
+     * sketch can use beyond the compiler's own, installed when it compiles.
+     */
+    public function libraries(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => ['required', 'string', 'min:2', 'max:60']]);
+
+        try {
+            return response()->json(['libraries' => Arduino::libraries($validated['q'])]);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage().'.'], 503);
+        }
+    }
 }
