@@ -3,6 +3,7 @@ import { usePage } from '@inertiajs/vue3';
 import { CircleAlert, Copy, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
+import ConditionField from '@/components/formula/ConditionField.vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -31,6 +32,7 @@ import SettingLibraries from './SettingLibraries.vue';
 import SettingPick from './SettingPick.vue';
 import SettingRoom from './SettingRoom.vue';
 import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
+import { workflowOptions } from '@/features/workflow/formulaBox';
 import SettingText from './SettingText.vue';
 import StepMore from './StepMore.vue';
 import StepSettingsHead from './StepSettingsHead.vue';
@@ -341,7 +343,33 @@ const zones: string[] =
                     <Label :for="`setting-${setting.name}`">{{
                         setting.label
                     }}</Label>
+                    <!-- An If's test: built in plain words, or as a formula -->
+                    <ConditionField
+                        v-if="
+                            step.type === 'logic.if' &&
+                            setting.name === 'condition'
+                        "
+                        :model-value="String(value(setting) ?? '')"
+                        :options="workflowOptions(samples ?? [])"
+                        :disabled="!editable"
+                        test="workflow-condition"
+                        @update:model-value="set(setting, String($event))"
+                    >
+                        <WorkflowFormulaBox
+                            :id="`setting-${setting.name}`"
+                            :model-value="String(value(setting) ?? '')"
+                            kind="formula"
+                            :rows="2"
+                            :samples="samples"
+                            :workflow="workflowRef"
+                            :placeholder="setting.placeholder"
+                            :disabled="!editable"
+                            data-takes-data="formula"
+                            @update:model-value="set(setting, String($event))"
+                        />
+                    </ConditionField>
                     <WorkflowFormulaBox
+                        v-else
                         :id="`setting-${setting.name}`"
                         :model-value="String(value(setting) ?? '')"
                         kind="formula"

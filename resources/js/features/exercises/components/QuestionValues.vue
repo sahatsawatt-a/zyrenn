@@ -14,6 +14,8 @@ import {
 import DocView from '@/features/chat/components/DocView.vue';
 import { sameness } from '@/composables/useRevisionedSave';
 import { previewQuestion } from '../lib/exercises';
+import ConditionField from '@/components/formula/ConditionField.vue';
+import { exerciseOptions } from '../lib/formulaBox';
 import ExerciseFormulaBox from './ExerciseFormulaBox.vue';
 import type { Preview, Question, Var } from '../lib/exercises';
 
@@ -314,15 +316,21 @@ const look = async () => {
                     <code v-text="`${numberName} != 0`"
                 /></span>
             </span>
-            <ExerciseFormulaBox
+            <ConditionField
                 v-model="where"
-                :exercise="refId"
-                :vars="question.vars"
-                :where="where"
-                aria-label="Only when"
-                box-test="question-where"
-                result-test="question-where-result"
-            />
+                :options="exerciseOptions(Object.keys(question.vars ?? {}))"
+                test="question-where-condition"
+            >
+                <ExerciseFormulaBox
+                    v-model="where"
+                    :exercise="refId"
+                    :vars="question.vars"
+                    :where="where"
+                    aria-label="Only when"
+                    box-test="question-where"
+                    result-test="question-where-result"
+                />
+            </ConditionField>
         </div>
 
         <p

@@ -18,6 +18,8 @@ import type { Question } from '../lib/exercises';
 import { takesPartial } from '../lib/partialMarks';
 import { useDrawnWords } from '../lib/useDrawnWords';
 import DrawnWords from './DrawnWords.vue';
+import ConditionField from '@/components/formula/ConditionField.vue';
+import { exerciseOptions } from '../lib/formulaBox';
 import ExerciseFormulaBox from './ExerciseFormulaBox.vue';
 import PartialMarksForm from './PartialMarksForm.vue';
 import QuestionValues from './QuestionValues.vue';
@@ -336,7 +338,14 @@ const { drawn, unreachable } = useDrawnWords(
             >
                 {{ truth ? 'True' : 'False' }}
             </Button>
-            <div v-if="changing" class="min-w-40 flex-1">
+            <!-- Or worked out from its values: in plain words, or as a formula -->
+            <ConditionField
+                v-if="changing"
+                v-model="truthText"
+                class="min-w-40 flex-1"
+                :options="exerciseOptions(valueNames)"
+                test="question-truth-condition"
+            >
                 <ExerciseFormulaBox
                     v-model="truthText"
                     :exercise="refId"
@@ -347,7 +356,7 @@ const { drawn, unreachable } = useDrawnWords(
                     box-test="question-truth-formula"
                     result-test="question-truth-result"
                 />
-            </div>
+            </ConditionField>
         </div>
 
         <!-- A number, its tolerance and unit -->

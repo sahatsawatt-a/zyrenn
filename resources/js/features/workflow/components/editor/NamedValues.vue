@@ -5,7 +5,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import PickOne from '@/features/workflow/components/editor/PickOne.vue';
+import ConditionField from '@/components/formula/ConditionField.vue';
 import WorkflowFormulaBox from '@/features/workflow/components/editor/WorkflowFormulaBox.vue';
+import { workflowOptions } from '@/features/workflow/formulaBox';
 import type { Sample } from '@/features/workflow/composables/useTestData';
 import { readDoes, textBox, writeDoes } from '@/features/workflow/steps';
 import type { Field, Setting } from '@/features/workflow/types';
@@ -261,10 +263,33 @@ const spare = computed(() =>
                     @update:model-value="pickWay(index, $event)"
                 />
             </div>
+            <!-- A Switch's way: its test built in plain words, or as a formula -->
+            <ConditionField
+                v-if="setting.ways && !does.length && !setting.labels"
+                :model-value="field.value"
+                :options="workflowOptions(samples ?? [])"
+                :disabled="!editable"
+                test="workflow-way"
+                @update:model-value="change(index, { value: $event })"
+            >
+                <WorkflowFormulaBox
+                    :model-value="field.value"
+                    kind="formula"
+                    :rows="2"
+                    :samples="samples ?? []"
+                    :workflow="workflow ?? null"
+                    :chips="false"
+                    placeholder="input.total > 100"
+                    :disabled="!editable"
+                    aria-label="When"
+                    data-takes-data="formula"
+                    @update:model-value="change(index, { value: $event })"
+                />
+            </ConditionField>
             <!-- A value or a test, in the shared formula box; one with a way of
                  doing it, or plain words, stays a plain box -->
             <WorkflowFormulaBox
-                v-if="!does.length && !setting.labels"
+                v-else-if="!does.length && !setting.labels"
                 :model-value="field.value"
                 :kind="setting.ways ? 'formula' : 'template'"
                 :samples="samples ?? []"

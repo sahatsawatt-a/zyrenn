@@ -31,6 +31,12 @@ A formula, and a template with `{{ }}` in it, is written in a box that helps as 
 
 The text stays yours to write. Clicking or dragging a part of the test data into the box works as before.
 
+## A test in plain words
+
+An **If**'s condition and each of a **Switch**'s ways can be built without writing a formula. Each test is a row: a name (such as `trigger.order.total`), how it's tested (**is**, **is not**, **is more than**, **is less than**, **is at least**, **is at most**, **contains**, **does not contain**, **starts with**, **is empty**, **is not empty**), and what it's tested against, typed or another name. **And another test** adds a row, and with two or more, **Passes when all / any of these are true** joins them.
+
+The formula the rows make is written in the box under them, with what it comes to on the test data: `trigger.order.total > 100 and trigger.order.name = "Bo"`. Writing in the box changes the rows too. **Just the formula** folds the rows away, and the app remembers that choice on this device. A formula the rows can't say, such as one with sums or brackets, is left as it is, with no rows.
+
 ## Test data
 
 **Test data**, in a panel beside a step's settings, shows what that step was given and gave out the last time it ran, as a card for each step with its parts marked by kind. Click a part to put it into the setting you are writing, so nothing has to be typed by hand. If you cannot see the panel, press the small braces button (**Show the test data**) at the top of the step's panel; the **X** in the **Test data** panel hides it again. On a phone, the step's panel has two tabs at the top, **Settings** and **Test data**.

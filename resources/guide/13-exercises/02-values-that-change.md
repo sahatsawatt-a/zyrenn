@@ -38,6 +38,8 @@ Once a question has values, its formulas get help as you type: the answer of a *
 
 The text stays yours to write. Enter doesn't break a formula's line, and nothing here changes how a question is kept.
 
+**Only when**, and the formula of a **True or false**, can also be built in plain words: a row of a value, how it's tested (**is more than**, **is not**, **contains** …) and what against, with **And another test** and **all / any**. The formula the rows make is written in the box under them. **Just the formula** folds the rows away.
+
 ## Check it before sharing
 
 - In the editor, a value shows by its name, marked so it stands out.
