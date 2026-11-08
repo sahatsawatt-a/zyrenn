@@ -50,6 +50,34 @@ export const afterCuts = (at, cuts) =>
             at <= from ? moved : moved - (Math.min(at, to) - from),
         at,
     );
+/**
+ * How long a recording is, in ms, as its file says; null when it doesn't
+ * say. ffmpeg tells it while saying it was given no output.
+ */
+export async function lengthOf(file) {
+    const said = await run(ffmpeg, ['-hide_banner', '-i', file]).then(
+        (done) => String(done.stderr),
+        (failed) => String(failed.stderr ?? ''),
+    );
+    const found = /Duration: (\d+):(\d+):(\d+(?:\.\d+)?)/.exec(said);
+
+    return found
+        ? Math.round(
+              (Number(found[1]) * 3600 +
+                  Number(found[2]) * 60 +
+                  Number(found[3])) *
+                  1000,
+          )
+        : null;
+}
+
+/**
+ * Below this (ms) a recording shorter than the time counted is only its
+ * closing; past it, its first frames came late -- a busy or cold machine --
+ * and everything in it is that much earlier than counted.
+ */
+export const LATE_FROM = 250;
+
 // A film bigger than this is left out of the answer rather than sent
 export const MOST_VIDEO = 80 * 1024 * 1024;
 

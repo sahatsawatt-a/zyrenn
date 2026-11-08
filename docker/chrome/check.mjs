@@ -43,6 +43,8 @@ import {
     asMp4,
     asWav,
     cutsOf,
+    LATE_FROM,
+    lengthOf,
     microphoneOf,
     MOST_VIDEO,
 } from './check-media.mjs';
@@ -535,9 +537,22 @@ async function checkWith(browser, body) {
         let video = null;
 
         if (record) {
-            const cuts = cutsOf(limits.getStore().film?.waits ?? [], unfilmed);
+            // The film's own clock, as counted, just before it is closed
+            const ended = inFilm();
             await opened.context.close();
             const path = await opened.page.video()?.path();
+            // A recording begins at its first frame, which a busy or cold
+            // machine may give late: then it is that much shorter than
+            // counted, and every moment in it that much earlier
+            const length = path ? await lengthOf(path) : null;
+            const late =
+                length !== null && ended - length > LATE_FROM
+                    ? ended - length
+                    : 0;
+            const onFilm = (at) => Math.max(0, at - late);
+            const cuts = cutsOf(limits.getStore().film?.waits ?? [], unfilmed)
+                .map(([from, to]) => [onFilm(from), onFilm(to)])
+                .filter(([from, to]) => to > from);
             const heard = own ? await sound.stop() : null;
             sound = null;
             const film = path
@@ -548,18 +563,19 @@ async function checkWith(browser, body) {
                       heard
                           ? {
                                 file: heard.file,
-                                after: heard.from - opened.filmedFrom,
+                                after: heard.from - opened.filmedFrom - late,
                             }
                           : null,
                   )
                 : null;
 
-            // Cut: where each check and step is in the film, moved to match
-            if (film?.cut) {
+            // Cut, or begun late: where each check and step is in the film, moved to match
+            if (film?.cut || late) {
+                const placed = (at) => afterCuts(onFilm(at), cuts);
                 answer.steps = answer.steps.map((step) =>
                     step.at === undefined
                         ? step
-                        : { ...step, at: afterCuts(step.at, cuts) },
+                        : { ...step, at: placed(step.at) },
                 );
 
                 if (answer.chapters) {
@@ -567,20 +583,22 @@ async function checkWith(browser, body) {
                         steps.map((step) =>
                             step.at === undefined
                                 ? step
-                                : { ...step, at: afterCuts(step.at, cuts) },
+                                : { ...step, at: placed(step.at) },
                         ),
                     );
                 }
 
                 if (answer.starts) {
-                    answer.starts = answer.starts.map((at) =>
-                        afterCuts(at, cuts),
-                    );
+                    answer.starts = answer.starts.map(placed);
                 }
 
                 answer.cut = Math.round(
                     cuts.reduce((sum, [from, to]) => sum + to - from, 0),
                 );
+            }
+
+            if (late) {
+                answer.late = Math.round(late);
             }
 
             video =
