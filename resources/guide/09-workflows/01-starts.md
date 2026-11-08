@@ -12,6 +12,8 @@ Runs when **Run** is pressed, in the bar along the top of the workflow. Give it 
 
 Runs at a time: every hour, weekdays at 9:00, the first of the month. Write when as a cron line, such as `0 9 * * 1-5` for 9:00 on weekdays, and choose the **Time zone** it is read in. Both are in the step's panel.
 
+Under it, the schedule is read back in words, such as "Weekdays at 9:00" or "Every 15 minutes, weekdays", with its next three runs in its time zone. A line that isn't a schedule is pointed out in red at once.
+
 ## Messages
 
 | Start             | Runs when                          | Set up with (in the step's panel) |

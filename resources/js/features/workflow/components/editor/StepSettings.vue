@@ -275,6 +275,7 @@ const zones: string[] =
                     v-model:own="own[setting.name]"
                     :setting="setting"
                     :value="value(setting)"
+                    :zone="String(step.config.timezone ?? '')"
                     :editable="editable"
                     @set="set(setting, $event)"
                 />

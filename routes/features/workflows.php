@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Workflow\CodeAdminController;
+use App\Http\Controllers\Workflow\CronSaidController;
 use App\Http\Controllers\Workflow\FormulaCheckController;
 use App\Http\Controllers\Workflow\HtmlPreviewController;
 use App\Http\Controllers\Workflow\WorkflowController;
@@ -30,6 +31,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // A step's formula or template worked out on that test data, as it is written
     Route::post('workflows/{workflow}/formula-check', FormulaCheckController::class)
         ->middleware('throttle:240,1')->name('workflows.formula-check');
+    // A schedule's cron line in words, with its next runs
+    Route::get('workflow-schedule/said', CronSaidController::class)
+        ->middleware('throttle:240,1')->name('workflows.cron-said');
 
     // Running it, and how its runs went
     Route::get('workflows/{workflow}/runs', [WorkflowRunController::class, 'index'])->name('workflows.runs.index');
