@@ -14,8 +14,10 @@ import { store as projectStore } from '@/routes/projects/drive/media-edits';
 // Drive: an MP4 with any video in it, an M4A of sounds alone.
 
 export type Piece = {
-    // The Drive video or sound it is of
+    // The Drive video or sound it is of; '' (or none, as kept) for a title card
     source: string;
+    // A title card instead: its words on the frame's background, for to - from seconds
+    card?: { text: string };
     // Where it starts and ends in it, in seconds
     from: number;
     to: number;
@@ -69,7 +71,15 @@ export type MediaExport = {
 
 export type MediaEdit = {
     pieces: Piece[];
-    frame: { aspect: Aspect; x: number; y: number; size: 0 | 1080 | 720 | 480 };
+    frame: {
+        aspect: Aspect;
+        x: number;
+        y: number;
+        size: 0 | 1080 | 720 | 480;
+        // Films of another shape fitted whole on the background, or cut to fill
+        fit?: 'cover' | 'contain';
+        background?: string;
+    };
     texts: Words[];
     sound: {
         own: number;
@@ -280,11 +290,33 @@ export function loudnessSaid(
         : `Sound at ${loudness.after.toFixed(1)} LUFS.`;
 }
 
-/** Whether the edit makes a video: any piece of it shows one. */
+/** Whether the edit makes a video: any piece of it shows one -- a card is a picture. */
 export const makesVideo = (
     edit: MediaEdit,
     media: Record<string, EditorMedia>,
-): boolean => edit.pieces.some((piece) => media[piece.source]?.info.video);
+): boolean =>
+    edit.pieces.some(
+        (piece) => !!piece.card || media[piece.source]?.info.video,
+    );
+
+/** The longest a title card is shown, in seconds (MediaEdit::LONGEST_CARD). */
+export const LONGEST_CARD = 10;
+
+/** A title card of `seconds`, with these words. */
+export const titleCard = (text: string, seconds = 2): Piece => ({
+    source: '',
+    card: { text },
+    from: 0,
+    to: Math.min(seconds, LONGEST_CARD),
+    speed: 1,
+    mute: true,
+});
+
+/** The background a film fitted whole sits on, and a card is drawn on. */
+export const backgroundOf = (edit: MediaEdit): string =>
+    /^#[0-9a-f]{6}$/i.test(edit.frame.background ?? '')
+        ? edit.frame.background!
+        : '#000000';
 
 /** Seconds as a clock: 0:42, or 0:42.5 with tenths. */
 export function clock(seconds: number, tenths = false): string {

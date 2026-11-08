@@ -98,3 +98,41 @@ describe('what changes nothing', () => {
         expect(JSON.stringify(whole)).toBe(before);
     });
 });
+
+describe('title cards and films fitted whole', () => {
+    it('makes a card of its words, at most LONGEST_CARD long, and it makes a video', async () => {
+        const { LONGEST_CARD, makesVideo, titleCard } =
+            await import('./mediaEdit');
+        const card = titleCard('Shop demo', 60);
+
+        expect(card).toMatchObject({
+            source: '',
+            card: { text: 'Shop demo' },
+            from: 0,
+            to: LONGEST_CARD,
+            mute: true,
+        });
+        expect(makesVideo({ pieces: [card] } as never, {})).toBe(true);
+    });
+
+    it('says the background, black unless a #rrggbb is set', async () => {
+        const { backgroundOf } = await import('./mediaEdit');
+
+        expect(
+            backgroundOf({ frame: { background: '#1e293b' } } as never),
+        ).toBe('#1e293b');
+        expect(backgroundOf({ frame: { background: 'red' } } as never)).toBe(
+            '#000000',
+        );
+        expect(backgroundOf({ frame: {} } as never)).toBe('#000000');
+    });
+
+    it('does not cut a card in two', async () => {
+        const { titleCard } = await import('./mediaEdit');
+        const { splitAt } = await import('@/components/media-editor/pieces');
+        const pieces = [titleCard('A', 4)];
+
+        expect(splitAt(pieces, 2)).toBeNull();
+        expect(pieces).toHaveLength(1);
+    });
+});

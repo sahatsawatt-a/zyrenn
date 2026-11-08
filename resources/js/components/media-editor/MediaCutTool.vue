@@ -12,7 +12,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { SPEEDS, total } from '@/lib/mediaEdit';
+import { LONGEST_CARD, SPEEDS, titleCard, total } from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
 import MediaExpertFold from './MediaExpertFold.vue';
 import MediaGradeControls from './MediaGradeControls.vue';
@@ -51,6 +51,22 @@ function movePiece(by: -1 | 1) {
     }
 }
 
+/** A title card put in after the chosen piece, and chosen. */
+function addCard() {
+    edit.value.pieces.splice(chosen.value + 1, 0, titleCard('A title'));
+    chosen.value += 1;
+}
+
+/** A card's length, in seconds: from a tenth to LONGEST_CARD. */
+function setCardLength(value: string | number) {
+    const seconds = Number(value);
+
+    if (piece.value?.card && Number.isFinite(seconds)) {
+        piece.value.from = 0;
+        piece.value.to = Math.max(0.1, Math.min(seconds, LONGEST_CARD));
+    }
+}
+
 /** Where the chosen piece starts or ends, set to the playhead. */
 function setHere(end: 'from' | 'to') {
     chosen.value = setHereAt(edit.value.pieces, time.value, end);
@@ -84,7 +100,12 @@ function setEnd(end: 'from' | 'to', value: string | number) {
                     >Piece {{ chosen + 1 }} of
                     {{ edit.pieces.length }}
                     <span class="text-muted-foreground font-normal"
-                        >· {{ videos[piece.source]?.name }}</span
+                        >·
+                        {{
+                            piece.card
+                                ? 'title card'
+                                : videos[piece.source]?.name
+                        }}</span
                     ></span
                 >
                 <Tip text="Earlier">
@@ -122,7 +143,38 @@ function setEnd(end: 'from' | 'to', value: string | number) {
                     </Button>
                 </Tip>
             </div>
-            <div class="grid grid-cols-2 gap-2">
+            <!-- A title card: its words and how long it shows -->
+            <div v-if="piece.card" class="grid gap-2" data-test="media-card">
+                <label class="space-y-1">
+                    <span class="text-muted-foreground text-xs">Its words</span>
+                    <Input
+                        v-model="piece.card.text"
+                        maxlength="120"
+                        class="h-8"
+                        data-test="media-card-text"
+                    />
+                </label>
+                <label class="flex items-center gap-2">
+                    <span class="text-muted-foreground text-xs"
+                        >Shown for (s)</span
+                    >
+                    <Input
+                        :model-value="piece.to - piece.from"
+                        type="number"
+                        step="0.5"
+                        min="0.5"
+                        :max="LONGEST_CARD"
+                        class="h-8 w-24"
+                        data-test="media-card-length"
+                        @change="
+                            setCardLength(
+                                ($event.target as HTMLInputElement).value,
+                            )
+                        "
+                    />
+                </label>
+            </div>
+            <div v-else class="grid grid-cols-2 gap-2">
                 <label
                     v-for="end in ['from', 'to'] as const"
                     :key="end"
@@ -164,7 +216,7 @@ function setEnd(end: 'from' | 'to', value: string | number) {
                     </div>
                 </label>
             </div>
-            <div class="flex items-center gap-3">
+            <div v-if="!piece.card" class="flex items-center gap-3">
                 <span class="text-muted-foreground text-xs">Speed</span>
                 <Select
                     :model-value="String(piece.speed)"
@@ -196,6 +248,15 @@ function setEnd(end: 'from' | 'to', value: string | number) {
                 Split at the playhead to cut a part out, then take that piece
                 out. Tap a piece on the line below to choose it.
             </p>
+            <Button
+                v-if="isVideo"
+                size="sm"
+                variant="outline"
+                data-test="media-add-card"
+                @click="addCard"
+            >
+                Add a title card after this
+            </Button>
             <MediaExpertFold
                 name="piece"
                 :title="

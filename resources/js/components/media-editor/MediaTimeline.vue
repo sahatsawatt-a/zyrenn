@@ -49,6 +49,11 @@ watch(
         ),
     async () => {
         for (const piece of props.edit.pieces) {
+            // A title card has no pictures to fetch: its words are drawn
+            if (piece.card) {
+                continue;
+            }
+
             const times = timesOf(piece.from, piece.to);
             const missing = times.filter(
                 (t) => !(`${piece.source}@${t}` in pictures.value),
@@ -159,6 +164,13 @@ function move(event: PointerEvent) {
                     :style="{ width: share(held(edit.pieces, n)) }"
                     data-test="video-piece"
                 >
+                    <div
+                        v-if="piece.card"
+                        class="flex h-full w-full items-center justify-center truncate bg-slate-800 px-1 text-[11px] font-semibold text-white"
+                        data-test="media-piece-card"
+                    >
+                        {{ piece.card.text }}
+                    </div>
                     <img
                         v-if="
                             videos[piece.source] &&

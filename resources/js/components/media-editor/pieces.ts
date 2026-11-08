@@ -26,6 +26,12 @@ export function inPiece(
 export function splitAt(pieces: Piece[], time: number): number | null {
     const { at, offset } = inPiece(pieces, time);
     const one = pieces[at];
+
+    // A title card isn't cut in two: its length is set in the Cut tool
+    if (one.card) {
+        return null;
+    }
+
     const cut = Math.round((one.from + offset) * 1000) / 1000;
 
     if (cut - one.from < 0.1 || one.to - cut < 0.1) {

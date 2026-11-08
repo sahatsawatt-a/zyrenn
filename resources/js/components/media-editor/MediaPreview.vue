@@ -3,7 +3,7 @@ import { useResizeObserver } from '@vueuse/core';
 import { Music } from '@lucide/vue';
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { isNeutral, saturationMatrix, tables } from '@/lib/mediaGrade.mjs';
-import { ASPECTS, held, overlap, total } from '@/lib/mediaEdit';
+import { ASPECTS, backgroundOf, held, overlap, total } from '@/lib/mediaEdit';
 import type { EditorMedia, MediaEdit } from '@/lib/mediaEdit';
 
 // The edit played as it will be made: each piece of its video one after
@@ -83,12 +83,27 @@ watch(ratio, () => {
 // ------------------------------------------------------------ Playing
 const showing = ref(-1);
 let frame = 0;
+// A title card showing: no video of its own, so its own clock -- the moment
+// (performance.now()) it would have begun, had it been played from its start
+const card = computed(() => props.edit.pieces[showing.value]?.card ?? null);
+let cardBegan = 0;
 // A sound playing: no picture of its own, so it says what it is
 const sound = ref<string | null>(null);
 
 async function show(at: number, offset: number) {
     const el = player.value;
     const piece = props.edit.pieces[at];
+
+    // A title card: the video stopped and hidden, the card timed by itself
+    if (piece?.card && el) {
+        el.pause();
+        showing.value = at;
+        sound.value = null;
+        cardBegan = performance.now() - offset * 1000;
+
+        return;
+    }
+
     const video = piece ? props.videos[piece.source] : null;
 
     if (!el || !piece || !video) {
@@ -127,6 +142,29 @@ function follow() {
         return;
     }
 
+    // A card: along by its own clock, then on to the next piece
+    if (piece.card) {
+        const into = (performance.now() - cardBegan) / 1000;
+        time.value = Math.min(length.value, starts.value[showing.value] + into);
+
+        if (into >= held(props.edit.pieces, showing.value)) {
+            if (showing.value + 1 < props.edit.pieces.length) {
+                void show(showing.value + 1, 0).then(() =>
+                    props.edit.pieces[showing.value]?.card
+                        ? undefined
+                        : el.play(),
+                );
+            } else {
+                playing.value = false;
+                time.value = length.value;
+            }
+        }
+
+        frame = requestAnimationFrame(follow);
+
+        return;
+    }
+
     time.value = Math.min(
         length.value,
         starts.value[showing.value] +
@@ -161,7 +199,11 @@ watch(playing, async (now) => {
         }
 
         await seek(time.value);
-        await el.play().catch(() => (playing.value = false));
+
+        if (!card.value) {
+            await el.play().catch(() => (playing.value = false));
+        }
+
         playMusic();
         frame = requestAnimationFrame(follow);
     } else {
@@ -272,8 +314,11 @@ defineExpose({ seek });
             <video
                 ref="player"
                 class="size-full"
+                :class="card ? 'invisible' : ''"
                 :style="{
-                    objectFit: 'cover',
+                    objectFit:
+                        edit.frame.fit === 'contain' ? 'contain' : 'cover',
+                    backgroundColor: backgroundOf(edit),
                     objectPosition: `${edit.frame.x * 100}% ${edit.frame.y * 100}%`,
                     filter: grade ? `url(#${filterId})` : undefined,
                 }"
@@ -331,6 +376,18 @@ defineExpose({ seek });
                     }"
                     >{{ words.text }}</span
                 >
+            </div>
+            <!-- A title card: its words in the middle, on the background -->
+            <div
+                v-if="card"
+                class="pointer-events-none absolute inset-0 flex items-center justify-center p-[6%] text-center font-bold whitespace-pre-wrap text-white"
+                :style="{
+                    backgroundColor: backgroundOf(edit),
+                    fontSize: `${short / 12}px`,
+                }"
+                data-test="media-preview-card"
+            >
+                {{ card.text }}
             </div>
             <div
                 v-if="sound"
