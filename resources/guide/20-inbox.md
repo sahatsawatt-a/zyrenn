@@ -29,7 +29,7 @@ Each chat is open, waiting or closed. A simple routine:
 
 ## Saved replies
 
-**Saved replies** keeps answers you send often. Give each **Its name**, such as Opening hours, and **Its words**. A reply can fill in the customer's name, such as `Hi {name}, we are open from 9 to 6…`. Use **Find a reply** to pick one while answering.
+**Saved replies** keeps answers you send often. Give each **Its name**, such as Opening hours, and **Its words**. A reply can fill in the customer's name, such as `Hi {name}, we are open from 9 to 6…`. The buttons under its words, **{name}** (who the chat is with) and **{me}** (whoever sends it), put them in where the cursor is. Use **Find a reply** to pick one while answering.
 
 ## Team-only notes
 

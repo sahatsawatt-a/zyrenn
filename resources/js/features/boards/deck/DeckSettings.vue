@@ -2,6 +2,7 @@
 import { Paintbrush, Presentation } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import FoldSection from '@/components/common/FoldSection.vue';
+import InsertWords from '@/components/common/InsertWords.vue';
 import {
     Popover,
     PopoverContent,
@@ -95,6 +96,18 @@ const COLOURS = [
 ] as const;
 
 const text = (event: Event) => (event.target as HTMLInputElement).value;
+
+// What a header or footer may name, put in where the cursor was in the one
+// last used (the footer, before either)
+const WORDS = [
+    { word: '{n}', is: "the slide's number" },
+    { word: '{count}', is: 'how many slides' },
+    { word: '{section}', is: 'its part' },
+    { word: '{title}', is: "the board's title" },
+];
+const headerBox = ref<HTMLInputElement | null>(null);
+const footerBox = ref<HTMLInputElement | null>(null);
+const lastBox = ref<'header' | 'footer'>('footer');
 </script>
 
 <template>
@@ -219,9 +232,11 @@ const text = (event: Event) => (event.target as HTMLInputElement).value;
                     <input
                         class="w-full rounded-md border bg-transparent px-2 py-1 text-xs"
                         maxlength="200"
+                        ref="headerBox"
                         placeholder="e.g. {section}"
                         :value="deck?.header ?? ''"
                         data-test="deck-header"
+                        @focus="lastBox = 'header'"
                         @change="change({ header: text($event) })"
                     />
                 </label>
@@ -230,12 +245,18 @@ const text = (event: Event) => (event.target as HTMLInputElement).value;
                     <input
                         class="w-full rounded-md border bg-transparent px-2 py-1 text-xs"
                         maxlength="200"
+                        ref="footerBox"
                         placeholder="e.g. {title} · Source: …"
                         :value="deck?.footer ?? ''"
                         data-test="deck-footer"
+                        @focus="lastBox = 'footer'"
                         @change="change({ footer: text($event) })"
                     />
                 </label>
+                <InsertWords
+                    :into="() => (lastBox === 'header' ? headerBox : footerBox)"
+                    :words="WORDS"
+                />
                 <p class="inspector-hint">
                     {n} the slide's number, {count} how many, {section} its
                     part, {title} the board's title.

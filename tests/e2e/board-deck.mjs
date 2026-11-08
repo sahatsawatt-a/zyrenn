@@ -91,7 +91,18 @@ await runBoard(
         await page.locator('[data-test="deck-theme-night"]').click();
         await page.locator('[data-test="deck-open"]').click();
         const header = page.locator('[data-test="deck-header"]');
-        await header.fill('Q3 · {n} of {count}');
+        // Its words put in with a click, where the cursor is, between typing
+        const word = (w) =>
+            page.locator(`[data-test="insert-word"][data-word="${w}"]`).click();
+        await header.fill('Q3 · ');
+        await word('{n}');
+        await page.keyboard.type(' of ');
+        await word('{count}');
+        check(
+            'a header’s words are put in with a click, where the cursor is',
+            (await header.inputValue()) === 'Q3 · {n} of {count}',
+            await header.inputValue(),
+        );
         await header.press('Enter');
         await header.blur();
 

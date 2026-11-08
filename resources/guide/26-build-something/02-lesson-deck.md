@@ -10,6 +10,7 @@ You'll make slides that look designed rather than plain, using a board. The mech
 2. Press **F** and drag out a frame. Each frame is a slide.
 3. With nothing selected, press **Deck: theme, header and footer** in the panel on the right, and pick a design from the gallery. It sets the colours, typefaces and a master for each kind of slide.
 4. Choose a look with care, because everything follows from it.
+5. Under it, a **Header** and a **Footer** are written on every slide. The buttons under them put in what each slide fills in for itself: **{n}** its number, **{count}** how many there are, **{section}** its part, **{title}** the board's title. Each goes where the cursor was, in whichever of the two you used last; `Q3 · {n} of {count}` reads "Q3 · 4 of 12" on the fourth slide.
 
 ## Build one slide well
 

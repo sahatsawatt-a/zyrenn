@@ -10,6 +10,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
+import InsertWords from '@/components/common/InsertWords.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -51,6 +52,12 @@ const editing = ref<{ ref_id?: string; title: string; body: string } | null>(
     null,
 );
 const removing = ref<Reply | null>(null);
+const bodyBox = ref<HTMLTextAreaElement | null>(null);
+// What its words may name, put in with a click
+const WORDS = [
+    { word: '{name}', is: 'who the chat is with' },
+    { word: '{me}', is: 'whoever sends it' },
+];
 
 async function ask(
     url: string,
@@ -202,6 +209,7 @@ async function remove() {
                             data-test="reply-title"
                         />
                         <textarea
+                            ref="bodyBox"
                             v-model="editing.body"
                             rows="4"
                             maxlength="4000"
@@ -210,6 +218,7 @@ async function remove() {
                             aria-label="Its words"
                             data-test="reply-body"
                         />
+                        <InsertWords :into="() => bodyBox" :words="WORDS" />
                         <p class="text-muted-foreground text-[11px]">
                             {name} becomes who the chat is with, {me} whoever
                             sends it.

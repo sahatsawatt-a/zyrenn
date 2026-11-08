@@ -186,6 +186,18 @@ await runBoard(
             (await test('reply-body').inputValue()) ===
                 'Hi {name}, we open at 9.',
         );
+        // {name} put in with a click where the cursor is
+        await test('reply-body').fill('Hi , we open at 9.');
+        await test('reply-body').evaluate((box) => box.setSelectionRange(3, 3));
+        await page
+            .locator('[data-test="insert-word"][data-word="{name}"]')
+            .click();
+        check(
+            '{name} is put in with a click, where the cursor is',
+            (await test('reply-body').inputValue()) ===
+                'Hi {name}, we open at 9.',
+            await test('reply-body').inputValue(),
+        );
         await test('reply-title').fill('Hours');
         await test('reply-save').click();
         await test('reply').filter({ hasText: 'Hours' }).waitFor();
