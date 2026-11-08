@@ -79,6 +79,14 @@ const failedPage = await runBoard(
                     `echo (int) App\\Models\\Workflow\\CodeLibrary::where('name', '${LIB}')->value('enabled');`,
                 ) === '0',
         );
+        // (the page drawn again with it off, before it is pressed again)
+        await soon(
+            'and the page shows it off',
+            async () =>
+                (await row
+                    .locator('[role="switch"]')
+                    .getAttribute('aria-checked')) === 'false',
+        );
         await row.locator('[role="switch"]').click();
         await soon(
             'and back on',
