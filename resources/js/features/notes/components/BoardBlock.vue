@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ChevronLeft, ChevronRight } from '@lucide/vue';
 import { caretAfterBlock } from '@/features/notes/lib/links';
 import { NodeViewWrapper } from '@tiptap/vue-3';
 import type { NodeViewProps } from '@tiptap/vue-3';
@@ -36,6 +37,8 @@ const releasePrint = holdPrint();
 onBeforeUnmount(releasePrint);
 
 const WHOLE_BOARD = 'all';
+// Its frames one at a time, stepped through in the note: a lesson's deck
+const ONE_AT_A_TIME = 'slides';
 
 const source = computed(() => props.node.textContent);
 
@@ -131,20 +134,49 @@ const boardOptions = computed(() =>
         label:
             option.kind === 'circuit'
                 ? `${option.title || 'Untitled circuit'} (circuit)`
-                : option.title || 'Untitled board',
+                : option.kind === 'presentation'
+                  ? `${option.title || 'Untitled'} (slides)`
+                  : option.title || 'Untitled board',
     })),
 );
 
 const frameOptions = computed(() => [
     { value: WHOLE_BOARD, label: 'Whole board' },
+    ...(frames.value.length > 1
+        ? [{ value: ONE_AT_A_TIME, label: 'Slides, one at a time' }]
+        : []),
     ...frames.value.map((frame, index) => ({
         value: frame.id,
         label: `${index + 1} · ${nameOf(frame)}`,
     })),
 ]);
 
+// Stepping through its slides: which one is shown, for this reader alone
+const stepping = computed(() => reference.value.frame === ONE_AT_A_TIME);
+const at = ref(0);
+watch(
+    frames,
+    (now) => (at.value = Math.min(at.value, Math.max(0, now.length - 1))),
+);
+const step = (by: number) => {
+    at.value = Math.min(frames.value.length - 1, Math.max(0, at.value + by));
+};
+const onStepKey = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowRight' || event.key === 'PageDown') {
+        event.preventDefault();
+        step(1);
+    } else if (event.key === 'ArrowLeft' || event.key === 'PageUp') {
+        event.preventDefault();
+        step(-1);
+    }
+};
+
 const shownFrame = computed(() =>
-    reference.value.frame === WHOLE_BOARD ? null : reference.value.frame,
+    stepping.value
+        ? (frames.value[at.value]?.id ?? null)
+        : reference.value.frame === WHOLE_BOARD
+          ? null
+          : reference.value.frame,
 );
 
 // A frame shown takes the note's whole width, at its own shape -- with the
@@ -218,6 +250,42 @@ const link = computed(() =>
             />
         </div>
 
+        <!-- Slides one at a time: back, where it is, on -->
+        <div
+            v-if="stepping && board && frames.length"
+            class="board-steps"
+            contenteditable="false"
+            tabindex="0"
+            role="group"
+            aria-label="Slides"
+            data-test="board-steps"
+            @keydown="onStepKey"
+        >
+            <button
+                type="button"
+                class="board-step"
+                aria-label="The slide before"
+                :disabled="at === 0"
+                data-test="board-step-back"
+                @click="step(-1)"
+            >
+                <ChevronLeft class="size-4" />
+            </button>
+            <span class="board-step-at" data-test="board-step-at"
+                >{{ at + 1 }} / {{ frames.length }}</span
+            >
+            <button
+                type="button"
+                class="board-step"
+                aria-label="The next slide"
+                :disabled="at === frames.length - 1"
+                data-test="board-step-on"
+                @click="step(1)"
+            >
+                <ChevronRight class="size-4" />
+            </button>
+        </div>
+
         <!-- The fence's own text: the two references, kept out of sight -->
         <pre class="board-source"><code /></pre>
     </NodeViewWrapper>
@@ -264,6 +332,35 @@ const link = computed(() =>
     align-items: center;
     justify-content: center;
     font-size: 0.8125rem;
+    color: var(--muted-foreground);
+}
+
+.board-steps {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.75rem;
+    padding: 0.25rem 0.5rem;
+    border-top: 1px solid var(--border);
+    background-color: var(--muted);
+}
+.board-step {
+    display: inline-flex;
+    padding: 0.25rem;
+    border-radius: var(--radius-sm);
+    color: var(--foreground);
+}
+.board-step:hover:not(:disabled) {
+    background-color: var(--accent);
+}
+.board-step:disabled {
+    opacity: 0.35;
+}
+.board-step-at {
+    min-width: 4rem;
+    text-align: center;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
     color: var(--muted-foreground);
 }
 
