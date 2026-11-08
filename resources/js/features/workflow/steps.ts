@@ -332,6 +332,10 @@ const TONES: Record<string, { strip: string; tile: string }> = {
         strip: 'bg-lime-600',
         tile: 'bg-lime-600/10 text-lime-700 dark:text-lime-400',
     },
+    thing: {
+        strip: 'bg-sky-600',
+        tile: 'bg-sky-600/10 text-sky-700 dark:text-sky-400',
+    },
     ai: {
         strip: 'bg-fuchsia-500',
         tile: 'bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400',

@@ -24,6 +24,8 @@ export type SettingType =
     | 'workflow'
     | 'knowledge'
     | 'agent'
+    // One of its owner's things (#147)
+    | 'thing'
     // A project whose tickets a step works; left empty, the workflow's own
     | 'project'
     // Libraries an admin added, for "Run code": names, by its language
@@ -113,6 +115,8 @@ export type Options = {
     workflows: { ref_id: string; title: string }[];
     // Its owner's knowledge bases, for an AI to answer from
     knowledge?: { ref_id: string; title: string }[];
+    // Its owner's things: real boards on the broker
+    things?: { ref_id: string; title: string }[];
     // Its owner's agents, each at its latest version
     agents?: {
         ref_id: string;

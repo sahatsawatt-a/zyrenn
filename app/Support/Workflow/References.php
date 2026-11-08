@@ -9,6 +9,7 @@ use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Owner;
 use App\Models\Project;
 use App\Models\Table\Table;
+use App\Models\Thing\Thing;
 use App\Models\Workflow\CodeLibrary;
 use App\Models\Workflow\Workflow;
 use App\Support\Connections\Services;
@@ -68,6 +69,9 @@ final class References
                         : null,
                     'agent' => self::agent($owner, $value) === null
                         ? 'choose one of this workflow\'s own agents.'
+                        : null,
+                    'thing' => ! Thing::query()->of($owner)->where('ref_id', $value)->exists()
+                        ? 'choose one of this workflow\'s own things.'
                         : null,
                     'workflow' => $value === $workflow->ref_id
                         ? 'a workflow can\'t run itself this way.'

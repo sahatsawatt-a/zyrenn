@@ -21,6 +21,8 @@ export type AppKey =
     | 'designs'
     | 'cad'
     | 'circuits'
+    // Real boards on the MQTT broker (#147)
+    | 'things'
     | 'parts'
     | 'media'
     | 'music'

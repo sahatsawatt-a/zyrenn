@@ -18,7 +18,8 @@ export type ListKind =
     | 'tickets'
     | 'product'
     | 'places'
-    | 'browser_suites';
+    | 'browser_suites'
+    | 'things';
 
 /**
  * A page listing things of a space -- the user's own, or the project it is

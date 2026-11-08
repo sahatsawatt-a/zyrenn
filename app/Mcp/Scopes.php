@@ -44,6 +44,7 @@ final class Scopes
         'chats' => 'Chats with customers',
         'knowledge' => 'Knowledge',
         'agents' => 'Agents',
+        'things' => 'Things (real boards)',
         'connections' => 'Connections',
         'guide' => 'The guide',
     ];
@@ -67,6 +68,7 @@ final class Scopes
         'Chats' => 'chats',
         'Knowledge' => 'knowledge',
         'Agents' => 'agents',
+        'Things' => 'things',
         'Connections' => 'connections',
         'Guide' => 'guide',
     ];

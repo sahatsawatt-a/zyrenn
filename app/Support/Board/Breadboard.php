@@ -41,6 +41,27 @@ final class Breadboard
     }
 
     /**
+     * What is wired to the board (an ESP32 or an Uno) on a breadboard, as a
+     * thing's parts (features/things/fromCircuit.ts): the board, the parts,
+     * and what it couldn't place.
+     *
+     * @param  list<array<string, mixed>>  $items
+     * @return array{board: string|null, parts: list<array<string, mixed>>, left: list<string>}
+     *
+     * @throws BoardItemProblem
+     */
+    public static function thingParts(array $items): array
+    {
+        $answer = self::ask(['op' => 'thingParts', 'items' => $items], 'The circuit cannot be read.');
+
+        return [
+            'board' => is_string($answer['board'] ?? null) ? $answer['board'] : null,
+            'parts' => array_values(array_filter((array) ($answer['parts'] ?? []), 'is_array')),
+            'left' => array_values(array_map('strval', (array) ($answer['left'] ?? []))),
+        ];
+    }
+
+    /**
      * A breadboard's items read back as circuit text: each part as its
      * symbol, what joins them as wires.
      *

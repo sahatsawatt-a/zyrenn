@@ -11,6 +11,7 @@ use App\Models\Owner;
 use App\Models\Project;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
+use App\Models\Thing\Thing;
 use App\Models\User;
 use App\Models\Workflow\Workflow;
 use App\Support\Workflow\Code\CodeLibraries;
@@ -59,6 +60,9 @@ final class Choices
             // Who answers: a model with its instructions, at its latest
             'agents' => Agent::query()->of($owner)->orderBy('name')->get(['ref_id', 'name', 'model', 'version'])
                 ->map(fn (Agent $agent) => ['ref_id' => $agent->ref_id, 'title' => $agent->name, 'model' => $agent->model, 'version' => $agent->version])->values(),
+            // Real boards on the broker, to hear and to tell
+            'things' => Thing::query()->of($owner)->orderBy('name')->get(['ref_id', 'name'])
+                ->map(fn (Thing $thing) => ['ref_id' => $thing->ref_id, 'title' => $thing->name])->values(),
             // What an AI may answer from
             'knowledge' => KnowledgeBase::query()->of($owner)->orderBy('title')->get(['ref_id', 'title'])
                 ->map(fn (KnowledgeBase $base) => $base->only(['ref_id', 'title']))->values(),

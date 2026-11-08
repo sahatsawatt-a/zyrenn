@@ -1,0 +1,52 @@
+# Optional overlay: the MQTT broker things talk to the app through (docker/mqtt, aedes on Node; #147).
+# NOT loaded by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker/mqtt/compose.yml
+#   THINGS_BROKER_URL=http://mqtt:8083      # without it the app tells things nothing
+#   THINGS_BROKER_KEY=<openssl rand -hex 32> # the broker and the app show each other this
+#   THINGS_MQTT_HOST=192.168.1.20           # this machine on the LAN, written into starter sketches
+#
+# Then `docker compose up -d --no-deps mqtt`.
+#
+# Boards on the network reach it on the host's 1883 (THINGS_MQTT_PORT). Browsers reach its websocket
+# through `web` at /mqtt (docker/nginx/app.conf), never on a port of its own. Every login is asked of
+# the app (http://web:8080/internal/things/auth) and what things say is passed on to it; the app
+# publishes through its HTTP on 8083, on the compose network only. It keeps nothing.
+services:
+    mqtt:
+        build: ./docker/mqtt
+        image: zyrenn-mqtt:local
+        pull_policy: never
+        restart: unless-stopped
+        user: nobody
+        working_dir: /opt/mqtt
+        environment:
+            THINGS_BROKER_KEY: '${THINGS_BROKER_KEY:-}'
+            THINGS_APP_URL: 'http://web:8080'
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/mqtt/server.mjs:/opt/mqtt/src/server.mjs:ro
+            - ./docker/mqtt/access.mjs:/opt/mqtt/src/access.mjs:ro
+        command: node /opt/mqtt/src/server.mjs
+        ports:
+            - '${THINGS_MQTT_PORT:-1883}:1883'
+        expose:
+            - '8083'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # A broker for a handful of boards and pages: well under 100 MB
+        mem_limit: 192m
+        cpus: 1
+        pids_limit: 64
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'node -e "fetch(''http://127.0.0.1:8083/health'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+                ]
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 10s

@@ -6,6 +6,30 @@ export const FLASH_BYTES = 0x8000;
 export function loadHex(hex: string): Uint16Array {
     const flash = new Uint16Array(FLASH_BYTES / 2);
     const bytes = new Uint8Array(flash.buffer);
+
+    readHex(hex, (at, data) => bytes.set(data, at));
+
+    return flash;
+}
+
+/**
+ * The program as bytes to write to a real chip, from its first byte to its
+ * last; what the file leaves out between is 0xFF, as erased flash is.
+ */
+export function programOf(hex: string): Uint8Array {
+    const bytes = new Uint8Array(FLASH_BYTES).fill(0xff);
+    let end = 0;
+
+    readHex(hex, (at, data) => {
+        bytes.set(data, at);
+        end = Math.max(end, at + data.length);
+    });
+
+    return bytes.slice(0, end);
+}
+
+/** Each data record of the file, by the byte it goes at. */
+function readHex(hex: string, put: (at: number, data: Uint8Array) => void) {
     let base = 0;
     let ended = false;
 
@@ -42,7 +66,7 @@ export function loadHex(hex: string): Uint16Array {
                     throw new Error('The program is bigger than the chip');
                 }
 
-                bytes.set(data, at);
+                put(at, data);
                 break;
             }
             case 0x01:
@@ -65,6 +89,4 @@ export function loadHex(hex: string): Uint16Array {
     if (!ended) {
         throw new Error('The program ends too soon');
     }
-
-    return flash;
 }

@@ -28,6 +28,7 @@ use App\Models\Product\ProductRequest;
 use App\Models\Product\Requirement;
 use App\Models\Table\Table;
 use App\Models\Table\TableFolder;
+use App\Models\Thing\Thing;
 use App\Models\Ticket\Ticket;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowFolder;
@@ -73,6 +74,7 @@ final class Listed
         Place::class => 'places',
         PlaceList::class => 'places',
         BrowserSuite::class => 'browser_suites',
+        Thing::class => 'things',
     ];
 
     /**

@@ -97,6 +97,11 @@ const offered = computed(() => {
                 value: k.ref_id,
                 label: k.title,
             }));
+        case 'thing':
+            return (options.things ?? []).map((t) => ({
+                value: t.ref_id,
+                label: t.title,
+            }));
         default:
             return props.columns;
     }

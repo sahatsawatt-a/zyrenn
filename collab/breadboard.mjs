@@ -16,6 +16,7 @@ import { logicOf } from '@/features/circuits/boards';
 import { textOnBreadboard } from '@/features/circuits/fromDiagram';
 import { benchAfter, hasBench, runBench } from '@/features/circuits/simulate';
 import { diagramText } from '@/features/circuits/toDiagram';
+import { thingPartsOf } from '@/features/things/fromCircuit';
 import { edited } from '@/features/designs/system/edited';
 
 let input = '';
@@ -183,6 +184,9 @@ const answer = () => {
             return { ok: true, text: diagramText(question.items ?? []) };
         case 'bench':
             return bench(question.items ?? [], question);
+        // What is wired to its board, as a thing's parts (#168)
+        case 'thingParts':
+            return { ok: true, ...thingPartsOf(question.items ?? []) };
         default:
             return { ok: false, error: `No such question: ${question.op}.` };
     }

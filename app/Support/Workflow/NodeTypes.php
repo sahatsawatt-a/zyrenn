@@ -116,6 +116,7 @@ final class NodeTypes
             ...Kinds\Flow::all(),
             ...Kinds\Triggers::all(),
             ...Kinds\Zyrenn::all(),
+            ...Kinds\Things::all(),
             ...Kinds\Ai::all(),
             ...Kinds\Web::all(),
             // A few services' first steps, where they were listed before the rest
@@ -191,6 +192,7 @@ final class NodeTypes
             'notes' => 'Notes',
             'designs' => 'Designs',
             'browser' => 'Browser checks',
+            'thing' => 'Things',
             'ai' => 'AI',
             'web' => 'Web',
             'code' => 'Code',
@@ -272,6 +274,7 @@ final class NodeTypes
             'notes' => 'zyrenn',
             'tickets' => 'zyrenn',
             'browser' => 'zyrenn',
+            'thing' => 'zyrenn',
         ];
     }
 

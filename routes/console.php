@@ -19,6 +19,8 @@ use App\Support\Exercise\FromQuiz;
 use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
 use App\Support\Media\Media;
+use App\Support\Things\ThingAlerts;
+use App\Support\Things\ThingHistory;
 use App\Support\Voice\Voices;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\Health;
@@ -72,6 +74,20 @@ Artisan::command('workflows:recover', function () {
 })->purpose('Put right the workflow steps a dead worker or a lost job left behind');
 
 Schedule::command('workflows:recover')->everyMinute()->withoutOverlapping();
+
+// Things' alerts (#173): one that has lasted its minutes, a thing gone quiet
+Artisan::command('things:alerts', function () {
+    ThingAlerts::sweep();
+})->purpose('Check every thing\'s alerts: those that have lasted their minutes, things gone offline');
+
+Schedule::command('things:alerts')->everyMinute()->withoutOverlapping();
+
+// Things' readings kept for their days, then let go (#173)
+Artisan::command('things:prune-history', function () {
+    $this->info(ThingHistory::prune().' minutes let go');
+})->purpose('Let go of things\' readings older than each thing keeps them');
+
+Schedule::command('things:prune-history')->dailyAt('03:50')->withoutOverlapping();
 
 // What is old is let go: ended runs, webhook records, who changed what
 Artisan::command('workflows:prune', function () {

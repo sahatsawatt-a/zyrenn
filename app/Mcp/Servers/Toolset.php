@@ -114,6 +114,23 @@ use App\Mcp\Tools\Tables\GetTable;
 use App\Mcp\Tools\Tables\ListTableFolders;
 use App\Mcp\Tools\Tables\ListTables;
 use App\Mcp\Tools\Tables\UpdateTable;
+use App\Mcp\Tools\Things\CompileThing;
+use App\Mcp\Tools\Things\FlashThing;
+use App\Mcp\Tools\Things\GetThing;
+use App\Mcp\Tools\Things\GetThingHistory;
+use App\Mcp\Tools\Things\GetThingSketch;
+use App\Mcp\Tools\Things\GetThingTests;
+use App\Mcp\Tools\Things\ListThingAlerts;
+use App\Mcp\Tools\Things\ListThings;
+use App\Mcp\Tools\Things\ListUsbBoards;
+use App\Mcp\Tools\Things\MoveThing;
+use App\Mcp\Tools\Things\RunThingTest;
+use App\Mcp\Tools\Things\SaveThingAlert;
+use App\Mcp\Tools\Things\StopThing;
+use App\Mcp\Tools\Things\TellThing;
+use App\Mcp\Tools\Things\ThingSerial;
+use App\Mcp\Tools\Things\UpdateThing;
+use App\Mcp\Tools\Things\UpdateThingSketch;
 use App\Mcp\Tools\Tickets\CommentOnTicket;
 use App\Mcp\Tools\Tickets\CreateTicket;
 use App\Mcp\Tools\Tickets\GetTicket;
@@ -256,6 +273,23 @@ final class Toolset
         SaveAgent::class,
         AskAgent::class,
         DeleteAgent::class,
+        ListThings::class,
+        GetThing::class,
+        UpdateThing::class,
+        GetThingSketch::class,
+        UpdateThingSketch::class,
+        CompileThing::class,
+        ListUsbBoards::class,
+        FlashThing::class,
+        ThingSerial::class,
+        RunThingTest::class,
+        GetThingTests::class,
+        MoveThing::class,
+        StopThing::class,
+        GetThingHistory::class,
+        ListThingAlerts::class,
+        SaveThingAlert::class,
+        TellThing::class,
         GetTranscript::class,
         TranscribeFile::class,
         ShareNote::class,

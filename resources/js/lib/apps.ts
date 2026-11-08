@@ -21,6 +21,7 @@ import {
     PencilRuler,
     Plane,
     Presentation,
+    RadioTower,
     Table2,
     Ticket,
     Workflow,
@@ -65,6 +66,8 @@ import { index as projectTicketsIndex } from '@/routes/projects/tickets';
 import { index as projectTripsIndex } from '@/routes/projects/trips';
 import { index as projectWorkflowsIndex } from '@/routes/projects/workflows';
 import { index as tablesIndex } from '@/routes/tables';
+import { index as thingsIndex } from '@/routes/things';
+import { index as projectThingsIndex } from '@/routes/projects/things';
 import { index as tripsIndex } from '@/routes/trips';
 import { index as workflowsIndex } from '@/routes/workflows';
 import type { AppKey } from '@/types/apps';
@@ -189,6 +192,12 @@ export const APPS: Record<AppKey, App> = {
         icon: CircuitBoard,
         about: 'Breadboards wired and run: parts, jumpers, an Arduino and its sketch.',
         href: owned(circuitsIndex, projectCircuitsIndex),
+    },
+    things: {
+        title: 'Things',
+        icon: RadioTower,
+        about: 'Real boards on this machine’s MQTT broker: a robot, a sensor, driven like their twin.',
+        href: owned(thingsIndex, projectThingsIndex),
     },
     parts: {
         title: 'Parts',

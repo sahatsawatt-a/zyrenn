@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Mcp\Servers\UserServer;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Project;
 use App\Models\User;
@@ -11,7 +12,9 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Testing\Fluent\AssertableJson;
 use Laravel\Fortify\Features;
+use Laravel\Mcp\Server\Tool;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -114,6 +117,26 @@ abstract class TestCase extends BaseTestCase
         Http::fake(['whisper:3000/transcribe' => fn () => Http::response(
             implode("\n", array_map(json_encode(...), $lines instanceof Closure ? $lines() : $lines))."\n", 200, ['Content-Type' => 'application/x-ndjson'],
         )]);
+    }
+
+    /**
+     * An MCP tool's answer, as the structured content it gave: asserted OK.
+     *
+     * @param  class-string<Tool>  $tool
+     * @param  array<string, mixed>  $arguments
+     * @return array<string, mixed>
+     */
+    protected function mcpAnswer(User $user, string $tool, array $arguments = []): array
+    {
+        $answer = [];
+
+        UserServer::actingAs($user)->tool($tool, $arguments)->assertOk()
+            ->assertStructuredContent(function (AssertableJson $json) use (&$answer) {
+                $answer = $json->toArray();
+                $json->etc();
+            });
+
+        return $answer;
     }
 
     protected function work(): void

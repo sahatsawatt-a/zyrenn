@@ -108,6 +108,7 @@ const PICKED = [
     'knowledge',
     'agent',
     'project',
+    'thing',
 ];
 
 // A room, a folder or a time chosen to be one's own, before it says so --
