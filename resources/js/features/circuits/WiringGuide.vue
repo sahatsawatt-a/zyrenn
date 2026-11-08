@@ -7,6 +7,7 @@ import {
     ListChecks,
 } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
+import CodeEditor from '@/components/common/CodeEditor.vue';
 import { Button } from '@/components/ui/button';
 import type { Item } from '@/features/boards/model/items';
 import { checkAgainst, diagramKept, guideSteps } from './guide';
@@ -87,16 +88,19 @@ watch(
         </p>
 
         <div class="space-y-2 border-t pt-3">
-            <textarea
-                v-if="!kept"
-                v-model="pasted"
-                rows="3"
-                spellcheck="false"
-                aria-label="The circuit to check against, as text"
-                placeholder="To check it, paste the circuit as text: R1: 220, D1: led…"
-                data-test="guide-diagram"
-                class="border-input bg-background w-full rounded-md border px-2 py-1.5 font-mono text-xs"
-            />
+            <template v-if="!kept">
+                <p class="text-muted-foreground text-[11px]">
+                    To check it, paste or write the circuit as text: R1: 220,
+                    D1: led…
+                </p>
+                <CodeEditor
+                    v-model="pasted"
+                    language="circuit"
+                    label="The circuit to check against, as text"
+                    :height="96"
+                    data-test="guide-diagram"
+                />
+            </template>
             <Button
                 variant="outline"
                 size="sm"

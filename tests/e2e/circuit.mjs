@@ -313,7 +313,7 @@ await runBoard('/demo/konva', async (b) => {
     );
 
     await dialog
-        .locator('[data-test="circuit-source"]')
+        .locator('[data-test="circuit-source"] .cm-content')
         .fill('R1: 10k\nR1 -- ');
     check(
         'a mistake is said, with its line',
@@ -321,9 +321,15 @@ await runBoard('/demo/konva', async (b) => {
             await dialog.locator('[data-test="circuit-error"]').innerText(),
         ),
     );
+    await b.soon(
+        'and that line is marked in the text',
+        async () =>
+            (await dialog.locator('.cm-wrong-line').count()) === 1 &&
+            /R1 --/.test(await dialog.locator('.cm-wrong-line').innerText()),
+    );
 
     await dialog
-        .locator('[data-test="circuit-source"]')
+        .locator('[data-test="circuit-source"] .cm-content')
         .fill('V9: 9V\nR9: 330\nD9: led red\nV9 -- R9 -- D9 -- V9');
     await dialog.locator('[data-test="circuit-add"]').click();
     await dialog.waitFor({ state: 'detached' });

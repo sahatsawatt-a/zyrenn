@@ -16,6 +16,10 @@ import {
 import { classHighlighter } from '@lezer/highlight';
 import { basicSetup } from 'codemirror';
 import {
+    circuitCompletions,
+    circuitLanguage,
+} from '@/features/boards/circuit/circuitLanguage';
+import {
     designCompletions,
     designLanguage,
 } from '@/features/designs/lang/highlight';
@@ -32,7 +36,9 @@ export type Language =
     | 'openscad'
     | 'arduino'
     | 'javascript'
-    | 'python';
+    | 'python'
+    // A circuit written as text (boards/circuit/parse.ts)
+    | 'circuit';
 
 // Python's words, coloured: enough to read a Run code step by
 const PYTHON_KEYWORDS = new Set(
@@ -260,12 +266,14 @@ export function makeEditor(
                     ? html({ autoCloseTags: true, matchClosingTags: true })
                     : language === 'python'
                       ? python
-                      : // OpenSCAD and an Arduino's C++ read near enough as JavaScript
-                        language === 'openscad' ||
-                          language === 'arduino' ||
-                          language === 'javascript'
-                        ? javascript()
-                        : designLanguage,
+                      : language === 'circuit'
+                        ? circuitLanguage
+                        : // OpenSCAD and an Arduino's C++ read near enough as JavaScript
+                          language === 'openscad' ||
+                            language === 'arduino' ||
+                            language === 'javascript'
+                          ? javascript()
+                          : designLanguage,
                 syntaxHighlighting(classHighlighter),
                 formulaMarks,
                 // Offered beside the language's own -- HTML's tags and names
@@ -274,10 +282,12 @@ export function makeEditor(
                         autocomplete:
                             language === 'design'
                                 ? designCompletions(() => offered)
-                                : language === 'javascript' ||
-                                    language === 'python'
-                                  ? inCode
-                                  : inFormula,
+                                : language === 'circuit'
+                                  ? circuitCompletions
+                                  : language === 'javascript' ||
+                                      language === 'python'
+                                    ? inCode
+                                    : inFormula,
                     },
                 ]),
                 marking.of([]),

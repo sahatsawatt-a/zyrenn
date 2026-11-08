@@ -12,6 +12,7 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import type { Component } from 'vue';
+import CodeEditor from '@/components/common/CodeEditor.vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -96,6 +97,16 @@ const STARTS: { key: Start; title: string; about: string; icon: Component }[] =
 // The diagram's text, as a note's circuit block has it, and what is wrong
 // with it as it is typed
 const diagram = ref(circuitExamples[0].source);
+// An example to start from, put in place of what is written
+const startFrom = (event: Event) => {
+    const select = event.target as HTMLSelectElement;
+    const chosen = circuitExamples.find((each) => each.id === select.value);
+    select.value = '';
+
+    if (chosen) {
+        diagram.value = chosen.source;
+    }
+};
 const unbuilt = computed(() =>
     fresh.value.start === 'diagram' && diagram.value.trim()
         ? (textOnBreadboard(diagram.value).error ?? null)
@@ -246,13 +257,27 @@ const make = () => {
                     </button>
                 </div>
                 <template v-if="fresh.start === 'diagram'">
-                    <textarea
+                    <select
+                        class="border-input bg-background h-8 w-full rounded-md border px-2 text-xs"
+                        aria-label="Start from an example"
+                        data-test="circuit-new-example"
+                        @change="startFrom"
+                    >
+                        <option value="">Start from an example…</option>
+                        <option
+                            v-for="each in circuitExamples"
+                            :key="each.id"
+                            :value="each.id"
+                        >
+                            {{ each.label }}
+                        </option>
+                    </select>
+                    <CodeEditor
                         v-model="diagram"
-                        rows="6"
-                        spellcheck="false"
-                        aria-label="The circuit, as text"
+                        language="circuit"
+                        label="The circuit, as text"
+                        :height="160"
                         data-test="circuit-new-diagram"
-                        class="border-input bg-background focus-visible:ring-ring/50 w-full rounded-md border px-3 py-2 font-mono text-xs outline-none focus-visible:ring-[3px]"
                     />
                     <p
                         class="text-muted-foreground -mt-2 text-[11px]"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import CodeEditor from '@/components/common/CodeEditor.vue';
 import { Button } from '@/components/ui/button';
 import {
     Select,
@@ -19,6 +20,7 @@ import {
     circuitExamples,
     defaultCircuit,
 } from '@/features/boards/circuit/examples';
+import { problemLine } from '@/features/boards/circuit/circuitLanguage';
 import { renderCircuit } from '@/features/boards/circuit/render';
 import type { Item } from '@/features/boards/model/items';
 
@@ -87,10 +89,13 @@ const insert = () => {
                             >
                         </SelectContent>
                     </Select>
-                    <textarea
+                    <!-- What a part can be, its pins and the wires' ends offered as it is typed -->
+                    <CodeEditor
                         v-model="source"
-                        class="border-border bg-background h-64 w-full resize-none rounded-lg border p-3 font-mono text-xs"
-                        spellcheck="false"
+                        language="circuit"
+                        label="The circuit, as text"
+                        :height="256"
+                        :marks="problemLine(drawn.ok ? null : drawn.error)"
                         data-test="circuit-source"
                     />
                 </div>

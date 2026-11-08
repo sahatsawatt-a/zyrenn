@@ -39,13 +39,39 @@ await runBoard(
         await byTest('circuit-new').first().click();
         await byTest('circuit-new-dialog').waitFor();
         await page.locator('[data-start="diagram"]').click();
-        const text = byTest('circuit-new-diagram');
-        const example = await text.inputValue();
+        // Written in the code editor: its lines, as they are shown
+        const text = byTest('circuit-new-diagram').locator('.cm-content');
+        await text.waitFor();
+        const example = await text.innerText();
         check(
             'it starts from an example to change',
             /R1/.test(example),
             example,
         );
+
+        // Another example, picked; then a part's pins offered after its name
+        await byTest('circuit-new-example').selectOption({
+            label: 'Voltage divider',
+        });
+        await soon(
+            'an example picked is put in to start from',
+            async () => /R2: 4k7/.test(await text.innerText()),
+            () => text.innerText(),
+        );
+        await text.fill(example);
+        await text.click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.type('\nD1.');
+        const pins = page.locator(
+            '.cm-tooltip-autocomplete .cm-completionLabel',
+        );
+        await soon(
+            'a part’s own pins are offered after its name: an LED’s a and k',
+            async () =>
+                JSON.stringify(await pins.allInnerTexts()) === '["a","k"]',
+            async () => JSON.stringify(await pins.allInnerTexts()),
+        );
+        await page.keyboard.press('Escape');
 
         await text.fill('R1: 330\nR1 -- ');
         await soon(
@@ -196,6 +222,28 @@ await runBoard(
             ) && !symbols.some((item) => item.symbol?.startsWith('bb_')),
             JSON.stringify(symbols?.map((item) => item.symbol || item.kind)),
         );
+
+        // ------------- A bench of one's own, checked against text typed in
+        await open(page, `${base}/circuits`);
+        await byTest('circuit-new').first().click();
+        await byTest('circuit-new-dialog').waitFor();
+        // (an Uno beside it: a bench with its wiring guide)
+        await page.locator('[data-start="uno"]').click();
+        await page.getByLabel('Title').fill(`Own ${RUN}`);
+        await byTest('circuit-new-make').click();
+        await made();
+        await byTest('breadboard-build').click();
+        const against = byTest('guide-diagram').locator('.cm-content');
+        await against.waitFor();
+        await against.click();
+        await page.keyboard.type('R1: 220\nD1: led red\nD1.');
+        await soon(
+            'the box to check it against offers a part’s pins too',
+            async () =>
+                JSON.stringify(await pins.allInnerTexts()) === '["a","k"]',
+            async () => JSON.stringify(await pins.allInnerTexts()),
+        );
+        await page.keyboard.press('Escape');
     },
     // It opens on the list, which has no canvas
     { canvas: false },
