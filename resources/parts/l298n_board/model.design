@@ -1,0 +1,39 @@
+// L298N motor driver board
+// The red L298N dual H-bridge board that drives two DC motors (or one stepper) for robot cars: its 43 × 43 mm board with a 3 mm hole in each corner, the L298N in its Multiwatt-15 case bolted upright to the black finned heatsink, the two-way blue screw terminals for motor A (OUT1, OUT2) on the left and motor B (OUT3, OUT4) on the right, the three-way supply terminal at the front (+12V, GND, +5V), the six input pins (ENA, IN1, IN2, IN3, IN4, ENB) with the jumpers that tie ENA and ENB high, its 78M05 regulator and the jumper that turns it on, two 220 µF capacitors, the eight flyback diodes and its power light
+// Sizes from the common module (43 × 43 × 27 mm, holes 3 mm, 37 mm apart) and ST's L298 datasheet (Multiwatt-15: 20 × 5 mm body, 10.7 tall, 15 legs in two staggered rows); the heatsink 23 × 15 × 25 mm with nine fins; small parts placed as on the common board.
+// Origin: the centre of the board's underside; its top at z = 1.6, the heatsink at the back (+y), the supply terminal and the input pins at the front (-y).
+pcb: box 43, 43, 1.6 round 1 color #c21f1f
+holes: hole cylinder 3.2, 2 sides 24 at 18.5, 18.5, -0.2 mirror x mirror y color #a1a1aa
+hole_rings: cylinder 5.6, 0.05 hole 3.2 sides 24 at 18.5, 18.5, 1.6 mirror x mirror y color #d6d3d1
+// The heatsink: its spine and nine fins forward of it, the chip bolted to its back
+spine: box 23, 2.5, 25 at 0, 13.25, 1.6 color #1c1c1e
+fins: box 1.2, 11.5, 23 at 0, 6.25, 3.6 repeat 9 every 2.725 along x color #232326
+fin_foot: box 23, 11.5, 2 at 0, 6.25, 1.6 color #1c1c1e
+chip: box 20, 4.6, 10.7 round 0.3 at 0, 16.8, 5 color #18181b
+chip_tab: box 20, 1.2, 17.5 at 0, 14.9, 4 color #c3c6cb
+chip_name: text "L298N" size 2 depth 0.05 at 0, 19.1, 11.5 turn 90, 0, 180 color #e5e7eb
+chip_lot: text "ST  MALAYSIA" size 1 depth 0.05 at 0, 19.1, 8.5 turn 90, 0, 180 color #a1a1aa
+chip_bolt: cylinder 5.4, 2.2 sides 6 at 0, 19.1, 16.5 turn -90, 0, 0 color #a8afb7
+chip_legs: box 0.5, 0.5, 3.6 at 0, 18.1, 1.6 repeat 8 every 2.54 along x color #d4d4d8
+chip_legs_2: box 0.5, 0.5, 3.6 at 0, 19.8, 1.6 repeat 7 every 2.54 along x color #d4d4d8
+// The terminals: motor A on the left, motor B on the right, the supply at the front
+motor_a: component system:screw_terminal_2 at -17.75, 8, 1.6 turn 0, 0, -90
+motor_b: component system:screw_terminal_2 at 17.75, 8, 1.6 turn 0, 0, 90
+supply: component system:screw_terminal_3 at -8, -17.75, 1.6
+// The input pins, and the jumpers tying ENA and ENB to +5 V
+inputs: component system:header_6 at 10.5, -19.5, 1.6
+enable_jumpers: component system:jumper_2 at 4.15, -18.23, 1.6 turn 0, 0, 90
+enable_jumpers_2: component system:jumper_2 at 16.85, -18.23, 1.6 turn 0, 0, 90
+// The regulator and its jumper, the capacitors, the diodes, the light
+regulator: component system:dpak at -8, -7, 1.6
+regulator_jumper: component system:jumper_2 at -17.5, -10.5, 1.6 turn 0, 0, 90
+capacitors: component system:capacitor_8x10 at 0, -7, 1.6 repeat 2 every 8.5 along x
+diodes_a: component system:diode_smb at -18.6, -2.25, 1.6 turn 0, 0, 90 repeat 2 every 4 along x repeat 2 every 4.5 along y
+diodes_b: component system:diode_smb at 16.6, -2.25, 1.6 turn 0, 0, 90 repeat 2 every 4 along x repeat 2 every 4.5 along y
+power_light: component system:smd_led at -16.5, 17.5, 1.6
+// Its white labels
+label_a: text "OUT1 OUT2" size 1 depth 0.03 at -13, 8, 1.6 turn 0, 0, 90 color #fef2f2
+label_b: text "OUT3 OUT4" size 1 depth 0.03 at 13, 8, 1.6 turn 0, 0, -90 color #fef2f2
+label_supply: text "+12V GND +5V" size 1 depth 0.03 at -8, -12.6, 1.6 color #fef2f2
+label_inputs: text "ENA IN1 IN2 IN3 IN4 ENB" size 0.85 depth 0.03 at 10.5, -21.1, 1.6 color #fef2f2
+label_name: text "L298N" size 1.6 depth 0.03 at -16.5, 15.2, 1.6 color #fef2f2

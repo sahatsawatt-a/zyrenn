@@ -1,0 +1,76 @@
+{
+    "id": "system:washer",
+    "kind": "mechanical",
+    "group": "Nuts and washers",
+    "use": "A flat washer under a screw head or nut: spreads the load so it does not dig into plastic or wood, and bridges a hole a little too big.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 7089 (DIN 125 A)"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, zinc plated"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2",
+            "with": {
+                "d": 2
+            }
+        },
+        {
+            "label": "M2.5",
+            "with": {
+                "d": 2.5
+            }
+        },
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        },
+        {
+            "label": "M6",
+            "with": {
+                "d": 6
+            }
+        },
+        {
+            "label": "M8",
+            "with": {
+                "d": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d1",
+            "kind": "hole"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "h"],
+            "facing": [0, 0, 1],
+            "d": "d1",
+            "kind": "hole"
+        }
+    ]
+}

@@ -1,0 +1,12 @@
+// T8 lead screw nut
+// The brass flange nut of a T8 lead screw (system:lead_screw_t8): a round flange with four holes to screw it to the carriage it drives, and the barrel, tapped Tr8x8 through. Each turn of the screw moves it 8 mm.
+// Sizes of the usual one: flange 22 across and 3.5 thick, its holes 3.5 on a 16 mm circle; the barrel 10.2 across, 15 long overall; the thread drawn as a plain bore at its root, 6.2, with a chamfer each end.
+// Origin: the centre of the flange's bottom face; the barrel up +z. On its screw it runs along z.
+flange: cylinder 22, 3.5 sides 64 color #c9a646
+barrel: cylinder 10.2, 11.5 sides 48 at 0, 0, 3.5 color #c9a646
+barrel_chamfer: hole revolve 4.7, 15.01; 5.2, 15.01; 5.2, 14.5 sides 48
+holes: hole cylinder 3.5, 5 sides 24 at 8, 0, -1 mirror x color #a8873b
+holes_2: hole cylinder 3.5, 5 sides 24 at 0, 8, -1 mirror y color #a8873b
+bore: hole cylinder 6.2, 17 sides 32 at 0, 0, -1 color #a8873b
+sink_low: hole cone 8.4, 6.2, 1.1 at 0, 0, -0.01 color #a8873b
+sink_high: hole cone 6.2, 8.4, 1.1 at 0, 0, 13.91 color #a8873b

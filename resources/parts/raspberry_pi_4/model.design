@@ -1,0 +1,73 @@
+// Raspberry Pi 4 Model B
+// The Raspberry Pi 4 Model B at board level: its green 85 × 56 mm board with four M2.5 holes on a 58 × 49 mm rectangle, the 40-pin GPIO header along the top edge and the four-pin PoE header by it, the Ethernet socket and the two stacked pairs of USB sockets (USB 3 blue, USB 2 black) out of the right edge, the USB-C power socket, the two micro-HDMI sockets and the audio jack out of the bottom edge, the camera (CSI) and display (DSI) connectors, the BCM2711 under its metal lid, the RAM, the USB and Ethernet chips, the power chip, the shielded Wi-Fi module, its two lights, and the microSD card under the left edge
+// Sizes and places from the Raspberry Pi 4 Model B mechanical drawing (board 85 × 56, holes 2.7 at 3.5 in from the left and from the top and bottom edges, 58 × 49 apart; GPIO centred 32.5 from the left, 3.5 from the top; Ethernet, USB 3 and USB 2 centred 45.75, 27 and 9 up from the bottom edge, 2.1 past the right edge; USB-C, HDMI 0, HDMI 1 and audio 11.2, 26, 39.5 and 54 along the bottom edge). Socket and chip sizes from their datasheets; chips placed as on the board, near enough to scale.
+// Origin: the centre of the board's underside; its top at z = 1.4. The GPIO along +y, the USB and Ethernet sockets out of +x, the power and video sockets out of -y.
+pcb: box 85, 56, 1.4 round 3 color #13763d
+holes: hole cylinder 2.7, 2 sides 24 at -39, 24.5, -0.3 mirror y color #a1a1aa
+holes_2: hole cylinder 2.7, 2 sides 24 at 19, 24.5, -0.3 mirror y color #a1a1aa
+hole_pads: cylinder 6, 0.05 hole 2.7 sides 32 at -39, 24.5, 1.4 mirror y color #cfd2c4
+hole_pads_2: cylinder 6, 0.05 hole 2.7 sides 32 at 19, 24.5, 1.4 mirror y color #cfd2c4
+// The GPIO header, 2 × 20, and the PoE header, 2 × 2
+gpio: box 50.8, 5.08, 2.5 at -10, 24.5, 1.4 color #1a1a1a
+gpio_pins: box 0.64, 0.64, 11.4 at -10, 24.5, -1.5 repeat 20 every 2.54 along x repeat 2 every 2.54 along y color #d6b25e
+poe: box 5.08, 5.08, 2.5 at 19.5, 17.5, 1.4 color #1a1a1a
+poe_pins: box 0.64, 0.64, 11.4 at 19.5, 17.5, -1.5 repeat 2 every 2.54 along x repeat 2 every 2.54 along y color #d6b25e
+// Ethernet: its shell, the mouth out of +x, the contacts, its two lights
+ethernet: box 21.5, 16, 13.5 round 0.4 at 33.85, 17.75, 1.4 color #c9cdd2
+ethernet_mouth: hole box 6, 11.7, 9 at 44.1, 17.75, 2.6 color #1d1f22
+ethernet_key: hole box 6, 6, 2 at 44.1, 17.75, 11.5 color #1d1f22
+ethernet_contacts: box 3, 0.4, 0.3 at 40.5, 17.75, 10.9 repeat 8 every 1.02 along y color #d6b25e
+ethernet_lights: box 0.1, 2.5, 1.6 at 44.62, 12.3, 12.2 color #22c55e
+ethernet_lights_2: box 0.1, 2.5, 1.6 at 44.62, 23.2, 12.2 color #f59e0b
+// USB 3 (blue) and USB 2 (black), each a stacked pair
+usb3: box 17.55, 13.1, 16 round 0.4 at 35.83, -1, 1.4 color #c9cdd2
+usb2: box 17.55, 13.1, 16 round 0.4 at 35.83, -19, 1.4 color #c9cdd2
+usb_mouths: hole box 10, 12.5, 5.2 at 40.6, -10, 3.8 repeat 2 every 8 along z repeat 2 every 18 along y color #1d1f22
+usb3_tongues: box 8.5, 11, 1.8 at 39.6, -1, 5.9 repeat 2 every 8 along z color #1f5fd6
+usb2_tongues: box 8.5, 11, 1.8 at 39.6, -19, 5.9 repeat 2 every 8 along z color #141414
+usb_contacts: box 6, 0.8, 0.1 at 40.5, -10, 5.85 repeat 4 every 2.5 along y repeat 2 every 8 along z repeat 2 every 18 along y color #d6b25e
+// USB-C power, its rounded shell and mouth out of -y
+usb_c: box 5.78, 7.35, 3.16 at -31.3, -25.33, 1.4 color #c9cdd2
+usb_c_ends: cylinder 3.16, 7.35 sides 24 at -31.3, -21.65, 2.98 turn 90, 0, 0 repeat 2 every 5.78 along x color #c9cdd2
+usb_c_mouth: hole box 5.78, 6, 2.56 at -31.3, -26.5, 1.7 color #1d1f22
+usb_c_mouth_ends: hole cylinder 2.56, 6 sides 24 at -31.3, -23.5, 2.98 turn 90, 0, 0 repeat 2 every 5.78 along x color #1d1f22
+usb_c_tongue: box 6.6, 4, 0.7 at -31.3, -26.2, 2.63 color #141414
+// The two micro-HDMI sockets
+hdmi: box 7, 7.5, 3.4 round 0.3 at -16.5, -25.25, 1.4 repeat 2 every 13.5 along x color #c9cdd2
+hdmi_mouths: hole box 5.8, 6, 2.1 at -16.5, -26.6, 2 repeat 2 every 13.5 along x color #1d1f22
+hdmi_tongues: box 4.2, 4.5, 0.6 at -16.5, -26, 2.75 repeat 2 every 13.5 along x color #141414
+// The audio jack, its barrel out of -y
+audio: box 7, 12.5, 6 round 0.4 at 11.5, -21.25, 1.4 color #1a1a1a
+audio_barrel: cylinder 6, 2.5 sides 32 at 11.5, -27.5, 4.4 turn 90, 0, 0 color #1a1a1a
+audio_bore: hole cylinder 3.6, 10 sides 24 at 11.5, -28.5, 4.4 turn -90, 0, 0 color #0a0a0a
+// The camera and display connectors: white bodies, black latches
+camera: box 4.6, 22, 5.5 at 3, -16.5, 1.4 color #efe9da
+camera_latch: box 2, 22.4, 0.8 at 2.2, -16.5, 6.9 color #1a1a1a
+display: box 4.6, 22, 5.5 at -40, 0, 1.4 color #efe9da
+display_latch: box 2, 22.4, 0.8 at -39.2, 0, 6.9 color #1a1a1a
+connector_names: text "CAMERA" size 1 depth 0.03 at 6.6, -16.5, 1.4 turn 0, 0, 90 color #f8fafc
+connector_names_2: text "DISPLAY" size 1 depth 0.03 at -36.6, 0, 1.4 turn 0, 0, 90 color #f8fafc
+// The chips: the BCM2711 under its lid, the RAM, the USB and Ethernet chips, the power chip
+soc: box 15, 15, 1.6 round 0.6 at -16.5, 4, 1.4 color #c3c7cc
+soc_name: text "BROADCOM" size 1.4 depth 0.03 at -16.5, 6, 3 color #6b7280
+soc_part: text "BCM2711B0T" size 1.2 depth 0.03 at -16.5, 3, 3 color #6b7280
+ram: box 15, 10, 1.1 round 0.2 at 3, 4, 1.4 color #18181b
+ram_name: text "MICRON" size 1.1 depth 0.03 at 3, 5.2, 2.5 color #9ca3af
+usb_chip: box 8, 8, 0.9 round 0.1 at 17.5, -4, 1.4 color #18181b
+usb_chip_name: text "VL805" size 1 depth 0.03 at 17.5, -4, 2.3 color #9ca3af
+ethernet_chip: box 7, 7, 0.9 round 0.1 at 17, 8.5, 1.4 color #18181b
+power_chip: box 7, 7, 0.9 round 0.1 at -33, -14, 1.4 color #18181b
+// The Wi-Fi module's shield, its antenna at the edge
+wifi: box 12, 10, 1.6 round 0.3 at -31, 12, 1.4 color #c3c7cc
+wifi_mark: text "Raspberry Pi" size 1 depth 0.03 at -31, 12, 3 color #6b7280
+antenna: box 1.4, 8, 0.05 at -41.2, 13, 1.4 color #d6b25e
+// Its two lights, power and activity
+power_light: component system:smd_led at -40.5, 18.5, 1.4 turn 0, 0, 90
+activity_light: component system:smd_led_green at -40.5, 21.5, 1.4 turn 0, 0, 90
+// Its name, in white
+name: text "Raspberry Pi 4 Model B" size 1.4 depth 0.03 at -15, -12.5, 1.4 color #f8fafc
+name_2: text "© Raspberry Pi 2018" size 1 depth 0.03 at -15, -14.8, 1.4 color #f8fafc
+// Under the left edge: the microSD socket and its card
+sd_socket: box 12, 11.5, 1.4 at -36.5, 0, -1.4 color #c9cdd2
+sd_card: box 15, 11, 0.8 at -38.5, 0, -1.2 color #1f2937
+sd_label: box 6, 9, 0.05 at -42, 0, -1.25 color #e11d48

@@ -1,0 +1,121 @@
+{
+    "id": "system:standoff",
+    "kind": "mechanical",
+    "group": "Standoffs and inserts",
+    "use": "A brass spacer with a threaded stud on one end and a tapped hole on the other, to stack boards or hold one above a case floor.",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "Male-female hex"
+        },
+        {
+            "label": "Material",
+            "value": "Brass"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        },
+        {
+            "label": "Stud",
+            "value": "2 × d long"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2.5 × 6",
+            "with": {
+                "d": 2.5,
+                "length": 6
+            }
+        },
+        {
+            "label": "M3 × 5",
+            "with": {
+                "d": 3,
+                "length": 5
+            }
+        },
+        {
+            "label": "M3 × 6",
+            "with": {
+                "d": 3,
+                "length": 6
+            }
+        },
+        {
+            "label": "M3 × 8",
+            "with": {
+                "d": 3,
+                "length": 8
+            }
+        },
+        {
+            "label": "M3 × 10",
+            "with": {
+                "d": 3,
+                "length": 10
+            }
+        },
+        {
+            "label": "M3 × 12",
+            "with": {
+                "d": 3,
+                "length": 12
+            }
+        },
+        {
+            "label": "M3 × 15",
+            "with": {
+                "d": 3,
+                "length": 15
+            }
+        },
+        {
+            "label": "M3 × 20",
+            "with": {
+                "d": 3,
+                "length": 20
+            }
+        },
+        {
+            "label": "M3 × 25",
+            "with": {
+                "d": 3,
+                "length": 25
+            }
+        },
+        {
+            "label": "M4 × 10",
+            "with": {
+                "d": 4,
+                "length": 10
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread",
+            "depth": "min(length - 0.5, 1.5 * d + 1.5)"
+        },
+        {
+            "name": "seat",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "seat"
+        },
+        {
+            "name": "stud",
+            "at": [0, 0, "-stud"],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "stud",
+            "length": "stud"
+        }
+    ]
+}

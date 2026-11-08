@@ -69,6 +69,10 @@ export const averagedBench = (items: Item[], state: BenchState): Bench => {
                 return !seen.has(key) && !!seen.add(key);
             });
 
+        const angle = ways
+            .map(({ bench }) => read(bench)?.angle)
+            .find((each) => each !== undefined);
+
         parts.set(id, {
             voltage: mean((bench) => read(bench)?.voltage),
             current: mean((bench) => read(bench)?.current),
@@ -77,6 +81,9 @@ export const averagedBench = (items: Item[], state: BenchState): Bench => {
                 : {}),
             ...(some('speed')
                 ? { speed: mean((bench) => read(bench)?.speed) }
+                : {}),
+            ...(some('wiper')
+                ? { wiper: mean((bench) => read(bench)?.wiper) }
                 : {}),
             // What it holds over its mean draw
             ...(some('lasts')
@@ -91,6 +98,10 @@ export const averagedBench = (items: Item[], state: BenchState): Bench => {
                   }
                 : {}),
             ...(read(heaviest)?.state ? { state: read(heaviest)!.state } : {}),
+            // A servo's angle is its pulses', the same each way; a driver's
+            // way round as it mostly is
+            ...(angle !== undefined ? { angle } : {}),
+            ...(read(heaviest)?.mode ? { mode: read(heaviest)!.mode } : {}),
             ...(trouble.length ? { trouble } : {}),
         });
     }
@@ -101,17 +112,16 @@ export const averagedBench = (items: Item[], state: BenchState): Bench => {
         // As the sketch drives them, and what each gives on average
         pins: heaviest.pins.map((pin) => {
             const driven = state.pins.get(`${pin.part}.${pin.pin}`);
+            const of = (bench: Bench) =>
+                bench.pins.find(
+                    (each) => each.part === pin.part && each.pin === pin.pin,
+                );
 
             return {
                 ...pin,
                 volts: typeof driven === 'number' ? driven : pin.volts,
-                current: mean(
-                    (bench) =>
-                        bench.pins.find(
-                            (each) =>
-                                each.part === pin.part && each.pin === pin.pin,
-                        )?.current,
-                ),
+                level: mean((bench) => of(bench)?.level),
+                current: mean((bench) => of(bench)?.current),
             };
         }),
         volts: new Map(

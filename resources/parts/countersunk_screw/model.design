@@ -1,0 +1,21 @@
+// Countersunk screw
+// An ISO 10642 countersunk (flat head) socket screw in black-oxide steel: a 90° cone head that sinks flush into a countersunk hole, with a hex socket; sized by its M size d and its whole length, head included, as ISO 10642 measures it.
+// Head dk = 2.24d (ISO's theoretical sharp-edge size: M3 6.72, M4 8.96, M5 11.2, M6 13.44, M8 17.92, exact); head height k = 0.62d (exact), so the cone is 90°.
+// Hex key s = round(1.25d) / 2: M2.5 1.5, M3 2, M4 2.5, M5 3, M6 4, M8 5 exact; M2 1.5 for 1.3. Socket depth 0.37d (ISO t: M3 1.1, M5 1.9, M8 3).
+// Coarse pitch p = max(0.1d + 0.2, 0.15d + 0.05): exact for M2, M2.5, M3, M5, M8; M4 0.65 for 0.7, M6 0.95 for 1. The thread is drawn as rings a pitch apart on a core at the minor diameter, not a helix; it runs b = 2d + 12 at most, the rest a plain shank.
+// Origin: the centre of the head's flat top, which sits flush with the surface it is sunk into; the head and shank go down -z, the whole length below.
+let d = 3 from 2 to 8 step 0.5
+let length = 10 from 4 to 60 step 1
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let dk = 2.24 * d
+let k = 0.62 * d
+let s = round(1.25 * d) / 2
+let shank = max(0.5, length - k)
+let b = min(shank, 2 * d + 12)
+let rings = max(1, floor(b / p) - 1)
+head: revolve 0, -k; d / 2, -k; dk / 2 - 0.04 * d, -0.04 * d; dk / 2 - 0.04 * d, 0; 0, 0 sides 40 color #2b2b2f
+socket: hole cylinder s / cos(pi / 6), 0.37 * d sides 6 at 0, 0, -0.37 * d + 0.01 color #141416
+socket_cone: hole cone 0.01, s, 0.25 * s at 0, 0, -0.37 * d - 0.25 * s + 0.01 color #141416
+shank: cylinder d, max(0.01, shank - b) sides 24 at 0, 0, -k - max(0.01, shank - b) color #2b2b2f
+core: cylinder d - 1.0825 * p, b sides 16 at 0, 0, -length color #26262a
+thread: cylinder d, 0.5 * p sides 16 at 0, 0, -length + 0.5 * p + (rings - 1) * p / 2 repeat rings every p along z color #2f2f34

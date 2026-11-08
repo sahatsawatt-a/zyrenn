@@ -1,0 +1,18 @@
+// Nylon lock nut
+// An ISO 10511 (DIN 985) thin nylon-insert lock nut in zinc-plated steel: a hex with a rolled collar holding a blue nylon ring that grips the thread so it will not shake loose; for M size d.
+// Across flats s = 1.5d + 1, less 0.5 at M5: M3 5.5, M4 7, M5 8, M6 10, M8 13 exact; M2.5 4.75 for 5.
+// Height h = d + 1, then 1 less from M5 up: M3 4, M4 5, M5 5, M6 6, M8 8 (all exact; M2.5 3.5). The hex is 0.68h of it, the collar the rest.
+// The nylon ring's hole is drawn a little under the thread, as it is before a bolt cuts it; the steel's thread a plain hole at the minor diameter.
+// Origin: the centre of its bottom (hex) face; the collar faces up +z.
+let d = 3 from 2.5 to 8 step 0.5
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let s = 1.5 * d + 1 - 0.5 * max(0, 1 - abs(d - 5))
+let h = d + 1 - min(1, max(0, d - 4))
+let m = 0.68 * h
+body: cylinder s / cos(pi / 6), m sides 6 color #bcc3cb
+chamfer_top: hole revolve 0.475 * s, m + 0.01; 0.62 * s, m + 0.01; 0.62 * s, m - 0.084 * s sides 48 color #bcc3cb
+chamfer_bottom: hole revolve 0.475 * s, -0.01; 0.62 * s, -0.01; 0.62 * s, 0.084 * s sides 48 color #bcc3cb
+bore: hole cylinder d - 1.0825 * p, m + 0.02 sides 24 at 0, 0, -0.01 color #8f969f
+sink_bottom: hole cone 1.1 * d, d - 1.0825 * p, 0.55 * p at 0, 0, -0.01 color #9aa1aa
+collar: revolve 0.4 * s, m - 0.01; 0.46 * s, m - 0.01; 0.46 * s, h - 0.4 * (h - m); 0.43 * s, h; 0.37 * s, h; 0.37 * s, h - 0.25 * (h - m); 0.4 * s, h - 0.35 * (h - m) sides 48 color #c3c9d0
+nylon: cylinder 0.8 * s, 0.8 * (h - m) hole 0.88 * d sides 40 at 0, 0, m - 0.01 color #2563c9

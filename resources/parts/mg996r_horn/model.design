@@ -1,0 +1,19 @@
+// MG996R cross horn
+// The white four-armed cross horn that comes with an MG996R, standing on its hub: the long arms 38 mm from tip to tip along x, the short ones 30 mm along y, each tapering from 8 to 4.4 mm wide with 1.5 mm holes for a linkage, on a 10 mm hub with the screw hole in its middle
+// Measured from the horns in the MG996R's bag (the plastic one; a round aluminium disc horn fits the same 25-tooth spline). The arms 2 mm thick on a hub 6 mm tall, its spline bore 5.9 mm across and 4.2 deep from below. On the servo its hub sits on the spline at z 39, turning about z.
+let long = 16.8
+let short = 12.8
+hub: cylinder 10, 6 sides 40 color #f4f4f0
+long_arms: prism -long, -2.2; -3, -4; 3, -4; long, -2.2; long, 2.2; 3, 4; -3, 4; -long, 2.2 height 2 at 0, 0, 4 color #f4f4f0
+short_arms: prism -2.2, -short; -4, -3; -4, 3; -2.2, short; 2.2, short; 4, 3; 4, -3; 2.2, -short height 2 at 0, 0, 4 color #f4f4f0
+long_ends: cylinder 4.4, 2 sides 32 at long, 0, 4 mirror x color #f4f4f0
+short_ends: cylinder 4.4, 2 sides 32 at 0, short, 4 mirror y color #f4f4f0
+// Ribs under the arms, as moulded
+long_rib: box 2 * long - 2, 1.2, 1 at 0, 0, 3 color #ecece6
+short_rib: box 1.2, 2 * short - 2, 1 at 0, 0, 3 color #ecece6
+// The holes for a linkage, the screw hole and its seat, the bore for the spline
+long_holes: hole cylinder 1.5, 4 sides 16 at 13.05, 0, 2 repeat 4 every 2.5 along x mirror x
+short_holes: hole cylinder 1.5, 4 sides 16 at 0, 10.3, 2 repeat 3 every 2.5 along y mirror y
+screw: hole cylinder 3.1, 8 sides 20 at 0, 0, -1
+screw_seat: hole cylinder 5.6, 1.2 sides 24 at 0, 0, 5
+bore: hole cylinder 5.9, 4.2 sides 25 at 0, 0, -0.1

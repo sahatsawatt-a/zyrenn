@@ -20,6 +20,8 @@ export type Taken = {
     jumpered: (name: string) => boolean;
     lamps: Row[];
     lampOhms: Map<string, number>;
+    relays: Row[];
+    energised: Map<string, boolean>;
 };
 
 /** Each part that changes, as it is taken to begin with. */
@@ -73,6 +75,12 @@ export const takenAt = ({ reading }: Wiring, state: BenchState): Taken => {
         }),
     );
 
+    // Each relay module's coil, pulled in or not: let go to begin with
+    const relays = reading.parts.filter(
+        (part) => part.symbol.sim === 'relay' && whole(part),
+    );
+    const energised = new Map(relays.map((part) => [part.name, false]));
+
     return {
         transistors,
         conducting,
@@ -81,6 +89,8 @@ export const takenAt = ({ reading }: Wiring, state: BenchState): Taken => {
         jumpered,
         lamps,
         lampOhms,
+        relays,
+        energised,
     };
 };
 
@@ -91,8 +101,16 @@ export const settle = (
     taken: Taken,
 ): Solved | null => {
     const { pieces, nets, netOf } = wiring;
-    const { transistors, conducting, drivers, driving, lamps, lampOhms } =
-        taken;
+    const {
+        transistors,
+        conducting,
+        drivers,
+        driving,
+        lamps,
+        lampOhms,
+        relays,
+        energised,
+    } = taken;
     let solved = null as Solved | null;
 
     // A bulb's filament takes a few more rounds to settle as hot as it runs
@@ -120,7 +138,10 @@ export const settle = (
 
         if (
             !solved.ok ||
-            (!transistors.length && !drivers.length && !lamps.length)
+            (!transistors.length &&
+                !drivers.length &&
+                !lamps.length &&
+                !relays.length)
         ) {
             break;
         }
@@ -173,6 +194,22 @@ export const settle = (
 
             if (next !== now) {
                 conducting.set(part.name, next);
+                changed = true;
+            }
+        }
+
+        // A relay pulls in while its optocoupler's light is lit and its
+        // coil has the volts to hold it: 3.75 V of its 5
+        for (const part of relays) {
+            const lit =
+                (answered.parts.get(`${part.name}_in`)?.current ?? 0) > 5e-4;
+            const given =
+                (answered.nets.get(netOf(part.name, 'VCC')) ?? 0) -
+                (answered.nets.get(netOf(part.name, 'GND')) ?? 0);
+            const next = lit && given >= 3.75;
+
+            if (next !== energised.get(part.name)) {
+                energised.set(part.name, next);
                 changed = true;
             }
         }

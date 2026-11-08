@@ -1,0 +1,8 @@
+// Aluminium extrusion 2020
+// A 20 × 20 mm aluminium T-slot profile, B-type with 6 mm slots (as Misumi HFS5-2020 and the 3D-printer frames): a slot down each face for T-nuts, a 4.2 mm centre hole to tap M5 at the ends; sized by its length.
+// The section, drawn whole as one prism: 20 × 20 with corners rounded 1, slot openings 6.2 wide, lips 1.8 thick, each slot 11.1 wide inside, its sides sloping in at 45° to 5.6 at 6.1 deep, the core 7.8 square round the centre hole; webs to the corners about 1.6 thick. Real profiles differ by makers in tenths.
+// Silver anodised; its cut ends show the section.
+// Origin: the centre of its bottom end; it stands up z for its length (turn it to lie along x or y).
+let length = 100 from 20 to 1000 step 1
+profile: prism 3.1, 10; 3.1, 8.2; 5.55, 8.2; 5.55, 6.65; 2.8, 3.9; -2.8, 3.9; -5.55, 6.65; -5.55, 8.2; -3.1, 8.2; -3.1, 10; -9, 10; -9.5, 9.866; -9.866, 9.5; -10, 9; -10, 3.1; -8.2, 3.1; -8.2, 5.55; -6.65, 5.55; -3.9, 2.8; -3.9, -2.8; -6.65, -5.55; -8.2, -5.55; -8.2, -3.1; -10, -3.1; -10, -9; -9.866, -9.5; -9.5, -9.866; -9, -10; -3.1, -10; -3.1, -8.2; -5.55, -8.2; -5.55, -6.65; -2.8, -3.9; 2.8, -3.9; 5.55, -6.65; 5.55, -8.2; 3.1, -8.2; 3.1, -10; 9, -10; 9.5, -9.866; 9.866, -9.5; 10, -9; 10, -3.1; 8.2, -3.1; 8.2, -5.55; 6.65, -5.55; 3.9, -2.8; 3.9, 2.8; 6.65, 5.55; 8.2, 5.55; 8.2, 3.1; 10, 3.1; 10, 9; 9.866, 9.5; 9.5, 9.866; 9, 10 height length color #c5c9cf
+centre_hole: hole cylinder 4.2, length + 0.02 sides 24 at 0, 0, -0.01 color #9ba1a9

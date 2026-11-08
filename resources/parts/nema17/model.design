@@ -1,0 +1,29 @@
+// NEMA 17 stepper motor
+// A 42 mm stepper motor of the 17HS4401 kind in 3D printers and CNC machines, standing on its back with its shaft up: the 42.3 mm square body 40 mm long, its black aluminium end caps with chamfered corners round the silver stack of laminations, the four long screws in its back, the 22 mm boss and its bearing on the front, four M3 holes 31 mm apart, the 5 mm shaft 24 mm long with its flat, its label and the six-pin socket on its side
+// Sizes from the NEMA ICS 16 frame size 17 and the 17HS4401 drawing: 42.3 mm square, holes M3 4.5 deep on a 31 mm square, the boss 22 mm across and 2 mm tall, the shaft 5 mm with its flat 0.5 mm deep along the last 15 mm (facing +x). A GT2 pulley (system:gt2_pulley_20t) goes on the shaft, turning about z at 0, 0.
+back: prism 16.65, -21.15; 21.15, -16.65; 21.15, 16.65; 16.65, 21.15; -16.65, 21.15; -21.15, 16.65; -21.15, -16.65; -16.65, -21.15 height 9 color #1f1f22
+core: prism 14.1, -20.8; 20.8, -14.1; 20.8, 14.1; 14.1, 20.8; -14.1, 20.8; -20.8, 14.1; -20.8, -14.1; -14.1, -20.8 height 22 at 0, 0, 9 color #8d9299
+laminations: prism 14.65, -21.15; 21.15, -14.65; 21.15, 14.65; 14.65, 21.15; -14.65, 21.15; -21.15, 14.65; -21.15, -14.65; -14.65, -21.15 height 1.6 at 0, 0, 19.2 repeat 11 every 2 along z color #b9bdc3
+front: prism 16.65, -21.15; 21.15, -16.65; 21.15, 16.65; 16.65, 21.15; -16.65, 21.15; -21.15, 16.65; -21.15, -16.65; -16.65, -21.15 height 9 at 0, 0, 31 color #1f1f22
+// Where each cap meets the stack, a darker line
+rims: prism 16.65, -21.15; 21.15, -16.65; 21.15, 16.65; 16.65, 21.15; -16.65, 21.15; -21.15, 16.65; -21.15, -16.65; -16.65, -21.15 height 0.5 at 0, 0, 8.5 color #111113
+rims_front: prism 16.65, -21.15; 21.15, -16.65; 21.15, 16.65; 16.65, 21.15; -16.65, 21.15; -21.15, 16.65; -21.15, -16.65; -16.65, -21.15 height 0.5 at 0, 0, 31 color #111113
+// The four long screws that hold it together, their heads sunk in its back; the M3 holes in its front
+screw_wells: hole cylinder 6, 3 sides 24 at 15.5, 15.5, -0.1 mirror x mirror y
+screw_heads: cylinder 5.4, 2.6 sides 24 at 15.5, 15.5, 0.2 mirror x mirror y color #3f3f46
+screw_keys: hole cylinder 2.6, 1 sides 6 at 15.5, 15.5, 0.1 mirror x mirror y
+holes: hole cylinder 3, 5 sides 20 at 15.5, 15.5, 35.6 mirror x mirror y
+// The front: the boss, its bearing, the shaft and its flat
+boss: cylinder 22, 2 sides 64 at 0, 0, 40 color #1f1f22
+bearing: cylinder 12, 0.3 hole 5 sides 40 at 0, 0, 41.9 color #c3c6cb
+shaft: cylinder 5, 24 sides 32 at 0, 0, 40 color #dfe1e4
+flat: hole box 1, 6, 15.1 at 2.5, 0, 49
+// Its label on the front side (-y), and the socket for its lead on the back cap, on the same side
+label: box 30, 0.1, 15 at 0, -21.2, 12.5 color #f4f4f2
+label_model: text "17HS4401" size 3 depth 0.05 at 0, -21.25, 22.5 turn 90, 0, 0 color #1f2937
+label_rating: text "1.7A  1.8°  2 PHASE" size 1.6 depth 0.05 at 0, -21.25, 18.5 turn 90, 0, 0 color #374151
+label_line: box 26, 0.05, 0.3 at 0, -21.25, 16.8 color #1f2937
+label_maker: text "STEPPING MOTOR" size 1.6 depth 0.05 at 0, -21.25, 14.2 turn 90, 0, 0 color #374151
+socket: box 15, 5, 6.4 round 0.4 at 0, -21.4, 1.3 color #1f1f22
+socket_mouth: hole box 12.4, 4, 3.6 at 0, -23.6, 2.7
+socket_pins: box 0.64, 2.5, 0.64 at 0, -22.6, 4.2 repeat 6 every 2 along x color #d6b25e

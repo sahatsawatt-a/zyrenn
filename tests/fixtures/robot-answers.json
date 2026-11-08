@@ -1,0 +1,106 @@
+{
+    "stop": {
+        "blocks": {
+            "languageVersion": 0,
+            "blocks": [
+                {
+                    "type": "robot_start",
+                    "id": "answer_robot_start_8",
+                    "fields": {},
+                    "inputs": {},
+                    "x": 20,
+                    "y": 20,
+                    "next": {
+                        "block": {
+                            "type": "robot_forever",
+                            "id": "answer_robot_forever_9",
+                            "fields": {},
+                            "inputs": {
+                                "DO": {
+                                    "block": {
+                                        "type": "controls_if",
+                                        "id": "answer_controls_if_7",
+                                        "fields": {},
+                                        "inputs": {
+                                            "IF0": {
+                                                "block": {
+                                                    "type": "logic_compare",
+                                                    "id": "answer_logic_compare_2",
+                                                    "fields": {
+                                                        "OP": "LT"
+                                                    },
+                                                    "inputs": {
+                                                        "A": {
+                                                            "block": {
+                                                                "type": "robot_sensor",
+                                                                "id": "answer_robot_sensor_0",
+                                                                "fields": {
+                                                                    "SENSOR": "sonar"
+                                                                },
+                                                                "inputs": {}
+                                                            }
+                                                        },
+                                                        "B": {
+                                                            "block": {
+                                                                "type": "math_number",
+                                                                "id": "answer_math_number_1",
+                                                                "fields": {
+                                                                    "NUM": 6
+                                                                },
+                                                                "inputs": {}
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            },
+                                            "DO0": {
+                                                "block": {
+                                                    "type": "robot_stop",
+                                                    "id": "answer_robot_stop_3",
+                                                    "fields": {},
+                                                    "inputs": {}
+                                                }
+                                            },
+                                            "ELSE": {
+                                                "block": {
+                                                    "type": "robot_drive",
+                                                    "id": "answer_robot_drive_6",
+                                                    "fields": {},
+                                                    "inputs": {
+                                                        "AHEAD": {
+                                                            "block": {
+                                                                "type": "math_number",
+                                                                "id": "answer_math_number_4",
+                                                                "fields": {
+                                                                    "NUM": 0.35
+                                                                },
+                                                                "inputs": {}
+                                                            }
+                                                        },
+                                                        "TURN": {
+                                                            "block": {
+                                                                "type": "math_number",
+                                                                "id": "answer_math_number_5",
+                                                                "fields": {
+                                                                    "NUM": 0
+                                                                },
+                                                                "inputs": {}
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "extraState": {
+                                            "hasElse": true
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            ]
+        }
+    }
+}

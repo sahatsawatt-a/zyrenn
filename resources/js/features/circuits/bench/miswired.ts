@@ -3,6 +3,7 @@
 // pressed, a motor with no diode, too few volts for a part to run on, and
 // a battery whose loop isn't closed.
 import { written } from '@/features/boards/circuit/solve';
+import { boardOf } from '../boards';
 import { amountOf, recordOf, variantOf } from '../catalogue';
 import { asOther, batteriesBy, quarterTurned } from '../fixes';
 import { advise, changing } from './advice';
@@ -27,18 +28,26 @@ export const legsJoinedToNothing = (run: Run) => {
     for (const row of reading.parts) {
         const symbol = row.symbol;
 
-        // An Uno, a driver board, a switch's other side and a pot used as a
-        // rheostat have legs that are rightly left alone
+        // An Uno, a driver board, a switch's other side, a pot used as a
+        // rheostat and a line sensor read by one of its two outputs have
+        // legs that are rightly left alone
         if (
             !symbol.real ||
             !symbol.sim ||
-            ['arduino', 'driver', 'switch', 'pot'].includes(symbol.sim)
+            ['arduino', 'driver', 'switch', 'pot', 'irline', 'relay'].includes(
+                symbol.sim,
+            )
         ) {
             continue;
         }
 
-        // Its legs, those joined inside it (a button's two sides) as one
+        // Its legs, those joined inside it (a button's two sides) as one;
+        // not one joined to nothing inside (a DHT22's third), left alone
         const legs = symbol.pins.flatMap((pin) => {
+            if (pin.name === 'NC') {
+                return [];
+            }
+
             const bus = symbol.buses?.find((each) => each.includes(pin.name));
 
             return !bus ? [[pin.name]] : bus[0] === pin.name ? [bus] : [];
@@ -202,6 +211,66 @@ export const wiredSoItCantWork = (run: Run) => {
                         `Give ${row.name} a supply of at least ${written(needs, 'V')}.`,
                     );
                 }
+            }
+        }
+
+        // A DHT22's DATA with nothing to pull it up: the sensor only pulls
+        // the line down, so the board never hears it
+        if (sim === 'dht' && placed(row, 'DATA') && placed(row, 'VCC')) {
+            const supply = run.at(netOf(row.name, 'VCC'));
+
+            if (supply > 2 && run.at(netOf(row.name, 'DATA')) < supply * 0.7) {
+                troubled(row.item.id, {
+                    level: 'caution',
+                    pin: 'DATA',
+                    tag: 'No pull-up',
+                });
+                warnings.push(
+                    `${row.name}'s DATA has nothing pulling it up: the sensor only pulls the line down, so it is never read.`,
+                );
+                advise(
+                    run,
+                    row,
+                    `Put a 10 kΩ resistor from ${row.name}'s DATA to its VCC.`,
+                );
+            }
+        }
+
+        // An HC-SR04's ECHO straight into a 3.3 V board's pin: it answers
+        // at its own VCC, 5 V, more than the pin takes
+        if (sim === 'ultrasonic' && placed(row, 'ECHO')) {
+            const echo = netOf(row.name, 'ECHO');
+            const supply =
+                run.at(netOf(row.name, 'VCC')) - run.at(netOf(row.name, 'GND'));
+
+            for (const other of reading.parts) {
+                const board = boardOf(other.symbol.id);
+                const pin =
+                    other.symbol.sim === 'arduino'
+                        ? other.symbol.pins.find(
+                              (each) =>
+                                  where.get(`${other.name}.${each.name}`) ===
+                                  echo,
+                          )
+                        : undefined;
+
+                if (!pin || supply <= board.tolerates + 0.05) {
+                    continue;
+                }
+
+                troubled(other.item.id, {
+                    level: 'danger',
+                    pin: pin.name,
+                    tag: `${written(supply, 'V')}!`,
+                });
+                warnings.push(
+                    `${row.name}'s ECHO answers at ${written(supply, 'V')}, straight into ${other.name} pin ${pin.name}: a ${board.logic} V board's pins take ${board.tolerates} V at most, and each echo harms it.`,
+                );
+                advise(
+                    run,
+                    row,
+                    `Bring it down with two resistors: 1 kΩ from ${row.name}'s ECHO to pin ${pin.name}, and 2 kΩ from pin ${pin.name} to GND -- about ${written((supply * 2) / 3, 'V')}.`,
+                );
             }
         }
     }

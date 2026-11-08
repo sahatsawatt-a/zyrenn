@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { layOut } from '@/features/boards/circuit/layout';
 import { readCircuit } from '@/features/boards/circuit/netlist';
 import { parseCircuit } from '@/features/boards/circuit/parse';
-import { symbolOf } from '@/features/boards/circuit/symbols';
+import { pinsOf, symbolOf } from '@/features/boards/circuit/symbols';
 import { attachmentsOf } from '@/features/boards/model/connectors';
 import { isConnector } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
@@ -58,6 +58,25 @@ const sameCircuit = (source: string, items: Item[]) => {
         apart: new Set(found.map((ids) => ids[0])).size === found.length,
         found,
     };
+};
+
+/** A circuit's nets as sorted lists of "part.pin", names aside. */
+const joins = (source: string) => {
+    const parsed = parseCircuit(source);
+
+    if (!parsed.ok) {
+        throw new Error(parsed.error);
+    }
+
+    return parsed.circuit.nets
+        .map((net) =>
+            net.pins
+                .map((pin) => `${pin.part}.${pin.pin}`)
+                .sort()
+                .join(' '),
+        )
+        .filter((net) => net.includes(' '))
+        .sort();
 };
 
 const BLINK = `U1: arduino uno
@@ -297,25 +316,6 @@ V1.+ -- R1 -- I1 -- V1.-`);
 });
 
 describe('a breadboard read back as a diagram', () => {
-    /** A circuit's nets as sorted lists of "part.pin", names aside. */
-    const joins = (source: string) => {
-        const parsed = parseCircuit(source);
-
-        if (!parsed.ok) {
-            throw new Error(parsed.error);
-        }
-
-        return parsed.circuit.nets
-            .map((net) =>
-                net.pins
-                    .map((pin) => `${pin.part}.${pin.pin}`)
-                    .sort()
-                    .join(' '),
-            )
-            .filter((net) => net.includes(' '))
-            .sort();
-    };
-
     it.each([
         [
             'an LED from a battery',
@@ -336,6 +336,72 @@ describe('a breadboard read back as a diagram', () => {
             expect(back).not.toMatch(/bb_/);
         },
     );
+});
+
+describe('a sensor and its pull-up on an ESP32', () => {
+    const SENSORS = `U1: esp32
+RV1: pot 10k
+M1: servo
+S1: dht22
+R1: 10k
+U1.3V3 -- RV1.1
+RV1.2 -- U1.GND
+RV1.w -- U1.GPIO35
+U1.VIN -- M1.VCC
+M1.GND -- U1.GND
+M1.SIG -- U1.GPIO13
+U1.3V3 -- S1.VCC
+S1.DATA -- U1.GPIO4
+S1.GND -- U1.GND
+S1.VCC -- R1 -- S1.DATA`;
+
+    it('puts the pull-up beside the sensor, a leg in its DATA strip, the board joined as drawn', () => {
+        const { items } = built(SENSORS);
+        const leg = (id: string, pin: string) =>
+            pinsOf(items.find((item) => item.id === id)!).find(
+                (each) => each.name === pin,
+            )!;
+        const legs = ['1', '2'].map((pin) => leg('r1', pin).x);
+
+        expect(legs).toContain(leg('s1', 'DATA').x);
+        // (its second GND is its first, joined inside the board)
+        expect(
+            joins(diagramText(items)).map((net) => net.replace(' U1.GND2', '')),
+        ).toEqual(joins(SENSORS));
+    });
+
+    it('wires each strip to a rail hole near it, the board’s own wires at the near end', () => {
+        const { items } = built(SENSORS);
+        const board = items.find((item) => item.id === 'bb')!;
+        const column = (pin: string) => Number(pin.slice(2) || pin.slice(1));
+        const strip = /^[a-j]\d+$/;
+        const rail = /^[tb][pn]\d+$/;
+
+        for (const wire of items.filter((item) => item.kind === 'arrow')) {
+            const ends = [wire.from!, wire.to!];
+
+            if (ends.every((end) => end.item === board.id)) {
+                const [hole, onRail] = [
+                    ends.find((end) => strip.test(end.pin!)),
+                    ends.find((end) => rail.test(end.pin!)),
+                ];
+
+                if (hole && onRail) {
+                    expect(
+                        Math.abs(
+                            Number(hole.pin!.slice(1)) - column(onRail.pin!),
+                        ),
+                    ).toBeLessThanOrEqual(3);
+                }
+            } else if (ends.some((end) => end.item === 'u1')) {
+                const into = ends.find((end) => end.item === board.id)?.pin;
+
+                if (into && rail.test(into)) {
+                    expect(column(into)).toBeLessThanOrEqual(2);
+                }
+            }
+        }
+    });
 });
 
 describe('a slide switch', () => {

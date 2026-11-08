@@ -5,7 +5,9 @@ namespace App\Mcp\Tools;
 use App\Models\Design\Design;
 use App\Models\Design\DesignFolder;
 use App\Models\Owner;
+use App\Support\Design\DesignBill;
 use App\Support\Design\DesignText;
+use App\Support\Design\RobotText;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Laravel\Mcp\Response;
@@ -95,6 +97,39 @@ abstract class DesignTool extends FiledTool
                 'shape' => $part['shape'],
                 'line' => trim(preg_replace('/^\s*'.preg_quote($part['name'], '/').'\s*:\s*/', '', $lines[$part['line'] - 1] ?? '') ?? ''),
             ], $read['parts']),
+            // A design that moves (#144): its joints, sensors and moves, each
+            // as its line is written, and whether its base is bolted down
+            ...$this->robot($read['robot'], $lines),
+            // What to buy (#151): the system's parts by size, counted
+            ...(($bill = DesignBill::of($design->source)) !== [] ? ['bill' => $bill] : []),
+            // Joints that move with nothing real to move them (#166): warned of, never refused
+            ...(($loose = RobotText::undriven($read)) !== [] ? ['undriven' => $loose] : []),
+        ];
+    }
+
+    /**
+     * @param  array{joints: list<array{line: int, name: string}>, sensors: list<array{line: int, name: string}>, moves: list<array{line: int, name: string}>, base: string}  $robot
+     * @param  list<string>  $lines
+     * @return array<string, mixed>
+     */
+    private function robot(array $robot, array $lines): array
+    {
+        if ($robot['joints'] === [] && $robot['sensors'] === [] && $robot['moves'] === []) {
+            return [];
+        }
+
+        $each = fn (array $read) => array_map(fn (array $one) => [
+            'name' => $one['name'],
+            'line' => trim(preg_replace('/^\s*'.preg_quote($one['name'], '/').'\s*:\s*/', '', $lines[$one['line'] - 1] ?? '') ?? ''),
+        ], $read);
+
+        return [
+            'robot' => [
+                'base' => $robot['base'],
+                'joints' => $each($robot['joints']),
+                'sensors' => $each($robot['sensors']),
+                'moves' => $each($robot['moves']),
+            ],
         ];
     }
 }

@@ -1,0 +1,13 @@
+// Square nut
+// A DIN 562 thin square nut in zinc-plated steel, for M size d: the kind pushed into a printed pocket or slot, where its flat sides keep it from turning.
+// Across flats s = 1.5d + 1, less 0.5 at M5: M2 4, M3 5.5, M4 7, M5 8, M6 10, M8 13 exact; M2.5 4.75 for 5.
+// Height m = 0.45d + 0.45: M3 1.8, M5 2.7 exact; M2 1.35 for 1.2, M2.5 1.58 for 1.6, M4 2.25 for 2.2, M6 3.15 for 3.2, M8 4.05 for 4. Its upright edges a little rounded.
+// The thread is a plain hole at the minor diameter, countersunk on the top face.
+// Origin: the centre of its bottom face; it stands up +z.
+let d = 3 from 2 to 8 step 0.5
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let s = 1.5 * d + 1 - 0.5 * max(0, 1 - abs(d - 5))
+let m = 0.45 * d + 0.45
+body: box s, s, m round 0.04 * s color #bcc3cb
+bore: hole cylinder d - 1.0825 * p, m + 0.02 sides 24 at 0, 0, -0.01 color #8f969f
+sink_top: hole cone d - 1.0825 * p, 1.1 * d, 0.55 * p at 0, 0, m - 0.55 * p + 0.01 color #9aa1aa

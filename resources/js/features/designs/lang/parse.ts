@@ -31,6 +31,14 @@
 // App\Support\Design\DesignText reads the same lines for MCP, and both are
 // tested on tests/fixtures/designs.json.
 import { compile } from '@/features/notes/plot/expression';
+import type { RobotText } from './robot';
+import {
+    BASES,
+    ROBOT_LINE,
+    emptyRobot,
+    readRobotLine,
+    robotProblems,
+} from './robot';
 
 export type Axis = 'x' | 'y' | 'z';
 
@@ -84,7 +92,9 @@ export const SHAPE_OPTIONS: Record<ShapeName, string[]> = {
     tube: ['thick', 'sides'],
     coil: ['thick', 'top', 'sides'],
     text: ['size', 'depth'],
-    component: [],
+    // A design used whole, sized: "with d = 4, length = 20" sets its own
+    // lets, each kept inside its slider's range
+    component: ['with'],
 };
 
 /**
@@ -173,6 +183,8 @@ export type DesignText = {
     parts: PartLine[];
     settings: { units: Unit; color: string | null };
     problems: Problem[];
+    /** Its joints, sensors and moves, when it moves as a robot (robot.ts). */
+    robot: RobotText;
 };
 
 /** What a part may be called, and a size. */
@@ -199,7 +211,7 @@ export const uncommented = (line: string): string => {
  * The line cut where one of `words` stands on its own, outside brackets and
  * quotes: [[null, "before"], ["at", "..."], ...].
  */
-const clauses = (
+export const clauses = (
     text: string,
     words: string[],
     /** Words that take no value, so the word after them is a word. */
@@ -254,7 +266,7 @@ const clauses = (
 };
 
 /** A list split at commas outside brackets: "min(a, b), 2" is two. */
-const list = (text: string, by = ','): string[] => {
+export const list = (text: string, by = ','): string[] => {
     const items: string[] = [];
     let depth = 0;
     let start = 0;
@@ -273,6 +285,20 @@ const list = (text: string, by = ','): string[] => {
     items.push(text.slice(start).trim());
 
     return items.length === 1 && items[0] === '' ? [] : items;
+};
+
+/**
+ * A component's sizes as said after "with": [name, formula] each, or null
+ * when they aren't "name = formula" apart by commas.
+ */
+export const withSizes = (text: string): [string, string][] | null => {
+    const sized = list(text).map((each) =>
+        /^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/.exec(each),
+    );
+
+    return sized.length && sized.every(Boolean)
+        ? sized.map((each) => [each![1], each![2].trim()])
+        : null;
 };
 
 /** What is wrong with a formula as written, or null: for the builder's fields too. */
@@ -302,6 +328,7 @@ export function parseDesign(source: string): DesignText {
         parts: [],
         settings: { units: 'mm', color: null },
         problems: [],
+        robot: emptyRobot(),
     };
     const known = new Set<string>();
     const names = new Set<string>();
@@ -390,6 +417,14 @@ export function parseDesign(source: string): DesignText {
 
         const [, name, body] = named;
 
+        // base: fixed -- what no joint carries, bolted down or free to roll.
+        // Only so when it says which: a part may be called base too.
+        if (name === 'base' && (BASES as readonly string[]).includes(body)) {
+            design.robot.base = body as RobotText['base'];
+
+            return;
+        }
+
         // units: mm, color: #2563eb
         if ((SETTINGS as readonly string[]).includes(name)) {
             if (name === 'units') {
@@ -422,6 +457,13 @@ export function parseDesign(source: string): DesignText {
         }
 
         names.add(name);
+
+        // A joint, a sensor or a move (robot.ts)
+        if (ROBOT_LINE.test(body)) {
+            readRobotLine(design.robot, line, name, body, known, problem);
+
+            return;
+        }
 
         const hole = /^hole\s/.test(body);
         const shaped = hole ? body.slice(5).trim() : body;
@@ -565,7 +607,21 @@ export function parseDesign(source: string): DesignText {
         for (let i = 1; i < pieces.length; i++) {
             const [word, value] = pieces[i] as [string, string];
 
-            if (SHAPE_OPTIONS[kind].includes(word)) {
+            if (word === 'with') {
+                const sized = withSizes(value);
+
+                if (!sized) {
+                    problem(
+                        `${name}: "with" sets its sizes by name, "with d = 4, length = 20"`,
+                    );
+                } else {
+                    sized.forEach(([size, formula]) =>
+                        check(formula, `${name}'s ${size}`),
+                    );
+                }
+
+                part.options.with = value;
+            } else if (SHAPE_OPTIONS[kind].includes(word)) {
                 check(value, `${name}'s ${word}`);
                 part.options[word] = value;
             } else if (word === 'at') {
@@ -648,6 +704,13 @@ export function parseDesign(source: string): DesignText {
 
         design.parts.push(part);
     });
+
+    design.problems.push(
+        ...robotProblems(
+            design.robot,
+            design.parts.map((part) => part.name),
+        ),
+    );
 
     return design;
 }

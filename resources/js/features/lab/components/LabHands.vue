@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import {
+import type {
     GestureRecognizer,
-    type GestureRecognizerResult,
+    GestureRecognizerResult,
 } from '@mediapipe/tasks-vision';
-import wasmLoader from '@mediapipe/tasks-vision/vision_wasm_internal.js?url';
-import wasmBinary from '@mediapipe/tasks-vision/vision_wasm_internal.wasm?url';
 import { Camera, CameraOff, Copy, Eraser } from '@lucide/vue';
 import { onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
@@ -32,6 +30,7 @@ import {
     TIPS,
 } from '@/features/lab/live/hands';
 import type { Point, Sample, Swipe } from '@/features/lab/live/hands';
+import { makeHandRecognizer } from '@/features/lab/live/handModel';
 import { useCamera } from '@/features/lab/live/useCamera';
 import { copyToClipboard } from '@/lib/utils';
 
@@ -40,11 +39,6 @@ import { copyToClipboard } from '@/lib/utils';
 // what it is doing: its gesture, a pinch, how fast and which way, a swipe.
 // MediaPipe's model runs in this browser, on its graphics card when it can;
 // nothing is sent anywhere.
-
-// The model, kept on this server once fetched; MediaPipe's own address when it is not
-const MODEL = '/models/hands/gesture_recognizer.task';
-const MODEL_FROM =
-    'https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/1/gesture_recognizer.task';
 
 type Hand = {
     // Which hand, and which of them when two of one side are in the picture: Right, Right 2
@@ -120,37 +114,11 @@ async function model(): Promise<GestureRecognizer> {
     failed.value = null;
 
     try {
-        const files = {
-            wasmLoaderPath: wasmLoader,
-            wasmBinaryPath: wasmBinary,
-        };
-        const here = await fetch(MODEL, { method: 'HEAD' })
-            .then((answer) => answer.ok)
-            .catch(() => false);
-        const make = (delegate: 'GPU' | 'CPU') =>
-            GestureRecognizer.createFromOptions(files, {
-                baseOptions: {
-                    modelAssetPath: here ? MODEL : MODEL_FROM,
-                    delegate,
-                },
-                runningMode: 'VIDEO',
-                numHands: 2,
-                // Looser than MediaPipe's 0.5: a hand turned or blurred by moving is kept, not lost
-                minHandDetectionConfidence: 0.35,
-                minHandPresenceConfidence: 0.35,
-                minTrackingConfidence: 0.35,
-            });
-
-        // The graphics card where the browser lends it, else the processor
-        const made = await make('GPU')
-            .then((one) => ({ one, on: 'GPU' as const }))
-            .catch(() =>
-                make('CPU').then((one) => ({ one, on: 'CPU' as const })),
-            );
-        recognizer = made.one;
+        const made = await makeHandRecognizer(2);
+        recognizer = made.recognizer;
         on.value = made.on;
 
-        return made.one;
+        return made.recognizer;
     } catch (error) {
         failed.value = `The hand model could not be loaded: ${(error as Error).message}`;
         throw error;

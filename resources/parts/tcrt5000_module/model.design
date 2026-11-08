@@ -1,0 +1,31 @@
+// TCRT5000 line sensor module
+// A TCRT5000 line tracking module, 32 × 14 mm: its blue board with one 3 mm hole, the four-pin header at the -x end (VCC, GND, DO, AO), the LM393 comparator, the blue 3296 trim pot that sets where DO flips, its power and DO lights; under the +x end the TCRT5000 itself, facing down at the floor -- its IR LED behind a blue lens beside the black phototransistor. Over a light floor DO goes low and its light comes on; over a black line it goes high.
+// Sizes from the common module (32 × 14 × 1.6 mm, a 3 mm hole 2 mm off the middle) and Vishay's TCRT5000 datasheet (10.2 × 5.8 × 7 mm, lenses 2.5 mm apart either side of the middle, best 2.5 mm off the floor).
+// Origin: the centre of the board's underside; its top at z = 1.6, the sensor's lenses 7.3 below the board. It is screwed up under a robot from its top side: a standoff on the hole, the sensor looking down.
+pcb: box 32, 14, 1.6 round 0.5 color #1d4ed8
+mount_hole: hole cylinder 3, 2 sides 24 at 2, 0, -0.2 color #a1a1aa
+mount_ring: cylinder 4, 0.05 hole 3 sides 24 at 2, 0, 1.6 color #d6b25e
+// The header, straight up from the board
+pins_strip: box 2.54, 10.16, 2.5 at -14, 0, 1.6 color #18181b
+pins: box 0.64, 0.64, 11.5 at -14, 0, -1.4 repeat 4 every 2.54 along y color #d4d4d8
+pin_names: text "VCC GND DO AO" size 0.9 depth 0.04 at -11.3, 0, 1.6 turn 0, 0, 90 color #f4f4f5
+// The LM393, its legs either side
+chip: box 4.9, 3.9, 1.5 round 0.2 at -6, 3.6, 1.75 color #18181b
+chip_dot: hole cylinder 0.6, 0.2 sides 12 at -7.9, 2.3, 3.15 color #3f3f46
+chip_legs: box 0.42, 6, 0.25 at -6, 3.6, 1.6 repeat 4 every 1.27 along x color #d4d4d8
+chip_mark: text "LM393" size 0.7 depth 0.02 at -6, 3.6, 3.25 color #9ca3af
+// The 3296 pot: a tall blue block, its brass screw at one end
+pot: box 9.5, 4.8, 10 round 0.3 at -5.3, -3.9, 1.6 color #2563eb
+pot_screw: cylinder 2.2, 0.8 sides 24 at -8.4, -3.9, 11.6 color #d6b25e
+pot_slot: hole box 1.8, 0.4, 0.5 at -8.4, -3.9, 12.1
+pot_mark: text "103" size 1.2 depth 0.03 at -3.7, -3.9, 11.6 color #f8fafc
+// Its lights: power, and DO
+power_light: component system:smd_led at 5, -4.5, 1.6
+line_light: component system:smd_led_green at 5, 4.5, 1.6
+resistors: component system:resistor_0603 at 6, 1.6, 1.6 turn 0, 0, 90 repeat 3 every 1.4 along x
+// The TCRT5000 under the board, facing down
+sensor: box 5.8, 10.2, 6.3 round 0.3 at 11.8, 0, -6.3 color #18181b
+divider: box 5.9, 0.6, 1 at 11.8, 0, -7.3 color #18181b
+emitter: cylinder 4, 1 sides 32 at 11.8, -2.5, -7.3 color #3b82f6cc
+detector: cylinder 4, 1 sides 32 at 11.8, 2.5, -7.3 color #0b0b0f
+sensor_legs: box 0.5, 0.5, 2 at 11.8, 0, 1.6 repeat 2 every 2.54 along x repeat 2 every 5 along y color #d4d4d8

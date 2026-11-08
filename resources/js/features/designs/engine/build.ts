@@ -299,6 +299,7 @@ async function assemble(
                     ? await componentOf(
                           assembly,
                           part.shape.ref,
+                          part.shape.sized ?? {},
                           part.color,
                           mmPerUnit,
                           within,
@@ -430,6 +431,8 @@ function marked(
 async function componentOf(
     assembly: Assembly,
     ref: string,
+    /** Its own sizes as set where it is used. */
+    sized: Record<string, number>,
     color: string | null,
     mmPerUnit: number,
     within: string[],
@@ -451,11 +454,12 @@ async function componentOf(
         throw new Error(`designs are inside designs ${DEEPEST} deep at most`);
     }
 
-    const key = versionOf(ref, design);
+    // Each size it is used at is built once
+    const key = `${versionOf(ref, design)}${JSON.stringify(sized)}`;
     let making = madeComponents.get(key);
 
     if (!making) {
-        making = makeComponent(assembly, ref, [...within, ref]);
+        making = makeComponent(assembly, ref, [...within, ref], sized);
         madeComponents.set(key, making);
         making.catch(() => madeComponents.delete(key));
     }
@@ -492,11 +496,23 @@ async function makeComponent(
     assembly: Assembly,
     ref: string,
     within: string[],
+    sized: Record<string, number> = {},
 ): Promise<MadeComponent> {
     const read = parseDesign(assembly.components[ref].source);
-    const worked = evaluateDesign(read);
+    const worked = evaluateDesign(read, sized);
     const mm = UNITS[read.settings.units];
     const problems = [...worked.problems];
+    // A size set that it doesn't have: said, so a slip doesn't pass unseen
+    const itsSizes = new Set(read.sizes.map((size) => size.name));
+
+    for (const name of Object.keys(sized)) {
+        if (!itsSizes.has(name)) {
+            problems.push({
+                line: 1,
+                message: `it has no size called ${name}; its sizes are ${[...itsSizes].join(', ') || 'none'}`,
+            });
+        }
+    }
     // Its own colours, kept apart from the design it is used in
     const own: Assembly = { ...assembly, colours: new Map() };
     const solid = await assemble(own, worked.parts, mm, within, problems);

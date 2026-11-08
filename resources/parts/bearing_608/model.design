@@ -1,0 +1,16 @@
+// Ball bearing 608ZZ
+// A 608ZZ deep-groove ball bearing, 8 × 22 × 7 mm, with a steel shield on each side: the skateboard bearing, used in 3D printers' idlers, spool holders and turntables. Sized by its bore, outside and width, so 625, 623, 688 and 6000-series ones are drawn by the same lines.
+// ISO 15 boundary sizes: 608 is 8 × 22 × 7; 625 5 × 16 × 5, 623 3 × 10 × 4, 688 8 × 16 × 5, 6000 10 × 26 × 8, 6001 12 × 28 × 8.
+// The inner ring's land 0.3 of the way out from the bore, the outer ring's 0.25 in from the outside (608: 12.2 and 18.5, as measured ones are about 12 and 19); edge chamfers 0.045 of the width (608: 0.3).
+// The shields sit 0.25 below each face, between the rings, with a fine pressed step near the inner ring; the balls are not drawn, being hidden.
+// Origin: the centre of its bottom face; its bore runs up z.
+let bore = 8 from 3 to 20 step 1
+let od = 22 from 8 to 52 step 1
+let width = 7 from 3 to 15 step 1
+let land_in = bore + 0.3 * (od - bore)
+let land_out = od - 0.25 * (od - bore)
+let ch = 0.045 * width
+outer: revolve land_out / 2, 0; od / 2 - ch, 0; od / 2, ch; od / 2, width - ch; od / 2 - ch, width; land_out / 2, width sides 64 color #d3d7dc
+inner: revolve bore / 2 + ch, 0; land_in / 2, 0; land_in / 2, width; bore / 2 + ch, width; bore / 2, width - ch; bore / 2, ch sides 48 color #d3d7dc
+shield: cylinder land_out + 0.05, width - 0.5 hole land_in - 0.05 sides 64 at 0, 0, 0.25 color #a8afb7
+step: cylinder land_in + 0.18 * (land_out - land_in), width - 0.4 hole land_in - 0.05 sides 48 at 0, 0, 0.2 color #9aa1aa

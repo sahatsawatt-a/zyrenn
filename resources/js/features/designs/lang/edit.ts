@@ -116,7 +116,17 @@ export function movePart(source: string, name: string, by: -1 | 1): string {
 
 /** A name for a new part, not yet taken: "box", then "box2", "box3"… */
 export function freeName(source: string, base: string): string {
-    const taken = new Set(parseDesign(source).parts.map((part) => part.name));
+    const read = parseDesign(source);
+    // Joints, sensors and moves are named alongside the parts
+    const taken = new Set(
+        [
+            ...read.parts,
+            ...read.robot.joints,
+            ...read.robot.sensors,
+            ...read.robot.moves,
+            ...read.robot.tips,
+        ].map((part) => part.name),
+    );
     let name = base;
 
     for (let n = 2; taken.has(name); n++) {

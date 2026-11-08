@@ -2008,6 +2008,15 @@
             "right": []
         },
         {
+            "id": "soil_moisture",
+            "label": "Soil moisture sensor",
+            "prefix": "S",
+            "aliases": ["soil", "moisture"],
+            "hint": "Soil",
+            "left": ["VCC", "GND", "AOUT"],
+            "right": []
+        },
+        {
             "id": "ds18b20",
             "label": "DS18B20 temperature",
             "prefix": "S",
@@ -2041,6 +2050,15 @@
             "aliases": ["hc-sr501", "motion"],
             "hint": "PIR",
             "left": ["VCC", "OUT", "GND"],
+            "right": []
+        },
+        {
+            "id": "ir_line",
+            "label": "IR line sensor (TCRT5000)",
+            "prefix": "S",
+            "aliases": ["tcrt5000", "line tracker"],
+            "hint": "TCRT5000",
+            "left": ["VCC", "GND", "DO", "AO"],
             "right": []
         },
         {

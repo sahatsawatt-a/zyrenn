@@ -1,0 +1,16 @@
+// Butt hinge leaf
+// The leaf of a small stainless butt hinge (system:butt_hinge) that turns: its two knuckles, bored for the hinge's pin, between the fixed leaf's three, lying open and flat out along +x.
+// Sizes as its fixed leaf: 40 × 18 mm, 1.2 thick, knuckles 4.6 across with a 2.1 bore for the 2 mm pin, two 3.5 mm holes countersunk to 7, 24 apart and 10.5 out from the pin.
+// Origin: under the pin, on the table, as its fixed leaf's: the pin's line along y at z = 2.3; it turns about that line.
+let length = 40
+let t = 1.2
+let kd = 4.6
+let seg = length / 5
+leaf: box 18, length, t round 1.5 at 9, 0, 0 color #c9ced4
+// Gaps where the fixed leaf's knuckles are
+gaps: hole box 5.6, seg + 0.2, kd + 1 at 0.2, 0, -0.5 color #b5bbc2
+gaps_ends: hole box 5.6, seg + 0.2, kd + 1 at 0.2, 2 * seg, -0.5 mirror y color #b5bbc2
+knuckles: cylinder kd, seg - 0.2 sides 32 at 0, seg / 2 + seg - 0.1, kd / 2 turn 90, 0, 0 mirror y color #c9ced4
+bore: hole cylinder 2.1, length + 2 sides 24 at 0, length / 2 + 1, kd / 2 turn 90, 0, 0
+holes: hole cylinder 3.5, t + 2 sides 24 at 10.5, 12, -1 mirror y color #9aa1aa
+sinks: hole cone 3.5, 7.4, 1.75 at 10.5, 12, t - 1.74 mirror y color #9aa1aa

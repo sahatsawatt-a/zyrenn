@@ -1,5 +1,5 @@
 {
-    "about": "A design's text and how it reads: its sizes, its parts, and the lines with problems. Read by resources/js/features/designs/lang/parse.test.ts and tests/Unit/DesignTextTest.php, which must agree.",
+    "about": "A design's text and how it reads: its sizes, its parts, its robot lines (joints, sensors, moves) and the lines with problems. Read by resources/js/features/designs/lang/parse.test.ts and tests/Unit/DesignTextTest.php, which must agree.",
     "cases": [
         {
             "title": "a case with a slider, a hole, a cutout and posts",
@@ -682,6 +682,402 @@
                 }
             ],
             "problems": [3, 4, 5]
+        },
+        {
+            "title": "a robot arm: two hinges, one on the other, a move",
+            "source": "base: fixed\nlet reach = 80 from 40 to 120\nfoot: cylinder 60, 10\nupper: box 16, 16, reach at 0, 0, 10\nfore: box 12, 12, 60 at 0, 0, 10 + reach\nshoulder: joint hinge z at 0, 0, 10 from -90 to 90 parts upper\nelbow: joint hinge y at 0, 0, 10 + reach from 0 to 135 parts fore on shoulder torque 1.8\nwave: move shoulder 0s 0, 1s 45 ease-out, 2s 0; elbow 0s 0, 1.5s reach / 2",
+            "sizes": [
+                {
+                    "name": "reach",
+                    "value": "80",
+                    "from": "40",
+                    "to": "120",
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "foot",
+                    "shape": "cylinder"
+                },
+                {
+                    "name": "upper",
+                    "shape": "box"
+                },
+                {
+                    "name": "fore",
+                    "shape": "box"
+                }
+            ],
+            "problems": [],
+            "robot": {
+                "joints": [
+                    {
+                        "line": 6,
+                        "name": "shoulder",
+                        "kind": "hinge",
+                        "axis": "z",
+                        "at": ["0", "0", "10"],
+                        "from": "-90",
+                        "to": "90",
+                        "parts": ["upper"],
+                        "on": null,
+                        "motor": "servo",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    },
+                    {
+                        "line": 7,
+                        "name": "elbow",
+                        "kind": "hinge",
+                        "axis": "y",
+                        "at": ["0", "0", "10 + reach"],
+                        "from": "0",
+                        "to": "135",
+                        "parts": ["fore"],
+                        "on": "shoulder",
+                        "motor": "servo",
+                        "torque": "1.8",
+                        "speed": null,
+                        "by": []
+                    }
+                ],
+                "sensors": [],
+                "moves": [
+                    {
+                        "line": 8,
+                        "name": "wave",
+                        "tracks": [
+                            {
+                                "joint": "shoulder",
+                                "keys": [
+                                    {
+                                        "at": "0",
+                                        "value": "0",
+                                        "ease": null
+                                    },
+                                    {
+                                        "at": "1",
+                                        "value": "45",
+                                        "ease": "ease-out"
+                                    },
+                                    {
+                                        "at": "2",
+                                        "value": "0",
+                                        "ease": null
+                                    }
+                                ]
+                            },
+                            {
+                                "joint": "elbow",
+                                "keys": [
+                                    {
+                                        "at": "0",
+                                        "value": "0",
+                                        "ease": null
+                                    },
+                                    {
+                                        "at": "1.5",
+                                        "value": "reach / 2",
+                                        "ease": null
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                ],
+                "tips": [],
+                "base": "fixed"
+            }
+        },
+        {
+            "title": "a car: free, two wheels, a caster, a sonar and a line sensor",
+            "source": "base: free\nchassis: box 120, 80, 10 at 0, 0, 15\nwheel_l: cylinder 40, 6 at 0, 46, 20 turn 90, 0, 0\nwheel_r: cylinder 40, 6 at 0, -46, 20 turn 90, 0, 0\ncaster: sphere 12 at 50, 0, 6\nleft: joint wheel y at 0, 46, 20 parts wheel_l\nright: joint wheel y at 0, -46, 20 parts wheel_r motor dc speed 360\nsonar: sensor distance at 60, 0, 30 facing 1, 0, 0 to 400\nfloor_eye: sensor line at 55, 0, 10",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "chassis",
+                    "shape": "box"
+                },
+                {
+                    "name": "wheel_l",
+                    "shape": "cylinder"
+                },
+                {
+                    "name": "wheel_r",
+                    "shape": "cylinder"
+                },
+                {
+                    "name": "caster",
+                    "shape": "sphere"
+                }
+            ],
+            "problems": [],
+            "robot": {
+                "joints": [
+                    {
+                        "line": 6,
+                        "name": "left",
+                        "kind": "wheel",
+                        "axis": "y",
+                        "at": ["0", "46", "20"],
+                        "from": null,
+                        "to": null,
+                        "parts": ["wheel_l"],
+                        "on": null,
+                        "motor": "dc",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    },
+                    {
+                        "line": 7,
+                        "name": "right",
+                        "kind": "wheel",
+                        "axis": "y",
+                        "at": ["0", "-46", "20"],
+                        "from": null,
+                        "to": null,
+                        "parts": ["wheel_r"],
+                        "on": null,
+                        "motor": "dc",
+                        "torque": null,
+                        "speed": "360",
+                        "by": []
+                    }
+                ],
+                "sensors": [
+                    {
+                        "line": 8,
+                        "name": "sonar",
+                        "kind": "distance",
+                        "at": ["60", "0", "30"],
+                        "facing": ["1", "0", "0"],
+                        "to": "400",
+                        "on": null
+                    },
+                    {
+                        "line": 9,
+                        "name": "floor_eye",
+                        "kind": "line",
+                        "at": ["55", "0", "10"],
+                        "facing": ["0", "0", "-1"],
+                        "to": null,
+                        "on": null
+                    }
+                ],
+                "moves": [],
+                "tips": [],
+                "base": "free"
+            }
+        },
+        {
+            "title": "a part may be called base; robot lines that are wrong",
+            "source": "base: box 10, 10, 2\narm: box 2, 2, 10\nj1: joint hinge q at 0, 0, 0 parts arm\nj2: joint wheel z at 0, 0, 0 from 0 to 1 parts arm\nj3: joint slide x at 0, 0, 0 parts nothing_*\nj4: joint hinge x parts arm on nobody motor jet\ns1: sensor smell at 0, 0, 0\nm1: move ghost 0s 0, soon 4\nm2: move",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "base",
+                    "shape": "box"
+                },
+                {
+                    "name": "arm",
+                    "shape": "box"
+                }
+            ],
+            "problems": [3, 4, 5, 6, 7, 8, 9],
+            "robot": {
+                "joints": [
+                    {
+                        "line": 4,
+                        "name": "j2",
+                        "kind": "wheel",
+                        "axis": "z",
+                        "at": ["0", "0", "0"],
+                        "from": "0",
+                        "to": "1",
+                        "parts": ["arm"],
+                        "on": null,
+                        "motor": "dc",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    },
+                    {
+                        "line": 5,
+                        "name": "j3",
+                        "kind": "slide",
+                        "axis": "x",
+                        "at": ["0", "0", "0"],
+                        "from": null,
+                        "to": null,
+                        "parts": ["nothing_*"],
+                        "on": null,
+                        "motor": "servo",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    },
+                    {
+                        "line": 6,
+                        "name": "j4",
+                        "kind": "hinge",
+                        "axis": "x",
+                        "at": ["0", "0", "0"],
+                        "from": null,
+                        "to": null,
+                        "parts": ["arm"],
+                        "on": "nobody",
+                        "motor": "jet",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    }
+                ],
+                "sensors": [],
+                "moves": [
+                    {
+                        "line": 8,
+                        "name": "m1",
+                        "tracks": [
+                            {
+                                "joint": "ghost",
+                                "keys": [
+                                    {
+                                        "at": "0",
+                                        "value": "0",
+                                        "ease": null
+                                    }
+                                ]
+                            }
+                        ]
+                    },
+                    {
+                        "line": 9,
+                        "name": "m2",
+                        "tracks": []
+                    }
+                ],
+                "tips": [],
+                "base": "fixed"
+            }
+        },
+        {
+            "title": "a component sized where it is used, and one sized wrongly",
+            "source": "let gap = 2\nbolt: component system:socket_screw with d = 4, length = 10 + gap at 0, 0, 5\nnut: component system:hex_nut with d 4\nwasher: component system:washer with d = q",
+            "sizes": [
+                {
+                    "name": "gap",
+                    "value": "2",
+                    "from": null,
+                    "to": null,
+                    "step": null
+                }
+            ],
+            "parts": [
+                {
+                    "name": "bolt",
+                    "shape": "component",
+                    "options": {
+                        "with": "d = 4, length = 10 + gap"
+                    },
+                    "at": ["0", "0", "5"]
+                },
+                {
+                    "name": "nut",
+                    "shape": "component",
+                    "options": {
+                        "with": "d 4"
+                    },
+                    "at": null
+                },
+                {
+                    "name": "washer",
+                    "shape": "component",
+                    "options": {
+                        "with": "d = q"
+                    },
+                    "at": null
+                }
+            ],
+            "problems": [3, 4]
+        },
+        {
+            "title": "an IMU, a compass and an encoder: sensors with no point of their own",
+            "source": "base: free\nbody: box 40, 40, 40\nwheel: cylinder 30, 5 at 0, 22, 15 turn 90, 0, 0\nspin: joint wheel y at 0, 22, 15 parts wheel\nimu: sensor tilt\ncompass: sensor heading at 0, 0, 40\nenc: sensor angle on spin\nloose: sensor angle",
+            "sizes": [],
+            "parts": [
+                {
+                    "name": "body",
+                    "shape": "box"
+                },
+                {
+                    "name": "wheel",
+                    "shape": "cylinder"
+                }
+            ],
+            "problems": [8],
+            "robot": {
+                "joints": [
+                    {
+                        "line": 4,
+                        "name": "spin",
+                        "kind": "wheel",
+                        "axis": "y",
+                        "at": ["0", "22", "15"],
+                        "from": null,
+                        "to": null,
+                        "parts": ["wheel"],
+                        "on": null,
+                        "motor": "dc",
+                        "torque": null,
+                        "speed": null,
+                        "by": []
+                    }
+                ],
+                "sensors": [
+                    {
+                        "line": 5,
+                        "name": "imu",
+                        "kind": "tilt",
+                        "at": ["0", "0", "0"],
+                        "facing": ["1", "0", "0"],
+                        "to": null,
+                        "on": null
+                    },
+                    {
+                        "line": 6,
+                        "name": "compass",
+                        "kind": "heading",
+                        "at": ["0", "0", "40"],
+                        "facing": ["1", "0", "0"],
+                        "to": null,
+                        "on": null
+                    },
+                    {
+                        "line": 7,
+                        "name": "enc",
+                        "kind": "angle",
+                        "at": ["0", "0", "0"],
+                        "facing": ["1", "0", "0"],
+                        "to": null,
+                        "on": "spin"
+                    },
+                    {
+                        "line": 8,
+                        "name": "loose",
+                        "kind": "angle",
+                        "at": ["0", "0", "0"],
+                        "facing": ["1", "0", "0"],
+                        "to": null,
+                        "on": null
+                    }
+                ],
+                "moves": [],
+                "tips": [],
+                "base": "free"
+            }
         }
     ]
 }

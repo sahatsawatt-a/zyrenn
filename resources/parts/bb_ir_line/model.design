@@ -1,0 +1,25 @@
+// IR line sensor module (TCRT5000)
+// A TCRT5000 line tracking module, 32 × 14 mm: its blue board, the four-pin header at the -x end (VCC, GND, DO, AO), the LM393 comparator, the blue 3296 trim knob that sets where DO flips, its power and DO lights; under the +x end the TCRT5000 itself, facing down at the floor -- its IR LED behind a blue lens beside the black phototransistor
+pcb: box 32, 14, 1.6 round 0.5 color #1d4ed8
+mount_hole: hole cylinder 3, 1.6 sides 24 at 1, 0, 0
+mount_ring: cylinder 5, 0.05 hole 3 sides 24 at 1, 0, 1.6 color #d6b25e
+// The header, straight up from the board
+pins_strip: box 2.54, 10.16, 2.5 at -14, 0, 1.6 color #18181b
+pins: box 0.64, 0.64, 11.5 at -14, 0, -1.4 repeat 4 every 2.54 along y color #d4d4d8
+pin_names: text "VCC GND DO AO" size 0.9 depth 0.04 at -11.3, 0, 1.6 turn 0, 0, 90 color #f4f4f5
+// The LM393, its legs either side
+chip: box 4.9, 3.9, 1.5 at -6, 3.6, 1.6 color #18181b
+chip_legs: box 0.42, 6, 0.25 at -6, 3.6, 1.6 repeat 4 every 1.27 along x color #d4d4d8
+// The 3296 knob: a tall blue block, its brass screw at one end
+knob: box 9.5, 4.8, 10 round 0.3 at 2.5, -3.6, 1.6 color #2563eb
+knob_screw: cylinder 2.2, 0.8 sides 24 at -0.6, -3.6, 11.6 color #d6b25e
+knob_slot: hole box 1.8, 0.4, 0.5 at -0.6, -3.6, 12.1
+// Its lights: power, and DO (lit over a light floor)
+power_light: component system:smd_led at -6, -3.4, 1.6
+line_light: component system:smd_led_green at -2.6, 3.6, 1.6
+resistors: component system:resistor_0603 at 1.5, 3.6, 1.6 repeat 3 every 2.2 along x
+// The TCRT5000 under the board, facing down
+sensor: box 5.8, 10.2, 6.3 round 0.3 at 11.8, 0, -6.3 color #18181b
+emitter: cylinder 4, 1 sides 32 at 11.8, -2.5, -7.3 color #3b82f6cc
+detector: cylinder 4, 1 sides 32 at 11.8, 2.5, -7.3 color #0b0b0f
+sensor_legs: box 0.5, 0.5, 2 at 11.8, 0, 1.6 repeat 2 every 2.54 along x repeat 2 every 5 along y color #d4d4d8

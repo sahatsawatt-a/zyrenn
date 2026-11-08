@@ -56,12 +56,8 @@ const escape = (text: string) =>
             ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c] ?? c,
     );
 
-/** A 3MF: a zip of the model as XML, in millimetres, and the two files that say what it is. */
-export async function to3mf(
-    mesh: MeshData,
-    title = 'Zyrenn design',
-): Promise<Blob> {
-    const { positions: p, index } = mesh;
+/** A 3MF's points and triangles, as the XML inside an object's mesh. */
+function meshXml({ positions: p, index }: MeshData): string {
     const vertices: string[] = [];
     const triangles: string[] = [];
     const n = (value: number) => String(Math.round(value * 1e4) / 1e4);
@@ -78,12 +74,21 @@ export async function to3mf(
         );
     }
 
+    return `<mesh><vertices>${vertices.join('')}</vertices><triangles>${triangles.join('')}</triangles></mesh>`;
+}
+
+/** A 3MF of objects, each `<object>` with its `<item>` to build: zipped with the two files that say what it is. */
+async function package3mf(
+    title: string,
+    resources: string,
+    build: string,
+): Promise<Blob> {
     const model = `<?xml version="1.0" encoding="UTF-8"?>
 <model unit="millimeter" xml:lang="en-US" xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02">
 <metadata name="Title">${escape(title)}</metadata>
 <metadata name="Application">Zyrenn</metadata>
-<resources><object id="1" type="model"><mesh><vertices>${vertices.join('')}</vertices><triangles>${triangles.join('')}</triangles></mesh></object></resources>
-<build><item objectid="1"/></build>
+<resources>${resources}</resources>
+<build>${build}</build>
 </model>`;
     const types = `<?xml version="1.0" encoding="UTF-8"?>
 <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="model" ContentType="application/vnd.ms-package.3dmanufacturing-3dmodel+xml"/></Types>`;
@@ -98,6 +103,18 @@ export async function to3mf(
     ]);
 
     return new Blob([file], { type: 'model/3mf' });
+}
+
+/** A 3MF: a zip of the model as XML, in millimetres, and the two files that say what it is. */
+export async function to3mf(
+    mesh: MeshData,
+    title = 'Zyrenn design',
+): Promise<Blob> {
+    return package3mf(
+        title,
+        `<object id="1" type="model">${meshXml(mesh)}</object>`,
+        '<item objectid="1"/>',
+    );
 }
 
 /** An OBJ: text, its points then its triangles, counted from 1. */
@@ -234,6 +251,10 @@ export function toGlb(mesh: MeshData, title = 'Zyrenn design'): Blob {
     );
 }
 
+/** A title as a file's name: what a file name can't hold made dashes. */
+const fileName = (title: string) =>
+    title.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'design';
+
 /** The design as a file named after it, in millimetres whatever it was made in. */
 export async function exportDesign(
     built: MeshData,
@@ -248,7 +269,7 @@ export async function exportDesign(
                   index: built.index,
                   positions: built.positions.map((value) => value * mmPerUnit),
               };
-    const name = `${title.trim().replace(/[\\/:*?"<>|]+/g, '-') || 'design'}.${format}`;
+    const name = `${fileName(title)}.${format}`;
     const blob =
         format === 'stl'
             ? toStl(mesh, title)
@@ -259,4 +280,65 @@ export async function exportDesign(
                 : await to3mf(mesh, title);
 
     return new File([blob], name, { type: blob.type });
+}
+
+/** Parts, each a mesh in millimetres with its name. */
+export type NamedMesh = { name: string; mesh: MeshData };
+
+/**
+ * Parts as one 3MF (#157), each its own object by its name -- a slicer lists
+ * them so -- set side by side along x, 5 mm apart, as they lie.
+ */
+export async function partsTo3mf(
+    parts: NamedMesh[],
+    title: string,
+): Promise<File> {
+    let x = 0;
+    const objects: string[] = [];
+    const items: string[] = [];
+
+    parts.forEach(({ name, mesh }, i) => {
+        let [low, high] = [Infinity, -Infinity];
+
+        for (const v of mesh.index) {
+            low = Math.min(low, mesh.positions[v * 3]);
+            high = Math.max(high, mesh.positions[v * 3]);
+        }
+
+        const by = low === Infinity ? x : x - low;
+        objects.push(
+            `<object id="${i + 1}" type="model" name="${escape(name)}">${meshXml(mesh)}</object>`,
+        );
+        items.push(
+            `<item objectid="${i + 1}" transform="1 0 0 0 1 0 0 0 1 ${Math.round(by * 1e4) / 1e4} 0 0"/>`,
+        );
+        x = by + (low === Infinity ? 0 : high) + 5;
+    });
+
+    const blob = await package3mf(title, objects.join(''), items.join(''));
+
+    return new File([blob], `${fileName(title)}.3mf`, { type: blob.type });
+}
+
+/** Parts as a zip of STLs, one for each by its name (#157). */
+export async function partsZip(
+    parts: NamedMesh[],
+    title: string,
+): Promise<File> {
+    const taken = new Set<string>();
+    const entries = parts.map(({ name, mesh }) => {
+        let file = `${fileName(name)}.stl`;
+
+        for (let n = 2; taken.has(file); n++) {
+            file = `${fileName(name)} ${n}.stl`;
+        }
+
+        taken.add(file);
+
+        return { name: file, data: toStl(mesh, name) };
+    });
+
+    return new File([await zip(entries)], `${fileName(title)}.zip`, {
+        type: 'application/zip',
+    });
 }

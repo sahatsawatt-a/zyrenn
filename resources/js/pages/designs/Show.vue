@@ -2,7 +2,7 @@
 import DesignMaterial from '@/features/designs/components/DesignMaterial.vue';
 import { useDesignMaterial } from '@/features/designs/composables/useDesignMaterial';
 import { Head, setLayoutProps } from '@inertiajs/vue3';
-import { Code, LoaderCircle, X } from '@lucide/vue';
+import { Bot, Code, LoaderCircle, X } from '@lucide/vue';
 import { useMediaQuery } from '@vueuse/core';
 import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
@@ -11,6 +11,7 @@ import SaveState from '@/components/common/SaveState.vue';
 import Tip from '@/components/common/Tip.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import { Button } from '@/components/ui/button';
+import DesignBill from '@/features/designs/components/DesignBill.vue';
 import DesignConflictDialog from '@/features/designs/components/DesignConflictDialog.vue';
 import DesignExport from '@/features/designs/components/DesignExport.vue';
 import DesignPalette from '@/features/designs/components/DesignPalette.vue';
@@ -22,6 +23,7 @@ import DesignViews from '@/features/designs/components/DesignViews.vue';
 import DesignViewTools from '@/features/designs/components/DesignViewTools.vue';
 import HandTools from '@/features/designs/components/HandTools.vue';
 import PartPanel from '@/features/designs/components/PartPanel.vue';
+import PartsLibraryDialog from '@/features/designs/components/PartsLibraryDialog.vue';
 import PartsList from '@/features/designs/components/PartsList.vue';
 import PreviewTools from '@/features/designs/components/PreviewTools.vue';
 import SizesPanel from '@/features/designs/components/SizesPanel.vue';
@@ -35,7 +37,12 @@ import { useUndoKeys } from '@/features/designs/composables/useUndoKeys';
 import type { Components } from '@/features/designs/engine/build';
 import type { BasicShape } from '@/features/designs/lang/parse';
 import { keepCodeOpen } from '@/features/designs/lib/designs';
+import { placePart } from '@/features/designs/system/library';
+import type { LibraryPart, Size } from '@/features/designs/system/library';
 import type { DesignChoice } from '@/features/designs/lib/designs';
+import RobotPanel from '@/features/robots/components/RobotPanel.vue';
+import RobotView from '@/features/robots/RobotView.vue';
+import { useRobot } from '@/features/robots/useRobot';
 import { canChange, owned } from '@/lib/projects';
 import { index as ownIndex, show } from '@/routes/designs';
 import { index as projectIndex } from '@/routes/projects/designs';
@@ -111,6 +118,8 @@ const toggleCode = async () => {
 // On a desk the parts and sizes start open; on a phone, folded
 const partsOpen = ref(!phone.value);
 const sizesOpen = ref(!phone.value);
+// What it takes to make, folded until asked for (#151)
+const billOpen = ref(false);
 
 /** A new part from the palette, picked, and the preview shows all of it. */
 const addShape = (kind: BasicShape) => {
@@ -125,13 +134,34 @@ const addComponent = (design: DesignChoice) => {
     preview.value?.frameNext();
 };
 
+/** A real part from the library, beside what is there: at its size, or as its kit. */
+const pickingParts = ref(false);
+const addLibraryPart = (part: LibraryPart, size?: Size) => {
+    const box = plan.built.value?.box;
+    const gap = { mm: 20, cm: 2, m: 0.02 }[plan.read.value.settings.units];
+    const placed = placePart(
+        plan.source.value,
+        part,
+        [box ? box.max[0] + gap : 0, 0, 0],
+        size,
+    );
+    plan.source.value = placed.source;
+    plan.select(placed.name);
+    preview.value?.frameNext();
+};
+
 // ---- Preview: nothing changes, it is only looked at ----
 
 const previewing = ref(false);
 
 /** On a desk, building by hand: the part picked has its settings down the right. */
 const sideShown = computed(
-    () => !phone.value && editable && !previewing.value && !codeOpen.value,
+    () =>
+        !phone.value &&
+        editable &&
+        !previewing.value &&
+        !codeOpen.value &&
+        !robotOn.value,
 );
 const { look, pictures, viewNames, lookFrom } = usePreviewViews(
     preview,
@@ -197,6 +227,19 @@ const goTo = async (line: number) => {
     requestAnimationFrame(() => editor.value?.goTo(line));
 };
 
+// ---- tried as a robot (#144, #145): its joints moved, in the physics ----
+
+const robotOn = ref(false);
+const robot = useRobot(plan.read, plan.worked, plan.components, robotOn);
+const toggleRobot = () => {
+    robotOn.value = !robotOn.value;
+
+    if (robotOn.value) {
+        previewing.value = false;
+        plan.select(null);
+    }
+};
+
 // ---- someone else saved ----
 
 useDesignLive(() => props.design, plan, index);
@@ -212,9 +255,37 @@ useDesignLive(() => props.design, plan, index);
         <!-- The part: first on a phone, on the right on a desk -->
         <div
             class="relative shrink-0 border-b md:order-2 md:flex md:h-auto md:min-w-0 md:border-b-0 md:border-l"
-            :class="previewing ? 'h-[68svh]' : 'h-[42svh]'"
+            :class="
+                previewing ? 'h-[68svh]' : robotOn ? 'h-[50svh]' : 'h-[42svh]'
+            "
         >
+            <RobotView
+                v-if="robotOn"
+                class="min-w-0 flex-1"
+                :robot="robot"
+                :color="plan.read.value.settings.color"
+            >
+                <div
+                    class="pointer-events-none absolute inset-x-2 top-2 flex items-start gap-1.5"
+                >
+                    <Button
+                        variant="secondary"
+                        size="sm"
+                        class="pointer-events-auto ml-auto gap-1.5"
+                        aria-pressed="true"
+                        data-test="design-robot-toggle"
+                        @click="toggleRobot"
+                    >
+                        <Bot class="size-4" /> Done
+                    </Button>
+                </div>
+                <LoaderCircle
+                    v-if="robot.building.value"
+                    class="text-muted-foreground absolute right-3 bottom-3 size-4 animate-spin"
+                />
+            </RobotView>
             <DesignPreview
+                v-else
                 ref="preview"
                 class="min-w-0 flex-1"
                 :built="plan.built.value"
@@ -254,6 +325,21 @@ useDesignLive(() => props.design, plan, index);
                         @added="preview?.frameNext()"
                         class="pointer-events-auto min-w-0"
                     />
+                    <Tip
+                        v-if="!previewing"
+                        text="Try it as a robot: its joints, moves and sensors, in physics"
+                    >
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            class="pointer-events-auto order-last ml-auto h-8 gap-1.5"
+                            :aria-pressed="false"
+                            data-test="design-robot-toggle"
+                            @click="toggleRobot"
+                        >
+                            <Bot class="size-4" /> Robot
+                        </Button>
+                    </Tip>
                     <DesignViewTools
                         v-model:holes="showHoles"
                         :plan="plan"
@@ -346,6 +432,19 @@ useDesignLive(() => props.design, plan, index);
                 <DesignExport :plan="plan" />
             </div>
 
+            <div
+                v-if="robotOn"
+                class="-mx-3 min-h-0 flex-1 overflow-y-auto px-3 pb-3"
+            >
+                <RobotPanel
+                    :robot="robot"
+                    :worked="plan.worked.value"
+                    :source="plan.source.value"
+                    :units="plan.read.value.settings.units"
+                    :editable="editable"
+                    @write="plan.source.value = $event"
+                />
+            </div>
             <p
                 v-if="previewing"
                 class="bg-muted text-muted-foreground rounded-md px-3 py-2 text-xs"
@@ -354,6 +453,7 @@ useDesignLive(() => props.design, plan, index);
                 Previewing: changes are paused. Press Done to change it again.
             </p>
             <div
+                v-show="!robotOn"
                 class="flex min-h-0 flex-1 flex-col gap-3"
                 :class="{ 'pointer-events-none opacity-50': previewing }"
                 :inert="previewing"
@@ -365,6 +465,7 @@ useDesignLive(() => props.design, plan, index);
                         v-if="editable && !codeOpen"
                         @add="addShape"
                         @component="pickingComponent = true"
+                        @parts="pickingParts = true"
                     />
                     <Tip
                         :text="
@@ -422,6 +523,19 @@ useDesignLive(() => props.design, plan, index);
                         data-test="design-sizes"
                     >
                         <SizesPanel :plan="plan" :editable="editable" />
+                    </FoldSection>
+
+                    <FoldSection
+                        v-model:open="billOpen"
+                        title="Bill of materials"
+                        hint="what to buy and make"
+                        data-test="design-bill-fold"
+                    >
+                        <DesignBill
+                            :plan="plan"
+                            :ref-id="design.ref_id"
+                            :editable="editable"
+                        />
                     </FoldSection>
 
                     <DesignProblems :plan="plan" @go="goTo" />
@@ -489,6 +603,12 @@ useDesignLive(() => props.design, plan, index);
         <MediaViewer />
 
         <DesignConflictDialog :plan="plan" />
+
+        <PartsLibraryDialog
+            v-if="editable"
+            v-model:open="pickingParts"
+            @pick="addLibraryPart"
+        />
 
         <DesignPickerDialog
             v-if="editable"

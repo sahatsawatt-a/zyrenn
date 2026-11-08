@@ -1,0 +1,28 @@
+// Flexible shaft coupler
+// An aluminium helical-beam flexible shaft coupler, 19 mm across and 25 long, the kind that joins a stepper motor's 5 mm shaft to an 8 mm lead screw and takes up a little misalignment. Two set screws grip each shaft.
+// D19 L25 as sold: bores 5 and 8 (also 5–5, 6.35–8, 8–8), set screws M4 (here two on each hub, a quarter turn apart), hubs about 8 long, the cut in the middle about 9.
+// The helical cut is suggested by five slanted grooves round the middle, not a helix; it is drawn short of the bore, so the part holds together.
+// Origin: the centre of its bottom face, the first (bore_a) end; the second shaft goes in from the top.
+let bore_a = 5 from 2 to 12 step 0.05
+let bore_b = 8 from 2 to 12 step 0.05
+let od = 19 from 10 to 40 step 1
+let length = 25 from 12 to 60 step 1
+let cut = 0.36 * length
+let hub = (length - cut) / 2
+let screw = 0.2 * od
+body: revolve 0, 0; od / 2 - 0.5, 0; od / 2, 0.5; od / 2, length - 0.5; od / 2 - 0.5, length; 0, length sides 64 color #c0c5cc
+bore_low: hole cylinder bore_a, length / 2 + 0.01 sides 32 at 0, 0, -0.01 color #8d939b
+bore_high: hole cylinder bore_b, length / 2 + 0.01 sides 32 at 0, 0, length / 2 color #8d939b
+helix: hole cylinder od + 2, 0.5 hole max(bore_a, bore_b) + 2 sides 64 at 0, 0, length / 2 repeat 5 every cut / 5.5 along z turn 7, 0, 0 color #3b3f45
+screw_holes_low: hole cylinder screw, od / 2 + 1 sides 20 at 0, 0, hub / 2 turn -90, 0, 0 color #8d939b
+screw_holes_low_2: hole cylinder screw, od / 2 + 1 sides 20 at 0, 0, hub / 2 turn -90, 0, -90 color #8d939b
+screw_holes_high: hole cylinder screw, od / 2 + 1 sides 20 at 0, 0, length - hub / 2 turn -90, 0, 0 color #8d939b
+screw_holes_high_2: hole cylinder screw, od / 2 + 1 sides 20 at 0, 0, length - hub / 2 turn -90, 0, -90 color #8d939b
+grub_low: cylinder screw - 0.1, od / 2 - bore_a / 2 - 1.2 sides 20 at 0, bore_a / 2, hub / 2 turn -90, 0, 0 color #232427
+grub_low_2: cylinder screw - 0.1, od / 2 - bore_a / 2 - 1.2 sides 20 at bore_a / 2, 0, hub / 2 turn -90, 0, -90 color #232427
+grub_high: cylinder screw - 0.1, od / 2 - bore_b / 2 - 1.2 sides 20 at 0, bore_b / 2, length - hub / 2 turn -90, 0, 0 color #232427
+grub_high_2: cylinder screw - 0.1, od / 2 - bore_b / 2 - 1.2 sides 20 at bore_b / 2, 0, length - hub / 2 turn -90, 0, -90 color #232427
+keys_low: hole cylinder 0.5 * screw / cos(pi / 6), 1.2 sides 6 at 0, od / 2 - 2.3, hub / 2 turn -90, 0, 0 color #111113
+keys_low_2: hole cylinder 0.5 * screw / cos(pi / 6), 1.2 sides 6 at od / 2 - 2.3, 0, hub / 2 turn -90, 0, -90 color #111113
+keys_high: hole cylinder 0.5 * screw / cos(pi / 6), 1.2 sides 6 at 0, od / 2 - 2.3, length - hub / 2 turn -90, 0, 0 color #111113
+keys_high_2: hole cylinder 0.5 * screw / cos(pi / 6), 1.2 sides 6 at od / 2 - 2.3, 0, length - hub / 2 turn -90, 0, -90 color #111113

@@ -36,6 +36,10 @@ class DesignTextTest extends TestCase
         }
 
         $this->assertSame($case['problems'], array_values(array_unique(array_column($read['problems'], 'line'))));
+
+        if (isset($case['robot'])) {
+            $this->assertEquals($case['robot'], $read['robot']);
+        }
     }
 
     public function test_a_part_or_a_size_is_changed_by_its_name()

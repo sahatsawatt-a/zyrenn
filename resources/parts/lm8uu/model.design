@@ -1,0 +1,14 @@
+// Linear bearing LM8UU
+// An LM8UU linear ball bearing: a hardened steel sleeve with rows of balls inside that run along an 8 mm smooth rod, black rubber seals at both ends and two grooves for retaining rings. Sized by its rod, outside and length, so LM6UU, LM10UU, LM12UU and the long LM8LUU are drawn by the same lines.
+// Sizes from the LM..UU series: LM8UU 8 × 15 × 24, grooves 17.5 apart, 1.1 wide, 14.3 across; LM6UU 6 × 12 × 19; LM10UU 10 × 19 × 29; LM12UU 12 × 21 × 30; LM8LUU 8 × 15 × 45.
+// Grooves apart = length - 3.6 - 0.2 × outside: LM8UU 17.4 for 17.5, LM6UU 13 for 13.5, LM10UU 21.6 for 22, LM12UU 22.2 for 23 (LM8LUU 38.4 for 35); groove across = outside - 0.7 (within 0.3); width 0.07 × outside (LM8UU 1.05 for 1.1).
+// The seals sit 0.3 inside each end, the steel sleeve's ends chamfered; the ball rows are not drawn.
+// Origin: the centre of its bottom face; the rod runs up z through it.
+let rod = 8 from 3 to 30 step 1
+let od = 15 from 7 to 45 step 1
+let length = 24 from 10 to 80 step 1
+let apart = length - 3.6 - 0.2 * od
+let groove = 0.07 * od
+sleeve: revolve od / 2 - 0.9, 0; od / 2 - 0.4, 0; od / 2, 0.4; od / 2, length - 0.4; od / 2 - 0.4, length; od / 2 - 0.9, length sides 64 color #c6cbd1
+seal: cylinder od - 1.78, length - 0.6 hole rod sides 48 at 0, 0, 0.3 color #222326
+grooves: hole cylinder od + 1, groove hole od - 0.7 sides 64 at 0, 0, length / 2 - groove / 2 repeat 2 every apart along z color #9ea5ad

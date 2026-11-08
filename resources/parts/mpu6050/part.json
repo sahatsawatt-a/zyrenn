@@ -1,0 +1,54 @@
+{
+    "id": "system:mpu6050",
+    "group": "Electronics",
+    "use": "Tells how a robot leans and turns: a 3-axis gyro and a 3-axis accelerometer on I²C. VCC to 3.3–5 V, SDA and SCL to the board's I²C pins; address 0x68 (0x69 with AD0 high). A self-balancing robot's sensor.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3.3 to 5 V (3.3 V regulator on board)"
+        },
+        {
+            "label": "Interface",
+            "value": "I²C, 0x68 or 0x69"
+        },
+        {
+            "label": "Gyro",
+            "value": "±250 to ±2000 °/s"
+        },
+        {
+            "label": "Accelerometer",
+            "value": "±2 to ±16 g"
+        },
+        {
+            "label": "Size",
+            "value": "21.2 × 16.4 mm, holes 3 mm on 15.24 mm"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-7.62, 5.6, 0],
+            "facing": [0, 0, -1],
+            "d": 3,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [7.62, 5.6, 0],
+            "facing": [0, 0, -1],
+            "d": 3,
+            "kind": "hole"
+        },
+        {
+            "name": "pins",
+            "at": [-8.89, -6.93, -2.5],
+            "facing": [0, 0, -1],
+            "d": 0.64,
+            "kind": "pins",
+            "along": [1, 0, 0],
+            "count": 8,
+            "pitch": 2.54,
+            "length": 6
+        }
+    ]
+}

@@ -1,0 +1,37 @@
+// Tank track set
+// A hobby robot tank's track: a loop of black plastic links (system:track_link, 10 mm pitch, 30 wide) round two sprockets, the drive sprocket and the idler alike, standing on its bottom run with the sprockets' axles along y. Sized by length, how far apart the sprockets' centres are: a robot has two of these, one each side.
+// Each sprocket is two 14-sided discs, one each side of the links' guide horns, so the links sit flat on its flats as a chain does; a hub between them, its bore and set screw. The links' line runs round each sprocket 22.28 mm from its centre: 7 links on each half turn.
+// The straight runs hold as many links as fit, spread to close up exactly; the links round each end are each their own line, as there is no repeat round a circle. Road wheels and the drive motor are not part of it.
+// Origin: under the middle of the track, on the floor; the sprockets' centres at x = ±length / 2, z = 26.28, their bores' inner end at y = -15 taking a motor's shaft.
+let length = 120 from 60 to 400 step 1
+let bore = 4 from 2 to 8 step 0.5
+let rc = 22.28
+let zc = 26.28
+let n = max(1, round(length / 10))
+// The sprockets
+sprockets: cylinder 41, 8 sides 14 at 0, 12, zc turn 90, 0, 0 repeat 2 every length along x mirror y color #3a3d42
+sprocket_rims: cylinder 34, 8.4 hole 30 sides 48 at 0, 12.2, zc turn 90, 0, 0 repeat 2 every length along x mirror y color #2c2e33
+lightening: hole cylinder 7, 32 sides 24 at 9, 16, zc turn 90, 0, 0 repeat 2 every length along x mirror x color #222326
+lightening_2: hole cylinder 7, 32 sides 24 at 0, 16, zc + 9 turn 90, 0, 0 repeat 2 every length along x color #222326
+lightening_3: hole cylinder 7, 32 sides 24 at 0, 16, zc - 9 turn 90, 0, 0 repeat 2 every length along x color #222326
+hubs: cylinder 12, 30 sides 32 at 0, 15, zc turn 90, 0, 0 repeat 2 every length along x color #3a3d42
+bores: hole cylinder bore, 32 sides 24 at 0, 16, zc turn 90, 0, 0 repeat 2 every length along x
+set_screws: hole cylinder 2.5, 7 sides 16 at 0, 0, zc repeat 2 every length along x
+// The straight runs, under and over
+bottom_run: component system:track_link at 0, 0, zc - rc repeat n every length / n along x
+top_run: component system:track_link at 0, 0, zc + rc turn 0, 180, 0 repeat n every length / n along x
+// Round the ends, 7 links each
+right_1: component system:track_link at length / 2 + 4.958, 0, zc - 21.721 turn 0, -12.857, 0
+right_2: component system:track_link at length / 2 + 13.891, 0, zc - 17.419 turn 0, -38.571, 0
+right_3: component system:track_link at length / 2 + 20.074, 0, zc - 9.667 turn 0, -64.286, 0
+right_4: component system:track_link at length / 2 + 22.28, 0, zc + 0 turn 0, -90, 0
+right_5: component system:track_link at length / 2 + 20.074, 0, zc + 9.667 turn 0, -115.714, 0
+right_6: component system:track_link at length / 2 + 13.891, 0, zc + 17.419 turn 0, -141.429, 0
+right_7: component system:track_link at length / 2 + 4.958, 0, zc + 21.721 turn 0, -167.143, 0
+left_1: component system:track_link at -length / 2 - 4.958, 0, zc + 21.721 turn 0, -192.857, 0
+left_2: component system:track_link at -length / 2 - 13.891, 0, zc + 17.419 turn 0, -218.571, 0
+left_3: component system:track_link at -length / 2 - 20.074, 0, zc + 9.667 turn 0, -244.286, 0
+left_4: component system:track_link at -length / 2 - 22.28, 0, zc + 0 turn 0, -270, 0
+left_5: component system:track_link at -length / 2 - 20.074, 0, zc - 9.667 turn 0, -295.714, 0
+left_6: component system:track_link at -length / 2 - 13.891, 0, zc - 17.419 turn 0, -321.429, 0
+left_7: component system:track_link at -length / 2 - 4.958, 0, zc - 21.721 turn 0, -347.143, 0

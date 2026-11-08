@@ -1,0 +1,73 @@
+{
+    "id": "system:butt_hinge",
+    "kind": "mechanical",
+    "group": "Frames and brackets",
+    "use": "A small hinge for a box's lid, a door or a flap: screw one leaf to each part, the pin along the edge they turn about. It comes as a kit: this leaf stays, the other turns on the pin.",
+    "ratings": [
+        {
+            "label": "Size",
+            "value": "40 × 36 mm open, leaves 1.2 mm"
+        },
+        {
+            "label": "Pin",
+            "value": "2 mm, five knuckles 4.6 mm across"
+        },
+        {
+            "label": "Holes",
+            "value": "2 a leaf, 3.5 mm countersunk, for M3 or No. 6 flat heads"
+        },
+        {
+            "label": "Turns",
+            "value": "folds shut (−180°) to 90° the other way"
+        },
+        {
+            "label": "Material",
+            "value": "Stainless steel"
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:butt_hinge_leaf",
+            "at": [0, 0, 0],
+            "turn": [0, 0, 0]
+        },
+        "joint": {
+            "kind": "hinge",
+            "axis": "y",
+            "at": [0, 0, 2.3],
+            "from": -180,
+            "to": 90,
+            "motor": "none"
+        }
+    },
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-10.5, 12, 0],
+            "facing": [0, 0, -1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [-10.5, -12, 0],
+            "facing": [0, 0, -1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_1_top",
+            "at": [-10.5, 12, 1.2],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2_top",
+            "at": [-10.5, -12, 1.2],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        }
+    ]
+}

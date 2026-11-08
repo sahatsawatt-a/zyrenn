@@ -1,0 +1,57 @@
+{
+    "id": "system:l298n_board",
+    "group": "Electronics",
+    "use": "Drives two DC motors (or one stepper) from a microcontroller: IN1/IN2 set motor A's way, IN3/IN4 motor B's, PWM on ENA/ENB (take their jumpers off) sets their speed. Feed the motors 5–35 V at +12V; with its jumper on it makes 5 V for the board.",
+    "ratings": [
+        {
+            "label": "Motor supply",
+            "value": "5 to 35 V"
+        },
+        {
+            "label": "Current",
+            "value": "2 A a channel (peaks 3 A)"
+        },
+        {
+            "label": "Logic",
+            "value": "5 V; its regulator gives 5 V when the supply is under 12 V"
+        },
+        {
+            "label": "Drop",
+            "value": "about 2 V lost in the bridge"
+        },
+        {
+            "label": "Size",
+            "value": "43 × 43 × 27 mm, holes 3 mm, 37 mm apart"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-18.5, -18.5, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [18.5, -18.5, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_3",
+            "at": [18.5, 18.5, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_4",
+            "at": [-18.5, 18.5, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        }
+    ]
+}

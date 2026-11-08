@@ -1,0 +1,12 @@
+// Track link
+// One link of a hobby tank track, black plastic, 10 mm pitch and 30 wide: its flat plate with a pin knuckle at each end, the grouser across its outside that grips the ground, and the guide horn in the middle of its inside that runs between a sprocket's two discs. A tank track (system:tank_track) is a loop of them.
+// Sizes as the common snap-together plastic tracks of robot tank kits (10 mm pitch, 30 mm wide, the plate 3 thick, the grouser 2.5 high, the horn 4.5); near enough to scale.
+// Origin: the middle of the plate; the outside (the grouser) faces -z, the inside (the horn) +z, the link runs along x and is wide along y.
+let p = 10
+let width = 30
+plate: box p - 1.4, width, 3 round 0.4 at 0, 0, -1.5 color #262629
+knuckles: cylinder 3, width / 2 - 1 sides 20 at p / 2 - 1.5, -0.5, 0 turn 90, 0, 0 color #262629
+knuckles_2: cylinder 3, width / 2 - 1 sides 20 at -p / 2 + 1.5, width / 2, 0 turn 90, 0, 0 color #262629
+pin_ends: cylinder 1.2, 0.4 sides 12 at p / 2 - 1.5, width / 2 + 0.2, 0 turn 90, 0, 0 mirror x color #8f959d
+grouser: prism -1.4, 0; 1.4, 0; 0.8, 2.5; -0.8, 2.5 height width at 0, -width / 2, -1.5 turn -90, 0, 0 color #1d1d20
+horn: prism -2.5, 0; 2.5, 0; 1.2, 4.5; -1.2, 4.5 height 5 at 0, 2.5, 1.5 turn 90, 0, 0 color #262629

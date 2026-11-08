@@ -1,0 +1,40 @@
+{
+    "id": "system:ball_caster",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "use": "The steel ball that rolls any way under the front or back of a two-wheeled robot car, so the car rests on three points.",
+    "ratings": [
+        {
+            "label": "Ball",
+            "value": "15.875 mm (5/8 in) chrome steel"
+        },
+        {
+            "label": "Height",
+            "value": "21 mm, flange to floor"
+        },
+        {
+            "label": "Mounting",
+            "value": "two 4 mm holes 40 mm apart"
+        },
+        {
+            "label": "Load",
+            "value": "10 kg, 20 kg at most"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [20, 0, 21],
+            "facing": [0, 0, 1],
+            "d": 4.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [-20, 0, 21],
+            "facing": [0, 0, 1],
+            "d": 4.2,
+            "kind": "hole"
+        }
+    ]
+}

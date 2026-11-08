@@ -21,11 +21,17 @@ class Symbols
      */
     public static function all(): array
     {
-        static $symbols;
+        static $symbols, $read;
+        $file = resource_path('js/features/boards/circuit/symbols.json');
+        clearstatcache(true, $file);
+        // Read again once the library or the parts change, as for a
+        // long-running process (an MCP server)
+        $now = filemtime($file).':'.Parts::stamp();
 
-        if ($symbols === null) {
+        if ($symbols === null || $read !== $now) {
+            $read = $now;
             $library = json_decode(
-                (string) file_get_contents(resource_path('js/features/boards/circuit/symbols.json')),
+                (string) file_get_contents($file),
                 true,
                 flags: JSON_THROW_ON_ERROR,
             );

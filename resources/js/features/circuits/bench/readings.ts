@@ -33,6 +33,7 @@ export const readParts = (run: Run) => {
         conducting,
         driving,
         jumpered,
+        energised,
         charges,
         currents,
     } = run;
@@ -318,6 +319,46 @@ export const readParts = (run: Run) => {
                     );
                 }
 
+                break;
+            }
+            // What a sensor module draws, across its supply legs
+            case 'dht':
+            case 'soil': {
+                const draw = answer(`${name}_draw`);
+
+                parts.set(item.id, {
+                    voltage: draw?.voltage ?? 0,
+                    current: Math.abs(draw?.current ?? 0),
+                });
+                break;
+            }
+            // A relay module: its supply, what it draws -- its coil most of
+            // all -- and whether it is pulled in
+            case 'relay': {
+                const drawn = ['_coil', '_in', '_draw'].reduce(
+                    (sum, piece) =>
+                        sum + Math.abs(answer(`${name}${piece}`)?.current ?? 0),
+                    0,
+                );
+
+                parts.set(item.id, {
+                    voltage: at(netOf(name, 'VCC')) - at(netOf(name, 'GND')),
+                    current: drawn,
+                    state: energised.get(name) ? 'on' : 'off',
+                });
+                break;
+            }
+            // Its two halves either side of the wiper, read as one: the
+            // volts from end to end, what goes through it, and its wiper's
+            case 'pot': {
+                const half = (piece: string) =>
+                    Math.abs(answer(`${name}_${piece}`)?.current ?? 0);
+
+                parts.set(item.id, {
+                    voltage: at(netOf(name, '1')) - at(netOf(name, '2')),
+                    current: Math.max(half('1w'), half('w2')),
+                    wiper: at(netOf(name, 'w')),
+                });
                 break;
             }
             case 'arduino':

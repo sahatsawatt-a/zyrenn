@@ -1,0 +1,25 @@
+// Spur gear
+// A steel spur gear of module m with 20° teeth, as sold for hobby gearboxes and robot arms: its toothed rim, a hub on one face with an M3 set screw to grip the shaft, and its bore. Sized by its module, how many teeth, its face width, its bore and the hub's length (0 for none); two gears mesh when their modules match, their centres m × (teeth + teeth) / 2 apart.
+// Sizes as ISO 53: pitch diameter m × teeth, the tips m beyond it (outside m × (teeth + 2)), the roots 1.25m inside it. The hub is 1.8 × the bore across, but never past the roots, 5 mm long; the set screw half way along it.
+// The teeth: the language has no loop and no repeat round a circle, so the gear's teeth are a straight rack of the same teeth (system:gear_rack, "teeth" of them, one pitch apart) bent round its middle with "wrap": the rack's run along x becomes the way round. Its pitch is set so the teeth go round exactly once at the band's middle radius; the bend widens everything in proportion to how far out it is, the rack's teeth are drawn narrower to make up for it: p/2 thick on the pitch circle and 0.6m across the tips, with straight flanks between -- involute-ish teeth, not true involutes.
+// Origin: the centre of its bottom face; the teeth face up z for its width, the hub above them, its bore along z.
+let m = 1 from 0.5 to 4 step 0.25
+let teeth = 20 from 8 to 120 step 1
+let width = 6 from 1 to 40 step 0.5
+let bore = 5 from 2 to 20 step 0.5
+let hub = 5 from 0 to 20 step 0.5
+let r = m * teeth / 2
+let root = r - 1.25 * m
+let mid = r - 0.125 * m + 0.005
+let hd = min(1.8 * bore, 2 * root - 1)
+// The rack's tooth, drawn narrower where the bend will widen it: p/2 thick on the pitch circle, 0.6m across the tip
+let wp = pi * m / 4 * mid / r
+let wt = 0.3 * m * mid / (r + m)
+rim: cylinder 2 * root + 0.02, width sides 96 color #c3c8cf
+teeth: component system:gear_rack with m = m, teeth = teeth, width = width, back = 0.01, p = 2 * pi * mid / teeth, a = wp + 1.25 * (wp - wt), b = wt at 0, 0.005 + 1.125 * m - mid, width / 2 turn 90, 0, 0 wrap
+hub: cylinder hd, max(0.01, hub) sides 64 at 0, 0, width - 0.01 color #b9bec6
+face_ring: cylinder 2 * root - 2 * m, 0.2 hole hd + 1 sides 96 at 0, 0, width - 0.1 color #aab0b8
+bore: hole cylinder bore, width + hub + 2 sides 48 at 0, 0, -1
+set_screw: hole cylinder max(0.01, min(2.5, 0.6 * hub)), hd / 2 + 1 sides 20 at 0, 0, width + hub / 2 turn -90, 0, 0
+grub: cylinder max(0.01, min(2.4, 0.6 * hub)), hd / 2 - bore / 2 - 0.6 sides 20 at 0, bore / 2 + 0.6, width + hub / 2 turn -90, 0, 0 color #232427
+grub_key: hole cylinder 1.5 / cos(pi / 6), 1 sides 6 at 0, hd / 2 - 0.9, width + hub / 2 turn -90, 0, 0

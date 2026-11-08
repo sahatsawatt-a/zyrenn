@@ -1,0 +1,96 @@
+{
+    "id": "system:rod",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "use": "A hardened, chromed smooth steel rod for linear bearings to run on, or a plain shaft for wheels and pulleys.",
+    "ratings": [
+        {
+            "label": "Material",
+            "value": "Hardened steel, hard chrome"
+        },
+        {
+            "label": "Tolerance",
+            "value": "h6"
+        },
+        {
+            "label": "Ends",
+            "value": "Chamfered"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "Ø8 × 100",
+            "with": {
+                "d": 8,
+                "length": 100
+            }
+        },
+        {
+            "label": "Ø8 × 200",
+            "with": {
+                "d": 8,
+                "length": 200
+            }
+        },
+        {
+            "label": "Ø8 × 300",
+            "with": {
+                "d": 8,
+                "length": 300
+            }
+        },
+        {
+            "label": "Ø8 × 400",
+            "with": {
+                "d": 8,
+                "length": 400
+            }
+        },
+        {
+            "label": "Ø6 × 100",
+            "with": {
+                "d": 6,
+                "length": 100
+            }
+        },
+        {
+            "label": "Ø6 × 200",
+            "with": {
+                "d": 6,
+                "length": 200
+            }
+        },
+        {
+            "label": "Ø10 × 300",
+            "with": {
+                "d": 10,
+                "length": 300
+            }
+        },
+        {
+            "label": "Ø12 × 300",
+            "with": {
+                "d": 12,
+                "length": 300
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "shaft",
+            "length": "length"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "shaft",
+            "length": "length"
+        }
+    ]
+}

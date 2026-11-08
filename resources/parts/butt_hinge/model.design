@@ -1,0 +1,17 @@
+// Butt hinge
+// A small stainless butt hinge, 40 mm long and 36 across when open, lying open and flat: this is its fixed leaf, with its three knuckles and the pin through them; the other leaf (system:butt_hinge_leaf) has the two knuckles between and turns on the pin. For a box's lid, a door or a flap on a robot.
+// Sizes as the common 40 × 36 mm hinge: leaves 1.2 thick, five knuckles 4.6 across on a 2 mm pin with a little dome at each end, two 3.5 mm holes in each leaf countersunk to 7 for No. 6 or M3 flat head screws, 24 apart and 10.5 out from the pin.
+// Origin: under the pin, on the table; the pin along y at z = 2.3, this leaf out along -x, the other along +x. The other leaf turns about the pin: -180 folds it shut over this one, 90 drops it over an edge.
+let length = 40
+let t = 1.2
+let kd = 4.6
+let seg = length / 5
+leaf: box 18, length, t round 1.5 at -9, 0, 0 color #c9ced4
+// Gaps where the other leaf's knuckles turn
+gaps: hole box 5.6, seg + 0.2, kd + 1 at -0.2, seg / 2, -0.5 mirror y color #b5bbc2
+knuckles: cylinder kd, seg - 0.2 sides 32 at 0, seg / 2 - 0.1, kd / 2 turn 90, 0, 0 color #c9ced4
+knuckles_ends: cylinder kd, seg - 0.2 sides 32 at 0, length / 2 + 0.1 - 0.2, kd / 2 turn 90, 0, 0 mirror y color #c9ced4
+pin: cylinder 2, length + 0.4 sides 24 at 0, length / 2 + 0.2, kd / 2 turn 90, 0, 0 color #b5bbc2
+pin_heads: sphere 2.6 at 0, length / 2 + 0.2 - 1.3, kd / 2 - 1.3 mirror y color #b5bbc2
+holes: hole cylinder 3.5, t + 2 sides 24 at -10.5, 12, -1 mirror y color #9aa1aa
+sinks: hole cone 3.5, 7.4, 1.75 at -10.5, 12, t - 1.74 mirror y color #9aa1aa

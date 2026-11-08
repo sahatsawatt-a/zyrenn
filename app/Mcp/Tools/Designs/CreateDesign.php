@@ -34,7 +34,10 @@ mirrored across x = 0. Numbers can be formulas of sizes: w - 2 * wall, min(a, b)
 "// ..." is a comment; "color: #2563eb" colours the whole design, "color #2563eb" after a part that part.
 "component REF" is another design used whole, by its ref_id (list-designs) -- or one of the system's,
 "component system:aa_cell" (aa_holder_2, aa_holder_4, arduino_uno, dc_motor_130) -- as it is saved, in its
-own colours: placed and turned like any part, not sized. "ghost" leaves a part out of what is printed
+own colours: placed and turned like any part. "with" sizes one by its own sizes (its lets, kept in their
+ranges): bolt: component system:socket_screw with d = 4, length = 20 -- the mechanical parts (servos sg90,
+mg996r, motors tt_motor, nema17, wheels, socket_screw, hex_nut, washer, standoff, bearing_608, rod,
+extrusion_2020 ...) are listed with their sizes by get-part. "ghost" leaves a part out of what is printed
 and draws it see-through -- a board inside its case, to see that it fits:
 board: component 7n08wwyz3o at 0, 0, wall ghost
 "wrap" bends a part round the design's upright middle line (x 0, y 0), at its own distance from it: a
@@ -50,6 +53,28 @@ case: box w, d, h round 3
 inside: hole box w - 2 * wall, d - 2 * wall, h at 0, 0, wall
 post: cylinder 6, 5 hole 2.5 at 0, 0, wall repeat 2 every w - 14 along x repeat 2 every d - 14 along y
 usb: hole box 12, wall * 3, 7 at 0, -d / 2, wall + 4
+
+A design can move as a robot does, tried in the app's physics before it is built:
+  NAME: joint hinge|slide|wheel x|y|z at X, Y, Z [from A to B] parts P1, P2, arm_* [on JOINT]
+        [motor servo|dc|none] [torque KGCM] [speed PER_SECOND] [by MOTOR_PART]
+  NAME: sensor distance|line|touch|light at X, Y, Z [facing X, Y, Z] [to CM] [on JOINT]
+  NAME: move JOINT 0s 0, 1s 45 [ease-out], 2s 0; JOINT2 0s 0, 1.5s 90
+  NAME: tip at X, Y, Z on JOINT (the point an arm reaches with: posed by where it goes)
+  base: fixed (bolted down: an arm) | base: free (rolls about: a car)
+A joint carries its parts round its point: a hinge turns from A to B degrees (a servo holds it), a
+slide moves from A to B along its axis, a wheel turns for ever (a DC motor; speed in degrees a
+second). "on" sits a joint on another's parts (an elbow on a shoulder), so list each part under one
+joint only. "by" names the part that moves it for real -- a servo or motor component from the Parts
+library (system:sg90, system:mg996r, system:tt_motor...), with its datasheet torque and speed; a
+joint moved by hand says "motor none". One with neither is answered as "undriven": it moves on the
+screen only, and isn't in the bill. A sensor reads from its point the way it faces (ahead +x unless said; a line sensor looks
+down). A move is keys in seconds for each joint. A tip is the point at the end of an arm, on its last
+joint's parts: the app moves the arm by it, and a program's "move tip to x, y, z" works out the joints.
+  base: free
+  chassis: box 120, 80, 10 at 0, 0, 15
+  wheel_l: cylinder 40, 6 at 0, 46, 20 turn 90, 0, 0
+  left: joint wheel y at 0, 46, 20 parts wheel_l
+  sonar: sensor distance at 60, 0, 30 to 400
 
 Text with problems is refused, each problem by line.
 

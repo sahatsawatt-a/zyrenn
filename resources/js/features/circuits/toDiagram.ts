@@ -31,7 +31,12 @@ const symbolFor = (part: SymbolDef): Back | null => {
         case 'bb_capacitor_electrolytic':
             return { symbol: 'capacitor_polarized', pin: same };
         case 'bb_motor':
+        case 'bb_pump':
             return { symbol: 'motor', pin: same };
+        case 'bb_soil':
+            return { symbol: 'soil_moisture', pin: same };
+        case 'bb_relay':
+            return { symbol: 'relay_module', pin: same };
         case 'bb_bulb':
             return { symbol: 'lamp', pin: same };
         case 'bb_ac':
@@ -46,6 +51,17 @@ const symbolFor = (part: SymbolDef): Back | null => {
             return { symbol: 'pir', pin: same };
         case 'bb_ldr':
             return { symbol: 'ldr', pin: same };
+        case 'bb_hcsr04':
+            return { symbol: 'hcsr04', pin: same };
+        // Its third leg is joined to nothing, and the symbol hasn't one
+        case 'bb_dht22':
+        case 'bb_dht22_module':
+            return {
+                symbol: 'dht22',
+                pin: (pin) => (pin === 'NC' ? null : pin),
+            };
+        case 'bb_ir_line':
+            return { symbol: 'ir_line', pin: same };
         // Its middle leg and the right one, which it joins slid over; the
         // left one is the way off
         case 'bb_switch':
@@ -114,11 +130,15 @@ export const diagramOf = (items: Item[]): Reading => {
                     value:
                         part.symbol.id === 'bb_tip120'
                             ? 'TIP120'
-                            : ['arduino_uno', 'esp32'].includes(back.symbol)
-                              ? ''
-                              : part.symbol.id === 'bb_bulb'
-                                ? shortOf(bulbRating(part.value).ohms)
-                                : part.value,
+                            : part.symbol.id === 'bb_dht22_module'
+                              ? 'module'
+                              : part.symbol.id === 'bb_pump'
+                                ? 'pump'
+                                : ['arduino_uno', 'esp32'].includes(back.symbol)
+                                  ? ''
+                                  : part.symbol.id === 'bb_bulb'
+                                    ? shortOf(bulbRating(part.value).ohms)
+                                    : part.value,
                 },
             ];
         }),

@@ -1,0 +1,73 @@
+// ESP32-DevKitC V4
+// Espressif's ESP32-DevKitC V4: its black 48.26 × 27.94 mm board with the ESP32-WROOM-32E module at the +x end (its antenna past the board's end, kept clear of copper), the micro-USB socket at the -x end, the CP2102N USB-to-serial bridge, the 3.3 V regulator, the EN and Boot buttons, the power light, and 2 × 19 pins pointing down in rows 25.4 mm apart, each named on the board
+// Board, pin rows and module from Espressif's dimension drawing (esp32_devkitc_v4_dimensions): 48.26 × 27.94, pins 2.54 apart, the rows 25.40 apart, the antenna 6.04 past the end. The other parts as measured in ZyrenN's ESP32-DevKitC V4 design (yxl7mw2kup) off Espressif's board photo, the module's shield 18 × 17.6 × 3.1 from the WROOM-32E datasheet.
+// It has no mounting holes: it is held by its pins, in a breadboard or two 19-way sockets. Origin: the centre of the board's underside; its top at z = 1.6, the USB end at -x, the antenna at +x, pin 3V3 at the +x end of the +y row.
+pcb: box 48.26, 27.94, 1.6 round 0.8 color #151a21
+// The module: its own board (the antenna end over the edge), its shield and the antenna's trace
+module_pcb: box 25.5, 18, 0.8 at 17.42, 0, 1.6 color #2b3a43
+module_shield: box 18, 17.6, 2.3 round 0.3 at 14.62, 0, 2.4 color #b4b2a4
+shield_name: text "ESP32-WROOM-32E" size 1.05 depth 0.03 at 14.62, 2.6, 4.7 color #4b4f55
+shield_maker: text "espressif" size 1.6 depth 0.03 at 14.62, -1, 4.7 color #4b4f55
+shield_marks: text "FCC ID: 2AC7Z-ESPWROOM32E" size 0.6 depth 0.03 at 14.62, -4.6, 4.7 color #5b6067
+antenna: box 0.5, 12, 0.04 at 26.6, 0, 2.4 repeat 4 every 1.4 along x color #c7a54a
+antenna_ends: box 1.9, 0.5, 0.04 at 27.3, 5.75, 2.4 repeat 2 every 2.8 along x color #c7a54a
+antenna_ends_2: box 1.9, 0.5, 0.04 at 25.9, -5.75, 2.4 repeat 2 every 2.8 along x color #c7a54a
+// Micro-USB, its mouth out of the -x end
+usb: box 5.8, 7.5, 2.9 round 0.3 at -22.63, 0.11, 1.6 color #d9d9dc
+usb_mouth: hole box 1.5, 6.6, 1.8 at -24.98, 0.11, 2.15 color #101319
+usb_tongue: box 1.2, 4, 0.5 at -24.6, 0.11, 2.8 color #1f2328
+// The CP2102N, the regulator, the buttons, the light
+bridge: box 5, 5, 0.9 round 0.05 at -11.94, -0.28, 1.6 color #12181f
+bridge_name: text "CP2102N" size 0.6 depth 0.02 at -11.94, -0.1, 2.5 color #9ca3af
+regulator: component system:sot_223 at -4.47, 0.08, 1.6 turn 0, 0, 180
+en_button: component system:button_smd at -19.56, 7.97, 1.6
+boot_button: component system:button_smd at -19.56, -8.07, 1.6
+button_names: text "EN" size 0.9 depth 0.03 at -15.3, 7.97, 1.6 color #e5e7eb
+button_names_2: text "Boot" size 0.9 depth 0.03 at -14.9, -8.07, 1.6 color #e5e7eb
+power_light: component system:smd_led at -12.13, 8.53, 1.6
+// Small parts round the bridge and the regulator
+resistors: component system:resistor_0603 at -9.2, 6, 1.6 repeat 3 every 2 along x
+capacitors: component system:ceramic_capacitor_0603 at -8.2, -5.6, 1.6 repeat 3 every 2 along x
+// The pin headers: black plastic under the board, the pins through it, their solder on top
+header: box 48.26, 2.54, 2.5 at 0, 12.7, -2.5 mirror y color #1a1a1a
+pins: box 0.64, 0.64, 11.2 at 0.02, 12.7, -8.5 repeat 19 every 2.54 along x mirror y color #bdbfb5
+solder: cylinder 1.5, 0.35 sides 16 at 0.02, 12.7, 1.6 repeat 19 every 2.54 along x mirror y color #d4d4d8
+// The pins' names, beside them on the top
+name_l1: text "3V3" size 0.7 depth 0.03 at 22.88, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l2: text "EN" size 0.7 depth 0.03 at 20.34, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l3: text "VP" size 0.7 depth 0.03 at 17.80, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l4: text "VN" size 0.7 depth 0.03 at 15.26, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l5: text "34" size 0.7 depth 0.03 at 12.72, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l6: text "35" size 0.7 depth 0.03 at 10.18, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l7: text "32" size 0.7 depth 0.03 at 7.64, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l8: text "33" size 0.7 depth 0.03 at 5.10, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l9: text "25" size 0.7 depth 0.03 at 2.56, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l10: text "26" size 0.7 depth 0.03 at 0.02, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l11: text "27" size 0.7 depth 0.03 at -2.52, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l12: text "14" size 0.7 depth 0.03 at -5.06, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l13: text "12" size 0.7 depth 0.03 at -7.60, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l14: text "GND" size 0.7 depth 0.03 at -10.14, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l15: text "13" size 0.7 depth 0.03 at -12.68, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l16: text "D2" size 0.7 depth 0.03 at -15.22, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l17: text "D3" size 0.7 depth 0.03 at -17.76, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l18: text "CMD" size 0.7 depth 0.03 at -20.30, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_l19: text "5V" size 0.7 depth 0.03 at -22.84, 10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r1: text "GND" size 0.7 depth 0.03 at 22.88, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r2: text "23" size 0.7 depth 0.03 at 20.34, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r3: text "22" size 0.7 depth 0.03 at 17.80, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r4: text "TX" size 0.7 depth 0.03 at 15.26, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r5: text "RX" size 0.7 depth 0.03 at 12.72, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r6: text "21" size 0.7 depth 0.03 at 10.18, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r7: text "GND" size 0.7 depth 0.03 at 7.64, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r8: text "19" size 0.7 depth 0.03 at 5.10, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r9: text "18" size 0.7 depth 0.03 at 2.56, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r10: text "5" size 0.7 depth 0.03 at 0.02, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r11: text "17" size 0.7 depth 0.03 at -2.52, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r12: text "16" size 0.7 depth 0.03 at -5.06, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r13: text "4" size 0.7 depth 0.03 at -7.60, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r14: text "0" size 0.7 depth 0.03 at -10.14, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r15: text "2" size 0.7 depth 0.03 at -12.68, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r16: text "15" size 0.7 depth 0.03 at -15.22, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r17: text "D1" size 0.7 depth 0.03 at -17.76, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r18: text "D0" size 0.7 depth 0.03 at -20.30, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb
+name_r19: text "CLK" size 0.7 depth 0.03 at -22.84, -10.3, 1.6 turn 0, 0, -90 color #e5e7eb

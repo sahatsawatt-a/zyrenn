@@ -17,6 +17,7 @@ import { parseCircuit } from '@/features/boards/circuit/parse';
 import {
     LABEL_LINE,
     pinsOf,
+    symbolBox,
     symbolLabels,
     symbolOf,
     withWords,
@@ -109,6 +110,14 @@ const acAs = (value: string): string => {
 const same = (...pins: string[]) =>
     Object.fromEntries(pins.map((pin) => [pin, pin]));
 
+// Parts with two legs that work either way round
+const TURNABLE = new Set([
+    'bb_resistor',
+    'bb_capacitor_ceramic',
+    'bb_ldr',
+    'bb_inductor',
+]);
+
 /** The breadboard part a diagram's symbol with this value is built as, by id. */
 export const builtAs = (symbol: SymbolDef, value: string): string | null =>
     breadboardPart({ name: '', symbol, value })?.symbol ?? null;
@@ -145,8 +154,11 @@ const breadboardPart = (part: DiagramPart): As | null => {
         // On when slid over: its middle leg and the right one
         case 'switch':
             return { symbol: 'bb_switch', pins: { '1': 'c', '2': '2' } };
+        // A pump is a motor, said so
         case 'motor':
-            return { symbol: 'bb_motor', pins: same('1', '2') };
+            return /pump/i.test(part.value)
+                ? { symbol: 'bb_pump', pins: same('1', '2'), value: '25' }
+                : { symbol: 'bb_motor', pins: same('1', '2') };
         // AC on a breadboard is an adapter's low voltage, never the mains:
         // the nearest it comes in
         case 'ac':
@@ -169,6 +181,31 @@ const breadboardPart = (part: DiagramPart): As | null => {
             return { symbol: 'bb_pir', pins: same('VCC', 'OUT', 'GND') };
         case 'ldr':
             return { symbol: 'bb_ldr', pins: same('1', '2') };
+        // On a small board of its own, three pins and its pull-up on it
+        case 'dht22':
+            return {
+                symbol: /module|board/i.test(part.value)
+                    ? 'bb_dht22_module'
+                    : 'bb_dht22',
+                pins: same('VCC', 'DATA', 'GND'),
+            };
+        case 'soil_moisture':
+            return { symbol: 'bb_soil', pins: same('VCC', 'GND', 'AOUT') };
+        case 'relay_module':
+            return {
+                symbol: 'bb_relay',
+                pins: same('VCC', 'GND', 'IN', 'COM', 'NO', 'NC'),
+            };
+        case 'hcsr04':
+            return {
+                symbol: 'bb_hcsr04',
+                pins: same('VCC', 'TRIG', 'ECHO', 'GND'),
+            };
+        case 'ir_line':
+            return {
+                symbol: 'bb_ir_line',
+                pins: same('VCC', 'GND', 'DO', 'AO'),
+            };
         case 'l298n':
             return {
                 symbol: 'bb_l298n',
@@ -266,7 +303,7 @@ type Box = { x: number; y: number; width: number; height: number };
 
 /** Where a part and the words written beside it lie: a box for each. */
 const boxesOf = (item: Item): Box[] => [
-    { x: item.x, y: item.y, width: item.width, height: item.height },
+    symbolBox(item),
     ...symbolLabels(item).map((label) => {
         // Near enough for Arial at the labels' size
         const width = label.text.length * 7.5;
@@ -382,6 +419,11 @@ const lay = (
             as.symbol === 'bb_motor' ||
             as.symbol === 'bb_servo' ||
             as.symbol === 'bb_pir' ||
+            as.symbol === 'bb_hcsr04' ||
+            as.symbol === 'bb_ir_line' ||
+            as.symbol === 'bb_soil' ||
+            as.symbol === 'bb_pump' ||
+            as.symbol === 'bb_relay' ||
             as.symbol === 'bb_l298n' ||
             as.symbol === 'bb_ac' ||
             as.symbol.startsWith('bb_battery'),
@@ -466,179 +508,230 @@ const lay = (
                 each.as.value ?? (each.part.value || (symbol.value ?? '')),
             ),
         );
-        const wanted = Object.values(each.as.pins);
-        // All its legs, those the diagram doesn't use too: each stands in a
-        // hole of its own
-        const pins = symbol.pins;
-        const anchor = symbol.pins.find((pin) => pin.name === wanted[0])!;
-        /** The diagram's net a leg is on: its own pin's, or the one it is joined to inside. */
-        const netOfLeg = (leg: string) => {
-            const named = Object.entries(each.as.pins).find(
-                ([, there]) =>
-                    there === leg ||
-                    !!symbol.buses?.some(
-                        (bus) => bus.includes(there) && bus.includes(leg),
-                    ),
-            )?.[0];
-
-            return named === undefined
-                ? undefined
-                : netOf.get(`${each.part.name}.${named}`);
-        };
-        const nets = new Map(
-            pins.map((pin) => [pin.name, netOfLeg(pin.name) ?? alone--]),
-        );
+        // A part whose two legs may go either way round -- a resistor --
+        // is tried turned round too: whichever puts it nearer what it joins
+        const ways = TURNABLE.has(each.as.symbol) ? [false, true] : [false];
         let best: {
             x: number;
             y: number;
             score: number;
             holes: Map<string, string>;
             covered: string[];
+            turn: boolean;
+            nets: Map<string, number>;
         } | null = null;
 
-        for (let column = 1; column <= columns; column++) {
-            for (const row of [...TOP, ...BOTTOM]) {
-                const at = holes.get(`${row}${column}`)!;
-                const x = at.x - anchor.x;
-                const y = at.y - anchor.y;
-                const into = new Map<string, string>();
-                const holding = new Map<string, number>();
-                let fits = true;
-                let score = 0;
+        for (const turn of ways) {
+            const as = each.as;
+            // Where a leg is in its box: turned round, from the other corner
+            const spot = (pin: { x: number; y: number }) =>
+                turn
+                    ? { x: symbol.width - pin.x, y: symbol.height - pin.y }
+                    : pin;
+            const wanted = Object.values(as.pins);
+            // All its legs, those the diagram doesn't use too: each stands in a
+            // hole of its own
+            const pins = symbol.pins;
+            const anchor = symbol.pins.find((pin) => pin.name === wanted[0])!;
+            /** The diagram's net a leg is on: its own pin's, or the one it is joined to inside. */
+            const netOfLeg = (leg: string) => {
+                const named = Object.entries(as.pins).find(
+                    ([, there]) =>
+                        there === leg ||
+                        !!symbol.buses?.some(
+                            (bus) => bus.includes(there) && bus.includes(leg),
+                        ),
+                )?.[0];
 
-                for (const pin of pins) {
-                    const hole = holeAt(x + pin.x, y + pin.y);
-                    const strip = hole ? stripOf(hole) : null;
-                    const net = nets.get(pin.name)!;
+                return named === undefined
+                    ? undefined
+                    : netOf.get(`${each.part.name}.${named}`);
+            };
+            const nets = new Map(
+                pins.map((pin) => [pin.name, netOfLeg(pin.name) ?? alone--]),
+            );
+            for (let column = 1; column <= columns; column++) {
+                for (const row of [...TOP, ...BOTTOM]) {
+                    const at = holes.get(`${row}${column}`)!;
+                    const x = at.x - spot(anchor).x;
+                    const y = at.y - spot(anchor).y;
+                    const into = new Map<string, string>();
+                    const holding = new Map<string, number>();
+                    let fits = true;
+                    let score = 0;
 
-                    if (!hole || !strip || used.has(hole)) {
-                        fits = false;
-                        break;
+                    for (const pin of pins) {
+                        const hole = holeAt(x + spot(pin).x, y + spot(pin).y);
+                        const strip = hole ? stripOf(hole) : null;
+                        const net = nets.get(pin.name)!;
+
+                        if (!hole || !strip || used.has(hole)) {
+                            fits = false;
+                            break;
+                        }
+
+                        // A strip is one net: the one already in it, or the one
+                        // another of this part's legs puts in it
+                        const before = strips.get(strip) ?? holding.get(strip);
+
+                        if (before !== undefined && before !== net) {
+                            fits = false;
+                            break;
+                        }
+
+                        // Most of all for a signal: the supply and ground have
+                        // their rails to meet on anyway
+                        if (strips.get(strip) === net) {
+                            score += kinds[net] === 'wire' ? 16 : 4;
+                        }
+
+                        holding.set(strip, net);
+                        into.set(pin.name, hole);
                     }
 
-                    // A strip is one net: the one already in it, or the one
-                    // another of this part's legs puts in it
-                    const before = strips.get(strip) ?? holding.get(strip);
-
-                    if (before !== undefined && before !== net) {
-                        fits = false;
-                        break;
+                    if (!fits) {
+                        continue;
                     }
 
-                    // Most of all for a signal: the supply and ground have
-                    // their rails to meet on anyway
-                    if (strips.get(strip) === net) {
-                        score += kinds[net] === 'wire' ? 16 : 4;
+                    // The holes its body lies over, which nothing else may be in
+                    const covered = [...holes.entries()]
+                        .filter(
+                            ([name, hole]) =>
+                                ![...into.values()].includes(name) &&
+                                hole.x > x + 1 &&
+                                hole.x < x + symbol.width - 1 &&
+                                hole.y > y + 1 &&
+                                hole.y < y + symbol.height - 1,
+                        )
+                        .map(([name]) => name);
+
+                    if (covered.some((hole) => used.has(hole))) {
+                        continue;
                     }
 
-                    holding.set(strip, net);
-                    into.set(pin.name, hole);
-                }
+                    // Room left in each strip it is in, for the jumpers to come
+                    const after = new Set([...into.values(), ...covered]);
+                    const crowded = [
+                        ...new Set([...into.values()].map(stripOf)),
+                    ].some(
+                        (strip) =>
+                            freeIn(strip!).filter((hole) => !after.has(hole))
+                                .length < room,
+                    );
 
-                if (!fits) {
-                    continue;
-                }
+                    if (crowded) {
+                        continue;
+                    }
 
-                // The holes its body lies over, which nothing else may be in
-                const covered = [...holes.entries()]
-                    .filter(
-                        ([name, hole]) =>
-                            ![...into.values()].includes(name) &&
-                            hole.x > x + 1 &&
-                            hole.x < x + symbol.width - 1 &&
-                            hole.y > y + 1 &&
-                            hole.y < y + symbol.height - 1,
-                    )
-                    .map(([name]) => name);
+                    // A strip whose holes left are all by a part has its jumper
+                    // drawn over that part: somewhere else, if there is room
+                    const body = {
+                        x,
+                        y,
+                        width: symbol.width,
+                        height: symbol.height,
+                    };
+                    score -=
+                        10 *
+                        [...new Set([...into.values()].map(stripOf))].filter(
+                            (strip) => {
+                                const left = freeIn(strip!).filter(
+                                    (hole) => !after.has(hole),
+                                );
 
-                if (covered.some((hole) => used.has(hole))) {
-                    continue;
-                }
+                                return (
+                                    left.length > 0 &&
+                                    left.every((hole) =>
+                                        [...partsOn, body].some((part) =>
+                                            byPart(holes.get(hole)!, part),
+                                        ),
+                                    )
+                                );
+                            },
+                        ).length;
 
-                // Room left in each strip it is in, for the jumpers to come
-                const after = new Set([...into.values(), ...covered]);
-                const crowded = [
-                    ...new Set([...into.values()].map(stripOf)),
-                ].some(
-                    (strip) =>
-                        freeIn(strip!).filter((hole) => !after.has(hole))
-                            .length < room,
-                );
+                    // Two columns apart from the legs of parts it isn't joined to,
+                    // so each is seen on its own and there is room to wire it...
+                    const mine = new Set(holding.values());
 
-                if (crowded) {
-                    continue;
-                }
-
-                // A strip whose holes left are all by a part has its jumper
-                // drawn over that part: somewhere else, if there is room
-                const body = {
-                    x,
-                    y,
-                    width: symbol.width,
-                    height: symbol.height,
-                };
-                score -=
-                    10 *
-                    [...new Set([...into.values()].map(stripOf))].filter(
-                        (strip) => {
-                            const left = freeIn(strip!).filter(
-                                (hole) => !after.has(hole),
+                    for (const [strip] of holding) {
+                        for (const side of [-2, -1, 1, 2]) {
+                            const next = strips.get(
+                                `${strip[0]}${Number(strip.slice(1)) + side}`,
                             );
 
-                            return (
-                                left.length > 0 &&
-                                left.every((hole) =>
-                                    [...partsOn, body].some((part) =>
-                                        byPart(holes.get(hole)!, part),
-                                    ),
-                                )
-                            );
-                        },
-                    ).length;
-
-                // Two columns apart from the legs of parts it isn't joined to,
-                // so each is seen on its own and there is room to wire it...
-                const mine = new Set(holding.values());
-
-                for (const [strip] of holding) {
-                    for (const side of [-2, -1, 1, 2]) {
-                        const next = strips.get(
-                            `${strip[0]}${Number(strip.slice(1)) + side}`,
-                        );
-
-                        if (next !== undefined && !mine.has(next)) {
-                            score -= Math.abs(side) === 1 ? 6 : 3;
+                            if (next !== undefined && !mine.has(next)) {
+                                score -= Math.abs(side) === 1 ? 6 : 3;
+                            }
                         }
                     }
-                }
 
-                // ...its words clear of the others' and of them...
-                const here = boxesOf({
-                    ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
-                    text: words,
-                });
-                score -=
-                    6 *
-                    here.filter((box) =>
-                        laidOn.some((other) => overlap(box, other)),
-                    ).length;
+                    // ...a rail hole left uncovered by each of its legs on the
+                    // supply or ground, for a short jumper straight to the rail...
+                    for (const [pin, hole] of into) {
+                        const kind = kinds[nets.get(pin)!];
 
-                // ...above the trench unless it stands across it...
-                if (symbol.id !== 'bb_button') {
-                    score -= [...into.values()].filter((hole) =>
-                        BOTTOM.includes(hole[0]),
-                    ).length;
-                }
+                        if (kind === undefined || kind === 'wire') {
+                            continue;
+                        }
 
-                // ...and otherwise as far left as it goes -- but a few
-                // columns in, leaving the edge to the wires coming in
-                score -=
-                    column * 0.1 +
-                    Math.max(0, 3 - column) * 2 +
-                    TOP.concat(BOTTOM).indexOf(row) * 0.01;
+                        const strip = stripOf(hole)!;
+                        const rail = `${strip[0]}${kind === 'power' ? 'p' : 'n'}`;
+                        const column = Number(strip.slice(1));
+                        const near = [-2, -1, 0, 1, 2].some((off) => {
+                            const at = holes.get(`${rail}${column + off}`);
 
-                if (!best || score > best.score) {
-                    best = { x, y, score, holes: into, covered };
+                            // (the first two left to a board's wires)
+                            return (
+                                !!at &&
+                                column + off > (uno ? 2 : 0) &&
+                                ![...partsOn, body].some((part) =>
+                                    byPart(at, part),
+                                )
+                            );
+                        });
+
+                        if (!near) {
+                            score -= 8;
+                        }
+                    }
+
+                    // ...its words clear of the others' and of them...
+                    const here = boxesOf({
+                        ...makeItem('symbol', x, y, { symbol: each.as.symbol }),
+                        text: words,
+                    });
+                    score -=
+                        6 *
+                        here.filter((box) =>
+                            laidOn.some((other) => overlap(box, other)),
+                        ).length;
+
+                    // ...above the trench unless it stands across it...
+                    if (symbol.id !== 'bb_button') {
+                        score -= [...into.values()].filter((hole) =>
+                            BOTTOM.includes(hole[0]),
+                        ).length;
+                    }
+
+                    // ...and otherwise as far left as it goes -- but a few
+                    // columns in, leaving the edge to the wires coming in
+                    score -=
+                        column * 0.1 +
+                        Math.max(0, 3 - column) * 2 +
+                        TOP.concat(BOTTOM).indexOf(row) * 0.01;
+
+                    if (!best || score > best.score) {
+                        best = {
+                            x,
+                            y,
+                            score,
+                            holes: into,
+                            covered,
+                            turn,
+                            nets,
+                        };
+                    }
                 }
             }
         }
@@ -646,6 +739,8 @@ const lay = (
         if (!best) {
             return null;
         }
+
+        const nets = best.nets;
 
         for (const [pin, hole] of best.holes) {
             used.set(hole, 'pin');
@@ -662,8 +757,22 @@ const lay = (
         }
 
         best.covered.forEach((hole) => used.set(hole, 'covered'));
+        // Turned round about its corner, as an item is: drawn from the
+        // far one, over the same box
         each.item = {
-            ...makeItem('symbol', best.x, best.y, { symbol: each.as.symbol }),
+            ...(best.turn
+                ? {
+                      ...makeItem(
+                          'symbol',
+                          best.x + symbol.width,
+                          best.y + symbol.height,
+                          { symbol: each.as.symbol },
+                      ),
+                      rotation: 180,
+                  }
+                : makeItem('symbol', best.x, best.y, {
+                      symbol: each.as.symbol,
+                  })),
             id: each.part.name.toLowerCase(),
             text: words,
         };
@@ -724,7 +833,16 @@ const lay = (
                           x: breadboard.x + 120 + drivers++ * 260,
                           y: breadboard.y + breadboard.height + 100,
                       }
-                : ['bb_motor', 'bb_servo', 'bb_pir'].includes(each.as.symbol)
+                : [
+                        'bb_motor',
+                        'bb_servo',
+                        'bb_pir',
+                        'bb_hcsr04',
+                        'bb_ir_line',
+                        'bb_soil',
+                        'bb_pump',
+                        'bb_relay',
+                    ].includes(each.as.symbol)
                   ? {
                         x: breadboard.x + 200 + motors++ * 200,
                         y: breadboard.y - symbol.height - 100,
@@ -958,6 +1076,66 @@ const lay = (
             below && ![...railOf.values()].includes(below) ? below : null;
         let bridge = false;
 
+        // What is off the board: to the rail, or into a strip, or to each
+        // other. To a rail before the strips are, so a board's wires take
+        // the holes at the end nearest it
+        const wireOutside = (): boolean => {
+            for (const [index, { each, pin }] of outside.entries()) {
+                // Into the board where it is nearest: the strip, or the rail's hole
+                const leg = pinsOf(each.item).find((one) => one.name === pin);
+                const near = columnAt(leg?.x ?? 0);
+                // In at the row nearest where it comes from: from above, a part's
+                // leg in row a; from below, the trench's side of the strip
+                const above =
+                    (leg?.y ?? 0) < breadboard.y + breadboard.height / 2;
+                const rows = above
+                    ? [...TOP, ...BOTTOM]
+                    : [...BOTTOM].reverse().concat([...TOP].reverse());
+                const closest = [...inStrips].sort(
+                    (a, b) =>
+                        Math.abs(Number(a.slice(1)) - near) -
+                        Math.abs(Number(b.slice(1)) - near),
+                )[0];
+                // What sits below the board takes the bottom rail
+                const low =
+                    !!lower &&
+                    (pinsOf(each.item).find((leg) => leg.name === pin)?.y ??
+                        0) >
+                        breadboard.y + breadboard.height;
+                const to = rail
+                    ? railHole(low ? lower! : rail, near)
+                    : closest
+                      ? take(closest, rows)
+                      : null;
+
+                bridge ||= low && !!to;
+
+                if (to) {
+                    jumper(
+                        at,
+                        { item: each.item.id, pin },
+                        { item: 'bb', pin: to },
+                    );
+                } else if (inStrips.length || rail) {
+                    return false;
+                } else if (index > 0) {
+                    const first = outside[0];
+
+                    jumper(
+                        at,
+                        { item: first.each.item.id, pin: first.pin },
+                        { item: each.item.id, pin },
+                    );
+                }
+            }
+
+            return true;
+        };
+
+        if (rail && !wireOutside()) {
+            return null;
+        }
+
         for (const strip of rail ? inStrips : []) {
             const low = !!lower && strip.startsWith('b');
             const from = take(
@@ -985,52 +1163,8 @@ const lay = (
             jumper(at, { item: 'bb', pin: a }, { item: 'bb', pin: b });
         }
 
-        // And what is off the board: to the rail, or into a strip, or to each other
-        for (const [index, { each, pin }] of outside.entries()) {
-            // Into the board where it is nearest: the strip, or the rail's hole
-            const leg = pinsOf(each.item).find((one) => one.name === pin);
-            const near = columnAt(leg?.x ?? 0);
-            // In at the row nearest where it comes from: from above, a part's
-            // leg in row a; from below, the trench's side of the strip
-            const above = (leg?.y ?? 0) < breadboard.y + breadboard.height / 2;
-            const rows = above
-                ? [...TOP, ...BOTTOM]
-                : [...BOTTOM].reverse().concat([...TOP].reverse());
-            const closest = [...inStrips].sort(
-                (a, b) =>
-                    Math.abs(Number(a.slice(1)) - near) -
-                    Math.abs(Number(b.slice(1)) - near),
-            )[0];
-            // What sits below the board takes the bottom rail
-            const low =
-                !!lower &&
-                (pinsOf(each.item).find((leg) => leg.name === pin)?.y ?? 0) >
-                    breadboard.y + breadboard.height;
-            const to = rail
-                ? railHole(low ? lower! : rail, near)
-                : closest
-                  ? take(closest, rows)
-                  : null;
-
-            bridge ||= low && !!to;
-
-            if (to) {
-                jumper(
-                    at,
-                    { item: each.item.id, pin },
-                    { item: 'bb', pin: to },
-                );
-            } else if (inStrips.length || rail) {
-                return null;
-            } else if (index > 0) {
-                const first = outside[0];
-
-                jumper(
-                    at,
-                    { item: first.each.item.id, pin: first.pin },
-                    { item: each.item.id, pin },
-                );
-            }
+        if (!rail && !wireOutside()) {
+            return null;
         }
 
         // The bottom rail joined to the top one, at the end, once used

@@ -1,0 +1,15 @@
+// Female hex standoff
+// A brass hex spacer, female to female: tapped through, a screw into each end, to hold two boards or a board and a case a set height apart. For M size d and length.
+// Across flats s = 1.5d + 0.5, plus 0.5 a mm over M3: M2 3.5, M3 5, M4 7, M6 10, as most are sold; M2.5 4.25 (sold 4.5 or 5), M5 8.5 (8).
+// Hex ends lightly chamfered; the thread is a plain hole at the minor diameter right through (coarse pitch p = max(0.1d + 0.2, 0.15d + 0.05)), countersunk a little at each end.
+// Origin: the centre of its bottom face; it stands up +z for its length.
+let d = 3 from 2 to 6 step 0.5
+let length = 10 from 3 to 60 step 1
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let s = 1.5 * d + 0.5 + 0.5 * max(0, d - 3)
+body: cylinder s / cos(pi / 6), length sides 6 color #cfae5a
+chamfer_top: hole revolve 0.475 * s, length + 0.01; 0.62 * s, length + 0.01; 0.62 * s, length - 0.06 * s sides 48 color #cfae5a
+chamfer_bottom: hole revolve 0.475 * s, -0.01; 0.62 * s, -0.01; 0.62 * s, 0.06 * s sides 48 color #cfae5a
+tapped: hole cylinder d - 1.0825 * p, length + 0.02 sides 24 at 0, 0, -0.01 color #a8873b
+sink_top: hole cone d - 1.0825 * p, 1.1 * d, 0.5 * p at 0, 0, length - 0.5 * p + 0.01 color #b38f40
+sink_bottom: hole cone 1.1 * d, d - 1.0825 * p, 0.5 * p at 0, 0, -0.01 color #b38f40

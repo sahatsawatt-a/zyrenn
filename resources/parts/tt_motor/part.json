@@ -1,0 +1,78 @@
+{
+    "id": "system:tt_motor",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "The yellow geared motor of two- and four-wheeled robot cars: a 130 motor through 1:48 plastic gears, with a double-flat shaft out of both sides for a wheel. Drive it through an L298N or another motor driver, never from a pin.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 to 6 V"
+        },
+        {
+            "label": "Gearing",
+            "value": "1:48"
+        },
+        {
+            "label": "Speed",
+            "value": "about 200 rpm at 6 V, without a load"
+        },
+        {
+            "label": "Torque",
+            "value": "about 0.8 kg·cm"
+        },
+        {
+            "label": "Current",
+            "value": "about 150 mA running free, over 1 A stalled"
+        },
+        {
+            "label": "Shaft",
+            "value": "5.4 mm, flats 3.7 mm apart, 9 mm out of each side"
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:tt_wheel",
+            "at": [-23.7, 24.6, -21.25],
+            "turn": [0, 0, 0]
+        },
+        "joint": {
+            "kind": "wheel",
+            "axis": "y",
+            "at": [-23.7, 0, 11.25],
+            "torque": 0.8,
+            "speed": 1200
+        }
+    },
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-6, -9.4, 2.5],
+            "facing": [0, -1, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [-6, -9.4, 20],
+            "facing": [0, -1, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "shaft",
+            "at": [-23.7, 10.4, 11.25],
+            "facing": [0, 1, 0],
+            "d": 5.4,
+            "kind": "shaft",
+            "length": 8
+        },
+        {
+            "name": "shaft_2",
+            "at": [-23.7, -10.4, 11.25],
+            "facing": [0, -1, 0],
+            "d": 5.4,
+            "kind": "shaft",
+            "length": 8
+        }
+    ]
+}

@@ -3,6 +3,7 @@
 // usable (a negative height, a thousand copies) is a problem on its line.
 import { compile } from '@/features/notes/plot/expression';
 import type { Scope } from '@/features/notes/plot/expression';
+import { withSizes } from './parse';
 import type { Axis, DesignText, Problem, ShapeName } from './parse';
 
 export type Size = {
@@ -61,7 +62,12 @@ export type Shape =
       }
     | { kind: 'text'; text: string; size: number; depth: number }
     /** Another design, used whole. */
-    | { kind: 'component'; ref: string };
+    | {
+          kind: 'component';
+          ref: string;
+          /** Its own sizes, set where it is used ("with d = 4"). */
+          sized?: Record<string, number>;
+      };
 
 export type Part = {
     name: string;
@@ -340,8 +346,19 @@ function shapeOf(
                 size: option('size', 10),
                 depth: option('depth', 1),
             };
-        case 'component':
-            return { kind, ref: line.ref ?? '' };
+        case 'component': {
+            const sized = withSizes(line.options.with ?? '') ?? [];
+
+            return sized.length
+                ? {
+                      kind,
+                      ref: line.ref ?? '',
+                      sized: Object.fromEntries(
+                          sized.map(([size, formula]) => [size, n(formula)]),
+                      ),
+                  }
+                : { kind, ref: line.ref ?? '' };
+        }
     }
 }
 

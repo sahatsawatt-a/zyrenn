@@ -1,0 +1,43 @@
+{
+    "id": "system:pir_hcsr501",
+    "group": "Electronics",
+    "use": "Says when a person moves in front of it: OUT goes high (3.3 V) for a while when warm bodies move across its view. Set how far it sees and how long OUT stays high with its two pots; no library needed, read OUT as a digital pin.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "4.5 to 20 V"
+        },
+        {
+            "label": "Output",
+            "value": "3.3 V high, low when nothing moves"
+        },
+        {
+            "label": "Range",
+            "value": "3 to 7 m, 110° cone"
+        },
+        {
+            "label": "Hold time",
+            "value": "3 s to 5 min"
+        },
+        {
+            "label": "Size",
+            "value": "32.2 × 24.3 mm, lens 23 mm"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-14.5, 0, 1.2],
+            "facing": [0, 0, 1],
+            "d": 2.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [14.5, 0, 1.2],
+            "facing": [0, 0, 1],
+            "d": 2.2,
+            "kind": "hole"
+        }
+    ]
+}

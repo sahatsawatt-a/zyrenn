@@ -1,0 +1,54 @@
+{
+    "id": "system:omni_wheel",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "use": "A wheel with free rollers square to its axle, in two staggered rows: it drives forward like a wheel and slides freely sideways. Three at 120° make a kiwi drive, four at 90° an X drive; one as a free wheel in place of a caster.",
+    "ratings": [
+        {
+            "label": "Diameter",
+            "value": "60 mm (sized 40 to 120)"
+        },
+        {
+            "label": "Width",
+            "value": "25 mm"
+        },
+        {
+            "label": "Rollers",
+            "value": "2 × 8 rubber rollers"
+        },
+        {
+            "label": "Hub",
+            "value": "Aluminium, 4 mm bore and a set screw"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "48 mm",
+            "with": {
+                "d": 48
+            }
+        },
+        {
+            "label": "60 mm",
+            "with": {
+                "d": 60
+            }
+        },
+        {
+            "label": "100 mm",
+            "with": {
+                "d": 100
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bore",
+            "at": [0, "-half", "r"],
+            "facing": [0, -1, 0],
+            "d": "bore",
+            "kind": "bore",
+            "depth": "2 * half"
+        }
+    ]
+}

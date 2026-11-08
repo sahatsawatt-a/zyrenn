@@ -24,6 +24,8 @@ import type {
     PinDrive,
     PinDrives,
 } from '@/features/circuits/simulate';
+import { showBench } from '@/features/circuits/twin';
+import { world } from '@/features/circuits/world';
 
 type Circuit = {
     board: ReturnType<typeof useBoard>;
@@ -223,6 +225,8 @@ export function useBoardCircuit({
             ),
         ),
         knobs: knobs.value,
+        // What its sensors sense, set by a twin's world (circuits/world.ts)
+        world: world.value,
         ...clock.value,
     }));
     const stepped = computed(() =>
@@ -248,6 +252,11 @@ export function useBoardCircuit({
             ? tolerant.value.bench
             : stepped.value,
     );
+
+    // Shown to a twin of the circuit as it is worked out (circuits/twin.ts)
+    const shown = {};
+    watch(bench, (now) => showBench(shown, now), { immediate: true });
+    onScopeDispose(() => showBench(shown, null));
 
     watch(stepped, (now) => {
         if (!now?.settling || frame) {

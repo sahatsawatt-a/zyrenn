@@ -39,6 +39,8 @@ const GROUPS = [
     'Breadboard parts',
     'Boards and assemblies',
     'Components',
+    // Servos, motors, nuts and bolts, bearings, frames (#150)
+    'Mechanical parts',
 ] as const;
 type Group = (typeof GROUPS)[number];
 
@@ -92,9 +94,12 @@ export const models = computed<Model[]>(() => {
                 source,
                 built: design.source,
                 // A board, or a holder with its springs: placing other parts
-                group: usesOf(source).length
-                    ? ('Boards and assemblies' as const)
-                    : ('Components' as const),
+                group:
+                    recordOf(key)?.kind === 'mechanical'
+                        ? ('Mechanical parts' as const)
+                        : usesOf(source).length
+                          ? ('Boards and assemblies' as const)
+                          : ('Components' as const),
             };
         }),
     ];

@@ -1,0 +1,11 @@
+// Flat washer
+// An ISO 7089 (DIN 125 A) plain washer in zinc-plated steel, for M size d: spreads a screw head's or nut's load and keeps it from biting into what it holds.
+// Hole d1 = 1.05d + 0.1: M2 2.2, M2.5 2.73 for 2.7, M3 3.25 for 3.2, M4 4.3, M5 5.35 for 5.3, M6 6.4, M8 8.5 for 8.4.
+// Outside d2 = 2d + 1, then 1 less from M5 up: M2 5, M2.5 6, M3 7, M4 9, M5 10, M6 12, M8 16 (all exact).
+// Thickness h = 0.27d - 0.3, kept between 0.3 and 1.6: M2 0.3, M3 0.51 for 0.5, M4 0.78 for 0.8, M5 1.05 for 1, M8 1.6 exact; M2.5 0.38 for 0.5, M6 1.32 for 1.6.
+// Origin: the centre of its bottom face; it lies flat, up +z.
+let d = 3 from 2 to 8 step 0.5
+let d1 = 1.05 * d + 0.1
+let d2 = 2 * d + 1 - min(1, max(0, d - 4))
+let h = min(1.6, max(0.3, 0.27 * d - 0.3))
+washer: cylinder d2, h hole d1 sides 48 color #c3c9d0

@@ -1,0 +1,37 @@
+{
+    "id": "system:track_link",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "piece": true,
+    "use": "One link of a hobby tank track (system:tank_track): snap more on or take some off to make the loop longer or shorter.",
+    "ratings": [
+        {
+            "label": "Pitch",
+            "value": "10 mm"
+        },
+        {
+            "label": "Width",
+            "value": "30 mm"
+        },
+        {
+            "label": "Material",
+            "value": "Black plastic, steel pin"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "pin",
+            "at": [3.5, -15, 0],
+            "facing": [0, -1, 0],
+            "d": 1.2,
+            "kind": "hole"
+        },
+        {
+            "name": "pin_2",
+            "at": [-3.5, 15, 0],
+            "facing": [0, 1, 0],
+            "d": 1.2,
+            "kind": "hole"
+        }
+    ]
+}

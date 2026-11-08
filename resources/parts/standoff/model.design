@@ -1,0 +1,19 @@
+// Hex standoff
+// A brass hex standoff, male to female: its threaded stud screws into a board's hole or a nut below, and the next board's screw goes into its tapped top, to stack boards a set height apart. For M size d; length is the hex body's, the stud apart.
+// Across flats s = 1.5d + 0.5, plus 0.5 a mm over M3: M2 3.5, M3 5, M4 7, M6 10, as most are sold; M2.5 4.25 (sold 4.5 or 5), M5 8.5 (8).
+// Male stud 2d long (M2 4, M2.5 5, M3 6, M4 8: the usual ones), threaded; female hole 1.5d + 1.5 deep (M3 6). Hex ends lightly chamfered.
+// The thread on the stud is drawn as rings a pitch apart on a core at the minor diameter (coarse pitch p = max(0.1d + 0.2, 0.15d + 0.05)), the tapped hole a plain hole at the minor diameter.
+// Origin: the centre of the hex body's bottom face, where it seats; the body up +z for its length, the stud down -z.
+let d = 3 from 2 to 6 step 0.5
+let length = 10 from 3 to 60 step 1
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let s = 1.5 * d + 0.5 + 0.5 * max(0, d - 3)
+let stud = 2 * d
+let rings = max(1, floor(stud / p) - 1)
+body: cylinder s / cos(pi / 6), length sides 6 color #cfae5a
+chamfer_top: hole revolve 0.475 * s, length + 0.01; 0.62 * s, length + 0.01; 0.62 * s, length - 0.06 * s sides 48 color #cfae5a
+chamfer_bottom: hole revolve 0.475 * s, -0.01; 0.62 * s, -0.01; 0.62 * s, 0.06 * s sides 48 color #cfae5a
+tapped: hole cylinder d - 1.0825 * p, min(length - 0.5, 1.5 * d + 1.5) sides 24 at 0, 0, length - min(length - 0.5, 1.5 * d + 1.5) + 0.01 color #a8873b
+sink: hole cone d - 1.0825 * p, 1.1 * d, 0.5 * p at 0, 0, length - 0.5 * p + 0.01 color #b38f40
+core: cylinder d - 1.0825 * p, stud + 0.01 sides 16 at 0, 0, -stud color #c4a24f
+thread: cylinder d, 0.5 * p sides 16 at 0, 0, -stud + 0.5 * p + (rings - 1) * p / 2 repeat rings every p along z color #cdab57

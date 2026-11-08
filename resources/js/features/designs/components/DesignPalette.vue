@@ -1,12 +1,16 @@
 <script setup lang="ts">
-import { Package } from '@lucide/vue';
+import { Cog, Package } from '@lucide/vue';
 import Tip from '@/components/common/Tip.vue';
 import type { BasicShape } from '../lang/parse';
 import { SHAPE_PALETTE } from '../lib/shapes';
 
 // The row of shapes to add to a design, built by hand, and another design
-// to use whole.
-const emit = defineEmits<{ add: [kind: BasicShape]; component: [] }>();
+// to use whole, and a real part from the library (#150).
+const emit = defineEmits<{
+    add: [kind: BasicShape];
+    component: [];
+    parts: [];
+}>();
 </script>
 
 <template>
@@ -43,6 +47,17 @@ const emit = defineEmits<{ add: [kind: BasicShape]; component: [] }>();
                 @click="emit('component')"
             >
                 <Package class="size-4" />
+            </button>
+        </Tip>
+        <Tip text="A real part: servos, motors, nuts and bolts, bearings">
+            <button
+                type="button"
+                class="hover:bg-accent text-muted-foreground hover:text-foreground flex h-10 items-center gap-1 rounded px-2 text-xs md:h-7"
+                aria-label="Add a real part"
+                data-test="palette-parts"
+                @click="emit('parts')"
+            >
+                <Cog class="size-4" /> Parts
             </button>
         </Tip>
     </div>

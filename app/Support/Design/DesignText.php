@@ -15,7 +15,10 @@ use App\Support\Formula\FormulaError;
  * @phpstan-type Size array{line: int, name: string, value: string, from: string|null, to: string|null, step: string|null}
  * @phpstan-type Part array{line: int, name: string, hole: bool, shape: string, args: list<string>, options: array<string, string>, text: string|null, points: list<list<string>>, at: list<string>|null, turn: list<string>|null, repeat: list<array{count: string, every: string, along: string}>, mirror: list<string>, color: string|null, ref: string|null, ghost: bool, wrap: bool}
  * @phpstan-type Problem array{line: int, message: string}
- * @phpstan-type Read array{sizes: list<Size>, parts: list<Part>, settings: array{units: string, color: string|null}, problems: list<Problem>}
+ *
+ * @phpstan-import-type Robot from RobotText
+ *
+ * @phpstan-type Read array{sizes: list<Size>, parts: list<Part>, settings: array{units: string, color: string|null}, problems: list<Problem>, robot: Robot}
  */
 final class DesignText
 {
@@ -53,7 +56,8 @@ final class DesignText
         'tube' => ['thick', 'sides'],
         'coil' => ['thick', 'top', 'sides'],
         'text' => ['size', 'depth'],
-        'component' => [],
+        // A design used whole, sized: "with d = 4, length = 20"
+        'component' => ['with'],
     ];
 
     /**
@@ -63,6 +67,9 @@ final class DesignText
     public const KEYWORDS = ['let', 'from', 'to', 'step', 'hole', 'at', 'turn', 'repeat', 'every', 'along', 'mirror', 'ghost', 'wrap', ...self::SHAPES];
 
     public const SETTINGS = ['units', 'color'];
+
+    /** What a part may be called, and a joint, a sensor or a move. */
+    public const NAME = '/^[A-Za-z_][A-Za-z0-9_-]*$/';
 
     /** What a design may be measured in, each as millimetres. */
     public const UNITS = ['mm' => 1, 'cm' => 10, 'm' => 1000];
@@ -77,7 +84,7 @@ final class DesignText
      */
     public static function read(string $source): array
     {
-        $design = ['sizes' => [], 'parts' => [], 'settings' => ['units' => 'mm', 'color' => null], 'problems' => []];
+        $design = ['sizes' => [], 'parts' => [], 'settings' => ['units' => 'mm', 'color' => null], 'problems' => [], 'robot' => RobotText::empty()];
         $known = [];
         $names = [];
 
@@ -152,6 +159,14 @@ final class DesignText
 
             [, $name, $body] = $m;
 
+            // base: fixed -- what no joint carries, bolted down or free to
+            // roll. Only so when it says which: a part may be called base too.
+            if ($name === 'base' && in_array($body, RobotText::BASES, true)) {
+                $design['robot']['base'] = $body;
+
+                continue;
+            }
+
             if (in_array($name, self::SETTINGS, true)) {
                 if ($name === 'units') {
                     isset(self::UNITS[$body])
@@ -168,7 +183,7 @@ final class DesignText
                 continue;
             }
 
-            if (! preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/', $name)) {
+            if (! preg_match(self::NAME, $name)) {
                 $problem("\"{$name}\" can't name a part: letters, digits, - and _");
 
                 continue;
@@ -179,6 +194,14 @@ final class DesignText
             }
 
             $names[$name] = true;
+
+            // A joint, a sensor or a move (RobotText)
+            if (preg_match(RobotText::LINE, $body)) {
+                RobotText::read($design['robot'], $line, $name, $body, $known, $problem);
+
+                continue;
+            }
+
             $hole = (bool) preg_match('/^hole\s/', $body);
             $shaped = $hole ? trim(substr($body, 5)) : $body;
             $shape = preg_match('/^[a-z]+/', $shaped, $s) ? $s[0] : '';
@@ -278,7 +301,19 @@ final class DesignText
             for ($i = 1; $i < count($pieces); $i++) {
                 [$word, $value] = $pieces[$i];
 
-                if (in_array($word, self::SHAPE_OPTIONS[$shape], true)) {
+                if ($word === 'with') {
+                    $sized = self::withSizes($value);
+
+                    if ($sized === null) {
+                        $problem("{$name}: \"with\" sets its sizes by name, \"with d = 4, length = 20\"");
+                    } else {
+                        foreach ($sized as [$size, $formula]) {
+                            $check($formula, "{$name}'s {$size}");
+                        }
+                    }
+
+                    $part['options']['with'] = $value;
+                } elseif (in_array($word, self::SHAPE_OPTIONS[$shape], true)) {
                     $check($value, "{$name}'s {$word}");
                     $part['options'][(string) $word] = $value;
                 } elseif ($word === 'at' || $word === 'turn') {
@@ -348,6 +383,8 @@ final class DesignText
             $design['parts'][] = $part;
         }
 
+        array_push($design['problems'], ...RobotText::problems($design['robot'], array_column($design['parts'], 'name')));
+
         return $design;
     }
 
@@ -408,6 +445,27 @@ final class DesignText
         return ['source' => implode("\n", $lines), 'missing' => $missing];
     }
 
+    /**
+     * A component's sizes as said after "with": [name, formula] each, or null
+     * when they aren't "name = formula" apart by commas.
+     *
+     * @return list<array{string, string}>|null
+     */
+    public static function withSizes(string $text): ?array
+    {
+        $sized = [];
+
+        foreach (self::list($text) as $each) {
+            if (! preg_match('/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/', $each, $m)) {
+                return null;
+            }
+
+            $sized[] = [$m[1], trim($m[2])];
+        }
+
+        return $sized === [] ? null : $sized;
+    }
+
     /** The line without its comment: "//" to the end, outside quotes. */
     private static function uncommented(string $line): string
     {
@@ -432,7 +490,7 @@ final class DesignText
      * @param  list<string>  $flags  words that take no value, so the word after them is a word
      * @return list<array{0: string|null, 1: string}>
      */
-    private static function clauses(string $text, array $words, array $flags = []): array
+    public static function clauses(string $text, array $words, array $flags = []): array
     {
         $found = [];
         $depth = 0;
@@ -475,7 +533,7 @@ final class DesignText
      *
      * @return list<string>
      */
-    private static function list(string $text, string $by = ','): array
+    public static function list(string $text, string $by = ','): array
     {
         $items = [];
         $depth = 0;
@@ -503,7 +561,7 @@ final class DesignText
      *
      * @param  array<string, true>  $known
      */
-    private static function formulaProblem(string $formula, array $known): ?string
+    public static function formulaProblem(string $formula, array $known): ?string
     {
         if ($formula === '') {
             return 'a number is missing';

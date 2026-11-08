@@ -1,0 +1,14 @@
+// SG90 double arm horn
+// The white two-armed horn that comes with an SG90, 32 mm from tip to tip, standing on its hub: the round hub over the servo's spline, the arm along x tapering from 6 to 3.6 mm wide with six 1 mm holes in each end for a linkage, and the hole in the middle for the screw that holds it on
+// Sizes measured from the horns in the SG90's bag: the arm 1.4 mm thick on a hub 7 mm across and 3.6 mm tall, its spline bore 4.7 mm across and 2.8 deep from below. On the servo its hub sits on the spline at z 27, turning about z.
+let tip = 14.2
+hub: cylinder 7, 3.6 sides 40 color #f4f4f0
+arm: prism -tip, -1.8; -3, -3; 3, -3; tip, -1.8; tip, 1.8; 3, 3; -3, 3; -tip, 1.8 height 1.4 at 0, 0, 2.2 color #f4f4f0
+ends: cylinder 3.6, 1.4 sides 32 at tip, 0, 2.2 mirror x color #f4f4f0
+// A rib under each arm, as moulded
+ribs: box 2 * tip - 2, 1, 0.8 at 0, 0, 1.4 color #ecece6
+// The holes for a linkage, and the screw hole and its countersink
+holes: hole cylinder 1, 3 sides 16 at 9.7, 0, 1 repeat 6 every 1.8 along x mirror x
+screw: hole cylinder 2.1, 5 sides 20 at 0, 0, -1
+screw_seat: hole cylinder 3.8, 0.8 sides 24 at 0, 0, 3
+bore: hole cylinder 4.7, 2.8 sides 21 at 0, 0, -0.1

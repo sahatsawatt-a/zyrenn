@@ -1,0 +1,19 @@
+// Servo bracket
+// The bent aluminium "multi-functional" servo bracket for standard-size servos (MG996R, MG995, SG5010): a U the servo drops into, its ears screwed to the two flanges, the base and sides drilled to bolt it to a robot's frame or to another bracket.
+// Fits a servo 40.7 wide: 41 inside; 2 mm plate, so 57 long over the flanges, 25 deep and 27 high. The flange holes 3.2, 49.5 apart and 10 across as the servo's ears; base and side holes are the common pattern (a 9 mm centre hole, 3.2 holes on a 14 mm square), near enough to scale.
+// Bends drawn sharp; silver aluminium.
+// Origin: the centre of the underside of its base; the U opens up +z, the flanges along x.
+let t = 2
+let inside = 41
+let deep = 25
+let high = 27
+let flange = 6
+base: box inside + 2 * t, deep, t color #c3c7cd
+wall: box t, deep, high at inside / 2 + t / 2, 0, 0 mirror x color #c3c7cd
+flange: box flange + t, deep, t at inside / 2 + (flange + t) / 2, 0, high - t mirror x color #c3c7cd
+ear_holes: hole cylinder 3.2, t + 0.2 sides 20 at 24.75, 5, high - t - 0.1 mirror x y color #9aa0a8
+base_centre: hole cylinder 9, t + 0.2 sides 32 at 0, 0, -0.1 color #9aa0a8
+base_holes: hole cylinder 3.2, t + 0.2 sides 20 at 7, 7, -0.1 mirror x y color #9aa0a8
+wall_centre: hole cylinder 9, inside + 2 * t + 2 sides 32 at -(inside / 2 + t + 1), 0, high / 2 turn 0, 90, 0 color #9aa0a8
+wall_holes: hole cylinder 3.2, inside + 2 * t + 2 sides 20 at -(inside / 2 + t + 1), 7, high / 2 + 7 turn 0, 90, 0 mirror y color #9aa0a8
+wall_holes_low: hole cylinder 3.2, inside + 2 * t + 2 sides 20 at -(inside / 2 + t + 1), 7, high / 2 - 7 turn 0, 90, 0 mirror y color #9aa0a8

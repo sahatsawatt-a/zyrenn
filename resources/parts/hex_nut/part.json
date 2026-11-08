@@ -1,0 +1,80 @@
+{
+    "id": "system:hex_nut",
+    "kind": "mechanical",
+    "group": "Nuts and washers",
+    "use": "The plain nut for a bolt or machine screw: held with a spanner or trapped in a printed hex pocket.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 4032 (DIN 934)"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, class 8, zinc plated"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2",
+            "with": {
+                "d": 2
+            }
+        },
+        {
+            "label": "M2.5",
+            "with": {
+                "d": 2.5
+            }
+        },
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        },
+        {
+            "label": "M6",
+            "with": {
+                "d": 6
+            }
+        },
+        {
+            "label": "M8",
+            "with": {
+                "d": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "thread"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "m"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread"
+        }
+    ]
+}

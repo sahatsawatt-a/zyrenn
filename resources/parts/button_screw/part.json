@@ -1,0 +1,113 @@
+{
+    "id": "system:button_screw",
+    "kind": "mechanical",
+    "group": "Screws and bolts",
+    "use": "A machine screw with a low domed head, for covers, panels and anything where a cap screw's tall head would be in the way or catch.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 7380"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, class 10.9, black oxide"
+        },
+        {
+            "label": "Drive",
+            "value": "Hex socket (Allen key)"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M3 × 6",
+            "with": {
+                "d": 3,
+                "length": 6
+            }
+        },
+        {
+            "label": "M3 × 8",
+            "with": {
+                "d": 3,
+                "length": 8
+            }
+        },
+        {
+            "label": "M3 × 10",
+            "with": {
+                "d": 3,
+                "length": 10
+            }
+        },
+        {
+            "label": "M3 × 12",
+            "with": {
+                "d": 3,
+                "length": 12
+            }
+        },
+        {
+            "label": "M4 × 8",
+            "with": {
+                "d": 4,
+                "length": 8
+            }
+        },
+        {
+            "label": "M4 × 12",
+            "with": {
+                "d": 4,
+                "length": 12
+            }
+        },
+        {
+            "label": "M5 × 10",
+            "with": {
+                "d": 5,
+                "length": 10
+            }
+        },
+        {
+            "label": "M5 × 16",
+            "with": {
+                "d": 5,
+                "length": 16
+            }
+        },
+        {
+            "label": "M6 × 12",
+            "with": {
+                "d": 6,
+                "length": 12
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "head",
+            "at": [0, 0, "k"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "head"
+        },
+        {
+            "name": "seat",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "seat"
+        },
+        {
+            "name": "end",
+            "at": [0, 0, "-length"],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "stud",
+            "length": "length"
+        }
+    ]
+}

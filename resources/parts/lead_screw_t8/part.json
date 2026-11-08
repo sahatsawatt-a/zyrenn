@@ -1,0 +1,95 @@
+{
+    "id": "system:lead_screw_t8",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "use": "A threaded rod that turns a motor's turning into a slow, strong straight move: its brass nut moves 8 mm a turn, so a stepper of 200 steps a turn moves it 0.04 mm a step. Join it to the motor with a 5 to 8 coupler; hold its other end in a bearing.",
+    "ratings": [
+        {
+            "label": "Thread",
+            "value": "Tr8x8 (P2): 8 mm, 4 starts, 2 mm pitch"
+        },
+        {
+            "label": "Lead",
+            "value": "8 mm a turn"
+        },
+        {
+            "label": "Material",
+            "value": "Stainless steel"
+        },
+        {
+            "label": "Nut",
+            "value": "system:t8_nut, brass"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "100 mm",
+            "with": {
+                "length": 100
+            }
+        },
+        {
+            "label": "150 mm",
+            "with": {
+                "length": 150
+            }
+        },
+        {
+            "label": "200 mm",
+            "with": {
+                "length": 200
+            }
+        },
+        {
+            "label": "300 mm",
+            "with": {
+                "length": 300
+            }
+        },
+        {
+            "label": "400 mm",
+            "with": {
+                "length": 400
+            }
+        },
+        {
+            "label": "500 mm",
+            "with": {
+                "length": 500
+            }
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:t8_nut",
+            "at": [0, 0, 20],
+            "turn": [0, 0, 0]
+        },
+        "joint": {
+            "kind": "slide",
+            "axis": "z",
+            "at": [0, 0, 20],
+            "from": 0,
+            "to": 245,
+            "speed": 40
+        }
+    },
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 8,
+            "kind": "shaft",
+            "length": "length"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": 8,
+            "kind": "shaft",
+            "length": "length"
+        }
+    ]
+}

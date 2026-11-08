@@ -1,0 +1,45 @@
+{
+    "id": "system:gt2_idler",
+    "kind": "mechanical",
+    "group": "Pulleys and gears",
+    "use": "A smooth flanged pulley on bearings that a GT2 belt runs round at the far end of an axis, or to tension it.",
+    "ratings": [
+        {
+            "label": "Bore",
+            "value": "5 mm, two MR105ZZ bearings"
+        },
+        {
+            "label": "Belt",
+            "value": "up to 6 mm wide"
+        },
+        {
+            "label": "Size",
+            "value": "12 mm drum, 18 mm flanges, 8.5 mm tall"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 5,
+            "kind": "bore",
+            "depth": 8.5
+        },
+        {
+            "name": "top",
+            "at": [0, 0, 8.5],
+            "facing": [0, 0, 1],
+            "d": 5,
+            "kind": "bore",
+            "depth": 8.5
+        },
+        {
+            "name": "belt",
+            "at": [0, 0, 1.25],
+            "facing": [0, 0, 1],
+            "d": 12,
+            "kind": "pulley"
+        }
+    ]
+}

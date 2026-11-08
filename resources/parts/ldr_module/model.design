@@ -1,0 +1,33 @@
+// LDR light sensor module
+// The light sensor module of Arduino kits, 32 × 14 mm: a GL5528 light-dependent resistor standing on its legs at the +x end, facing up, the LM393 comparator, the blue 3296 trim pot that sets the light level where DO flips, its power and DO lights, one 3 mm hole, and the four-pin header at the -x end (VCC, GND, DO, AO). AO gives the light as a voltage; DO goes low when it is lighter than the pot's setting.
+// Sizes from the common module (32 × 14 × 1.6 mm, a 3 mm hole 2 mm off the middle) and the GL5528's datasheet (5 mm disc, 2 mm thick, legs 3.4 apart).
+// Origin: the centre of the board's underside; its top at z = 1.6, the LDR's face 6 above it.
+pcb: box 32, 14, 1.6 round 0.5 color #1d4ed8
+mount_hole: hole cylinder 3, 2 sides 24 at 2, 0, -0.2 color #a1a1aa
+mount_ring: cylinder 4, 0.05 hole 3 sides 24 at 2, 0, 1.6 color #d6b25e
+// The header, straight up from the board
+pins_strip: box 2.54, 10.16, 2.5 at -14, 0, 1.6 color #18181b
+pins: box 0.64, 0.64, 11.5 at -14, 0, -1.4 repeat 4 every 2.54 along y color #d4d4d8
+pin_names: text "VCC GND DO AO" size 0.9 depth 0.04 at -11.3, 0, 1.6 turn 0, 0, 90 color #f4f4f5
+// The LM393, its legs either side
+chip: box 4.9, 3.9, 1.5 round 0.2 at -6, 3.6, 1.75 color #18181b
+chip_dot: hole cylinder 0.6, 0.2 sides 12 at -7.9, 2.3, 3.15 color #3f3f46
+chip_legs: box 0.42, 6, 0.25 at -6, 3.6, 1.6 repeat 4 every 1.27 along x color #d4d4d8
+chip_mark: text "LM393" size 0.7 depth 0.02 at -6, 3.6, 3.25 color #9ca3af
+// The 3296 pot
+pot: box 9.5, 4.8, 10 round 0.3 at -5.3, -3.9, 1.6 color #2563eb
+pot_screw: cylinder 2.2, 0.8 sides 24 at -8.4, -3.9, 11.6 color #d6b25e
+pot_slot: hole box 1.8, 0.4, 0.5 at -8.4, -3.9, 12.1
+pot_mark: text "103" size 1.2 depth 0.03 at -3.7, -3.9, 11.6 color #f8fafc
+// Its lights and resistors
+power_light: component system:smd_led at 5, -4.5, 1.6
+do_light: component system:smd_led_green at 5, 4.5, 1.6
+resistors: component system:resistor_0603 at 6, 1.6, 1.6 turn 0, 0, 90 repeat 3 every 1.4 along x
+// The LDR: a white ceramic disc, two comb electrodes and the orange track between them, on two legs
+ldr_disc: cylinder 5.1, 2 sides 40 at 13, 0, 4 color #f5f0e6
+ldr_electrodes: box 0.6, 3.6, 0.1 at 13, 0, 6 repeat 2 every 3.2 along x color #d4d4d8
+ldr_fingers: box 2.3, 0.3, 0.1 at 12.4, 0, 6 repeat 3 every 1.08 along y color #d4d4d8
+ldr_fingers_2: box 2.3, 0.3, 0.1 at 13.6, 0, 6 repeat 2 every 1.08 along y color #d4d4d8
+ldr_track: box 2.9, 0.22, 0.12 at 13, 0, 6 repeat 4 every 0.54 along y color #c2410c
+ldr_coat: cylinder 4.8, 0.3 sides 40 at 13, 0, 6 color #fef3c766
+ldr_legs: box 0.5, 0.5, 4 at 13, 0, 0.2 repeat 2 every 3.4 along x color #c0c4c8

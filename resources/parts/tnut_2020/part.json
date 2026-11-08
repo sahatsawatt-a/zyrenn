@@ -1,0 +1,50 @@
+{
+    "id": "system:tnut_2020",
+    "kind": "mechanical",
+    "group": "Standoffs and inserts",
+    "use": "A nut that drops into a 2020 aluminium profile's slot and turns to lock under its lips, so brackets and parts bolt on anywhere along it.",
+    "ratings": [
+        {
+            "label": "Fits",
+            "value": "2020 profile, 6 mm slot"
+        },
+        {
+            "label": "Type",
+            "value": "Hammer head, drop-in"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, zinc plated"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "top",
+            "at": [0, 0, 0],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread",
+            "depth": 5.3
+        }
+    ]
+}

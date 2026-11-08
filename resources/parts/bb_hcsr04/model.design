@@ -1,0 +1,2 @@
+// HC-SR04 ultrasonic sensor
+hcsr04: component system:hcsr04

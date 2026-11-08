@@ -1,0 +1,88 @@
+{
+    "id": "system:nema17",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "The stepper motor of 3D printers, CNC machines and camera sliders: turns in 200 exact steps a turn and holds still when stopped. Drive it with a stepper driver (A4988, DRV8825, TMC2209) and 12–24 V.",
+    "ratings": [
+        {
+            "label": "Step",
+            "value": "1.8°, 200 steps a turn (more with microstepping)"
+        },
+        {
+            "label": "Current",
+            "value": "1.7 A a phase"
+        },
+        {
+            "label": "Holding torque",
+            "value": "about 0.42 N·m (4.2 kg·cm)"
+        },
+        {
+            "label": "Size",
+            "value": "42.3 mm square, 40 mm long"
+        },
+        {
+            "label": "Shaft",
+            "value": "5 mm with a flat, 24 mm long"
+        },
+        {
+            "label": "Mounting",
+            "value": "four M3 holes on a 31 mm square, a 22 mm boss"
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:gt2_pulley_20t",
+            "at": [0, 0, 46],
+            "turn": [0, 0, 0]
+        },
+        "joint": {
+            "kind": "wheel",
+            "axis": "z",
+            "at": [0, 0, 40],
+            "torque": 4.2,
+            "speed": 1800
+        }
+    },
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [15.5, 15.5, 40],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "thread",
+            "depth": 4.5
+        },
+        {
+            "name": "hole_2",
+            "at": [-15.5, 15.5, 40],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "thread",
+            "depth": 4.5
+        },
+        {
+            "name": "hole_3",
+            "at": [-15.5, -15.5, 40],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "thread",
+            "depth": 4.5
+        },
+        {
+            "name": "hole_4",
+            "at": [15.5, -15.5, 40],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "thread",
+            "depth": 4.5
+        },
+        {
+            "name": "shaft",
+            "at": [0, 0, 42],
+            "facing": [0, 0, 1],
+            "d": 5,
+            "kind": "shaft",
+            "length": 22
+        }
+    ]
+}

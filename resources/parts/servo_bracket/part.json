@@ -1,0 +1,156 @@
+{
+    "id": "system:servo_bracket",
+    "kind": "mechanical",
+    "group": "Frames and brackets",
+    "use": "Holds a standard-size servo (MG996R, MG995) by its ears and bolts it to a robot's frame or another bracket: the building block of robot arms and legs.",
+    "ratings": [
+        {
+            "label": "Fits",
+            "value": "Standard servo, 40.7 mm wide (MG996R, MG995)"
+        },
+        {
+            "label": "Material",
+            "value": "Aluminium, 2 mm"
+        },
+        {
+            "label": "Size",
+            "value": "57 × 25 × 27 mm"
+        }
+    ],
+    "sizes": [],
+    "mounts": [
+        {
+            "name": "flange_1",
+            "at": [24.75, 5, 27],
+            "facing": [0, 0, 1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "flange_2",
+            "at": [24.75, -5, 27],
+            "facing": [0, 0, 1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "flange_3",
+            "at": [-24.75, 5, 27],
+            "facing": [0, 0, 1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "flange_4",
+            "at": [-24.75, -5, 27],
+            "facing": [0, 0, 1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "base",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 9,
+            "kind": "hole"
+        },
+        {
+            "name": "base_1",
+            "at": [7, 7, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "base_2",
+            "at": [-7, 7, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "base_3",
+            "at": [-7, -7, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "base_4",
+            "at": [7, -7, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall",
+            "at": [22.5, 0, 13.5],
+            "facing": [1, 0, 0],
+            "d": 9,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_1",
+            "at": [22.5, 7, 20.5],
+            "facing": [1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2",
+            "at": [22.5, -7, 20.5],
+            "facing": [1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_3",
+            "at": [22.5, -7, 6.5],
+            "facing": [1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_4",
+            "at": [22.5, 7, 6.5],
+            "facing": [1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2",
+            "at": [-22.5, 0, 13.5],
+            "facing": [-1, 0, 0],
+            "d": 9,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2_1",
+            "at": [-22.5, 7, 20.5],
+            "facing": [-1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2_2",
+            "at": [-22.5, -7, 20.5],
+            "facing": [-1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2_3",
+            "at": [-22.5, -7, 6.5],
+            "facing": [-1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "wall_2_4",
+            "at": [-22.5, 7, 6.5],
+            "facing": [-1, 0, 0],
+            "d": 3.2,
+            "kind": "hole"
+        }
+    ]
+}

@@ -1,0 +1,18 @@
+// Capacitive soil moisture sensor v2.0
+// A capacitive soil moisture sensor, 98 × 23 mm: its black board, the white three-way socket at the -x end (GND, VCC, AOUT) and its pins, the TLC555 timer and the 3.3 V regulator by it, the white line it goes into the soil no deeper than, and the long probe to its pointed +x end -- the copper under the board's coat, nothing bare to rust
+pcb: box 86, 23, 1.6 round 0.5 at -6, 0, 0 color #111827
+tip: box 16.3, 16.3, 1.6 at 37, 0, 0 turn 0, 0, 45 color #111827
+// The socket, and its pins straight up through the board
+socket: box 5.8, 9, 6 at -45, 0, 1.6 color #f4f4f5
+pins: box 0.64, 0.64, 11.5 at -45, 0, -1.4 repeat 3 every 2.54 along y color #d4d4d8
+pin_names: text "GND VCC AOUT" size 0.9 depth 0.04 at -40.5, 0, 1.6 turn 0, 0, 90 color #f4f4f5
+// The TLC555, its legs either side, and the regulator
+chip: box 4.9, 3.9, 1.5 at -33, 4, 1.6 color #18181b
+chip_legs: box 0.42, 6, 0.25 at -33, 4, 1.6 repeat 4 every 1.27 along x color #d4d4d8
+regulator: box 2.9, 1.6, 1.1 at -33, -5, 1.6 color #18181b
+resistors: component system:resistor_0603 at -26, 0, 1.6 repeat 3 every 2.2 along y
+// No deeper than this
+line: box 0.8, 23, 0.04 at -18, 0, 1.6 color #f4f4f5
+// The probe's copper under its coat
+probe: box 50, 12, 0.05 at 12, 0, 1.6 color #1f2937
+name: text "v2.0" size 2.4 depth 0.04 at 10, 0, 1.65 turn 0, 0, 90 color #e5e7eb

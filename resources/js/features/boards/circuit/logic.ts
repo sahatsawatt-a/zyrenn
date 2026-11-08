@@ -84,10 +84,11 @@ export const isOperable = (item: Pick<Item, 'symbol'>): boolean => {
     return (
         logic === 'input' ||
         logic === 'clock' ||
-        // and a slide switch on a breadboard, slid over, and a motion
-        // sensor told it sees something
+        // and a slide switch on a breadboard, slid over, a motion sensor
+        // told it sees something, and a line sensor put over a dark line
         symbolOf(item.symbol)?.sim === 'switch' ||
-        symbolOf(item.symbol)?.sim === 'pir'
+        symbolOf(item.symbol)?.sim === 'pir' ||
+        symbolOf(item.symbol)?.sim === 'irline'
     );
 };
 

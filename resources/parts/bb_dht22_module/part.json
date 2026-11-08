@@ -1,0 +1,54 @@
+{
+    "id": "bb_dht22_module",
+    "order": 16.12,
+    "label": "Temperature and humidity module (DHT22)",
+    "hint": "Temperature and humidity module (DHT22)",
+    "ratingsOf": "system:dht22",
+    "family": {
+        "id": "dht22",
+        "name": "Temperature and humidity sensor (DHT22)",
+        "type": "Module: 3 pins, its pull-up on the board"
+    },
+    "use": "A DHT22 (AM2302) on a small board with three pins, printed + out −, and the 10 kΩ pull-up DATA needs already on it: wire + to 3V3 or 5V, − to GND and out to a pin. A library (DHT sensor library) reads the temperature and the humidity, once every two seconds at most.",
+    "limits": {
+        "voltage": "6V"
+    },
+    "needs": {
+        "voltage": "3.3V"
+    },
+    "pullUp": "10k",
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["dht22 module", "am2302 module", "dht module"],
+    "width": 80,
+    "height": 120,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 20,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["+", "5V", "3V3"]
+        },
+        {
+            "name": "DATA",
+            "x": 40,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["OUT", "S", "SIG"]
+        },
+        {
+            "name": "GND",
+            "x": 60,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["-", "−"]
+        }
+    ],
+    "sim": "dht",
+    "tint": "#111827"
+}

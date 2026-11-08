@@ -1,0 +1,92 @@
+{
+    "id": "system:bearing_608",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "use": "A shielded ball bearing for anything that turns on a shaft: idler pulleys, spool holders, wheels and turntables. The 608 takes an 8 mm shaft.",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "Deep groove ball bearing, ZZ (two steel shields)"
+        },
+        {
+            "label": "Size",
+            "value": "8 × 22 × 7 mm"
+        },
+        {
+            "label": "Standard",
+            "value": "ISO 15 boundary sizes"
+        },
+        {
+            "label": "Material",
+            "value": "Bearing steel"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "608ZZ (8 × 22 × 7)",
+            "with": {
+                "bore": 8,
+                "od": 22,
+                "width": 7
+            }
+        },
+        {
+            "label": "625ZZ (5 × 16 × 5)",
+            "with": {
+                "bore": 5,
+                "od": 16,
+                "width": 5
+            }
+        },
+        {
+            "label": "623ZZ (3 × 10 × 4)",
+            "with": {
+                "bore": 3,
+                "od": 10,
+                "width": 4
+            }
+        },
+        {
+            "label": "688ZZ (8 × 16 × 5)",
+            "with": {
+                "bore": 8,
+                "od": 16,
+                "width": 5
+            }
+        },
+        {
+            "label": "6000ZZ (10 × 26 × 8)",
+            "with": {
+                "bore": 10,
+                "od": 26,
+                "width": 8
+            }
+        },
+        {
+            "label": "6001ZZ (12 × 28 × 8)",
+            "with": {
+                "bore": 12,
+                "od": 28,
+                "width": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "bore",
+            "kind": "bore",
+            "depth": "width"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "width"],
+            "facing": [0, 0, 1],
+            "d": "bore",
+            "kind": "bore",
+            "depth": "width"
+        }
+    ]
+}

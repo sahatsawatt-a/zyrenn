@@ -1,0 +1,86 @@
+{
+    "id": "system:coupler",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "use": "Joins a motor's shaft to a lead screw or another shaft, and its helical cut forgives a little misalignment: the stepper-to-Z-screw coupler of 3D printers.",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "Helical beam, flexible"
+        },
+        {
+            "label": "Size",
+            "value": "Ø19 × 25 mm"
+        },
+        {
+            "label": "Material",
+            "value": "Aluminium alloy"
+        },
+        {
+            "label": "Set screws",
+            "value": "M4, two each end"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "5 to 8",
+            "with": {
+                "bore_a": 5,
+                "bore_b": 8
+            }
+        },
+        {
+            "label": "5 to 5",
+            "with": {
+                "bore_a": 5,
+                "bore_b": 5
+            }
+        },
+        {
+            "label": "6.35 to 8",
+            "with": {
+                "bore_a": 6.35,
+                "bore_b": 8
+            }
+        },
+        {
+            "label": "8 to 8",
+            "with": {
+                "bore_a": 8,
+                "bore_b": 8
+            }
+        },
+        {
+            "label": "5 to 6",
+            "with": {
+                "bore_a": 5,
+                "bore_b": 6
+            }
+        },
+        {
+            "label": "6 to 8",
+            "with": {
+                "bore_a": 6,
+                "bore_b": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "bore_a",
+            "kind": "bore",
+            "depth": "length / 2"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": "bore_b",
+            "kind": "bore",
+            "depth": "length / 2"
+        }
+    ]
+}

@@ -1,0 +1,50 @@
+{
+    "id": "bb_pump",
+    "order": 10.5,
+    "label": "Mini water pump (3 to 6 V)",
+    "hint": "Mini water pump (3 to 6 V)",
+    "use": "A small pump that sits in the water and pushes it up a 7 mm tube -- for watering a plant. It is a DC motor: switch it through a relay, a transistor or an L298N, never from a pin, and give it a supply of its own. Never run it dry.",
+    "ratings": [
+        { "label": "Voltage", "value": "3 to 6 V" },
+        { "label": "Current", "value": "about 0.13 A at 3 V, 0.2 A at 5 V" },
+        { "label": "Flow", "value": "about 1.2 to 1.6 litres a minute" },
+        { "label": "Lift", "value": "up to about 0.4 to 1 m" },
+        { "label": "Size", "value": "24 mm across, about 38 mm tall" }
+    ],
+    "limits": {
+        "voltage": "6V"
+    },
+    "needs": {
+        "voltage": "2.5V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "M",
+    "aliases": ["pump", "water pump", "mini pump", "submersible pump"],
+    "unit": "Ω",
+    "value": "25",
+    "width": 120,
+    "height": 120,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "1",
+            "x": 40,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["+", "red"]
+        },
+        {
+            "name": "2",
+            "x": 80,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["-", "black"]
+        }
+    ],
+    "sim": "motor",
+    "tint": "#18181b",
+    "start": 3
+}

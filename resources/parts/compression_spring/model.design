@@ -1,0 +1,13 @@
+// Compression spring
+// A steel compression spring, its ends closed and ground flat so it stands square: one closed turn at each end, the open active turns between. Sized by its outside diameter d, its free length, its wire and its active turns: a bumper, a battery contact, a return spring on a latch or a gripper.
+// Closed ends rise 1.15 wires a turn (drawn just clear of themselves); the ground ends are cut flat 0.4 of a wire into them. Spring steel (music wire), bright. Its inside is d - 2 × wire across: the rod or the screw it goes over.
+// Origin: the centre of its bottom face; it stands up +z for its free length.
+let d = 10 from 3 to 40 step 0.5
+let length = 20 from 5 to 150 step 0.5
+let wire = 1 from 0.3 to 4 step 0.05
+let turns = 5 from 1 to 40 step 0.5
+end_low: coil d, 2.15 * wire, 1 thick wire at 0, 0, -0.4 * wire color #a3a9b1
+active: coil d, length - 1.5 * wire, turns thick wire at 0, 0, 0.75 * wire color #aeb4bc
+end_high: coil d, 2.15 * wire, 1 thick wire at 0, 0, length - 1.75 * wire turn 0, 0, 360 * turns color #a3a9b1
+ground_low: hole box d + 2, d + 2, wire at 0, 0, -wire
+ground_high: hole box d + 2, d + 2, wire at 0, 0, length

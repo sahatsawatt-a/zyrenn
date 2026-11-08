@@ -16,6 +16,7 @@ import { AXES, usePartLine } from '../composables/usePartLine';
 import { NAME, SETTINGS, SHAPE_ARGS, SHAPE_OPTIONS } from '../lang/parse';
 import { show } from '@/routes/designs';
 import PartRatings from '@/features/circuits/PartRatings.vue';
+import MountPanel from './MountPanel.vue';
 import FormulaField from './FormulaField.vue';
 import type { SizeChoice } from './FormulaField.vue';
 
@@ -230,6 +231,13 @@ const moreOpen = ref(false);
             <!-- One of the system's parts: what it is rated for -->
             <PartRatings v-if="part.ref" :symbol="part.ref" />
         </section>
+
+        <!-- Where it fastens: standoffs, screws, nuts at its holes; snapped onto another (#152) -->
+        <MountPanel
+            v-if="part.shape === 'component'"
+            :plan="plan"
+            :name="name"
+        />
 
         <!-- Its size -->
         <section v-else class="space-y-1.5">

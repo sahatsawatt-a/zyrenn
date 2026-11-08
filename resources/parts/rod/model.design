@@ -1,0 +1,8 @@
+// Smooth rod
+// A hardened, ground and chromed steel rod, the smooth guide rod linear bearings run on in 3D printers and CNC machines, or a plain shaft; sized by its diameter d and length.
+// Common d: 6, 8 (the usual), 10, 12 mm, tolerance h6; cut to length with both ends chamfered 0.06d (0.5 mm at 8).
+// Origin: the centre of its bottom end; it stands up z for its length.
+let d = 8 from 2 to 25 step 1
+let length = 100 from 10 to 1000 step 1
+let c = 0.06 * d
+rod: revolve 0, 0; d / 2 - c, 0; d / 2, c; d / 2, length - c; d / 2 - c, length; 0, length sides 48 color #dde1e6

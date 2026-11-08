@@ -37,6 +37,10 @@ export type PartRecord = Omit<SymbolDef, 'art'> & {
     order: number;
     // Rated as another part is: the Uno's design as the Uno
     ratingsOf?: string;
+    // A mechanical part (#150): a servo, a bolt, a bearing -- and its group
+    // in a design's Parts library (designs/system/library.ts)
+    kind?: 'mechanical';
+    group?: string;
     // The values it comes in, as a series: E12 from 10 to 1M (in place of a list)
     values?: { series: string; from: string; to: string };
     // How its value is marked on it: bands, a code, print, its colour
@@ -72,6 +76,8 @@ export type PartRecord = Omit<SymbolDef, 'art'> & {
     capacity?: string;
     // A motor: how many times its running current it draws as it starts
     start?: number;
+    // A sensor module's own pull-up on its output, on the board ("10k")
+    pullUp?: string;
     // How near its value it is made: "5%" (a resistor's gold band)
     tolerance?: string;
     // What moves in its 3D, and what sets it on a circuit (motion.ts)

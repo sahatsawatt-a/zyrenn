@@ -1,0 +1,72 @@
+{
+    "id": "system:sg90",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "A small hobby servo that turns its horn to an angle you choose, 0–180°, and holds it: steering, a gripper, a pan-tilt head, a little robot arm. Brown to ground, red to 5 V, orange to a PWM pin.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "4.8 to 6 V"
+        },
+        {
+            "label": "Torque",
+            "value": "1.8 kg·cm at 4.8 V"
+        },
+        {
+            "label": "Speed",
+            "value": "0.1 s for 60° at 4.8 V"
+        },
+        {
+            "label": "Turns",
+            "value": "0 to 180°"
+        },
+        {
+            "label": "Signal",
+            "value": "a pulse every 20 ms: 0.5 ms for 0°, 2.4 ms for 180°"
+        },
+        {
+            "label": "Weight",
+            "value": "9 g"
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:sg90_horn",
+            "at": [-5.2, 0, 27],
+            "turn": [0, 0, 90]
+        },
+        "joint": {
+            "kind": "hinge",
+            "axis": "z",
+            "at": [-5.2, 0, 27],
+            "from": -90,
+            "to": 90,
+            "torque": 1.8,
+            "speed": 600
+        }
+    },
+    "mounts": [
+        {
+            "name": "tab_1",
+            "at": [13.9, 0, 15.9],
+            "facing": [0, 0, -1],
+            "d": 2,
+            "kind": "hole"
+        },
+        {
+            "name": "tab_2",
+            "at": [-13.9, 0, 15.9],
+            "facing": [0, 0, -1],
+            "d": 2,
+            "kind": "hole"
+        },
+        {
+            "name": "spline",
+            "at": [-5.2, 0, 27],
+            "facing": [0, 0, 1],
+            "d": 4.8,
+            "kind": "spline",
+            "teeth": 21
+        }
+    ]
+}

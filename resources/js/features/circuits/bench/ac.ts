@@ -95,7 +95,7 @@ const cycleBench = (items: Item[], state: BenchState): Bench => {
             }
         }
 
-        const some = (field: 'glow' | 'speed') =>
+        const some = (field: 'glow' | 'speed' | 'wiper') =>
             readings.some((each) => each[field] !== undefined)
                 ? { [field]: mean(readings.map((each) => each[field] ?? 0)) }
                 : {};
@@ -107,6 +107,7 @@ const cycleBench = (items: Item[], state: BenchState): Bench => {
             current: mean(amps),
             ...some('glow'),
             ...some('speed'),
+            ...some('wiper'),
             ac: {
                 rms: rms(volts),
                 current: rms(amps),
@@ -164,18 +165,18 @@ const cycleBench = (items: Item[], state: BenchState): Bench => {
     return {
         ok: true,
         parts,
-        pins: last.pins.map((pin) => ({
-            ...pin,
-            current: mean(
-                runs.map(
-                    (one) =>
-                        one.pins.find(
-                            (each) =>
-                                each.part === pin.part && each.pin === pin.pin,
-                        )?.current ?? 0,
-                ),
-            ),
-        })),
+        pins: last.pins.map((pin) => {
+            const of = (one: Bench) =>
+                one.pins.find(
+                    (each) => each.part === pin.part && each.pin === pin.pin,
+                );
+
+            return {
+                ...pin,
+                level: mean(runs.map((one) => of(one)?.level ?? 0)),
+                current: mean(runs.map((one) => of(one)?.current ?? 0)),
+            };
+        }),
         volts: new Map(
             [...last.volts.keys()].map((key) => [
                 key,

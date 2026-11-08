@@ -2,8 +2,6 @@
 import { onClickOutside, onKeyStroke } from '@vueuse/core';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import {
-    BufferAttribute,
-    BufferGeometry,
     EdgesGeometry,
     Group,
     LineBasicMaterial,
@@ -15,10 +13,16 @@ import {
     Vector2,
 } from 'three';
 import type { Object3D } from 'three';
-import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useModelStage } from '@/components/model/useModelStage';
 import { MODEL_COLOR } from '@/lib/models';
-import type { Built, MeshData } from '../engine/build';
+import type { Built } from '../engine/build';
+import {
+    addPieces as addDesignPieces,
+    geometryOf,
+    letGo,
+    paintOf,
+    shaded,
+} from '../engine/meshes';
 import type { HandleChange, HandleMode } from '../composables/useHandles';
 import { useHandles } from '../composables/useHandles';
 import type { Part } from '../lang/evaluate';
@@ -100,80 +104,12 @@ const handles = useHandles({
     changed: (change) => emit('change', change),
 });
 
-const geometryOf = (mesh: MeshData) => {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3));
-    geometry.setIndex(new BufferAttribute(mesh.index, 1));
-
-    return geometry;
-};
-
-/**
- * How a colour is drawn: "#rrggbbaa" says how solid it is, seen through to
- * what is inside it -- an LED's clear epoxy round its leads.
- */
-const paintOf = (colour: string, solid = 1) => {
-    const alpha = colour.length === 9 ? parseInt(colour.slice(7), 16) / 255 : 1;
-    const opacity = alpha * solid;
-
-    return {
-        color: colour.slice(0, 7),
-        ...(opacity < 1
-            ? { transparent: true, opacity, depthWrite: false }
-            : {}),
-    };
-};
-
-/** Flat faces flat, round ones smooth. */
-const shaded = (mesh: MeshData) => {
-    const plain = geometryOf(mesh);
-    const creased = toCreasedNormals(plain, Math.PI / 6);
-    plain.dispose();
-
-    return creased;
-};
-
-const letGo = (object: Object3D | null) =>
-    object?.traverse((part) => {
-        if (part instanceof Mesh || part instanceof LineSegments) {
-            part.geometry.dispose();
-            (part.material as { dispose: () => void }).dispose();
-        }
-    });
-
 /** Framed again when the next build is drawn: something new is beside it. */
 let frameWhenBuilt = false;
 
-/** A design's pieces, a mesh for each colour, and its see-through parts over them. */
-const addPieces = (into: Group, built: Built) => {
-    for (const piece of built.pieces) {
-        into.add(
-            new Mesh(
-                shaded(piece.mesh),
-                new MeshStandardMaterial({
-                    ...paintOf(piece.color || props.color || MODEL_COLOR),
-                    metalness: 0.1,
-                    roughness: 0.6,
-                }),
-            ),
-        );
-    }
-
-    for (const clear of built.clears ?? []) {
-        for (const piece of clear.pieces) {
-            into.add(
-                new Mesh(
-                    shaded(piece.mesh),
-                    new MeshStandardMaterial({
-                        ...paintOf(piece.color || props.color || MODEL_COLOR),
-                        metalness: 0.1,
-                        roughness: 0.25,
-                    }),
-                ),
-            );
-        }
-    }
-};
+/** A design's pieces, in the design's colour unless a part says. */
+const addPieces = (into: Group, built: Built) =>
+    addDesignPieces(into, built, props.color);
 
 // The pieces that move, as last drawn: posed again without a rebuild
 let movers: Mover[] = [];

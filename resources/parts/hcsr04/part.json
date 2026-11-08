@@ -23,5 +23,35 @@
             "label": "Echo",
             "value": "5 V, as long as the sound took there and back"
         }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-20.5, 0.8, 10.5],
+            "facing": [0, 1, 0],
+            "d": 2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [20.5, 0.8, 10.5],
+            "facing": [0, 1, 0],
+            "d": 2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_3",
+            "at": [20.5, 0.8, 25.5],
+            "facing": [0, 1, 0],
+            "d": 2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_4",
+            "at": [-20.5, 0.8, 25.5],
+            "facing": [0, 1, 0],
+            "d": 2,
+            "kind": "hole"
+        }
     ]
 }

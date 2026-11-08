@@ -1,5 +1,12 @@
 <script setup lang="ts">
-import { Download, HardDrive, LoaderCircle, Printer } from '@lucide/vue';
+import {
+    Download,
+    HardDrive,
+    ListOrdered,
+    LoaderCircle,
+    Printer,
+    Scissors,
+} from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -13,15 +20,21 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useMediaViewer } from '@/composables/useMediaViewer';
 import { driveFileLink, uploadToDrive } from '@/lib/drive';
+import BuildGuide from '../assembly/BuildGuide.vue';
+import PartsToMake from '../assembly/PartsToMake.vue';
 import type { DesignPlan } from '../composables/useDesign';
 import type { ExportFormat } from '../engine/export';
 
 // A design out, for printing: as STL or 3MF to the Drive or a download, or
-// handed straight to a slicer on this computer.
+// handed straight to a slicer on this computer; its build guide, and its
+// parts to make one by one.
 const props = defineProps<{ plan: DesignPlan }>();
 
 const viewer = useMediaViewer();
 const exporting = ref(false);
+// How it goes together (#156), and what of it is made to do so (#157)
+const guideOpen = ref(false);
+const makeOpen = ref(false);
 
 const fileOf = async (format: ExportFormat) => {
     const solid = props.plan.built.value?.solid;
@@ -103,6 +116,8 @@ const download = async (format: ExportFormat) => {
 </script>
 
 <template>
+    <BuildGuide v-model:open="guideOpen" :plan="plan" />
+    <PartsToMake v-model:open="makeOpen" :plan="plan" />
     <DropdownMenu>
         <DropdownMenuTrigger as-child>
             <Button
@@ -149,6 +164,20 @@ const download = async (format: ExportFormat) => {
                 @select="toDrive('glb')"
             >
                 <HardDrive class="size-4" /> GLB to the Drive
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuLabel>To make it</DropdownMenuLabel>
+            <DropdownMenuItem
+                data-test="export-guide"
+                @select="guideOpen = true"
+            >
+                <ListOrdered class="size-4" /> Build guide
+            </DropdownMenuItem>
+            <DropdownMenuItem
+                data-test="export-parts"
+                @select="makeOpen = true"
+            >
+                <Scissors class="size-4" /> Parts to make
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>To print now</DropdownMenuLabel>

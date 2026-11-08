@@ -1,0 +1,77 @@
+{
+    "id": "bb_ir_line",
+    "order": 16.6,
+    "label": "IR line sensor (TCRT5000)",
+    "hint": "IR line sensor (TCRT5000)",
+    "use": "Tells a dark line from a light floor a few millimetres under it, for line-following robots: its IR light shines down and a light floor sends it back. DO reads HIGH over a dark line and LOW over a light floor (its second light glows on light). AO gives the reflection as volts for analogRead: low on light, high on dark. Its knob sets where DO flips. Click it on the board to put it over a dark line.",
+    "schematic": "ir_line",
+    "ratings": [
+        {
+            "label": "Supply",
+            "value": "3.3 to 5 V, about 20 mA"
+        },
+        {
+            "label": "DO",
+            "value": "HIGH over a dark line (nothing comes back), LOW over a light floor -- an LM393 comparator with a 10 kΩ pull-up"
+        },
+        {
+            "label": "AO",
+            "value": "about 0.1 of VCC over white, 0.9 over black"
+        },
+        {
+            "label": "Distance",
+            "value": "1 to 25 mm above the floor, best at 2.5 mm"
+        },
+        {
+            "label": "Sensor",
+            "value": "TCRT5000: a 950 nm IR LED beside a phototransistor"
+        }
+    ],
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": [
+        "ir line sensor",
+        "line sensor",
+        "tcrt5000",
+        "line tracking sensor",
+        "ir sensor"
+    ],
+    "width": 100,
+    "height": 140,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 20,
+            "y": 140,
+            "side": "bottom",
+            "aliases": ["5V", "+"]
+        },
+        {
+            "name": "GND",
+            "x": 40,
+            "y": 140,
+            "side": "bottom",
+            "aliases": ["-"]
+        },
+        {
+            "name": "DO",
+            "x": 60,
+            "y": 140,
+            "side": "bottom",
+            "aliases": ["D0", "OUT"]
+        },
+        {
+            "name": "AO",
+            "x": 80,
+            "y": 140,
+            "side": "bottom",
+            "aliases": ["A0"]
+        }
+    ],
+    "sim": "irline",
+    "tint": "#1d4ed8"
+}

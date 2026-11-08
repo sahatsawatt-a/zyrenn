@@ -1,0 +1,21 @@
+// Socket head cap screw
+// An ISO 4762 (DIN 912) socket head cap screw in black-oxide steel: a round head with a hex socket for an Allen key, sized by its M size d and its length under the head.
+// Head dk = 1.5d + 1 (exact for M3 5.5, M4 7, M5 8.5, M6 10, M8 13; M2 3.75 for 3.8, M2.5 4.6 for 4.5); head height k = d (exact).
+// Hex key s rounded to 0.5: M2 1.5, M2.5 2, M3 2.5, M4 3, M5 4, M6 5, M8 6 (all exact); socket depth 0.5d (ISO t: M3 1.3, here 1.5).
+// Coarse pitch p = max(0.1d + 0.2, 0.15d + 0.05): M2 0.4, M2.5 0.45, M3 0.5, M5 0.8, M8 1.25 exact; M4 0.65 for 0.7, M6 0.95 for 1.
+// The thread is drawn cheaply: rings a pitch apart on a core at the minor diameter, not a helix. It runs b = 2d + 12 at most (ISO's b), the rest a plain shank.
+// Origin: the centre of the underside of the head, where it seats; the head up +z, the shank down -z for its length.
+let d = 3 from 2 to 8 step 0.5
+let length = 10 from 3 to 80 step 1
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let dk = 1.5 * d + 1 - 0.25 * max(0, 3 - d)
+let s = round(1.6 * d - 0.2 * max(0, d - 6)) / 2
+let b = min(length, 2 * d + 12)
+let rings = max(1, floor(b / p) - 1)
+let c = 0.08 * d
+head: revolve 0, 0; dk / 2 - c / 2, 0; dk / 2, c / 2; dk / 2, d - c; dk / 2 - c, d; 0, d sides 36 color #2b2b2f
+socket: hole cylinder s / cos(pi / 6), 0.5 * d sides 6 at 0, 0, 0.5 * d + 0.01 color #141416
+socket_cone: hole cone 0.01, s, 0.25 * s at 0, 0, 0.5 * d - 0.25 * s + 0.01 color #141416
+shank: cylinder d, max(0.01, length - b) sides 24 at 0, 0, -max(0.01, length - b) color #2b2b2f
+core: cylinder d - 1.0825 * p, b sides 16 at 0, 0, -length color #26262a
+thread: cylinder d, 0.5 * p sides 16 at 0, 0, -length + 0.5 * p + (rings - 1) * p / 2 repeat rings every p along z color #2f2f34

@@ -1,0 +1,66 @@
+{
+    "id": "bb_relay",
+    "order": 14.5,
+    "label": "Relay module, 1 channel, 5 V (on LOW)",
+    "hint": "Relay module, 1 channel, 5 V (on LOW)",
+    "ratingsOf": "system:relay_module_1",
+    "use": "Switches something with a supply of its own -- a pump, a lamp, a fan -- on its screw terminals: COM joined to NO while it is on, to NC while it is off. This kind switches on while IN is LOW, through an optocoupler, so a board's pin needs no more than a few mA. Its coil needs 5 V on VCC: on an ESP32, from VIN, not 3V3. Joined to nothing, IN is off.",
+    "limits": {
+        "voltage": "5.5V"
+    },
+    "needs": {
+        "voltage": "4V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "K",
+    "aliases": ["relay module", "srd-05vdc", "relay board"],
+    "width": 200,
+    "height": 100,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 40,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["DC+", "5V", "+"]
+        },
+        {
+            "name": "GND",
+            "x": 60,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["DC-", "-"]
+        },
+        {
+            "name": "IN",
+            "x": 80,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["IN1", "SIG", "S"]
+        },
+        {
+            "name": "NO",
+            "x": 200,
+            "y": 20,
+            "side": "right"
+        },
+        {
+            "name": "COM",
+            "x": 200,
+            "y": 40,
+            "side": "right"
+        },
+        {
+            "name": "NC",
+            "x": 200,
+            "y": 60,
+            "side": "right"
+        }
+    ],
+    "sim": "relay",
+    "tint": "#2563eb"
+}

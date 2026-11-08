@@ -48,6 +48,8 @@ class GetDesign extends DesignTool
             ...$this->summary($design),
             'source' => $design->source,
             ...$this->outline($design),
+            // A robot's program as blocks (#153), made on its Robot view: only how big
+            ...($design->program ? ['program' => Design::blockCount($design->program).' blocks, on its Robot view’s Program'] : []),
         ];
 
         if (! ($validated['image'] ?? false)) {

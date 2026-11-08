@@ -1,0 +1,51 @@
+{
+    "id": "system:corner_2020",
+    "kind": "mechanical",
+    "group": "Frames and brackets",
+    "use": "Joins two 2020 profiles at a right angle and keeps them square: an M5 screw and T-nut through each leg.",
+    "ratings": [
+        {
+            "label": "Fits",
+            "value": "2020 profile, 6 mm slot"
+        },
+        {
+            "label": "Material",
+            "value": "Cast aluminium"
+        },
+        {
+            "label": "Screws",
+            "value": "M5 × 8–10 with T-nuts"
+        }
+    ],
+    "sizes": [],
+    "mounts": [
+        {
+            "name": "flat",
+            "at": [11.75, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 5.5,
+            "kind": "hole"
+        },
+        {
+            "name": "flat_top",
+            "at": [11.75, 0, 3.5],
+            "facing": [0, 0, 1],
+            "d": 5.5,
+            "kind": "hole"
+        },
+        {
+            "name": "up",
+            "at": [0, 0, 11.75],
+            "facing": [-1, 0, 0],
+            "d": 5.5,
+            "kind": "hole"
+        },
+        {
+            "name": "up_top",
+            "at": [3.5, 0, 11.75],
+            "facing": [1, 0, 0],
+            "d": 5.5,
+            "kind": "hole"
+        }
+    ]
+}

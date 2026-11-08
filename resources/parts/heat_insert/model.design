@@ -1,0 +1,18 @@
+// Heat-set insert
+// A knurled brass threaded insert, the kind pressed into a 3D print with a soldering iron: it melts in, the plastic flows into its knurls, and a screw then threads into brass instead of plastic. For M size d.
+// Sizes as the common Ruthex / CNC Kitchen standard ones: M2 × 4, M2.5 × 5.7, M3 × 5.7 (and short M3 × 3, × 4), M4 × 8.1, M5 × 9.5.
+// Outside od = 1.2d + 1: M2 3.4, M3 4.6, M4 5.8, M5 7 (theirs 3.6, 4.6–4.7, 6.3, 7.1); it goes into a hole about 0.6 mm smaller (M3: 4.0).
+// Two knurled bands of 18 ridges, the upper turned half a ridge, a plain waist between them and a smooth tapered lead-in below; the real knurls run slanted, both ways. The thread is a plain hole at the minor diameter.
+// Origin: the centre of its bottom (lead-in) face; it is pressed in top-up, its top face flush with the print's surface.
+let d = 3 from 2 to 6 step 0.5
+let length = 5.7 from 3 to 13 step 0.1
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+let od = 1.2 * d + 1
+let ko = od / 2
+let ki = 0.44 * od
+lead_in: cone od - 0.12 * od - 0.4, od - 0.12 * od, 0.2 * length sides 32 color #c9a24a
+knurl_low: prism ko * 1, ko * 0; ki * 0.9848, ki * 0.1736; ko * 0.9397, ko * 0.342; ki * 0.866, ki * 0.5; ko * 0.766, ko * 0.6428; ki * 0.6428, ki * 0.766; ko * 0.5, ko * 0.866; ki * 0.342, ki * 0.9397; ko * 0.1736, ko * 0.9848; ki * 0, ki * 1; ko * -0.1736, ko * 0.9848; ki * -0.342, ki * 0.9397; ko * -0.5, ko * 0.866; ki * -0.6428, ki * 0.766; ko * -0.766, ko * 0.6428; ki * -0.866, ki * 0.5; ko * -0.9397, ko * 0.342; ki * -0.9848, ki * 0.1736; ko * -1, ko * 0; ki * -0.9848, ki * -0.1736; ko * -0.9397, ko * -0.342; ki * -0.866, ki * -0.5; ko * -0.766, ko * -0.6428; ki * -0.6428, ki * -0.766; ko * -0.5, ko * -0.866; ki * -0.342, ki * -0.9397; ko * -0.1736, ko * -0.9848; ki * 0, ki * -1; ko * 0.1736, ko * -0.9848; ki * 0.342, ki * -0.9397; ko * 0.5, ko * -0.866; ki * 0.6428, ki * -0.766; ko * 0.766, ko * -0.6428; ki * 0.866, ki * -0.5; ko * 0.9397, ko * -0.342; ki * 0.9848, ki * -0.1736 height 0.33 * length at 0, 0, 0.2 * length color #c9a24a
+waist: cylinder od - 0.14 * od, 0.1 * length sides 32 at 0, 0, 0.53 * length color #bf9741
+knurl_high: prism ko * 1, ko * 0; ki * 0.9848, ki * 0.1736; ko * 0.9397, ko * 0.342; ki * 0.866, ki * 0.5; ko * 0.766, ko * 0.6428; ki * 0.6428, ki * 0.766; ko * 0.5, ko * 0.866; ki * 0.342, ki * 0.9397; ko * 0.1736, ko * 0.9848; ki * 0, ki * 1; ko * -0.1736, ko * 0.9848; ki * -0.342, ki * 0.9397; ko * -0.5, ko * 0.866; ki * -0.6428, ki * 0.766; ko * -0.766, ko * 0.6428; ki * -0.866, ki * 0.5; ko * -0.9397, ko * 0.342; ki * -0.9848, ki * 0.1736; ko * -1, ko * 0; ki * -0.9848, ki * -0.1736; ko * -0.9397, ko * -0.342; ki * -0.866, ki * -0.5; ko * -0.766, ko * -0.6428; ki * -0.6428, ki * -0.766; ko * -0.5, ko * -0.866; ki * -0.342, ki * -0.9397; ko * -0.1736, ko * -0.9848; ki * 0, ki * -1; ko * 0.1736, ko * -0.9848; ki * 0.342, ki * -0.9397; ko * 0.5, ko * -0.866; ki * 0.6428, ki * -0.766; ko * 0.766, ko * -0.6428; ki * 0.866, ki * -0.5; ko * 0.9397, ko * -0.342; ki * 0.9848, ki * -0.1736 height 0.37 * length at 0, 0, 0.63 * length turn 0, 0, 10 color #c9a24a
+bore: hole cylinder d - 1.0825 * p, length + 0.02 sides 24 at 0, 0, -0.01 color #a07d33
+sink: hole cone d - 1.0825 * p, 1.08 * d, 0.5 * p at 0, 0, length - 0.5 * p + 0.01 color #a98637

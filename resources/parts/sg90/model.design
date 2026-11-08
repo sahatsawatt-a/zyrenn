@@ -1,0 +1,35 @@
+// SG90 micro servo
+// TowerPro's SG90, the blue 9 g micro servo, standing on its bottom: its 22.2 × 11.8 mm case 22.7 mm tall in three pieces, the two mounting tabs 32.2 mm across with their slotted 2 mm holes, the round gear tower with its white 21-tooth output spline near one end (-x), the printed label on its front (-y), and its brown, red and orange lead leaving the other end
+// Sizes from TowerPro's SG90 drawing: tabs 2.5 mm thick, 15.9 mm up; the spline 4.8 mm across, 5.9 mm in from the end. Its own horn is system:sg90_horn, its hub on the spline at -5.2, 0, 27, turning about z.
+let l = 22.2
+let w = 11.8
+let out = -l / 2 + 5.9
+base: box l, w, 4 round 0.6 color #2558c4
+middle: box l, w, 14.4 round 0.4 at 0, 0, 4 color #2a62d4
+top: box l, w, 4.3 round 0.6 at 0, 0, 18.4 color #2558c4
+// The tabs, each with its screw hole and the slit out to its end
+tabs: box 32.2, w, 2.5 round 0.8 at 0, 0, 15.9 color #2a62d4
+tab_holes: hole cylinder 2, 4 sides 20 at 13.9, 0, 15 mirror x
+tab_slits: hole box 3, 0.9, 4 at 15.4, 0, 15 mirror x
+// Where its pieces meet, a fine line round it
+seam_low: hole box l + 1, w + 1, 0.25 at 0, 0, 3.9
+seam_low_in: box l - 0.5, w - 0.5, 0.25 at 0, 0, 3.9 color #1b4396
+seam_high: hole box l + 1, w + 1, 0.25 at 0, 0, 18.4
+seam_high_in: box l - 0.5, w - 0.5, 0.25 at 0, 0, 18.4 color #1b4396
+// On top: the tower round the output, the smaller bump over the next gear, the white spline and its screw hole
+tower: cylinder w, 4 sides 48 at out, 0, 22.7 color #2a62d4
+bump: cylinder 6, 2.2 sides 32 at out + 6.3, 0, 22.7 color #2a62d4
+spline: cylinder 4.8, 3 sides 21 at out, 0, 26.7 color #f4f4f0
+spline_bore: hole cylinder 1.6, 2 sides 16 at out, 0, 28
+// The two long screws that hold it together, their heads under it
+screws: hole cylinder 2.4, 0.6 sides 20 at 8.4, 0, -0.1 mirror x
+screw_heads: cylinder 2, 0.4 sides 20 at 8.4, 0, 0.1 mirror x color #9ca3af
+// Its label, on the front
+brand: text "TowerPro" size 2.2 depth 0.05 at 0.5, -w / 2, 12.6 turn 90, 0, 0 color #e8eefc
+model: text "SG90 9g" size 3 depth 0.05 at 0.5, -w / 2, 8.6 turn 90, 0, 0 color #ffffff
+kind: text "MICRO SERVO" size 1.4 depth 0.05 at 0.5, -w / 2, 5.9 turn 90, 0, 0 color #c7d6f5
+// The lead: three wires side by side out of the far end, down to the table
+sleeve: box 2, 3.8, 2 round 0.4 at l / 2 + 0.8, 0, 3.4 color #1b4396
+lead_brown: tube l / 2, -1, 4.4; l / 2 + 5, -1, 4.4; l / 2 + 9, -1, 2.2; l / 2 + 13, -1, 0.5; l / 2 + 22, -1, 0.5 thick 1 sides 12 color #6b3a1f
+lead_red: tube l / 2, 0, 4.4; l / 2 + 5, 0, 4.4; l / 2 + 9, 0, 2.2; l / 2 + 13, 0, 0.5; l / 2 + 22, 0, 0.5 thick 1 sides 12 color #d42020
+lead_orange: tube l / 2, 1, 4.4; l / 2 + 5, 1, 4.4; l / 2 + 9, 1, 2.2; l / 2 + 13, 1, 0.5; l / 2 + 22, 1, 0.5 thick 1 sides 12 color #f08a1c

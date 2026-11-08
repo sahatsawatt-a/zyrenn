@@ -1,0 +1,13 @@
+// T-nut for 2020
+// A hammer-head drop-in T-nut for 2020 aluminium profile (6 mm slot), zinc-plated steel: dropped into the slot from the front, it turns a quarter as the screw is tightened and its wings bear on the slot's lips. For M size d (M3, M4 or M5).
+// Across the slot: a neck 5.6 wide that sits in the 6.2 opening, wings 10.4 wide bearing on the 1.8 lips, then sides sloping at 45° to 5 wide at the bottom, as the slot's own; 10 long along the slot; 5.3 deep in all.
+// Two opposite corners cut away across, so it drops in and turns; these are its usual sizes, near enough to scale (makers differ by a few tenths).
+// The thread is a plain hole at the minor diameter (coarse pitch p = max(0.1d + 0.2, 0.15d + 0.05)).
+// Origin: the centre of its top face, which lies level with the profile's outer face when it is in the slot; it hangs down -z, the slot along y.
+let d = 5 from 3 to 5 step 0.5
+let p = max(0.1 * d + 0.2, 0.15 * d + 0.05)
+body: prism -2.8, 0; 2.8, 0; 2.8, -1.8; 5.2, -1.8; 5.2, -2.6; 2.5, -5.3; -2.5, -5.3; -5.2, -2.6; -5.2, -1.8; -2.8, -1.8 height 10 turn 90, 0, 0 at 0, 5, 0 color #bcc3cb
+corner: hole box 8, 8, 8 at 6.4, 6.4, -6 turn 0, 0, 45 color #aab1ba
+corner_2: hole box 8, 8, 8 at -6.4, -6.4, -6 turn 0, 0, 45 color #aab1ba
+bore: hole cylinder d - 1.0825 * p, 5.5 sides 24 at 0, 0, -5.4 color #8f969f
+sink: hole cone d - 1.0825 * p, 1.1 * d, 0.5 * p at 0, 0, -0.5 * p + 0.01 color #9aa1aa

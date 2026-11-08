@@ -1,0 +1,53 @@
+{
+    "id": "system:sg90_horn",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "The arm that pushes onto an SG90's spline and turns with it: hook a pushrod into one of its holes, or screw a part to it.",
+    "ratings": [
+        {
+            "label": "Fits",
+            "value": "SG90 and MG90S, 21-tooth spline 4.8 mm"
+        },
+        {
+            "label": "Length",
+            "value": "32 mm tip to tip"
+        },
+        {
+            "label": "Holes",
+            "value": "1 mm, six on each arm, 1.8 mm apart"
+        }
+    ],
+    "piece": true,
+    "mounts": [
+        {
+            "name": "spline",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 4.7,
+            "kind": "spline",
+            "teeth": 21,
+            "depth": 2.8
+        },
+        {
+            "name": "screw",
+            "at": [0, 0, 3.6],
+            "facing": [0, 0, 1],
+            "d": 2.1,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_1",
+            "at": [14.2, 0, 3.6],
+            "facing": [0, 0, 1],
+            "d": 1,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_2",
+            "at": [-14.2, 0, 3.6],
+            "facing": [0, 0, 1],
+            "d": 1,
+            "kind": "hole"
+        }
+    ]
+}

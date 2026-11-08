@@ -1,0 +1,61 @@
+{
+    "id": "bb_hcsr04",
+    "order": 16.3,
+    "label": "Ultrasonic distance sensor (HC-SR04)",
+    "hint": "Ultrasonic distance sensor (HC-SR04)",
+    "ratingsOf": "system:hcsr04",
+    "use": "Measures how far away something is, by sound: a 10 µs pulse on TRIG sends a chirp, and ECHO stays HIGH until it comes back -- 58 µs a centimetre, read with pulseIn(). Nothing within 4 m: ECHO falls after 38 ms. Set what is in front of it with its slider in the breadboard panel.",
+    "schematic": "hcsr04",
+    "limits": {
+        "voltage": "5.5V"
+    },
+    "needs": {
+        "voltage": "4.5V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": [
+        "hc-sr04",
+        "hcsr04",
+        "ultrasonic sensor",
+        "distance sensor",
+        "sonar"
+    ],
+    "width": 160,
+    "height": 100,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 40,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["5V", "+"]
+        },
+        {
+            "name": "TRIG",
+            "x": 60,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["TRIGGER"]
+        },
+        {
+            "name": "ECHO",
+            "x": 80,
+            "y": 100,
+            "side": "bottom"
+        },
+        {
+            "name": "GND",
+            "x": 100,
+            "y": 100,
+            "side": "bottom",
+            "aliases": ["-"]
+        }
+    ],
+    "sim": "ultrasonic",
+    "tint": "#1d4ed8"
+}

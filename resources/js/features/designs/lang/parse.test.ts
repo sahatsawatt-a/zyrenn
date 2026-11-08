@@ -13,6 +13,10 @@ describe('parseDesign', () => {
         expect([...new Set(read.problems.map((p) => p.line))]).toEqual(
             c.problems,
         );
+
+        if ('robot' in c) {
+            expect(read.robot).toEqual(c.robot);
+        }
     });
 
     it('says what is wrong in words', () => {

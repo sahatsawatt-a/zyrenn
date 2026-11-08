@@ -1,0 +1,67 @@
+{
+    "id": "system:mg996r_horn",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "The white cross horn that pushes onto an MG996R's spline and turns with it: four arms with holes to fix a bracket or hook a pushrod to.",
+    "ratings": [
+        {
+            "label": "Fits",
+            "value": "MG996R and other 25-tooth standard servos, spline 5.8 mm"
+        },
+        {
+            "label": "Size",
+            "value": "38 mm along its long arms, 30 mm along its short ones"
+        },
+        {
+            "label": "Holes",
+            "value": "1.5 mm, 2.5 mm apart"
+        }
+    ],
+    "piece": true,
+    "mounts": [
+        {
+            "name": "spline",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 5.9,
+            "kind": "spline",
+            "teeth": 25,
+            "depth": 4.2
+        },
+        {
+            "name": "screw",
+            "at": [0, 0, 6],
+            "facing": [0, 0, 1],
+            "d": 3.1,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_1",
+            "at": [16.8, 0, 6],
+            "facing": [0, 0, 1],
+            "d": 1.5,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_2",
+            "at": [-16.8, 0, 6],
+            "facing": [0, 0, 1],
+            "d": 1.5,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_3",
+            "at": [0, 12.8, 6],
+            "facing": [0, 0, 1],
+            "d": 1.5,
+            "kind": "hole"
+        },
+        {
+            "name": "arm_4",
+            "at": [0, -12.8, 6],
+            "facing": [0, 0, 1],
+            "d": 1.5,
+            "kind": "hole"
+        }
+    ]
+}

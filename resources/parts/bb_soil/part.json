@@ -1,0 +1,58 @@
+{
+    "id": "bb_soil",
+    "order": 16.2,
+    "label": "Capacitive soil moisture sensor",
+    "hint": "Capacitive soil moisture sensor",
+    "use": "Tells how wet the soil is, as volts on AOUT read with analogRead: about 2.8 V in dry air, down to about 1.2 V in water -- each sensor a little different, so read yours dry and in water and work between the two. It measures through its coat, so nothing bare rusts. Push it in no deeper than the white line. Set how wet it is with its slider in the breadboard panel.",
+    "ratings": [
+        { "label": "Supply", "value": "3.3 to 5.5 V" },
+        { "label": "Current", "value": "about 5 mA" },
+        { "label": "Output", "value": "about 2.8 V dry to 1.2 V in water" },
+        { "label": "Size", "value": "98 × 23 mm" },
+        { "label": "Pins", "value": "GND, VCC, AOUT" }
+    ],
+    "limits": {
+        "voltage": "5.5V"
+    },
+    "needs": {
+        "voltage": "3.3V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": [
+        "soil moisture sensor",
+        "moisture sensor",
+        "capacitive soil moisture sensor"
+    ],
+    "width": 80,
+    "height": 200,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "GND",
+            "x": 20,
+            "y": 200,
+            "side": "bottom",
+            "aliases": ["-"]
+        },
+        {
+            "name": "VCC",
+            "x": 40,
+            "y": 200,
+            "side": "bottom",
+            "aliases": ["5V", "3V3", "+"]
+        },
+        {
+            "name": "AOUT",
+            "x": 60,
+            "y": 200,
+            "side": "bottom",
+            "aliases": ["AO", "OUT", "SIG", "A"]
+        }
+    ],
+    "sim": "soil",
+    "tint": "#111827"
+}

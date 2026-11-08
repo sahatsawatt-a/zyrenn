@@ -1,0 +1,53 @@
+// Omni wheel
+// A double-row omni wheel, standing on its rollers with its axle along y: two aluminium hubs back to back, each with eight black rubber rollers on pins square to the axle, the second row turned half a roller so one always touches the floor. It drives forward like a wheel and slides freely sideways: three at 120° make a kiwi drive, four at 90° an X drive.
+// Sizes from the common 58–60 mm hobby omni wheel (60 × 25 mm, 2 × 8 rollers 11 mm across and 17 long); the rollers' outsides lie on the wheel's round. Each roller and the lug between it and the next is its own line: there is no repeat round a circle.
+// Origin: under the middle of the wheel, on the floor; its middle at 0, 0, d / 2, the axle along y, the hub's inner face (-y) taking the motor's shaft.
+let d = 60 from 40 to 120 step 1
+let bore = 4 from 2 to 8 step 0.5
+let k = d / 60
+let r = d / 2
+let row = 6.25 * k
+let half = 12.5 * k
+// The two hubs and their joining boss
+hubs: cylinder 40 * k, 4 * k sides 64 at 0, row + 2 * k, r turn 90, 0, 0 mirror y color #c5cad1
+hub_rims: cylinder 30 * k, 0.6 * k hole 26 * k sides 64 at 0, row + 2.3 * k, r turn 90, 0, 0 mirror y color #aab0b8
+boss: cylinder 14 * k, 2 * half sides 48 at 0, -half, r turn -90, 0, 0 color #b9bec6
+lightening: hole cylinder 7 * k, 2 * half + 2 sides 32 at 0, -half - 1, r + 11 * k turn -90, 0, 0 color #9aa1aa
+lightening_2: hole cylinder 7 * k, 2 * half + 2 sides 32 at 0, -half - 1, r - 11 * k turn -90, 0, 0 color #9aa1aa
+lightening_3: hole cylinder 7 * k, 2 * half + 2 sides 32 at 11 * k, -half - 1, r turn -90, 0, 0 mirror x color #9aa1aa
+bore: hole cylinder bore, 2 * half + 2 sides 32 at 0, -half - 1, r turn -90, 0, 0
+set_screw: hole cylinder 2.5, 8 * k sides 20 at 0, -half + 3.5 * k, r
+grub: cylinder 2.4, 7 * k - bore / 2 - 0.5 sides 20 at 0, -half + 3.5 * k, r + bore / 2 + 0.5 color #232427
+// The rollers, each between two lugs that hold its pin
+roller_1_1: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 0 * k, -row, r + 24.5 * k turn 0, 90, 0 color #2b2b2f
+lug_1_1: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 7.271 * k, -row, r + 17.554 * k turn 0, 22.5, 0 color #c5cad1
+roller_1_2: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 17.324 * k, -row, r + 17.324 * k turn 0, 135, 0 color #2b2b2f
+lug_1_2: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 17.554 * k, -row, r + 7.271 * k turn 0, 67.5, 0 color #c5cad1
+roller_1_3: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 24.5 * k, -row, r + 0 * k turn 0, 180, 0 color #2b2b2f
+lug_1_3: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 17.554 * k, -row, r + -7.271 * k turn 0, 112.5, 0 color #c5cad1
+roller_1_4: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 17.324 * k, -row, r + -17.324 * k turn 0, 225, 0 color #2b2b2f
+lug_1_4: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 7.271 * k, -row, r + -17.554 * k turn 0, 157.5, 0 color #c5cad1
+roller_1_5: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 0 * k, -row, r + -24.5 * k turn 0, 270, 0 color #2b2b2f
+lug_1_5: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -7.271 * k, -row, r + -17.554 * k turn 0, 202.5, 0 color #c5cad1
+roller_1_6: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -17.324 * k, -row, r + -17.324 * k turn 0, 315, 0 color #2b2b2f
+lug_1_6: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -17.554 * k, -row, r + -7.271 * k turn 0, 247.5, 0 color #c5cad1
+roller_1_7: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -24.5 * k, -row, r + 0 * k turn 0, 360, 0 color #2b2b2f
+lug_1_7: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -17.554 * k, -row, r + 7.271 * k turn 0, 292.5, 0 color #c5cad1
+roller_1_8: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -17.324 * k, -row, r + 17.324 * k turn 0, 405, 0 color #2b2b2f
+lug_1_8: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -7.271 * k, -row, r + 17.554 * k turn 0, 337.5, 0 color #c5cad1
+roller_2_1: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 9.376 * k, row, r + 22.635 * k turn 0, 112.5, 0 color #2b2b2f
+lug_2_1: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 13.435 * k, row, r + 13.435 * k turn 0, 45, 0 color #c5cad1
+roller_2_2: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 22.635 * k, row, r + 9.376 * k turn 0, 157.5, 0 color #2b2b2f
+lug_2_2: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 19 * k, row, r + 0 * k turn 0, 90, 0 color #c5cad1
+roller_2_3: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 22.635 * k, row, r + -9.376 * k turn 0, 202.5, 0 color #2b2b2f
+lug_2_3: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 13.435 * k, row, r + -13.435 * k turn 0, 135, 0 color #c5cad1
+roller_2_4: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at 9.376 * k, row, r + -22.635 * k turn 0, 247.5, 0 color #2b2b2f
+lug_2_4: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 0 * k, row, r + -19 * k turn 0, 180, 0 color #c5cad1
+roller_2_5: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -9.376 * k, row, r + -22.635 * k turn 0, 292.5, 0 color #2b2b2f
+lug_2_5: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -13.435 * k, row, r + -13.435 * k turn 0, 225, 0 color #c5cad1
+roller_2_6: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -22.635 * k, row, r + -9.376 * k turn 0, 337.5, 0 color #2b2b2f
+lug_2_6: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -19 * k, row, r + 0 * k turn 0, 270, 0 color #c5cad1
+roller_2_7: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -22.635 * k, row, r + 9.376 * k turn 0, 382.5, 0 color #2b2b2f
+lug_2_7: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at -13.435 * k, row, r + 13.435 * k turn 0, 315, 0 color #c5cad1
+roller_2_8: revolve 0 * k, -8.5 * k; 4.07 * k, -8.5 * k; 4.6 * k, -7 * k; 5.1 * k, -5 * k; 5.38 * k, -3 * k; 5.5 * k, 0 * k; 5.38 * k, 3 * k; 5.1 * k, 5 * k; 4.6 * k, 7 * k; 4.07 * k, 8.5 * k; 0 * k, 8.5 * k sides 32 at -9.376 * k, row, r + 22.635 * k turn 0, 427.5, 0 color #2b2b2f
+lug_2_8: box 3 * k, 5 * k, 7.5 * k round 0.6 * k at 0 * k, row, r + 19 * k turn 0, 360, 0 color #c5cad1

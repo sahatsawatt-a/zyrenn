@@ -1,0 +1,80 @@
+{
+    "id": "system:square_nut",
+    "kind": "mechanical",
+    "group": "Nuts and washers",
+    "use": "A thin square nut that slides into a printed slot, where its flat sides keep it from turning while the screw is tightened.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "DIN 562"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, zinc plated"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2",
+            "with": {
+                "d": 2
+            }
+        },
+        {
+            "label": "M2.5",
+            "with": {
+                "d": 2.5
+            }
+        },
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        },
+        {
+            "label": "M6",
+            "with": {
+                "d": 6
+            }
+        },
+        {
+            "label": "M8",
+            "with": {
+                "d": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "thread"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "m"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread"
+        }
+    ]
+}

@@ -2,6 +2,9 @@
 // 4 cells in series, 6 V: laid head to tail, each the other way round from the one beside it, a strap joining one's − to the next one's +; the red lead from the first +, the black from the last −, out of the same end
 holder: box 61, 57.5, 13 round 1.5 color #27272a
 inside: hole box 58, 54, 12 at 0, 0, 2 color #18181b
+// Two holes in its floor to screw it down, under the middle two cells, countersunk inside for M3 flat heads
+floor_holes: hole cylinder 3.2, 4 sides 24 at 7.25, 0, -1 mirror x color #18181b
+floor_sinks: hole cone 3.2, 6.4, 1.6 at 7.25, 0, 0.41 mirror x color #18181b
 divider: box 0.8, 54, 5 at 0, 0, 2 repeat 3 every 14.5 along x color #27272a
 plates_up: component system:battery_plate at -7.25, 27, 9.5 turn 90, 0, 0 repeat 2 every 29 along x
 springs_up: component system:battery_spring at -7.25, -27, 9.5 turn -90, 0, 0 repeat 2 every 29 along x

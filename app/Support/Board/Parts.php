@@ -25,9 +25,12 @@ final class Parts
      */
     public static function records(): array
     {
-        static $records;
+        static $records, $read;
 
-        if ($records === null) {
+        // Read again once a part is added: a long-running process (an MCP
+        // server) would otherwise never know of it
+        if ($records === null || $read !== self::stamp()) {
+            $read = self::stamp();
             $records = [];
 
             foreach (glob(resource_path('parts/*/part.json')) ?: [] as $file) {
@@ -48,6 +51,15 @@ final class Parts
         }
 
         return $records;
+    }
+
+    /** When the parts' folder last changed: a part added or taken away. */
+    public static function stamp(): int
+    {
+        $folder = resource_path('parts');
+        clearstatcache(true, $folder);
+
+        return (int) filemtime($folder);
     }
 
     /** The fields of a record an admin may change on the Parts page. */

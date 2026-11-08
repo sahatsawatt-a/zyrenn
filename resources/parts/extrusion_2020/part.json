@@ -1,0 +1,118 @@
+{
+    "id": "system:extrusion_2020",
+    "kind": "mechanical",
+    "group": "Frames and brackets",
+    "use": "20 × 20 aluminium T-slot profile: the frame of many 3D printers, robots and jigs, with T-nuts sliding in its slots to bolt things on anywhere.",
+    "ratings": [
+        {
+            "label": "Section",
+            "value": "20 × 20 mm, B-type, 6 mm slot"
+        },
+        {
+            "label": "Material",
+            "value": "Aluminium 6063-T5, anodised"
+        },
+        {
+            "label": "Centre hole",
+            "value": "4.2 mm (tap M5)"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "100 mm",
+            "with": {
+                "length": 100
+            }
+        },
+        {
+            "label": "200 mm",
+            "with": {
+                "length": 200
+            }
+        },
+        {
+            "label": "250 mm",
+            "with": {
+                "length": 250
+            }
+        },
+        {
+            "label": "300 mm",
+            "with": {
+                "length": 300
+            }
+        },
+        {
+            "label": "400 mm",
+            "with": {
+                "length": 400
+            }
+        },
+        {
+            "label": "500 mm",
+            "with": {
+                "length": 500
+            }
+        },
+        {
+            "label": "1000 mm",
+            "with": {
+                "length": 1000
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "end",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 5,
+            "kind": "thread",
+            "depth": 15
+        },
+        {
+            "name": "end_2",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": 5,
+            "kind": "thread",
+            "depth": 15
+        },
+        {
+            "name": "slot_x",
+            "at": [10, 0, "length / 2"],
+            "facing": [1, 0, 0],
+            "d": 6.2,
+            "kind": "slot",
+            "along": [0, 0, 1],
+            "length": "length"
+        },
+        {
+            "name": "slot_y",
+            "at": [0, 10, "length / 2"],
+            "facing": [0, 1, 0],
+            "d": 6.2,
+            "kind": "slot",
+            "along": [0, 0, 1],
+            "length": "length"
+        },
+        {
+            "name": "slot_nx",
+            "at": [-10, 0, "length / 2"],
+            "facing": [-1, 0, 0],
+            "d": 6.2,
+            "kind": "slot",
+            "along": [0, 0, 1],
+            "length": "length"
+        },
+        {
+            "name": "slot_ny",
+            "at": [0, -10, "length / 2"],
+            "facing": [0, -1, 0],
+            "d": 6.2,
+            "kind": "slot",
+            "along": [0, 0, 1],
+            "length": "length"
+        }
+    ]
+}

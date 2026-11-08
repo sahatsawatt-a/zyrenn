@@ -1,0 +1,71 @@
+{
+    "id": "system:t8_nut",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "piece": true,
+    "use": "The brass nut of a T8 lead screw: screw its flange to the carriage it moves; each turn of the screw moves it 8 mm.",
+    "ratings": [
+        {
+            "label": "Thread",
+            "value": "Tr8x8 (P2)"
+        },
+        {
+            "label": "Flange",
+            "value": "22 mm, 3.5 thick, 4 holes 3.5 mm on a 16 mm circle"
+        },
+        {
+            "label": "Barrel",
+            "value": "10.2 mm, 15 mm long overall"
+        },
+        {
+            "label": "Material",
+            "value": "Brass"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [8, 0, 3.5],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [0, 8, 3.5],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_3",
+            "at": [-8, 0, 3.5],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_4",
+            "at": [0, -8, 3.5],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 8,
+            "kind": "thread",
+            "depth": 15
+        },
+        {
+            "name": "top",
+            "at": [0, 0, 15],
+            "facing": [0, 0, 1],
+            "d": 8,
+            "kind": "thread",
+            "depth": 15
+        }
+    ]
+}

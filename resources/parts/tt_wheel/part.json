@@ -1,0 +1,31 @@
+{
+    "id": "system:tt_wheel",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "use": "The 65 mm rubber-tyred wheel that pushes onto a TT motor's shaft: two of them and a ball caster make a robot car.",
+    "ratings": [
+        {
+            "label": "Size",
+            "value": "65 mm across, 26 mm wide"
+        },
+        {
+            "label": "Fits",
+            "value": "TT motor shaft: 5.4 mm, flats 3.7 mm apart"
+        },
+        {
+            "label": "Distance a turn",
+            "value": "about 204 mm"
+        }
+    ],
+    "piece": true,
+    "mounts": [
+        {
+            "name": "bore",
+            "at": [0, -13, 32.5],
+            "facing": [0, -1, 0],
+            "d": 5.4,
+            "kind": "bore",
+            "depth": 8
+        }
+    ]
+}

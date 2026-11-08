@@ -1,0 +1,54 @@
+{
+    "id": "system:n20_motor",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "A tiny metal-geared motor for small robots, line followers and locks: 12 mm across, geared down for strength, some with an encoder on the back. Drive it through a motor driver such as a DRV8833 or TB6612.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3 to 12 V (6 V is usual)"
+        },
+        {
+            "label": "Size",
+            "value": "12 × 10 mm, 24 mm long without its shaft"
+        },
+        {
+            "label": "Gearing",
+            "value": "from 1:10 to 1:1000; at 1:100 about 300 rpm at 6 V"
+        },
+        {
+            "label": "Shaft",
+            "value": "3 mm D, 10 mm long"
+        },
+        {
+            "label": "Mounting",
+            "value": "two M1.6 holes 9 mm apart in its front"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "screw_1",
+            "at": [4.5, 0, 24],
+            "facing": [0, 0, 1],
+            "d": 1.6,
+            "kind": "thread",
+            "depth": 1.5
+        },
+        {
+            "name": "screw_2",
+            "at": [-4.5, 0, 24],
+            "facing": [0, 0, 1],
+            "d": 1.6,
+            "kind": "thread",
+            "depth": 1.5
+        },
+        {
+            "name": "shaft",
+            "at": [0, 0, 24.8],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "shaft",
+            "length": 10
+        }
+    ]
+}

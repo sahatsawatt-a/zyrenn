@@ -2,6 +2,7 @@
 // (its pins, buttons, knobs, time going by), and each part's reading, the
 // warnings and the fixes that come out.
 import type { Fix } from '../fixes';
+import type { WorldReading } from '../world';
 
 /**
  * What drives each Arduino pin, by "U1.D9": its volts as an output, null as
@@ -17,6 +18,9 @@ export type BenchState = {
     pulses?: Map<string, number>;
     // Push buttons held down just now, by item id
     pressed: Set<string>;
+    // What sensors sense, set from outside (a twin's world), by item id:
+    // over a PIR's click, an LDR's slider, a line sensor's click (world.ts)
+    world?: ReadonlyMap<string, WorldReading>;
     // How far each potentiometer is turned, 0 to 1, by item id
     knobs: Map<string, number>;
     // Time going by: each capacitor's charge, in volts from its first leg to
@@ -56,6 +60,8 @@ export type Trouble = {
 export type PartReading = {
     voltage: number;
     current: number;
+    // A potentiometer: the volts on its wiper, from ground
+    wiper?: number;
     // What is wrong with it, shown on the board where it is
     trouble?: Trouble[];
     // An LED: how brightly it glows, 0 to 1. A bulb: its light against its
@@ -92,11 +98,13 @@ export type Bench = {
     error?: string;
     // By item id
     parts: Map<string, PartReading>;
-    // Each Arduino pin that is wired, and what it is asked to give
+    // Each board pin that is wired: what the sketch drives it to (null, an
+    // input), the volts on it (what an input reads) and what it is asked to give
     pins: {
         part: string;
         pin: string;
         volts: number | null;
+        level: number;
         current: number;
     }[];
     // Volts on each part's pin, by "U1.D2", for an Arduino's inputs to read

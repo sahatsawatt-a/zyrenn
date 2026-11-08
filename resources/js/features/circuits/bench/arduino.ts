@@ -175,14 +175,15 @@ export const readBoard = (run: Run, part: Row) => {
             continue;
         }
 
+        const level = at(netOf(name, pin.name));
+
         arduinoPins.push({
             part: name,
             pin: pin.name,
             volts: drive,
+            level,
             current,
         });
-
-        const level = at(netOf(name, pin.name));
 
         // More than its pins take: a 5 V sensor on a 3.3 V board.
         // Brought down by two resistors, worked out for it

@@ -1,0 +1,80 @@
+{
+    "id": "system:lm8uu",
+    "kind": "mechanical",
+    "group": "Bearings and shafts",
+    "use": "A linear ball bearing that slides along a smooth 8 mm rod with almost no play: the carriages of 3D printers, plotters and small CNC machines.",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "Linear ball bushing, sealed"
+        },
+        {
+            "label": "Size",
+            "value": "8 × 15 × 24 mm"
+        },
+        {
+            "label": "Rod",
+            "value": "8 mm, h6"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "LM8UU (8 × 15 × 24)",
+            "with": {
+                "rod": 8,
+                "od": 15,
+                "length": 24
+            }
+        },
+        {
+            "label": "LM6UU (6 × 12 × 19)",
+            "with": {
+                "rod": 6,
+                "od": 12,
+                "length": 19
+            }
+        },
+        {
+            "label": "LM10UU (10 × 19 × 29)",
+            "with": {
+                "rod": 10,
+                "od": 19,
+                "length": 29
+            }
+        },
+        {
+            "label": "LM12UU (12 × 21 × 30)",
+            "with": {
+                "rod": 12,
+                "od": 21,
+                "length": 30
+            }
+        },
+        {
+            "label": "LM8LUU (8 × 15 × 45)",
+            "with": {
+                "rod": 8,
+                "od": 15,
+                "length": 45
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "rod",
+            "kind": "bore",
+            "depth": "length"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": "rod",
+            "kind": "bore",
+            "depth": "length"
+        }
+    ]
+}

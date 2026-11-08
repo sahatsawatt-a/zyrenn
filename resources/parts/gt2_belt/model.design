@@ -1,0 +1,33 @@
+// GT2 belt loop
+// A closed loop of GT2 timing belt, 6 mm wide, round two 20-tooth pulleys (system:gt2_pulley_20t or system:gt2_idler) whose centres are length apart: black rubber over glass-fibre cords, its 2 mm-pitch teeth on the inside. As a 3D printer's X or Y axis, or a robot's belt drive.
+// Sizes of GT2 (2GT) belt: 1.38 thick, the teeth 0.75 of it and about 1.1 wide, rounded; on a 20 T pulley its land lies on the 12.22 mm tips, its pitch line on the 12.73 mm round. The whole loop is 2 × length + 40 mm long (pitch length); buy the nearest closed belt or cut an open one.
+// Teeth line the straight runs (as many as fit, 2 mm apart) and wrap ten round each pulley, each its own line: there is no repeat round a circle.
+// Origin: half way between the pulleys' centres, at the belt's bottom edge; the pulleys' centres at x = ±length / 2, their axles along z. On a 20 T pulley standing at z 0 the belt's bottom edge is at z 8.5.
+let length = 100 from 20 to 600 step 1
+let teeth = floor(length / 2)
+// The back of the belt: half round each pulley, then the runs between
+ends: cylinder 13.48, 6 hole 12.22 sides 64 at 0, 0, 0 repeat 2 every length along x color #1b1b1d
+between: hole box length, 15, 8 at 0, 0, -1
+runs: box length, 0.63, 6 at 0, 6.425, 0 mirror y color #1b1b1d
+run_teeth: box 1.1, 0.75, 6 round 0.36 at 0, 5.735, 0 repeat teeth every 2 along x mirror y color #222224
+// The teeth round each pulley
+right_1: box 1.1, 0.75, 6 round 0.36 at length / 2 + 0.897, -5.664, 0 turn 0, 0, 9 color #222224
+right_2: box 1.1, 0.75, 6 round 0.36 at length / 2 + 2.604, -5.11, 0 turn 0, 0, 27 color #222224
+right_3: box 1.1, 0.75, 6 round 0.36 at length / 2 + 4.055, -4.055, 0 turn 0, 0, 45 color #222224
+right_4: box 1.1, 0.75, 6 round 0.36 at length / 2 + 5.11, -2.604, 0 turn 0, 0, 63 color #222224
+right_5: box 1.1, 0.75, 6 round 0.36 at length / 2 + 5.664, -0.897, 0 turn 0, 0, 81 color #222224
+right_6: box 1.1, 0.75, 6 round 0.36 at length / 2 + 5.664, 0.897, 0 turn 0, 0, 99 color #222224
+right_7: box 1.1, 0.75, 6 round 0.36 at length / 2 + 5.11, 2.604, 0 turn 0, 0, 117 color #222224
+right_8: box 1.1, 0.75, 6 round 0.36 at length / 2 + 4.055, 4.055, 0 turn 0, 0, 135 color #222224
+right_9: box 1.1, 0.75, 6 round 0.36 at length / 2 + 2.604, 5.11, 0 turn 0, 0, 153 color #222224
+right_10: box 1.1, 0.75, 6 round 0.36 at length / 2 + 0.897, 5.664, 0 turn 0, 0, 171 color #222224
+left_1: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 0.897, 5.664, 0 turn 0, 0, 189 color #222224
+left_2: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 2.604, 5.11, 0 turn 0, 0, 207 color #222224
+left_3: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 4.055, 4.055, 0 turn 0, 0, 225 color #222224
+left_4: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 5.11, 2.604, 0 turn 0, 0, 243 color #222224
+left_5: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 5.664, 0.897, 0 turn 0, 0, 261 color #222224
+left_6: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 5.664, -0.897, 0 turn 0, 0, 279 color #222224
+left_7: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 5.11, -2.604, 0 turn 0, 0, 297 color #222224
+left_8: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 4.055, -4.055, 0 turn 0, 0, 315 color #222224
+left_9: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 2.604, -5.11, 0 turn 0, 0, 333 color #222224
+left_10: box 1.1, 0.75, 6 round 0.36 at -length / 2 - 0.897, -5.664, 0 turn 0, 0, 351 color #222224

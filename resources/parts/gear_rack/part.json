@@ -1,0 +1,89 @@
+{
+    "id": "system:gear_rack",
+    "kind": "mechanical",
+    "group": "Pulleys and gears",
+    "use": "A straight toothed bar a spur gear of the same module runs along: rack and pinion, for a slide, a gripper's jaws or a steering link. One turn of the gear moves it π × m × the gear's teeth.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 53 basic rack, 20° pressure angle"
+        },
+        {
+            "label": "Pitch",
+            "value": "π × m (m1: 3.14 mm)"
+        },
+        {
+            "label": "Tooth height",
+            "value": "2.25 × m"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, two M3 holes underneath"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "m1, 20 teeth (63 mm)",
+            "with": {
+                "m": 1,
+                "teeth": 20,
+                "width": 6,
+                "back": 5
+            }
+        },
+        {
+            "label": "m1, 32 teeth (100 mm)",
+            "with": {
+                "m": 1,
+                "teeth": 32,
+                "width": 10,
+                "back": 9
+            }
+        },
+        {
+            "label": "m1, 64 teeth (201 mm)",
+            "with": {
+                "m": 1,
+                "teeth": 64,
+                "width": 10,
+                "back": 9
+            }
+        },
+        {
+            "label": "m1.5, 32 teeth (151 mm)",
+            "with": {
+                "m": 1.5,
+                "teeth": 32,
+                "width": 15,
+                "back": 13.5
+            }
+        },
+        {
+            "label": "m0.5, 40 teeth (63 mm)",
+            "with": {
+                "m": 0.5,
+                "teeth": 40,
+                "width": 4,
+                "back": 3
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": ["teeth * p / 4", 0, 0],
+            "facing": [0, 0, -1],
+            "d": 3,
+            "kind": "thread",
+            "depth": "min(6, 0.7 * back)"
+        },
+        {
+            "name": "hole_2",
+            "at": ["-teeth * p / 4", 0, 0],
+            "facing": [0, 0, -1],
+            "d": 3,
+            "kind": "thread",
+            "depth": "min(6, 0.7 * back)"
+        }
+    ]
+}

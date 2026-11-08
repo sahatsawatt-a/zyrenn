@@ -1,0 +1,74 @@
+{
+    "id": "system:nyloc_nut",
+    "kind": "mechanical",
+    "group": "Nuts and washers",
+    "use": "A lock nut whose nylon ring grips the thread, so it stays put under vibration without thread glue: wheels, pivots and anything that moves.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 10511 (DIN 985)"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, zinc plated, nylon insert"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2.5",
+            "with": {
+                "d": 2.5
+            }
+        },
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        },
+        {
+            "label": "M6",
+            "with": {
+                "d": 6
+            }
+        },
+        {
+            "label": "M8",
+            "with": {
+                "d": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "thread"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "h"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread"
+        }
+    ]
+}

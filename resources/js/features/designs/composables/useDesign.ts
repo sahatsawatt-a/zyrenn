@@ -4,6 +4,7 @@ import type { Built, Components } from '../engine/build';
 import { PLA_DENSITY } from '../engine/build';
 import { evaluateDesign } from '../lang/evaluate';
 import { KEYWORDS, UNITS, parseDesign } from '../lang/parse';
+import { undriven } from '../lang/robotDrives';
 import type { BasicShape, PartLine, Problem, SizeLine } from '../lang/parse';
 import {
     addPart,
@@ -23,6 +24,7 @@ import {
     sizeUses,
     written,
 } from '../lang/edit';
+import { renameInJoints } from '../lang/robotEdit';
 import type { Shape } from '../lang/evaluate';
 import type { HandleChange } from './useHandles';
 import { useTextHistory } from './useTextHistory';
@@ -115,7 +117,10 @@ export function useDesign(
     const asked = new Set(Object.keys(given));
     const wanted = computed(() =>
         read.value.parts.flatMap((part) =>
-            part.ref && !asked.has(part.ref) ? [part.ref] : [],
+            // The system's own parts are on the page already (system/index.ts)
+            part.ref && !asked.has(part.ref) && !part.ref.startsWith('system:')
+                ? [part.ref]
+                : [],
         ),
     );
     watch(
@@ -202,6 +207,9 @@ export function useDesign(
             (a, b) => a.line - b.line,
         ),
     );
+
+    /** What only moves on the screen: a joint nothing real moves (#166). Warned of, never refused. */
+    const warnings = computed<Problem[]>(() => undriven(read.value));
 
     /** Its size, volume and rough weight, from the last build. */
     const stats = computed(() => {
@@ -430,10 +438,14 @@ export function useDesign(
 
     /** A part called something else: still chosen, still hidden if it was. */
     const rename = (name: string, to: string) => {
-        source.value = changePart(source.value, name, (part) => ({
-            ...part,
-            name: to,
-        }));
+        source.value = renameInJoints(
+            changePart(source.value, name, (part) => ({
+                ...part,
+                name: to,
+            })),
+            name,
+            to,
+        );
         hidden.value = hidden.value.map((each) => (each === name ? to : each));
         select(to);
     };
@@ -600,6 +612,7 @@ export function useDesign(
         building,
         buildFailed,
         problems,
+        warnings,
         stats,
         cursorLine,
         selected,

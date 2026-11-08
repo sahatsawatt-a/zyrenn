@@ -1,0 +1,86 @@
+{
+    "id": "system:mg996r",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "A strong standard-size servo with metal gears: turns its horn to an angle, 0–180°, and holds it against a load, for robot arm joints, legs and steering. Give it its own 5–6 V supply that can deliver 2.5 A; brown to ground, red to power, orange to a PWM pin.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "4.8 to 7.2 V"
+        },
+        {
+            "label": "Torque",
+            "value": "9.4 kg·cm at 4.8 V, 11 kg·cm at 6 V"
+        },
+        {
+            "label": "Speed",
+            "value": "0.17 s for 60° at 4.8 V, 0.14 s at 6 V"
+        },
+        {
+            "label": "Current",
+            "value": "up to 2.5 A stalled at 6 V"
+        },
+        {
+            "label": "Turns",
+            "value": "0 to 180°"
+        },
+        {
+            "label": "Weight",
+            "value": "55 g"
+        }
+    ],
+    "kit": {
+        "moves": {
+            "ref": "system:mg996r_horn",
+            "at": [-10.35, 0, 39],
+            "turn": [0, 0, 0]
+        },
+        "joint": {
+            "kind": "hinge",
+            "axis": "z",
+            "at": [-10.35, 0, 39],
+            "from": -90,
+            "to": 90,
+            "torque": 9.4,
+            "speed": 350
+        }
+    },
+    "mounts": [
+        {
+            "name": "tab_1",
+            "at": [24.75, 5, 26.6],
+            "facing": [0, 0, -1],
+            "d": 4.6,
+            "kind": "hole"
+        },
+        {
+            "name": "tab_2",
+            "at": [24.75, -5, 26.6],
+            "facing": [0, 0, -1],
+            "d": 4.6,
+            "kind": "hole"
+        },
+        {
+            "name": "tab_3",
+            "at": [-24.75, 5, 26.6],
+            "facing": [0, 0, -1],
+            "d": 4.6,
+            "kind": "hole"
+        },
+        {
+            "name": "tab_4",
+            "at": [-24.75, -5, 26.6],
+            "facing": [0, 0, -1],
+            "d": 4.6,
+            "kind": "hole"
+        },
+        {
+            "name": "spline",
+            "at": [-10.35, 0, 39],
+            "facing": [0, 0, 1],
+            "d": 5.8,
+            "kind": "spline",
+            "teeth": 25
+        }
+    ]
+}

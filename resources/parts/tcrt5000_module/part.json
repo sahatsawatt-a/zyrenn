@@ -1,0 +1,32 @@
+{
+    "id": "system:tcrt5000_module",
+    "group": "Electronics",
+    "use": "Sees a dark line on a light floor for a line-following robot: DO goes high over a black line (its pot sets where), AO gives how much IR comes back. Mount it 2–10 mm over the floor; use two or more side by side.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3.3 to 5 V"
+        },
+        {
+            "label": "Outputs",
+            "value": "DO (digital), AO (analog)"
+        },
+        {
+            "label": "Range",
+            "value": "1 to 25 mm, best 2.5 mm"
+        },
+        {
+            "label": "Size",
+            "value": "32 × 14 mm, one 3 mm hole"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole",
+            "at": [2, 0, 1.6],
+            "facing": [0, 0, 1],
+            "d": 3,
+            "kind": "hole"
+        }
+    ]
+}

@@ -30,6 +30,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $preview
  * @property int $revision
  * @property string|null $system_name the system's own design it stands in for, "system:aa_cell" or "model:bb_resistor" (SystemParts)
+ * @property array<string, mixed>|null $program its robot's program as blocks and the Uno pins its sketch drives (#153)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -88,7 +89,31 @@ class Design extends Model
     {
         return [
             'revision' => 'integer',
+            'program' => 'array',
         ];
+    }
+
+    /**
+     * How many blocks a robot's program has, its shadows not counted (#153).
+     *
+     * @param  array<string, mixed>|null  $program
+     */
+    public static function blockCount(?array $program): int
+    {
+        $count = function (mixed $block) use (&$count): int {
+            if (! is_array($block)) {
+                return 0;
+            }
+
+            $inputs = is_array($block['inputs'] ?? null) ? $block['inputs'] : [];
+
+            return 1 + array_sum(array_map(fn ($input) => $count(is_array($input) ? ($input['block'] ?? null) : null), $inputs))
+                + $count($block['next']['block'] ?? null);
+        };
+
+        $blocks = $program['blocks']['blocks']['blocks'] ?? [];
+
+        return is_array($blocks) ? array_sum(array_map($count, $blocks)) : 0;
     }
 
     /**

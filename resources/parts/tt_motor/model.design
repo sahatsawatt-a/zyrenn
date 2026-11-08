@@ -1,0 +1,36 @@
+// TT gear motor
+// The yellow TT gear motor of robot car kits, 1:48, lying as it is mounted: its 22.5 mm tall yellow gearbox 18.8 mm thick, the double-flat output shaft through it near the front (-x) and out of both sides, the two 3 mm mounting holes and the locating peg, and behind it the steel 130 can held by the yellow clip round its white end cap, with its brass tabs at the back
+// Sizes from the TT motor drawings (DFRobot FIT0016, Adafruit 3777): 70 mm long to the rear bearing, the shaft 5.4 mm round with flats 3.7 mm apart, 9 mm out of each side (36.9 mm across both), 11.3 mm in from the front and half way up. Its wheel is system:tt_wheel, on the +y end of the shaft, turning about y.
+let t = 18.8
+let h = 22.5
+let sx = -35 + 11.3
+let sz = h / 2
+gearbox: box 40, t, h round 2.5 at -15, 0, 0 color #f2c230
+// Where its two halves meet, and the three screws that hold them
+seam: hole box 41, 0.3, h + 1 at -15, 0, -0.5
+seam_in: box 39.4, 0.3, h - 0.6 round 2 at -15, 0, 0.3 color #c99a12
+screws: cylinder 2.6, 0.5 sides 20 at -31, -t / 2, 3 turn 90, 0, 0 color #a8a29e
+screw_2: cylinder 2.6, 0.5 sides 20 at -31, -t / 2, h - 3 turn 90, 0, 0 color #a8a29e
+screw_3: cylinder 2.6, 0.5 sides 20 at 1.5, -t / 2, h - 3 turn 90, 0, 0 color #a8a29e
+// The two mounting holes right through, and the peg that keeps it square in its bracket
+mounts: hole cylinder 3.2, t + 2 sides 24 at -6, t / 2 + 1, sz repeat 2 every 17.5 along z turn 90, 0, 0
+peg: cylinder 4, 2.2 sides 24 at -14.5, -t / 2, sz + 5 turn 90, 0, 0 color #f2c230
+// The output shaft's bearing bosses, and the shaft: round where it leaves them, double-flat beyond
+bosses: cylinder 8.5, 1 sides 32 at sx, t / 2 + 1, sz turn 90, 0, 0 mirror y color #f2c230
+shaft: cylinder 5.4, 9 sides 32 at sx, t / 2 + 9, sz turn 90, 0, 0 mirror y color #f4f4f0
+flats: hole box 6, 7.8, 1 at sx, t / 2 + 5.4, sz + 1.85 mirror y
+flats_2: hole box 6, 7.8, 1 at sx, t / 2 + 5.4, sz - 2.85 mirror y
+// The motor: a 130 can with its flats on the sides, its white end cap and rear bearing, its brass tabs
+can: cylinder 20.4, 25 sides 48 at 5, 0, sz turn 0, 90, 0 color #c3c6cb
+cap: cylinder 20.4, 4 sides 48 at 30, 0, sz turn 0, 90, 0 color #f1f0ea
+can_flats: hole box 29.4, 3.4, 21 at 19.8, 9.2, sz - 10.5 mirror y
+crimp: box 1.2, 0.6, 2 at 30, 7.7, sz - 1 mirror y color #a3a7ad
+bearing: cylinder 6, 1 sides 32 at 34, 0, sz turn 0, 90, 0 color #e7e5dc
+tabs: box 4.5, 0.5, 2.6 at 36, 0, sz - 1.3 repeat 2 every 13 along z color #c9a23a
+tab_holes: hole cylinder 1.2, 2 sides 16 at 37, 1, sz + 6.5 repeat 2 every 13 along z turn 90, 0, 0
+plus_dot: cylinder 1.4, 0.1 sides 16 at 34, 0, sz + 7.5 turn 0, 90, 0 color #dc2626
+// The yellow clip: two straps along the can's flats, joined behind the end cap
+straps: box 30, 0.8, 8 at 19.4, 7.9, sz - 4 mirror y color #f2c230
+band: box 1.2, 16.4, 8 at 34.6, 0, sz - 4 color #f2c230
+band_hole: hole cylinder 6.4, 3 sides 32 at 33.5, 0, sz turn 0, 90, 0
+bearing_out: cylinder 6, 1.4 sides 32 at 34, 0, sz turn 0, 90, 0 color #e7e5dc

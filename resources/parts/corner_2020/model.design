@@ -1,0 +1,14 @@
+// Corner bracket 2020
+// A cast aluminium corner bracket for 2020 profile: an L of two 20 mm legs with a triangular wall down each side, a 5.5 mm hole in each leg for an M5 screw into a T-nut, and a key under each leg that sits in the slot to keep it square.
+// About 20 × 20 × 20 as sold; legs 3.5 thick, side walls 2, holes 5.5 at 11.75 from the outer corner, keys 5.8 wide and 1.5 deep to fit the 6.2 slot. Near enough to scale (makers differ by tenths); the cast fillets are left out.
+// Origin: its outer corner, centred across its width: one leg lies on z = 0 along +x (its underside on the profile), the other stands up +z with its back on x = 0; the keys stand out below and behind, into the slots.
+let t = 3.5
+let w = 20
+leg_flat: box 20, w, t at 10, 0, 0 color #b9bec5
+leg_up: box t, w, 20 at t / 2, 0, 0 color #b9bec5
+side: prism 0, 0; 20, 0; 20, t; t, 20; 0, 20 height 2 turn 90, 0, 0 at 0, w / 2, 0 color #b9bec5
+side_2: prism 0, 0; 20, 0; 20, t; t, 20; 0, 20 height 2 turn 90, 0, 0 at 0, -w / 2 + 2, 0 color #b9bec5
+key_flat: box 14, 5.8, 1.5 at 12, 0, -1.5 color #b2b7be
+key_up: box 1.5, 5.8, 14 at -0.75, 0, 6 color #b2b7be
+hole_flat: hole cylinder 5.5, t + 3 sides 32 at 11.75, 0, -2 color #8f959d
+hole_up: hole cylinder 5.5, t + 3 sides 32 at -2, 0, 11.75 turn 0, 90, 0 color #8f959d

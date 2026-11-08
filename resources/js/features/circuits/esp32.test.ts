@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { symbolOf } from '@/features/boards/circuit/symbols';
 import type { Item } from '@/features/boards/model/items';
-import { builtAs } from './fromDiagram';
+import { builtAs, textOnBreadboard } from './fromDiagram';
 import { runBench } from './simulate';
 import { part, still, wire } from './testBench';
+import { diagramText } from './toDiagram';
 
 const esp = () => part('bb_esp32', 0, 0, 'U1\nESP32 DevKit');
 
@@ -191,5 +192,206 @@ describe('an ESP32 on the bench', () => {
 
     it('is the breadboard part a drawn ESP32 is built as', () => {
         expect(builtAs(symbolOf('esp32')!, '')).toBe('bb_esp32');
+    });
+
+    it('reads a DHT22 on its 3V3, warned of while DATA has no pull-up', () => {
+        const source = (pullUp: boolean) =>
+            [
+                'U1: esp32',
+                'S1: dht22',
+                ...(pullUp ? ['R1: 10k'] : []),
+                'U1.3V3 -- S1.VCC',
+                'S1.DATA -- U1.GPIO4',
+                'S1.GND -- U1.GND',
+                ...(pullUp ? ['S1.VCC -- R1 -- S1.DATA'] : []),
+            ].join('\n');
+        const bare = textOnBreadboard(source(false));
+        const pulled = textOnBreadboard(source(true));
+
+        if (bare.error !== undefined || pulled.error !== undefined) {
+            throw new Error(bare.error ?? pulled.error);
+        }
+
+        // Built as the DHT22 on the breadboard, nothing left out
+        expect(bare.left).toEqual([]);
+        expect(
+            bare.items.filter((item) => item.symbol === 'bb_dht22'),
+        ).toHaveLength(1);
+
+        const without = runBench(bare.items, still());
+        expect(without.warnings).toEqual([
+            "S1's DATA has nothing pulling it up: the sensor only pulls the line down, so it is never read.",
+        ]);
+
+        // Pulled up: DATA sits at 3.3 V, and its third leg alone is no slip
+        const sensor = pulled.items.find((item) => item.symbol === 'bb_dht22')!;
+        const bench = runBench(pulled.items, still());
+        expect(bench.warnings).toEqual([]);
+        expect(bench.pins[0]).toEqual(
+            expect.objectContaining({ pin: 'GPIO4', volts: null }),
+        );
+        expect(bench.pins[0].level).toBeCloseTo(3.3, 1);
+        expect(bench.parts.get(sensor.id)?.voltage).toBeCloseTo(3.3, 1);
+        expect(bench.parts.get(sensor.id)?.current).toBeCloseTo(0.001, 4);
+        expect(diagramText(pulled.items)).toMatch(/: dht22\b/);
+    });
+
+    /** Built from circuit text, nothing left out. */
+    const fromText = (source: string) => {
+        const built = textOnBreadboard(source);
+
+        if (built.error !== undefined) {
+            throw new Error(built.error);
+        }
+
+        expect(built.left).toEqual([]);
+
+        return built.items;
+    };
+    const itemOf = (items: Item[], symbol: string) =>
+        items.find((item) => item.symbol === symbol)!;
+
+    it('reads a soil sensor on a pin that reads volts: about 2.8 V dry, 1.2 V in water', () => {
+        const items = fromText(`U1: esp32
+S1: soil
+U1.3V3 -- S1.VCC
+S1.GND -- U1.GND
+S1.AOUT -- U1.GPIO34`);
+        const sensor = itemOf(items, 'bb_soil');
+        const at = (wet: number) => {
+            const state = still();
+            state.knobs.set(sensor.id, wet);
+
+            return runBench(items, state);
+        };
+
+        expect(at(0).pins[0]).toEqual(
+            expect.objectContaining({ pin: 'GPIO34', volts: null }),
+        );
+        expect(at(0).pins[0].level).toBeCloseTo(2.8, 1);
+        expect(at(1).pins[0].level).toBeCloseTo(1.2, 1);
+        expect(at(0.5).warnings).toEqual([]);
+        expect(at(0.5).parts.get(sensor.id)?.current).toBeCloseTo(0.0049, 3);
+        expect(diagramText(items)).toMatch(/: soil_moisture\b/);
+    });
+
+    it('switches a pump on its own battery through a relay: on while IN is LOW', () => {
+        const items = fromText(`U1: esp32
+K1: relay_module
+M1: motor pump
+B1: battery 6V
+U1.VIN -- K1.VCC
+K1.GND -- U1.GND
+U1.GPIO26 -- K1.IN
+B1.+ -- K1.COM
+K1.NO -- M1.1
+M1.2 -- B1.-`);
+        const relay = itemOf(items, 'bb_relay');
+        const pump = itemOf(items, 'bb_pump');
+        const low = runBench(items, still([['U1.GPIO26', 0]]));
+        const high = runBench(items, still([['U1.GPIO26', 3.3]]));
+        const alone = runBench(items, still());
+
+        expect(low.parts.get(relay.id)?.state).toBe('on');
+        expect(low.parts.get(pump.id)?.speed).toBeGreaterThan(0.5);
+        // Its coil's 70 mA from VIN, and a few mA from the pin
+        expect(low.parts.get(relay.id)?.current).toBeGreaterThan(0.07);
+        expect(low.pins[0].current).toBeLessThan(0.003);
+        expect(low.warnings).toEqual([]);
+
+        // 3.3 V HIGH is off, as is IN joined to nothing
+        expect(high.parts.get(relay.id)?.state).toBe('off');
+        expect(high.parts.get(pump.id)?.speed ?? 0).toBeCloseTo(0, 6);
+        expect(alone.parts.get(relay.id)?.state).toBe('off');
+        expect(diagramText(items)).toMatch(/: motor pump\b/);
+        expect(diagramText(items)).toMatch(/: relay_module\b/);
+    });
+
+    it('says a 5 V relay on its 3V3 won’t pull in', () => {
+        const items = fromText(`U1: esp32
+K1: relay_module
+U1.3V3 -- K1.VCC
+K1.GND -- U1.GND
+U1.GPIO26 -- K1.IN`);
+        const bench = runBench(items, still([['U1.GPIO26', 0]]));
+
+        expect(bench.parts.get(itemOf(items, 'bb_relay').id)?.state).toBe(
+            'off',
+        );
+        expect(bench.warnings).toContainEqual(
+            expect.stringMatching(
+                /^K1 gets only 3\.3 V: it needs at least 4 V/,
+            ),
+        );
+    });
+
+    it('says an HC-SR04’s ECHO straight into a pin harms it, and not through a divider', () => {
+        const wired = (divider: boolean) =>
+            fromText(
+                [
+                    'U1: esp32',
+                    'S1: hcsr04',
+                    ...(divider ? ['R1: 1k', 'R2: 2k'] : []),
+                    'U1.VIN -- S1.VCC',
+                    'S1.GND -- U1.GND',
+                    'U1.GPIO5 -- S1.TRIG',
+                    divider
+                        ? 'S1.ECHO -- R1 -- U1.GPIO18 -- R2 -- U1.GND'
+                        : 'S1.ECHO -- U1.GPIO18',
+                ].join('\n'),
+            );
+        const straight = runBench(wired(false), still());
+
+        expect(straight.warnings).toContainEqual(
+            expect.stringMatching(
+                /^S1's ECHO answers at 5 V, straight into U1 pin GPIO18: a 3\.3 V board's pins take 3\.6 V at most/,
+            ),
+        );
+        expect(straight.fixes.map((fix) => fix.fix)).toContainEqual(
+            expect.stringMatching(
+                /1 kΩ from S1's ECHO to pin GPIO18, and 2 kΩ/,
+            ),
+        );
+        expect(runBench(wired(true), still()).warnings).toEqual([]);
+    });
+
+    it('reads a DHT22 module with its own pull-up, nothing to warn of', () => {
+        const items = fromText(`U1: esp32
+S1: dht22 module
+U1.3V3 -- S1.VCC
+S1.DATA -- U1.GPIO4
+S1.GND -- U1.GND`);
+        const bench = runBench(items, still());
+
+        expect(itemOf(items, 'bb_dht22_module')).toBeDefined();
+        expect(bench.warnings).toEqual([]);
+        expect(bench.pins[0].level).toBeCloseTo(3.3, 1);
+        expect(diagramText(items)).toMatch(/: dht22 module\b/);
+    });
+
+    it('gives a pot from its 3V3 to GND, and its pin reads the wiper’s share', () => {
+        const board = esp();
+        const pot = part('bb_pot', 800, 0, 'RV1\n10k');
+        const items = [
+            board,
+            pot,
+            wire(board, '3V3', pot, '1'),
+            wire(pot, '2', board, 'GND'),
+            wire(pot, 'w', board, 'GPIO35'),
+        ];
+        const state = still();
+        state.knobs.set(pot.id, 0.25);
+        const bench = runBench(items, state);
+
+        // 3.3 V from end to end; turned a quarter, three quarters of it on
+        // the wiper, and the pin -- an input, driving nothing -- reads that
+        expect(bench.parts.get(pot.id)?.voltage).toBeCloseTo(3.3, 1);
+        expect(bench.parts.get(pot.id)?.current).toBeCloseTo(3.3 / 10000, 5);
+        expect(bench.parts.get(pot.id)?.wiper).toBeCloseTo(3.3 * 0.75, 1);
+        expect(bench.pins).toEqual([
+            expect.objectContaining({ pin: 'GPIO35', volts: null }),
+        ]);
+        expect(bench.pins[0].level).toBeCloseTo(3.3 * 0.75, 1);
+        expect(bench.warnings).toEqual([]);
     });
 });

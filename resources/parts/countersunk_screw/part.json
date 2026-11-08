@@ -1,0 +1,113 @@
+{
+    "id": "system:countersunk_screw",
+    "kind": "mechanical",
+    "group": "Screws and bolts",
+    "use": "A flat-head screw whose 90° cone sinks into a countersunk hole so it ends flush with the surface: for plates, sliding faces and panels that must stay flat.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 10642"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, class 10.9, black oxide"
+        },
+        {
+            "label": "Drive",
+            "value": "Hex socket (Allen key)"
+        },
+        {
+            "label": "Head",
+            "value": "90° countersunk; length measured overall"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M3 × 8",
+            "with": {
+                "d": 3,
+                "length": 8
+            }
+        },
+        {
+            "label": "M3 × 10",
+            "with": {
+                "d": 3,
+                "length": 10
+            }
+        },
+        {
+            "label": "M3 × 12",
+            "with": {
+                "d": 3,
+                "length": 12
+            }
+        },
+        {
+            "label": "M3 × 16",
+            "with": {
+                "d": 3,
+                "length": 16
+            }
+        },
+        {
+            "label": "M4 × 10",
+            "with": {
+                "d": 4,
+                "length": 10
+            }
+        },
+        {
+            "label": "M4 × 16",
+            "with": {
+                "d": 4,
+                "length": 16
+            }
+        },
+        {
+            "label": "M5 × 12",
+            "with": {
+                "d": 5,
+                "length": 12
+            }
+        },
+        {
+            "label": "M5 × 20",
+            "with": {
+                "d": 5,
+                "length": 20
+            }
+        },
+        {
+            "label": "M6 × 16",
+            "with": {
+                "d": 6,
+                "length": 16
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "head",
+            "at": [0, 0, 0],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "head"
+        },
+        {
+            "name": "seat",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "seat"
+        },
+        {
+            "name": "end",
+            "at": [0, 0, "-length"],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "stud",
+            "length": "length"
+        }
+    ]
+}

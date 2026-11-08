@@ -1,0 +1,106 @@
+{
+    "id": "system:hex_bolt",
+    "kind": "mechanical",
+    "group": "Screws and bolts",
+    "use": "A hex-head bolt turned with a spanner or socket, for frames and heavier joints where an Allen key would not grip hard enough; a nut and washer on the other side.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 4017 (DIN 933)"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, class 8.8, zinc plated"
+        },
+        {
+            "label": "Drive",
+            "value": "External hex (spanner)"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse, to the head"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M3 × 10",
+            "with": {
+                "d": 3,
+                "length": 10
+            }
+        },
+        {
+            "label": "M4 × 16",
+            "with": {
+                "d": 4,
+                "length": 16
+            }
+        },
+        {
+            "label": "M5 × 20",
+            "with": {
+                "d": 5,
+                "length": 20
+            }
+        },
+        {
+            "label": "M5 × 30",
+            "with": {
+                "d": 5,
+                "length": 30
+            }
+        },
+        {
+            "label": "M6 × 20",
+            "with": {
+                "d": 6,
+                "length": 20
+            }
+        },
+        {
+            "label": "M6 × 30",
+            "with": {
+                "d": 6,
+                "length": 30
+            }
+        },
+        {
+            "label": "M8 × 25",
+            "with": {
+                "d": 8,
+                "length": 25
+            }
+        },
+        {
+            "label": "M8 × 40",
+            "with": {
+                "d": 8,
+                "length": 40
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "head",
+            "at": [0, 0, "k"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "head"
+        },
+        {
+            "name": "seat",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "seat"
+        },
+        {
+            "name": "end",
+            "at": [0, 0, "-length"],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "stud",
+            "length": "length"
+        }
+    ]
+}

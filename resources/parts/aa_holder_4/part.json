@@ -10,5 +10,21 @@
             "label": "Leads",
             "value": "red +, black −, stripped and tinned"
         }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [-7.25, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [7.25, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 3.2,
+            "kind": "hole"
+        }
     ]
 }

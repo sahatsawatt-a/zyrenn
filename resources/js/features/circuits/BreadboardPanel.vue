@@ -38,7 +38,11 @@ import type { Change } from './fixes';
 import BatteryLife from './BatteryLife.vue';
 import type { Bench, PinDrive, PinDrives } from './simulate';
 import ScopeView from './ScopeView.vue';
+import { sketchRunning } from './twin';
+import UploadToUno from './UploadToUno.vue';
+import CircuitRobot from '@/features/robots/components/CircuitRobot.vue';
 import WiringGuide from './WiringGuide.vue';
+import { distanceOfKnob, useRangers } from './world';
 
 // What a circuit built on a breadboard is doing, and the hands on it: each
 // Arduino's pins set by hand or by a sketch running on it, each knob turned,
@@ -79,11 +83,33 @@ const open = ref(!phone.value);
 const unos = computed(() =>
     props.items.filter((item) => symbolOf(item.symbol)?.sim === 'arduino'),
 );
-// Knobs turned, and light sensors' light, each a slider
+// Knobs turned, light sensors' light and what is in front of a distance
+// sensor, each a slider
 const pots = computed(() =>
     props.items.filter((item) =>
-        ['pot', 'ldr'].includes(symbolOf(item.symbol)?.sim ?? ''),
+        ['pot', 'ldr', 'ultrasonic', 'soil'].includes(
+            symbolOf(item.symbol)?.sim ?? '',
+        ),
     ),
+);
+const knobLabel = (knob: Item) => {
+    const name = wordsOf(knob).name;
+    const sim = symbolOf(knob.symbol)?.sim;
+
+    return sim === 'ldr'
+        ? `Light on ${name}`
+        : sim === 'ultrasonic'
+          ? `In front of ${name}`
+          : sim === 'soil'
+            ? `How wet round ${name}`
+            : `${name} turned`;
+};
+const knobSaid = (knob: Item) =>
+    symbolOf(knob.symbol)?.sim === 'ultrasonic'
+        ? (value: number) => `${distanceOfKnob(value / 100)} cm`
+        : undefined;
+const lines = computed(() =>
+    props.items.some((item) => symbolOf(item.symbol)?.sim === 'irline'),
 );
 const sensors = computed(() =>
     props.items.some((item) => symbolOf(item.symbol)?.sim === 'pir'),
@@ -153,6 +179,14 @@ const serial = ref('');
 const runningOn = ref<string | null>(null);
 let run: ArduinoRun | null = null;
 let unhook: (() => void)[] = [];
+// The program last run, for a real Uno on USB
+const compiled = ref<{ uno: string; hex: string } | null>(null);
+// HC-SR04s each Uno triggers, answered in its own cycles
+const rangersOf = useRangers(
+    () => props.items,
+    () => props.bench,
+    () => props.turned,
+);
 
 const openSketch = (uno: Item) => {
     editing.value = uno;
@@ -166,6 +200,11 @@ const stop = () => {
     unhook = [];
     run?.stop();
     run = null;
+
+    if (runningOn.value) {
+        sketchRunning(runningOn.value, false);
+    }
+
     runningOn.value = null;
     // Back to what was set by hand: nothing driven
     emit('drives', new Map(), new Map());
@@ -228,8 +267,11 @@ const upload = async (uno: Item | null = editing.value) => {
                     ? true
                     : volts(PIN_NAMES[pin] ?? '') > 2.5,
             readAnalog: (channel) => volts(`A${channel}`),
+            rangers: rangersOf(name),
         });
         runningOn.value = uno.id;
+        sketchRunning(uno.id, true);
+        compiled.value = { uno: uno.id, hex: made.hex };
 
         // Its pins change thousands of times a second; the breadboard is
         // worked out again at most every 50 ms, and only for a change
@@ -516,6 +558,14 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         />
                     </div>
 
+                    <!-- The robot its sketch drives (#146), by hand or by sketch -->
+                    <CircuitRobot
+                        v-if="uno.id === unos[0]?.id"
+                        :items="items"
+                        :editable="editable"
+                        @sketch="(id, text) => emit('sketch', id, text)"
+                    />
+
                     <template
                         v-if="mode === 'hand' || !boardOf(uno.symbol).sketch"
                     >
@@ -585,6 +635,10 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         >
                             Running its sketch: the breadboard follows its pins.
                         </p>
+                        <UploadToUno
+                            v-if="compiled?.uno === uno.id"
+                            :hex="compiled.hex"
+                        />
                         <pre
                             v-if="runningOn === uno.id || serial"
                             class="bg-muted max-h-32 overflow-auto rounded-md p-2 font-mono text-[11px] whitespace-pre-wrap"
@@ -603,11 +657,8 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                         :model-value="
                             Math.round(100 * (turned.get(knob.id) ?? 0.5))
                         "
-                        :label="
-                            symbolOf(knob.symbol)?.sim === 'ldr'
-                                ? `Light on ${wordsOf(knob).name}`
-                                : `${wordsOf(knob).name} turned`
-                        "
+                        :label="knobLabel(knob)"
+                        :format="knobSaid(knob)"
                         unit="%"
                         :data-test="`breadboard-knob-${wordsOf(knob).name}`"
                         @update:model-value="
@@ -621,6 +672,9 @@ const marks = computed(() => problems.value.map((problem) => problem.line));
                 </p>
                 <p v-if="sensors" class="text-muted-foreground text-xs">
                     Click a motion sensor on the board to make it see something.
+                </p>
+                <p v-if="lines" class="text-muted-foreground text-xs">
+                    Click a line sensor on the board to put it over a dark line.
                 </p>
             </template>
         </div>

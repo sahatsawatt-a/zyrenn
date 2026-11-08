@@ -1,0 +1,120 @@
+{
+    "id": "system:socket_screw",
+    "kind": "mechanical",
+    "group": "Screws and bolts",
+    "use": "The everyday machine screw for 3D printers, robots and cases: its round head with a hex socket takes an Allen key and stands proud of the part; use a washer under it on plastic.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "ISO 4762 (DIN 912)"
+        },
+        {
+            "label": "Material",
+            "value": "Steel, class 12.9, black oxide"
+        },
+        {
+            "label": "Drive",
+            "value": "Hex socket (Allen key)"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2 × 6",
+            "with": {
+                "d": 2,
+                "length": 6
+            }
+        },
+        {
+            "label": "M2.5 × 8",
+            "with": {
+                "d": 2.5,
+                "length": 8
+            }
+        },
+        {
+            "label": "M3 × 6",
+            "with": {
+                "d": 3,
+                "length": 6
+            }
+        },
+        {
+            "label": "M3 × 8",
+            "with": {
+                "d": 3,
+                "length": 8
+            }
+        },
+        {
+            "label": "M3 × 10",
+            "with": {
+                "d": 3,
+                "length": 10
+            }
+        },
+        {
+            "label": "M3 × 16",
+            "with": {
+                "d": 3,
+                "length": 16
+            }
+        },
+        {
+            "label": "M3 × 20",
+            "with": {
+                "d": 3,
+                "length": 20
+            }
+        },
+        {
+            "label": "M4 × 12",
+            "with": {
+                "d": 4,
+                "length": 12
+            }
+        },
+        {
+            "label": "M5 × 16",
+            "with": {
+                "d": 5,
+                "length": 16
+            }
+        },
+        {
+            "label": "M6 × 20",
+            "with": {
+                "d": 6,
+                "length": 20
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "head",
+            "at": [0, 0, "d"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "head"
+        },
+        {
+            "name": "seat",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "seat"
+        },
+        {
+            "name": "end",
+            "at": [0, 0, "-length"],
+            "facing": [0, 0, -1],
+            "d": "d",
+            "kind": "stud",
+            "length": "length"
+        }
+    ]
+}

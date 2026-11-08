@@ -1,0 +1,85 @@
+{
+    "id": "system:heat_insert",
+    "kind": "mechanical",
+    "group": "Standoffs and inserts",
+    "use": "A brass threaded insert melted into a 3D print with a soldering iron, so screws thread into brass and can be done up again and again without wearing the plastic.",
+    "ratings": [
+        {
+            "label": "Type",
+            "value": "Knurled heat-set insert"
+        },
+        {
+            "label": "Material",
+            "value": "Brass"
+        },
+        {
+            "label": "Hole for it",
+            "value": "About 0.6 mm under its outside (M3: 4.0 mm)"
+        },
+        {
+            "label": "Thread",
+            "value": "Metric coarse"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2 × 4",
+            "with": {
+                "d": 2,
+                "length": 4
+            }
+        },
+        {
+            "label": "M2.5 × 5.7",
+            "with": {
+                "d": 2.5,
+                "length": 5.7
+            }
+        },
+        {
+            "label": "M3 × 3",
+            "with": {
+                "d": 3,
+                "length": 3
+            }
+        },
+        {
+            "label": "M3 × 4",
+            "with": {
+                "d": 3,
+                "length": 4
+            }
+        },
+        {
+            "label": "M3 × 5.7",
+            "with": {
+                "d": 3,
+                "length": 5.7
+            }
+        },
+        {
+            "label": "M4 × 8.1",
+            "with": {
+                "d": 4,
+                "length": 8.1
+            }
+        },
+        {
+            "label": "M5 × 9.5",
+            "with": {
+                "d": 5,
+                "length": 9.5
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "top",
+            "at": [0, 0, "length"],
+            "facing": [0, 0, 1],
+            "d": "d",
+            "kind": "thread",
+            "depth": "length"
+        }
+    ]
+}

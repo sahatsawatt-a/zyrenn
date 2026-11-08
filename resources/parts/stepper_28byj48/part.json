@@ -1,0 +1,56 @@
+{
+    "id": "system:stepper_28byj48",
+    "kind": "mechanical",
+    "group": "Motors and servos",
+    "use": "A small, slow, cheap stepper motor with gears inside: turns to an exact angle and holds there, for a dial, a blind, a slow turntable. 5 V, driven through its ULN2003 board from four pins.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "5 V"
+        },
+        {
+            "label": "Steps",
+            "value": "2048 a turn in full steps, 4096 in half steps (gears 1:64)"
+        },
+        {
+            "label": "Speed",
+            "value": "about 15 rpm at most"
+        },
+        {
+            "label": "Torque",
+            "value": "about 0.34 kg·cm"
+        },
+        {
+            "label": "Coils",
+            "value": "4 phases, about 50 Ω each"
+        },
+        {
+            "label": "Mounting",
+            "value": "two 4.2 mm holes 35 mm apart"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "tab_1",
+            "at": [17.5, 0, 19],
+            "facing": [0, 0, 1],
+            "d": 4.2,
+            "kind": "hole"
+        },
+        {
+            "name": "tab_2",
+            "at": [-17.5, 0, 19],
+            "facing": [0, 0, 1],
+            "d": 4.2,
+            "kind": "hole"
+        },
+        {
+            "name": "shaft",
+            "at": [0, 8, 20.5],
+            "facing": [0, 0, 1],
+            "d": 5,
+            "kind": "shaft",
+            "length": 10
+        }
+    ]
+}

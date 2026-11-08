@@ -1,5 +1,6 @@
 import { xsrfToken } from '@/lib/utils';
 import * as arduino from '@/routes/arduino';
+import type { Ranger } from './ranger';
 import { HZ, Uno } from './uno';
 
 // Arduino sketches on a board (#105): compiled on the server (docker/arduino,
@@ -12,6 +13,9 @@ export type ArduinoIO = {
     // own pull-up is on (INPUT_PULLUP)
     readDigital(pin: number, pulledUp: boolean): boolean;
     readAnalog(channel: number): number; // A0..A5, volts 0..5
+    // HC-SR04s on its pins (ranger.ts), asked each 1 ms slice: keep the
+    // same list while nothing changes
+    rangers?: () => Ranger[];
 };
 export type ArduinoPins = {
     // 20 pins, as the chip drives them; on an input, whether its pull-up is on
@@ -31,6 +35,7 @@ export type ArduinoRun = {
     onChange(cb: () => void): () => void; // fired (throttled to a frame) when pins change
     onSerial(cb: (text: string) => void): () => void;
 };
+export type { Ranger };
 export type SketchErrors = { errors: { line: number; message: string }[] };
 
 /**

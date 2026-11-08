@@ -1,0 +1,32 @@
+{
+    "id": "system:ldr_module",
+    "group": "Electronics",
+    "use": "Tells light from dark: AO gives the light as a voltage, DO goes low when it is lighter than its pot is set to. For a night light, a robot that follows a torch, or counting things that break a beam.",
+    "ratings": [
+        {
+            "label": "Voltage",
+            "value": "3.3 to 5 V"
+        },
+        {
+            "label": "Outputs",
+            "value": "DO (digital), AO (analog)"
+        },
+        {
+            "label": "Sensor",
+            "value": "GL5528 LDR: about 10 kΩ in daylight, 1 MΩ in the dark"
+        },
+        {
+            "label": "Size",
+            "value": "32 × 14 mm, one 3 mm hole"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole",
+            "at": [2, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 3,
+            "kind": "hole"
+        }
+    ]
+}

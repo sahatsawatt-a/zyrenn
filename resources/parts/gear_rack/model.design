@@ -1,0 +1,16 @@
+// Gear rack
+// A straight spur gear rack of module m with 20° teeth, the toothed bar a spur gear of the same module (system:spur_gear) rolls along, turning round and round into back and forth: rack and pinion. Sized by its module, how many teeth, its face width and the bar under the teeth.
+// Teeth as ISO 53's basic rack: pitch p = πm, addendum m above the pitch line, dedendum 1.25m below it, straight flanks at 20°, so a tooth is p/2 thick on the pitch line and 0.843m across its top; root and tip corners left sharp. Steel.
+// Two M3 holes tapped up into its bar from below, a quarter of its length in from each end, min(6, 0.7 × back) deep, to screw it down.
+// Origin: the centre of the bar's bottom face; the teeth stand up +z in a row along x, the face width along y. The pitch line is at z = back + 1.25m; a gear on it has its centre m × teeth / 2 above that.
+let m = 1 from 0.5 to 4 step 0.25
+let teeth = 20 from 1 to 300 step 1
+let width = 6 from 1 to 50 step 0.5
+let back = 5 from 0.01 to 30 step 0.01
+let p = pi * m
+let h = 2.25 * m
+let a = p / 4 + 1.25 * m * tan(20 * pi / 180)
+let b = p / 4 - m * tan(20 * pi / 180)
+bar: box teeth * p, width, back color #b9bec6
+holes: hole cylinder 2.5, min(6, 0.7 * back) sides 20 at teeth * p / 4, 0, -0.01 mirror x color #8f969f
+teeth: prism -a, 0; a, 0; b, h; -b, h height width at 0, width / 2, back turn 90, 0, 0 repeat teeth every p along x color #c3c8cf

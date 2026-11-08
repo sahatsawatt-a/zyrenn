@@ -1,0 +1,30 @@
+// 28BYJ-48 stepper motor
+// The small 5 V geared stepper of Arduino kits (driven by a ULN2003 board), standing on its bottom: the 28 mm steel can 19 mm tall, its top plate with the two mounting tabs 42 mm across and their 4.2 mm holes 35 mm apart, the gearbox boss with the 5 mm double-flat shaft 8 mm off the middle (+y), the blue plastic cover over the leads on the other side (-y) and its five wires, blue, pink, yellow, orange and red
+// Sizes from the 28BYJ-48 drawing: the can 28 × 19 mm, the tabs 0.8 mm thick, the boss 9 mm across and 1.5 tall, the shaft 10 mm out of it with its flats 3 mm apart along the last 6 mm. Its shaft turns about z, at 0, 8.
+let off = 8
+can: cylinder 28, 17.6 sides 64 at 0, 0, 0.4 color #c3c6cb
+can_foot: cone 27.2, 28, 0.4 sides 64 color #aeb2b8
+seam: cylinder 28.3, 0.6 sides 64 at 0, 0, 13.2 color #a9adb3
+top_plate: cylinder 28, 1 sides 64 at 0, 0, 18 color #cfd2d6
+// The tabs, part of the top plate, and their holes
+tabs: box 35, 7, 0.8 at 0, 0, 18.2 color #cfd2d6
+tab_ends: cylinder 7, 0.8 sides 32 at 17.5, 0, 18.2 mirror x color #cfd2d6
+tab_holes: hole cylinder 4.2, 2 sides 24 at 17.5, 0, 17.6 mirror x
+rivets: cylinder 2.2, 0.3 sides 16 at 9, 6, 19 mirror x color #b8bcc2
+// The gearbox's raised top, its boss and the shaft
+dome: cylinder 20, 0.6 sides 48 at 0, 2.5, 19 color #cfd2d6
+boss: cylinder 9, 1.5 sides 40 at 0, off, 19 color #d4d7dc
+shaft: cylinder 5, 10 sides 32 at 0, off, 20.5 color #c9a646
+flats: hole box 6, 2, 6.1 at 0, off + 2.5, 24.5
+flats_back: hole box 6, 2, 6.1 at 0, off - 2.5, 24.5
+// Its printing, round its front
+mark: text "28BYJ-48" size 2.4 depth 0.05 at 0, 14, 8 turn 90, 0, 180 wrap color #1f2937
+mark_volts: text "5V DC" size 1.8 depth 0.05 at 0, 14, 4.5 turn 90, 0, 180 wrap color #1f2937
+// The blue cover over the leads, and the leads out of it
+cover: box 17.5, 6, 16.2 round 1 at 0, -14, 0.8 color #2a5bd7
+cover_lip: box 15.5, 1, 14.2 round 0.5 at 0, -17, 1.8 color #244fc0
+leads: tube 0, -16, 3; 0, -20, 3; 0, -24, 1.5; 0, -28, 0.5; 0, -36, 0.5 thick 1 sides 10 color #2563eb
+lead_pink: tube 1, -16, 3; 1, -20, 3; 1, -24, 1.5; 1, -28, 0.5; 1, -36, 0.5 thick 1 sides 10 color #f472b6
+lead_yellow: tube 2, -16, 3; 2, -20, 3; 2, -24, 1.5; 2, -28, 0.5; 2, -36, 0.5 thick 1 sides 10 color #facc15
+lead_orange: tube 3, -16, 3; 3, -20, 3; 3, -24, 1.5; 3, -28, 0.5; 3, -36, 0.5 thick 1 sides 10 color #f97316
+lead_red: tube -1, -16, 3; -1, -20, 3; -1, -24, 1.5; -1, -28, 0.5; -1, -36, 0.5 thick 1 sides 10 color #dc2626

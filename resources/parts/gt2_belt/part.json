@@ -1,0 +1,78 @@
+{
+    "id": "system:gt2_belt",
+    "kind": "mechanical",
+    "group": "Pulleys and gears",
+    "use": "A closed toothed belt round two GT2 pulleys, as on a 3D printer's X and Y axes or a robot's belt drive: it moves 40 mm for each turn of a 20 T pulley. Keep it tight; the loop is 2 × length + 40 mm long.",
+    "ratings": [
+        {
+            "label": "Profile",
+            "value": "GT2 (2GT), 2 mm pitch"
+        },
+        {
+            "label": "Width",
+            "value": "6 mm"
+        },
+        {
+            "label": "Thickness",
+            "value": "1.38 mm, teeth 0.75"
+        },
+        {
+            "label": "Material",
+            "value": "Rubber over glass-fibre cords"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "50 mm between centres",
+            "with": {
+                "length": 50
+            }
+        },
+        {
+            "label": "100 mm between centres",
+            "with": {
+                "length": 100
+            }
+        },
+        {
+            "label": "150 mm between centres",
+            "with": {
+                "length": 150
+            }
+        },
+        {
+            "label": "200 mm between centres",
+            "with": {
+                "length": 200
+            }
+        },
+        {
+            "label": "300 mm between centres",
+            "with": {
+                "length": 300
+            }
+        },
+        {
+            "label": "400 mm between centres",
+            "with": {
+                "length": 400
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "pulley",
+            "at": ["length / 2", 0, 0],
+            "facing": [0, 0, -1],
+            "d": 12.22,
+            "kind": "pulley"
+        },
+        {
+            "name": "pulley_2",
+            "at": ["-length / 2", 0, 0],
+            "facing": [0, 0, -1],
+            "d": 12.22,
+            "kind": "pulley"
+        }
+    ]
+}

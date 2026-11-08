@@ -1,0 +1,51 @@
+{
+    "id": "system:butt_hinge_leaf",
+    "kind": "mechanical",
+    "group": "Frames and brackets",
+    "piece": true,
+    "use": "The turning leaf of the butt hinge (system:butt_hinge), its two knuckles on the hinge's pin.",
+    "ratings": [
+        {
+            "label": "Size",
+            "value": "40 × 18 mm, 1.2 mm thick"
+        },
+        {
+            "label": "Holes",
+            "value": "2, 3.5 mm countersunk"
+        },
+        {
+            "label": "Material",
+            "value": "Stainless steel"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "hole_1",
+            "at": [10.5, 12, 0],
+            "facing": [0, 0, -1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2",
+            "at": [10.5, -12, 0],
+            "facing": [0, 0, -1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_1_top",
+            "at": [10.5, 12, 1.2],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        },
+        {
+            "name": "hole_2_top",
+            "at": [10.5, -12, 1.2],
+            "facing": [0, 0, 1],
+            "d": 3.5,
+            "kind": "hole"
+        }
+    ]
+}

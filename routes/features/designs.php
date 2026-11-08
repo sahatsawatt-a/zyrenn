@@ -1,7 +1,9 @@
 <?php
 
+use App\Http\Controllers\Design\DesignBillController;
 use App\Http\Controllers\Design\DesignController;
 use App\Http\Controllers\Design\DesignFolderController;
+use App\Http\Controllers\Design\DesignProgramController;
 use App\Http\Controllers\Design\DesignRenderController;
 use App\Http\Controllers\Design\OpenScadController;
 use Illuminate\Support\Facades\Route;
@@ -21,6 +23,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::put('designs/code', [DesignController::class, 'code'])->name('designs.code');
     Route::resource('designs', DesignController::class)->only(['show', 'update', 'destroy']);
     Route::get('designs/{design}/source', [DesignController::class, 'source'])->name('designs.source');
+    // A robot's program as blocks, kept with it (#153)
+    Route::get('designs/{design}/program', [DesignProgramController::class, 'show'])->name('designs.program.show');
+    Route::patch('designs/{design}/program', [DesignProgramController::class, 'update'])->name('designs.program.update');
+    // Its bill of materials kept as a table (#151)
+    Route::post('designs/{design}/bill', [DesignBillController::class, 'store'])->name('designs.bill');
     Route::resource('design-folders', DesignFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['design-folders' => 'folder']);

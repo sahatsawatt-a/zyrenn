@@ -1,0 +1,68 @@
+{
+    "id": "system:tank_track",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "use": "One side of a robot tank's drive: a loop of plastic track links round a drive sprocket and an idler. Two of them, each turned by its own motor, steer by running at different speeds; the track grips loose ground and climbs small steps.",
+    "ratings": [
+        {
+            "label": "Track",
+            "value": "30 mm wide, 10 mm pitch, plastic links"
+        },
+        {
+            "label": "Sprockets",
+            "value": "41 mm, 14 sided, 4 mm bore"
+        },
+        {
+            "label": "Height",
+            "value": "52.6 mm to the top of the track"
+        },
+        {
+            "label": "Length",
+            "value": "sprocket centres apart + 52.6 mm"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "80 mm apart",
+            "with": {
+                "length": 80
+            }
+        },
+        {
+            "label": "120 mm apart",
+            "with": {
+                "length": 120
+            }
+        },
+        {
+            "label": "160 mm apart",
+            "with": {
+                "length": 160
+            }
+        },
+        {
+            "label": "200 mm apart",
+            "with": {
+                "length": 200
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "sprocket",
+            "at": ["length / 2", -15, "zc"],
+            "facing": [0, -1, 0],
+            "d": "bore",
+            "kind": "bore",
+            "depth": 30
+        },
+        {
+            "name": "sprocket_2",
+            "at": ["-length / 2", -15, "zc"],
+            "facing": [0, -1, 0],
+            "d": "bore",
+            "kind": "bore",
+            "depth": 30
+        }
+    ]
+}

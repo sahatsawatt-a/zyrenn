@@ -1,0 +1,21 @@
+// Spring lock washer
+// A DIN 127 B split spring lock washer in black-phosphated spring steel, for M size d: a ring cut through and twisted, so its ends dig in and keep a nut or screw from working loose.
+// Hole d1 = d + 0.1: M2 2.1, M2.5 2.6, M3 3.1, M4 4.1, M5 5.1, M6 6.1 exact; M8 8.1 for 8.2.
+// Section b × s: b = 0.35d + 0.2, s = 0.25d: M2 0.9 × 0.5 exact, M3 1.25 × 0.75 for 1.1 × 0.8, M4 1.6 × 1 for 1.5 × 0.9, M5 1.95 × 1.25 for 1.8 × 1.2, M6 2.3 × 1.5 for 2.5 × 1.6, M8 3 × 2 exact.
+// Drawn as eight flat pieces round the ring, each a little higher than the last, so it rises by s over one turn to its cut, as a free one does (H about 2s); a cheap helix, its steps a few hundredths of a mm.
+// Origin: the centre of its bottom face (the low end of the twist); it lies flat, up +z.
+let d = 3 from 2 to 8 step 0.5
+let ri = (d + 0.1) / 2
+let ro = ri + 0.35 * d + 0.2
+let t = 0.25 * d
+let rise = t
+// Each piece's slope, so one runs on into the next: up by rise / 8 along its middle arc
+let slope = atan(rise / 8 / ((ri + ro) / 2 * 0.7549)) * 180 / pi
+piece_1: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 1 / 16 turn slope, 0, 28.625 color #3a3c40
+piece_2: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 3 / 16 turn slope, 0, 71.875 color #3a3c40
+piece_3: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 5 / 16 turn slope, 0, 115.125 color #3a3c40
+piece_4: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 7 / 16 turn slope, 0, 158.375 color #3a3c40
+piece_5: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 9 / 16 turn slope, 0, 201.625 color #3a3c40
+piece_6: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 11 / 16 turn slope, 0, 244.875 color #3a3c40
+piece_7: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 13 / 16 turn slope, 0, 288.125 color #3a3c40
+piece_8: prism ro * 0.9277, ro * -0.3734; ro * 0.9919, ro * -0.1272; ro * 0.9919, ro * 0.1272; ro * 0.9277, ro * 0.3734; ri * 0.9277, ri * 0.3734; ri * 0.9919, ri * 0.1272; ri * 0.9919, ri * -0.1272; ri * 0.9277, ri * -0.3734 height t at 0, 0, rise * 15 / 16 turn slope, 0, 331.375 color #3a3c40

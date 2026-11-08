@@ -17,6 +17,8 @@ import {
     usart0Config,
 } from 'avr8js';
 import { loadHex } from './hex';
+import { Rangers } from './ranger';
+import type { Ranger } from './ranger';
 
 // An Arduino Uno's ATmega328P, emulated by avr8js: the CPU, its three ports,
 // three timers, the serial port and the ADC. It runs only when asked to, so
@@ -51,12 +53,16 @@ type TimerInside = {
 };
 // avr8js's TimerMode
 const FAST_PWM = 3;
+const NONE: Ranger[] = [];
 const PHASE_CORRECT = 1;
 const PHASE_FREQUENCY_CORRECT = 4;
 
 export type UnoInputs = {
     readDigital(pin: number, pulledUp: boolean): boolean;
     readAnalog(channel: number): number;
+    // HC-SR04s on its pins, answering a trigger in its own cycles
+    // (ranger.ts): asked each slice, so the same list each time is cheapest
+    rangers?: () => Ranger[];
 };
 
 export type UnoPins = {
@@ -179,6 +185,10 @@ export class Uno {
     private highs = Array.from({ length: PINS }, () => new Highs());
     // What each input pin was last given, so it is set only on a change
     private fed: (boolean | null)[] = Array(PINS).fill(null);
+    // An input held by a part that times it in cycles (an HC-SR04's ECHO),
+    // over what the breadboard gives it
+    private held: (boolean | null)[] = Array(PINS).fill(null);
+    private rangers: Rangers;
 
     constructor(hex: string) {
         this.cpu = new CPU(loadHex(hex));
@@ -195,6 +205,10 @@ export class Uno {
         ];
         this.usart = new AVRUSART(this.cpu, usart0Config, HZ);
         this.adc = new AVRADC(this.cpu, adcConfig);
+        this.rangers = new Rangers(this.cpu, HZ / 1_000_000, (pin, high) => {
+            this.held[pin] = high;
+            this.feed(pin);
+        });
 
         // Each pin's edges by the cycle they came on, timers' outputs and
         // pull-ups among them, so pulses made in software are measured too
@@ -207,10 +221,10 @@ export class Uno {
 
                 for (let bit = 0; flipped >> bit && first + bit < PINS; bit++) {
                     if (flipped & (1 << bit)) {
-                        this.highs[first + bit].edge(
-                            Boolean(value & (1 << bit)),
-                            this.cpu.cycles,
-                        );
+                        const high = Boolean(value & (1 << bit));
+
+                        this.highs[first + bit].edge(high, this.cpu.cycles);
+                        this.rangers.edge(first + bit, high);
                         // A pull-up turned on or off is read at once, as on
                         // the chip: not at the next slice, after a loop()
                         // has already read the pin it was set on
@@ -241,6 +255,7 @@ export class Uno {
     /** Runs the chip for `cycles` of its clock, first giving each input pin its level. */
     run(cycles: number, inputs: UnoInputs): void {
         this.inputs = inputs;
+        this.rangers.set(inputs.rangers?.() ?? NONE);
 
         for (let pin = 0; pin < PINS; pin++) {
             this.feed(pin);
@@ -300,12 +315,14 @@ export class Uno {
             return;
         }
 
-        const level = Boolean(
-            this.inputs.readDigital(
-                pin,
-                port.pinState(bit) === PinState.InputPullUp,
-            ),
-        );
+        const level =
+            this.held[pin] ??
+            Boolean(
+                this.inputs.readDigital(
+                    pin,
+                    port.pinState(bit) === PinState.InputPullUp,
+                ),
+            );
 
         if (this.fed[pin] !== level) {
             this.fed[pin] = level;

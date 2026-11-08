@@ -1,0 +1,61 @@
+{
+    "id": "bb_dht22",
+    "order": 16.1,
+    "label": "Temperature and humidity sensor (DHT22)",
+    "hint": "Temperature and humidity sensor (DHT22)",
+    "ratingsOf": "system:dht22",
+    "family": {
+        "id": "dht22",
+        "name": "Temperature and humidity sensor (DHT22)",
+        "type": "Bare sensor: 4 pins, add a 10 kΩ pull-up"
+    },
+    "use": "Reads the temperature and the humidity, sent as one string of pulses on its DATA pin that a library (DHT sensor library) reads -- once every two seconds at most. DATA needs a 10 kΩ pull-up to VCC; the third leg is joined to nothing. Runs on 3.3 V or 5 V, so straight from an ESP32's 3V3.",
+    "schematic": "dht22",
+    "limits": {
+        "voltage": "6V"
+    },
+    "needs": {
+        "voltage": "3.3V"
+    },
+    "group": "Breadboard",
+    "inset": 0,
+    "path": "",
+    "real": true,
+    "prefix": "U",
+    "aliases": ["dht22", "am2302", "humidity sensor"],
+    "width": 100,
+    "height": 120,
+    "labels": "top",
+    "pins": [
+        {
+            "name": "VCC",
+            "x": 20,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["5V", "3V3", "+", "1"]
+        },
+        {
+            "name": "DATA",
+            "x": 40,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["SDA", "OUT", "SIG", "2"]
+        },
+        {
+            "name": "NC",
+            "x": 60,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["3"]
+        },
+        {
+            "name": "GND",
+            "x": 80,
+            "y": 120,
+            "side": "bottom",
+            "aliases": ["-", "4"]
+        }
+    ],
+    "sim": "dht",
+    "tint": "#64748b"
+}

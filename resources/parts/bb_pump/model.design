@@ -1,0 +1,8 @@
+// Mini water pump, 3 to 6 V
+// A small submersible water pump, 3 to 6 V, standing up: its black body 24 mm across with the motor inside, the water chamber on top and the spout out of its middle for a 7 mm tube, the inlet slots across its foot, and its red and black leads
+body: cylinder 24, 26 sides 48 color #18181b
+chamber: cylinder 26, 9 sides 48 at 0, 0, 26 color #3f3f46
+spout: cylinder 7, 12 hole 4.5 sides 32 at 0, 0, 35 color #27272a
+inlet: hole box 1.6, 30, 2.5 at 0, 0, 0 repeat 4 every 4 along x
+red_lead: cylinder 1.6, 30 sides 12 at -4, 0, -30 color #dc2626
+black_lead: cylinder 1.6, 30 sides 12 at 4, 0, -30 color #18181b

@@ -1,0 +1,68 @@
+{
+    "id": "system:mecanum_wheel",
+    "kind": "mechanical",
+    "group": "Wheels and casters",
+    "use": "A wheel with rollers at 45° round it: four of them, two of each hand, let a car drive sideways, diagonally and turn on the spot by running each motor its own way. Set hand to 1 or -1; the rollers touching the floor should all point at the car's middle.",
+    "ratings": [
+        {
+            "label": "Diameter",
+            "value": "60 or 80 mm"
+        },
+        {
+            "label": "Width",
+            "value": "33 mm (60), 44 mm (80)"
+        },
+        {
+            "label": "Rollers",
+            "value": "10 rubber rollers at 45°"
+        },
+        {
+            "label": "Hub",
+            "value": "Aluminium, 4 mm bore and a set screw (or a coupling)"
+        },
+        {
+            "label": "Load",
+            "value": "about 3 kg a wheel (60 mm)"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "60 mm, hand 1",
+            "with": {
+                "d": 60,
+                "hand": 1
+            }
+        },
+        {
+            "label": "60 mm, hand -1",
+            "with": {
+                "d": 60,
+                "hand": -1
+            }
+        },
+        {
+            "label": "80 mm, hand 1",
+            "with": {
+                "d": 80,
+                "hand": 1
+            }
+        },
+        {
+            "label": "80 mm, hand -1",
+            "with": {
+                "d": 80,
+                "hand": -1
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bore",
+            "at": [0, "-half", "r"],
+            "facing": [0, -1, 0],
+            "d": "bore",
+            "kind": "bore",
+            "depth": "2 * half"
+        }
+    ]
+}

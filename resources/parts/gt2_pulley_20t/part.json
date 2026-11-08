@@ -1,0 +1,53 @@
+{
+    "id": "system:gt2_pulley_20t",
+    "kind": "mechanical",
+    "group": "Pulleys and gears",
+    "use": "The toothed pulley that drives a GT2 belt from a stepper's shaft, as on the X and Y axes of a 3D printer: each turn moves the belt 40 mm.",
+    "ratings": [
+        {
+            "label": "Teeth",
+            "value": "20, GT2 (2 mm pitch)"
+        },
+        {
+            "label": "Bore",
+            "value": "5 mm, two M3 grub screws"
+        },
+        {
+            "label": "Belt",
+            "value": "up to 6 mm wide"
+        },
+        {
+            "label": "Belt a turn",
+            "value": "40 mm"
+        },
+        {
+            "label": "Size",
+            "value": "16 mm across, 16 mm tall"
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": 5,
+            "kind": "bore",
+            "depth": 16
+        },
+        {
+            "name": "top",
+            "at": [0, 0, 16],
+            "facing": [0, 0, 1],
+            "d": 5,
+            "kind": "bore",
+            "depth": 16
+        },
+        {
+            "name": "belt",
+            "at": [0, 0, 8.5],
+            "facing": [0, 0, 1],
+            "d": 12.22,
+            "kind": "pulley"
+        }
+    ]
+}

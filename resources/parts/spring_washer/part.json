@@ -1,0 +1,76 @@
+{
+    "id": "system:spring_washer",
+    "kind": "mechanical",
+    "group": "Nuts and washers",
+    "use": "A split spring washer under a nut or screw head: its twisted ends bite and spring back, to keep it from shaking loose.",
+    "ratings": [
+        {
+            "label": "Standard",
+            "value": "DIN 127 B"
+        },
+        {
+            "label": "Material",
+            "value": "Spring steel, black phosphated"
+        }
+    ],
+    "sizes": [
+        {
+            "label": "M2",
+            "with": {
+                "d": 2
+            }
+        },
+        {
+            "label": "M2.5",
+            "with": {
+                "d": 2.5
+            }
+        },
+        {
+            "label": "M3",
+            "with": {
+                "d": 3
+            }
+        },
+        {
+            "label": "M4",
+            "with": {
+                "d": 4
+            }
+        },
+        {
+            "label": "M5",
+            "with": {
+                "d": 5
+            }
+        },
+        {
+            "label": "M6",
+            "with": {
+                "d": 6
+            }
+        },
+        {
+            "label": "M8",
+            "with": {
+                "d": 8
+            }
+        }
+    ],
+    "mounts": [
+        {
+            "name": "bottom",
+            "at": [0, 0, 0],
+            "facing": [0, 0, -1],
+            "d": "2 * ri",
+            "kind": "hole"
+        },
+        {
+            "name": "top",
+            "at": [0, 0, "rise + t"],
+            "facing": [0, 0, 1],
+            "d": "2 * ri",
+            "kind": "hole"
+        }
+    ]
+}

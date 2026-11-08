@@ -1,0 +1,25 @@
+// PIR motion sensor (HC-SR501)
+// An HC-SR501 passive infrared motion sensor, lens up: its green 32.2 × 24.3 mm board with a 2 mm hole at each end, the white Fresnel dome over the pyroelectric sensor (its facets drawn as grooves), and underneath the three pins (VCC, OUT, GND), the two orange trim pots -- sensitivity (Sx, how far, 3 to 7 m) and time (Tx, how long OUT stays high, 3 s to 5 min) -- the trigger jumper (H repeats, L single), the BISS0001 controller, its regulator and capacitor
+// Sizes from the HC-SR501 datasheet: board 32.2 × 24.3 × 1.2, holes 2.2 on 29 mm, the lens 23 mm across on a 23.5 mm square foot, 15.7 above the board.
+// Origin: the centre of the board's underside; the lens up +z, the parts and pins under it. It is mounted from its lens side: the dome through a 23 mm hole in a panel, the board's top against the panel's back, screws through its two holes.
+// The lens, its foot, its facets
+lens: sphere 23 at 0, 0, -7.3 color #f8fafc
+lens_cut: hole box 30, 30, 20 at 0, 0, -15.8
+lens_foot: box 23.5, 23.5, 3 round 1 at 0, 0, 1.2 color #f1f3f5
+facets: hole cylinder 24, 0.25 hole 21.3 sides 64 at 0, 0, 8 color #d8dde3
+facets_2: hole cylinder 24, 0.25 hole 17.4 sides 64 at 0, 0, 11.4 color #d8dde3
+facets_3: hole cylinder 24, 0.25 hole 11.6 sides 64 at 0, 0, 14 color #d8dde3
+facet_lines: hole box 0.25, 26, 14 at 0, 0, 4.4 color #d8dde3
+facet_lines_2: hole box 26, 0.25, 14 at 0, 0, 4.4 color #d8dde3
+// The board and its holes
+pcb: box 32.2, 24.3, 1.2 round 0.8 color #166534
+mount_holes: hole cylinder 2.2, 3 sides 20 at 0, 0, -1 repeat 2 every 29 along x
+// Underneath, turned over: pins, pots, jumper, chip, regulator, capacitor
+pins: component system:header_3 at 0, -10.4, 0 turn 180, 0, 0
+pots: component system:trimmer_6mm at 8.6, -6.6, 0 turn 180, 0, 0 repeat 2 every 7.4 along x
+trigger_jumper: component system:jumper_3 at -11.5, -6.6, 0 turn 180, 0, 90
+chip: component system:soic_16 at -2, 3.5, 0 turn 180, 0, 0
+regulator: component system:sot_23 at 6, 8, 0 turn 180, 0, 0
+capacitor: component system:capacitor_5x7 at 11.5, 6, 0 turn 180, 0, 0
+names: text "Sx" size 1 depth 0.03 at 12.3, -1.6, 0 turn 180, 0, 0 color #f8fafc
+names_2: text "Tx" size 1 depth 0.03 at 4.9, -1.6, 0 turn 180, 0, 0 color #f8fafc
