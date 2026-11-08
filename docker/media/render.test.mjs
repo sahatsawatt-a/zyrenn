@@ -208,3 +208,68 @@ describe('an edit with expert settings', () => {
         expect(graph).toContain('[music][key]sidechaincompress=threshold=0.01');
     });
 });
+
+describe('films of other shapes, and title cards', () => {
+    it('fits each film whole on the background when asked, and cuts to fill by default', async () => {
+        const fitted = graphOf(
+            await make({
+                pieces: [piece('clip', 0, 5), piece('other', 0, 5)],
+                frame: {
+                    aspect: '16:9',
+                    fit: 'contain',
+                    background: '#123456',
+                },
+            }),
+        );
+
+        expect(fitted).toContain(
+            'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2:color=0x123456',
+        );
+        expect(fitted).not.toContain('crop=');
+        expect(
+            graphOf(await make({ pieces: [piece('clip', 0, 5)] })),
+        ).toContain('force_original_aspect_ratio=increase,crop=');
+        // A colour that isn't #rrggbb is black
+        expect(
+            graphOf(
+                await make({
+                    pieces: [piece('clip', 0, 5)],
+                    frame: { fit: 'contain', background: 'red;x' },
+                }),
+            ),
+        ).toContain('color=black');
+    });
+
+    it('makes a card its words on the background, with no input of its own', async () => {
+        const made = await make(
+            {
+                pieces: [
+                    { card: { text: 'Shop demo' }, from: 0, to: 2, speed: 1 },
+                    piece('clip', 0, 5),
+                    {
+                        card: { text: '1. Sign in' },
+                        from: 0,
+                        to: 1.5,
+                        speed: 1,
+                    },
+                    piece('other', 1, 3),
+                ],
+                frame: { background: '#101010' },
+                sound: { own: 1, music: 'x', music_volume: 0.5 },
+            },
+            '/drive/a/song.mp3',
+        );
+        const graph = graphOf(made);
+        const inputs = made.args.filter((arg) => arg === '-i');
+
+        // Two films and the music: the cards have none
+        expect(inputs).toHaveLength(3);
+        expect(graph).toContain('color=c=0x101010:s=1920x1080');
+        expect(graph).toContain('card-0.txt');
+        expect(graph).toContain('[0:v]setpts');
+        expect(graph).toContain('[1:v]setpts');
+        expect(graph).not.toContain('[2:v]');
+        expect(graph).toContain('[2:a]atrim');
+        expect(made.total).toBeCloseTo(2 + 5 + 1.5 + 2, 5);
+    });
+});

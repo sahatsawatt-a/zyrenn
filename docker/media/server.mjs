@@ -339,7 +339,8 @@ async function render(body, res) {
             }
 
             for (const piece of body.edit.pieces) {
-                if (!files[piece.source]) {
+                // A title card has no file of its own
+                if (!piece.card && !files[piece.source]) {
                     throw Object.assign(
                         new Error(`The video ${piece.source} was not given.`),
                         { status: 422 },

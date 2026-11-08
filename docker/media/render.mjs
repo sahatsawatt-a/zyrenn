@@ -65,6 +65,19 @@ export function sizeOf(edit, first) {
     return { width: even(width), height: even(height) };
 }
 
+/** A title card: a piece with words and no file of its own. */
+export const isCard = (piece) => !!piece?.card;
+
+/** What a piece is, as probed -- a card is a picture with no sound. */
+const probeOf = (probes, piece) =>
+    isCard(piece) ? { video: true, audio: false } : probes[piece.source];
+
+/** The background colour, as ffmpeg reads it: black unless a #rrggbb is given. */
+export const backgroundOf = (edit) =>
+    /^#[0-9a-f]{6}$/i.test(edit.frame?.background ?? '')
+        ? `0x${edit.frame.background.slice(1)}`
+        : 'black';
+
 /** Speeding sound up or down, in steps atempo takes (0.5 to 2 each). */
 function tempo(speed) {
     const steps = [];
@@ -397,12 +410,13 @@ export async function command(
     { measuring = false, measured = null } = {},
 ) {
     const isVideo =
-        !measuring && edit.pieces.some((piece) => probes[piece.source].video);
-    const first =
-        probes[
-            edit.pieces.find((piece) => probes[piece.source].video)?.source ??
-                edit.pieces[0].source
-        ];
+        !measuring && edit.pieces.some((piece) => probeOf(probes, piece).video);
+    // Its size and rate from the first video with a file; cards alone, 720p
+    const filed = edit.pieces.filter((piece) => !isCard(piece));
+    const first = probes[
+        filed.find((piece) => probes[piece.source].video)?.source ??
+            filed[0]?.source
+    ] ?? { width: 1280, height: 720, fps: 30, video: true };
     const { width, height } = isVideo
         ? sizeOf(edit, first)
         : { width: 0, height: 0 };
@@ -429,8 +443,16 @@ export async function command(
     const thrifty = expert(edit);
     const decoding = thrifty ? ['-threads', FEW_THREADS.decode] : [];
     const anyGraded = edit.pieces.some(
-        (piece) => probes[piece.source].video && !isNeutral(piece.grade),
+        (piece) =>
+            !isCard(piece) &&
+            probes[piece.source].video &&
+            !isNeutral(piece.grade),
     );
+    // Films of other shapes fitted whole on the background, or cut to fill it
+    const contain = edit.frame?.fit === 'contain';
+    const background = backgroundOf(edit);
+    // Inputs are counted apart from pieces: a card has none
+    let input = 0;
     const crossing = edit.pieces.some((_, at) => overlap(edit.pieces, at) > 0);
     // xfade needs both sides the same in rate, size, format and timebase, and
     // works from where it is told a piece ends: for a transition, each piece is
@@ -446,6 +468,36 @@ export async function command(
 
     // Each piece an input of its own, read from where it starts to where it ends
     for (const [at, piece] of edit.pieces.entries()) {
+        const speed = piece.speed || 1;
+        const probe = probeOf(probes, piece);
+
+        // A title card: its words in the middle, on the background
+        if (isCard(piece)) {
+            if (isVideo) {
+                const file = join(work, `card-${at}.txt`);
+                const text = String(piece.card.text ?? '');
+                const thai = /[\u0e00-\u0e7f]/.test(text);
+                const size = Math.round(Math.min(width, height) / 12);
+                await writeFile(
+                    file,
+                    wrapped(
+                        text,
+                        Math.max(8, Math.floor((width * 0.8) / (size * 0.6))),
+                    ),
+                );
+                graph.push(
+                    `color=c=${background}:s=${width}x${height}:r=${rate}:d=${seconds(lasts(piece))},format=yuv420p,setsar=1,` +
+                        `drawtext=fontfile=${thai ? FONTS.thaiBold : FONTS.bold}:textfile=${file}:fontsize=${size}:line_spacing=${Math.round(size * 0.25)}:text_align=center:fontcolor=white:x=(w-text_w)/2:y=(h-text_h)/2${exactly(lasts(piece))}[v${at}]`,
+                );
+            }
+
+            graph.push(
+                `anullsrc=r=48000:cl=stereo,atrim=duration=${seconds(lasts(piece))}[a${at}]`,
+            );
+            joined.push(isVideo ? `[v${at}][a${at}]` : `[a${at}]`);
+            continue;
+        }
+
         args.push(
             ...decoding,
             '-ss',
@@ -455,13 +507,15 @@ export async function command(
             '-i',
             files[piece.source],
         );
-        const speed = piece.speed || 1;
-        const probe = probes[piece.source];
+        const from = input++;
 
         if (isVideo && probe.video) {
+            const shaped = contain
+                ? `scale=${width}:${height}:force_original_aspect_ratio=decrease,pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=${background}`
+                : `scale=${width}:${height}:force_original_aspect_ratio=increase,crop=${width}:${height}:(iw-${width})*${fx}:(ih-${height})*${fy}`;
             graph.push(
-                `[${at}:v]setpts=(PTS-STARTPTS)/${speed},scale=${width}:${height}:force_original_aspect_ratio=increase,` +
-                    `crop=${width}:${height}:(iw-${width})*${fx}:(ih-${height})*${fy},setsar=1,fps=${rate},${colouring(piece, probe, settings, anyGraded)}format=yuv420p${saturating(piece)}${exactly(lasts(piece))}[v${at}]`,
+                `[${from}:v]setpts=(PTS-STARTPTS)/${speed},${shaped},` +
+                    `setsar=1,fps=${rate},${colouring(piece, probe, settings, anyGraded)}format=yuv420p${saturating(piece)}${exactly(lasts(piece))}[v${at}]`,
             );
         } else if (isVideo) {
             // A sound in a video: black while it plays
@@ -473,7 +527,7 @@ export async function command(
         if (probe.audio && !piece.mute) {
             const speeding = tempo(speed);
             graph.push(
-                `[${at}:a]asetpts=PTS-STARTPTS,${speeding ? `${speeding},` : ''}aresample=48000,aformat=channel_layouts=stereo${Number(piece.gain) ? `,volume=${piece.gain}dB` : ''}${exactlyHeard(lasts(piece))}[a${at}]`,
+                `[${from}:a]asetpts=PTS-STARTPTS,${speeding ? `${speeding},` : ''}aresample=48000,aformat=channel_layouts=stereo${Number(piece.gain) ? `,volume=${piece.gain}dB` : ''}${exactlyHeard(lasts(piece))}[a${at}]`,
             );
         } else {
             graph.push(
@@ -566,11 +620,12 @@ export async function command(
     let sound = '[own]';
 
     if (music) {
-        const input = edit.pieces.length;
+        // After every piece's file: cards have none
+        const musicInput = input;
         const duck = Number(edit.sound?.duck) || 0;
         args.push(...decoding, '-stream_loop', '-1', '-i', music);
         graph.push(
-            `[${input}:a]atrim=duration=${seconds(total)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${edit.sound?.music_volume ?? 0.5}[music]`,
+            `[${musicInput}:a]atrim=duration=${seconds(total)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${edit.sound?.music_volume ?? 0.5}[music]`,
             ...(duck > 0
                 ? [
                       '[own]asplit=2[voice][key]',
@@ -676,7 +731,7 @@ export async function make(
     const first = await command(edit, files, probes, music, work, out, {
         measuring: true,
     });
-    const isVideo = edit.pieces.some((piece) => probes[piece.source].video);
+    const isVideo = edit.pieces.some((piece) => probeOf(probes, piece).video);
     const share = isVideo ? 0.15 : 0.5;
     const measured = loudnormSaid(
         await ffmpeg(first.args, first.total, (done) => progress(done * share)),
