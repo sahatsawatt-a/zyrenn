@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { Quote, StickyNote, Ticket as TicketIcon } from '@lucide/vue';
+import { Link2, Quote, StickyNote, Ticket as TicketIcon } from '@lucide/vue';
+import { ref } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
+import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { NOTE, fromOutside, nameOver, timeOf, whenOf } from '../conversation';
 import type { Entry } from '../conversation';
@@ -9,6 +12,7 @@ import MessageBody from './MessageBody.vue';
 import MessageFace from './MessageFace.vue';
 import MessageFile from './MessageFile.vue';
 import MessageLink from './MessageLink.vue';
+import { copyMessageLink } from '../messageLink';
 import UpdateCard from './UpdateCard.vue';
 import Tip from '@/components/common/Tip.vue';
 
@@ -36,6 +40,10 @@ const emit = defineEmits<{
     promote: [message: Message];
     request: [message: Message];
 }>();
+
+// Right-clicked: Copy, a link to it, and what can be made of it -- the
+// app's own menu, as its buttons on hover are
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
 </script>
 
 <template>
@@ -59,7 +67,16 @@ const emit = defineEmits<{
         :class="first ? 'mt-3' : 'mt-0.5'"
         data-chat-user
         data-chat-mine
+        @contextmenu="menu?.openAt($event)"
     >
+        <RightClickMenu ref="menu" :words="message.content ?? ''">
+            <DropdownMenuItem
+                v-if="message.id > 0"
+                @select="copyMessageLink(message.id)"
+            >
+                <Link2 /> Copy link to this message
+            </DropdownMenuItem>
+        </RightClickMenu>
         <div class="group flex w-full items-end justify-end gap-1">
             <MessageLink
                 v-if="message.id > 0"
@@ -106,7 +123,24 @@ const emit = defineEmits<{
         :data-chat-user="message.role === 'user' ? '' : undefined"
         :data-chat-theirs="message.role === 'user' ? '' : undefined"
         :data-chat-workflow="message.role === 'workflow' ? '' : undefined"
+        @contextmenu="menu?.openAt($event)"
     >
+        <RightClickMenu ref="menu" :words="message.content ?? ''">
+            <DropdownMenuItem
+                v-if="message.id > 0"
+                @select="copyMessageLink(message.id)"
+            >
+                <Link2 /> Copy link to this message
+            </DropdownMenuItem>
+            <template v-if="canFile && fromOutside(message)">
+                <DropdownMenuItem @select="emit('promote', message)">
+                    <TicketIcon /> Make a ticket of this
+                </DropdownMenuItem>
+                <DropdownMenuItem @select="emit('request', message)">
+                    <Quote /> Keep as a request of the product
+                </DropdownMenuItem>
+            </template>
+        </RightClickMenu>
         <MessageFace
             :message="message"
             :kind="kind"
@@ -195,7 +229,20 @@ const emit = defineEmits<{
         class="max-w-full"
         :class="first ? 'mt-3' : 'mt-1'"
         data-chat-assistant
+        @contextmenu="menu?.openAt($event)"
     >
+        <RightClickMenu
+            ref="menu"
+            :words="message.content ?? ''"
+            :offered="message.id > 0"
+        >
+            <DropdownMenuItem
+                v-if="message.id > 0"
+                @select="copyMessageLink(message.id)"
+            >
+                <Link2 /> Copy link to this message
+            </DropdownMenuItem>
+        </RightClickMenu>
         <!-- The same editor and Markdown as a note, only for reading -->
         <TiptapEditor
             :content="message.doc"

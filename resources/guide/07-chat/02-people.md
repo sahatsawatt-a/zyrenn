@@ -24,6 +24,8 @@ Words, emoji (an emoji sent on its own is drawn large), pictures, videos, files 
 
 Point at a message and a small link button appears beside it: **Copy a link to this message**. Anyone who may read the chat and opens that link lands on the message itself, lit up for a moment, even when it is far back.
 
+Right-click a message for its menu: **Copy** (the words you selected in it, or all of it), **Copy link to this message**, and on a customer's message **Make a ticket of this** and **Keep as a request of the product**.
+
 ## Keep a copy of a chat
 
 **Where to find it:** Menu > Chat > open a room > the **i** button > **Download the chat**, at the foot of the panel.

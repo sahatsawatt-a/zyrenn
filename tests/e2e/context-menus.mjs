@@ -14,7 +14,7 @@ await runBoard(
     async (ctx) => {
         const { page, check, soon, afterwards } = ctx;
         const base = new URL(page.url()).origin;
-        const menu = page.locator('[data-test="item-context-menu"]');
+        const menu = page.locator('[data-test="right-click-menu"]');
         const items = () =>
             menu
                 .getByRole('menuitem')
@@ -88,7 +88,7 @@ await runBoard(
 await runBoard(
     '/drive',
     async ({ page, check, soon }) => {
-        const menu = page.locator('[data-test="item-context-menu"]');
+        const menu = page.locator('[data-test="right-click-menu"]');
         const items = () =>
             menu
                 .getByRole('menuitem')
