@@ -44,6 +44,34 @@ const when = (iso: string | null) =>
 const share = (right: number, of: number) =>
     of ? Math.round((right * 100) / of) : 0;
 
+// How each topic went, over everyone's best tries: its questions' right
+// answers of those asked, weakest first -- when they are about more than one
+const byTopic = computed(() => {
+    const topics = new Map<
+        string,
+        { topic: string; right: number; of: number }
+    >();
+
+    for (const question of results.value?.questions ?? []) {
+        if (!question.topic) continue;
+
+        const one = topics.get(question.topic) ?? {
+            topic: question.topic,
+            right: 0,
+            of: 0,
+        };
+        one.right += question.right;
+        one.of += question.of;
+        topics.set(question.topic, one);
+    }
+
+    return topics.size < 2
+        ? []
+        : [...topics.values()].sort(
+              (a, b) => share(a.right, a.of) - share(b.right, b.of),
+          );
+});
+
 const passed = computed(
     () =>
         results.value?.people.filter((person) => person.best.passed).length ??
@@ -144,6 +172,41 @@ const passed = computed(
                                 · regraded, was {{ person.was.percent }}%</span
                             ></span
                         >
+                    </li>
+                </ul>
+            </section>
+
+            <section
+                v-if="byTopic.length"
+                class="grid gap-1"
+                data-test="exercise-result-topics"
+            >
+                <h3 class="text-sm font-semibold">By topic</h3>
+                <ul class="divide-y rounded-lg border">
+                    <li
+                        v-for="one in byTopic"
+                        :key="one.topic"
+                        class="grid gap-1 px-3 py-2 text-sm"
+                        data-test="exercise-result-topic"
+                    >
+                        <div class="flex items-baseline gap-2">
+                            <span class="min-w-0 flex-1 truncate">{{
+                                one.topic
+                            }}</span>
+                            <span class="shrink-0 tabular-nums"
+                                >{{ one.right }} of {{ one.of }} ·
+                                {{ share(one.right, one.of) }}%</span
+                            >
+                        </div>
+                        <span
+                            class="bg-muted h-1.5 overflow-hidden rounded"
+                            aria-hidden="true"
+                            ><i
+                                class="bg-success block h-full"
+                                :style="{
+                                    width: `${share(one.right, one.of)}%`,
+                                }"
+                        /></span>
                     </li>
                 </ul>
             </section>

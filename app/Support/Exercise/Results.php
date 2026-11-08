@@ -77,6 +77,8 @@ final class Results
                 'partly' => count(array_filter($answered, fn (ExerciseAttempt $attempt) => ! ($attempt->marks[$question['id']]['right'] ?? false) && ($attempt->marks[$question['id']]['points'] ?? 0) > 0)),
                 'points' => (int) $question['points'],
                 'of' => count($answered),
+                // What it is about, for how each topic went
+                ...(isset($question['topic']) ? ['topic' => $question['topic']] : []),
                 // How many had each blank right
                 ...($question['kind'] === 'blanks' ? ['blanks' => array_map(
                     fn (int $at) => ['right' => count(array_filter($people, fn (array $person) => $person['blanks'][$question['id']]['right'][$at] ?? false))],

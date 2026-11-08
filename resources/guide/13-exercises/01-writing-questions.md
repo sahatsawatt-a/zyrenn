@@ -102,7 +102,7 @@ Points are kept to two decimal places. The score shows as, for example, **3.5 of
 
 ## Topics
 
-A question's **More** has **Topic**: the lesson or skill it is about, such as "B1.4 Exponentials". When an exercise's questions have two or more topics, the result shows a score for each once the try is handed in, the weakest first. A topic under the pass mark shows in red. It shows what to go back to, which matters most for an exam drawn from many lessons.
+A question's **More** has **Topic**: the lesson or skill it is about, such as "B1.4 Exponentials". When an exercise's questions have two or more topics, the result shows a score for each once the try is handed in, the weakest first. A topic under the pass mark shows in red. It shows what to go back to, which matters most for an exam drawn from many lessons. The exercise's **Results** page has a **By topic** section too: over everyone's best tries, how many of each topic's answers were right, weakest first.
 
 ## Settings
 

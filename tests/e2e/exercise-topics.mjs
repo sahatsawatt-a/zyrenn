@@ -1,6 +1,7 @@
 // A score by topic: four questions on two topics, answers shown at the end.
 // Handed in with both of one topic right and one of the other, the result
-// lists each topic weakest first, the one under the pass mark marked. In the
+// lists each topic weakest first, the one under the pass mark marked, and so
+// does the exercise's Results page, over everyone's best tries. In the
 // editor a question's topic sits under "More", and changing it is kept. Then
 // the result on a phone.
 import { makeExercise, open, runBoard, tinker } from './harness.mjs';
@@ -76,6 +77,24 @@ const failedDesk = await runBoard(
                         .nth(1)
                         .getAttribute('class'),
                 ),
+        );
+
+        // ------------------------------------------------ Its results
+        await open(page, `${base}/exercises/${ref}?tab=results`);
+        const rows = test('exercise-result-topic');
+        await soon(
+            'its results say how each topic went, weakest first',
+            async () => {
+                const rowsSaid = (await rows.allInnerTexts()).map((one) =>
+                    one.replace(/\s+/g, ' ').trim(),
+                );
+
+                return (
+                    rowsSaid[0] === 'Angles 1 of 2 · 50%' &&
+                    rowsSaid[1] === 'Powers 2 of 2 · 100%'
+                );
+            },
+            async () => JSON.stringify(await rows.allInnerTexts()),
         );
 
         // ------------------------------------------------ Its editor

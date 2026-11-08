@@ -730,6 +730,8 @@ export type Results = {
         of: number;
         // Fill in the blanks: how many had each right
         blanks?: { right: number }[];
+        // What it is about
+        topic?: string;
     }[];
     attempts: number;
 };

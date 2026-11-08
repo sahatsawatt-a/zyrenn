@@ -401,6 +401,11 @@ class ExerciseTest extends TestCase
         $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
             ->assertJsonPath('questions.0.topic', 'B1.4 Exponentials')
             ->assertJsonMissingPath('questions.2.topic');
+
+        // Its results say each question's topic too, for how each went
+        $results = Results::of($exercise);
+        $this->assertSame('B1.4 Exponentials', $results['questions'][0]['topic']);
+        $this->assertArrayNotHasKey('topic', $results['questions'][2]);
     }
 
     public function test_two_answers_kept_at_once_are_both_kept()
