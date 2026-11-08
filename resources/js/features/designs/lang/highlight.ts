@@ -1,15 +1,48 @@
 import type { Completion, CompletionContext } from '@codemirror/autocomplete';
 import { StreamLanguage } from '@codemirror/language';
+import type { StreamParser } from '@codemirror/language';
 import { SETTINGS, SHAPES, WORDS } from './parse';
 
 // A design's text in the code field (lib/codeEditor): part names, shapes,
 // the words a line reads by, numbers and comments each in their colour, and
 // the shapes, words and sizes offered as they are typed.
 
-const shapes = new Set<string>(SHAPES);
-const words = new Set<string>([...WORDS, ...SETTINGS]);
+// A robot's lines (robot.ts): a joint, a sensor, a move, the tip, and the
+// words they read by -- coloured and offered as the rest are
+export const ROBOT_WORDS = [
+    'joint',
+    'sensor',
+    'move',
+    'tip',
+    'base',
+    'hinge',
+    'slide',
+    'wheel',
+    'motor',
+    'servo',
+    'dc',
+    'none',
+    'torque',
+    'speed',
+    'parts',
+    'on',
+    'facing',
+    'fixed',
+    'free',
+    'distance',
+    'line',
+    'touch',
+    'light',
+    'tilt',
+    'heading',
+    'angle',
+];
 
-export const designLanguage = StreamLanguage.define<{ start: boolean }>({
+const shapes = new Set<string>(SHAPES);
+const words = new Set<string>([...WORDS, ...SETTINGS, ...ROBOT_WORDS]);
+
+// How a design's text is read into coloured words, line by line
+export const designTokens: StreamParser<{ start: boolean }> = {
     name: 'design',
     startState: () => ({ start: true }),
     token(stream, state) {
@@ -57,7 +90,9 @@ export const designLanguage = StreamLanguage.define<{ start: boolean }>({
 
         return null;
     },
-});
+};
+
+export const designLanguage = StreamLanguage.define(designTokens);
 
 const OFFERED: Completion[] = [
     ...SHAPES.map((label) => ({ label, type: 'type', detail: 'shape' })),
@@ -80,6 +115,11 @@ const OFFERED: Completion[] = [
         'to',
         'step',
     ].map((label) => ({ label, type: 'keyword' })),
+    ...ROBOT_WORDS.map((label) => ({
+        label,
+        type: 'keyword',
+        detail: 'robot',
+    })),
 ];
 
 /** The shapes, words and sizes there are, for the word being typed. */
