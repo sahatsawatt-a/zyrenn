@@ -58,7 +58,7 @@ import {
     stepsOf,
     waitOf,
 } from './check-step.mjs';
-import { titleCard } from './pace.mjs';
+import { caption, titleCard } from './pace.mjs';
 import { listen } from './sound.mjs';
 
 export { closeLive, openLive, stepLive } from './check-live.mjs';
@@ -96,6 +96,22 @@ const inHand = new Set();
  * doing: it closes its browser and answers with what was done, `halted`.
  * Answers whether such a check is running now.
  */
+/**
+ * A "see" whose words came and went while the step before was captioned:
+ * passed without waiting for them again -- but its own caption still shown,
+ * for as long as it says, as a "see" found at once would be.
+ */
+async function seenEarly(page, step, captions) {
+    const began = Date.now();
+
+    if (captions && step.note) {
+        await caption(page, String(step.note));
+        await page.waitForTimeout(waitOf(step) ?? noteHold(step.note));
+    }
+
+    return { ok: true, took: Date.now() - began, seen_early: true };
+}
+
 export function stopCheck(token) {
     const now = Date.now();
 
@@ -450,7 +466,7 @@ async function checkWith(browser, body) {
                     ahead?.step === step &&
                     ahead.seen &&
                     !(await foundNow(opened.page, step))
-                        ? { ok: true, took: 0, seen_early: true }
+                        ? await seenEarly(opened.page, step, captions)
                         : await doStep(opened, step, {
                               pace: offFilm ? paceOf(null) : pace,
                               captions: captions && !offFilm,
