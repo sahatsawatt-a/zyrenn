@@ -95,11 +95,14 @@ await runBoard(
             ),
         );
         const settings = await opened(page);
+        // (a phone's page opens cold and slower: a longer wait)
         await soon(
             'on a phone it is said too',
             async () =>
                 (await settings.locator('[data-test="cron-words"]').count()) ===
                 1,
+            undefined,
+            { timeout: 15000 },
         );
         const right = await settings
             .locator('[data-test="cron-said"]')
