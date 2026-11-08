@@ -74,13 +74,15 @@ const toggleDay = (day: number) =>
             : [...shown.value.days, day],
     });
 
-function setTime(text: string) {
-    const [hour, minute] = text.split(':').map(Number);
-
-    if (Number.isFinite(hour) && Number.isFinite(minute)) {
-        change({ hour, minute });
-    }
-}
+// A time's hour and minute, each a dropdown of its own
+const HOURS = Array.from({ length: 24 }, (_, h) => ({
+    value: String(h),
+    label: `${h}`,
+}));
+const EVERY_MINUTE = Array.from({ length: 60 }, (_, m) => ({
+    value: String(m),
+    label: `:${two(m)}`,
+}));
 </script>
 
 <template>
@@ -222,16 +224,29 @@ function setTime(text: string) {
                     class="flex items-center gap-2"
                 >
                     At
-                    <input
-                        type="time"
-                        step="300"
-                        :value="`${two(shown.hour)}:${two(shown.minute)}`"
-                        class="border-input bg-background h-8 rounded-md border px-2"
-                        aria-label="At what time"
+                    <!-- The hour and the minute, each picked: any minute of any hour -->
+                    <PickOne
+                        :model-value="String(shown.hour)"
+                        :options="HOURS"
+                        label="At what hour"
+                        test="cron-hour"
+                        inline
                         :disabled="!editable"
-                        data-test="cron-time"
-                        @change="
-                            setTime(($event.target as HTMLInputElement).value)
+                        @update:model-value="
+                            (picked) =>
+                                picked && change({ hour: Number(picked) })
+                        "
+                    />
+                    <PickOne
+                        :model-value="String(shown.minute)"
+                        :options="EVERY_MINUTE"
+                        label="At what minute"
+                        test="cron-at-minute"
+                        inline
+                        :disabled="!editable"
+                        @update:model-value="
+                            (picked) =>
+                                picked && change({ minute: Number(picked) })
                         "
                     />
                 </label>

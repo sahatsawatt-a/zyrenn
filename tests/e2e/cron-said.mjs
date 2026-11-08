@@ -91,8 +91,8 @@ await runBoard(
                 async () => !(await pressed()).includes(String(n)),
             );
         }
-        await pick.locator('[data-test="cron-time"]').fill('08:15');
-        await pick.locator('[data-test="cron-time"]').dispatchEvent('change');
+        await choose(page, pick.locator('[data-test="cron-hour"]'), '8');
+        await choose(page, pick.locator('[data-test="cron-at-minute"]'), ':15');
         await soon(
             'picked -- Mondays and Fridays at 8:15 -- it is written for you, and said',
             async () =>
@@ -193,11 +193,16 @@ await runBoard(
             'another time is added, a row of its own',
             async () => (await rows.count()) === 2,
         );
-        await rows.nth(1).locator('[data-test="cron-time"]').fill('17:30');
-        await rows
-            .nth(1)
-            .locator('[data-test="cron-time"]')
-            .dispatchEvent('change');
+        await choose(
+            page,
+            rows.nth(1).locator('[data-test="cron-hour"]'),
+            '17',
+        );
+        await choose(
+            page,
+            rows.nth(1).locator('[data-test="cron-at-minute"]'),
+            ':30',
+        );
         await soon(
             'set to 17:30, both are said and kept, a line each',
             async () =>
