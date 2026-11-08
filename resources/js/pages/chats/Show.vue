@@ -23,7 +23,7 @@ import { useChatSend } from '@/features/chat/composables/useChatSend';
 import { useEarlierMessages } from '@/features/chat/composables/useEarlierMessages';
 import { useFaces } from '@/features/chat/composables/useFaces';
 import { useRoomLive } from '@/features/chat/composables/useRoomLive';
-import { layOut } from '@/features/chat/conversation';
+import { layOut, withEarlier } from '@/features/chat/conversation';
 import type { Connection, Message, Room } from '@/features/chat/types';
 import { destroy, index } from '@/routes/chats';
 import { store as keepAsRequest } from '@/routes/chats/requests';
@@ -76,11 +76,13 @@ const add = (message: Message) => {
     }
 };
 
-// The messages as the server keeps them, in place of these
+// The messages as the server keeps them, in place of these -- earlier ones
+// already brought in (scrolled back, or gone back to one found) kept above
 const reloadMessages = () =>
     router.reload({
         only: ['messages'],
-        onSuccess: () => (list.value = [...props.messages]),
+        onSuccess: () =>
+            (list.value = withEarlier(list.value, [...props.messages])),
     });
 
 // Where a customer's chat stands is asked for again, with the count beside the inbox
@@ -126,9 +128,8 @@ const { draft, attached, placed, streaming, failure, sending, send, stop } =
         settled: () => nextTick(() => composer.value?.focus()),
     });
 
-const { scroller, atLatest, fresh, toBottom, onScroll, settle } = useChatScroll(
-    { list, streaming, isMine },
-);
+const { scroller, atLatest, fresh, toBottom, onScroll, settle, hold } =
+    useChatScroll({ list, streaming, isMine });
 const { loadingEarlier, loadEarlier } = useEarlierMessages({
     room: () => props.room,
     list,
@@ -179,8 +180,8 @@ async function jumpTo(id: number) {
         return;
     }
 
-    atLatest.value = false;
-    found.scrollIntoView({ block: 'center' });
+    // Kept in view while pictures and films around it find their size
+    hold(found);
     lit.value = id;
     window.setTimeout(() => {
         if (lit.value === id) {

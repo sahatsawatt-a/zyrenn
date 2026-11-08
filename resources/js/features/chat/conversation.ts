@@ -196,3 +196,14 @@ export const colourOf = (message: Message) =>
 // A note among the project: drawn apart from what was said to the customer
 export const NOTE =
     'border border-amber-500/40 bg-amber-100 text-amber-950 dark:bg-amber-500/15 dark:text-amber-100';
+
+/**
+ * The latest messages as the server has them now, put in place of those
+ * shown -- earlier ones already brought in (scrolled back to, or gone back
+ * to one found) kept above them. A room emptied keeps nothing.
+ */
+export function withEarlier(shown: Message[], latest: Message[]): Message[] {
+    const first = latest[0]?.id ?? -Infinity;
+
+    return [...shown.filter((message) => message.id < first), ...latest];
+}

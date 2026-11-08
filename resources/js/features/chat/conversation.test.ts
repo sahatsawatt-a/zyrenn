@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { layOut, nameOver, onlyEmoji } from './conversation';
+import { layOut, nameOver, onlyEmoji, withEarlier } from './conversation';
 import type { Message } from './types';
 
 /** A person's message, so many minutes into a day. */
@@ -89,5 +89,29 @@ describe('nameOver', () => {
     it('names others in a group, and nobody in one’s own room', () => {
         expect(nameOver(said(1, 0, 'Hi'), 'group')).toBe('Ada');
         expect(nameOver(said(1, 0, 'Hi'), 'personal')).toBe('');
+    });
+});
+
+describe('withEarlier', () => {
+    it('keeps earlier messages brought in above the latest as they are now', () => {
+        const shown = [
+            said(5, 1, 'found'),
+            said(6, 2, 'next'),
+            said(200, 3, 'old copy'),
+        ];
+        const latest = [said(200, 3, 'edited'), said(201, 4, 'missed')];
+
+        expect(
+            withEarlier(shown, latest).map((m) => [m.id, m.content]),
+        ).toEqual([
+            [5, 'found'],
+            [6, 'next'],
+            [200, 'edited'],
+            [201, 'missed'],
+        ]);
+    });
+
+    it('keeps nothing of a room emptied', () => {
+        expect(withEarlier([said(5, 1, 'gone')], [])).toEqual([]);
     });
 });

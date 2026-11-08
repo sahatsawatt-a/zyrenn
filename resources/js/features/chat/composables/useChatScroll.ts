@@ -30,6 +30,8 @@ export function useChatScroll({
 
     const toBottom = () =>
         nextTick(() => {
+            release();
+
             if (scroller.value) {
                 scroller.value.scrollTop = scroller.value.scrollHeight;
                 height = scroller.value.scrollHeight;
@@ -59,7 +61,9 @@ export function useChatScroll({
                 return;
             }
 
+            // (while one is held, the room is back there, not at the latest)
             atLatest.value =
+                !held &&
                 here.scrollHeight - here.scrollTop - here.clientHeight < 120;
 
             if (atLatest.value) {
@@ -68,9 +72,30 @@ export function useChatScroll({
         }
     }
 
+    // A message gone back to (found, or a link to it): kept in view while
+    // pictures and films around it find their size, until the person scrolls
+    // themselves -- or a while has passed
+    let held: HTMLElement | null = null;
+    let letGo = 0;
+
+    function release() {
+        held = null;
+        window.clearTimeout(letGo);
+    }
+
+    function hold(message: HTMLElement) {
+        atLatest.value = false;
+        held = message;
+        message.scrollIntoView({ block: 'center' });
+        window.clearTimeout(letGo);
+        letGo = window.setTimeout(release, 8000);
+    }
+
     // A picture or a film that has just found its size pushes what is under it down
     function settle() {
-        if (atLatest.value) {
+        if (held?.isConnected) {
+            held.scrollIntoView({ block: 'center' });
+        } else if (atLatest.value) {
             void toBottom();
         }
     }
@@ -96,8 +121,16 @@ export function useChatScroll({
             });
             sized.observe(scroller.value);
         }
+
+        // Its own scrolling lets a held message go
+        for (const event of ['wheel', 'touchstart', 'keydown', 'pointerdown']) {
+            scroller.value?.addEventListener(event, release, { passive: true });
+        }
     });
-    onBeforeUnmount(() => sized?.disconnect());
+    onBeforeUnmount(() => {
+        sized?.disconnect();
+        release();
+    });
 
     // Down to what is new as it comes -- one's own always, others' only when the
     // latest was in view -- and never when earlier messages come in at the top.
@@ -117,5 +150,5 @@ export function useChatScroll({
         }
     });
 
-    return { scroller, atLatest, fresh, toBottom, onScroll, settle };
+    return { scroller, atLatest, fresh, toBottom, onScroll, settle, hold };
 }
