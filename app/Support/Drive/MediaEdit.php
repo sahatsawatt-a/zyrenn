@@ -17,8 +17,12 @@ use Illuminate\Validation\ValidationException;
  *   pieces  stretches of Drive videos or sounds one after another, each
  *           from..to (s) at its own speed, muted or not: trimming, cutting out,
  *           splitting, putting in order and joining are all pieces; a sound's
- *           piece in a video shows black
- *   frame   (a video) the aspect it is cut to, where the cut centres, the size it is made at
+ *           piece in a video shows black. A piece may instead be a title card
+ *           (`card`: its words, shown for to - from seconds on the frame's
+ *           background), with no file of its own
+ *   frame   (a video) the aspect it is cut to, where the cut centres, the size it is made at;
+ *           optionally `fit`: "contain" fits each film whole on the `background`
+ *           (#rrggbb) instead of cutting it to fill, for films of other shapes
  *   texts   (a video) words on it between two times of the edit, at the top, middle or bottom
  *   sound   how loud its own sound is; music from a Drive audio file, how loud
  *   fade    from black at the start, to black at the end (s)
@@ -39,8 +43,8 @@ use Illuminate\Validation\ValidationException;
  * With any video in it, it is made an MP4; of sounds alone, an M4A.
  * docker/media/render.mjs makes it.
  *
- * @phpstan-type Piece array{source: string, from: float, to: float, speed: float, mute: bool, gain?: float, grade?: array<string, float|list<float>>, transition?: array{kind: string, duration: float}}
- * @phpstan-type Edit array{pieces: list<Piece>, frame: array{aspect: string, x: float, y: float, size: int}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float, loudness?: int, duck?: float, low_cut?: int, noise?: float}, fade: array{in: float, out: float}, export?: array<string, mixed>}
+ * @phpstan-type Piece array{source?: string, card?: array{text: string}, from: float, to: float, speed: float, mute: bool, gain?: float, grade?: array<string, float|list<float>>, transition?: array{kind: string, duration: float}}
+ * @phpstan-type Edit array{pieces: list<Piece>, frame: array{aspect: string, x: float, y: float, size: int, fit?: string, background?: string}, texts: list<array{text: string, from: float, to: float, place: string, style: string}>, sound: array{own: float, music: string|null, music_volume: float, loudness?: int, duck?: float, low_cut?: int, noise?: float}, fade: array{in: float, out: float}, export?: array<string, mixed>}
  */
 final class MediaEdit
 {
@@ -101,6 +105,14 @@ final class MediaEdit
     /** The shortest piece, in seconds. */
     private const SHORTEST = 0.1;
 
+    /** How a film of another shape is set in the frame: cut to fill it, or fitted whole. */
+    public const FITS = ['cover', 'contain'];
+
+    /** The longest a title card is shown, in seconds, and the most words on one. */
+    public const LONGEST_CARD = 10;
+
+    public const CARD_WORDS = 120;
+
     /**
      * What an edit may be, under `$prefix`.
      *
@@ -111,7 +123,10 @@ final class MediaEdit
         return [
             $prefix => ['required', 'array'],
             "{$prefix}.pieces" => ['required', 'array', 'min:1', 'max:'.self::MOST_PIECES],
-            "{$prefix}.pieces.*.source" => ['required', 'string', 'max:16'],
+            // A Drive file, or a title card with words of its own
+            "{$prefix}.pieces.*.source" => ['required_without:'."{$prefix}.pieces.*.card", 'nullable', 'string', 'max:16'],
+            "{$prefix}.pieces.*.card" => ['nullable', 'array'],
+            "{$prefix}.pieces.*.card.text" => ['required_with:'."{$prefix}.pieces.*.card", 'string', 'max:'.self::CARD_WORDS],
             "{$prefix}.pieces.*.from" => ['required', 'numeric', 'min:0'],
             "{$prefix}.pieces.*.to" => ['required', 'numeric', 'gt:'."{$prefix}.pieces.*.from"],
             "{$prefix}.pieces.*.speed" => ['nullable', 'numeric', 'between:0.25,4'],
@@ -131,6 +146,8 @@ final class MediaEdit
             "{$prefix}.frame.x" => ['nullable', 'numeric', 'between:0,1'],
             "{$prefix}.frame.y" => ['nullable', 'numeric', 'between:0,1'],
             "{$prefix}.frame.size" => ['nullable', 'integer', Rule::in(self::SIZES)],
+            "{$prefix}.frame.fit" => ['nullable', Rule::in(self::FITS)],
+            "{$prefix}.frame.background" => ['nullable', 'string', 'regex:/^#[0-9a-fA-F]{6}$/'],
             "{$prefix}.texts" => ['nullable', 'array', 'max:'.self::MOST_TEXTS],
             // Words left empty are dropped, not refused
             "{$prefix}.texts.*.text" => ['present', 'nullable', 'string', 'max:300'],
@@ -175,7 +192,32 @@ final class MediaEdit
         $videos = [];
         $pieces = [];
 
-        foreach (array_values($given['pieces']) as $at => $piece) {
+        // In the order given: validated data is built rule by rule, so a card's
+        // keys (no "source") can come after a later piece's
+        $givenPieces = $given['pieces'];
+        ksort($givenPieces);
+
+        foreach (array_values($givenPieces) as $at => $piece) {
+            // A title card: its words, for as long as it says, at most LONGEST_CARD
+            if (is_array($piece['card'] ?? null)) {
+                $text = trim((string) ($piece['card']['text'] ?? ''));
+
+                if ($text === '') {
+                    throw ValidationException::withMessages(["{$field}.pieces.{$at}.card.text" => 'Card '.($at + 1).' has no words.']);
+                }
+
+                $pieces[] = [
+                    'card' => ['text' => $text],
+                    'from' => 0.0,
+                    'to' => round(max(self::SHORTEST, min((float) $piece['to'] - (float) $piece['from'], self::LONGEST_CARD)), 3),
+                    'speed' => 1.0,
+                    'mute' => true,
+                    ...self::transition($piece['transition'] ?? null),
+                ];
+
+                continue;
+            }
+
             $ref = (string) $piece['source'];
             $videos[$ref] ??= self::file($ref, $by, ['video', 'audio'], "{$field}.pieces.{$at}.source");
             $long = (float) Media::probe($videos[$ref])['duration'];
@@ -205,8 +247,9 @@ final class MediaEdit
             throw ValidationException::withMessages(["{$field}.pieces" => 'An edit can be at most '.(self::LONGEST / 60).' minutes long; this one is '.self::clock($duration).'.']);
         }
 
-        // A video when any piece shows one; sounds alone make a sound
-        $kind = collect($videos)->contains(fn (DriveFile $file) => $file->kind === 'video' && Media::probe($file)['video']) ? 'video' : 'audio';
+        // A video when any piece shows one -- a card is a picture; sounds alone make a sound
+        $kind = collect($pieces)->contains(fn (array $piece) => isset($piece['card']))
+            || collect($videos)->contains(fn (DriveFile $file) => $file->kind === 'video' && Media::probe($file)['video']) ? 'video' : 'audio';
         $musicRef = $given['sound']['music'] ?? null;
         $music = is_string($musicRef) && $musicRef !== '' ? self::file($musicRef, $by, ['audio', 'video'], "{$field}.sound.music") : null;
 
@@ -218,6 +261,9 @@ final class MediaEdit
                     'x' => round((float) ($given['frame']['x'] ?? 0.5), 4),
                     'y' => round((float) ($given['frame']['y'] ?? 0.5), 4),
                     'size' => (int) ($given['frame']['size'] ?? 0),
+                    // Kept only when set, so an edit without them is kept as before
+                    ...(($given['frame']['fit'] ?? 'cover') === 'contain' ? ['fit' => 'contain'] : []),
+                    ...(isset($given['frame']['background']) ? ['background' => strtolower((string) $given['frame']['background'])] : []),
                 ],
                 // Words past the end are cut to it, and those wholly past it
                 // dropped; a sound has none
@@ -353,6 +399,8 @@ final class MediaEdit
             ($pieces === 1 ? '1 piece' : "{$pieces} pieces").', '.self::clock(self::duration($edit['pieces'])),
             $edit['frame']['aspect'] !== 'original' ? $edit['frame']['aspect'] : null,
             $edit['frame']['size'] > 0 ? "{$edit['frame']['size']}p" : null,
+            ($cards = count(array_column($edit['pieces'], 'card'))) > 0 ? ($cards === 1 ? '1 card' : "{$cards} cards") : null,
+            ($edit['frame']['fit'] ?? null) === 'contain' ? 'fitted whole' : null,
             $edit['texts'] !== [] ? count($edit['texts']).' '.(count($edit['texts']) === 1 ? 'caption' : 'captions') : null,
             $edit['sound']['music'] !== null ? 'music' : null,
             $edit['sound']['own'] == 0 ? 'its sound off' : null,

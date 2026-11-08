@@ -105,6 +105,7 @@ final class MediaRenders
     public static function make(string $id, array $edit, string $kind, DriveFile $opened, string $as, User $by, Owner $owner, ?string $name): DriveFile
     {
         self::put($id, ['state' => 'making', 'done' => 0]);
+        // (array_column passes over title cards: they have no file)
         $refs = array_values(array_unique(array_column($edit['pieces'], 'source')));
         $videos = DriveFile::query()->whereIn('ref_id', $refs)->get()->keyBy('ref_id')->all();
         $music = $edit['sound']['music'] ? DriveFile::query()->where('ref_id', $edit['sound']['music'])->first() : null;
@@ -182,7 +183,7 @@ final class MediaRenders
                 $kept = true;
 
                 // What was made of it is made of the original now
-                $edit['pieces'] = array_map(fn (array $piece) => $piece['source'] === $file->ref_id ? [...$piece, 'source' => $original->ref_id] : $piece, $edit['pieces']);
+                $edit['pieces'] = array_map(fn (array $piece) => ($piece['source'] ?? null) === $file->ref_id ? [...$piece, 'source' => $original->ref_id] : $piece, $edit['pieces']);
             }
 
             $path = $owner->driveDirectory().'/'.Str::random(32).".{$ext}";

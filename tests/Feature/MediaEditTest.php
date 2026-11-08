@@ -107,6 +107,59 @@ class MediaEditTest extends TestCase
         MediaEdit::checked(['pieces' => [['source' => $picture->ref_id, 'from' => 0, 'to' => 1]]], $this->owner);
     }
 
+    public function test_title_cards_and_films_fitted_whole_on_a_background()
+    {
+        $wide = $this->media('Desk.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+
+        ['edit' => $edit, 'kind' => $kind, 'duration' => $duration] = MediaEdit::checked([
+            'pieces' => [
+                ['card' => ['text' => ' Shop demo '], 'from' => 0, 'to' => 2],
+                ['source' => $wide->ref_id, 'from' => 0, 'to' => 5],
+                // Longer than a card may be: kept to LONGEST_CARD
+                ['card' => ['text' => '2. On a phone'], 'from' => 0, 'to' => 60],
+            ],
+            'frame' => ['aspect' => '16:9', 'fit' => 'contain', 'background' => '#1E293B'],
+        ], $this->owner);
+
+        $this->assertSame(['card' => ['text' => 'Shop demo'], 'from' => 0.0, 'to' => 2.0, 'speed' => 1.0, 'mute' => true], $edit['pieces'][0]);
+        $this->assertSame(10.0, $edit['pieces'][2]['to']);
+        $this->assertSame(['aspect' => '16:9', 'x' => 0.5, 'y' => 0.5, 'size' => 0, 'fit' => 'contain', 'background' => '#1e293b'], $edit['frame']);
+        $this->assertSame(17.0, $duration);
+        $this->assertSame('video', $kind);
+        $this->assertSame('3 pieces, 0:17 · 16:9 · 2 cards · fitted whole', MediaEdit::say($edit));
+
+        // Cards alone are a video too; one with no words, or a colour that isn't #rrggbb, is refused
+        $this->assertSame('video', MediaEdit::checked(['pieces' => [['card' => ['text' => 'Hi'], 'from' => 0, 'to' => 1]]], $this->owner)['kind']);
+        $this->assertFalse(validator(['edit' => ['pieces' => [['card' => ['text' => ''], 'from' => 0, 'to' => 1]]]], MediaEdit::rules())->passes());
+        $this->assertFalse(validator(['edit' => ['pieces' => [['source' => $wide->ref_id, 'from' => 0, 'to' => 1]], 'frame' => ['background' => 'red']]], MediaEdit::rules())->passes());
+
+        // An edit without them is kept as before: no fit, no background
+        $plain = MediaEdit::checked(['pieces' => [['source' => $wide->ref_id, 'from' => 0, 'to' => 5]]], $this->owner)['edit'];
+        $this->assertSame(['aspect' => 'original', 'x' => 0.5, 'y' => 0.5, 'size' => 0], $plain['frame']);
+    }
+
+    public function test_a_render_with_cards_sends_only_the_films_it_has()
+    {
+        $wide = $this->media('Desk.mp4', 'video/mp4', 20);
+        $this->mediaAnswers();
+
+        $this->actingAs($this->owner)->postJson(route('projects.drive.media-edits.store', $this->project), [
+            'file' => $wide->ref_id,
+            'as' => 'copy',
+            'edit' => [
+                'pieces' => [['card' => ['text' => 'Shop demo'], 'from' => 0, 'to' => 2], ['source' => $wide->ref_id, 'from' => 0, 'to' => 5]],
+                'frame' => ['fit' => 'contain', 'background' => '#000000'],
+            ],
+        ])->assertAccepted();
+
+        // In the order given, the card first
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/render')
+            && array_keys($request->data()['videos']) === [$wide->ref_id]
+            && $request->data()['edit']['pieces'][0]['card'] === ['text' => 'Shop demo']
+            && $request->data()['edit']['frame']['fit'] === 'contain');
+    }
+
     public function test_a_piece_beyond_its_media_or_not_theirs_is_turned_away()
     {
         $clip = $this->media('Clip.mp4', 'video/mp4', 5);
