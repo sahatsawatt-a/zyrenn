@@ -22,6 +22,7 @@ import type { WorldKey } from '../worlds';
 import RobotAdd from './RobotAdd.vue';
 import RobotDrive from './RobotDrive.vue';
 import RobotHands from './RobotHands.vue';
+import RobotJointEdit from './RobotJointEdit.vue';
 import RobotJoints from './RobotJoints.vue';
 import RobotMoves from './RobotMoves.vue';
 import RobotSensors from './RobotSensors.vue';
@@ -202,6 +203,13 @@ const keyTip = () => {
             :hint="`${robot.rig.value.joints.length}`"
         >
             <RobotJoints :robot="robot" :units="units" />
+            <RobotJointEdit
+                v-if="editable"
+                class="mt-2"
+                :source="source"
+                :units="units"
+                @write="emit('write', $event)"
+            />
         </FoldSection>
 
         <FoldSection

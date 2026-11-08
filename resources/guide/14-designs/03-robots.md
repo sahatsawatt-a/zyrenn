@@ -22,6 +22,8 @@ shoulder: joint hinge z at 0, 0, 42 from -90 to 90 parts tower, upper
 sonar: sensor distance at 72, 0, 38 facing 1, 0, 0 to 400
 ```
 
+To change a joint without its text, open **Change a joint** under **Joints** in the Robot view and pick it. Its ends, what moves it (a servo, a DC motor, or nothing: moved by hand), its torque and speed, and the part that moves it for real are filled in from its line. Change them and press **Keep**: the joint's own line is rewritten, and nothing else. The code view offers a robot line's words as you type them (`joint`, `hinge`, `servo`, `facing`…), and colours them as words.
+
 Say which part moves each joint for real with `by`, naming a servo or motor from the Parts library: `elbow: joint hinge z at 90, 0, 81 parts link2 on shoulder by elbow_servo torque 1.8 speed 600`. One servo can move two joints, as a claw's closes both fingers. A joint you move by hand says `motor none`. A joint that does neither still moves on the screen, but nothing real would move it: the Robot view, the problems under the text, the bill of materials and MCP's get-design say so, in amber. **Moved by hand** in the Robot view marks such a joint.
 
 A hinge's numbers are degrees. A wheel's speed runs from -1 (full back) to 1 (full ahead), and it rolls a robot forward (+x) when its axis is y. Add `torque 1.8` (kg·cm) or `speed 600` (degrees a second) to match the real motor. Without them, a hinge is an SG90 servo and a wheel is a yellow TT gear motor.
