@@ -48,6 +48,8 @@ final class Marking
                 && (! array_key_exists('had', $answer) || is_bool($answer['had'])),
             // What was typed in each blank, in order
             'blanks' => Blanks::fits($question, $answer),
+            // Its programs handed in, each judged on the server (RobotQuestion)
+            'robot' => RobotQuestion::fits($answer),
             default => false,
         };
     }
@@ -72,6 +74,7 @@ final class Marking
             'match' => self::pairedRight($answer, Questions::rightAnswer($question)),
             'written' => ($answer['had'] ?? null) === true,
             'blanks' => ! in_array(false, Blanks::each($question, $answer), true),
+            'robot' => (RobotQuestion::best($answer)['passed'] ?? false) === true,
             default => false,
         };
     }

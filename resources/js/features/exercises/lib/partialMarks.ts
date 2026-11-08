@@ -15,9 +15,17 @@ export type Partial = {
     penalty?: number;
     // A number's: a share of its points within so much of the answer
     bands?: Band[];
+    // A robot challenge's: its points times how far its best program got
+    score?: boolean;
 };
 
-export const PARTIAL_KINDS = ['choices', 'number', 'match', 'blanks'] as const;
+export const PARTIAL_KINDS = [
+    'choices',
+    'number',
+    'match',
+    'blanks',
+    'robot',
+] as const;
 
 export const MAX_BANDS = 5;
 
@@ -64,11 +72,13 @@ export const nextBand = (question: Question): Band => {
 
 /** Switched on with what is usual for its kind. */
 export const partialFor = (question: Question): Partial =>
-    question.kind === 'number'
-        ? { bands: [nextBand({ ...question, partial: undefined })] }
-        : question.kind === 'choices'
-          ? { each: null, penalty: 0 }
-          : { each: null };
+    question.kind === 'robot'
+        ? { score: true }
+        : question.kind === 'number'
+          ? { bands: [nextBand({ ...question, partial: undefined })] }
+          : question.kind === 'choices'
+            ? { each: null, penalty: 0 }
+            : { each: null };
 
 /**
  * Said when what each right choice or pair earns doesn't come to what the

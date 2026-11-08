@@ -7,6 +7,7 @@ use App\Http\Controllers\Exercise\ExerciseFolderShareController;
 use App\Http\Controllers\Exercise\ExerciseFormulaCheckController;
 use App\Http\Controllers\Exercise\ExerciseRegradeController;
 use App\Http\Controllers\Exercise\ExerciseShareController;
+use App\Http\Controllers\Exercise\RobotGradeController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
 use Illuminate\Support\Facades\Route;
 
@@ -57,6 +58,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('attempts', [ExerciseAttemptController::class, 'store'])->name('attempts.store');
         Route::put('attempts/{attempt}/answers/{question}', [ExerciseAttemptController::class, 'answer'])
             ->whereNumber('attempt')->name('attempts.answer');
+        // A robot question's programs, as the server judges them
+        Route::get('attempts/{attempt}/answers/{question}/tries', [ExerciseAttemptController::class, 'tries'])
+            ->whereNumber('attempt')->name('attempts.tries');
         Route::post('attempts/{attempt}/finish', [ExerciseAttemptController::class, 'finish'])
             ->whereNumber('attempt')->name('attempts.finish');
     });
@@ -85,6 +89,13 @@ Route::middleware('throttle:120,1')->prefix('shared/exercises/{token}')->name('e
     Route::post('attempts', [ExerciseShareController::class, 'start'])->name('.attempts.store');
     Route::put('attempts/{attempt}/answers/{question}', [ExerciseShareController::class, 'answer'])
         ->whereNumber('attempt')->name('.attempts.answer');
+    Route::get('attempts/{attempt}/answers/{question}/tries', [ExerciseShareController::class, 'tries'])
+        ->whereNumber('attempt')->name('.attempts.tries');
     Route::post('attempts/{attempt}/finish', [ExerciseShareController::class, 'finish'])
         ->whereNumber('attempt')->name('.attempts.finish');
 });
+
+// The page the server's own browser opens to judge a robot program
+// (GradeRobotTry), by a single-use token: no one else's to open
+Route::get('robots/grade/{token}', [RobotGradeController::class, 'show'])
+    ->where('token', '[A-Za-z0-9]{40}')->middleware('throttle:60,1')->name('robots.grade');

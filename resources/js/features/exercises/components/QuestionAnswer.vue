@@ -138,7 +138,7 @@ const written = computed<Written | null>(() =>
     props.answer &&
     typeof props.answer === 'object' &&
     !Array.isArray(props.answer) &&
-    typeof props.answer.text === 'string'
+    typeof (props.answer as Partial<Written>).text === 'string'
         ? (props.answer as Written)
         : null,
 );

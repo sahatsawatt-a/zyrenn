@@ -12,6 +12,8 @@ namespace App\Support\Exercise;
  *              wrong choice takes off
  *     match    {"each": 1}                  points for each pair, the same way
  *     blanks   {"each": 1}                  points for each blank right, the same way
+ *     robot    true                        a share of its points by how far its
+ *              best program got (its outcome's score, RobotQuestion)
  *     number   {"bands": [{"within": 5, "share": 50}]}  a share of its points
  *              when within so much of the answer, as its tolerance is written
  *              (an amount or a percent)
@@ -24,7 +26,7 @@ namespace App\Support\Exercise;
 final class PartialMarks
 {
     /** The kinds that can take it. */
-    public const KINDS = ['choices', 'match', 'number', 'blanks'];
+    public const KINDS = ['choices', 'match', 'number', 'blanks', 'robot'];
 
     public const MAX_BANDS = 5;
 
@@ -47,7 +49,7 @@ final class PartialMarks
         $kind = $question['kind'];
 
         if (! in_array($kind, self::KINDS, true)) {
-            $say('"partial" is for several choices, a number, a match or blanks.');
+            $say('"partial" is for several choices, a number, a match, blanks or a robot challenge.');
         }
 
         $given = $given === true ? [] : $given;
@@ -64,6 +66,7 @@ final class PartialMarks
             'match' => ['each' => self::each($given, 'a pair', $say)],
             'blanks' => ['each' => self::each($given, 'a blank', $say)],
             'number' => ['bands' => self::bands($given['bands'] ?? null, (float) $question['tolerance'], $say)],
+            'robot' => ['score' => true],
         }];
     }
 
@@ -90,6 +93,7 @@ final class PartialMarks
                 fn (mixed $band) => ['within' => $number(is_array($band) ? ($band['within'] ?? 0) : 0), 'share' => $number(is_array($band) ? ($band['share'] ?? 0) : 0)],
                 array_slice(is_array($given['bands'] ?? null) ? $given['bands'] : [], 0, self::MAX_BANDS),
             ))],
+            'robot' => ['score' => true],
         }];
     }
 
@@ -183,6 +187,7 @@ final class PartialMarks
             'match' => self::forPairs($question, $answer, $worth),
             'number' => self::forNumber($question, $answer, $worth),
             'blanks' => self::forBlanks($question, $answer, $worth),
+            'robot' => $worth * RobotQuestion::share($answer),
             default => 0.0,
         };
 

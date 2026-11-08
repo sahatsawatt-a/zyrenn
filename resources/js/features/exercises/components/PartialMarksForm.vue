@@ -66,17 +66,26 @@ const note = computed(() => addsUp(props.question));
             <span class="text-muted-foreground font-normal">{{
                 on
                     ? ''
-                    : question.kind === 'number'
-                      ? '· some points for a near answer'
-                      : question.kind === 'match'
-                        ? '· points for each pair right'
-                        : question.kind === 'blanks'
-                          ? '· points for each blank right'
-                          : '· points for each right choice'
+                    : question.kind === 'robot'
+                      ? '· points for how far its best program got'
+                      : question.kind === 'number'
+                        ? '· some points for a near answer'
+                        : question.kind === 'match'
+                          ? '· points for each pair right'
+                          : question.kind === 'blanks'
+                            ? '· points for each blank right'
+                            : '· points for each right choice'
             }}</span>
         </label>
 
-        <template v-if="question.partial">
+        <p
+            v-if="question.partial && question.kind === 'robot'"
+            class="text-muted-foreground text-xs"
+        >
+            Its points times how far its best program got: half way round the
+            line, half its points. Passed, all of them.
+        </p>
+        <template v-else-if="question.partial">
             <!-- Several choices, or pairs: so much each -->
             <div
                 v-if="question.kind !== 'number'"

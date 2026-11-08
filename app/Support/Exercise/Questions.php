@@ -23,7 +23,7 @@ use Illuminate\Support\Str;
  */
 final class Questions
 {
-    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match', 'written', 'blanks'];
+    public const KINDS = ['choice', 'choices', 'truefalse', 'number', 'text', 'order', 'match', 'written', 'blanks', 'robot'];
 
     /** The most an exercise holds, and a question offers. */
     public const MAX = 200;
@@ -138,6 +138,7 @@ final class Questions
                 'match' => ['pairs' => $list('pairs', ['id', 'left', 'right', 'rid'])],
                 'written' => ['answer' => self::words($question['answer'] ?? '', 5000)],
                 'blanks' => ['blanks' => Blanks::draft($question['blanks'] ?? null)],
+                'robot' => ['challenge' => RobotQuestion::draft($question['challenge'] ?? null)],
             },
             ...PartialMarks::draft($question['partial'] ?? null, $kind),
             'draft' => $lacks,
@@ -219,6 +220,11 @@ final class Questions
 
         $changes = Values::changes($question);
 
+        // Judged in the physics, the same every try
+        if ($kind === 'robot' && $changes) {
+            $say('a robot challenge has no values that change: leave out "vars".');
+        }
+
         if (isset($question['where']) && ! $changes && trim((string) (is_scalar($question['where']) ? $question['where'] : '')) !== '') {
             $say('"where" says which values to use, and it has no "vars".');
         }
@@ -242,6 +248,7 @@ final class Questions
             'match' => [...$kept, 'pairs' => self::pairs($question['pairs'] ?? null, $say)],
             'written' => [...$kept, 'answer' => self::model($question['answer'] ?? null, $say)],
             'blanks' => [...$kept, 'blanks' => Blanks::clean($prompt, $question['blanks'] ?? null, $say, $changes)],
+            'robot' => [...$kept, 'challenge' => RobotQuestion::clean($question['challenge'] ?? null, $say)],
         };
 
         // Part of its points for an answer not wholly right, when asked for
@@ -529,6 +536,8 @@ final class Questions
             ],
             'number' => [...$shown, 'unit' => $question['unit']],
             'blanks' => [...$shown, 'blanks' => Blanks::shown($question)],
+            // Which challenge, and what of it is changed: judged on the server
+            'robot' => [...$shown, 'challenge' => $question['challenge']],
             'order' => [...$shown, 'items' => self::each(
                 self::outOfOrder($question['items'], $seed, $question['id']),
                 fn (array $item) => ['id' => $item['id'], 'text' => self::doc($item['text'])],
@@ -573,6 +582,8 @@ final class Questions
             $sorted($question['items'] ?? [], 'id', 'text'),
             $sorted($question['pairs'] ?? [], 'id', 'left'),
             $sorted($question['pairs'] ?? [], 'rid', 'right'),
+            // (only a robot challenge's: every other question's mark stays as it was)
+            ...($question['kind'] === 'robot' ? [$question['challenge']] : []),
         ])), 0, 16);
     }
 
@@ -648,6 +659,7 @@ final class Questions
             'match' => implode('; ', array_map(fn (array $pair) => $pair['left'].' → '.$pair['right'], $question['pairs'])),
             'written' => $question['answer'],
             'blanks' => Blanks::answerWords($question),
+            'robot' => RobotQuestion::answerWords($question),
             default => '',
         };
     }

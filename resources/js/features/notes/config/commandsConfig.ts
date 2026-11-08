@@ -274,6 +274,32 @@ export const commandItems: SlashCommandItem[] = [
                 .run(),
     },
     {
+        title: 'Robot challenge',
+        description:
+            'A task a robot does in the physics: the reader programs it in blocks, and Run says whether it was done.',
+        icon: '🏆',
+        keywords: [
+            'robot',
+            'challenge',
+            'blocks',
+            'program',
+            'physics',
+            'task',
+            'mechatronics',
+        ],
+        // Chosen in the block itself (see ChallengeBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({
+                    type: 'codeBlock',
+                    attrs: { language: 'challenge' },
+                })
+                .run(),
+    },
+    {
         title: 'YouTube',
         description: 'Play a YouTube video, from its link.',
         icon: '▶️',

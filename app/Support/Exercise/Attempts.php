@@ -2,6 +2,7 @@
 
 namespace App\Support\Exercise;
 
+use App\Jobs\GradeRobotTry;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseAttempt;
 use App\Models\User;
@@ -162,6 +163,10 @@ final class Attempts
             throw new QuestionChanged;
         }
 
+        if ($question['kind'] === 'robot') {
+            return self::robot($attempt, $question, $answer);
+        }
+
         if (! Marking::fits($question, $answer)) {
             throw new ExerciseProblem('That isn\'t an answer this question takes.');
         }
@@ -233,6 +238,106 @@ final class Attempts
         $attempt->save();
 
         return self::feedback($question, $mark, 'each');
+    }
+
+    /**
+     * A program handed in for a robot challenge: one more try, kept and run
+     * in the physics on the server (GradeRobotTry), never judged here. One
+     * at a time for each question, so many at the most; its best try is what
+     * the question comes to when the exercise is handed in.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{tries: list<array<string, mixed>>}
+     */
+    private static function robot(ExerciseAttempt $attempt, array $question, mixed $answer): array
+    {
+        if (! RobotQuestion::handedIn($answer)) {
+            throw new ExerciseProblem('That isn\'t a program this question takes.');
+        }
+
+        $id = $question['id'];
+        $kept = ($attempt->answers ?? [])[$id] ?? null;
+        $tries = RobotQuestion::fits($kept) ? $kept['tries'] : [];
+
+        if (RobotQuestion::checking($kept)) {
+            throw new ExerciseProblem('Your last program is still being run: wait for what came of it.');
+        }
+
+        if (count($tries) >= RobotQuestion::MOST_TRIES) {
+            throw new ExerciseProblem('That is as many programs as this question takes in one try ('.RobotQuestion::MOST_TRIES.').');
+        }
+
+        $tries[] = ['blocks' => $answer['blocks'], 'at' => Carbon::now()->toIso8601String(), 'checking' => true, 'outcome' => null];
+        $attempt->answers = [...($attempt->answers ?? []), $id => ['tries' => $tries]];
+        $attempt->save();
+
+        GradeRobotTry::dispatch($attempt->id, $id, count($tries) - 1);
+
+        return ['tries' => RobotQuestion::tries(['tries' => $tries])];
+    }
+
+    /**
+     * A robot question's tries in a try of the exercise, as judged so far:
+     * what its page asks for while one is being run.
+     *
+     * @return array{tries: list<array<string, mixed>>}
+     */
+    public static function tries(ExerciseAttempt $attempt, Exercise $exercise, string $questionId): array
+    {
+        $question = self::question(self::asked($attempt, $exercise), $questionId);
+
+        if ($question['kind'] !== 'robot') {
+            throw new ExerciseProblem('That question takes no programs.');
+        }
+
+        // Never "being run" for ever: one waiting far too long is given up on
+        foreach (RobotQuestion::stuck(($attempt->answers ?? [])[$questionId] ?? null, Carbon::now()) as $index) {
+            self::judged($attempt, $exercise, $questionId, $index, RobotQuestion::failed('it waited too long to be run'));
+            $attempt->refresh();
+        }
+
+        return ['tries' => RobotQuestion::tries(($attempt->answers ?? [])[$questionId] ?? null)];
+    }
+
+    /**
+     * What the server's run of a robot program came to, kept with its try.
+     * One handed in before it was judged is marked again with it, its score
+     * what it would have been.
+     *
+     * @param  array<string, mixed>  $outcome
+     */
+    public static function judged(ExerciseAttempt $attempt, Exercise $exercise, string $questionId, int $index, array $outcome): void
+    {
+        DB::transaction(function () use ($attempt, $exercise, $questionId, $index, $outcome) {
+            $attempt = ExerciseAttempt::query()->lockForUpdate()->find($attempt->id);
+
+            if ($attempt === null) {
+                return;
+            }
+
+            $answers = $attempt->answers ?? [];
+            $answer = $answers[$questionId] ?? null;
+
+            if (! RobotQuestion::fits($answer) || ! isset($answer['tries'][$index])) {
+                return;
+            }
+
+            $answer['tries'][$index] = [...$answer['tries'][$index], 'checking' => false, 'outcome' => $outcome];
+            $attempt->answers = [...$answers, $questionId => $answer];
+
+            if ($attempt->finished()) {
+                $question = self::question(self::asked($attempt, $exercise), $questionId);
+                $marks = [...($attempt->marks ?? []), $questionId => Marking::mark($question, $answer)];
+                $score = PartialMarks::sum($marks);
+
+                $attempt->marks = $marks;
+                $attempt->score = (int) floor($score);
+                $attempt->percent = self::percent($score, (int) $attempt->total);
+                $attempt->passed = $attempt->percent >= $exercise->rules()['pass'];
+            }
+
+            $attempt->save();
+        });
     }
 
     /**

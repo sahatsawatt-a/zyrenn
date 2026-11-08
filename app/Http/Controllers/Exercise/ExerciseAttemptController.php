@@ -54,6 +54,18 @@ class ExerciseAttemptController extends Controller
         }
     }
 
+    /** A robot question's programs in this try, as the server has judged them so far. */
+    public function tries(Request $request, Exercise $exercise, ExerciseAttempt $attempt, string $question): JsonResponse
+    {
+        $this->theirs($request, $exercise, $attempt);
+
+        try {
+            return response()->json(Attempts::tries($attempt, $exercise, $question));
+        } catch (ExerciseProblem $problem) {
+            return response()->json(['message' => $problem->getMessage()], 422);
+        }
+    }
+
     /** The try handed in: marked, scored and kept. */
     public function finish(Request $request, Exercise $exercise, ExerciseAttempt $attempt): JsonResponse
     {

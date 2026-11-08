@@ -44,6 +44,10 @@ A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas
             whose answers are all numbers is a number with no tolerance, any other words. A literal "[["
             is written "\[["; inside a blank "\|" and "\]" are | and ]. Blanks go among plain words, not
             in a $formula$, link or code. The answer to one is a list, a string per blank, in order.
+  robot     "challenge": {"from": "lap" | "stop" | "stack", "title", "task", "seconds" (5 to 300),
+            "within" (cm, a stop's only)}: a robot challenge from the robots page, its own words and
+            limits where given. The doer hands in programs (up to 10 a try); each is run in the physics
+            on the server and judged there, and its best is what the question comes to. No "vars".
 "choice"/"choices" may add "shuffle": true or false, its options shuffled or as written whatever the
 exercise's settings say.
 Part of its points for an answer not wholly right ("partial"; left out, all or nothing):
@@ -53,6 +57,7 @@ Part of its points for an answer not wholly right ("partial"; left out, all or n
             in its "tolerance_kind"; each band wider than "tolerance", a wider one earning less
   match     "partial": {"each": 1}   points per pair right (or true: shared evenly)
   blanks    "partial": true   each blank right earns its share of the points (or {"each": 1})
+  robot     "partial": true   its points times how far its best program got (half way round: half)
 Values that change each try: "vars" names ranges {"from": 3, "to": 24, "step": 1} and lists
 {"pick": [1, 2.2, "Mali"]}; "where" (optional) is a formula saying which draws to use. Then {{V}} and
 {{= V / R}} work in the prompt, hint, why, unit, options, items, pairs, accepted and a model answer, and
@@ -165,6 +170,8 @@ TEXT;
             'items' => isset($question['items']) ? array_column(Questions::shuffled($question['items'], 1, $question['id']), 'text') : null,
             'left' => isset($question['pairs']) ? array_column($question['pairs'], 'left') : null,
             'right' => isset($question['pairs']) ? array_column(Questions::shuffled($question['pairs'], 1, $question['id']), 'right') : null,
+            // A robot challenge: which, and what of it the question changes
+            'challenge' => $question['challenge'] ?? null,
             // One draw of any whose values change: never a formula
         ], fn ($value) => $value !== null && $value !== ''), Values::allAsked($exercise->live(), 1));
     }

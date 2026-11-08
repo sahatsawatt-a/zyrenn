@@ -71,6 +71,8 @@ void createInertiaApp({
                 name === 'boards/Presenter' ||
                 // A prototype played: the screen and its own bar, nothing else
                 name === 'prototypes/Play' ||
+                // A robot program judged by the server's own browser
+                name === 'robots/Grade' ||
                 name.startsWith('legal/'):
                 return null;
             case name.startsWith('auth/'):

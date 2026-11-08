@@ -15,6 +15,7 @@
 | **Match**                          | pairs things up      | Automatically                                                        |
 | **Written, checked by themselves** | writes freely        | By the person themselves, against your model answer                  |
 | **Fill in the blanks**             | types in each gap    | Automatically, each gap as words or as a number                      |
+| **Robot challenge**                | programs a robot     | On the server, by running their program in the physics               |
 
 ## Examples of each kind
 
@@ -29,6 +30,7 @@
 | **Match**              | Match each part to its job.             | Resistor: limits current        |
 | **Written**            | Explain why an LED needs a resistor.    | Compared with your model answer |
 | **Fill in the blanks** | `V = [[I]] × [[R]]`                     | I and R                         |
+| **Robot challenge**    | Park the car short of the wall.         | A program that stops it in time |
 
 ## Fill in the blanks
 
@@ -46,6 +48,20 @@ The person sees the sentence with a box in each gap. They can press Tab to go to
 - **Where a blank can go:** among ordinary words. A blank can't go inside a formula, a link, a picture or code.
 - **Values that change each try:** a blank's answer can be worked out, as in `[[{{= V / R}}]]`. Each try is marked against its own values. See [Values that change](/guide/exercises/values-that-change).
 - **Marks:** every blank right earns all the points. With **Part marks** on, each blank right earns its share.
+
+## Robot challenges
+
+**Where to find it:** Menu > **Exercises** > open one > **Edit** > **Add a question** > **Robot challenge**.
+
+Pick one of the robot challenges: **Once round the line**, **Stop short of the wall** or **Stack the red block**. Each comes with its robot, its world, its task and the blocks it allows. You can give it a title and a task of your own, a number of seconds, and for the wall, how near it must stop.
+
+The person sees the task, the robot and the blocks. **Run** tries their program on the page as often as they like. **Hand in this program** sends it to the server, which runs it again in the same physics and judges it there. What the page shows never decides the mark.
+
+- **Tries:** each program handed in is listed with what came of it, such as "Stopped 2.1 cm from the wall at 7.0 s." Up to 10 can be handed in in one try of the exercise, one at a time. The best one counts.
+- **Marks:** a program that passes earns all the points. With **Part marks** on, the best one earns its points times how far it got: half way round the line, half the points.
+- **Handed in early:** if the exercise is handed in while a program is still being run, its mark is added when the server is done.
+- **Through a note's public link** nothing is kept, so a program can be tried there but not handed in. Share the exercise itself for that.
+- **Values that change** can't be used: a challenge is the same every try.
 
 ## What goes in a question
 

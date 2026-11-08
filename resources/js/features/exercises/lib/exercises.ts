@@ -28,7 +28,8 @@ export type QuestionKind =
     | 'order'
     | 'match'
     | 'written'
-    | 'blanks';
+    | 'blanks'
+    | 'robot';
 
 export type Reveal = 'each' | 'end' | 'never';
 
@@ -83,18 +84,56 @@ export type ShownQuestion = {
     // Fill in the blanks: what each is, in order. Its prompt has each blank
     // as a gap marked "blank" ({n}), for a box to go in
     blanks?: { kind: BlankKind }[];
+    // A robot challenge: which, and what of it the question changes
+    challenge?: RobotChallenge;
+};
+
+/** A robot challenge as a question has it (App\Support\Exercise\RobotQuestion). */
+export type RobotChallenge = {
+    from: string;
+    title?: string;
+    task?: string;
+    seconds?: number;
+    within?: number;
+};
+
+/** The challenges a question can be, by key: features/robots/challenges.ts, in brief. */
+export const ROBOT_CHALLENGES = [
+    { key: 'lap', title: 'Once round the line' },
+    { key: 'stop', title: 'Stop short of the wall' },
+    { key: 'stack', title: 'Stack the red block' },
+] as const;
+
+/** What the server's own run of a program came to (features/robots/challenge Outcome). */
+export type RobotOutcome = {
+    passed: boolean;
+    score: number;
+    story: string;
+    at: number;
+    // It couldn't be run at all: hand it in again
+    failed?: boolean;
+};
+
+/** A program handed in for a robot challenge, as judged so far. */
+export type RobotTry = {
+    at: string;
+    checking: boolean;
+    outcome: RobotOutcome | null;
+    // As kept, sent with a try going: the program itself
+    blocks?: Record<string, unknown>;
 };
 
 /** A written answer: what they wrote, then whether they had it. */
 export type Written = { text: string; had?: boolean };
 
-/** An answer, as each kind takes it. */
+/** An answer, as each kind takes it: a robot challenge's programs, each a try. */
 export type Answer =
     | string
     | string[]
     | boolean
     | Record<string, string>
-    | Written;
+    | Written
+    | { tries: RobotTry[] };
 
 export type Solution = { right: Answer; words: string; why: Doc; model?: Doc };
 
@@ -200,6 +239,8 @@ export type Question = {
     partial?: Partial;
     // How each blank in its prompt is marked, in order (lib/blanks)
     blanks?: BlankSetting[];
+    // A robot challenge: which, and what of it is changed
+    challenge?: RobotChallenge;
 };
 
 export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
@@ -231,6 +272,11 @@ export const KINDS: { value: QuestionKind; label: string; about: string }[] = [
         value: 'blanks',
         label: 'Fill in the blanks',
         about: 'A box for each [[answer]] in the sentence.',
+    },
+    {
+        value: 'robot',
+        label: 'Robot challenge',
+        about: 'A program that does the job, run in the physics on the server.',
     },
 ];
 
@@ -293,6 +339,8 @@ export function blankQuestion(kind: QuestionKind): Question {
             return { ...base, answer: '' };
         case 'blanks':
             return { ...base, blanks: [] };
+        case 'robot':
+            return { ...base, challenge: { from: 'stop' } };
     }
 }
 
@@ -367,6 +415,11 @@ export type Doer = {
         // What the page was showing, by question
         asked?: Record<string, string>,
     ) => Promise<Finished>;
+    // A robot question's programs, as the server has judged them so far
+    tries?: (
+        attempt: number | null,
+        question: string,
+    ) => Promise<{ tries: RobotTry[] }>;
     kept: boolean;
 };
 
@@ -390,6 +443,14 @@ export const signedIn = (ref: string): Doer => ({
             attemptRoutes.finish.url({ exercise: ref, attempt: attempt ?? 0 }),
             'POST',
             {},
+        ),
+    tries: (attempt, question) =>
+        call(
+            attemptRoutes.tries.url({
+                exercise: ref,
+                attempt: attempt ?? 0,
+                question,
+            }),
         ),
 });
 
@@ -420,6 +481,14 @@ export const throughShare = (token: string): Doer => ({
             sharedRoutes.attempts.finish.url({ token, attempt: attempt ?? 0 }),
             'POST',
             {},
+        ),
+    tries: (attempt, question) =>
+        call(
+            sharedRoutes.attempts.tries.url({
+                token,
+                attempt: attempt ?? 0,
+                question,
+            }),
         ),
 });
 

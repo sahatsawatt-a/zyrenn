@@ -9,7 +9,7 @@ import {
     Timer,
     X,
 } from '@lucide/vue';
-import { computed, reactive, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import DocView from '@/features/chat/components/DocView.vue';
@@ -22,11 +22,15 @@ import type {
     Doing,
     Finished,
     Mark,
+    RobotTry,
     ShownQuestion,
     Written,
 } from '../lib/exercises';
 import BlanksSentence from './BlanksSentence.vue';
 import QuestionAnswer from './QuestionAnswer.vue';
+
+// A robot challenge's question, its physics loaded only when there is one
+const RobotAnswer = defineAsyncComponent(() => import('./RobotAnswer.vue'));
 
 // Doing an exercise, on its own page or in a note, as a note's quiz is done
 // -- its questions numbered, marked right or wrong, a score with a meter --
@@ -138,6 +142,10 @@ const marks = reactive<Record<string, Mark>>({
 const models = reactive<Record<string, Doc>>({
     ...props.doing.attempt?.models,
 });
+// Robot challenges' programs handed in, as the server has judged them
+const robotTries = reactive<Record<string, RobotTry[]>>(
+    triesOf(props.doing.attempt?.answers),
+);
 const result = ref<Finished | null>(null);
 const busy = ref(false);
 const hints = reactive<Record<string, boolean>>({});
@@ -150,10 +158,22 @@ watch(
         replace(answers, doing.attempt?.answers ?? {});
         replace(marks, doing.attempt?.marks ?? {});
         replace(models, doing.attempt?.models ?? {});
+        replace(robotTries, triesOf(doing.attempt?.answers));
         result.value = null;
         setClock(doing.window?.seconds_left);
     },
 );
+
+/** The programs kept with a try's answers, by question. */
+function triesOf(given: Record<string, Answer> | undefined) {
+    return Object.fromEntries(
+        Object.entries(given ?? {}).flatMap(([id, answer]) =>
+            answer && typeof answer === 'object' && 'tries' in answer
+                ? [[id, answer.tries]]
+                : [],
+        ),
+    ) as Record<string, RobotTry[]>;
+}
 
 function replace<T>(target: Record<string, T>, from: Record<string, T>) {
     Object.keys(target).forEach((key) => delete target[key]);
@@ -200,8 +220,17 @@ const locked = (question: ShownQuestion) =>
 // ---- the score ----
 
 const total = computed(() => props.doing.total);
+/** A robot challenge with a program judged: answered, its mark coming when handed in. */
+const judged = (question: ShownQuestion) =>
+    question.kind === 'robot' &&
+    (robotTries[question.id] ?? []).some(
+        (each) => !each.checking && each.outcome && !each.outcome.failed,
+    );
 const answered = computed(
-    () => props.doing.questions.filter((q) => markOf(q) !== undefined).length,
+    () =>
+        props.doing.questions.filter(
+            (q) => markOf(q) !== undefined || judged(q),
+        ).length,
 );
 // Part of a point added in hundredths, as the server adds it: 2.01, not 2.0100000000000002
 const scored = computed(() =>
@@ -350,6 +379,70 @@ const answer = (question: ShownQuestion, given: Answer) => {
         keep(question);
     }
 };
+
+// ---- robot challenges: a program handed in, run on the server ----
+
+/** The last program handed in for a question, to go on from. */
+const lastBlocks = (question: ShownQuestion) =>
+    (robotTries[question.id]?.findLast((each) => each.blocks)?.blocks ??
+        null) as Record<string, never> | null;
+
+async function handInProgram(
+    question: ShownQuestion,
+    blocks: Record<string, unknown>,
+) {
+    if (busy.value) return;
+
+    busy.value = true;
+
+    try {
+        const attempt = await ensureAttempt();
+        const kept = (await props.doer.answer(
+            attempt,
+            question.id,
+            { blocks } as unknown as Answer,
+            answers,
+            question.asked,
+        )) as unknown as { tries: RobotTry[] };
+        // Kept with the blocks handed in, to go on from
+        const tries = kept.tries.map((each, at) =>
+            at === kept.tries.length - 1 ? { ...each, blocks } : each,
+        );
+
+        robotTries[question.id] = tries;
+        answers[question.id] = { tries };
+    } catch (thrown) {
+        fail(thrown);
+    } finally {
+        busy.value = false;
+    }
+}
+
+// While a program is being run, asked again every two seconds what came of it
+const beingRun = computed(() =>
+    Object.keys(robotTries).filter((id) =>
+        robotTries[id].some((each) => each.checking),
+    ),
+);
+
+useIntervalFn(async () => {
+    if (!beingRun.value.length || !props.doer.tries) return;
+
+    for (const id of beingRun.value) {
+        try {
+            const now = await props.doer.tries(attemptId.value, id);
+            const had = robotTries[id] ?? [];
+
+            robotTries[id] = now.tries.map((each, at) => ({
+                ...each,
+                blocks: had[at]?.blocks,
+            }));
+            answers[id] = { tries: robotTries[id] };
+        } catch {
+            // Asked again in a moment
+        }
+    }
+}, 2000);
 
 const unanswered = computed(
     () =>
@@ -618,7 +711,19 @@ const when = (iso: string | null) =>
             </div>
 
             <div class="exercise-body">
+                <RobotAnswer
+                    v-if="question.kind === 'robot'"
+                    :question="question"
+                    :tries="robotTries[question.id] ?? []"
+                    :blocks="lastBlocks(question)"
+                    :locked="locked(question)"
+                    :busy="busy"
+                    :can-hand-in="doer.kept"
+                    :most="10"
+                    @hand-in="handInProgram(question, $event)"
+                />
                 <QuestionAnswer
+                    v-else
                     :question="question"
                     :answer="answers[question.id]"
                     :mark="markOf(question)"

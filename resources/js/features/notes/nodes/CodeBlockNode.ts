@@ -46,6 +46,8 @@ import ModelBlock from '@/features/notes/components/ModelBlock.vue';
 import SongBlock from '@/features/notes/components/SongBlock.vue';
 // A part from the Parts page: its 3D, seen working, and what it is rated for
 import PartBlock from '@/features/notes/components/PartBlock.vue';
+// A robot challenge to try in a lesson (#165)
+import ChallengeBlock from '@/features/notes/components/ChallengeBlock.vue';
 // One of the Exercises app's exercises, done in the note
 import ExerciseBlock from '@/features/notes/components/ExerciseBlock.vue';
 // The note's headings, listed as they are now
@@ -85,6 +87,7 @@ lowlight.register('quiz', plaintext);
 // A 3D model is "key: value" lines too: the file, its name, its colour
 lowlight.register('model', plaintext);
 lowlight.register('part', plaintext);
+lowlight.register('challenge', plaintext);
 // An exercise is named by its ref: "ref: …", "title: …"
 lowlight.register('exercise', plaintext);
 // A song is named by its ref too: "ref: …", "title: …"
@@ -159,6 +162,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'quiz',
             'model',
             'part',
+            'challenge',
             'exercise',
             'song',
             'toc',
@@ -172,6 +176,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
             'link',
             'model',
             'part',
+            'challenge',
             'exercise',
             'song',
             'toc',
@@ -225,6 +230,7 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
                 quiz: QuizBlock,
                 model: ModelBlock,
                 part: PartBlock,
+                challenge: ChallengeBlock,
                 exercise: ExerciseBlock,
                 song: SongBlock,
                 toc: TocBlock,

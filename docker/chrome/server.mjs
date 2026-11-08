@@ -21,6 +21,9 @@
  *                    can't reach anything (a workflow's "Make a PDF from HTML").
  *   POST /png     -> {url, cookies, width, height} -> image/png of what the
  *                    page drew at that size: a board, or one of its frames.
+ *   POST /run     -> {url, timeout} -> {result}: a page run to its end, what
+ *                    it wrote in html[data-run-done] once it was done (a robot
+ *                    program judged in the physics, App\Jobs\GradeRobotTry).
  *   POST /check   -> {steps:[{do, url|target|text|key}]} -> JSON of what each
  *                    step did, on any public site (check.mjs).
  *   POST /live    -> {steps, size} -> a page kept open, with an id, the steps
@@ -357,6 +360,41 @@ const renderPng = (opts) =>
     );
 
 /**
+ * A page left to work until it says it is done -- html[data-run-done], what
+ * came of it written there -- or the time is up. Nothing is drawn or kept;
+ * its own context, closed whatever happens.
+ */
+const RUN_MAX = 180_000;
+
+async function runPage(opts) {
+    const b = await browser();
+    const ctx = await b.newContext({ viewport: { width: 800, height: 600 } });
+
+    try {
+        const page = await ctx.newPage();
+        const res = await page.goto(opts.url, {
+            waitUntil: 'domcontentloaded',
+            timeout: NAV_TIMEOUT,
+        });
+
+        if (res && res.status() >= 400) {
+            throw new Error(`${opts.url} answered HTTP ${res.status()}`);
+        }
+
+        await page.waitForSelector('html[data-run-done]', {
+            state: 'attached',
+            timeout: opts.timeout,
+        });
+
+        return await page.evaluate(
+            () => document.documentElement.dataset.runDone ?? '',
+        );
+    } finally {
+        await ctx.close().catch(() => {});
+    }
+}
+
+/**
  * Pictures of blocks of a note, found by their ids (`data-block-id`, put on by
  * BlockAnchors.ts): the note opened once, as it prints, and each block shot on
  * its own. A block not on the page, or that would not draw, is left out.
@@ -422,6 +460,7 @@ const server = http.createServer(async (req, res) => {
                 '/pdf',
                 '/html-pdf',
                 '/png',
+                '/run',
                 '/shots',
                 '/check',
                 '/check/stop',
@@ -538,6 +577,40 @@ const server = http.createServer(async (req, res) => {
                 painted: out.paint.settled,
             });
 
+            res.writeHead(200, {
+                'Content-Type': 'application/json',
+                'Content-Length': Buffer.byteLength(json),
+            });
+
+            return res.end(json);
+        }
+
+        if (path === '/run') {
+            if (typeof body.url !== 'string' || !/^https?:\/\//.test(body.url)) {
+                return fail(res, 400, 'url is required and must be http(s)');
+            }
+
+            const timeout = Math.min(
+                RUN_MAX,
+                Math.max(5_000, Number(body.timeout) || 60_000),
+            );
+            let result;
+
+            try {
+                result = await runPage({ url: body.url, timeout });
+            } catch (e) {
+                const message = String((e && e.message) || e);
+
+                return fail(
+                    res,
+                    /timeout/i.test(message) ? 504 : 502,
+                    /timeout/i.test(message)
+                        ? `the page wasn't done in ${Math.round(timeout / 1000)} s`
+                        : message,
+                );
+            }
+
+            const json = JSON.stringify({ result });
             res.writeHead(200, {
                 'Content-Type': 'application/json',
                 'Content-Length': Buffer.byteLength(json),
