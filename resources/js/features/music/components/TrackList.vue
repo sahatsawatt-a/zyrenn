@@ -5,6 +5,7 @@ import {
     Drum,
     FileMusic,
     HardDrive,
+    Headphones,
     KeyboardMusic,
     Pencil,
     Plus,
@@ -13,16 +14,20 @@ import {
     TextQuote,
     Trash2,
     Upload,
+    Volume2,
+    VolumeX,
 } from '@lucide/vue';
 import { useElementSize } from '@vueuse/core';
 import { toast } from 'vue-sonner';
-import { computed, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import RangeField from '@/components/common/RangeField.vue';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
@@ -287,6 +292,15 @@ const drawn = computed(() => {
 const waitingLines = computed(
     () => (props.content.lyrics ?? []).filter((line) => line.t === null).length,
 );
+
+// A track right-clicked: mute, solo or take it away, from the app's menu
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
+const menuFor = ref<Track | null>(null);
+
+function rightClicked(event: MouseEvent, track: Track) {
+    menuFor.value = track;
+    menu.value?.openAt(event);
+}
 </script>
 
 <template>
@@ -321,6 +335,7 @@ const waitingLines = computed(
                 :class="{ 'bg-accent/50': track.id === selected }"
                 data-test="music-track"
                 :data-track="track.id"
+                @contextmenu="rightClicked($event, track)"
                 :aria-current="track.id === selected ? 'true' : undefined"
             >
                 <!-- Its name, mute and solo, and the rest behind the cog -->
@@ -694,5 +709,30 @@ const waitingLines = computed(
             />
             <SoundSource ref="source" @chosen="addSound" />
         </div>
+        <RightClickMenu ref="menu">
+            <template v-if="menuFor">
+                <DropdownMenuItem @select="menuFor.mute = !menuFor.mute">
+                    <template v-if="menuFor.mute"><Volume2 /> Unmute</template>
+                    <template v-else><VolumeX /> Mute</template>
+                </DropdownMenuItem>
+                <DropdownMenuItem @select="menuFor.solo = !menuFor.solo">
+                    <Headphones />
+                    {{
+                        menuFor.solo
+                            ? 'Stop playing it alone'
+                            : 'Play it alone (solo)'
+                    }}
+                </DropdownMenuItem>
+                <template v-if="editable">
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                        variant="destructive"
+                        @select="remove(menuFor)"
+                    >
+                        <Trash2 /> Delete the track
+                    </DropdownMenuItem>
+                </template>
+            </template>
+        </RightClickMenu>
     </div>
 </template>

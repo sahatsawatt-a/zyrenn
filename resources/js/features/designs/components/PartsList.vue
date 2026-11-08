@@ -11,13 +11,11 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue';
+import ItemMenu from '@/components/common/ItemMenu.vue';
 import Tip from '@/components/common/Tip.vue';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
-    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { DesignPlan } from '../composables/useDesign';
 import type { PartLine } from '../lang/parse';
@@ -138,6 +136,10 @@ watch(
             ?.scrollIntoView({ block: 'nearest' });
     },
 );
+
+// Right-clicked, a part's "…" menu opens there (ItemMenu)
+type Menu = InstanceType<typeof ItemMenu>;
+const partMenus: Record<string, Menu | null> = {};
 </script>
 
 <template>
@@ -234,6 +236,7 @@ watch(
             <li
                 v-else
                 class="group flex h-12 items-center gap-1 rounded-md pr-1 pl-2 text-base md:h-9 md:text-sm"
+                @contextmenu="partMenus[row.part.name]?.openAt($event)"
                 :class="[
                     plan.selected.value === row.part.name
                         ? 'bg-accent text-accent-foreground'
@@ -311,8 +314,15 @@ watch(
                 </Tip>
 
                 <span v-if="editable" class="inline-flex">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
+                    <ItemMenu
+                        :ref="
+                            (el) =>
+                                (partMenus[row.part.name] = el as Menu | null)
+                        "
+                        align="end"
+                        content-class="w-48"
+                    >
+                        <template #trigger>
                             <button
                                 type="button"
                                 class="list-icon"
@@ -321,38 +331,36 @@ watch(
                             >
                                 <MoreHorizontal class="size-4" />
                             </button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end" class="w-48">
-                            <DropdownMenuItem
-                                :disabled="row.at === 0"
-                                data-test="part-up"
-                                @select="plan.move(row.part.name, -1)"
-                            >
-                                <ArrowUp class="size-4" /> Move up
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                :disabled="row.at === parts.length - 1"
-                                data-test="part-down"
-                                @select="plan.move(row.part.name, 1)"
-                            >
-                                <ArrowDown class="size-4" /> Move down
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                data-test="part-copy"
-                                @select="plan.duplicate(row.part.name)"
-                            >
-                                <Copy class="size-4" /> A copy beside it
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                class="text-destructive"
-                                data-test="part-delete"
-                                @select="plan.remove(row.part.name)"
-                            >
-                                <Trash2 class="size-4" /> Take it away
-                            </DropdownMenuItem>
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                        </template>
+                        <DropdownMenuItem
+                            :disabled="row.at === 0"
+                            data-test="part-up"
+                            @select="plan.move(row.part.name, -1)"
+                        >
+                            <ArrowUp class="size-4" /> Move up
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            :disabled="row.at === parts.length - 1"
+                            data-test="part-down"
+                            @select="plan.move(row.part.name, 1)"
+                        >
+                            <ArrowDown class="size-4" /> Move down
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            data-test="part-copy"
+                            @select="plan.duplicate(row.part.name)"
+                        >
+                            <Copy class="size-4" /> A copy beside it
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            class="text-destructive"
+                            data-test="part-delete"
+                            @select="plan.remove(row.part.name)"
+                        >
+                            <Trash2 class="size-4" /> Take it away
+                        </DropdownMenuItem>
+                    </ItemMenu>
                 </span>
             </li>
         </template>

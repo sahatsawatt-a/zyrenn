@@ -9,7 +9,7 @@ Press **Upload**, at the top right, or drop files anywhere on the page; dropped 
 ## Keep them in order
 
 - **New folder**, beside **Upload**, makes a folder, inside the one you are in. Press a folder to open it; the page's title then shows its name.
-- A file's or folder's menu can **Rename** it, **Move** it to another folder, or **Delete** it. The menu is the three dots at the foot of its card. Right-clicking the card opens the same menu where you clicked, with **Open in a new tab** too. It works the same on notes, boards, tables, workflows, designs, exercises, songs and trips. On a wide screen they show when you point at the card; on a narrow one they are always there.
+- A file's or folder's menu can **Rename** it, **Move** it to another folder, or **Delete** it. The menu is the three dots at the foot of its card. Right-clicking the card opens the same menu where you clicked, with **Open in a new tab** too. It works the same on notes, boards, tables, workflows, designs, exercises, songs and trips. Across the app, right-clicking anything that has its own actions opens them the same way: a chat message, a saved place, a browser check, a design's part, a table's column, a board's layer, a song's track, a trip's stop and a workflow's step. On a wide screen they show when you point at the card; on a narrow one they are always there.
 - Drag a file onto a folder to move it there, or onto the folder above to move it up. The folder above appears at the top of the list while you are dragging inside a folder.
 - A folder's menu also has **Download as zip**; the **Download** button at the top right does the same for the folder you are in, or the whole Drive.
 

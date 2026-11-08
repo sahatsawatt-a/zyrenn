@@ -9,11 +9,13 @@ import {
     LayoutGrid,
     Lock,
     LockOpen,
+    MousePointerClick,
     PanelLeftClose,
     Printer,
     PrinterX,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import { nameOf } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { groupItems } from '@/features/boards/model/layers';
@@ -23,6 +25,7 @@ import Tip from '@/components/common/Tip.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
+    DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
@@ -86,10 +89,24 @@ const onDrop = (target: Item) => {
         index: props.items.findIndex((item) => item.id === target.id),
     });
 };
+
+// A layer right-clicked: pick it, lock or hide it, from the app's own menu
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
+const menuFor = ref<{ id: string; locked?: boolean; hidden?: boolean } | null>(
+    null,
+);
+
+function rightClicked(
+    event: MouseEvent,
+    item: { id: string; locked?: boolean; hidden?: boolean },
+) {
+    menuFor.value = item;
+    menu.value?.openAt(event);
+}
 </script>
 
 <template>
-    <section class="layers" data-test="layers">
+    <section class="layers" data-test="layers" data-own-menu>
         <div class="layers-head">
             <button
                 type="button"
@@ -153,6 +170,9 @@ const onDrop = (target: Item) => {
                         'is-dimmed': group.frame?.hidden,
                     }"
                     :data-test="`layer-group-${group.key}`"
+                    @contextmenu="
+                        group.frame && rightClicked($event, group.frame)
+                    "
                     @click="
                         group.frame &&
                         emit('select', {
@@ -290,6 +310,7 @@ const onDrop = (target: Item) => {
                     draggable="true"
                     :data-group="group.key"
                     :data-test="`layer-${item.id}`"
+                    @contextmenu="rightClicked($event, item)"
                     @click="
                         emit('select', { id: item.id, add: $event.shiftKey })
                     "
@@ -335,6 +356,33 @@ const onDrop = (target: Item) => {
                     </Tip>
                 </div>
             </template>
+            <RightClickMenu ref="menu">
+                <template v-if="menuFor">
+                    <DropdownMenuItem
+                        @select="emit('select', { id: menuFor.id, add: false })"
+                    >
+                        <MousePointerClick /> Select
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        @select="
+                            emit('toggle', { id: menuFor.id, field: 'locked' })
+                        "
+                    >
+                        <template v-if="menuFor.locked"
+                            ><LockOpen /> Unlock</template
+                        >
+                        <template v-else><Lock /> Lock</template>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                        @select="
+                            emit('toggle', { id: menuFor.id, field: 'hidden' })
+                        "
+                    >
+                        <template v-if="menuFor.hidden"><Eye /> Show</template>
+                        <template v-else><EyeOff /> Hide</template>
+                    </DropdownMenuItem>
+                </template>
+            </RightClickMenu>
         </div>
     </section>
 </template>

@@ -110,6 +110,10 @@ const autoFit = (column: ColumnMeta) => {
     // Room for the cell's padding, and the icon and menu beside the label
     emit('resize-column', column.name, bounded(widest + 56));
 };
+
+// A header right-clicked: its column's menu, there (ColumnHeaderMenu)
+type ColumnMenu = InstanceType<typeof ColumnHeaderMenu>;
+const columnMenus: Record<string, ColumnMenu | null> = {};
 </script>
 
 <template>
@@ -143,6 +147,7 @@ const autoFit = (column: ColumnMeta) => {
                 ...frozenStyle(widths, index, frozen ?? 0),
             }"
             class="group border-border/60 relative flex shrink-0 items-center gap-1.5 border-r bg-inherit pr-1 pl-3"
+            @contextmenu="columnMenus[column.name]?.openAt($event)"
         >
             <component
                 :is="columnIcon(column.type)"
@@ -163,6 +168,9 @@ const autoFit = (column: ColumnMeta) => {
             />
 
             <ColumnHeaderMenu
+                :ref="
+                    (el) => (columnMenus[column.name] = el as ColumnMenu | null)
+                "
                 class="ml-auto"
                 :column="column"
                 @edit="emit('edit-column', column)"

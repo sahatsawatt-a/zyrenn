@@ -16,15 +16,13 @@ import {
     TabletSmartphone,
     Trash2,
 } from '@lucide/vue';
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
+import ItemMenu from '@/components/common/ItemMenu.vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
-    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import {
@@ -156,10 +154,13 @@ function startAs(check: Check, whom: string) {
     check.as = whom === SIGNED_OUT || whom === first ? undefined : whom;
     emit('change');
 }
+
+// Right-clicked, its "…" menu opens there (ItemMenu)
+const menu = ref<InstanceType<typeof ItemMenu> | null>(null);
 </script>
 
 <template>
-    <li data-test="check">
+    <li data-test="check" @contextmenu="menu?.openAt($event)">
         <div class="flex items-center gap-2 px-3 py-2">
             <Tip :text="lastTime">
                 <span class="shrink-0" :aria-label="lastTime">
@@ -237,8 +238,8 @@ function startAs(check: Check, whom: string) {
             </Tip>
             <Tip v-if="canChange" text="More for this check">
                 <span class="inline-flex">
-                    <DropdownMenu>
-                        <DropdownMenuTrigger as-child>
+                    <ItemMenu ref="menu" align="end">
+                        <template #trigger>
                             <Button
                                 variant="ghost"
                                 size="icon-sm"
@@ -247,31 +248,28 @@ function startAs(check: Check, whom: string) {
                             >
                                 <EllipsisVertical />
                             </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                            <DropdownMenuItem
-                                class="sm:hidden"
-                                @select="emit('build')"
-                                ><MousePointerClick /> Add steps by
-                                clicking</DropdownMenuItem
-                            >
-                            <DropdownMenuItem
-                                @select="emit('run', 'demo', false)"
-                                ><Clapperboard /> Demo video of this
-                                one</DropdownMenuItem
-                            >
-                            <DropdownMenuItem @select="emit('copy')"
-                                ><Copy /> Duplicate</DropdownMenuItem
-                            >
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                variant="destructive"
-                                data-test="check-remove"
-                                @select="emit('remove')"
-                                ><Trash2 /> Remove</DropdownMenuItem
-                            >
-                        </DropdownMenuContent>
-                    </DropdownMenu>
+                        </template>
+                        <DropdownMenuItem
+                            class="sm:hidden"
+                            @select="emit('build')"
+                            ><MousePointerClick /> Add steps by
+                            clicking</DropdownMenuItem
+                        >
+                        <DropdownMenuItem @select="emit('run', 'demo', false)"
+                            ><Clapperboard /> Demo video of this
+                            one</DropdownMenuItem
+                        >
+                        <DropdownMenuItem @select="emit('copy')"
+                            ><Copy /> Duplicate</DropdownMenuItem
+                        >
+                        <DropdownMenuSeparator />
+                        <DropdownMenuItem
+                            variant="destructive"
+                            data-test="check-remove"
+                            @select="emit('remove')"
+                            ><Trash2 /> Remove</DropdownMenuItem
+                        >
+                    </ItemMenu>
                 </span>
             </Tip>
             <ChevronDown

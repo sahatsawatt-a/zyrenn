@@ -710,6 +710,8 @@ function takeTheirs() {
                         :joined-of="graph.joinedOf"
                         :status-of="statusOf"
                         @select="selectedId = $event"
+                        @duplicate="duplicate"
+                        @remove="remove"
                         @nodes-change="nodesChanged"
                         @next="palette.addAfter"
                         @add-step="palette.showPalette(true)"

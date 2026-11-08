@@ -1,5 +1,14 @@
 <script setup lang="ts">
-import { BroomSparkles, Minus, Plus, Target, Unlink } from '@lucide/vue';
+import {
+    BroomSparkles,
+    Copy,
+    Minus,
+    Plus,
+    Settings2,
+    Target,
+    Trash2,
+    Unlink,
+} from '@lucide/vue';
 import { Background } from '@vue-flow/background';
 import { ControlButton, Controls } from '@vue-flow/controls';
 import { MarkerType, VueFlow, useVueFlow } from '@vue-flow/core';
@@ -10,6 +19,11 @@ import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/controls/dist/style.css';
 import '@vue-flow/minimap/dist/style.css';
 import { ref } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
+import {
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+} from '@/components/ui/dropdown-menu';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
 import type { StepData } from '@/features/workflow/canvas';
@@ -41,6 +55,9 @@ defineProps<{
 
 const emit = defineEmits<{
     select: [id: string | null];
+    // A step's right-click menu: the step chosen, then copied or taken away
+    duplicate: [];
+    remove: [];
     nodesChange: [changes: NodeChange[]];
     // A step's "+": the next step goes after that way out of it
     next: [id: string, way: string];
@@ -57,6 +74,15 @@ const { fitView, getSelectedEdges, zoomIn, zoomOut } = useVueFlow();
 const el = ref<HTMLElement | null>(null);
 
 defineExpose({ el });
+
+// A step right-clicked: chosen, and its menu where it was clicked -- its
+// settings, a copy, or taken away -- in place of the browser's
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
+
+function stepMenu({ event, node }: { event: Event; node: { id: string } }) {
+    emit('select', node.id);
+    menu.value?.openAt(event as MouseEvent);
+}
 </script>
 
 <template>
@@ -91,6 +117,7 @@ defineExpose({ el });
             "
             class="workflow-canvas"
             @node-click="emit('select', $event.node.id)"
+            @node-context-menu="stepMenu($event)"
             @pane-click="emit('select', null)"
             @nodes-change="emit('nodesChange', $event)"
         >
@@ -137,6 +164,21 @@ defineExpose({ el });
                 />
             </template>
         </VueFlow>
+        <RightClickMenu ref="menu">
+            <DropdownMenuItem> <Settings2 /> Its settings </DropdownMenuItem>
+            <template v-if="editable">
+                <DropdownMenuItem @select="emit('duplicate')">
+                    <Copy /> Duplicate
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                    variant="destructive"
+                    @select="emit('remove')"
+                >
+                    <Trash2 /> Remove
+                </DropdownMenuItem>
+            </template>
+        </RightClickMenu>
 
         <Button
             v-if="editable && !paletteShown"

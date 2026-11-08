@@ -5,15 +5,19 @@ import {
     Coffee,
     ExternalLink,
     GripVertical,
+    MapPin,
     Pencil,
     Plane,
     TramFront,
+    Trash2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -102,6 +106,16 @@ const hoursLine = (row: StopRow) => {
 };
 
 const drop = (index: number) => emit('drop', props.dayId, index);
+
+// A stop right-clicked: shown on the map, or taken off the day
+type Stop = { id: string; rest?: unknown } & Candidate;
+const menu = ref<InstanceType<typeof RightClickMenu> | null>(null);
+const menuFor = ref<Stop | null>(null);
+
+function rightClicked(event: MouseEvent, stop: Stop) {
+    menuFor.value = stop;
+    menu.value?.openAt(event);
+}
 </script>
 
 <template>
@@ -326,6 +340,7 @@ const drop = (index: number) => emit('drop', props.dayId, index);
                 ]"
                 :draggable="editable"
                 :data-test="row.stop.rest ? 'rest-row' : 'stop'"
+                @contextmenu="rightClicked($event, row.stop)"
                 @dragstart="
                     emit('update:dragging', { dayId, index: row.index })
                 "
@@ -438,5 +453,24 @@ const drop = (index: number) => emit('drop', props.dayId, index);
                 editable ? ' Add a place below, or click one on the map.' : ''
             }}
         </li>
+        <RightClickMenu ref="menu">
+            <template v-if="menuFor">
+                <DropdownMenuItem
+                    v-if="menuFor.rest !== 'here'"
+                    @select="emit('focus', menuFor)"
+                >
+                    <MapPin /> Show on the map
+                </DropdownMenuItem>
+                <template v-if="editable">
+                    <DropdownMenuSeparator v-if="menuFor.rest !== 'here'" />
+                    <DropdownMenuItem
+                        variant="destructive"
+                        @select="plan.removeStop(dayId, menuFor.id)"
+                    >
+                        <Trash2 /> Take it off the day
+                    </DropdownMenuItem>
+                </template>
+            </template>
+        </RightClickMenu>
     </ol>
 </template>

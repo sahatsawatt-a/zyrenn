@@ -37,8 +37,11 @@ export function useRightPan({ surface, camera, click }: RightPan) {
         from: { x: number; y: number };
     } | null = null;
 
+    // Not a finger's, and not on something over the board with a menu of its
+    // own (data-own-menu: the layers panel), which answers its own right-click
     const mine = (event: PointerEvent | MouseEvent) =>
-        !('pointerType' in event) || event.pointerType !== 'touch';
+        (!('pointerType' in event) || event.pointerType !== 'touch') &&
+        !(event.target as Element | null)?.closest?.('[data-own-menu]');
 
     /** Kept from the canvas beneath, and from the browser's own menu. */
     const keep = (event: Event) => {
