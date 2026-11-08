@@ -339,6 +339,27 @@ class ExerciseTest extends TestCase
             ->assertJsonPath('attempt.total', 2);
     }
 
+    public function test_a_question_says_its_topic_kept_short_and_shown_to_the_one_doing_it()
+    {
+        $user = User::factory()->create();
+        $exercise = (new Exercise(['title' => 'Mixed']))->ownedBy($user, $user);
+        $exercise->questions = Questions::clean([
+            ['id' => 'q-pow', 'kind' => 'number', 'prompt' => '$2^{ {{n}} }$', 'answer' => '2^n', 'vars' => ['n' => ['from' => 2, 'to' => 6]], 'topic' => '  B1.4 Exponentials  '],
+            ['id' => 'q-sin', 'kind' => 'truefalse', 'prompt' => 'sin 90° = 1', 'answer' => true, 'topic' => str_repeat('a', 100)],
+            ['id' => 'q-none', 'kind' => 'truefalse', 'prompt' => 'No topic', 'answer' => true],
+        ]);
+        $exercise->save();
+
+        $this->assertSame('B1.4 Exponentials', $exercise->questions[0]['topic']);
+        $this->assertSame(Questions::TOPIC_LONGEST, mb_strlen($exercise->questions[1]['topic']));
+        $this->assertArrayNotHasKey('topic', $exercise->questions[2]);
+
+        // Shown with it, values filled in or not
+        $this->actingAs($user)->getJson(route('exercises.doing', $exercise))->assertOk()
+            ->assertJsonPath('questions.0.topic', 'B1.4 Exponentials')
+            ->assertJsonMissingPath('questions.2.topic');
+    }
+
     public function test_two_answers_kept_at_once_are_both_kept()
     {
         $user = User::factory()->create();

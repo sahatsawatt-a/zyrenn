@@ -92,6 +92,10 @@ Without it, a question gives all its points or none. Turn it on to give some poi
 
 Points are kept to two decimal places. The score shows as, for example, **3.5 of 7**, and its percent is rounded down.
 
+## Topics
+
+A question's **More** has **Topic**: the lesson or skill it is about, such as "B1.4 Exponentials". When an exercise's questions have two or more topics, the result shows a score for each once the try is handed in, the weakest first. A topic under the pass mark shows in red. It shows what to go back to, which matters most for an exam drawn from many lessons.
+
 ## Settings
 
 Under **Settings** you can set a **Pass mark**, and write the intro people see before they start.

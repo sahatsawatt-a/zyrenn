@@ -28,6 +28,9 @@ final class Questions
     /** The most an exercise holds, and a question offers. */
     public const MAX = 200;
 
+    /** The longest a question's topic is. */
+    public const TOPIC_LONGEST = 80;
+
     public const MAX_OPTIONS = 12;
 
     public const TOLERANCES = ['amount', 'percent'];
@@ -118,6 +121,7 @@ final class Questions
             'points' => max(0, min(100, (int) (is_numeric($question['points'] ?? null) ? $question['points'] : 1))),
             'hint' => self::words($question['hint'] ?? '', 2000),
             'why' => self::words($question['why'] ?? '', 5000),
+            ...self::topic($question),
             ...self::changingDraft($question),
             ...match ($kind) {
                 'choice', 'choices' => ['options' => $list('options', ['id', 'text', 'right']), ...self::optionOrder($question)],
@@ -216,6 +220,7 @@ final class Questions
             'points' => (int) $points,
             'hint' => self::words($question['hint'] ?? '', 2000),
             'why' => self::words($question['why'] ?? '', 5000),
+            ...self::topic($question),
         ];
 
         $changes = Values::changes($question);
@@ -496,6 +501,20 @@ final class Questions
         return Str::lower(Str::random(8));
     }
 
+    /**
+     * What it is about, when its writer says: a lesson or a skill, for a
+     * score by topic once a try is handed in.
+     *
+     * @param  array<string, mixed>  $question
+     * @return array{topic?: string}
+     */
+    private static function topic(array $question): array
+    {
+        $topic = self::words($question['topic'] ?? '', self::TOPIC_LONGEST);
+
+        return $topic === '' ? [] : ['topic' => $topic];
+    }
+
     private static function words(mixed $text, int $max): string
     {
         return is_scalar($text) ? Str::limit(trim((string) $text), $max, '') : '';
@@ -524,6 +543,7 @@ final class Questions
             'points' => $question['points'],
             'hint' => self::doc($question['hint'] ?? ''),
             'asked' => self::asked($question),
+            ...(isset($question['topic']) ? ['topic' => $question['topic']] : []),
         ];
 
         return match ($question['kind']) {

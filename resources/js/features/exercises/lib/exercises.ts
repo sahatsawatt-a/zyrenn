@@ -79,6 +79,8 @@ export type ShownQuestion = {
     prompt: Doc;
     points: number;
     hint: Doc;
+    // What it is about, for a score by topic once handed in
+    topic?: string;
     // A mark of what it asks, sent back with an answer
     asked?: string;
     options?: Choice[];
@@ -226,6 +228,8 @@ export type Question = {
     prompt: string;
     points: number;
     hint: string;
+    // What it is about (a lesson, a skill), for a score by topic
+    topic?: string;
     why: string;
     // Values drawn each try, written in its words as {{V}} or {{= V / R}}
     // (App\Support\Exercise\Values); none, and it stays as written

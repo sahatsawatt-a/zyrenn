@@ -36,6 +36,7 @@ const props = defineProps<{ question: Question; refId: string }>();
 const more = ref(
     props.question.points !== 1 ||
         props.question.hint !== '' ||
+        !!props.question.topic ||
         !!props.question.partial,
 );
 
@@ -849,8 +850,8 @@ const { drawn, unreachable } = useDrawnWords(
         >
             {{
                 takesPartial(question)
-                    ? 'More: points, part marks, a hint'
-                    : 'More: points, a hint'
+                    ? 'More: points, part marks, a hint, a topic'
+                    : 'More: points, a hint, a topic'
             }}
         </button>
         <div v-else class="grid gap-2 sm:grid-cols-[8rem_1fr]">
@@ -875,6 +876,16 @@ const { drawn, unreachable } = useDrawnWords(
                 </label>
                 <DrawnWords :doc="drawn.hint" data-test="question-drawn-hint" />
             </div>
+            <label class="grid gap-1 text-xs font-medium sm:col-start-2">
+                Topic
+                <Input
+                    :model-value="question.topic ?? ''"
+                    placeholder="A lesson or skill: a score for each once handed in"
+                    maxlength="80"
+                    data-test="question-topic"
+                    @update:model-value="question.topic = String($event)"
+                />
+            </label>
             <PartialMarksForm
                 v-if="takesPartial(question)"
                 :question="question"

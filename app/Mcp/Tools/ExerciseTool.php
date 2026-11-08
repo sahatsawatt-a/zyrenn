@@ -28,7 +28,8 @@ abstract class ExerciseTool extends FiledTool
     /** How a question is written, for the tools that write them. */
     public const QUESTION = <<<'TEXT'
 A question is {"kind", "prompt", ...}: "prompt" is Markdown (pictures, $formulas$); "points" (default 1),
-"hint" and "why" (shown once it is answered) are optional; "id" keeps one you are changing. By kind:
+"hint" and "why" (shown once it is answered) are optional; "id" keeps one you are changing. "topic"
+(optional, e.g. the lesson it is from) gives a score for each topic once a try is handed in. By kind:
   choice    "options": [{"text": "...", "right": true}, {"text": "..."}]   one right
   choices   "options" as above, several right (all of them, and no others, to be right)
   truefalse "answer": true
@@ -167,6 +168,7 @@ TEXT;
             'blanks' => $question['kind'] === 'blanks' ? Blanks::shown($question) : null,
             'points' => $question['points'],
             'hint' => $question['hint'] ?? '',
+            'topic' => $question['topic'] ?? null,
             'options' => isset($question['options']) ? array_column($question['options'], 'text') : null,
             'unit' => $question['unit'] ?? null,
             'items' => isset($question['items']) ? array_column(Questions::shuffled($question['items'], 1, $question['id']), 'text') : null,
