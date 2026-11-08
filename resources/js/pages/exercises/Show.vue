@@ -128,8 +128,10 @@ watch(tab, async (now, was) => {
         await editor.value?.flush();
     }
 
-    // Back from Results, where a regrade may have changed their own tries
-    if (now === 'do' && (stale || was === 'results')) {
+    // Back from Results, where a regrade may have changed their own tries;
+    // or from Edit, whose last save may still be on its way back as it
+    // closes, too late to say it saved
+    if (now === 'do' && (stale || was === 'results' || was === 'edit')) {
         stale = false;
         router.reload({ only: ['doing', 'exercise'] });
     }
