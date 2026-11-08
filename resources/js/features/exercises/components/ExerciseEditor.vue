@@ -216,6 +216,11 @@ const REVEALS: { value: Reveal; label: string }[] = [
 const reveal = (value: unknown) => {
     if (value === 'each' || value === 'end' || value === 'never') {
         plan.settings.reveal = value;
+
+        // Answers that never show leave nothing to pick
+        if (value === 'never') {
+            plan.settings.choose = false;
+        }
     }
 };
 
@@ -374,6 +379,17 @@ const textArea =
                             >
                         </SelectContent>
                     </Select>
+                </label>
+                <label
+                    v-if="plan.settings.reveal !== 'never'"
+                    class="flex items-center gap-2 text-xs font-medium"
+                >
+                    <Switch
+                        :model-value="!!plan.settings.choose"
+                        data-test="exercise-choose-setting"
+                        @update:model-value="plan.settings.choose = $event"
+                    />
+                    They pick: after each question or at the end
                 </label>
                 <div class="grid gap-1 text-xs font-medium">
                     <label class="flex items-center gap-2">

@@ -89,10 +89,12 @@ final class Attempts
 
     /**
      * Their try: the one still going, or a new one if they have tries left.
+     * Where the exercise lets them choose, a new one shows its answers as
+     * they said (`$reveal`, after "each" question or at the "end").
      */
-    public static function start(Exercise $exercise, User|Guest $who): ExerciseAttempt
+    public static function start(Exercise $exercise, User|Guest $who, ?string $reveal = null): ExerciseAttempt
     {
-        return DB::transaction(function () use ($exercise, $who) {
+        return DB::transaction(function () use ($exercise, $who, $reveal) {
             // One at a time per person, even from two tabs at once; guests,
             // who have no row of their own, wait on the exercise's
             $who instanceof User
@@ -125,12 +127,28 @@ final class Attempts
 
             $attempt->seed = self::seed($exercise, $who);
             $attempt->drawn = Values::drawnFor($exercise->live(), $attempt->seed) ?: null;
+
+            if ($exercise->rules()['choose'] && in_array($reveal, Settings::CHOICES, true)) {
+                $attempt->choices = ['reveal' => $reveal];
+            }
             $attempt->total = $exercise->total();
             $attempt->started_at = Carbon::now();
             $attempt->save();
 
             return $attempt;
         });
+    }
+
+    /**
+     * When a try's answers show: as its maker chose when it started, where
+     * the exercise lets them (and still does), else as the exercise says.
+     */
+    public static function reveal(ExerciseAttempt $attempt, Exercise $exercise): string
+    {
+        $rules = $exercise->rules();
+        $chosen = ($attempt->choices ?? [])['reveal'] ?? null;
+
+        return $rules['choose'] && in_array($chosen, Settings::CHOICES, true) ? $chosen : $rules['reveal'];
     }
 
     /**
@@ -157,6 +175,29 @@ final class Attempts
             throw new ExerciseProblem('Time is up: this try was handed in with the answers kept so far.');
         }
 
+        // One answer at a time for a try: two kept at once would each keep
+        // only their own, the other lost
+        return DB::transaction(function () use ($attempt, $exercise, $questionId, $answer, $asked) {
+            ExerciseAttempt::query()->whereKey($attempt->id)->lockForUpdate()->first();
+            $attempt->refresh();
+
+            if ($attempt->finished()) {
+                throw new ExerciseProblem('This try has been handed in.');
+            }
+
+            return self::answerNow($attempt, $exercise, $questionId, $answer, $asked);
+        });
+    }
+
+    /**
+     * An answer kept, the try held by its caller.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws QuestionChanged
+     */
+    private static function answerNow(ExerciseAttempt $attempt, Exercise $exercise, string $questionId, mixed $answer, ?string $asked): array
+    {
         $question = self::question(self::asked($attempt, $exercise), $questionId);
 
         if ($asked !== null && ! hash_equals(Questions::asked($question), $asked)) {
@@ -175,16 +216,16 @@ final class Attempts
             return self::written($attempt, $exercise, $question, $answer);
         }
 
-        $rules = $exercise->rules();
+        $reveal = self::reveal($attempt, $exercise);
         $marks = $attempt->marks ?? [];
 
-        if ($rules['reveal'] === 'each' && isset($marks[$questionId])) {
+        if ($reveal === 'each' && isset($marks[$questionId])) {
             throw new ExerciseProblem('That question has been answered.');
         }
 
         $attempt->answers = [...($attempt->answers ?? []), $questionId => $answer];
 
-        if ($rules['reveal'] !== 'each') {
+        if ($reveal !== 'each') {
             $attempt->save();
 
             return ['kept' => true];
@@ -227,7 +268,7 @@ final class Attempts
             return self::asks($question);
         }
 
-        if ($exercise->rules()['reveal'] !== 'each') {
+        if (self::reveal($attempt, $exercise) !== 'each') {
             $attempt->save();
 
             return ['kept' => true];
@@ -393,7 +434,7 @@ final class Attempts
      */
     public static function result(ExerciseAttempt $attempt, Exercise $exercise): array
     {
-        $reveal = $exercise->rules()['reveal'];
+        $reveal = self::reveal($attempt, $exercise);
         $marks = $attempt->marks ?? [];
         $byId = [];
 
@@ -412,9 +453,9 @@ final class Attempts
     /**
      * What the page is told of a try still going: its answers, what each
      * marked one came to, and the model answer of each written one they
-     * have already been sent it for.
+     * have already been sent it for, and when its answers show.
      *
-     * @return array{id: int, answers: object, marks: object, models: object}
+     * @return array{id: int, answers: object, marks: object, models: object, reveal: string}
      */
     public static function going(ExerciseAttempt $attempt, Exercise $exercise): array
     {
@@ -422,10 +463,11 @@ final class Attempts
         $marks = $attempt->marks ?? [];
         $byId = [];
         $models = [];
+        $reveal = self::reveal($attempt, $exercise);
 
         foreach (self::asked($attempt, $exercise) as $question) {
             if (isset($marks[$question['id']])) {
-                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $exercise->rules()['reveal'], answer: $answers[$question['id']] ?? null);
+                $byId[$question['id']] = self::feedback($question, $marks[$question['id']], $reveal, answer: $answers[$question['id']] ?? null);
             }
 
             if ($question['kind'] === 'written' && is_array($answers[$question['id']] ?? null)) {
@@ -433,7 +475,7 @@ final class Attempts
             }
         }
 
-        return ['id' => $attempt->id, 'answers' => (object) $answers, 'marks' => (object) $byId, 'models' => (object) $models];
+        return ['id' => $attempt->id, 'answers' => (object) $answers, 'marks' => (object) $byId, 'models' => (object) $models, 'reveal' => $reveal];
     }
 
     /**
@@ -442,7 +484,8 @@ final class Attempts
      * marked; once `finished`, the rest are too, and the score said. With no
      * try to keep its values, the page says which seed it was sent: nothing
      * here is kept, so nothing is gained by naming another. An answer to
-     * something other than what is asked now is refused.
+     * something other than what is asked now is refused. Where the exercise
+     * lets them choose, answers show as `$reveal` says.
      *
      * @param  array<array-key, mixed>  $answers  by question id
      * @param  array<array-key, mixed>  $shown  the mark of what the page was showing, by question id
@@ -450,9 +493,10 @@ final class Attempts
      *
      * @throws QuestionChanged
      */
-    public static function check(Exercise $exercise, array $answers, bool $finished, int $seed = 1, array $shown = []): array
+    public static function check(Exercise $exercise, array $answers, bool $finished, int $seed = 1, array $shown = [], ?string $reveal = null): array
     {
         $rules = $exercise->rules();
+        $reveal = $rules['choose'] && in_array($reveal, Settings::CHOICES, true) ? $reveal : $rules['reveal'];
 
         // Nothing is kept here, so no clock can be
         if ($rules['minutes'] !== null || Window::state($rules) !== 'open') {
@@ -483,8 +527,8 @@ final class Attempts
             $mark = Marking::mark($question, $given);
             $came[] = $mark;
             // Before the end, only what shows after each question is said
-            $marks[$question['id']] = $finished || $rules['reveal'] === 'each'
-                ? self::feedback($question, $mark, $rules['reveal'], $finished, $given)
+            $marks[$question['id']] = $finished || $reveal === 'each'
+                ? self::feedback($question, $mark, $reveal, $finished, $given)
                 : ['kept' => true];
         }
 

@@ -9,9 +9,11 @@ use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\QuestionChanged;
+use App\Support\Exercise\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 /**
  * Someone doing an exercise, on its page or in a note: a try started, each
@@ -25,9 +27,11 @@ class ExerciseAttemptController extends Controller
     public function store(Request $request, Exercise $exercise): JsonResponse
     {
         Gate::authorize('view', $exercise);
+        // When its answers show, where the exercise lets them choose
+        $request->validate(['reveal' => ['sometimes', 'nullable', Rule::in(Settings::CHOICES)]]);
 
         try {
-            $attempt = Attempts::start($exercise, $request->user());
+            $attempt = Attempts::start($exercise, $request->user(), $request->input('reveal'));
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }

@@ -33,10 +33,15 @@ export type QuestionKind =
 
 export type Reveal = 'each' | 'end' | 'never';
 
+/** What the one doing it may pick, when the exercise lets them. */
+export type RevealChoice = 'each' | 'end';
+
 export type Settings = {
     pass: number;
     attempts: number | null;
     reveal: Reveal;
+    // The one doing it picks, as a try starts, after each or at the end
+    choose?: boolean;
     // The questions' order, for each try
     shuffle: boolean;
     // Each choice question's options (an order and pairs always are)
@@ -185,6 +190,8 @@ export type Doing = {
         marks: Record<string, Mark>;
         // Written ones' model answers, already sent
         models: Record<string, Doc>;
+        // When this try's answers show
+        reveal?: Reveal;
     } | null;
     mine: Mine | null;
     // Every answer, for paper: only for those who may change it
@@ -397,7 +404,9 @@ export class ExerciseError extends Error {
 /** How to do an exercise: signed in, each try kept; or through a public link, nothing kept. */
 export type Doer = {
     load: () => Promise<Doing>;
-    start: () => Promise<{
+    // When answers show, where it is theirs to say: with a new try's start,
+    // or through a public link, with each check
+    start: (reveal?: RevealChoice) => Promise<{
         attempt: NonNullable<Doing['attempt']>;
         doing: Doing;
     }>;
@@ -421,13 +430,16 @@ export type Doer = {
         question: string,
     ) => Promise<{ tries: RobotTry[] }>;
     kept: boolean;
+    // Through a public link: when answers show, said with each check
+    choose?: (reveal: RevealChoice) => void;
 };
 
 /** Doing it signed in: tries kept on the server, for the one doing it. */
 export const signedIn = (ref: string): Doer => ({
     kept: true,
     load: () => call<Doing>(exerciseRoutes.doing.url(ref)),
-    start: () => call(attemptRoutes.store.url(ref), 'POST', {}),
+    start: (reveal) =>
+        call(attemptRoutes.store.url(ref), 'POST', reveal ? { reveal } : {}),
     answer: (attempt, question, answer, _all, asked) =>
         call(
             attemptRoutes.answer.url({
@@ -465,7 +477,12 @@ export type Who = { name: string; guest: boolean };
 export const throughShare = (token: string): Doer => ({
     kept: true,
     load: () => call<Doing>(sharedRoutes.doing.url(token)),
-    start: () => call(sharedRoutes.attempts.store.url(token), 'POST', {}),
+    start: (reveal) =>
+        call(
+            sharedRoutes.attempts.store.url(token),
+            'POST',
+            reveal ? { reveal } : {},
+        ),
     answer: (attempt, question, answer, _all, asked) =>
         call(
             sharedRoutes.attempts.answer.url({
@@ -503,6 +520,7 @@ export const throughLink = (token: string, ref: string): Doer => {
     const at = { token, exercise: ref };
     // Nothing is kept here, so the numbers it was sent are marked by its seed
     let seed: number | undefined;
+    let reveal: RevealChoice | undefined;
     const check = (
         answers: Record<string, Answer>,
         finished: boolean,
@@ -516,10 +534,12 @@ export const throughLink = (token: string, ref: string): Doer => {
             finished,
             seed,
             asked,
+            ...(reveal ? { reveal } : {}),
         });
 
     return {
         kept: false,
+        choose: (picked) => (reveal = picked),
         load: async () => {
             const doing = await call<Doing>(publicRoutes.show.url(at));
             seed = doing.seed;

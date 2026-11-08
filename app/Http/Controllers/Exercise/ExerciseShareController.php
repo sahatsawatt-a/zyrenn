@@ -14,11 +14,13 @@ use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\Guest;
 use App\Support\Exercise\QuestionChanged;
+use App\Support\Exercise\Settings;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -124,9 +126,10 @@ class ExerciseShareController extends Controller
     {
         $exercise = self::shared($token);
         $who = self::whoOrFail($request);
+        $request->validate(['reveal' => ['sometimes', 'nullable', Rule::in(Settings::CHOICES)]]);
 
         try {
-            $attempt = Attempts::start($exercise, $who);
+            $attempt = Attempts::start($exercise, $who, $request->input('reveal'));
         } catch (ExerciseProblem $problem) {
             return response()->json(['message' => $problem->getMessage()], 422);
         }

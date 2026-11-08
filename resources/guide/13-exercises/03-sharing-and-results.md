@@ -30,6 +30,14 @@ If you own or can edit an exercise, its **Results** tab shows:
 
 An exercise in a project belongs to the project. Its members can do it, and its editors can change it and see results.
 
+## When answers show
+
+**Answers shown**, under the settings in **Edit**, says when each right answer and its why appear: **As each is answered**, **Once handed in**, or **Never**.
+
+- **They pick: after each question or at the end** lets the person choose, before their first answer, from **Answers** above the questions. What you set is what they start with. Once they have answered, that try keeps their pick; the next try asks again.
+- For practice, leave it on **As each is answered**: seeing the right answer and why straight away keeps a mistake from being repeated on the next question.
+- For an exam, set **Once handed in** and leave the pick off, so nothing is shown until every question is done.
+
 ## Time limits and dates
 
 Under the settings in **Edit**:

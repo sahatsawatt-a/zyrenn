@@ -132,7 +132,7 @@ class Exercise extends Model
     /**
      * Its settings, each filled in with its default.
      *
-     * @return array{pass: int, attempts: int|null, reveal: string, shuffle: bool, shuffle_options: bool, minutes: int|null, opens_at: string|null, closes_at: string|null}
+     * @return array{pass: int, attempts: int|null, reveal: string, choose: bool, shuffle: bool, shuffle_options: bool, minutes: int|null, opens_at: string|null, closes_at: string|null}
      */
     public function rules(): array
     {

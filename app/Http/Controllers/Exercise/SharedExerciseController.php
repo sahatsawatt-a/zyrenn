@@ -9,9 +9,11 @@ use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\ExerciseProblem;
 use App\Support\Exercise\QuestionChanged;
+use App\Support\Exercise\Settings;
 use App\Support\Note\NoteExercises;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 /**
  * An exercise in a note read through its public link: done by anyone with
@@ -40,10 +42,12 @@ class SharedExerciseController extends Controller
             'seed' => ['sometimes', 'integer'],
             // What it was showing, to be sure it is still what is asked
             'asked' => ['sometimes', 'array', 'max:200'],
+            // When answers show, where the exercise lets them choose
+            'reveal' => ['sometimes', 'nullable', Rule::in(Settings::CHOICES)],
         ]);
 
         try {
-            return response()->json(Attempts::check($exercise, $validated['answers'], $validated['finished'], $validated['seed'] ?? 1, $validated['asked'] ?? []));
+            return response()->json(Attempts::check($exercise, $validated['answers'], $validated['finished'], $validated['seed'] ?? 1, $validated['asked'] ?? [], $validated['reveal'] ?? null));
         } catch (QuestionChanged $changed) {
             return response()->json(['message' => $changed->getMessage(), 'changed' => true], 409);
         } catch (ExerciseProblem $problem) {

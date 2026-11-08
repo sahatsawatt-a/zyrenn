@@ -68,6 +68,7 @@ class ExerciseAttempt extends Model
             'answers' => 'array',
             'marks' => 'array',
             'drawn' => 'array',
+            'choices' => 'array',
             'seed' => 'integer',
             'score' => 'integer',
             'total' => 'integer',

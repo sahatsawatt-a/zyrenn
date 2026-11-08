@@ -9,6 +9,7 @@ use App\Models\Exercise\ExerciseFolder;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Exercise\Attempts;
 use App\Support\Exercise\Doing;
 use App\Support\Exercise\Guest;
 use App\Support\Exercise\Questions;
@@ -134,7 +135,7 @@ class ExerciseTest extends TestCase
 
         $this->assertSame('it asks nothing: give it a "prompt".', $saved->json('questions.3.draft'));
         $exercise->refresh();
-        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
+        $this->assertSame(['pass' => 80, 'attempts' => null, 'reveal' => 'end', 'choose' => false, 'shuffle' => false, 'shuffle_options' => false, 'minutes' => null, 'opens_at' => null, 'closes_at' => null], $exercise->rules());
         $this->assertCount(3, $exercise->live());
         $this->assertSame(3, $exercise->total());
 
@@ -194,6 +195,83 @@ class ExerciseTest extends TestCase
                 ? $finished->assertJsonPath('marks.q-law.solution.words', "Ohm's law")
                 : $finished->assertJsonMissingPath('marks.q-law.solution');
         }
+    }
+
+    public function test_where_the_exercise_lets_them_the_one_doing_it_chooses_when_answers_show_as_a_try_starts()
+    {
+        $user = User::factory()->create();
+        // Answers after each question unless they say otherwise
+        $exercise = $this->exercise($user, ['reveal' => 'each', 'choose' => true]);
+        $this->assertTrue($exercise->rules()['choose']);
+
+        // Chosen at the end: kept, said nothing of, until handed in
+        $attempt = $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise), ['reveal' => 'end'])->assertOk()
+            ->assertJsonPath('attempt.reveal', 'end')
+            ->json('attempt.id');
+        $this->answer($user, $exercise, $attempt, 'q-volts', '9')->assertOk()->assertExactJson(['kept' => true]);
+        // Still theirs to change, as it isn't marked yet
+        $this->answer($user, $exercise, $attempt, 'q-volts', '10')->assertOk()->assertExactJson(['kept' => true]);
+        // Asked again, the same try keeps what was chosen
+        $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise), ['reveal' => 'each'])->assertOk()
+            ->assertJsonPath('attempt.id', $attempt)
+            ->assertJsonPath('attempt.reveal', 'end');
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $attempt]))->assertOk()
+            ->assertJsonPath('marks.q-volts.right', true)
+            ->assertJsonPath('marks.q-volts.solution.words', '10 V');
+
+        // The next, with nothing said: after each question, as the exercise has it
+        $next = $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise))->assertOk()
+            ->assertJsonPath('attempt.reveal', 'each')
+            ->json('attempt.id');
+        $this->answer($user, $exercise, $next, 'q-volts', '10')->assertOk()
+            ->assertJsonPath('right', true)
+            ->assertJsonPath('solution.why.type', 'doc');
+
+        // An exam's answers at the end only: what the doer says changes nothing
+        $exam = $this->exercise($user, ['reveal' => 'end']);
+        $tried = $this->actingAs($user)->postJson(route('exercises.attempts.store', $exam), ['reveal' => 'each'])->assertOk()
+            ->assertJsonPath('attempt.reveal', 'end')
+            ->json('attempt.id');
+        $this->answer($user, $exam, $tried, 'q-volts', '10')->assertOk()->assertExactJson(['kept' => true]);
+        $this->assertNull(ExerciseAttempt::find($tried)->choices);
+
+        // Never with answers that never show, and nothing else is taken
+        $this->assertFalse($this->exercise($user, ['reveal' => 'never', 'choose' => true])->rules()['choose']);
+        $this->actingAs($user)->postJson(route('exercises.attempts.store', $exercise), ['reveal' => 'never'])->assertUnprocessable();
+    }
+
+    public function test_two_answers_kept_at_once_are_both_kept()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user, ['reveal' => 'end']);
+        $id = $this->start($user, $exercise);
+        // Two requests, each holding the try as it was before either
+        $one = ExerciseAttempt::find($id);
+        $two = ExerciseAttempt::find($id);
+
+        Attempts::answer($one, $exercise, 'q-volts', '10');
+        Attempts::answer($two, $exercise, 'q-law', "Ohm's law");
+
+        $this->assertSame(['q-volts' => '10', 'q-law' => "Ohm's law"], ExerciseAttempt::find($id)->answers);
+    }
+
+    public function test_through_a_shared_note_the_choice_is_said_with_each_check()
+    {
+        $user = User::factory()->create();
+        $exercise = $this->exercise($user, ['reveal' => 'each', 'choose' => true]);
+        $token = Str::random(40);
+        Note::factory()->for($user)->create([
+            'share_token' => $token,
+            'content' => ['type' => 'doc', 'content' => [
+                ['type' => 'codeBlock', 'attrs' => ['language' => 'exercise'], 'content' => [['type' => 'text', 'text' => "ref: {$exercise->ref_id}"]]],
+            ]],
+        ]);
+        $check = route('notes.public.exercises.check', ['token' => $token, 'exercise' => $exercise]);
+
+        $this->postJson($check, ['answers' => ['q-volts' => '10'], 'finished' => false, 'reveal' => 'end'])->assertOk()
+            ->assertExactJson(['marks' => ['q-volts' => ['kept' => true]]]);
+        $this->postJson($check, ['answers' => ['q-volts' => '10'], 'finished' => false])->assertOk()
+            ->assertJsonPath('marks.q-volts.right', true);
     }
 
     /** An exercise of one written question, its model answer marked by whoever does it. */

@@ -12,10 +12,18 @@ import {
 import { computed, defineAsyncComponent, reactive, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import DocView from '@/features/chat/components/DocView.vue';
 import { ExerciseError } from '../lib/exercises';
 import { points } from '../lib/partialMarks';
 import type {
+    RevealChoice,
     Answer,
     Doc,
     Doer,
@@ -61,7 +69,28 @@ const emit = defineEmits<{
 }>();
 
 const settings = computed(() => props.doing.settings);
-const each = computed(() => settings.value.reveal === 'each');
+// When answers show: as the try going was started with; before one, as
+// they pick where the exercise lets them, else as it says
+const chosen = ref<RevealChoice>(
+    props.doing.settings.reveal === 'end' ? 'end' : 'each',
+);
+const tryReveal = ref(props.doing.attempt?.reveal ?? null);
+const each = computed(
+    () =>
+        (tryReveal.value ??
+            (settings.value.choose ? chosen.value : settings.value.reveal)) ===
+        'each',
+);
+watch(chosen, (now) => props.doer.choose?.(now), { immediate: true });
+const pick = (value: unknown) => {
+    if (value === 'each' || value === 'end') {
+        chosen.value = value;
+    }
+};
+const ChoiceWords: Record<RevealChoice, string> = {
+    each: 'After each question',
+    end: 'At the end',
+};
 const timing = computed(() => props.doing.window);
 // Closed, with no try going: it can only be looked at
 const closed = computed(
@@ -120,9 +149,10 @@ async function startTimed() {
     busy.value = true;
 
     try {
-        const started = await props.doer.start();
+        const started = await props.doer.start(startsWith());
 
         attemptId.value = started.attempt.id;
+        tryReveal.value = started.attempt.reveal ?? null;
         emit('reloaded', started.doing);
     } catch (thrown) {
         fail(thrown);
@@ -155,6 +185,7 @@ watch(
     () => props.doing,
     (doing) => {
         attemptId.value = doing.attempt?.id ?? null;
+        tryReveal.value = doing.attempt?.reveal ?? null;
         replace(answers, doing.attempt?.answers ?? {});
         replace(marks, doing.attempt?.marks ?? {});
         replace(models, doing.attempt?.models ?? {});
@@ -254,14 +285,30 @@ const percent = computed(() =>
 
 // ---- answering ----
 
+/** What a new try is started with: when its answers show, where it is theirs to say. */
+const startsWith = () => (settings.value.choose ? chosen.value : undefined);
+
+// Before a try has begun, they may say when its answers show
+const choosing = computed(
+    () =>
+        !!settings.value.choose &&
+        attemptId.value === null &&
+        !finished.value &&
+        !closed.value &&
+        !spent.value &&
+        timing.value?.state !== 'before' &&
+        !Object.keys(answers).length,
+);
+
 /** A try to keep answers in: the one going, or a new one. */
 async function ensureAttempt(): Promise<number | null> {
     if (!props.doer.kept || attemptId.value !== null) {
         return attemptId.value;
     }
 
-    const started = await props.doer.start();
+    const started = await props.doer.start(startsWith());
     attemptId.value = started.attempt.id;
+    tryReveal.value = started.attempt.reveal ?? null;
     mine.value = started.doing.mine;
 
     return attemptId.value;
@@ -342,8 +389,10 @@ async function check(question: ShownQuestion) {
     }
 }
 
-// Kept as they change, when nothing is said until the end
+// Kept as they change, when nothing is said until the end -- but not once
+// it is being handed in, which sends every answer itself
 const keepLater = new Map<string, () => void>();
+let handingIn = false;
 const keep = (question: ShownQuestion) => {
     if (!props.doer.kept) return;
 
@@ -351,6 +400,8 @@ const keep = (question: ShownQuestion) => {
         keepLater.set(
             question.id,
             useDebounceFn(async () => {
+                if (handingIn || finished.value) return;
+
                 try {
                     const attempt = await ensureAttempt();
                     await props.doer.answer(
@@ -460,6 +511,7 @@ async function handIn() {
     }
 
     busy.value = true;
+    handingIn = true;
 
     try {
         const attempt = await ensureAttempt();
@@ -505,6 +557,8 @@ async function handIn() {
         fail(thrown);
     } finally {
         busy.value = false;
+        // Handed in, it is finished; not, they may go on
+        handingIn = false;
     }
 }
 
@@ -575,6 +629,31 @@ const when = (iso: string | null) =>
 
         <div v-if="doing.intro" class="exercise-intro">
             <DocView :doc="doing.intro" full />
+        </div>
+
+        <!-- When answers show, picked before the first answer -->
+        <div
+            v-if="choosing"
+            class="text-muted-foreground flex flex-wrap items-center gap-2 border-b px-4 py-2 text-xs"
+        >
+            Answers
+            <Select :model-value="chosen" @update:model-value="pick">
+                <SelectTrigger
+                    class="h-7 w-auto text-xs"
+                    aria-label="When answers show"
+                    data-test="exercise-choose"
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem
+                        v-for="(words, value) in ChoiceWords"
+                        :key="value"
+                        :value="value"
+                        >{{ words }}</SelectItem
+                    >
+                </SelectContent>
+            </Select>
         </div>
 
         <!-- The time left, kept in sight as they scroll -->
