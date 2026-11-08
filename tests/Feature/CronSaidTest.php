@@ -30,7 +30,7 @@ class CronSaidTest extends TestCase
             '0 10 * * 0,6' => 'Weekends at 10:00',
             '0 9 1 * *' => 'The 1st of each month at 9:00',
             '0 0 25 12 *' => 'Each December 25th at 0:00',
-            '0 9-17 * * 1-5' => 'Every hour from 9:00 to 17:00, weekdays',
+            '0 9-17 * * 1-5' => 'Every hour, 9:00–17:00, weekdays',
             '*/15 * * * 1-5' => 'Every 15 minutes, weekdays',
             '0 */2 * * *' => 'Every 2 hours',
         ];
@@ -40,7 +40,37 @@ class CronSaidTest extends TestCase
         }
 
         // What words can't say plainly is said part by part
-        $this->assertSame('Minute 5-10, hour 3, day *, month *, weekday *', CronSaid::words('5-10 3 * * *'));
+        $this->assertSame('Minute */7, hour */5, day *, month *, weekday *', CronSaid::words('*/7 */5 * * *'));
+    }
+
+    public function test_ranges_steps_and_lists_said_plainly_too()
+    {
+        $said = [
+            // Steps over a span of minutes or hours
+            '0-30/5 9 * * *' => 'Every 5 minutes, 9:00–9:30',
+            '*/10 9-17 * * 1-5' => 'Every 10 minutes, 9:00–17:50, weekdays',
+            '5-10 3 * * *' => 'Every minute, 3:05–3:10',
+            '0 8-18/2 * * *' => 'Every 2 hours, 8:00–18:00',
+            // Lists of minutes and hours
+            '15,45 * * * *' => 'Every hour at :15 and :45',
+            '0,30 9 * * *' => 'Every day at 9:00 and 9:30',
+            '0,30 9-11 * * *' => 'Every hour at :00 and :30, 9:00–11:30',
+            '0 9,12,15,18,21 * * *' => 'Every day at 9:00, 12:00, 15:00, 18:00 and 21:00',
+            // Days of the week as a span, days of the month, months
+            '0 9 * * 1-3' => 'Monday to Wednesday at 9:00',
+            '0 9 1,15 * *' => 'The 1st and 15th of each month at 9:00',
+            '0 9 */2 * *' => 'Odd days of the month at 9:00',
+            '0 9 */3 * *' => 'Days 1, 4, 7… of the month at 9:00',
+            '0 12 * 6-8 *' => 'Every day in June to August at 12:00',
+            '0 9 * 6-8 1-3' => 'Monday to Wednesday in June to August at 9:00',
+            '0 9 1 1,4,7,10 *' => 'The 1st of January, April, July and October at 9:00',
+            // A date and a weekday both: either runs it
+            '0 9 1-7 * 1' => 'Days 1–7 of each month, and Mondays at 9:00',
+        ];
+
+        foreach ($said as $line => $words) {
+            $this->assertSame($words, CronSaid::words($line), $line);
+        }
     }
 
     public function test_its_next_runs_in_its_own_time_zone()

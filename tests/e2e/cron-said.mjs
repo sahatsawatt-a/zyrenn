@@ -167,9 +167,9 @@ await runBoard(
                     .isVisible()),
         );
         await soon(
-            'and it is said part by part, with its own next runs',
+            'and it is said in plain words, with its own next runs',
             async () =>
-                (await words.innerText()).startsWith('Minute 0-30/5, hour 9') &&
+                (await words.innerText()) === 'Every 5 minutes, 9:00–9:30' &&
                 (await next.innerText()).includes('9:05'),
             async () =>
                 `${await words.innerText()} | ${await next.innerText()}`,
@@ -186,6 +186,11 @@ await runBoard(
             tinker(
                 `${user}->workflows()->where('title', '${TITLE}')->delete(); echo 'ok';`,
             ),
+        );
+        // Back to the line it started with: what the desktop's checks left
+        // (a line not even the parts can say) is theirs
+        tinker(
+            `$w = App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first(); $d = $w->definition; $d['nodes'][0]['config']['cron'] = '*/15 * * * 1-5'; $w->forceFill(['definition' => $d])->save(); echo 'ok';`,
         );
         const settings = await opened(page);
         // (a phone's page opens cold and slower: a longer wait)

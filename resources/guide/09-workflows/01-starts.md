@@ -17,7 +17,7 @@ Runs at a time: every hour, weekdays at 9:00, the first of the month. In the ste
 
 What you pick is written as the schedule's cron line for you. **As a cron line**, folded under the choices, shows that line and lets you write it yourself; a line the choices can't say stays a line, with **Pick one instead** to start again by picking. Choose the **Time zone** the schedule is read in, in the same panel.
 
-Under it, the schedule is read back in words, such as "Weekdays at 9:00" or "Every 15 minutes, weekdays", with its next three runs in its time zone. A line that isn't a schedule is pointed out in red at once.
+Under it, the schedule is read back in a few words, such as "Weekdays at 9:00", "Every 15 minutes, weekdays" or "Every 5 minutes, 9:00–9:30", with its next three runs in its time zone. A line that isn't a schedule is pointed out in red at once.
 
 ## Messages
 

@@ -16,6 +16,8 @@ final class CronSaid
 {
     private const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
+    private const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
     private const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
     /**
@@ -45,7 +47,7 @@ final class CronSaid
         return ['valid' => true, 'said' => self::words($line), 'next' => $next, 'zone' => $zone];
     }
 
-    /** A valid cron line in words. */
+    /** A valid cron line in words, short: "Every 5 minutes, 9:00–9:30". */
     public static function words(string $line): string
     {
         $parts = explode(' ', $line);
@@ -71,6 +73,48 @@ final class CronSaid
     }
 
     /**
+     * One part of a line read: every one, a step (over a span, or all of it),
+     * a list of values, or a span. Null when it isn't one of those.
+     *
+     * @return array{kind: 'any'}|array{kind: 'step', n: int, from: int, to: int}|array{kind: 'list', values: list<int>}|null
+     */
+    private static function field(string $text, int $low, int $high): ?array
+    {
+        if ($text === '*') {
+            return ['kind' => 'any'];
+        }
+
+        if (preg_match('/^(\*|(\d+)-(\d+))\/(\d+)$/', $text, $m)) {
+            $from = $m[1] === '*' ? $low : (int) $m[2];
+            $to = $m[1] === '*' ? $high : (int) $m[3];
+
+            return (int) $m[4] >= 1 ? ['kind' => 'step', 'n' => (int) $m[4], 'from' => $from, 'to' => $to] : null;
+        }
+
+        // A list, its spans spread out: "1-3,10" is 1, 2, 3 and 10
+        $values = [];
+
+        foreach (explode(',', $text) as $piece) {
+            if (! preg_match('/^(\d+)(?:-(\d+))?$/', $piece, $m)) {
+                return null;
+            }
+
+            $values = [...$values, ...range((int) $m[1], (int) ($m[2] ?? $m[1]))];
+        }
+
+        $values = array_values(array_unique($values));
+        sort($values);
+
+        return ['kind' => 'list', 'values' => $values];
+    }
+
+    /** A list's values that run on one by one: 1, 2, 3, 4 but not 1, 3. */
+    private static function run(array $values): bool
+    {
+        return count($values) > 2 && end($values) - $values[0] === count($values) - 1;
+    }
+
+    /**
      * When in the day: a time or times (often false), or every so often.
      *
      * @return array{said: string, often: bool}|null
@@ -78,68 +122,155 @@ final class CronSaid
     private static function time(string $minute, string $hour): ?array
     {
         $at = fn (int $h, int $m) => sprintf('%d:%02d', $h, $m);
+        $mm = fn (int $m) => sprintf(':%02d', $m);
+        $minutes = self::field($minute, 0, 59);
+        $hours = self::field($hour, 0, 23);
 
-        if ($minute === '*' && $hour === '*') {
-            return ['said' => 'Every minute', 'often' => true];
-        }
-
-        if (preg_match('/^\*\/(\d+)$/', $minute, $every) && $hour === '*') {
-            return ['said' => "Every {$every[1]} minutes", 'often' => true];
-        }
-
-        if (! ctype_digit($minute)) {
+        if ($minutes === null || $hours === null) {
             return null;
         }
 
-        $m = (int) $minute;
+        // The minutes it runs at, in an hour
+        $each = match ($minutes['kind']) {
+            'any' => range(0, 59),
+            'step' => range($minutes['from'], $minutes['to'], $minutes['n']),
+            'list' => $minutes['values'],
+        };
+        // Every so many minutes, said: "Every 5 minutes" (every minute too)
+        $often = match (true) {
+            $minutes['kind'] === 'any' => 'Every minute',
+            $minutes['kind'] === 'step' => "Every {$minutes['n']} minutes",
+            // A run of minutes, "5-10": every minute of them
+            self::run($each) => 'Every minute',
+            default => null,
+        };
+        $mFrom = $each[0];
+        $mTo = $minutes['kind'] === 'step' ? $minutes['to'] : end($each);
+        $wholeHour = $mFrom === 0 && $mTo >= 59 - ($minutes['n'] ?? 1) + 1;
 
-        if ($hour === '*') {
-            return ['said' => $m === 0 ? 'Every hour' : sprintf('Every hour at :%02d', $m), 'often' => true];
+        // ---- every hour of the day
+        if ($hours['kind'] === 'any') {
+            if ($often !== null) {
+                return ['said' => $wholeHour ? $often : "{$often}, {$mm($mFrom)}–{$mm($mTo)} past each hour", 'often' => true];
+            }
+
+            $past = self::listed(array_map($mm, $each));
+
+            return ['said' => $each === [0] ? 'Every hour' : "Every hour at {$past}", 'often' => true];
         }
 
-        if (preg_match('/^\*\/(\d+)$/', $hour, $every)) {
-            return ['said' => "Every {$every[1]} hours".($m === 0 ? '' : sprintf(' at :%02d', $m)), 'often' => true];
+        // The hours it runs in
+        $within = $hours['kind'] === 'step'
+            ? range($hours['from'], $hours['to'], $hours['n'])
+            : $hours['values'];
+        $first = $within[0];
+        $last = end($within);
+        $span = fn (int $fromMinute, int $toMinute) => $at($first, $fromMinute).'–'.$at($last, $toMinute);
+
+        // ---- many times in each of those hours: every so many minutes
+        if ($often !== null) {
+            $through = max(array_filter($each, fn (int $m) => $m <= $mTo));
+
+            if (count($within) === 1 || self::run($within) || $hours['kind'] === 'step' && $hours['n'] === 1) {
+                return ['said' => "{$often}, ".$span($each[0], $through), 'often' => true];
+            }
+
+            return null;
         }
 
-        if (preg_match('/^(\d+)-(\d+)$/', $hour, $span)) {
-            return ['said' => 'Every hour from '.$at((int) $span[1], $m).' to '.$at((int) $span[2], $m), 'often' => true];
+        // ---- once (or a few times) an hour, in a span of hours
+        if ($hours['kind'] === 'step' && count($each) === 1) {
+            $every = $hours['n'] === 1 ? 'Every hour' : "Every {$hours['n']} hours";
+            $whole = $hours['from'] === 0 && $hours['to'] === 23;
+
+            return ['said' => $whole ? $every.($each[0] === 0 ? '' : " at {$mm($each[0])}") : "{$every}, ".$span($each[0], $each[0]), 'often' => true];
         }
 
-        if (preg_match('/^\d+(,\d+)*$/', $hour)) {
-            $times = array_map(fn (string $h) => $at((int) $h, $m), explode(',', $hour));
+        if (self::run($within) && count($each) <= 2) {
+            $past = $each === [0] ? '' : ' at '.self::listed(array_map($mm, $each));
 
-            return ['said' => self::listed($times), 'often' => false];
+            return ['said' => "Every hour{$past}, ".$span($each[0], end($each)), 'often' => true];
         }
 
-        return null;
+        // ---- set times: each hour at each minute, while they are few
+        $times = [];
+
+        foreach ($within as $h) {
+            foreach ($each as $m) {
+                $times[] = $at($h, $m);
+            }
+        }
+
+        return count($times) <= 6 ? ['said' => self::listed($times), 'often' => false] : null;
     }
 
-    /** Which days: every day, weekdays, some weekdays, a day of the month. */
+    /** Which days: every day, some weekdays, days of the month, in some months. */
     private static function days(string $day, string $month, string $weekday): ?string
     {
-        $weekday = str_replace('7', '0', $weekday);
+        $dates = self::field($day, 1, 31);
+        $months = self::field($month, 1, 12);
+        $weekdays = self::field(str_replace('7', '0', $weekday), 0, 6);
 
-        if ($day === '*' && $month === '*') {
-            return match (true) {
-                $weekday === '*' => 'Every day',
-                $weekday === '1-5' => 'Weekdays',
-                in_array($weekday, ['0,6', '6,0'], true) => 'Weekends',
-                (bool) preg_match('/^[0-6](,[0-6])*$/', $weekday) => self::listed(array_map(fn (string $d) => self::DAYS[(int) $d], explode(',', $weekday))),
-                default => null,
-            };
+        if ($dates === null || $months === null || $weekdays === null) {
+            return null;
         }
 
-        if ($weekday === '*' && ctype_digit($day)) {
-            $nth = self::ordinal((int) $day);
+        // ---- the parts in words
+        $week = match (true) {
+            $weekdays['kind'] === 'any' => null,
+            $weekdays['kind'] === 'step' => null,
+            $weekdays['values'] === [1, 2, 3, 4, 5] => 'weekdays',
+            $weekdays['values'] === [0, 6] => 'weekends',
+            self::run($weekdays['values']) => self::DAY[$weekdays['values'][0]].' to '.self::DAY[end($weekdays['values'])],
+            default => self::listed(array_map(fn (int $d) => self::DAYS[$d], $weekdays['values'])),
+        };
 
-            return match (true) {
-                $month === '*' => "The {$nth} of each month",
-                ctype_digit($month) && (int) $month >= 1 && (int) $month <= 12 => 'Each '.self::MONTHS[(int) $month - 1]." {$nth}",
-                default => null,
-            };
+        if ($weekdays['kind'] === 'step') {
+            return null;
         }
 
-        return null;
+        $in = match (true) {
+            $months['kind'] === 'any' => null,
+            $months['kind'] === 'step' => null,
+            self::run($months['values']) => self::MONTHS[$months['values'][0] - 1].' to '.self::MONTHS[end($months['values']) - 1],
+            default => self::listed(array_map(fn (int $m) => self::MONTHS[$m - 1], $months['values'])),
+        };
+
+        if ($months['kind'] === 'step') {
+            return null;
+        }
+
+        $on = match ($dates['kind']) {
+            'any' => null,
+            // The 1st, then every so many days: said whole, month and all
+            'step' => $dates['from'] === 1 && $dates['to'] === 31
+                ? ($dates['n'] === 2 ? 'odd days of the month' : 'days 1, '.(1 + $dates['n']).', '.(1 + 2 * $dates['n']).'… of the month')
+                : null,
+            'list' => self::run($dates['values'])
+                ? 'days '.$dates['values'][0].'–'.end($dates['values'])
+                : 'the '.self::listed(array_map(fn (int $d) => self::ordinal($d), $dates['values'])),
+        };
+
+        if ($dates['kind'] === 'step' && $on === null) {
+            return null;
+        }
+
+        // ---- put together
+        // One date in one month: "Each December 25th"
+        if ($on !== null && $week === null && $dates['kind'] === 'list' && count($dates['values']) === 1 && $months['kind'] === 'list' && count($months['values']) === 1) {
+            return 'Each '.self::MONTHS[$months['values'][0] - 1].' '.self::ordinal($dates['values'][0]);
+        }
+
+        $said = match (true) {
+            $on === null && $week === null => $in === null ? 'Every day' : "every day in {$in}",
+            $on === null => $week.($in === null ? '' : " in {$in}"),
+            $week === null && $dates['kind'] === 'step' => $on.($in === null ? '' : " in {$in}"),
+            $week === null => $on.' of '.($in ?? 'each month'),
+            // Both: cron runs on either
+            default => "{$on} of ".($in ?? 'each month').", and {$week}",
+        };
+
+        return ucfirst($said);
     }
 
     /** @param  list<string>  $items */
