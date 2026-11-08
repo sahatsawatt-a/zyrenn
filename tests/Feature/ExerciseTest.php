@@ -447,6 +447,42 @@ class ExerciseTest extends TestCase
         $this->actingAs($user)->postJson(route('exercises.attempts.store', $this->exercise($user)), ['only' => ['q-gone']])->assertUnprocessable();
     }
 
+    public function test_its_spreadsheet_has_each_persons_percent_on_each_topic()
+    {
+        $user = User::factory()->create();
+        $exercise = (new Exercise(['title' => 'Topics']))->ownedBy($user, $user);
+        $exercise->questions = Questions::clean([
+            ['id' => 'q-p1', 'kind' => 'truefalse', 'prompt' => 'P1', 'answer' => true, 'topic' => 'Powers'],
+            ['id' => 'q-p2', 'kind' => 'truefalse', 'prompt' => 'P2', 'answer' => true, 'topic' => 'Powers'],
+            ['id' => 'q-a1', 'kind' => 'truefalse', 'prompt' => 'A1', 'answer' => true, 'topic' => '=Angles'],
+            ['id' => 'q-a2', 'kind' => 'truefalse', 'prompt' => 'A2', 'answer' => true, 'topic' => '=Angles'],
+            ['id' => 'q-a3', 'kind' => 'truefalse', 'prompt' => 'A3', 'answer' => true, 'topic' => '=Angles'],
+        ]);
+        $exercise->settings = ['reveal' => 'end'];
+        $exercise->save();
+
+        $try = $this->start($user, $exercise);
+        foreach (['q-p1' => true, 'q-p2' => true, 'q-a1' => true, 'q-a2' => false, 'q-a3' => false] as $id => $answer) {
+            $this->answer($user, $exercise, $try, $id, $answer)->assertOk();
+        }
+        $this->actingAs($user)->postJson(route('exercises.attempts.finish', ['exercise' => $exercise, 'attempt' => $try]))->assertOk();
+
+        $lines = explode("\r\n", Results::csv($exercise));
+        $head = str_getcsv($lines[0]);
+        $row = str_getcsv($lines[1]);
+        $at = array_search('Powers (%)', $head, true);
+        $this->assertNotFalse($at);
+        $this->assertSame('100', $row[$at]);
+        // A topic that would start a formula is kept as words
+        $angles = array_search("'=Angles (%)", $head, true);
+        $this->assertNotFalse($angles, json_encode($head));
+        $this->assertSame('33', $row[$angles]);
+
+        // One topic only: no columns for it
+        $one = $this->exercise($user);
+        $this->assertStringNotContainsString('(%)', Results::csv($one));
+    }
+
     public function test_two_answers_kept_at_once_are_both_kept()
     {
         $user = User::factory()->create();

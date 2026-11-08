@@ -111,9 +111,21 @@ final class Results
         $questions = array_column($results['questions'], 'id');
         $kinds = array_column($results['questions'], 'kind', 'id');
         $points = $results['partial'];
+        // Each topic's questions, when they are about more than one, for a
+        // percent of each by person: their weak lessons at a glance
+        $topics = [];
+
+        foreach ($results['questions'] as $question) {
+            if (isset($question['topic'])) {
+                $topics[$question['topic']][] = $question;
+            }
+        }
+
+        $topics = count($topics) > 1 ? $topics : [];
 
         $rows = [[
             'Name', 'Email', 'Guest', 'Tries', 'Score', 'Out of', 'Percent', 'Passed', 'Last handed in',
+            ...array_map(fn (string $topic) => $topic.' (%)', array_keys($topics)),
             // Blanks have what was typed in each beside their mark
             ...array_merge(...array_map(fn (array $question) => [
                 'Q'.$question['number'].($points ? ' (of '.$question['points'].')' : ''),
@@ -132,6 +144,7 @@ final class Results
                 $person['best']['percent'],
                 $person['best']['passed'] ? 'yes' : 'no',
                 (string) $person['last_at'],
+                ...array_map(fn (array $questions) => self::topicPercent($person, $questions), array_values($topics)),
                 ...array_merge(...array_map(
                     fn (string $id) => [
                         match (true) {
@@ -183,6 +196,27 @@ final class Results
      * spreadsheet would run one starting = + - or @ as a formula: it goes in
      * as words. Numbers stay numbers.
      */
+    /**
+     * What a person's best came to on one topic's questions, as a percent
+     * rounded down, over those it asked; nothing when it asked none.
+     *
+     * @param  array<string, mixed>  $person
+     * @param  list<array<string, mixed>>  $questions
+     */
+    private static function topicPercent(array $person, array $questions): string
+    {
+        $asked = array_values(array_filter($questions, fn (array $question) => isset($person['marks'][$question['id']])));
+        $out = array_sum(array_column($asked, 'points'));
+
+        if ($out === 0) {
+            return '';
+        }
+
+        $earned = array_sum(array_map(fn (array $question) => (float) $person['earned'][$question['id']], $asked));
+
+        return (string) (int) floor(round($earned * 100 / $out, 6));
+    }
+
     private static function cell(int|float|string|null $value): string
     {
         $text = (string) $value;

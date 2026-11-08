@@ -97,6 +97,21 @@ const failedDesk = await runBoard(
             async () => JSON.stringify(await rows.allInnerTexts()),
         );
 
+        // ...and its spreadsheet, a percent of each topic for each person
+        const sheet = await page.evaluate(
+            async (url) => (await fetch(url)).text(),
+            await test('exercise-results-csv').getAttribute('href'),
+        );
+        const [head, first] = sheet
+            .split('\r\n')
+            .map((line) => line.split(','));
+        check(
+            'the spreadsheet has each topic’s percent: Powers 100, Angles 50',
+            first[head.indexOf('Powers (%)')] === '100' &&
+                first[head.indexOf('Angles (%)')] === '50',
+            sheet.split('\r\n').slice(0, 2).join(' / '),
+        );
+
         // ------------------------------------------------ Its editor
         await open(page, `${base}/exercises/${ref}?tab=edit`);
         await test('exercise-editor-question')
