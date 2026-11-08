@@ -41,8 +41,8 @@ await runBoard(
                  $r = App\\Models\\Browser\\BrowserRun::create(['suite_id' => $s->id, 'created_by' => $u->id, 'state' => 'passed', 'started_at' => now(), 'ended_at' => now(),
                      'settings' => App\\Support\\Browser\\SuiteRun::settings('steady', captions: true, record: true),
                      'results' => [
-                         ['id' => $s->checks[0]['id'], 'title' => 'Walk', 'ok' => true, 'planned' => 1, 'refused' => [], 'steps' => [['ok' => true, 'took' => 10, 'say' => 'Open']], 'video' => $film($walk)],
-                         ['id' => $s->checks[1]['id'], 'title' => 'Clip', 'ok' => true, 'planned' => 1, 'refused' => [], 'steps' => [['ok' => true, 'took' => 10, 'say' => 'Open']], 'video' => $film($clip)],
+                         ['id' => $s->checks[0]['id'], 'title' => 'Walk', 'ok' => true, 'took' => 4000, 'planned' => 1, 'refused' => [], 'steps' => [['ok' => true, 'took' => 10, 'say' => 'Open']], 'video' => $film($walk)],
+                         ['id' => $s->checks[1]['id'], 'title' => 'Clip', 'ok' => true, 'took' => 4000, 'planned' => 1, 'refused' => [], 'steps' => [['ok' => true, 'took' => 10, 'say' => 'Open']], 'video' => $film($clip)],
                      ]]);
                  $media = fn ($f) => App\\Support\\Media\\Media::probe($f)['duration'];
                  echo json_encode(['suite' => $s->ref_id, 'run' => $r->ref_id, 'walk' => $media($walk), 'clip' => $media($clip)]);`.replace(
