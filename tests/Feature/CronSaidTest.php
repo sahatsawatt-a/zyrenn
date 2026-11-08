@@ -131,6 +131,26 @@ class CronSaidTest extends TestCase
         Carbon::setTestNow();
     }
 
+    public function test_a_past_once_says_whether_it_ran_late_or_was_missed()
+    {
+        Carbon::setTestNow(Carbon::parse('2027-03-03 12:00', 'Asia/Bangkok'));
+        $line = '@once 2027-03-03T09:00';
+
+        $late = CronSaid::of($line, 'Asia/Bangkok', ran: fn () => ['at' => Carbon::parse('2027-03-03 09:42', 'Asia/Bangkok'), 'late' => true]);
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00: ran late, at 9:42', $late['said']);
+        $this->assertSame([], $late['next']);
+
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00: ran', CronSaid::of($line, 'Asia/Bangkok', ran: fn () => ['at' => Carbon::parse('2027-03-03 09:00', 'Asia/Bangkok'), 'late' => false])['said']);
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00: missed so far, runs as soon as it can', CronSaid::of($line, 'Asia/Bangkok', ran: fn () => null)['said']);
+
+        Carbon::setTestNow(Carbon::parse('2027-03-05 12:00', 'Asia/Bangkok'));
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00: missed', CronSaid::of($line, 'Asia/Bangkok', ran: fn () => null)['said']);
+
+        // With nothing to ask (no workflow), only what it is
+        $this->assertSame('Once, Wed 3 Mar 2027 at 9:00', CronSaid::of($line, 'Asia/Bangkok')['said']);
+        Carbon::setTestNow();
+    }
+
     public function test_a_line_that_isnt_one_is_said_at_once()
     {
         foreach (['', '0 9 * *', '61 9 * * *', 'every day'] as $line) {

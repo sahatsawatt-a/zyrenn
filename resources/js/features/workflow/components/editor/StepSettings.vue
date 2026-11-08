@@ -277,6 +277,8 @@ const zones: string[] =
                     :setting="setting"
                     :value="value(setting)"
                     :zone="String(step.config.timezone ?? '')"
+                    :workflow="workflowRef ?? undefined"
+                    :step="step.id"
                     :editable="editable"
                     @set="set(setting, $event)"
                 />

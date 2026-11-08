@@ -885,6 +885,32 @@ class WorkflowWorldTest extends TestCase
         $this->assertSame(1, $workflow->runs()->count());
     }
 
+    public function test_a_missed_once_on_a_date_is_caught_up_late_within_a_day_and_said_so()
+    {
+        $user = User::factory()->create();
+        $workflow = $this->listening($user, $this->node('once', 'trigger.schedule', ['cron' => '@once 2027-03-03T09:00', 'timezone' => 'Asia/Bangkok']), [
+            $this->node('log', 'output.log', ['message' => 'Ran']),
+        ]);
+
+        // No tick at 9:00 (the machine asleep): at 9:42 it runs, late, once
+        $this->travelTo(Carbon::parse('2027-03-03 09:42:10', 'Asia/Bangkok'));
+        $this->assertSame(1, Schedules::tick());
+        $this->work();
+        $this->travelTo(Carbon::parse('2027-03-03 09:43:10', 'Asia/Bangkok'));
+        $this->assertSame(0, Schedules::tick());
+
+        $run = $workflow->runs()->sole();
+        $this->assertTrue($run->trigger_data['late']);
+        $this->assertSame('2027-03-03T09:00:00+07:00', $run->trigger_data['due']);
+
+        // More than a day after its time, a missed one is left missed
+        $other = $this->listening($user, $this->node('once', 'trigger.schedule', ['cron' => '@once 2027-03-01T09:00', 'timezone' => 'Asia/Bangkok']), [
+            $this->node('log', 'output.log', ['message' => 'Ran']),
+        ]);
+        $this->assertSame(0, Schedules::tick());
+        $this->assertSame(0, $other->runs()->count());
+    }
+
     public function test_a_schedule_with_several_times_runs_at_each_and_once_when_two_meet()
     {
         $this->travelTo(now()->setTime(9, 0, 10));

@@ -2,6 +2,8 @@
 
 namespace App\Support\Workflow;
 
+use App\Models\Workflow\Workflow;
+use Closure;
 use Cron\CronExpression;
 use DateTimeZone;
 use Illuminate\Support\Carbon;
@@ -14,6 +16,9 @@ use Illuminate\Support\Carbon;
  */
 final class CronSaid
 {
+    /** How long after its minute a missed time once, on a date, is still caught up. */
+    public const CATCH_UP = 24 * 60;
+
     private const DAYS = ['Sundays', 'Mondays', 'Tuesdays', 'Wednesdays', 'Thursdays', 'Fridays', 'Saturdays'];
 
     private const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -26,7 +31,7 @@ final class CronSaid
      *
      * @return array{valid: bool, said: string, next: list<string>, zone: string}
      */
-    public static function of(string $text, ?string $zone = null, int $count = 3): array
+    public static function of(string $text, ?string $zone = null, int $count = 3, ?Closure $ran = null): array
     {
         $zone = in_array($zone, DateTimeZone::listIdentifiers(), true) ? $zone : (string) config('app.timezone');
         $lines = self::lines($text);
@@ -69,7 +74,7 @@ final class CronSaid
 
         return [
             'valid' => true,
-            'said' => implode(' · ', array_map(fn (string $line) => self::words($line, $zone), $lines)),
+            'said' => implode(' · ', array_map(fn (string $line) => self::words($line, $zone).self::since($line, $zone, $ran), $lines)),
             'next' => array_slice(array_values($next), 0, $count),
             'zone' => $zone,
         ];
@@ -106,6 +111,40 @@ final class CronSaid
 
         // A date that doesn't exist (the 31st of June) isn't one
         return $at && $at->format('Y-m-d\TH:i') === $m[1] ? $at->startOfMinute() : null;
+    }
+
+    /**
+     * Whether a step's runs began at or after `$at`: a time once, on a date,
+     * that has run.
+     */
+    public static function ranSince(Workflow $workflow, string $node, Carbon $at): bool
+    {
+        return $workflow->runs()->where('trigger_node_id', $node)->where('created_at', '>=', $at->copy()->utc())->exists();
+    }
+
+    /**
+     * What came of a time once, on a date, that is past: ran (late, if it
+     * was), or missed -- as `$ran` finds its run (when, and whether late).
+     * Nothing for any other line, one still to come, or with nothing to ask.
+     *
+     * @param  Closure(Carbon): (array{at: Carbon, late: bool}|null)|null  $ran
+     */
+    private static function since(string $line, ?string $zone, ?Closure $ran): string
+    {
+        $once = self::once($line, $zone);
+
+        if (! $once || $once->isFuture() || ! $ran) {
+            return '';
+        }
+
+        $run = $ran($once);
+
+        return match (true) {
+            $run && $run['late'] => ': ran late, at '.$run['at']->setTimezone($once->getTimezone())->format('G:i'),
+            (bool) $run => ': ran',
+            $once->diffInMinutes(now()) <= self::CATCH_UP => ': missed so far, runs as soon as it can',
+            default => ': missed',
+        };
     }
 
     /** A line a schedule can run by: a cron line, or once, on a date. */

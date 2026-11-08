@@ -51,9 +51,28 @@ final class Schedules
         }
 
         $now = now($zone)->startOfMinute();
-        $due = array_filter($lines, fn (string $line) => ($once = CronSaid::once($line, $zone))
-            ? $once->equalTo($now)
-            : (new CronExpression($line))->isDue($now));
+        // A time once, on a date, missed -- the machine asleep, a deploy, a run
+        // still going -- is caught up within a day, once, and said to be late
+        $late = null;
+        $due = array_filter($lines, function (string $line) use ($now, $zone, $listener, &$late) {
+            $once = CronSaid::once($line, $zone);
+
+            if (! $once) {
+                return (new CronExpression($line))->isDue($now);
+            }
+
+            if ($once->equalTo($now)) {
+                return true;
+            }
+
+            if ($once->lessThan($now) && $once->diffInMinutes($now) <= CronSaid::CATCH_UP && ! CronSaid::ranSince($listener->workflow, $listener->node_id, $once)) {
+                $late = $once;
+
+                return true;
+            }
+
+            return false;
+        });
 
         if ($due === []) {
             return 0;
@@ -70,8 +89,9 @@ final class Schedules
 
         return Ingest::fire(
             "schedule:{$listener->workflow_id}:{$listener->node_id}",
-            $now->utc()->format('Y-m-d H:i'),
-            ['service' => 'schedule', 'type' => 'time', 'at' => $now->toIso8601String(), 'timezone' => $zone],
+            ($late ?? $now)->copy()->utc()->format('Y-m-d H:i'),
+            ['service' => 'schedule', 'type' => 'time', 'at' => $now->toIso8601String(), 'timezone' => $zone,
+                ...($late ? ['late' => true, 'due' => $late->toIso8601String()] : [])],
             collect([$listener]),
         );
     }

@@ -261,6 +261,30 @@ await runBoard(
         );
 
         await page.screenshot({ path: `${SHOTS}/cron-said.png` });
+
+        // ------------------------------------- a time once that was missed
+        // An hour ago, and not run (the machine asleep, say): said so, as
+        // the workflow's own step, which is still caught up within a day
+        tinker(
+            `$w = App\\Models\\Workflow\\Workflow::where('ref_id', '${ref}')->first(); $d = $w->definition; $d['nodes'][0]['config']['cron'] = '@once '.now('Asia/Bangkok')->subHour()->format('Y-m-d\\TH:i'); $w->forceFill(['definition' => $d])->save(); echo 'ok';`,
+        );
+        const again = await opened(page);
+        await soon(
+            'a time once that has passed and not run is said to be missed, to run as soon as it can',
+            async () =>
+                /: missed so far, runs as soon as it can$/.test(
+                    await again
+                        .locator('[data-test="cron-words"]')
+                        .innerText()
+                        .catch(() => ''),
+                ),
+            () =>
+                again
+                    .locator('[data-test="cron-words"]')
+                    .innerText()
+                    .catch(() => ''),
+            { timeout: 15000 },
+        );
     },
     { canvas: false },
 );

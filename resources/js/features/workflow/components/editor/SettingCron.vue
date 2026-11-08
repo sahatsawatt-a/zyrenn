@@ -21,6 +21,10 @@ const props = defineProps<{
     editable: boolean;
     // The trigger's own time zone; empty, the app's
     zone?: string;
+    // Which workflow's step it is: a time once, on a date, that is past is
+    // said to have run (late, if it was), or to be missed
+    workflow?: string;
+    step?: string;
 }>();
 
 const emit = defineEmits<{ set: [next: unknown] }>();
@@ -59,7 +63,15 @@ watchDebounced(
     async ([line, zone]) => {
         const mine = ++asked;
         const answer = await fetch(
-            cronSaid({ query: { line, ...(zone ? { zone } : {}) } }).url,
+            cronSaid({
+                query: {
+                    line,
+                    ...(zone ? { zone } : {}),
+                    ...(props.workflow && props.step
+                        ? { workflow: props.workflow, step: props.step }
+                        : {}),
+                },
+            }).url,
             { headers: { Accept: 'application/json' } },
         ).catch(() => null);
 
