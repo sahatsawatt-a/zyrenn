@@ -88,6 +88,8 @@ class BrowserFilmJoinTest extends TestCase
             ['source' => 'bbb', 'from' => 0, 'to' => 3600],
         ], $edit['pieces']);
         $this->assertSame(['aspect' => '16:9', 'fit' => 'contain', 'background' => '#0f172a', 'size' => 720], $edit['frame']);
+        // A title already numbered is left as it is, not numbered twice
+        $this->assertSame(['6. Pay', '2. Order'], array_column(array_column(array_slice(FilmJoin::edit('X', [['title' => '6. Pay', 'film' => 'a'], ['title' => 'Order', 'film' => 'b']])['pieces'], 1), 'card'), 'text'));
         // One film alone: no card of its own
         $this->assertCount(2, FilmJoin::edit('One', [['title' => 'Only', 'film' => 'aaa']])['pieces']);
     }

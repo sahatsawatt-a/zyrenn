@@ -83,7 +83,9 @@ final class FilmJoin
 
         foreach ($films as $at => $one) {
             if ($many) {
-                $pieces[] = ['card' => ['text' => ($at + 1).'. '.$one['title']], 'from' => 0, 'to' => self::CARD];
+                // Numbered in order, unless its title is already ("6. Pay")
+                $numbered = preg_match('/^\s*\d+\s*[.):-]/u', $one['title']) === 1;
+                $pieces[] = ['card' => ['text' => $numbered ? trim($one['title']) : ($at + 1).'. '.$one['title']], 'from' => 0, 'to' => self::CARD];
             }
 
             // To its end: the edit cuts each piece to its film's length
