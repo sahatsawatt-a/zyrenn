@@ -32,6 +32,7 @@ Each feature keeps the same shape front and back:
     - one note as Markdown: `Http/Controllers/Note/NoteMarkdownController`, `NoteExport::one` (a folder's export of one note: the `.md` alone, or the zip when something was packed)
     - one note as Word: `Http/Controllers/Note/NoteWordController`, `Support/Note/NoteDocx` (Office Open XML written by hand from `NoteExport::portable`, the same portable note the Markdown is written from, its packed pictures inside)
     - a table of contents, ```toc: `components/TocBlock.vue`, `lib/toc.ts` (the fence holds only `levels:`, so a page from before it shows code and loses nothing; headings get their address in `nodes/BlockAnchors.ts`); leaving the app, `Support/Note/NoteToc` writes it out as a list (`NoteExport`, `NoteText`)
+    - maths: `@tiptap/extension-mathematics` drawn by KaTeX, edited in `components/MathPopover.vue`, its Symbols palette from `lib/mathPalette.ts` (`putIn`: a template's first empty box takes what was selected and the cursor); suite `tests/e2e/note-math-palette.mjs`
     - callouts: `nodes/CalloutNode.ts`, their emoji and colour `components/CalloutPicker.vue` (the grid is shared, `components/common/EmojiGrid.vue`), tones in `resources/css/typography.css`
 
 ### Boards (CMP-2)

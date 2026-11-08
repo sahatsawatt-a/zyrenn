@@ -18,14 +18,51 @@
                     }}
                     · LaTeX</span
                 >
-                <a
-                    href="https://katex.org/docs/supported"
-                    target="_blank"
-                    rel="noopener"
-                    class="math-popover-help"
-                >
-                    Syntax
-                </a>
+                <span class="math-popover-links">
+                    <button
+                        type="button"
+                        class="math-popover-help"
+                        :aria-expanded="paletteOpen"
+                        data-test="math-palette-open"
+                        @click="togglePalette"
+                    >
+                        Symbols
+                    </button>
+                    <a
+                        href="https://katex.org/docs/supported"
+                        target="_blank"
+                        rel="noopener"
+                        class="math-popover-help"
+                    >
+                        Syntax
+                    </a>
+                </span>
+            </div>
+
+            <!-- Shapes, Greek and signs, put in with a click: folded until wanted -->
+            <div
+                v-if="paletteOpen"
+                class="math-popover-palette"
+                data-test="math-palette"
+            >
+                <div v-for="group in palette" :key="group.name">
+                    <p class="math-popover-group">{{ group.name }}</p>
+                    <div class="math-popover-pieces">
+                        <button
+                            v-for="piece in group.pieces"
+                            :key="piece.latex"
+                            type="button"
+                            class="math-popover-piece"
+                            :title="piece.name"
+                            :aria-label="piece.name"
+                            :data-latex="piece.latex"
+                            data-test="math-piece"
+                            @mousedown.prevent
+                            @click="putPiece(piece.latex)"
+                            v-html="piece.html"
+                        />
+                    </div>
+                </div>
             </div>
 
             <textarea
@@ -81,6 +118,7 @@ import type { CSSProperties } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
 import katex from 'katex';
 import { onClickOutside, useEventListener } from '@vueuse/core';
+import { MATH_GROUPS, putIn } from '@/lib/mathPalette';
 
 export interface MathTarget {
     type: 'inline' | 'block';
@@ -244,6 +282,65 @@ watch(
     },
 );
 
+// ---- The palette: folded until wanted, remembered on this device
+const PALETTE_KEPT = 'zyrenn.math.palette';
+const paletteOpen = ref(
+    (() => {
+        try {
+            return localStorage.getItem(PALETTE_KEPT) === 'open';
+        } catch {
+            return false;
+        }
+    })(),
+);
+
+const togglePalette = () => {
+    paletteOpen.value = !paletteOpen.value;
+
+    try {
+        localStorage.setItem(PALETTE_KEPT, paletteOpen.value ? 'open' : '');
+    } catch {
+        // Kept for this time only
+    }
+
+    nextTick(updatePosition);
+};
+
+// Each piece drawn once, as KaTeX draws it
+let drawn:
+    | {
+          name: string;
+          pieces: { name: string; latex: string; html: string }[];
+      }[]
+    | null = null;
+const palette = computed(() => {
+    drawn ??= MATH_GROUPS.map((group) => ({
+        name: group.name,
+        pieces: group.pieces.map((piece) => ({
+            name: piece.name,
+            latex: piece.latex,
+            html: katex.renderToString(piece.shown, { throwOnError: false }),
+        })),
+    }));
+
+    return drawn;
+});
+
+// Put in where the cursor is, what is selected in its first box, and the
+// cursor left in the first box still to fill
+const putPiece = (piece: string) => {
+    const box = inputRef.value;
+    const from = box?.selectionStart ?? latex.value.length;
+    const to = box?.selectionEnd ?? from;
+    const { text, cursor } = putIn(latex.value, from, to, piece);
+
+    latex.value = text;
+    nextTick(() => {
+        box?.focus();
+        box?.setSelectionRange(cursor, cursor);
+    });
+};
+
 defineExpose({ open });
 </script>
 
@@ -276,6 +373,48 @@ defineExpose({ open });
 .math-popover-help {
     color: var(--muted-foreground);
     text-decoration: underline;
+}
+
+.math-popover-links {
+    display: flex;
+    gap: 10px;
+}
+
+.math-popover-palette {
+    display: grid;
+    gap: 6px;
+    max-height: 15rem;
+    overflow-y: auto;
+}
+
+.math-popover-group {
+    margin: 0 0 2px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted-foreground);
+}
+
+.math-popover-pieces {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+}
+
+.math-popover-piece {
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 6px;
+    font-size: 13px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background-color: var(--background);
+    color: var(--foreground);
+    cursor: pointer;
+}
+.math-popover-piece:hover {
+    background-color: var(--muted);
 }
 
 .math-popover-input {

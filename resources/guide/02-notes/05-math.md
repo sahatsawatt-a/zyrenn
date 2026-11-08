@@ -26,6 +26,8 @@ $$
 
 Click an equation, or a formula in a line, and a small editor opens under it with the LaTeX and a **Syntax** link to every symbol KaTeX knows. The formula is drawn again as you type.
 
+**Symbols**, beside **Syntax**, opens a palette: shapes (a fraction, roots, a power and an index, a sum, an integral, a limit, brackets, a vector), Greek letters and signs (±, ×, ≤, ≥, ≠, ≈, ∞ and more). A click puts one in where the cursor is. A shape leaves the cursor in its first box to fill. Anything you had selected goes in that box, so selecting `a + b` and pressing the fraction gives `\frac{a + b}{}`, with the cursor in the bottom. The palette stays open or folded as you left it, on this device.
+
 ## What can be written
 
 Anything KaTeX knows. Some that come up often:
