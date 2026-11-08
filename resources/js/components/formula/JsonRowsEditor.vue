@@ -17,11 +17,20 @@ const props = withDefaults(
         named?: boolean;
         // Names to offer, where the screen knows them
         names?: string[];
+        // Names to offer inside a group, by the group's name ({set: [...]})
+        inner?: Record<string, string[]>;
         disabled?: boolean;
         depth?: number;
         test?: string;
     }>(),
-    { named: true, names: () => [], disabled: false, depth: 0, test: 'json' },
+    {
+        named: true,
+        names: () => [],
+        inner: () => ({}),
+        disabled: false,
+        depth: 0,
+        test: 'json',
+    },
 );
 
 const emit = defineEmits<{ change: [] }>();
@@ -171,6 +180,9 @@ const field =
                 v-if="row.kind === 'list' || row.kind === 'group'"
                 :rows="row.rows"
                 :named="row.kind === 'group'"
+                :names="
+                    row.kind === 'group' && named ? (inner[row.name] ?? []) : []
+                "
                 :disabled="disabled"
                 :depth="depth + 1"
                 :test="test"

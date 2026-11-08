@@ -93,7 +93,7 @@ At the top of a thing's **Live** tab, under **Move it**, each part that moves ha
 
 - **for** sets how long each move lasts: 1, 3, 5 or 10 s, 3 unless you change it. Then it goes back to rest by itself. A part never stays on past its own longest (Wired to it), so a relay set to 2 s stays on 2 s even when 10 is chosen.
 - **Stop all**, the big red button, puts everything back at rest at once. It goes through Zyrenn, so it works even when the page has lost its own link.
-- **Tell it a message of your own (JSON)**, folded at the bottom, still sends anything you write.
+- **Tell it a message of your own (JSON)**, folded at the bottom, still sends anything you write. It opens as rows, a name and a value each: **set**, and under it a part that moves. Each name offers what fits there: at the top, the words the thing understands (**set**, **for**, **stop**, **test**); under **set**, the parts that move, by name. The JSON the rows make is in the box below, where you can also write it yourself; **Just the JSON** folds the rows away. For example, set **arm** to 45 and press **Send**, and the servo called arm turns to 45°.
 - Over MCP: `move-thing` (an output, a value and a time, capped as on the page) and `stop-thing`.
 
 ### Reading what it says

@@ -18,10 +18,12 @@ withDefaults(
     defineProps<{
         // Names to offer for the top level, where the screen knows them
         names?: string[];
+        // And inside a group, by the group's name ({set: [...]})
+        inner?: Record<string, string[]>;
         disabled?: boolean;
         test?: string;
     }>(),
-    { names: () => [], disabled: false, test: 'json' },
+    { names: () => [], inner: () => ({}), disabled: false, test: 'json' },
 );
 
 const KEPT = 'zyrenn.json.as';
@@ -105,6 +107,7 @@ const toBox = () => {
             v-if="asRows"
             :rows="rows"
             :names="names"
+            :inner="inner"
             :disabled="disabled"
             :test="test"
             @change="write"

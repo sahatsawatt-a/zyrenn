@@ -9,6 +9,7 @@ import {
     watch,
 } from 'vue';
 import Tip from '@/components/common/Tip.vue';
+import JsonField from '@/components/formula/JsonField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import type { FromRobot } from '@/features/things/link';
@@ -135,7 +136,18 @@ const time = (at: Date) =>
     });
 
 // ---------------------------------------------------------------- Send
-const draft = ref('{"set": {"arm": 90}}');
+// What it moves, by name: offered under "set" as the message is filled in
+const DRIVEN = ['servo', 'motor', 'relay', 'led', 'output'];
+const driven = computed(() =>
+    props.thing.parts
+        .filter((part) => DRIVEN.includes(part.kind))
+        .map((part) => part.name),
+);
+// What its sketch understands at the top of a message
+const TELLS = ['set', 'for', 'stop', 'test'];
+const draft = ref(
+    JSON.stringify({ set: { [driven.value[0] ?? 'arm']: 90 } }, null, 4),
+);
 const draftProblem = ref('');
 const sent = ref(false);
 
@@ -277,14 +289,22 @@ watch(linkState, (state) => emit('state', state), { immediate: true });
             </summary>
             <form class="mt-2 grid gap-2" @submit.prevent="send">
                 <Label for="thing-send" class="sr-only">Tell it</Label>
-                <textarea
-                    id="thing-send"
+                <!-- Filled in as rows, its parts offered by name under "set" -->
+                <JsonField
                     v-model="draft"
-                    rows="3"
-                    spellcheck="false"
-                    class="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-3 py-2 font-mono text-xs outline-none focus-visible:ring-[3px]"
-                    data-test="thing-send-text"
-                />
+                    :names="TELLS"
+                    :inner="{ set: driven }"
+                    test="thing-tell-json"
+                >
+                    <textarea
+                        id="thing-send"
+                        v-model="draft"
+                        rows="4"
+                        spellcheck="false"
+                        class="border-input bg-background focus-visible:ring-ring/50 rounded-md border px-3 py-2 font-mono text-xs outline-none focus-visible:ring-[3px]"
+                        data-test="thing-send-text"
+                    />
+                </JsonField>
                 <p v-if="draftProblem" class="text-destructive text-sm">
                     {{ draftProblem }}
                 </p>
