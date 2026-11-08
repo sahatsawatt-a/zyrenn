@@ -166,6 +166,14 @@ await runBoard(
                     .locator('[data-test="cron-pick-instead"]')
                     .isVisible()),
         );
+        await soon(
+            'and it is said part by part, with its own next runs',
+            async () =>
+                (await words.innerText()).startsWith('Minute 0-30/5, hour 9') &&
+                (await next.innerText()).includes('9:05'),
+            async () =>
+                `${await words.innerText()} | ${await next.innerText()}`,
+        );
         await page.screenshot({ path: `${SHOTS}/cron-said.png` });
     },
     { canvas: false },
