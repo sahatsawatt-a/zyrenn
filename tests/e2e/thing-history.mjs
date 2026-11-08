@@ -158,8 +158,10 @@ const failed = await runBoard(
         );
 
         // ---- At a phone's width ----
-        await page.goBack();
+        // Its Alerts tab opened by its address -- going back through the
+        // browser's history leaves which tab it lands on to the browser
         await page.setViewportSize({ width: 390, height: 844 });
+        await open(page, `${base}/things/${ref}?tab=alerts`);
         await soon(
             'at a phone’s width the alert is listed, and it fits',
             async () =>
