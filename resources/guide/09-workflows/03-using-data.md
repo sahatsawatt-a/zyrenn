@@ -37,6 +37,12 @@ An **If**'s condition and each of a **Switch**'s ways can be built without writi
 
 The formula the rows make is written in the box under them, with what it comes to on the test data: `trigger.order.total > 100 and trigger.order.name = "Bo"`. Writing in the box changes the rows too. **Just the formula** folds the rows away, and the app remembers that choice on this device. A formula the rows can't say, such as one with sums or brackets, is left as it is, with no rows.
 
+## JSON filled in as rows
+
+A setting that takes JSON, such as **Run by hand**'s **Test data**, a payment's body or a PromptX step's inputs, can be filled in as rows. Each row is a name, what kind of value it is (**Words**, **Number**, **Yes / no**, **Nothing**, **List** or **Group**) and the value. A group holds values of its own and a list holds items, each a step in, and **Add a value** adds one where you are.
+
+The JSON the rows make is written in the box under them, so rows only ever make valid JSON, and writing in the box changes the rows. A name given twice in one group is pointed out, since only the last would be kept. **Just the JSON** folds the rows away, and the app remembers that choice on this device. JSON the rows can't show, such as a list on its own or a `{{ }}` outside quotes, is left as it is, with no rows. A `{{ }}` inside a value's words works as usual.
+
 ## Test data
 
 **Test data**, in a panel beside a step's settings, shows what that step was given and gave out the last time it ran, as a card for each step with its parts marked by kind. Click a part to put it into the setting you are writing, so nothing has to be typed by hand. If you cannot see the panel, press the small braces button (**Show the test data**) at the top of the step's panel; the **X** in the **Test data** panel hides it again. On a phone, the step's panel has two tabs at the top, **Settings** and **Test data**.

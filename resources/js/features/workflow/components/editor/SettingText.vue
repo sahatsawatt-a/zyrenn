@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { HardDrive } from '@lucide/vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
+import JsonField from '@/components/formula/JsonField.vue';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import HtmlPreview from '@/features/workflow/components/editor/HtmlPreview.vue';
@@ -106,18 +107,28 @@ const jsonProblem = (text: unknown) => {
             data-takes-data="template"
             @update:model-value="emit('set', $event)"
         />
-        <textarea
+        <!-- JSON: filled in as rows above its box, or written in it -->
+        <JsonField
             v-else
-            :id="`setting-${setting.name}`"
-            :value="text()"
-            :rows="7"
-            :class="textBox"
-            data-takes-data="template"
-            :placeholder="setting.placeholder"
+            :model-value="text()"
             :disabled="!editable"
-            spellcheck="false"
-            @input="emit('set', ($event.target as HTMLTextAreaElement).value)"
-        />
+            :test="`setting-json-${setting.name}`"
+            @update:model-value="emit('set', $event)"
+        >
+            <textarea
+                :id="`setting-${setting.name}`"
+                :value="text()"
+                :rows="7"
+                :class="textBox"
+                data-takes-data="template"
+                :placeholder="setting.placeholder"
+                :disabled="!editable"
+                spellcheck="false"
+                @input="
+                    emit('set', ($event.target as HTMLTextAreaElement).value)
+                "
+            />
+        </JsonField>
         <p
             v-if="setting.type === 'json' && jsonProblem(value)"
             class="text-destructive text-xs"
