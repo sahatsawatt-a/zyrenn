@@ -48,11 +48,22 @@ const expert = ref<Record<string, boolean>>({});
 const said = ref('');
 const saving = ref(false);
 
+// The thing sent again -- kept, or asked again in the background: what is
+// being changed here and not kept yet stays as it is, unless it was just kept
+let justKept = false;
+
 watch(
     () => props.thing,
-    (thing) => {
-        parts.value = clone(thing.parts);
-        settings.value = clone(thing.settings);
+    (thing, before) => {
+        const editing =
+            JSON.stringify([parts.value, settings.value]) !==
+            JSON.stringify([before?.parts, before?.settings]);
+
+        if (!editing || justKept) {
+            justKept = false;
+            parts.value = clone(thing.parts);
+            settings.value = clone(thing.settings);
+        }
     },
 );
 
@@ -253,6 +264,8 @@ async function save() {
         return;
     }
 
+    // Kept: what comes back next is what was kept (its defaults filled in), taken as it is
+    justKept = true;
     emit('saved', answer.thing);
 }
 

@@ -8,7 +8,7 @@ import {
     Trash2,
     Workflow as WorkflowIcon,
 } from '@lucide/vue';
-import { computed, onMounted, ref } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
 import Tip from '@/components/common/Tip.vue';
 import { Badge } from '@/components/ui/badge';
@@ -86,6 +86,17 @@ async function load() {
 }
 
 onMounted(load);
+// How each stands, kept current while it is looked at (nothing is open to lose)
+const fresh = setInterval(() => {
+    if (
+        document.visibilityState === 'visible' &&
+        !editing.value &&
+        !saving.value
+    ) {
+        void load();
+    }
+}, 10_000);
+onBeforeUnmount(() => clearInterval(fresh));
 
 const labelOf = (path: string) =>
     path === 'offline'

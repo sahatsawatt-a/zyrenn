@@ -5,7 +5,7 @@
 // dry, the alert shown going on; and one made into a workflow. At a phone's
 // width too.
 import mqtt from 'mqtt';
-import { open, reopen, runBoard, SHOTS, tinker, until } from './harness.mjs';
+import { open, runBoard, SHOTS, tinker, until } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 const OWNER = process.env.E2E_EMAIL ?? 'test@example.com';
@@ -133,14 +133,14 @@ const failed = await runBoard(
             { timeout: 20000 },
         );
         check('dry, it is told in Zyrenn Chat, once', true);
-        await reopen(page);
+        // The tab asks again every 10 s how each stands
         await soon(
             'and shown going on',
             async () =>
                 (await byTest('thing-alert').getAttribute('data-firing')) ===
                 'true',
             '',
-            { timeout: 15000 },
+            { timeout: 25000 },
         );
         await page.screenshot({ path: `${SHOTS}/thing-alerts.png` });
 
@@ -161,13 +161,16 @@ const failed = await runBoard(
         await page.goBack();
         await page.setViewportSize({ width: 390, height: 844 });
         await soon(
-            'at a phone’s width it fits',
+            'at a phone’s width the alert is listed, and it fits',
             async () =>
-                await page.evaluate(
+                (await byTest('thing-alert').isVisible()) &&
+                (await page.evaluate(
                     () =>
                         document.documentElement.scrollWidth <=
                         window.innerWidth + 1,
-                ),
+                )),
+            '',
+            { timeout: 15000 },
         );
         await page.screenshot({ path: `${SHOTS}/thing-alerts-phone.png` });
 
