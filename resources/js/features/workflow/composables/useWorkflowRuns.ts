@@ -14,7 +14,11 @@ import {
     cancel as cancelRoute,
     show as showRun,
 } from '@/routes/workflow-runs';
-import { index as runsIndex, store as startRun } from '@/routes/workflows/runs';
+import {
+    index as runsIndex,
+    step as stepRun,
+    store as startRun,
+} from '@/routes/workflows/runs';
 
 // A workflow's runs as the editor shows them: the one being looked at,
 // followed until it is over, and the latest few before it. The server is
@@ -165,26 +169,80 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
                 return body.message ?? 'It could not be run.';
             }
 
-            // A new run on show: its messages are counted afresh, and what
-            // was heard of it before now is told again
-            seq = 0;
-            writing.value = {};
-            run.value = body.run;
-            const missed = early.filter(
-                (one) => one.news.run === body.run.ref_id,
-            );
-            early = [];
+            began(body.run);
 
-            for (const one of missed) {
-                if (one.kind === 'changed') {
-                    heard(one.news);
-                } else {
-                    heardText(one.news);
-                }
+            return null;
+        } catch {
+            return 'The connection was lost.';
+        } finally {
+            starting.value = false;
+            early = [];
+        }
+    }
+
+    /**
+     * A new run on show: its messages are counted afresh, and what was heard
+     * of it before now is told again.
+     */
+    function began(started: NonNullable<typeof run.value>) {
+        seq = 0;
+        writing.value = {};
+        run.value = started;
+        const missed = early.filter((one) => one.news.run === started.ref_id);
+        early = [];
+
+        for (const one of missed) {
+            if (one.kind === 'changed') {
+                heard(one.news);
+            } else {
+                heardText(one.news);
+            }
+        }
+
+        void loadHistory();
+        follow();
+    }
+
+    /**
+     * One step of the saved draft run alone (#159), on what the steps before
+     * it gave in run `from`. Answers with what stands in the way, a reason it
+     * could not, a question to confirm first (a step that sends something
+     * outside), or nothing when it has started.
+     */
+    async function runStep(
+        revision: number,
+        node: string,
+        from: string,
+        confirmed = false,
+    ): Promise<Problem[] | string | { confirm: string } | null> {
+        starting.value = true;
+        early = [];
+
+        try {
+            const response = await fetch(stepRun(refId).url, {
+                method: 'POST',
+                headers: {
+                    ...json,
+                    'Content-Type': 'application/json',
+                    'X-XSRF-TOKEN': xsrfToken(),
+                },
+                body: JSON.stringify({ revision, node, from, confirmed }),
+            });
+            const body = await response.json().catch(() => ({}));
+
+            if (response.status === 409 && body.confirm) {
+                return { confirm: body.message };
             }
 
-            void loadHistory();
-            follow();
+            if (response.status === 422 && body.problems) {
+                return body.problems;
+            }
+
+            if (!response.ok) {
+                return body.message ?? 'It could not be run.';
+            }
+
+            began(body.run);
 
             return null;
         } catch {
@@ -347,6 +405,7 @@ export function useWorkflowRuns(refId: string, live: Ref<boolean>) {
         history,
         starting,
         start,
+        runStep,
         load,
         loadHistory,
         answer,

@@ -825,6 +825,55 @@ export function statusLook(status: ShownStatus | RunStatus): {
 }
 
 /** "84 ms", "1.2 s", "2 min 5 s" */
+/** A count of tokens in a few figures: 950, 1.2k, 34k, 1.5M. */
+export function tokenCount(count: number): string {
+    if (count < 1000) {
+        return String(count);
+    }
+
+    const [size, unit] = count < 1_000_000 ? [1000, 'k'] : [1_000_000, 'M'];
+    const shown = count / size;
+
+    return `${shown < 10 ? Math.round(shown * 10) / 10 : Math.round(shown)}${unit}`;
+}
+
+/** The steps that ask a model, whose output says what they used. */
+export const AI_STEPS = ['ai.chat', 'ai.agent'];
+
+/**
+ * What an AI step's answer used, as its host told it (output.tokens), in
+ * a few words and in full; null for a step that isn't one, or isn't done.
+ */
+export function stepTokens(step: {
+    node_type: string;
+    status: string;
+    output: unknown;
+}): { text: string; detail: string } | null {
+    if (!AI_STEPS.includes(step.node_type) || step.status !== 'succeeded') {
+        return null;
+    }
+
+    const tokens = (step.output as { tokens?: unknown } | null)?.tokens as
+        | { input?: number; output?: number }
+        | null
+        | undefined;
+
+    if (!tokens || typeof tokens !== 'object') {
+        return {
+            text: 'tokens not told',
+            detail: 'Its host didn’t say how many tokens the answer used.',
+        };
+    }
+
+    const input = tokens.input ?? 0;
+    const output = tokens.output ?? 0;
+
+    return {
+        text: `${tokenCount(input + output)} tokens`,
+        detail: `${input.toLocaleString()} read · ${output.toLocaleString()} written`,
+    };
+}
+
 export function duration(ms: number | null): string {
     if (ms === null) {
         return '';

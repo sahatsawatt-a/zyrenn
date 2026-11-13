@@ -48,7 +48,7 @@ Python is only there where the app's admins allow it. If they have switched it o
 
 **Libraries**, below the code box in the same panel, are extra packages your code may use. They are a row of small buttons, one for each library the app's admins have added for the step's language. Press one to turn it on for this step: it shows a tick. Press it again to turn it off. Only libraries that are on can be used by the code: `require("lodash")` in JavaScript, `import numpy` in Python.
 
-You choose from the row; you cannot type in a new one. If the row says "None added for this language yet", an admin has to add some. Admins see an **Add some** link there, which opens the **Code** page, in the admin part of the menu. It takes the package's name (npm names for JavaScript, PyPI names for Python, such as `numpy`) and, if wanted, a version, and also holds the switch that allows Python and the most seconds a step may run.
+You choose from the row; you cannot type in a new one. If the row says "None added for this language yet", an admin has to add some. Admins see an **Add some** link there, which opens the **Workflow settings** page, in the admin part of the menu. It takes the package's name (npm names for JavaScript, PyPI names for Python, such as `numpy`) and, if wanted, a version, and also holds the switch that allows Python and the most seconds a step may run.
 
 Each language has its own libraries. Changing a step's language clears the libraries you had turned on. A library that an admin later takes away shows in the row crossed out, and a step that still uses it stops, saying which library is gone. Press it to take it off the step.
 

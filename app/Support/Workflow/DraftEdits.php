@@ -23,7 +23,7 @@ final class DraftEdits
 
     /**
      * @param  Shape  $draft
-     * @param  array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>, env?: list<array<string, mixed>>|null}  $edits
+     * @param  array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>, env?: list<array<string, mixed>>|null, limits?: array<string, int|null>|null}  $edits
      * @return array<string, mixed> the definition, to be saved
      *
      * @throws InvalidArgumentException naming what can't be done
@@ -166,10 +166,13 @@ final class DraftEdits
             'schemaVersion' => $draft['schemaVersion'],
             'nodes' => array_values($nodes),
             'edges' => $edges,
-            // Its values given whole, in place of those it had (Definition::envIn checks them)
-            'settings' => array_key_exists('env', $edits)
-                ? [...array_diff_key($draft['settings'], ['env' => true]), ...($edits['env'] ? ['env' => $edits['env']] : [])]
-                : $draft['settings'],
+            // Its values, and its run limits, each given whole in place of those it had
+            // (Definition::envIn and RunLimits::own check them); the other kept as it was
+            'settings' => [
+                ...array_diff_key($draft['settings'], array_intersect_key(['env' => true, 'limits' => true], $edits)),
+                ...(array_key_exists('env', $edits) && $edits['env'] ? ['env' => $edits['env']] : []),
+                ...(array_key_exists('limits', $edits) && $edits['limits'] ? ['limits' => array_filter($edits['limits'], fn ($value) => $value !== null)] : []),
+            ],
         ];
     }
 

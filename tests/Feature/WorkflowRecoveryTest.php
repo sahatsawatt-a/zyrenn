@@ -242,7 +242,7 @@ class WorkflowRecoveryTest extends TestCase
         // A worker took it, and died
         $this->step($run, 'start')->forceFill(['status' => NodeStatus::Running, 'attempt' => 1, 'lease_until' => now()->subSecond()])->save();
 
-        $this->assertSame(['requeued' => 1, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0], Engine::recover());
+        $this->assertSame(['requeued' => 1, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0, 'overtime' => 0], Engine::recover());
         $this->work();
 
         $run->refresh();
@@ -273,7 +273,7 @@ class WorkflowRecoveryTest extends TestCase
         $run = $this->start([$this->trigger()], []);
         $this->step($run, 'start')->forceFill(['status' => NodeStatus::Running, 'attempt' => 1, 'lease_until' => now()->addMinute()])->save();
 
-        $this->assertSame(['requeued' => 0, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0], Engine::recover());
+        $this->assertSame(['requeued' => 0, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0, 'overtime' => 0], Engine::recover());
         $this->assertSame(NodeStatus::Running, $this->step($run, 'start')->status);
     }
 

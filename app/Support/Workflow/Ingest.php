@@ -52,7 +52,7 @@ final class Ingest
             }
 
             // Runs that set each other off end somewhere
-            if ($origin !== null && $origin->depth + 1 > Engine::MAX_DEPTH) {
+            if ($origin !== null && $origin->depth + 1 > RunLimits::ofRun($origin)['depth']) {
                 return 0;
             }
 

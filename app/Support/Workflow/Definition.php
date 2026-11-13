@@ -5,7 +5,6 @@ namespace App\Support\Workflow;
 use App\Models\Workflow\WorkflowVersion;
 use App\Support\Formula\Formula;
 use App\Support\Formula\FormulaError;
-use Cron\CronExpression;
 use DateTimeZone;
 use Illuminate\Support\Str;
 
@@ -30,7 +29,7 @@ use Illuminate\Support\Str;
  * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool, atOnce?: int}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
  * @phpstan-type Env array{name: string, test: string, live: string}
- * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array{env?: list<Env>}}
+ * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array{env?: list<Env>, limits?: array<string, int>}}
  * @phpstan-type Problem array{message: string, node?: string, edge?: string}
  */
 final class Definition
@@ -273,7 +272,10 @@ final class Definition
             ];
         }
 
-        $env = self::envIn(is_array($raw['settings'] ?? null) ? ($raw['settings']['env'] ?? null) : null, $errors);
+        $settings = is_array($raw['settings'] ?? null) ? $raw['settings'] : [];
+        $env = self::envIn($settings['env'] ?? null, $errors);
+        // A run's limits, as the workflow sets them (RunLimits): only what is set
+        $limits = RunLimits::own($settings['limits'] ?? null);
 
         if ($errors !== []) {
             throw new DefinitionInvalid(array_values(array_unique($errors)));
@@ -283,7 +285,7 @@ final class Definition
             'schemaVersion' => self::SCHEMA_VERSION,
             'nodes' => array_values($nodes),
             'edges' => array_values($edges),
-            'settings' => $env === [] ? [] : ['env' => $env],
+            'settings' => array_filter(['env' => $env, 'limits' => $limits], fn (array $set) => $set !== []),
         ];
     }
 

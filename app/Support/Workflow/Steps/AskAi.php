@@ -47,7 +47,9 @@ final class AskAi implements Step
         $live = new TextStream($step);
 
         try {
-            foreach ($this->ai->stream($connection, $model, $messages, think: $step->setting('thinking') !== 'off') as $piece) {
+            $answering = $this->ai->stream($connection, $model, $messages, think: $step->setting('thinking') !== 'off');
+
+            foreach ($answering as $piece) {
                 $text .= $piece;
                 $live->add($piece);
 
@@ -56,13 +58,15 @@ final class AskAi implements Step
                 }
             }
 
+            // What it used, as the host told it -- not told when the answer was cut short
+            $tokens = $answering->valid() ? null : $answering->getReturn();
             $live->flush();
         } catch (AiFailed $e) {
             // A host down or busy for a moment may answer the next time; asking again costs nothing else
             throw new StepFailed($e->getMessage(), retryable: true);
         }
 
-        $output = ['text' => trim($text), 'model' => $model];
+        $output = ['text' => trim($text), 'model' => $model, 'tokens' => $tokens];
 
         if ($step->setting('answer') === 'json') {
             $json = json_decode(self::unfenced($text), true);

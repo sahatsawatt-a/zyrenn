@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { X } from '@lucide/vue';
+import { Play, X } from '@lucide/vue';
 import { computed } from 'vue';
 import { Button } from '@/components/ui/button';
 import DataTree from '@/features/workflow/components/editor/DataTree.vue';
@@ -26,6 +26,11 @@ const props = defineProps<{
     editable: boolean;
     // One of two tabs over the canvas, on a narrow screen
     compact?: boolean;
+    // The step it is beside, to run alone (#159); null for a trigger
+    stepLabel?: string | null;
+    // A question before running it: it sends something outside
+    asking?: string | null;
+    running?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -34,6 +39,9 @@ const emit = defineEmits<{
     // A part clicked: into the setting last written in
     insert: [path: string];
     close: [];
+    // Run this step alone, on the run shown; confirmed when it asked
+    'run-step': [confirmed: boolean];
+    'cancel-ask': [];
 }>();
 
 // What comes folded: an earlier step's output, a list, and what came in
@@ -105,6 +113,55 @@ const runOptions = computed(() =>
                 :disabled="!runs.length"
                 @update:model-value="$event && emit('choose', $event)"
             />
+            <!-- This step alone, on what the steps before it gave in the run shown (#159) -->
+            <div v-if="editable && stepLabel" class="space-y-1.5">
+                <Tip
+                    :text="
+                        run
+                            ? 'Run only this step, on what the steps before it gave in this run'
+                            : 'Run the workflow once first'
+                    "
+                >
+                    <span class="block">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            class="w-full gap-1.5"
+                            :disabled="!run || running"
+                            data-test="run-step"
+                            @click="emit('run-step', false)"
+                        >
+                            <Play class="size-3.5" /> Run this step
+                        </Button>
+                    </span>
+                </Tip>
+                <div
+                    v-if="asking"
+                    class="rounded-md border border-amber-300 bg-amber-50 p-2 text-xs dark:border-amber-700 dark:bg-amber-950"
+                    role="alertdialog"
+                    :aria-label="asking"
+                    data-test="run-step-ask"
+                >
+                    {{ asking }}
+                    <div class="mt-1.5 flex gap-1.5">
+                        <Button
+                            size="sm"
+                            :disabled="running"
+                            data-test="run-step-confirm"
+                            @click="emit('run-step', true)"
+                        >
+                            Run it
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="ghost"
+                            @click="emit('cancel-ask')"
+                        >
+                            Cancel
+                        </Button>
+                    </div>
+                </div>
+            </div>
             <p class="text-muted-foreground text-[11px] leading-snug">
                 <template v-if="!runs.length">
                     Run it once, or let its trigger fire, and what each step

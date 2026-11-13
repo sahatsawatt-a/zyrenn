@@ -29,6 +29,8 @@ import {
     handleLabel,
     shownStatus,
     statusLook,
+    stepTokens,
+    tokenCount,
 } from '@/features/workflow/steps';
 import type {
     Run,
@@ -56,6 +58,17 @@ const props = defineProps<{
     // On a narrow screen: more of its height, and its top in fewer words
     compact?: boolean;
 }>();
+
+// What a run's AI steps used, in full, and how many of them told nothing
+const tokensSaid = (tokens: NonNullable<Run['tokens']>) =>
+    [
+        `${tokens.input.toLocaleString()} read · ${tokens.output.toLocaleString()} written`,
+        tokens.unreported
+            ? `${tokens.unreported} of ${tokens.steps} AI steps didn’t say what they used`
+            : null,
+    ]
+        .filter(Boolean)
+        .join('. ');
 
 const tab = defineModel<'run' | 'history' | 'activity'>('tab', {
     required: true,
@@ -144,7 +157,7 @@ const versionText = (summary: RunSummary) =>
 
 const reasons: Record<string, string> = {
     node_failed: 'A step failed',
-    budget_exceeded: 'It began too many steps',
+    budget_exceeded: 'It reached a limit',
 };
 
 // ---- a step in a line ----
@@ -227,6 +240,16 @@ function gist(step: RunStep): { text: string; tone: string } {
                               : 'to try again',
                 tone: 'text-amber-700 dark:text-amber-400',
             };
+        case 'pending':
+            // Ready, and held: the run lets only so many go at once
+            return step.waiting_for === 'turn'
+                ? {
+                      text: props.run?.at_once
+                          ? `ready: ${props.run.at_once} ${props.run.at_once === 1 ? 'step goes' : 'steps go'} at once`
+                          : 'ready, after those going',
+                      tone: MUTED,
+                  }
+                : { text: '', tone: MUTED };
         case 'skipped':
             return { text: 'not on the way the run took', tone: MUTED };
         case 'succeeded': {
@@ -348,6 +371,15 @@ watch(
                     <template v-if="run.duration_ms !== null">
                         · {{ duration(run.duration_ms) }}</template
                     >
+                    <template v-if="run.tokens">
+                        ·
+                        <Tip :text="tokensSaid(run.tokens)">
+                            <span data-run-tokens
+                                >{{ tokenCount(run.tokens.total) }} AI
+                                tokens</span
+                            >
+                        </Tip>
+                    </template>
                     <template v-if="run.started_by">
                         · by {{ run.started_by }}</template
                     >
@@ -580,6 +612,16 @@ watch(
                                     >{{ gist(step).text }}</span
                                 >
                             </span>
+                            <Tip
+                                v-if="stepTokens(step)"
+                                :text="stepTokens(step)!.detail"
+                            >
+                                <span
+                                    class="text-muted-foreground mt-0.5 shrink-0 text-[11px] tabular-nums"
+                                    data-run-step-tokens
+                                    >{{ stepTokens(step)!.text }}</span
+                                >
+                            </Tip>
                             <span
                                 class="text-muted-foreground mt-0.5 shrink-0 text-[11px] tabular-nums"
                                 >{{ duration(step.duration_ms) }}</span

@@ -25,6 +25,14 @@ use Illuminate\Support\Facades\Http;
 class AiClient
 {
     /**
+     * Hosts that tell what a streamed answer used only when asked, and are
+     * known to take the asking; OpenRouter always tells. Others are not
+     * asked, lest a host that doesn't know the field refuse the question --
+     * what they tell anyway is read all the same (#162).
+     */
+    private const ASKED_FOR_USAGE = [Services::OLLAMA, 'lmstudio', 'openai', 'groq'];
+
+    /**
      * What the connection offers: the names of its models, and which of them
      * cost nothing -- null when the host does not say what anything costs.
      *
@@ -90,8 +98,11 @@ class AiClient
      * answer straight away -- quicker, for one that thinks for minutes. Only
      * OpenRouter takes it; other hosts answer as their model does.
      *
+     * Iterated through, the generator's return value is what the answer
+     * used (Usage), or null when the host didn't say.
+     *
      * @param  list<array{role: string, content: string|list<array<string, mixed>>}>  $messages  content in parts when pictures go with it
-     * @return Generator<int, string>
+     * @return Generator<int, string, mixed, array{input: int, output: int}|null>
      *
      * @throws AiFailed
      */
@@ -105,11 +116,13 @@ class AiClient
                 'model' => $model,
                 'messages' => $messages,
                 'stream' => true,
+                ...(in_array($connection->service, self::ASKED_FOR_USAGE, true) ? ['stream_options' => ['include_usage' => true]] : []),
                 ...(! $think && $connection->service === Services::OPENROUTER ? ['reasoning' => ['enabled' => false]] : []),
             ]));
 
         $body = $response->toPsrResponse()->getBody();
         $buffer = '';
+        $usage = null;
 
         while (! $body->eof()) {
             $buffer .= $body->read(1024);
@@ -118,19 +131,21 @@ class AiClient
                 $line = trim(substr($buffer, 0, $newline));
                 $buffer = substr($buffer, $newline + 1);
 
-                $text = $this->textOf($line);
+                $text = $this->textOf($line, $usage);
 
                 if ($text === null) {
                     continue;
                 }
 
                 if ($text === false) {
-                    return;
+                    return $usage;
                 }
 
                 yield $text;
             }
         }
+
+        return $usage;
     }
 
     /**
@@ -140,7 +155,7 @@ class AiClient
      *
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array<string, mixed>>  $tools
-     * @return array{content: string, calls: list<array{id: string, name: string, arguments: array<string, mixed>}>, message: array<string, mixed>}
+     * @return array{content: string, calls: list<array{id: string, name: string, arguments: array<string, mixed>}>, message: array<string, mixed>, usage: array{input: int, output: int}|null}
      *
      * @throws AiFailed
      */
@@ -168,7 +183,7 @@ class AiClient
             }
         }
 
-        return ['content' => trim((string) ($message['content'] ?? '')), 'calls' => $calls, 'message' => $message];
+        return ['content' => trim((string) ($message['content'] ?? '')), 'calls' => $calls, 'message' => $message, 'usage' => Usage::of($response->json('usage'))];
     }
 
     /**
@@ -221,11 +236,15 @@ class AiClient
     }
 
     /**
-     * What one line of the event stream says: words, nothing, or false at the end.
+     * What one line of the event stream says: words, nothing, or false at
+     * the end -- and what the answer used, when the line tells it (often a
+     * last line of no words, its choices empty).
+     *
+     * @param  array{input: int, output: int}|null  $usage
      *
      * @throws AiFailed
      */
-    private function textOf(string $line): string|false|null
+    private function textOf(string $line, ?array &$usage = null): string|false|null
     {
         if (! str_starts_with($line, 'data:')) {
             return null;
@@ -247,6 +266,8 @@ class AiClient
         if (isset($event['error'])) {
             throw new AiFailed($this->reason($event['error']['message'] ?? null, 'The model stopped answering.'));
         }
+
+        $usage = Usage::of($event['usage'] ?? null) ?? $usage;
 
         $text = $event['choices'][0]['delta']['content'] ?? null;
 

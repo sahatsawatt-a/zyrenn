@@ -20,6 +20,7 @@ use App\Support\Workflow\Layout;
 use App\Support\Workflow\Listeners;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
+use App\Support\Workflow\RunLimits;
 use App\Support\Workflow\Templates;
 use App\Support\Workflow\Versions;
 use Illuminate\Http\JsonResponse;
@@ -133,6 +134,8 @@ class WorkflowController extends Controller
             'sections' => NodeTypes::sections(),
             'headings' => NodeTypes::headings(),
             'breadcrumbs' => self::crumbs($workflow->folder),
+            // What a run is given when its workflow sets no limits, and the most it may set (#161)
+            'runLimits' => RunLimits::shown(),
         ]);
     }
 

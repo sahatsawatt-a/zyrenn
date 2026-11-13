@@ -32,7 +32,7 @@ export function useWorkflowCanvas({
     // Typed by hand: Vue Flow's node type is too deep for ref() to unwrap
     const nodes = ref(first.nodes.map(toNode)) as Ref<Node<StepData>[]>;
     const edges = ref(first.edges.map(toEdge)) as Ref<Edge[]>;
-    // What isn't a step: the workflow's own values (settings.env)
+    // What isn't a step: the workflow's own values (settings.env) and its run limits (settings.limits)
     // (an empty one comes from PHP as [], which holds nothing)
     const settingsOf = (copy: Definition): Definition['settings'] =>
         Array.isArray(copy.settings) ? {} : { ...copy.settings };
@@ -54,7 +54,14 @@ export function useWorkflowCanvas({
             target: edge.target,
             targetHandle: edge.targetHandle ?? 'in',
         })),
-        settings: settings.value.env?.length ? { env: settings.value.env } : {},
+        // Only what is set: none is no settings at all, as PHP keeps it
+        settings: {
+            ...(settings.value.env?.length ? { env: settings.value.env } : {}),
+            ...(settings.value.limits &&
+            Object.keys(settings.value.limits).length
+                ? { limits: settings.value.limits }
+                : {}),
+        },
     });
 
     // Another copy's steps in place of these, as changes to what the canvas

@@ -12,6 +12,7 @@ import type { Activity } from '@/features/audit/ActivityList.vue';
 import ConflictDialog from '@/components/common/ConflictDialog.vue';
 import ProblemsButton from '@/features/workflow/components/editor/ProblemsButton.vue';
 import PublishedBadge from '@/features/workflow/components/editor/PublishedBadge.vue';
+import WorkflowLimits from '@/features/workflow/components/editor/WorkflowLimits.vue';
 import WorkflowValues from '@/features/workflow/components/editor/WorkflowValues.vue';
 import WorkflowVersions from '@/features/workflow/components/editor/WorkflowVersions.vue';
 import RunPanel from '@/features/workflow/components/editor/RunPanel.vue';
@@ -40,6 +41,7 @@ import type {
     Options,
     Problem,
     Publishing,
+    RunLimitsShown,
 } from '@/features/workflow/types';
 import { shownStatus } from '@/features/workflow/steps';
 import { owned } from '@/lib/projects';
@@ -76,6 +78,8 @@ const props = defineProps<{
     // The heading each group is listed under; any other is a service
     headings: Record<string, 'general' | 'zyrenn'>;
     breadcrumbs: { ref_id: string; name: string }[];
+    // What a run is given when its workflow sets no limits, and the most it may set
+    runLimits?: RunLimitsShown;
 }>();
 
 const editable = props.workflow.can.update;
@@ -486,6 +490,52 @@ async function runNow() {
     }
 }
 
+// One step run alone (#159), on the run its Test data shows: a step that
+// sends something outside asks first, in the panel
+const askingStep = ref<string | null>(null);
+watch(
+    () => selectedId.value,
+    () => (askingStep.value = null),
+);
+
+async function runStepNow(confirmed: boolean) {
+    const id = selectedId.value;
+    const from = testData.which.value;
+
+    if (!id || !from) {
+        return;
+    }
+
+    await saving.flush();
+
+    if (saving.status.value !== 'saved') {
+        toast.error('Save the workflow first.');
+
+        return;
+    }
+
+    const answer = await runs.runStep(
+        saving.revision.value,
+        id,
+        from,
+        confirmed,
+    );
+
+    if (answer === null) {
+        askingStep.value = null;
+        panelOpen.value = true;
+        panelTab.value = 'run';
+    } else if (typeof answer === 'string') {
+        askingStep.value = null;
+        toast.error(answer);
+    } else if (!Array.isArray(answer)) {
+        askingStep.value = answer.confirm;
+    } else {
+        askingStep.value = null;
+        refused(answer, 'running');
+    }
+}
+
 function togglePanel() {
     if (panelOpen.value) {
         closePanel();
@@ -598,6 +648,20 @@ function takeTheirs() {
                     graph.settings.value = {
                         ...graph.settings.value,
                         env: $event,
+                    }
+                "
+            />
+
+            <WorkflowLimits
+                v-if="runLimits"
+                :model-value="graph.settings.value.limits ?? {}"
+                :shown="runLimits"
+                :editable="editable"
+                :compact="compact"
+                @update:model-value="
+                    graph.settings.value = {
+                        ...graph.settings.value,
+                        limits: $event,
                     }
                 "
             />
@@ -740,7 +804,11 @@ function takeTheirs() {
                     :runs="runs.history.value"
                     :run="testData.which.value"
                     :loading="testData.loading.value"
+                    :asking="askingStep"
+                    :running="runs.starting.value"
                     @choose="testData.chosen.value = $event"
+                    @run-step="runStepNow"
+                    @cancel-ask="askingStep = null"
                     @update="updateStep"
                     @duplicate="duplicate"
                     @remove="remove"

@@ -61,6 +61,8 @@ final class AskAgent implements Step
             'knows' => $answer['knows'],
             // What it did with its tools
             'actions' => $answer['actions'],
+            // What its answers used, as their host told it; null when it didn't
+            'tokens' => $answer['usage'],
         ]);
     }
 }

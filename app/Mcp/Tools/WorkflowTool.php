@@ -15,6 +15,7 @@ use App\Support\Workflow\Engine;
 use App\Support\Workflow\Layout;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\References;
+use App\Support\Workflow\RunLimits;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -170,6 +171,9 @@ abstract class WorkflowTool extends FiledTool
                 ...isset($node['atOnce']) ? ['at_once' => $node['atOnce']] : [],
             ], $draft['nodes']),
             'env' => $draft['settings']['env'] ?? [],
+            // What it sets for its runs; what they are given in all, within an admin's most
+            'limits' => (object) ($draft['settings']['limits'] ?? []),
+            'runs_given' => RunLimits::of($draft),
             'joins' => array_map(fn (array $edge) => [
                 'from' => $keys[$edge['source']] ?? $edge['source'],
                 'way' => $edge['sourceHandle'],
@@ -248,6 +252,14 @@ abstract class WorkflowTool extends FiledTool
                 'test' => $schema->string()->max(Definition::LONGEST_ENV)->description('What a run of the draft reads (run-workflow, Run by hand). Left empty, it reads the live one.'),
                 'live' => $schema->string()->max(Definition::LONGEST_ENV)->description('What a published run reads.'),
             ]))->description('The workflow\'s values, given whole in place of those it had (null or [] for none): the same workflow reaching a test address or account while it is tried, and the real one once published. Not for secrets: those belong in connections.'),
+            'limits' => $schema->object([
+                'steps' => $schema->integer()->min(RunLimits::FLOOR['steps'])->max(RunLimits::CEILING['steps'])->description('The most steps a run may begin. Given when not set: '.RunLimits::DEFAULT['steps'].'.'),
+                'minutes' => $schema->integer()->min(RunLimits::FLOOR['minutes'])->max(RunLimits::CEILING['minutes'])->description('The most minutes a run may go on, from when it begins, waits included. Not set: no limit.'),
+                'kb' => $schema->integer()->min(RunLimits::FLOOR['kb'])->max(RunLimits::CEILING['kb'])->description('The most KB a step may give out. Given when not set: '.RunLimits::DEFAULT['kb'].'.'),
+                'depth' => $schema->integer()->min(RunLimits::FLOOR['depth'])->max(RunLimits::CEILING['depth'])->description('How deep runs it sets off (by a message, a For each) may go; 0 starts none. Given when not set: '.RunLimits::DEFAULT['depth'].'.'),
+                'tokens' => $schema->integer()->min(RunLimits::FLOOR['tokens'])->max(RunLimits::CEILING['tokens'])->description('The most tokens its AI steps (Ask AI, Ask an agent) may use in a run, read and written together, as their hosts tell it; once reached, no more steps begin. Not set: no limit.'),
+                'at_once' => $schema->integer()->min(RunLimits::FLOOR['at_once'])->max(RunLimits::CEILING['at_once'])->description('The most of a run\'s steps queued or running at once; one more that is ready waits its turn, and goes when one of them is done. Not set: no limit.'),
+            ])->nullable()->description('The limits its runs stop at, given whole in place of those it had (null or {} for none, so runs get what every run is). Above the most an admin allows, runs get that most: get-workflow says what runs are given ("runs_given"). A run that reaches one fails, saying which.'),
             'arrange' => $schema->boolean()->description('Lay every step out anew, left to right: the trigger first, a column per step along the way, the steps a step leads to stacked in the order of its ways out. Done anyway when steps are added, taken away or joined and they sat as the app laid them out -- not when someone placed them by hand.'),
         ];
     }
@@ -271,6 +283,8 @@ abstract class WorkflowTool extends FiledTool
             'arrange' => ['nullable', 'boolean'],
             'env' => ['sometimes', 'nullable', 'array', 'max:'.Definition::MOST_ENV],
             'env.*' => ['array'],
+            'limits' => ['sometimes', 'nullable', 'array'],
+            'limits.*' => ['nullable', 'integer'],
         ];
     }
 
@@ -321,8 +335,8 @@ abstract class WorkflowTool extends FiledTool
      */
     protected function editedDraft(Workflow $workflow, array $validated): array
     {
-        /** @var array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>, env?: list<array<string, mixed>>|null} $edits */
-        $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join', 'env']));
+        /** @var array{remove?: list<string>, add?: list<array<string, mixed>>, change?: list<array<string, mixed>>, unjoin?: list<array<string, mixed>>, join?: list<array<string, mixed>>, env?: list<array<string, mixed>>|null, limits?: array<string, int|null>|null} $edits */
+        $edits = array_intersect_key($validated, array_flip(['remove', 'add', 'change', 'unjoin', 'join', 'env', 'limits']));
 
         $draft = $workflow->draft();
         $edits = $this->withoutIdleStart($draft, $edits);

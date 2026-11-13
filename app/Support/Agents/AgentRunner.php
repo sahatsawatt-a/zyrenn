@@ -10,6 +10,7 @@ use App\Models\Connection;
 use App\Models\User;
 use App\Support\Ai\AiClient;
 use App\Support\Ai\AiFailed;
+use App\Support\Ai\Usage;
 use App\Support\Knowledge\Knowledge;
 use Closure;
 
@@ -23,7 +24,7 @@ use Closure;
  * @phpstan-import-type Done from Toolbox
  * @phpstan-import-type Offered from Toolbox
  *
- * @phpstan-type Answer array{text: string, json: mixed, version: int, model: string, found: int, knows: bool, sources: list<Source>, actions: list<Done>}
+ * @phpstan-type Answer array{text: string, json: mixed, version: int, model: string, found: int, knows: bool, sources: list<Source>, actions: list<Done>, usage: array{input: int, output: int}|null}
  */
 final class AgentRunner
 {
@@ -72,16 +73,19 @@ final class AgentRunner
 
         if ($offered === []) {
             $text = '';
+            $answering = $this->ai->stream($connection, $model, $messages);
 
-            foreach ($this->ai->stream($connection, $model, $messages) as $part) {
+            foreach ($answering as $part) {
                 $text .= $part;
 
                 if ($piece !== null) {
                     $piece($part);
                 }
             }
+
+            $usage = $answering->getReturn();
         } else {
-            [$text, $actions] = $this->withTools($connection, $model, $messages, $offered, $named, $for, $agent);
+            [$text, $actions, $usage] = $this->withTools($connection, $model, $messages, $offered, $named, $for, $agent);
             $piece !== null && $piece($text);
         }
 
@@ -98,6 +102,8 @@ final class AgentRunner
             'sources' => $sources,
             // What it did with its tools before it answered: each call, and what came of it
             'actions' => $actions,
+            // The tokens every answer to it used, as its host told them; null when it didn't
+            'usage' => $usage,
         ];
     }
 
@@ -108,20 +114,22 @@ final class AgentRunner
      * @param  list<array<string, mixed>>  $messages
      * @param  list<array<string, mixed>>  $offered
      * @param  array<string, Offered>  $named
-     * @return array{0: string, 1: list<Done>}
+     * @return array{0: string, 1: list<Done>, 2: array{input: int, output: int}|null}
      *
      * @throws AiFailed
      */
     private function withTools(Connection $connection, string $model, array $messages, array $offered, array $named, ?User $for, Agent $agent): array
     {
         $actions = [];
+        $usage = null;
 
         for ($round = 0; $round < self::ROUNDS; $round++) {
             // The last round is for answering: no more tools then
             $said = $this->ai->complete($connection, $model, $messages, $round === self::ROUNDS - 1 ? [] : $offered);
+            $usage = Usage::add($usage, $said['usage']);
 
             if ($said['calls'] === []) {
-                return [$said['content'], $actions];
+                return [$said['content'], $actions, $usage];
             }
 
             $messages[] = ['role' => 'assistant', 'content' => $said['content'], 'tool_calls' => array_map(fn (array $call) => [
@@ -142,7 +150,7 @@ final class AgentRunner
             }
         }
 
-        return ['', $actions];
+        return ['', $actions, $usage];
     }
 
     /**

@@ -49,10 +49,10 @@ final class Engine
     /** The run whose step is working right now, for what that step sets off. */
     public static ?WorkflowRun $stepping = null;
 
-    /** The most steps one run may begin. */
+    /** The most steps one run may begin, unless its workflow says (RunLimits). */
     public const MAX_STEPS = 1000;
 
-    /** The most a step may give out, as JSON. */
+    /** The most a step may give out, as JSON, unless its workflow says (RunLimits). */
     public const MAX_OUTPUT_BYTES = 256 * 1024;
 
     /** How long a worker may hold a step before it is presumed gone. */
@@ -61,7 +61,10 @@ final class Engine
     /** How many times a step is tried: handed to another worker, or tried again later. */
     public const MAX_ATTEMPTS = 3;
 
-    /** How many runs deep one run may start another (a workflow answering its own message). */
+    /** What a ready step waits for while as many of its run's steps go as the run lets at once (#163). */
+    public const TURN = 'turn';
+
+    /** How many runs deep one run may start another (a workflow answering its own message), unless its workflow says (RunLimits). */
     public const MAX_DEPTH = 5;
 
     /** @var array<int, true> runs changed in the transaction under way, to be told of once it commits */
@@ -132,7 +135,7 @@ final class Engine
                 'caller_node_run_id' => $caller?->id,
                 'caller_index' => $callerIndex,
                 'depth' => $origin === null ? 0 : $origin->depth + 1,
-                'max_executed_steps' => self::MAX_STEPS,
+                'max_executed_steps' => RunLimits::of($definition)['steps'],
             ]);
 
             $now = now();
@@ -194,7 +197,7 @@ final class Engine
                 'started_by' => $by->id,
                 'origin_run_id' => $from->id,
                 'depth' => $from->depth,
-                'max_executed_steps' => self::MAX_STEPS,
+                'max_executed_steps' => RunLimits::of($definition)['steps'],
             ]);
 
             $now = now();
@@ -215,6 +218,97 @@ final class Engine
 
             // A trigger that was done is kept; one that failed starts it, as any run
             self::queue($run, $from->trigger_node_id);
+            self::settle($run);
+
+            return $run;
+        });
+    }
+
+    /** What starts a run of one step alone (#159), as a run's trigger says. */
+    public const ALONE = 'step';
+
+    /**
+     * One step run alone (#159), as a test run of a version (the draft
+     * frozen), on what the steps before it gave in run $from: each of those
+     * that was done there is kept as it was, every other step is skipped from
+     * the start, and only this one runs -- nothing after it. It acts for real,
+     * as Run by hand does.
+     *
+     * Like again(), it doesn't come in as a message would: it waits behind no
+     * other run and answers to no "For each".
+     */
+    public static function alone(Workflow $workflow, WorkflowVersion $version, WorkflowRun $from, string $nodeId, User $by): WorkflowRun
+    {
+        return DB::transaction(function () use ($workflow, $version, $from, $nodeId, $by) {
+            /** @var Shape $definition */
+            $definition = $version->definition;
+            $nodes = collect($definition['nodes'])->keyBy('id');
+
+            if (! $nodes->has($nodeId)) {
+                throw new InvalidArgumentException('There is no such step in this workflow.');
+            }
+
+            // What leads to it, however far back
+            $into = collect($definition['edges'])->groupBy('target');
+            $before = [];
+            $todo = [$nodeId];
+
+            while ($todo !== []) {
+                foreach ($into->get(array_pop($todo), collect()) as $edge) {
+                    if (! isset($before[$edge['source']])) {
+                        $before[$edge['source']] = true;
+                        $todo[] = $edge['source'];
+                    }
+                }
+            }
+
+            // The trigger the run it reads from began at, if this version has it
+            $trigger = $nodes->has((string) $from->trigger_node_id)
+                ? $from->trigger_node_id
+                : ($nodes->first(fn (array $node) => str_starts_with($node['type'], 'trigger.'))['id'] ?? $nodeId);
+
+            $run = WorkflowRun::create([
+                'workflow_id' => $workflow->id,
+                'workflow_version_id' => $version->id,
+                'status' => RunStatus::Queued,
+                'trigger' => self::ALONE,
+                'trigger_node_id' => $trigger,
+                'trigger_data' => $from->trigger_data,
+                'started_by' => $by->id,
+                'origin_run_id' => $from->id,
+                'depth' => 0,
+                'max_executed_steps' => RunLimits::of($definition)['steps'],
+            ]);
+
+            $now = now();
+            WorkflowNodeRun::insert(array_map(fn (array $node) => [
+                'workflow_run_id' => $run->id,
+                'node_id' => $node['id'],
+                'node_key' => $node['key'],
+                'node_type' => $node['type'],
+                'node_version' => $node['nodeVersion'],
+                'status' => NodeStatus::Pending->value,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ], $definition['nodes']));
+
+            $old = $from->steps()->get()->keyBy('node_id');
+
+            foreach ($run->steps()->get() as $step) {
+                if ($step->node_id === $nodeId) {
+                    continue;
+                }
+
+                $was = $old->get($step->node_id);
+
+                if (isset($before[$step->node_id]) && $was !== null && Again::keeps($was)) {
+                    $step->forceFill($was->only(['status', 'attempt', 'handle', 'input', 'output', 'error', 'queued_at', 'started_at', 'finished_at']))->save();
+                } else {
+                    $step->forceFill(['status' => NodeStatus::Skipped, 'finished_at' => $now])->save();
+                }
+            }
+
+            self::queue($run, $nodeId);
             self::settle($run);
 
             return $run;
@@ -438,9 +532,10 @@ final class Engine
             }
 
             $size = strlen((string) json_encode($result->output));
+            $kb = RunLimits::ofRun($run)['kb'];
 
-            if ($size > self::MAX_OUTPUT_BYTES) {
-                throw new StepFailed('It gave out '.number_format($size / 1024).' KB; a step can give out at most '.(self::MAX_OUTPUT_BYTES / 1024).' KB.');
+            if ($size > $kb * 1024) {
+                throw new StepFailed('It gave out '.number_format($size / 1024).' KB; a step of this workflow can give out at most '.$kb.' KB (its Limits).');
             }
 
             if (! $result->waits() && ! in_array($result->handle, NodeTypes::outputsOf($node), true)) {
@@ -546,11 +641,11 @@ final class Engine
      *  - a wait past its time that nobody woke: woken;
      *  - a run left open with nothing left to do: settled.
      *
-     * @return array{requeued: int, asked: int, failed: int, woken: int, settled: int}
+     * @return array{requeued: int, asked: int, failed: int, woken: int, settled: int, stuck: int, overtime: int}
      */
     public static function recover(): array
     {
-        $done = ['requeued' => 0, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0];
+        $done = ['requeued' => 0, 'asked' => 0, 'failed' => 0, 'woken' => 0, 'settled' => 0, 'stuck' => 0, 'overtime' => 0];
 
         WorkflowNodeRun::where('status', NodeStatus::Running->value)
             ->where('lease_until', '<', now())
@@ -631,6 +726,29 @@ final class Engine
             ->distinct()->pluck('workflow_id')
             ->each(fn (int $workflowId) => self::releaseTurns($workflowId));
 
+        // Runs gone on past the minutes their workflow gives them, waiting on something or not:
+        // only those whose workflow sets minutes, while no admin sets them for everyone
+        WorkflowRun::whereIn('status', [RunStatus::Running->value, RunStatus::Waiting->value])
+            ->whereNotNull('started_at')
+            ->where('started_at', '<', now()->subMinutes(RunLimits::FLOOR['minutes']))
+            ->when(RunLimits::most()['minutes'] === null, fn ($runs) => $runs->whereHas(
+                'version', fn ($version) => $version->whereNotNull('definition->settings->limits->minutes'),
+            ))
+            ->pluck('id')
+            ->each(function (int $id) use (&$done) {
+                DB::transaction(function () use ($id, &$done) {
+                    $run = self::lock($id);
+                    $minutes = RunLimits::ofRun($run)['minutes'];
+
+                    if ($run->status->isFinal() || $minutes === null || ! $run->started_at?->copy()->addMinutes($minutes)->isPast()) {
+                        return;
+                    }
+
+                    self::end($run, RunStatus::Failed, 'budget_exceeded', self::overtime($minutes));
+                    $done['overtime']++;
+                });
+            });
+
         // Steps no worker has taken for a while: someone is told
         $done['stuck'] = Alerts::stuck();
 
@@ -680,7 +798,26 @@ final class Engine
             }
 
             if (! $resuming && $run->executed_steps >= $run->max_executed_steps) {
-                self::end($run, RunStatus::Failed, 'budget_exceeded', "The run began {$run->max_executed_steps} steps, the most one may.");
+                self::end($run, RunStatus::Failed, 'budget_exceeded', 'The run began '.$run->max_executed_steps.' '.($run->max_executed_steps === 1 ? 'step' : 'steps').", the most it may: raise it under the workflow's Limits.");
+
+                return null;
+            }
+
+            // Gone on longer than its workflow gives a run, waits included
+            $limits = RunLimits::ofRun($run);
+            $minutes = $limits['minutes'];
+
+            if ($minutes !== null && $run->started_at?->copy()->addMinutes($minutes)->isPast()) {
+                self::end($run, RunStatus::Failed, 'budget_exceeded', self::overtime($minutes));
+
+                return null;
+            }
+
+            // Its AI steps have used as many tokens as it may: nothing more begins (#162)
+            $used = $limits['tokens'] === null || $resuming ? null : RunLimits::tokensUsed($run);
+
+            if ($used !== null && $used['total'] >= $limits['tokens']) {
+                self::end($run, RunStatus::Failed, 'budget_exceeded', 'Its AI steps used '.number_format($used['total']).' tokens; the run may use '.number_format($limits['tokens']).": raise it under the workflow's Limits.");
 
                 return null;
             }
@@ -968,6 +1105,9 @@ final class Engine
             ->filter(fn (array $node) => $node['type'] === 'logic.merge' && ($node['config']['wait'] ?? 'all') === 'first')
             ->pluck('id')
             ->flip();
+        // So many of its steps queued or running at once, when its workflow says: one more ready waits its turn
+        $atOnce = RunLimits::ofRun($run)['at_once'];
+        $going = $steps->filter(fn (WorkflowNodeRun $step) => in_array($step->status, [NodeStatus::Queued, NodeStatus::Running], true))->count();
 
         do {
             $changed = false;
@@ -1007,8 +1147,21 @@ final class Engine
                     continue;
                 }
 
+                if ($taken && $atOnce !== null && $going >= $atOnce) {
+                    // Ready, and held: it goes when one going is done, settled again then
+                    if ($step->waiting_for !== self::TURN) {
+                        WorkflowNodeRun::whereKey($step->id)->update(['waiting_for' => self::TURN, 'updated_at' => now()]);
+                        $step->waiting_for = self::TURN;
+                        $step->syncOriginalAttribute('waiting_for');
+                        self::changed($run->id);
+                    }
+
+                    continue;
+                }
+
                 if ($taken) {
                     self::queue($run, $id, $step);
+                    $going++;
                 } else {
                     self::move($step, NodeStatus::Skipped, ['finished_at' => now()]);
                 }
@@ -1045,16 +1198,26 @@ final class Engine
     {
         $step ??= $run->steps()->where('node_id', $nodeId)->firstOrFail();
 
+        // (no longer waiting its turn, if it was: it is not carrying on after a wait)
         $moved = WorkflowNodeRun::whereKey($step->id)
             ->where('status', NodeStatus::Pending->value)
-            ->update(['status' => NodeStatus::Queued->value, 'queued_at' => now(), 'updated_at' => now()]);
+            ->update(['status' => NodeStatus::Queued->value, 'waiting_for' => null, 'queued_at' => now(), 'updated_at' => now()]);
 
         if ($moved === 1) {
             self::changed($run->id);
             $step->status = NodeStatus::Queued;
-            $step->syncOriginalAttribute('status');
+            $step->waiting_for = null;
+            $step->syncOriginalAttributes(['status', 'waiting_for']);
             RunWorkflowStep::dispatch($step->id);
         }
+    }
+
+    /** Why a run that went on too long was stopped. */
+    private static function overtime(int $minutes): string
+    {
+        $said = $minutes % 60 === 0 ? ($minutes / 60).' '.($minutes === 60 ? 'hour' : 'hours') : "{$minutes} ".($minutes === 1 ? 'minute' : 'minutes');
+
+        return "The run went on longer than {$said}, the most it may: raise it under the workflow's Limits.";
     }
 
     /**

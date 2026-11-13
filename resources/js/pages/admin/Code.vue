@@ -17,13 +17,16 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import RunLimitsAdmin from '@/features/workflow/components/RunLimitsAdmin.vue';
+import type { LimitKind, RunLimitsShown } from '@/features/workflow/types';
 import { settings as saveSettings } from '@/routes/admin/code';
 import { destroy, store, update } from '@/routes/admin/code/libraries';
 import Tip from '@/components/common/Tip.vue';
 
-// What workflows' "Run code" may do, for the app's admins: the libraries each
-// language may use, whether Python may be written at all, and how long and
-// with how much memory code may run.
+// Workflows, for the app's admins: the most any run may set as its limits
+// (#161), and what "Run code" may do -- the libraries each language may use,
+// whether Python may be written at all, and how long and with how much
+// memory code may run.
 
 type Language = 'javascript' | 'python';
 
@@ -50,6 +53,7 @@ const props = defineProps<{
     settings: Settings;
     limits: { ceiling: Record<Language, number>; memory: [number, number] };
     libraries: Library[];
+    runLimits?: RunLimitsShown & { ceiling: Record<LimitKind, number> };
 }>();
 
 const language = ref<Language>('javascript');
@@ -190,14 +194,18 @@ const examples = computed(() =>
 </script>
 
 <template>
-    <Head title="Code" />
+    <Head title="Workflow settings" />
 
     <div class="mx-auto w-full max-w-3xl space-y-5 p-4 md:p-6">
         <PageHeader
             :icon="Code"
-            title="Code"
-            description="What workflows’ “Run code” may use, and how long it may run. Only admins see this."
+            title="Workflow settings"
+            description="The limits on every workflow’s runs, and what “Run code” may use and how long it may run. Only admins see this."
         />
+
+        <RunLimitsAdmin v-if="runLimits" :shown="runLimits" />
+
+        <h2 class="pt-2 text-sm font-semibold">Run code</h2>
 
         <SegmentTabs v-model="language" :options="LANGUAGES" label="Language" />
 

@@ -178,7 +178,23 @@ export type Definition = {
     schemaVersion: number;
     nodes: StepNode[];
     edges: StepEdge[];
-    settings: { env?: EnvValue[] };
+    settings: { env?: EnvValue[]; limits?: RunLimitsSet };
+};
+
+// A run's limits (RunLimits, #161): what a workflow sets for itself, and
+// what it is given when it sets none and the most it may set
+export type LimitKind =
+    | 'steps'
+    | 'minutes'
+    | 'kb'
+    | 'depth'
+    | 'tokens'
+    | 'at_once';
+export type RunLimitsSet = Partial<Record<LimitKind, number>>;
+export type RunLimitsShown = {
+    default: Record<LimitKind, number | null>;
+    most: Record<LimitKind, number | null>;
+    floor: Record<LimitKind, number>;
 };
 
 export type Problem = { message: string; node?: string; edge?: string };
@@ -246,7 +262,8 @@ export type RunStep = {
     started_at: string | null;
     finished_at: string | null;
     duration_ms: number | null;
-    waiting_for: 'delay' | 'approval' | 'resend' | 'children' | null;
+    // turn: ready, and held while as many of the run's steps go as it lets at once
+    waiting_for: 'delay' | 'approval' | 'resend' | 'children' | 'turn' | null;
     resume_at: string | null;
     wait: {
         message?: string;
@@ -287,4 +304,17 @@ export type Run = RunSummary & {
     }[];
     steps: RunStep[];
     logs: RunLog[];
+    // What its AI steps used, as their hosts told it (#162); null with none done
+    tokens?: RunTokens | null;
+    // How many of its steps go at once, when its workflow says (#163)
+    at_once?: number | null;
+};
+
+export type RunTokens = {
+    input: number;
+    output: number;
+    total: number;
+    // AI steps done, and how many of them told nothing
+    steps: number;
+    unreported: number;
 };

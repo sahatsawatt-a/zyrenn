@@ -39,6 +39,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('workflows/{workflow}/runs', [WorkflowRunController::class, 'index'])->name('workflows.runs.index');
     Route::post('workflows/{workflow}/runs', [WorkflowRunController::class, 'store'])
         ->middleware('throttle:30,1')->name('workflows.runs.store');
+    // One step run alone, on what the steps before it last gave (#159)
+    Route::post('workflows/{workflow}/runs/step', [WorkflowRunController::class, 'step'])
+        ->middleware('throttle:30,1')->name('workflows.runs.step');
     Route::get('workflow-runs/{run}', [WorkflowRunController::class, 'show'])->name('workflow-runs.show');
     Route::post('workflow-runs/{run}/again', [WorkflowRunController::class, 'again'])
         ->middleware('throttle:30,1')->name('workflow-runs.again');
@@ -52,6 +55,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('admin/code')->name('admin.code.')->group(function () {
         Route::get('/', [CodeAdminController::class, 'page'])->name('page');
         Route::patch('settings', [CodeAdminController::class, 'settings'])->name('settings');
+        // The most any workflow's runs may set as their limits (#161)
+        Route::patch('limits', [CodeAdminController::class, 'limits'])->name('limits');
         Route::post('libraries', [CodeAdminController::class, 'store'])->middleware('throttle:20,1')->name('libraries.store');
         Route::patch('libraries/{library}', [CodeAdminController::class, 'update'])->name('libraries.update');
         Route::delete('libraries/{library}', [CodeAdminController::class, 'destroy'])->name('libraries.destroy');

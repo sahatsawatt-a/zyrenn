@@ -36,6 +36,9 @@ const props = defineProps<{
     // The run whose data is shown, and whether it is still coming
     run: string | null;
     loading: boolean;
+    // Running this step alone (#159): a question first, and whether one is starting
+    asking?: string | null;
+    running?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -44,6 +47,8 @@ const emit = defineEmits<{
     duplicate: [];
     remove: [];
     close: [];
+    'run-step': [confirmed: boolean];
+    'cancel-ask': [];
 }>();
 
 const DATA_SHOWN = 'workflows.test-data';
@@ -130,6 +135,11 @@ function insertData(path: string) {
             @dragging="dragging = $event"
             @insert="insertData"
             @close="showData(false)"
+            :step-label="type?.trigger ? null : step.label || step.key"
+            :asking="asking"
+            :running="running"
+            @run-step="emit('run-step', $event)"
+            @cancel-ask="emit('cancel-ask')"
         />
 
         <!-- Kept while its test data is on show: a part chosen there goes in here -->

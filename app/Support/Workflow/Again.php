@@ -46,7 +46,8 @@ final class Again
      */
     public static function kept(WorkflowRun $run, WorkflowNodeRun $step): bool
     {
-        return $run->trigger === self::FROM_FAILED
+        // A retry's, or a step run alone on what the steps before it last gave (#159)
+        return in_array($run->trigger, [self::FROM_FAILED, Engine::ALONE], true)
             && $step->status->isFinal()
             && $step->finished_at !== null
             && $step->finished_at->lt($run->created_at);

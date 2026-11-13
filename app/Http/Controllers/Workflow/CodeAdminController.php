@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Workflow\CodeLibrary;
 use App\Support\Workflow\Code\CodeLibraries;
 use App\Support\Workflow\Code\CodeSettings;
+use App\Support\Workflow\RunLimits;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -16,7 +17,8 @@ use Inertia\Response;
 /**
  * What workflows' "Run code" may do, as the app's admins set it: the
  * libraries each language may use, whether Python may be written at all,
- * the most seconds a step runs, and Python's memory. For admins only.
+ * the most seconds a step runs, and Python's memory -- and the most any
+ * workflow's runs may set as their limits (#161). For admins only.
  */
 class CodeAdminController extends Controller
 {
@@ -27,6 +29,7 @@ class CodeAdminController extends Controller
         return Inertia::render('admin/Code', [
             'settings' => CodeSettings::get(),
             'limits' => ['ceiling' => CodeSettings::CEILING_SECONDS, 'memory' => CodeSettings::PYTHON_MEMORY_RANGE],
+            'runLimits' => [...RunLimits::shown(), 'ceiling' => RunLimits::CEILING],
             'libraries' => CodeLibrary::query()->with('adder:id,name')->orderBy('language')->orderBy('name')->get()
                 ->map(fn (CodeLibrary $library) => $library->summary())->values(),
         ]);
@@ -48,6 +51,32 @@ class CodeAdminController extends Controller
             'seconds' => ['javascript' => (int) $valid['seconds']['javascript'], 'python' => (int) $valid['seconds']['python']],
             'python_memory' => (int) $valid['python_memory'],
         ]);
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved.')]);
+
+        return back();
+    }
+
+    /**
+     * The most any workflow's runs may set (#161): steps, minutes (empty: as
+     * long as they like), KB a step gives out, how deep runs set each other
+     * off, and AI tokens (#162; empty: as many as they like).
+     */
+    public function limits(Request $request): RedirectResponse
+    {
+        Gate::authorize('admin');
+
+        $within = fn (string $kind) => ['integer', 'min:'.RunLimits::FLOOR[$kind], 'max:'.RunLimits::CEILING[$kind]];
+        $valid = $request->validate([
+            'steps' => ['required', ...$within('steps')],
+            'minutes' => ['nullable', ...$within('minutes')],
+            'kb' => ['required', ...$within('kb')],
+            'depth' => ['required', ...$within('depth')],
+            'tokens' => ['nullable', ...$within('tokens')],
+            'at_once' => ['nullable', ...$within('at_once')],
+        ]);
+
+        RunLimits::setMost($valid);
 
         Inertia::flash('toast', ['type' => 'success', 'message' => __('Saved.')]);
 

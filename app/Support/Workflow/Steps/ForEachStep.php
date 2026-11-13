@@ -6,6 +6,7 @@ use App\Models\Workflow\WorkflowRun;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\NodeStatus;
 use App\Support\Workflow\References;
+use App\Support\Workflow\RunLimits;
 
 /**
  * For each: another workflow run once for each item of a list -- a run of
@@ -33,8 +34,10 @@ final class ForEachStep implements Step
             throw new StepFailed('A workflow can\'t run itself this way.');
         }
 
-        if ($step->run->depth + 1 > Engine::MAX_DEPTH) {
-            throw new StepFailed('Runs that start runs go at most '.Engine::MAX_DEPTH.' deep.');
+        $deep = RunLimits::ofRun($step->run)['depth'];
+
+        if ($step->run->depth + 1 > $deep) {
+            throw new StepFailed('Runs that start runs go at most '.$deep.' deep in this workflow (its Limits).');
         }
 
         // The list, worked out on its first go and kept while it waits

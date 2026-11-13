@@ -102,7 +102,11 @@ const adminNavItems = computed<NavItem[]>(() =>
     page.props.auth.user?.is_admin
         ? [
               { title: 'Test runs', href: testRunsPage(), icon: TestTubes },
-              { title: 'Code', href: codeAdminPage(), icon: SquareCode },
+              {
+                  title: 'Workflow settings',
+                  href: codeAdminPage(),
+                  icon: SquareCode,
+              },
               {
                   title: 'Project types',
                   href: projectTypesPage(),

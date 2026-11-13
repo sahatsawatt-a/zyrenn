@@ -12,6 +12,7 @@ use App\Support\Audit\Audit;
 use App\Support\Workflow\Again;
 use App\Support\Workflow\Engine;
 use App\Support\Workflow\References;
+use App\Support\Workflow\RunLimits;
 use App\Support\Workflow\RunStatus;
 use Carbon\CarbonInterface;
 use DomainException;
@@ -74,6 +75,73 @@ class WorkflowRunController extends Controller
 
         $run = Engine::start($workflow, $version, $request->user());
         Audit::record($workflow, 'workflow.run', $request->user(), ['run' => $run->ref_id]);
+
+        return response()->json(['run' => $this->detail($run->fresh() ?? $run)], 201);
+    }
+
+    /**
+     * One step of the draft run alone (#159), on what the steps before it
+     * gave in a run chosen in its Test data: a test run like Run by hand's,
+     * acting for real. A step that sends or changes something outside asks
+     * to be confirmed first.
+     */
+    public function step(Request $request, Workflow $workflow): JsonResponse
+    {
+        Gate::authorize('update', $workflow);
+
+        $validated = $request->validate([
+            'revision' => ['required', 'integer', 'min:0'],
+            'node' => ['required', 'string', 'max:100'],
+            'from' => ['required', 'string', 'max:40'],
+            'confirmed' => ['sometimes', 'boolean'],
+        ]);
+
+        if ($validated['revision'] !== $workflow->revision) {
+            return response()->json(['message' => __('Someone else changed this workflow since you opened it.')], 409);
+        }
+
+        $draft = $workflow->draft();
+        $node = collect($draft['nodes'])->firstWhere('id', $validated['node']);
+
+        if ($node === null) {
+            return response()->json(['message' => __('There is no such step in this workflow.')], 422);
+        }
+
+        if (str_starts_with($node['type'], 'trigger.')) {
+            return response()->json(['message' => __('A trigger starts a run: run the workflow to try it.')], 422);
+        }
+
+        $from = $workflow->runs()->where('ref_id', $validated['from'])->first();
+
+        if ($from === null) {
+            return response()->json(['message' => __('That run is no longer kept: pick another in Test data.')], 422);
+        }
+
+        if (! $from->status->isFinal()) {
+            return response()->json(['message' => __('That run is still going: wait for it to end, then run the step.')], 409);
+        }
+
+        $problems = References::problems($workflow, [...$draft, 'nodes' => [$node]]);
+
+        if ($problems !== []) {
+            return response()->json(['message' => __('Fix what stands in the way first.'), 'problems' => $problems], 422);
+        }
+
+        // It acts for real: one that sends something outside is asked for twice
+        if (! Engine::repeatable($node) && ! ($validated['confirmed'] ?? false)) {
+            return response()->json([
+                'confirm' => true,
+                'message' => __('":step" sends or changes something outside Zyrenn, for real. Run it?', ['step' => $node['label']]),
+            ], 409);
+        }
+
+        $version = $workflow->versions()
+            ->where('revision', $workflow->revision)
+            ->latest('id')
+            ->first() ?? $workflow->freeze(WorkflowVersion::TEST, $request->user());
+
+        $run = Engine::alone($workflow, $version, $from, $node['id'], $request->user());
+        Audit::record($workflow, 'workflow.run', $request->user(), ['run' => $run->ref_id, 'step' => $node['key'], 'from' => $from->ref_id]);
 
         return response()->json(['run' => $this->detail($run->fresh() ?? $run)], 201);
     }
@@ -184,6 +252,10 @@ class WorkflowRunController extends Controller
                 'kept' => Again::kept($run, $step),
                 'duration_ms' => $this->duration($step->started_at, $step->finished_at),
             ]),
+            // What its AI steps used, as their hosts told it (#162)
+            'tokens' => RunLimits::tokensUsed($run),
+            // How many of its steps go at once, when its workflow says: a step held waits its turn (#163)
+            'at_once' => RunLimits::of((array) $run->version()->first(['id', 'definition'])?->definition)['at_once'],
             'logs' => $run->logs()->orderBy('id')->get()->map(fn (WorkflowRunLog $log) => [
                 ...$log->only(['level', 'message', 'created_at']),
                 'node_id' => $log->workflow_node_run_id === null
