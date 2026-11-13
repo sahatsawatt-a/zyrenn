@@ -53,6 +53,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('settings/connections/{connection}', [ConnectionController::class, 'destroy'])->name('connections.destroy');
     Route::get('settings/connections/{connection}/test', [ConnectionController::class, 'test'])
         ->middleware('throttle:30,1')->name('connections.test');
+    // How a Telegram bot's webhook stands, asked of Telegram each time (#160)
+    Route::get('settings/connections/{connection}/webhook', [ConnectionController::class, 'webhook'])
+        ->middleware('throttle:30,1')->name('connections.webhook');
     Route::get('settings/connections/{connection}/models', [ConnectionController::class, 'models'])
         ->name('connections.models');
     // A connection signed in on its service's own pages (LinkedIn): there, and

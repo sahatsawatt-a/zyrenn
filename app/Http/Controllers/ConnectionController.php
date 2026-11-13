@@ -15,6 +15,7 @@ use App\Support\Connections\Meta;
 use App\Support\Connections\PromptxSignIn;
 use App\Support\Connections\Services;
 use App\Support\Connections\SignIns;
+use App\Support\Connections\TelegramHook;
 use App\Support\Connections\ThreadsSignIn;
 use App\Support\Workflow\Inbound\Hooks;
 use App\Support\Workflow\Steps\GbPrimePayCall;
@@ -176,6 +177,31 @@ class ConnectionController extends Controller
         $connection->rememberCheck($result);
 
         return response()->json($result);
+    }
+
+    /**
+     * How a Telegram bot's webhook stands (#160), as Telegram says it now:
+     * where it sends, how many messages wait, its last error and when.
+     */
+    public function webhook(Connection $connection): JsonResponse
+    {
+        Gate::authorize('update', $connection);
+
+        if ($connection->service !== Services::TELEGRAM) {
+            return response()->json(['message' => __('Only a Telegram bot has a webhook to show.')], 422);
+        }
+
+        $state = TelegramHook::of($connection);
+
+        if ($state === null) {
+            return response()->json(['message' => __('Telegram couldn\'t be asked just now. Try again in a moment.')], 502);
+        }
+
+        if (is_string($state)) {
+            return response()->json(['message' => __('Telegram turned the bot down (:said): check its token under Edit.', ['said' => $state])], 422);
+        }
+
+        return response()->json($state);
     }
 
     /**

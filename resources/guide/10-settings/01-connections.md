@@ -17,7 +17,7 @@ A connection is another service's key, saved once and then chosen in a workflow'
 
 ## Webhooks
 
-A Telegram bot is pointed at the app for you when a workflow using it is switched on. A LINE channel shows its webhook address under its row in the list, to paste in the LINE Developers console under Messaging API.
+A Telegram bot is pointed at the app for you when a workflow using it is switched on. To see how it stands, open the bot's **⋯** menu and choose **Webhook**: Telegram says where the bot sends (any secret in the address hidden), whether that is this app, how many messages are waiting, and its last error and when. A LINE channel shows its webhook address under its row in the list, to paste in the LINE Developers console under Messaging API.
 
 ## Yours, or a project's
 

@@ -11,6 +11,7 @@ import {
     Plus,
     Search,
     Trash2,
+    Webhook,
     Zap,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -35,6 +36,7 @@ import ActivityList from '@/features/audit/ActivityList.vue';
 import type { Activity } from '@/features/audit/ActivityList.vue';
 import { ago } from '@/features/browser/time';
 import ConnectionForm from '@/features/connections/components/ConnectionForm.vue';
+import TelegramWebhook from '@/features/connections/components/TelegramWebhook.vue';
 import {
     detailOf,
     GROUPS,
@@ -197,6 +199,9 @@ async function copyAddress(
     copied.value = connection.ref_id + what;
     setTimeout(() => (copied.value = null), 1500);
 }
+
+// A Telegram bot's webhook, as Telegram says it stands, opened under its card
+const hookShown = ref<Record<string, boolean>>({});
 
 // --- removing ---
 const removing = ref<SavedConnection | null>(null);
@@ -489,6 +494,19 @@ function remove() {
                                             >
                                                 <Zap /> Test
                                             </DropdownMenuItem>
+                                            <DropdownMenuItem
+                                                v-if="
+                                                    connection.service ===
+                                                    'telegram'
+                                                "
+                                                @select="
+                                                    hookShown[
+                                                        connection.ref_id
+                                                    ] = true
+                                                "
+                                            >
+                                                <Webhook /> Webhook
+                                            </DropdownMenuItem>
                                             <DropdownMenuSeparator />
                                             <DropdownMenuItem
                                                 variant="destructive"
@@ -628,6 +646,13 @@ function remove() {
                             </p>
                         </li>
                     </ol>
+
+                    <TelegramWebhook
+                        v-if="can.manage && hookShown[connection.ref_id]"
+                        :ref-id="connection.ref_id"
+                        :name="connection.name"
+                        @close="hookShown[connection.ref_id] = false"
+                    />
 
                     <!-- Not signed in, or no longer: what the service has to be told, then the way there -->
                     <ol
