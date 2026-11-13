@@ -13,6 +13,9 @@ import { restWhenHidden } from '@/lib/restWhenHidden';
  */
 export const sharingIsOn = (): boolean => usePage().props.collab === true;
 
+// How long a change may wait for the server before the page says "Saving…"
+const SLOW_AFTER = 500;
+
 /**
  * A note or board opened as a shared document: everyone who has it open edits
  * one Yjs document, which the collaboration server merges, passes around and
@@ -29,6 +32,10 @@ export function useShared(name: string) {
     );
     const synced = ref(false);
     const unsynced = ref(0);
+    // Each keystroke waits one round trip for the server: shown as "Saving…"
+    // only when it has waited longer than that, so the status holds still
+    const slow = ref(false);
+    let slowTimer: ReturnType<typeof setTimeout> | undefined;
     const refused = ref(false);
     // Refused until it reloads: it runs an older build than the app's, or
     // holds a copy from before the document was started afresh (collab/server.mjs)
@@ -58,6 +65,14 @@ export function useShared(name: string) {
 
             if (number === 0) {
                 unkept = false;
+                clearTimeout(slowTimer);
+                slowTimer = undefined;
+                slow.value = false;
+            } else if (!slow.value && slowTimer === undefined) {
+                slowTimer = setTimeout(() => {
+                    slowTimer = undefined;
+                    slow.value = unsynced.value > 0;
+                }, SLOW_AFTER);
             }
         },
         onAuthenticationFailed: ({ reason }) => {
@@ -136,7 +151,7 @@ export function useShared(name: string) {
             return 'Connecting…';
         }
 
-        return unsynced.value > 0 ? 'Saving…' : 'Saved';
+        return slow.value ? 'Saving…' : 'Saved';
     });
 
     /** The same, as a colour for its dot: kept, on its way, offline, or refused. */
@@ -144,7 +159,7 @@ export function useShared(name: string) {
         if (refused.value) return 'error';
         if (status.value === 'disconnected') return 'offline';
 
-        return !synced.value || unsynced.value > 0 ? 'busy' : 'ok';
+        return !synced.value || slow.value ? 'busy' : 'ok';
     });
 
     // Changed here and not yet known to be kept by the app
@@ -206,6 +221,7 @@ export function useShared(name: string) {
     });
 
     onBeforeUnmount(() => {
+        clearTimeout(slowTimer);
         removeBefore();
         stopResting();
         provider.destroy();

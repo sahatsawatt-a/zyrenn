@@ -223,7 +223,16 @@ const remove = () =>
                     :class="dot"
                     aria-hidden="true"
                 />
-                <span class="truncate">{{ status.label }}</span>
+                <!-- As wide as "Saving…" at least (drawn, not written, so
+                     it isn't read out), so going from "Saved" to it doesn't
+                     push the avatars along -->
+                <span
+                    class="grid min-w-0 after:invisible after:col-start-1 after:row-start-1 after:whitespace-nowrap after:content-['Saving…']"
+                >
+                    <span class="col-start-1 row-start-1 truncate">{{
+                        status.label
+                    }}</span>
+                </span>
             </span>
             <PresenceAvatars :others="others" />
         </div>
