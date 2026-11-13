@@ -43,13 +43,19 @@ Paste a web address to make a link, or paste it over words you have selected to 
 
 **/callout** puts them in a coloured box with a sign at its start, for a tip, a warning or a decision:
 
-Press the emoji at its start and a small panel opens with a **Background** row of colours and a list of emoji. Pick **Plain** to take the colour away. In Markdown, a colour goes last on its first line, such as `:::callout 🔥 blue`.
+Press the emoji at its start and a small panel opens with a **Background** row of colours and a list of emoji. Type in **Find an emoji** to look one up by a word, in English or Thai, such as `rocket` or `จรวด`, and press Enter to take the first one. Pick **Plain** to take the colour away. In Markdown, a colour goes last on its first line, such as `:::callout 🔥 blue`.
 
 ![The panel on a callout's emoji: a Background row of colours above a list of emoji](/images/guide/notes-callout.png)
 
 :::callout ⚠️
 The venue closes at 22:00. Everything has to be out by then.
 :::
+
+## Emoji
+
+**/emoji** opens the same list of emoji at the cursor. Type a word to find one, then click it or press Enter, and it goes into your writing where the cursor was. Press Escape to close the list without one.
+
+Or type a colon and a word, such as `:rocket` or `:จรวด`, at the start of a line or after a space: the emoji it finds show under the cursor as you type, and Enter puts in the lit one. It needs two letters or more, so a time like 10:30 or a face like :) or :D is left as it is.
 
 ## Table of contents
 

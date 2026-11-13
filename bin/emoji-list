@@ -1,0 +1,69 @@
+#!/usr/bin/env node
+// Writes resources/js/components/common/emoji.json, the emoji EmojiGrid offers,
+// from emojibase-data: each kind in order, each emoji with its English and Thai
+// names and the other words it is found by, in either. Run again after updating
+// emojibase-data:  node bin/emoji-list
+
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const require = createRequire(import.meta.url);
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (path) => JSON.parse(readFileSync(require.resolve(path), 'utf8'));
+
+// Newer than this, too many phones and computers draw an empty box
+const NEWEST = 15.1;
+
+const english = read('emojibase-data/en/data.json');
+const thai = new Map(
+    read('emojibase-data/th/compact.json').map((one) => [one.hexcode, one]),
+);
+
+// emojibase's groups, by number; 2 is skin tones and hair, which aren't picked alone
+const KINDS = [
+    [0, '😀', 'Faces'],
+    [1, '👋', 'People'],
+    [3, '🐶', 'Animals and nature'],
+    [4, '🍜', 'Food and drink'],
+    [5, '✈️', 'Travel and places'],
+    [6, '⚽', 'Activities'],
+    [7, '💡', 'Things'],
+    [8, '❤️', 'Symbols'],
+    [9, '🏁', 'Flags'],
+];
+
+const kinds = KINDS.map(([group, tab, name]) => ({
+    name,
+    tab,
+    emoji: english
+        .filter((one) => one.group === group && one.version <= NEWEST)
+        .sort((a, b) => a.order - b.order)
+        .map((one) => {
+            const th = thai.get(one.hexcode);
+            const names = `${one.label} ${th?.label ?? ''}`.toLowerCase();
+            const words = new Set(
+                [...(one.tags ?? []), ...(th?.tags ?? [])]
+                    .map((word) => word.toLowerCase())
+                    .filter((word) => !names.includes(word)),
+            );
+
+            return [
+                one.emoji,
+                one.label,
+                th?.label ?? '',
+                [...words].join(' '),
+            ];
+        }),
+}));
+
+const out = join(root, 'resources/js/components/common/emoji.json');
+writeFileSync(out, JSON.stringify(kinds) + '\n');
+// Laid out as the repo's check wants it
+execFileSync('npx', ['vp', 'fmt', out], { cwd: root, stdio: 'ignore' });
+
+console.log(
+    kinds.map((kind) => `${kind.name}: ${kind.emoji.length}`).join('\n'),
+);

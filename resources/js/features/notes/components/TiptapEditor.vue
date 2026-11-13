@@ -46,12 +46,30 @@
             />
         </Teleport>
 
+        <!-- :word : the emoji found for it, once there are some -->
+        <Teleport to="body">
+            <CustomMenu
+                v-if="
+                    emojiMenu.showMenu.value &&
+                    emojiMenu.filteredItems.value.length
+                "
+                :items="emojiMenu.filteredItems.value"
+                :selected-index="emojiMenu.selectedIndex.value"
+                :style="emojiMenu.menuStyle.value"
+                heading="EMOJI"
+                data-test="emoji-menu"
+                @select="emojiMenu.executeCommand"
+            />
+        </Teleport>
+
         <!-- Row / column controls while the cursor is inside a table -->
         <TableMenu v-if="editor" :editor="editor" />
 
         <!-- Open, copy, change or take off the link the caret is in -->
         <LinkMenu v-if="editor && editable" :editor="editor" />
         <CalloutPicker v-if="editor && editable" :editor="editor" />
+        <!-- /emoji: the emoji list at the caret -->
+        <EmojiInsert v-if="editor && editable" :editor="editor" />
 
         <!-- A link pasted on its own line: keep it, or make it a card or a map -->
         <LinkPasteMenu
@@ -102,6 +120,7 @@ import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 import { CalloutNode } from '@/features/notes/nodes/CalloutNode';
 import { CodeBlockNode } from '@/features/notes/nodes/CodeBlockNode';
 import { CurrentLinePlaceholder } from '@/features/notes/nodes/CurrentLinePlaceholder';
+import { EmojiSuggest } from '@/features/notes/nodes/EmojiSuggest';
 import { FormulaNode } from '@/features/notes/nodes/FormulaNode';
 import {
     PageLinkNode,
@@ -141,6 +160,7 @@ import {
 } from '@/features/notes/lib/links';
 import BlockHandle from './BlockHandle.vue';
 import CalloutPicker from './CalloutPicker.vue';
+import EmojiInsert from './EmojiInsert.vue';
 import MathPopover from './MathPopover.vue';
 import type { MathTarget } from './MathPopover.vue';
 import {
@@ -331,6 +351,10 @@ const {
 const pagesFound = ref<SlashCommandItem[]>([]);
 const pageMenu = useMenuRenderer(pagesFound);
 
+// :word opens it on the emoji found
+const emojiFound = ref<SlashCommandItem[]>([]);
+const emojiMenu = useMenuRenderer(emojiFound);
+
 // Initialize Core Tiptap Instance with all verified plugins
 const editor = useEditor({
     extensions: [
@@ -437,6 +461,11 @@ const editor = useEditor({
                   PageLinkSuggest(
                       pageMenu.suggestionRenderOptions as any,
                       (items) => (pagesFound.value = items),
+                  ),
+                  // :word, the emoji found for it
+                  EmojiSuggest(
+                      emojiMenu.suggestionRenderOptions as any,
+                      (items) => (emojiFound.value = items),
                   ),
               ]
             : []),

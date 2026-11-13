@@ -1,89 +1,111 @@
 <script setup lang="ts">
-import { useLocalStorage } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { Search } from '@lucide/vue';
+import { computed, onMounted, ref, useTemplateRef } from 'vue';
 import Tip from '@/components/common/Tip.vue';
+import type { Emoji, EmojiKind } from './emoji';
+import { findEmoji, loadEmoji, recentEmoji, rememberEmoji } from './emoji';
 
-// Emoji to choose from: the ones used lately first, then the usual ones by kind.
-// A message's picker and a callout's use the same one.
+// Emoji to choose from: the ones used lately first, then every kind, or found
+// by a word -- in English or Thai. A message's picker and a callout's use the
+// same one.
 
 const emit = defineEmits<{ pick: [emoji: string] }>();
 
-// Each kind under one of its own as its tab
-const KINDS: { tab: string; name: string; emoji: string }[] = [
-    {
-        tab: '😀',
-        name: 'Faces',
-        emoji: '😀 😃 😄 😁 😆 😅 🤣 😂 🙂 🙃 😉 😊 😇 🥰 😍 🤩 😘 😗 😚 😋 😛 😜 🤪 😝 🤑 🤗 🤭 🤫 🤔 🤐 🤨 😐 😑 😶 😏 😒 🙄 😬 😌 😔 😪 😴 😷 🤒 🤕 🤢 🤮 🥵 🥶 🥴 😵 🤯 🤠 🥳 😎 🤓 🧐 😕 😟 🙁 😮 😯 😲 😳 🥺 😦 😧 😨 😰 😥 😢 😭 😱 😖 😣 😞 😓 😩 😫 🥱 😤 😡 😠 🤬 😈 👿 💀 💩 🤡 👻 👽 🤖',
-    },
-    {
-        tab: '👋',
-        name: 'People',
-        emoji: '👋 🤚 🖐️ ✋ 🖖 👌 🤌 🤏 ✌️ 🤞 🤟 🤘 🤙 👈 👉 👆 👇 ☝️ 👍 👎 ✊ 👊 🤛 🤜 👏 🙌 👐 🤲 🤝 🙏 ✍️ 💪 👀 👂 👃 🧠 👶 🧒 👦 👧 🧑 👨 👩 🧓 👴 👵 🙅 🙆 💁 🙋 🙇 🤦 🤷 🏃 💃 🕺 🧘 👪',
-    },
-    {
-        tab: '❤️',
-        name: 'Hearts and signs',
-        emoji: '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 🤎 💔 ❣️ 💕 💞 💓 💗 💖 💘 💝 💯 💢 💥 💫 💦 💨 💬 💤 ✨ ⭐ 🌟 🔥 ✅ ❌ ❓ ❗ ⚠️ 🚫 ♻️ ➕ ➖ ✔️ 🔴 🟠 🟡 🟢 🔵 🟣 ⚫ ⚪',
-    },
-    {
-        tab: '🐶',
-        name: 'Animals and nature',
-        emoji: '🐶 🐱 🐭 🐹 🐰 🦊 🐻 🐼 🐨 🐯 🦁 🐮 🐷 🐸 🐵 🙈 🙉 🙊 🐔 🐧 🐦 🐤 🦆 🦉 🐴 🦄 🐝 🦋 🐌 🐞 🐢 🐍 🐙 🐠 🐬 🐳 🐘 🐾 🌵 🌲 🌴 🌱 🍀 🍁 🍂 🌸 🌹 🌻 🌼 🌷 🌞 🌙 ☁️ ⛅ 🌧️ ⛈️ ❄️ ☃️ 🌈 🌊 ☔',
-    },
-    {
-        tab: '🍜',
-        name: 'Food and drink',
-        emoji: '🍎 🍊 🍋 🍌 🍉 🍇 🍓 🍒 🍑 🥭 🍍 🥥 🥝 🍅 🥑 🥦 🥕 🌽 🌶️ 🥔 🍞 🥐 🧀 🥚 🍳 🥓 🍔 🍟 🍕 🌭 🥪 🌮 🌯 🍝 🍜 🍲 🍛 🍣 🍱 🥟 🍤 🍙 🍚 🍡 🍦 🍩 🍪 🎂 🍰 🧁 🍫 🍬 🍭 ☕ 🍵 🧋 🥤 🍺 🍻 🥂 🍷 🍸 🍹',
-    },
-    {
-        tab: '⚽',
-        name: 'Play and travel',
-        emoji: '⚽ 🏀 🏈 ⚾ 🎾 🏐 🏓 🏸 🥊 ⛳ 🏊 🚴 🏆 🥇 🥈 🥉 🎯 🎮 🎲 🎸 🎹 🎤 🎧 🎬 🎨 🎁 🎉 🎊 🎈 🚗 🚕 🚌 🚆 🚇 ✈️ 🚀 🚲 🛵 ⛵ 🚢 🗺️ 🏠 🏢 🏥 🏫 🏖️ 🏝️ ⛰️ 🗼 🗽 🌏',
-    },
-    {
-        tab: '💡',
-        name: 'Things',
-        emoji: '💡 📱 💻 ⌨️ 🖥️ 🖨️ 📷 🎥 📞 ☎️ 📺 ⏰ ⌛ 🔋 🔌 💰 💵 💳 🧾 ✉️ 📧 📦 📝 📄 📊 📈 📉 📅 📌 📍 📎 🔗 ✂️ 🔒 🔓 🔑 🔨 🔧 ⚙️ 🧰 🧪 💊 🩹 🔍 🔔 🔕 📣 🎵 🎶 🏷️ 🛒 🗑️',
-    },
-];
-
 const RECENT = 'Lately';
-const MOST_RECENT = 24;
+
+const kinds = ref<EmojiKind[]>([]);
+onMounted(async () => {
+    kinds.value = await loadEmoji();
+});
 
 // The ones chosen lately, the last first
-const recent = useLocalStorage<string[]>('chat.emoji.recent', []);
+const recent = recentEmoji();
 
-const kind = ref(recent.value.length ? RECENT : KINDS[0].name);
+const kind = ref(recent.value.length ? RECENT : 'Faces');
+const query = ref('');
 
 const tabs = computed(() => [
     ...(recent.value.length ? [{ tab: '🕘', name: RECENT }] : []),
-    ...KINDS,
+    ...kinds.value,
 ]);
 
-const shown = computed(() =>
-    kind.value === RECENT
-        ? recent.value
-        : (
-              KINDS.find((one) => one.name === kind.value) ?? KINDS[0]
-          ).emoji.split(' '),
+const byEmoji = computed(
+    () =>
+        new Map(
+            kinds.value.flatMap((one) =>
+                one.emoji.map((emoji) => [emoji[0], emoji] as const),
+            ),
+        ),
 );
 
+const searching = computed(() => query.value.trim() !== '');
+const found = computed(() => findEmoji(kinds.value, query.value));
+
+const shown = computed<Emoji[]>(() => {
+    if (searching.value) {
+        return found.value;
+    }
+
+    if (kind.value === RECENT) {
+        return recent.value.map(
+            (emoji) => byEmoji.value.get(emoji) ?? [emoji, '', '', ''],
+        );
+    }
+
+    return (
+        (kinds.value.find((one) => one.name === kind.value) ?? kinds.value[0])
+            ?.emoji ?? []
+    );
+});
+
 function pick(emoji: string) {
-    recent.value = [
-        emoji,
-        ...recent.value.filter((one) => one !== emoji),
-    ].slice(0, MOST_RECENT);
+    rememberEmoji(emoji);
     emit('pick', emoji);
 }
+
+// Enter takes the first one found
+function first() {
+    if (found.value.length) {
+        pick(found.value[0][0]);
+    }
+}
+
+// Ready to type into where there's a keyboard; on a phone the keyboard would
+// cover the emoji
+const box = useTemplateRef('box');
+onMounted(() => {
+    if (window.matchMedia('(pointer: fine)').matches) {
+        box.value?.focus({ preventScroll: true });
+    }
+});
 </script>
 
 <template>
-    <div class="mb-1.5 flex gap-0.5 border-b pb-1.5" role="tablist">
+    <label class="relative mb-1.5 block">
+        <Search
+            class="text-muted-foreground pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2"
+        />
+        <input
+            ref="box"
+            v-model="query"
+            type="search"
+            placeholder="Find an emoji"
+            aria-label="Find an emoji"
+            class="border-input focus-visible:ring-ring/50 placeholder:text-muted-foreground h-8 w-full rounded-md border bg-transparent pr-2 pl-7 text-sm outline-none focus-visible:ring-2"
+            data-emoji-search
+            @keydown.enter.prevent="first"
+        />
+    </label>
+    <div
+        v-if="!searching"
+        class="mb-1.5 flex gap-0.5 border-b pb-1.5"
+        role="tablist"
+    >
         <Tip v-for="one in tabs" :key="one.name" :text="one.name">
             <button
                 type="button"
                 role="tab"
-                class="flex h-8 min-w-0 flex-1 items-center justify-center rounded-md text-lg leading-none transition-colors"
+                class="flex h-7 min-w-0 flex-1 items-center justify-center rounded-md text-base leading-none transition-colors"
                 :class="
                     kind === one.name
                         ? 'bg-muted'
@@ -98,19 +120,26 @@ function pick(emoji: string) {
         </Tip>
     </div>
     <div
-        class="grid max-h-52 grid-cols-8 gap-0.5 overflow-y-auto"
+        class="grid max-h-52 grid-cols-8 content-start gap-0.5 overflow-y-auto"
         role="tabpanel"
-        :aria-label="kind"
+        :aria-label="searching ? 'Found' : kind"
     >
         <button
-            v-for="emoji in shown"
+            v-for="[emoji, name] in shown"
             :key="emoji"
             type="button"
             class="hover:bg-muted flex aspect-square items-center justify-center rounded-md text-xl leading-none"
+            :aria-label="name || emoji"
             :data-emoji="emoji"
             @click="pick(emoji)"
         >
             {{ emoji }}
         </button>
+        <p
+            v-if="searching && !shown.length"
+            class="text-muted-foreground col-span-8 py-6 text-center text-sm"
+        >
+            No emoji called that
+        </p>
     </div>
 </template>

@@ -19,6 +19,9 @@ import { defaultMermaidTemplate, mermaidTemplates } from './mermaidTemplates';
 // Fired on the editor DOM so TiptapEditor opens the LaTeX popover for a new formula
 export const MATH_EDIT_EVENT = 'math:edit';
 
+// Fired on the editor DOM so EmojiInsert opens the emoji list at the caret
+export const EMOJI_PICK_EVENT = 'emoji:pick';
+
 // Fired on the editor DOM so TiptapEditor opens its picker; the detail says
 // for what ('image', 'video' or 'model')
 export const MEDIA_PICK_EVENT = 'media:pick';
@@ -128,6 +131,25 @@ export const commandItems: SlashCommandItem[] = [
         ],
         command: ({ editor, range }) =>
             editor.chain().focus().deleteRange(range).wrapIn('callout').run(),
+    },
+    {
+        title: 'Emoji',
+        description: 'Find one by a word and put it in.',
+        icon: '😀',
+        keywords: [
+            'emoji',
+            'emoticon',
+            'smiley',
+            'face',
+            'icon',
+            'sticker',
+            'อีโมจิ',
+            'อิโมจิ',
+        ],
+        command: ({ editor, range }) => {
+            editor.chain().focus().deleteRange(range).run();
+            editor.view.dom.dispatchEvent(new CustomEvent(EMOJI_PICK_EVENT));
+        },
     },
     {
         title: 'Numbered List',

@@ -1,7 +1,15 @@
 // A callout's emoji and background: its emoji is pressed, a colour and another
 // emoji chosen, and both are kept in the note's Markdown. A note only read shows
 // them, and can't change them.
-import { SHOTS, makeNote, open, runBoard, tinker, until } from './harness.mjs';
+import {
+    SHOTS,
+    makeNote,
+    open,
+    runBoard,
+    slash,
+    tinker,
+    until,
+} from './harness.mjs';
 
 const TITLE = `Callout ${Date.now().toString().slice(-6)}`;
 
@@ -12,7 +20,7 @@ const failed = await runBoard(
         const ref = await makeNote(
             ctx,
             TITLE,
-            ':::callout 💡\nMind the step.\n:::\n\nAfter it.',
+            ':::callout 💡\nMind the step.\n:::\n\nAfter [it](https://example.com).',
         );
         const base = new URL(page.url()).origin;
         const kept = () =>
@@ -27,6 +35,11 @@ const failed = await runBoard(
         const picker = page.locator('[data-callout-picker]');
         await picker.waitFor();
         check('pressing the emoji opens the choices', await picker.isVisible());
+        const search = picker.locator('[data-emoji-search]');
+        check(
+            'with the emoji search ready to type into',
+            await search.evaluate((el) => el === document.activeElement),
+        );
 
         await picker.locator('[data-callout-color="blue"]').click();
         await until(
@@ -106,7 +119,75 @@ const failed = await runBoard(
             'Plain takes the colour off',
             (await box.getAttribute('data-color')) === null,
         );
-        await page.keyboard.press('Escape');
+
+        // Found by a word, in English or Thai; Enter takes the first
+        await search.fill('จรวด');
+        await until(
+            async () =>
+                (await picker
+                    .locator('[data-emoji]')
+                    .first()
+                    .getAttribute('data-emoji')) === '🚀',
+        );
+        await search.fill('rocket');
+        await search.press('Enter');
+        await until(async () => (await icon.innerText()).includes('🚀'));
+        check(
+            'a word finds it, Enter takes it',
+            (await icon.innerText()).includes('🚀'),
+        );
+        await picker.waitFor({ state: 'hidden' });
+
+        // A link shows the hand over it
+        check(
+            'a link shows the hand',
+            (await page
+                .locator('.tiptap a[href]')
+                .first()
+                .evaluate((el) => getComputedStyle(el).cursor)) === 'pointer',
+        );
+
+        // /emoji: found by a word, put in where the caret was
+        const after = page.locator('.tiptap p', { hasText: 'After' });
+        await after.click();
+        await page.keyboard.press('End');
+        await page.keyboard.type(' Off we go ');
+        await slash(page, 'emoji');
+        const insert = page.locator('[data-emoji-insert]');
+        await insert.waitFor();
+        await insert.locator('[data-emoji-search]').fill('rocket');
+        await insert.locator('[data-emoji-search]').press('Enter');
+        await insert.waitFor({ state: 'detached' });
+        await page.keyboard.type('!');
+        await until(async () => (await after.innerText()).includes('🚀!'));
+        check(
+            '/emoji puts the one found where the caret was, writing carries on',
+            (await after.innerText()).includes('Off we go 🚀!'),
+            await after.innerText(),
+        );
+
+        // :word, the emoji found for it as it is typed
+        const emojiMenu = page.locator('[data-test="emoji-menu"]');
+        await page.keyboard.type(' and :จรวด');
+        await emojiMenu.waitFor();
+        check(
+            ': and a word offers the emoji for it, the closest first',
+            (
+                await emojiMenu.locator('.dropdown-item').first().innerText()
+            ).includes('🚀'),
+        );
+        await page.keyboard.press('Enter');
+        await emojiMenu.waitFor({ state: 'detached' });
+        await page.keyboard.type(' at 10:30 :)');
+        check('a time or :) opens nothing', (await emojiMenu.count()) === 0);
+        await until(async () =>
+            (await after.innerText()).includes('and 🚀 at 10:30 :)'),
+        );
+        check(
+            'Enter puts it in for the word typed',
+            (await after.innerText()).includes('and 🚀 at 10:30 :)'),
+            await after.innerText(),
+        );
 
         // On a phone
         await page.setViewportSize({ width: 390, height: 844 });
