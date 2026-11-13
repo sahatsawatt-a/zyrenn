@@ -406,9 +406,11 @@
    LINKS
    ========================================================================== */
 
-/* A link reads as one: the theme's colour, underlined below the letters */
+/* A link reads as one: the theme's colour, underlined below the letters, and
+   the hand over it (a click opens it, or its menu while writing) */
 .tiptap a[href] {
     color: var(--primary);
+    cursor: pointer;
     text-decoration: underline;
     text-decoration-color: color-mix(in oklab, var(--primary) 40%, transparent);
     text-underline-offset: 3px;
