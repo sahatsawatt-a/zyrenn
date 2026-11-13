@@ -24,16 +24,17 @@ pins are "U2.GPIO4" or "U2.4"), "low" (0 V), "input" (driving nothing), "pullup"
 inside), or volts -- a share of what it gives HIGH is PWM, as analogWrite gives: 2.5 on an Uno is
 half the time on. Pins left out are inputs. An ESP32's GPIO 34 to 39 only read, and more than 3.6 V
 on any of its pins (a 5 V sensor) is warned about with the resistors to bring it down. "pressed": push buttons held
-down, by name ("SW1") or item id. "knobs": how far each potentiometer is turned, 0 to 1. "after":
+down, by name ("SW1") or item id. "knobs": how far each potentiometer is turned, 0 to 1 -- and the slider of a light sensor (how light), a distance sensor (how far) and a soil sensor (how wet, 0 dry to 1 in water). "after":
 seconds since it was switched on, every capacitor flat to begin with -- how far each has charged,
 and what that does (an LED fading out behind one); left out, as it stands once all is settled.
 
 The answer: each part's "voltage" and "current", an LED's "glow" (0 to 1) and a bulb's (its light
 against its rating's: 1 at its volts, more over them), a motor's "speed" (of its full speed, signed
-by direction), a transistor's "state" (on, off, part way), a battery's volts as they sag across its
+by direction), a transistor's "state" (on, off, part way) and a relay module's (on, off), a battery's volts as they sag across its
 own resistance and "lasts" (hours at this draw), and "trouble" -- what is wrong with it, "danger" or
-"caution", on one of its pins or the whole part; each wired Arduino pin and the current it is asked
-for; and "warnings", said as to someone wiring it -- a motor's start, when it draws several times
+"caution", on one of its pins or the whole part; a potentiometer's "voltage" from end to end and
+its "wiper" volts; each wired board pin: "volts" as the sketch drives it (null, an input), "level"
+(the volts on it -- what an input reads) and the current it is asked for; and "warnings", said as to someone wiring it -- a motor's start, when it draws several times
 its running current for a moment, and a bulb's, cold, ten times, among them. A bulb ("6V 0.1A") is a
 filament: its resistance grows as it heats, it glows dull red to warm white with its volts, and over
 them it wears out sooner, then blows.
@@ -71,7 +72,7 @@ class GetCircuitBench extends BoardTool
             'ref_id' => $this->refIdArgument($schema),
             'pins' => $schema->object()->description('Arduino pins by "U1.D9": "high", "low", "input", "pullup", or volts 0 to 5 (PWM).'),
             'pressed' => $schema->array()->items($schema->string())->max(50)->description('Push buttons held down, by name or item id.'),
-            'knobs' => $schema->object()->description('Potentiometers by name or item id: how far turned, 0 to 1.'),
+            'knobs' => $schema->object()->description('Potentiometers by name or item id: how far turned, 0 to 1; a light, distance or soil sensor\'s slider likewise (soil: 0 dry, 1 in water).'),
             'after' => $schema->number()->min(0)->max(3600)->description('Seconds since it was switched on, capacitors flat to begin with. Left out: once settled.'),
         ];
     }
