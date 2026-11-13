@@ -42,6 +42,27 @@ class CadTest extends TestCase
             ->where('prototype', null));
     }
 
+    public function test_a_new_drawing_can_come_with_its_parts_on_it()
+    {
+        $user = User::factory()->create();
+
+        // A design's plate, as its parts to make send it: a cut line round
+        // it and its hole, in board units, where the points say
+        $this->actingAs($user)->post(route('cad.store'), [
+            'title' => 'Car, plates', 'width' => 300, 'height' => 200, 'thickness' => 3, 'material' => 'acrylic', 'kerf' => 0.15,
+            'items' => [[
+                'kind' => 'path', 'd' => 'M80 80 L1780 80 L1780 1040 L80 1040 Z M200 200 L230 200 L230 230 L200 230 Z',
+                'stroke' => '#ff0000', 'fill' => 'transparent', 'lineWidth' => 2, 'text' => 'chassis',
+            ]],
+        ])->assertRedirect();
+
+        $items = $user->cads()->sole()->content['items'];
+        $this->assertSame(['frame', 'path'], array_column($items, 'kind'));
+        $this->assertSame(CadController::SHEET, $items[0]['id']);
+        $this->assertEquals([80, 80, 1700, 960, '#ff0000', 'chassis'], [$items[1]['x'], $items[1]['y'], $items[1]['width'], $items[1]['height'], $items[1]['stroke'], $items[1]['text']]);
+        $this->assertSame(2, substr_count($items[1]['d'], 'Z'));
+    }
+
     public function test_it_is_listed_with_drawings_and_not_with_boards()
     {
         $user = User::factory()->create();

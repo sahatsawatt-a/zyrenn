@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Board;
 
 use App\Http\Controllers\Concerns\ActsForOwner;
+use App\Http\Controllers\Concerns\TakesBoardItems;
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
 use App\Support\Board\BoardItems;
@@ -21,6 +22,7 @@ use Inertia\Response;
 class CadController extends Controller
 {
     use ActsForOwner;
+    use TakesBoardItems;
 
     /** Ten board units make a millimetre: as features/cad/context.ts says. */
     public const UNITS_PER_MM = 10;
@@ -47,7 +49,9 @@ class CadController extends Controller
     }
 
     /**
-     * A new drawing on a sheet of the size given, opened to be drawn on.
+     * A new drawing on a sheet of the size given, opened to be drawn on --
+     * with parts on it already when they are given: a design's plates sent
+     * to be cut (#157), as cut lines with their holes.
      */
     public function store(Request $request): RedirectResponse
     {
@@ -56,13 +60,17 @@ class CadController extends Controller
         $sheet = $request->validate([
             'title' => ['nullable', 'string', 'max:255'],
             ...self::sheetRules('required'),
+            ...self::itemRules(),
         ]);
 
         $board = (new Board)->ownedBy($owner, $request->user());
         $board->title = trim((string) ($sheet['title'] ?? '')) ?: 'Untitled drawing';
         $board->kind = Board::CAD;
         $board->cad = self::settings([...Board::CAD_DEFAULTS, ...$sheet]);
-        $board->content = ['items' => [self::sheet($board->cad)]];
+        $board->content = ['items' => [
+            self::sheet($board->cad),
+            ...($request->filled('items') ? self::givenItems($request) : []),
+        ]];
         $board->save();
 
         return to_route('cad.show', $board);
