@@ -5,6 +5,7 @@ import {
     ChevronRight,
     PanelLeftClose,
     Search,
+    SlidersHorizontal,
     X,
     Zap,
 } from '@lucide/vue';
@@ -19,6 +20,7 @@ import {
 } from '@/features/workflow/steps';
 import type { NodeType } from '@/features/workflow/types';
 import PaletteStep from './PaletteStep.vue';
+import ServiceChooser from './ServiceChooser.vue';
 import Tip from '@/components/common/Tip.vue';
 
 // The kinds of step, found three ways: by searching -- always on top, by
@@ -30,7 +32,9 @@ import Tip from '@/components/common/Tip.vue';
 // over beside it -- and a search on either tab says what the other has. A
 // step is dragged onto the canvas, or clicked to add it beside the last --
 // or after the step whose "+" was pressed. With nothing yet to start a run,
-// what starts one is offered first.
+// what starts one is offered first. Each person chooses the services
+// listed: the rest are left out of the groups and of a search, which says
+// how many of theirs match and shows them when asked.
 
 const props = defineProps<{
     types: NodeType[];
@@ -45,10 +49,15 @@ const props = defineProps<{
     started?: boolean;
     // The heading each group is listed under, in order; any other is a service
     headings?: Record<string, 'general' | 'zyrenn'>;
+    // The services listed, by group; null for every one
+    chosen?: string[] | null;
+    // The services of the owner's connections
+    connected?: string[];
 }>();
 
 const emit = defineEmits<{
     add: [type: NodeType];
+    choose: [services: string[] | null];
     close: [];
     forget: [];
 }>();
@@ -62,6 +71,8 @@ const query = ref('');
 const asked = computed(() => query.value.trim().toLowerCase());
 // The group opened, or none: the list of groups
 const opened = ref<string | null>(null);
+// Choosing the services listed, in place of the groups
+const choosing = ref(false);
 
 // The friendly steps, or the APIs' calls as they are
 const tab = ref<'steps' | 'api'>('steps');
@@ -74,6 +85,23 @@ const fold = (part: string) =>
         ? folded.value.filter((one) => one !== part)
         : [...folded.value, part]);
 
+// The groups that are services: those under no heading
+const services = computed(() =>
+    Object.keys(props.groups).filter((key) => !props.headings?.[key]),
+);
+// The services left out of the list, as the person chose
+const hidden = computed(
+    () =>
+        new Set(
+            props.chosen
+                ? services.value.filter((key) => !props.chosen!.includes(key))
+                : [],
+        ),
+);
+// A search asked to show what is in those too
+const withHidden = ref(false);
+const listed = (type: NodeType) => !hidden.value.has(type.group);
+
 // Nothing leads into what starts a run
 const usable = computed(() =>
     props.types.filter((type) => !(props.after && type.trigger)),
@@ -81,7 +109,9 @@ const usable = computed(() =>
 // Those of the tab shown, and of the other one
 const onTab = (type: NodeType, which = tab.value) =>
     isRawApi(type) === (which === 'api');
-const shown = computed(() => usable.value.filter((type) => onTab(type)));
+const shown = computed(() =>
+    usable.value.filter((type) => onTab(type) && listed(type)),
+);
 
 const titleOf = (group: string) =>
     group === STARTS ? 'Start a run' : (props.groups[group] ?? group);
@@ -244,13 +274,34 @@ const search = (pool: NodeType[]) => {
         }));
 };
 
-const found = computed(() => search(shown.value));
+const counted = (groups: ReturnType<typeof search>) =>
+    groups.reduce((all, group) => all + group.types.length, 0);
+const reached = (type: NodeType) => withHidden.value || listed(type);
+
+const found = computed(() =>
+    search(
+        withHidden.value
+            ? usable.value.filter((type) => onTab(type))
+            : shown.value,
+    ),
+);
 // How many the other tab has for the same words
 const elsewhere = computed(() =>
     asked.value
-        ? search(usable.value.filter((type) => !onTab(type))).reduce(
-              (all, group) => all + group.types.length,
-              0,
+        ? counted(
+              search(
+                  usable.value.filter((type) => !onTab(type) && reached(type)),
+              ),
+          )
+        : 0,
+);
+// How many on this tab are in services left out of the list
+const inHidden = computed(() =>
+    asked.value && !withHidden.value && hidden.value.size
+        ? counted(
+              search(
+                  usable.value.filter((type) => onTab(type) && !listed(type)),
+              ),
           )
         : 0,
 );
@@ -259,19 +310,121 @@ const other = computed(() => (tab.value === 'api' ? 'steps' : 'api'));
 // Each tab opens at its list of groups
 watch(tab, () => (opened.value = null));
 
-// A search started from inside a group looks everywhere
-watch(asked, (now) => {
-    if (now) {
+// A search started from inside a group looks everywhere -- but while
+// choosing services it narrows that list. A new search keeps to what is
+// listed again.
+watch(asked, (now, was) => {
+    if (now && !choosing.value) {
         opened.value = null;
     }
+
+    if (!now || !was) {
+        withHidden.value = false;
+    }
 });
+
+function startChoosing() {
+    choosing.value = true;
+    opened.value = null;
+    query.value = '';
+}
+
+function stopChoosing() {
+    choosing.value = false;
+    query.value = '';
+}
+
+// The services with a connection of the owner's: a kind of theirs takes one
+const connectedServices = computed(() => {
+    const have = new Set(props.connected ?? []);
+
+    return new Set(
+        props.types
+            .filter((type) =>
+                type.config.some(
+                    (setting) =>
+                        setting.type === 'connection' &&
+                        setting.services?.some(
+                            (service) => service !== 'ai' && have.has(service),
+                        ),
+                ),
+            )
+            .map((type) => type.group)
+            .filter((group) => services.value.includes(group)),
+    );
+});
+
+// Each service as a row of the chooser, narrowed by the search
+const serviceRows = computed(() =>
+    services.value
+        .map((key) => {
+            const kinds = props.types.filter((type) => type.group === key);
+            const looks = kinds.find((type) => !type.trigger) ?? kinds[0];
+
+            return looks
+                ? {
+                      key,
+                      title: titleOf(key),
+                      count: kinds.length,
+                      looks,
+                      on: !hidden.value.has(key),
+                      connected: connectedServices.value.has(key),
+                  }
+                : null;
+        })
+        .filter((one) => one !== null)
+        .filter(
+            (one) =>
+                !asked.value ||
+                asked.value
+                    .split(/\s+/)
+                    .every((word) =>
+                        `${one.title} ${one.key}`.toLowerCase().includes(word),
+                    ),
+        ),
+);
+
+// What is chosen, in the palette's order; every one ticked is none chosen,
+// so a service added later is listed too
+function choose(keys: string[]) {
+    const on = services.value.filter((key) => keys.includes(key));
+
+    emit('choose', on.length === services.value.length ? null : on);
+}
+
+function setService(key: string, on: boolean) {
+    const now = services.value.filter((one) => !hidden.value.has(one));
+
+    choose(on ? [...now, key] : now.filter((one) => one !== key));
+}
+
+function pickServices(which: 'all' | 'none' | 'connected') {
+    choose(
+        which === 'all'
+            ? services.value
+            : which === 'none'
+              ? []
+              : [...connectedServices.value],
+    );
+}
 
 function add(type: NodeType) {
     emit('add', type);
 }
 
-// Enter adds the best match; Escape clears the search, then goes back
+// Enter adds the best match (ticks the first service, while choosing);
+// Escape clears the search, then goes back
 function pickFirst() {
+    if (choosing.value) {
+        const one = serviceRows.value[0];
+
+        if (one) {
+            setService(one.key, !one.on);
+        }
+
+        return;
+    }
+
     const first = found.value[0]?.types[0];
 
     if (first) {
@@ -282,6 +435,8 @@ function pickFirst() {
 function back() {
     if (query.value) {
         query.value = '';
+    } else if (choosing.value) {
+        stopChoosing();
     } else {
         opened.value = null;
     }
@@ -298,7 +453,7 @@ function back() {
             <SearchField
                 v-model="query"
                 class="flex-1"
-                placeholder="Find a step"
+                :placeholder="choosing ? 'Find a service' : 'Find a step'"
                 compact
                 :esc-clears="false"
                 data-palette-search
@@ -320,6 +475,7 @@ function back() {
         </div>
 
         <div
+            v-if="!choosing"
             class="bg-muted/60 mx-2 mt-2 grid grid-cols-2 gap-0.5 rounded-md p-0.5 text-xs font-medium"
             role="tablist"
             aria-label="Which steps"
@@ -367,8 +523,22 @@ function back() {
         </p>
 
         <div class="flex-1 overflow-y-auto p-2">
+            <!-- The services listed, ticked -->
+            <ServiceChooser
+                v-if="choosing"
+                :rows="serviceRows"
+                :total="services.length"
+                :shown-count="services.length - hidden.size"
+                :any-connected="connectedServices.size > 0"
+                :asked="query.trim()"
+                :compact="compact"
+                @set="setService"
+                @pick="pickServices"
+                @back="stopChoosing"
+            />
+
             <!-- Searched for: every match, by group -->
-            <template v-if="asked">
+            <template v-else-if="asked">
                 <section
                     v-for="group in found"
                     :key="group.key"
@@ -379,6 +549,11 @@ function back() {
                         class="text-muted-foreground mb-0.5 px-1.5 text-[11px] font-medium tracking-wide uppercase"
                     >
                         {{ group.title }}
+                        <span
+                            v-if="hidden.has(group.key)"
+                            class="normal-case opacity-70"
+                            >· not listed</span
+                        >
                     </h3>
                     <PaletteStep
                         v-for="type in group.types"
@@ -415,6 +590,21 @@ function back() {
                             : elsewhere === 1
                               ? 'step matches'
                               : 'steps match'
+                    }}
+                    · show
+                </button>
+                <button
+                    v-if="inHidden"
+                    type="button"
+                    class="text-primary mt-1 block px-1 text-left text-xs font-medium hover:underline"
+                    data-palette-in-hidden
+                    @click="withHidden = true"
+                >
+                    {{ inHidden }}
+                    {{
+                        inHidden === 1
+                            ? 'step in a service not listed'
+                            : 'steps in services not listed'
                     }}
                     · show
                 </button>
@@ -505,8 +695,31 @@ function back() {
                 </button>
 
                 <template v-for="list in rows.lists" :key="list.heading">
+                    <div
+                        v-if="list.heading === 'services'"
+                        class="mt-1 mb-0.5 flex items-center gap-1 pr-0.5 pl-1.5"
+                    >
+                        <h3
+                            class="text-muted-foreground min-w-0 flex-1 text-[11px] font-medium tracking-wide uppercase"
+                            :data-palette-heading="list.heading"
+                        >
+                            {{ list.title }}
+                        </h3>
+                        <Tip text="Choose the services listed">
+                            <Button
+                                size="sm"
+                                variant="ghost"
+                                class="text-muted-foreground h-6 gap-1 px-1.5 text-xs"
+                                data-palette-choose
+                                @click="startChoosing"
+                            >
+                                <SlidersHorizontal class="size-3" />
+                                Choose
+                            </Button>
+                        </Tip>
+                    </div>
                     <h3
-                        v-if="list.rows.length"
+                        v-else-if="list.rows.length"
                         class="text-muted-foreground mt-1 mb-0.5 px-1.5 text-[11px] font-medium tracking-wide uppercase"
                         :data-palette-heading="list.heading"
                     >
@@ -541,6 +754,19 @@ function back() {
                         <ChevronRight
                             class="text-muted-foreground size-3.5 shrink-0"
                         />
+                    </button>
+                    <button
+                        v-if="list.heading === 'services' && hidden.size"
+                        type="button"
+                        class="text-muted-foreground hover:text-foreground mt-0.5 w-full px-1.5 py-1 text-left text-xs"
+                        data-palette-not-listed
+                        @click="startChoosing"
+                    >
+                        {{
+                            list.rows.length
+                                ? `${hidden.size} more not listed · choose`
+                                : 'No service chosen · choose'
+                        }}
                     </button>
                 </template>
             </template>

@@ -2,7 +2,7 @@
 
 **Where to find it:** Menu > **Workflows** > open a workflow > the step list on the left. If the list is hidden, press **Add step** at the top left of the canvas.
 
-Add the next step from the **+** at the end of a step on the canvas, and pick it from the step list on the left, grouped by what it works with. **Find a step**, at the top of the list, searches it. A step's own settings open in a panel on the right when you press the step. Each step does one thing; each call to a service is a step of its own, so a run shows which call did what.
+Add the next step from the **+** at the end of a step on the canvas, and pick it from the step list on the left, grouped by what it works with. **Find a step**, at the top of the list, searches it. Many services can be reached, so press **Choose** beside **Services** and tick the ones you use: only those are listed, on every device. A search still says how many steps match in the others, and shows them when you ask. A step's own settings open in a panel on the right when you press the step. Each step does one thing; each call to a service is a step of its own, so a run shows which call did what.
 
 ## Flow
 

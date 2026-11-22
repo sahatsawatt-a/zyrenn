@@ -274,9 +274,21 @@ final class NodeTypes
             'pictures' => 'zyrenn',
             'notes' => 'zyrenn',
             'tickets' => 'zyrenn',
+            'designs' => 'zyrenn',
             'browser' => 'zyrenn',
             'thing' => 'zyrenn',
         ];
+    }
+
+    /**
+     * The groups that are services, in the palette's order: every one not
+     * under a heading -- what a person may choose to show or hide.
+     *
+     * @return list<string>
+     */
+    public static function services(): array
+    {
+        return array_values(array_diff(array_keys(self::groups()), array_keys(self::headings())));
     }
 
     /**

@@ -23,6 +23,7 @@ import WorkflowCanvas from '@/features/workflow/components/editor/WorkflowCanvas
 import { usePresence } from '@/composables/usePresence';
 import { useSocketState } from '@/composables/useSocketState';
 import { useEditorSpace } from '@/features/workflow/composables/useEditorSpace';
+import { useChosenServices } from '@/features/workflow/composables/useChosenServices';
 import { useStepPalette } from '@/features/workflow/composables/useStepPalette';
 import { useStepSamples } from '@/features/workflow/composables/useStepSamples';
 import { useTestData } from '@/features/workflow/composables/useTestData';
@@ -77,6 +78,8 @@ const props = defineProps<{
     sections: Record<string, Record<string, string[]>>;
     // The heading each group is listed under; any other is a service
     headings: Record<string, 'general' | 'zyrenn'>;
+    // The services this person's palette shows; null for every one
+    services?: string[] | null;
     breadcrumbs: { ref_id: string; name: string }[];
     // What a run is given when its workflow sets no limits, and the most it may set
     runLimits?: RunLimitsShown;
@@ -214,6 +217,7 @@ const palette = useStepPalette({
     canvas,
 });
 const { nextFrom, paletteShown } = palette;
+const services = useChosenServices(props.services);
 
 function updateStep(patch: Parameters<typeof graph.updateStep>[1]) {
     const id = selectedId.value;
@@ -747,6 +751,8 @@ function takeTheirs() {
                     :groups="groups"
                     :sections="sections"
                     :headings="headings"
+                    :chosen="services.chosen.value"
+                    :connected="options.connections.map((one) => one.service)"
                     :after="palette.nextAfter.value"
                     :compact="compact"
                     :started="
@@ -754,6 +760,7 @@ function takeTheirs() {
                         !palette.idleStart()
                     "
                     @add="palette.addInView"
+                    @choose="services.choose"
                     @close="palette.showPalette(false)"
                     @forget="nextFrom = null"
                 />

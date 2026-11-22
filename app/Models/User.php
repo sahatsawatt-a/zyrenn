@@ -38,11 +38,12 @@ use Laravel\Sanctum\HasApiTokens;
  * @property bool $spellcheck whether the browser checks the spelling of what they write (code never)
  * @property bool $design_code whether a design opens on its text rather than the builder
  * @property list<array{key: string, label: string, thickness: float, kerf: float, colour: string, joints: bool, speed: float|null, passes: int|null}>|null $cad_materials their own laser materials
+ * @property list<string>|null $workflow_services the services their step palette shows, by group key; null for every one
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
 #[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'cad_materials'])]
+#[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token', 'cad_materials', 'workflow_services'])]
 class User extends Authenticatable implements Owner, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
@@ -92,6 +93,7 @@ class User extends Authenticatable implements Owner, PasskeyUser
             'spellcheck' => 'boolean',
             'design_code' => 'boolean',
             'cad_materials' => 'array',
+            'workflow_services' => 'array',
         ];
     }
 

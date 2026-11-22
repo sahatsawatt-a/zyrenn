@@ -111,7 +111,7 @@ class WorkflowController extends Controller
     /**
      * Open the workflow in the editor.
      */
-    public function show(Workflow $workflow): Response
+    public function show(Request $request, Workflow $workflow): Response
     {
         Gate::authorize('view', $workflow);
 
@@ -133,6 +133,8 @@ class WorkflowController extends Controller
             'groups' => NodeTypes::groups(),
             'sections' => NodeTypes::sections(),
             'headings' => NodeTypes::headings(),
+            // The services this person's palette shows; null for every one
+            'services' => $request->user()->workflow_services,
             'breadcrumbs' => self::crumbs($workflow->folder),
             // What a run is given when its workflow sets no limits, and the most it may set (#161)
             'runLimits' => RunLimits::shown(),
