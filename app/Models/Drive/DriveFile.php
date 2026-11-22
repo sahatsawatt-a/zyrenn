@@ -11,6 +11,7 @@ use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\TellsLists;
 use App\Models\Owner;
 use App\Models\User;
+use App\Support\Drive\PdfExtracting;
 use App\Support\Drive\PictureLooks;
 use App\Support\Drive\PlayableCopy;
 use App\Support\Drive\PublicFiles;
@@ -118,6 +119,11 @@ class DriveFile extends Model
                 MakeVideoMp4::dispatch($file->id)->afterCommit();
             }
 
+            // A PDF is taken apart, its text and its pictures, once it is in (#77)
+            if (PdfExtracting::wanted($file)) {
+                PdfExtracting::start($file);
+            }
+
             // A picture is looked at for "Find similar" once it is in
             if (PictureLooks::wanted($file)) {
                 MakePictureVector::dispatch($file->id)->afterCommit();
@@ -158,6 +164,7 @@ class DriveFile extends Model
             Storage::disk(self::DISK)->delete($file->path);
             PlayableCopy::forget($file);
             Thumbnails::forget($file);
+            PdfExtracting::forget($file);
         });
     }
 
@@ -238,6 +245,16 @@ class DriveFile extends Model
     }
 
     /**
+     * A PDF taken apart: its text and the pictures it holds (#77).
+     *
+     * @return HasOne<PdfExtract, $this>
+     */
+    public function pdfExtract(): HasOne
+    {
+        return $this->hasOne(PdfExtract::class, 'drive_file_id');
+    }
+
+    /**
      * Each time speech-to-text made it out, the latest first.
      *
      * @return HasMany<TranscriptRun, $this>
@@ -309,6 +326,8 @@ class DriveFile extends Model
 
         $this->transcript()->delete();
         $this->transcriptRuns()->delete();
+        $this->pdfExtract()->delete();
+        PdfExtracting::forget($this);
         Thumbnails::forget($this);
         $this->forceFill([
             'path' => $path,
@@ -465,6 +484,8 @@ class DriveFile extends Model
             ...(isset($this->edits_count) ? ['edits_count' => (int) $this->edits_count] : []),
             // Shared with anyone who has its link, and until when
             ...($this->share_token !== null ? ['shared' => $this->shared()] : []),
+            // A PDF's text and pictures, how far they have got, when the Drive is listed (#77)
+            ...($this->relationLoaded('pdfExtract') ? ['pdf' => $this->pdfExtract?->only(['state', 'kind'])] : []),
             // A recording's transcript, how far it has got, when the Drive is listed
             ...($this->relationLoaded('transcript') ? ['transcript' => $this->transcript === null ? null : [
                 ...$this->transcript->only(['state', 'progress']),

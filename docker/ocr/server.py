@@ -12,17 +12,21 @@ every glyph of a line placed glyph by glyph.
 POST /read    multipart 'file' (a picture or a PDF), optional 'lang' (tha+eng), 'pages' (the most read)
               -> {kind, page_count, pages: [{width, height, text, confidence, words: [{text, conf, box}],
                   picture (a PDF's page, as a JPEG data URI), embedded, embedded_quality}], ms}
+POST /extract -> a digital PDF taken apart: each page's own text, and the pictures it holds (#77; no OCR -- see
+              the section at the end)
 GET  /health  -> {ok, tesseract, languages}
 """
 import base64
 import io
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import time
+import uuid
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_file
 from PIL import Image, ImageOps
 
 PORT = int(os.environ.get("OCR_PORT", "3000"))
@@ -238,6 +242,204 @@ def read():
             return jsonify(error=str(problem)), 500
 
     return jsonify(kind="pdf" if is_pdf else "image", lang=lang, page_count=count, pages=pages, ms=round((time.monotonic() - started) * 1000))
+
+
+# --- A digital PDF taken apart (#77): its own text and the pictures it holds --------------------------------
+#
+# POST   /extract                    multipart 'file' (a PDF)
+#                                    -> {id, page_count, kind (digital|scanned|mixed|empty),
+#                                        pages: [{kind: text|empty|scan|ocr-layer, text}],
+#                                        pictures: [{page, width, height, ext}], ms}
+# GET    /extracts/<id>/pictures/<n> the n-th picture held in the PDF (from 0), as it was put in
+# DELETE /extracts/<id>              its work let go of, once the app has taken the pictures
+#
+# Only what was made digitally: no page is read by OCR here (that is left to the Lab). Each way was measured
+# against checked answers on 59 PDFs from Chrome and LibreOffice in five Thai fonts, English, and a real 2006
+# Gazette (~/zyrenn-lab-work/pdf-extract, note "PDF extraction: what was measured"):
+# - Text: PyMuPDF in the order the PDF holds it, with Thai a font kept as private glyphs put back -- 0.16% of
+#   characters wrong, where pdftotext with AcadeSK's clean-up got 7.0%, sorting by position 6.7%, pypdfium2 2.6%
+#   and pdfplumber 14%. The clean-up made nothing better, and spacing a little worse, so it is not used.
+# - Each page judged alone (42 of 42 right; a whole-document guess, AcadeSK's, 16): words of its own; empty; a
+#   scan (a picture, or words turned into shapes, with no text); or a scan with an earlier OCR's words hidden
+#   in it, which are not taken as the page's own.
+# - Pictures: each one's own bytes when a browser shows them as they are (JPEG, PNG in RGB or grey) -- exact,
+#   and smallest; otherwise (CMYK, other colours, a soft mask) decoded once to PNG with its transparency kept.
+#   Re-saving all as JPEG (AcadeSK) lost transparency and quality; pdfimages lost transparency too.
+
+EXTRACTS = os.environ.get("OCR_EXTRACTS", "/tmp/extracts")
+# Pictures held in a PDF: smaller than this on a side are rules and dots, not pictures
+PICTURE_SMALLEST = 60
+PICTURES_MOST = 300
+_EXTRACT_ID = re.compile(r"[0-9a-f]{32}")
+
+
+def page_kind(page, text: str) -> str:
+    """What a page is, from what it holds: its own words, nothing, a scan, or a scan with an OCR layer."""
+    import pymupdf
+
+    letters = len(re.sub(r"\s", "", text))
+    covered = min(1.0, sum(abs(pymupdf.Rect(i["bbox"]) & page.rect) for i in page.get_image_info()) / abs(page.rect))
+
+    if letters == 0:
+        # Nothing at all; or a picture, or words drawn as shapes, with no text to take
+        return "empty" if covered < 0.05 and len(page.get_drawings()) < 50 else "scan"
+
+    spans = page.get_texttrace()
+    hidden = sum(len(s["chars"]) for s in spans if s.get("type") == 3)
+
+    if hidden >= 0.5 * max(1, sum(len(s["chars"]) for s in spans)):
+        return "ocr-layer"
+
+    if covered >= 0.9:
+        # One picture over the whole page: a scan, with an OCR layer drawn behind it when it has many words
+        return "ocr-layer" if letters >= 50 else "scan"
+
+    return "text" if quality(text.strip()) >= 0.85 else "scan"
+
+
+def held_pictures(doc, folder: str) -> list[dict]:
+    import pymupdf
+
+    os.makedirs(folder, exist_ok=True)
+    masks = {info[1] for page in doc for info in page.get_images(full=True) if info[1]}
+    seen, found = set(), []
+
+    for page in doc:
+        for info in page.get_images(full=True):
+            xref, smask = info[0], info[1]
+
+            if xref in seen or xref in masks or len(found) >= PICTURES_MOST:
+                continue
+
+            seen.add(xref)
+
+            try:
+                got = doc.extract_image(xref)
+
+                if not got or min(got["width"], got["height"]) < PICTURE_SMALLEST:
+                    continue
+
+                ext = got["ext"].replace("jpeg", "jpg")
+
+                if ext in ("jpg", "png") and got.get("colorspace", 3) in (1, 3) and not smask:
+                    with open(os.path.join(folder, f"{len(found)}.{ext}"), "wb") as fh:
+                        fh.write(got["image"])
+                else:
+                    pix = pymupdf.Pixmap(doc, xref)
+
+                    if pix.n - pix.alpha > 3:
+                        pix = pymupdf.Pixmap(pymupdf.csRGB, pix)
+
+                    if smask:
+                        pix = pymupdf.Pixmap(pix, pymupdf.Pixmap(doc, smask))
+
+                    ext = "png"
+                    pix.save(os.path.join(folder, f"{len(found)}.png"))
+
+                found.append({"page": page.number + 1, "width": got["width"], "height": got["height"], "ext": ext})
+            except Exception:  # noqa: BLE001 -- a picture MuPDF can't decode is left out
+                continue
+
+    return found
+
+
+def extract_dir(extract_id: str) -> str:
+    if not _EXTRACT_ID.fullmatch(extract_id):
+        raise ValueError("No such extract")
+
+    return os.path.join(EXTRACTS, extract_id)
+
+
+def sweep_extracts() -> None:
+    """Extracts the app never came back for, let go of after an hour."""
+    if not os.path.isdir(EXTRACTS):
+        return
+
+    for name in os.listdir(EXTRACTS):
+        path = os.path.join(EXTRACTS, name)
+
+        if time.time() - os.path.getmtime(path) > 3600:
+            shutil.rmtree(path, ignore_errors=True)
+
+
+@app.post("/extract")
+def extract():
+    import pymupdf
+
+    if "file" not in request.files:
+        return jsonify(error="No file"), 400
+
+    sweep_extracts()
+    started = time.monotonic()
+    extract_id = uuid.uuid4().hex
+    work = extract_dir(extract_id)
+    os.makedirs(work)
+    src = os.path.join(work, "in.pdf")
+    request.files["file"].save(src)
+
+    try:
+        with open(src, "rb") as fh:
+            if fh.read(5) != b"%PDF-":
+                raise ValueError("Not a PDF")
+
+        try:
+            doc = pymupdf.open(src)
+        except Exception as problem:  # noqa: BLE001
+            raise ValueError(f"Not a PDF this can read: {problem}") from problem
+
+        if doc.needs_pass:
+            raise ValueError("The PDF is locked with a password")
+
+        with doc:
+            pages = []
+
+            for page in doc:
+                text = thai_pua(page.get_text())
+                kind = page_kind(page, text)
+                pages.append({"kind": kind, "text": text.strip() if kind == "text" else ""})
+
+            pictures = held_pictures(doc, os.path.join(work, "pictures"))
+            count = len(doc)
+
+        os.remove(src)
+    except ValueError as problem:
+        shutil.rmtree(work, ignore_errors=True)
+        return jsonify(error=str(problem)), 422
+    except Exception as problem:  # noqa: BLE001 -- said back, the work let go of
+        shutil.rmtree(work, ignore_errors=True)
+        return jsonify(error=str(problem)[-500:]), 500
+
+    kinds = {p["kind"] for p in pages} - {"empty"}
+    kind = "empty" if not kinds else "digital" if kinds == {"text"} else "mixed" if "text" in kinds else "scanned"
+
+    return jsonify(id=extract_id, page_count=count, kind=kind, pages=pages, pictures=pictures,
+                   ms=round((time.monotonic() - started) * 1000))
+
+
+@app.get("/extracts/<extract_id>/pictures/<int:n>")
+def extract_picture(extract_id: str, n: int):
+    try:
+        folder = os.path.join(extract_dir(extract_id), "pictures")
+    except ValueError:
+        return jsonify(error="No such extract"), 404
+
+    for ext, mime in (("jpg", "image/jpeg"), ("png", "image/png")):
+        path = os.path.join(folder, f"{n}.{ext}")
+
+        if os.path.isfile(path):
+            return send_file(path, mimetype=mime)
+
+    return jsonify(error="No such picture"), 404
+
+
+@app.delete("/extracts/<extract_id>")
+def extract_forget(extract_id: str):
+    try:
+        shutil.rmtree(extract_dir(extract_id), ignore_errors=True)
+    except ValueError:
+        return jsonify(error="No such extract"), 404
+
+    return "", 204
 
 
 if __name__ == "__main__":

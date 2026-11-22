@@ -18,6 +18,7 @@ Pick a file with **Drop a file here, or** choose one, or use **From the Drive**.
 | **Speech**    | A recording made into words, with timings and language           |
 | **Text**      | Words read from a picture or PDF, each boxed by how sure it is   |
 | **Documents** | How well different methods read a document                       |
+| **PDF**       | A digital PDF's own words, page by page, and the pictures in it  |
 | **Voice**     | Turning words into speech, or your own voice                     |
 | **Videos**    | A video from a link downloaded into your Drive                   |
 | **Live**      | Reading a resistor's colour bands from a camera or photo         |
@@ -34,6 +35,12 @@ Give it **A recording**, or **Record** one. You see the words as they come, wher
 ## Text and Documents
 
 Give it **A picture or a PDF**. **Text** boxes each word by how sure it is. For a PDF with its own text, you can compare that with what's read from the page. **Documents** compares methods, under **Choose a method**. Use **The page before** and **The page after** to move through a PDF.
+
+## PDF
+
+Give it **A PDF** and press **Take it apart**. It does what the Drive does with a PDF: each page's own words, and every picture inside it. The line above the result says what the PDF is (such as **Digital, with some scanned pages**), how many pages and pictures it has, and how long it took.
+
+**Text** shows the words page by page. A page that is a scan says so instead, because its words aren't text and scans aren't read yet. **Pictures** shows each picture with the page it is on; press one to see it large. **Copy the text** copies all of it.
 
 ## Voice
 

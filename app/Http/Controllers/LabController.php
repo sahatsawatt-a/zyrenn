@@ -34,7 +34,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class LabController extends Controller
 {
     // Live (the camera) needs no model here: the browser reads it
-    private const TABS = ['pictures', 'speech', 'text', 'documents', 'voice', 'videos', 'live', 'hands', 'animation'];
+    private const TABS = ['pictures', 'speech', 'text', 'documents', 'pdf', 'voice', 'videos', 'live', 'hands', 'animation'];
 
     /** How big a file each takes, in kilobytes. */
     private const PICTURE_KB = 20 * 1024;
@@ -58,7 +58,7 @@ class LabController extends Controller
         return Inertia::render('lab/Index', [
             'tab' => in_array($tab, self::TABS, true) ? $tab : 'pictures',
             // Which models this machine has
-            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'voice' => Tts::on(), 'videos' => VideoDownloader::on(), 'live' => true, 'hands' => true, 'animation' => true],
+            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'pdf' => Ocr::on(), 'voice' => Tts::on(), 'videos' => VideoDownloader::on(), 'live' => true, 'hands' => true, 'animation' => true],
             'languages' => Ocr::LANGUAGES,
         ]);
     }
@@ -155,6 +155,64 @@ class LabController extends Controller
         } catch (RuntimeException $e) {
             return response()->json(['message' => $e->getMessage().'.'], 502);
         }
+    }
+
+    /**
+     * A digital PDF taken apart, as the Drive does it (#77): each page's own
+     * text or what the page is instead (empty, a scan, an old OCR layer), and
+     * the pictures it holds, which the page then fetches through pdfPicture
+     * from the reader's own short-lived copy. Nothing is read by OCR, and
+     * nothing is kept here.
+     */
+    public function pdf(Request $request): JsonResponse
+    {
+        abort_unless(Ocr::on(), 422, 'Reading PDFs is not set up on this machine.');
+
+        $document = $this->given($request, 'document', self::DOCUMENT_KB, bytes: false);
+        $started = microtime(true);
+
+        try {
+            $got = Ocr::extract($document['path'], $document['name']);
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage().'.'], 422);
+        }
+
+        // Each picture with where the page fetches it from
+        $pictures = [];
+
+        foreach (array_values((array) ($got['pictures'] ?? [])) as $n => $picture) {
+            $pictures[] = [...(array) $picture, 'url' => route('lab.pdf.picture', ['extract' => $got['id'], 'n' => $n], absolute: false)];
+        }
+
+        return response()->json([
+            'kind' => $got['kind'] ?? null,
+            'page_count' => $got['page_count'] ?? null,
+            'pages' => $got['pages'] ?? [],
+            'pictures' => $pictures,
+            'ms' => (int) round((microtime(true) - $started) * 1000),
+        ]);
+    }
+
+    /** One picture of a PDF read in the Lab, from the reader's copy (let go of within the hour). */
+    public function pdfPicture(string $extract, int $n): StreamedResponse
+    {
+        abort_unless(Ocr::on() && preg_match('/^[0-9a-f]{32}$/', $extract), 404);
+
+        $temp = tempnam(sys_get_temp_dir(), 'labpdf');
+
+        try {
+            Ocr::picture($extract, $n, $temp);
+        } catch (RuntimeException) {
+            @unlink($temp);
+            abort(404);
+        }
+
+        $type = mime_content_type($temp) ?: 'application/octet-stream';
+
+        return response()->stream(function () use ($temp) {
+            readfile($temp);
+            @unlink($temp);
+        }, 200, ['Content-Type' => $type, 'Cache-Control' => 'private, max-age=3600']);
     }
 
     /**

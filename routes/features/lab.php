@@ -23,6 +23,8 @@ Route::middleware(['auth', 'verified'])->prefix('lab')->name('lab.')->group(func
     Route::get('videos', [LabVideoController::class, 'index'])->name('videos');
     Route::post('videos/{download}/stop', [LabVideoController::class, 'stop'])->name('videos.stop');
     Route::delete('videos/{download}', [LabVideoController::class, 'destroy'])->name('videos.destroy');
+    // A digital PDF taken apart (#77): one of its pictures, from the reader's short-lived copy
+    Route::get('pdf/{extract}/pictures/{n}', [LabController::class, 'pdfPicture'])->where('extract', '[0-9a-f]{32}')->whereNumber('n')->name('pdf.picture');
     Route::get('documents/pages/{page}/picture', [LabController::class, 'documentsPicture'])->where('page', '[A-Za-z0-9\-]+')->name('documents.picture');
 
     Route::middleware('throttle:30,1')->group(function () {
@@ -30,6 +32,7 @@ Route::middleware(['auth', 'verified'])->prefix('lab')->name('lab.')->group(func
         Route::post('speech', [LabController::class, 'speech'])->name('speech');
         Route::post('text', [LabController::class, 'text'])->name('text');
         Route::post('documents/read', [LabController::class, 'documentsRead'])->name('documents.read');
+        Route::post('pdf', [LabController::class, 'pdf'])->name('pdf');
         Route::post('videos/look', [LabVideoController::class, 'look'])->name('videos.look');
         Route::post('videos', [LabVideoController::class, 'store'])->name('videos.store');
         Route::post('voice/speak', [LabVoiceController::class, 'speak'])->name('voice.speak');

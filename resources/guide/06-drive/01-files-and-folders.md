@@ -20,7 +20,7 @@ The search box under the title (**Search file and folder names in your Drive**) 
 
 ## Open them
 
-Click a picture to see it full size, a video to play it, and a PDF to read it. The menu on a file's card has **View**, **Play** or **Open** (whichever fits the file), and **Download**, which saves the file to your computer. For a picture it also has **Edit photo** (not shown to project viewers) and, if your install has the picture service, **Find similar**. For a sound or a video it has **Edit sound** or **Edit video**, and, if your install has speech-to-text, **Transcribe** or **Transcript**. Those are explained below.
+Click a picture to see it full size, a video to play it, and a PDF to read it. The menu on a file's card has **View**, **Play** or **Open** (whichever fits the file), and **Download**, which saves the file to your computer. For a picture it also has **Edit photo** (not shown to project viewers) and, if your install has the picture service, **Find similar**. For a sound or a video it has **Edit sound** or **Edit video**, and, if your install has speech-to-text, **Transcribe** or **Transcript**. For a PDF it has **Text and pictures**. Those are explained below.
 
 ## Find similar pictures
 
@@ -38,6 +38,26 @@ When you will not see it:
 - It is not offered for SVG drawings.
 - If the service is on but not answering, the banner says **Pictures can’t be compared right now: the picture model isn’t answering.** Try again later.
 - It looks only in the same Drive: your own, or the project's you are in.
+
+## A PDF's text and pictures
+
+**Where to find it:** Menu > **Drive** > the three dots on a PDF > **Text and pictures**.
+
+When a PDF comes into the Drive, its text and the pictures in it are taken out by themselves, in a few seconds. **Search** then finds the PDF by its words, and a knowledge base reads them.
+
+The box has two tabs:
+
+- **Text:** each page's words, under **Page 1**, **Page 2** and so on. **Copy the text** copies all of it.
+- **Pictures:** each picture the PDF holds, with the page it is on and its size. Press one to see it large. **Save the pictures to the Drive** puts them in a new folder beside the PDF, named after it, such as **Price list pictures**.
+
+Its words are only the ones the PDF was made with. A page that is a scan or a photo has no words of its own, so it says so instead and is left. Reading scans comes later. A scan that another program has already read keeps that program's words hidden inside it; those are left too, because they are often wrong.
+
+**Read again** at the foot takes it out once more. It is only there for people who can change the Drive.
+
+Keep in mind:
+
+- It needs the text reader, a separate service that may be switched off on your install. When it is off, the box says **Reading PDFs isn't set up on this machine.** Ask whoever runs your install.
+- A PDF locked with a password can't be read.
 
 ## Transcribe a recording
 

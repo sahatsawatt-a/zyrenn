@@ -2,6 +2,8 @@ import { owned } from './projects';
 import { xsrfToken } from './utils';
 import { pick } from '@/routes/drive';
 import { link, original, photoEdit, store } from '@/routes/drive/files';
+import * as pdfRoutes from '@/routes/drive/files/pdf';
+import * as pdfPictureRoutes from '@/routes/drive/files/pdf/pictures';
 import * as transcriptRoutes from '@/routes/drive/files/transcript';
 import { store as photoEditStore } from '@/routes/drive/photo-edits';
 import { pick as projectPick } from '@/routes/projects/drive';
@@ -44,6 +46,8 @@ export type DriveFile = {
     // Only in an upload's answer: the same bytes already in the Drive
     same_as?: { ref_id: string; name: string; folder: string | null } | null;
     // Only in the Drive's own listing: a recording's transcript, how far it has got
+    // A PDF's text and pictures, how far they have got (#77)
+    pdf?: { state: TranscriptState; kind: PdfKind | null } | null;
     transcript?: {
         state: TranscriptState;
         progress: number;
@@ -499,6 +503,78 @@ export async function transcriptToNote(
 
     if (!response.ok) {
         throw new Error('Couldn’t save it as a note.');
+    }
+
+    return response.json();
+}
+
+// ------------------------------------------------------------------ PDFs (#77)
+// A digital PDF's own text, page by page, and the pictures it holds
+// (PdfExtract::card). No page is read by OCR: a scan is said to be one.
+
+export type PdfKind = 'digital' | 'mixed' | 'scanned' | 'empty';
+
+export type PdfPageKind = 'text' | 'empty' | 'scan' | 'ocr-layer';
+
+export type PdfExtract = {
+    state: TranscriptState;
+    kind: PdfKind | null;
+    page_count: number | null;
+    pages: { kind: PdfPageKind; text: string }[];
+    pictures: { page: number; width: number; height: number; ext: string }[];
+    error: string | null;
+    finished_at: string | null;
+};
+
+/** What was taken from a PDF, and whether this machine can take it. */
+export async function pdfExtract(
+    ref: string,
+): Promise<{ pdf: PdfExtract | null; on: boolean }> {
+    const response = await fetch(pdfRoutes.show.url(ref), {
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok) {
+        throw new Error('Couldn’t load what was taken from the PDF.');
+    }
+
+    return response.json();
+}
+
+/** Takes a PDF's text and pictures out, again if it was. */
+export async function extractPdf(ref: string): Promise<PdfExtract> {
+    const response = await fetch(pdfRoutes.store.url(ref), {
+        method: 'POST',
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok && response.status !== 409) {
+        throw new Error(
+            (await response.json().catch(() => null))?.message ??
+                'Couldn’t start reading the PDF.',
+        );
+    }
+
+    return (await response.json()).pdf;
+}
+
+export const pdfPicture = (ref: string, n: number) =>
+    pdfRoutes.picture.url({ file: ref, n });
+
+/** Puts a PDF's pictures into the Drive, in a folder beside it. */
+export async function keepPdfPictures(
+    ref: string,
+): Promise<{ folder: { ref_id: string; name: string }; count: number }> {
+    const response = await fetch(pdfPictureRoutes.store.url(ref), {
+        method: 'POST',
+        headers: jsonHeaders(),
+    });
+
+    if (!response.ok) {
+        throw new Error(
+            (await response.json().catch(() => null))?.message ??
+                'Couldn’t put the pictures in the Drive.',
+        );
     }
 
     return response.json();

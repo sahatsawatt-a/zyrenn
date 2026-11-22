@@ -3,6 +3,7 @@
 namespace App\Support\Knowledge;
 
 use App\Models\Drive\DriveFile;
+use App\Models\Drive\PdfExtract;
 use App\Models\Drive\Transcript;
 use App\Models\Folder;
 use App\Models\Knowledge\KnowledgeBase;
@@ -150,20 +151,22 @@ final class Sources
     {
         $folders = self::under($owner->driveFolders(), $path);
 
-        // Text files, and recordings by what they say (#76)
+        // Text files, recordings by what they say (#76), and PDFs by their words (#77)
         $files = $owner->driveFiles()
             ->when($folders !== null, fn ($query) => $query->whereIn('folder_id', $folders))
             ->where(fn ($query) => $query->where('mime', 'like', 'text/%')->orWhereIn('mime', self::TEXT_MIMES)
+                ->orWhereHas('pdfExtract', fn ($pdf) => $pdf->where('state', PdfExtract::DONE)->whereNotNull('text'))
                 // A project's recordings once their words are checked: what it answers others with
                 ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)
                     ->when($owner instanceof Project, fn ($checked) => $checked->whereNotNull('truth_checked_at'))))
-            ->with('transcript')
+            ->with(['transcript', 'pdfExtract'])
             ->orderBy('id')
             ->lazy();
 
         foreach ($files as $file) {
             /** @var DriveFile $file */
             $read = match (true) {
+                $file->pdfExtract?->state === PdfExtract::DONE => mb_strcut((string) $file->pdfExtract->text, 0, self::MAX_FILE_BYTES, 'UTF-8'),
                 $file->transcript?->state === Transcript::DONE => $owner instanceof Project && ! $file->transcript->checked()
                     ? ''
                     : mb_strcut((string) $file->transcript->words(), 0, self::MAX_FILE_BYTES, 'UTF-8'),

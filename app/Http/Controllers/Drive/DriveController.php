@@ -6,6 +6,7 @@ use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
+use App\Models\Drive\PdfExtract;
 use App\Models\Drive\Transcript;
 use App\Models\Project;
 use App\Support\Dino\Dino;
@@ -74,12 +75,13 @@ class DriveController extends Controller
             : null;
 
         $files = $similar !== null ? $similar['files'] : $owner->driveFiles()
-            ->with(['source:id,ref_id,name,user_id,project_id', 'transcript:id,drive_file_id,state,progress,truth_checked_at'])
+            ->with(['source:id,ref_id,name,user_id,project_id', 'transcript:id,drive_file_id,state,progress,truth_checked_at', 'pdfExtract:id,drive_file_id,state,kind'])
             ->withCount('edits')
             ->when(! $searching, fn ($files) => $files->where('folder_id', $folder?->id))
-            // By its name, or a recording by what it says
+            // By its name, a recording by what it says, or a PDF by its words (#77)
             ->when($searching, fn ($files) => $files->where(fn ($found) => $found
                 ->whereLike('name', "%{$query}%")
+                ->orWhereHas('pdfExtract', fn ($pdf) => $pdf->where('state', PdfExtract::DONE)->whereLike('text', "%{$query}%"))
                 ->orWhereHas('transcript', fn ($transcript) => $transcript->where('state', Transcript::DONE)
                     // Someone who can only look finds it once it is checked to the end
                     ->when(! $mayChange, fn ($checked) => $checked->whereNotNull('truth_checked_at'))

@@ -10,6 +10,7 @@ use App\Http\Controllers\Drive\DriveUploadLinkController;
 use App\Http\Controllers\Drive\DriveZipController;
 use App\Http\Controllers\Drive\MediaController;
 use App\Http\Controllers\Drive\MediaEditController;
+use App\Http\Controllers\Drive\PdfExtractController;
 use App\Http\Controllers\Drive\PhotoEditController;
 use App\Http\Controllers\Drive\TranscriptController;
 use Illuminate\Support\Facades\Route;
@@ -67,6 +68,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('files/{file}/poster', [MediaEditController::class, 'poster'])->name('files.poster');
         Route::get('files/{file}/thumb', [DriveFileController::class, 'thumb'])->name('files.thumb');
         Route::get('media-edits/{render}', [MediaEditController::class, 'show'])->name('media-edits.show');
+        // A digital PDF's own text and the pictures it holds (#77)
+        Route::get('files/{file}/pdf', [PdfExtractController::class, 'show'])->name('files.pdf.show');
+        Route::post('files/{file}/pdf', [PdfExtractController::class, 'store'])->middleware('throttle:20,1')->name('files.pdf.store');
+        Route::get('files/{file}/pdf/pictures/{n}', [PdfExtractController::class, 'picture'])->whereNumber('n')->name('files.pdf.picture');
+        Route::post('files/{file}/pdf/pictures', [PdfExtractController::class, 'keepPictures'])->middleware('throttle:10,1')->name('files.pdf.pictures.store');
         // A recording's words (#76)
         Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');
         Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])

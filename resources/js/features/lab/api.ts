@@ -473,3 +473,36 @@ export async function forgetVideo(ref: string): Promise<void> {
         throw await refused(response, 'Couldn’t take it off the list.');
     }
 }
+
+// ------------------------------------------------------------------ PDF
+// A digital PDF taken apart, as the Drive does it (#77): each page's own text
+// or what the page is instead, and the pictures it holds. No OCR; nothing kept.
+
+export type PdfRead = {
+    kind: 'digital' | 'mixed' | 'scanned' | 'empty' | null;
+    page_count: number | null;
+    pages: { kind: 'text' | 'empty' | 'scan' | 'ocr-layer'; text: string }[];
+    pictures: {
+        page: number;
+        width: number;
+        height: number;
+        ext: string;
+        url: string;
+    }[];
+    ms: number;
+};
+
+/** A PDF of this device's or the Drive's, taken apart. */
+export async function readPdf(document: LabPick): Promise<PdfRead> {
+    const response = await fetch(lab.pdf.url(), {
+        method: 'POST',
+        headers: headers(),
+        body: form({ document }),
+    });
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t read the PDF.');
+    }
+
+    return response.json();
+}

@@ -3,6 +3,7 @@ import { Head, router } from '@inertiajs/vue3';
 import {
     AudioLines,
     Clapperboard,
+    FileSearch,
     FileText,
     FlaskConical,
     Image,
@@ -20,6 +21,7 @@ import LabAnimation from '@/features/lab/components/LabAnimation.vue';
 import LabDocuments from '@/features/lab/components/LabDocuments.vue';
 import LabHands from '@/features/lab/components/LabHands.vue';
 import LabLive from '@/features/lab/components/LabLive.vue';
+import LabPdf from '@/features/lab/components/LabPdf.vue';
 import LabPictures from '@/features/lab/components/LabPictures.vue';
 import LabSpeech from '@/features/lab/components/LabSpeech.vue';
 import LabText from '@/features/lab/components/LabText.vue';
@@ -32,6 +34,7 @@ type Tab =
     | 'speech'
     | 'text'
     | 'documents'
+    | 'pdf'
     | 'voice'
     | 'videos'
     | 'live'
@@ -80,6 +83,12 @@ const TABS = [
         label: 'Documents',
         icon: FileText,
         test: 'lab-tab-documents',
+    },
+    {
+        value: 'pdf' as const,
+        label: 'PDF',
+        icon: FileSearch,
+        test: 'lab-tab-pdf',
     },
     {
         value: 'voice' as const,
@@ -138,6 +147,11 @@ const OVERLAY: Record<
         file: 'docker/layout/compose.yml',
         env: 'LAYOUT_URL',
     },
+    pdf: {
+        name: 'The PDF reader (the text reader service)',
+        file: 'docker/ocr/compose.yml',
+        env: 'OCR_URL',
+    },
     voice: {
         name: 'Text-to-speech',
         file: 'docker/tts/compose.yml',
@@ -190,6 +204,7 @@ const OVERLAY: Record<
         <LabSpeech v-else-if="tab === 'speech'" />
         <LabText v-else-if="tab === 'text'" :languages="languages" />
         <LabDocuments v-else-if="tab === 'documents'" />
+        <LabPdf v-else-if="tab === 'pdf'" />
         <LabLive v-else-if="tab === 'live'" />
         <LabVideos v-else-if="tab === 'videos'" />
         <LabHands v-else-if="tab === 'hands'" />

@@ -24,6 +24,7 @@ import ItemActions from '@/components/folders/ItemActions.vue';
 import PhotoEditor from '@/components/photo/PhotoEditor.vue';
 import MediaEditor from '@/components/media-editor/MediaEditor.vue';
 import FileShareDialog from '@/features/drive/components/FileShareDialog.vue';
+import PdfDialog from '@/features/drive/components/PdfDialog.vue';
 import TranscriptDialog from '@/features/drive/components/TranscriptDialog.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { DriveFile } from '@/lib/drive';
@@ -94,6 +95,15 @@ const recording = computed(
         (props.file.kind === 'audio' || props.file.kind === 'video'),
 );
 const transcriptState = computed(() => props.file.transcript?.state ?? null);
+
+// A PDF's own text and the pictures it holds (#77), read in a dialog
+const isPdf = computed(
+    () =>
+        props.file.mime === 'application/pdf' ||
+        props.file.name.toLowerCase().endsWith('.pdf'),
+);
+const readingPdf = ref(false);
+const readPdf = () => setTimeout(() => (readingPdf.value = true));
 
 // A video's poster can't be made when the media service is away
 const posterFailed = ref(false);
@@ -366,6 +376,13 @@ const shared = ref(props.file.shared ?? null);
                     <ScrollText /> Transcribe
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                    v-if="isPdf"
+                    data-test="pdf-text-and-pictures"
+                    @select="readPdf"
+                >
+                    <FileText /> Text and pictures
+                </DropdownMenuItem>
+                <DropdownMenuItem
                     v-if="similarOffered"
                     data-test="find-similar"
                     @select="$emit('similar')"
@@ -391,6 +408,8 @@ const shared = ref(props.file.shared ?? null);
             :file="{ ...file, shared }"
             @changed="shared = $event ?? null"
         />
+
+        <PdfDialog v-if="readingPdf" v-model:open="readingPdf" :file="file" />
 
         <TranscriptDialog
             v-if="reading"
