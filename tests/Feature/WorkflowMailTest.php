@@ -218,6 +218,7 @@ class WorkflowMailTest extends TestCase
         $run = $workflow->runs()->sole();
         $this->assertSame(RunStatus::Succeeded, $run->status, (string) json_encode($run->steps()->pluck('error')));
         $this->assertSame([['index' => 0, 'name' => 'logo.png', 'inline' => true], ['index' => 1, 'name' => 'order.pdf', 'inline' => false]], array_map(fn ($one) => ['index' => $one['index'], 'name' => $one['name'], 'inline' => $one['inline']], $run->trigger_data['attachments']));
+        $this->assertSame(1, $run->trigger_data['attached'], 'the logo shown in its words is not counted as sent');
 
         // The one attached, not the logo shown in its words
         $file = $user->driveFiles()->sole();

@@ -37,6 +37,18 @@ final class MailMessage
             $text = trim(html_entity_decode(strip_tags((string) preg_replace(['/<(br|\/p|\/div|\/li|\/h\d)\b[^>]*>/i', '/<(style|script)\b.*?<\/\1>/is'], ["\n", ''], $html)), ENT_QUOTES | ENT_HTML5));
         }
 
+        $attachments = $whole ? array_map(
+            fn (IMessagePart $part, int $index) => [
+                'index' => $index,
+                'name' => self::nameOf($part, $index),
+                'type' => strtolower((string) $part->getContentType('application/octet-stream')),
+                'size' => strlen((string) $part->getBinaryContentStream()?->getContents()),
+                'inline' => strtolower((string) $part->getContentDisposition()) === 'inline',
+            ],
+            self::attached($message),
+            array_keys(self::attached($message)),
+        ) : [];
+
         $from = self::addresses($message, 'from')[0] ?? ['email' => '', 'name' => ''];
         $date = $message->getHeader('date');
 
@@ -59,17 +71,9 @@ final class MailMessage
             'size' => $size,
             // Larger than is read: only its head came, so its words and attachments are not here
             'too_big' => ! $whole,
-            'attachments' => $whole ? array_map(
-                fn (IMessagePart $part, int $index) => [
-                    'index' => $index,
-                    'name' => self::nameOf($part, $index),
-                    'type' => strtolower((string) $part->getContentType('application/octet-stream')),
-                    'size' => strlen((string) $part->getBinaryContentStream()?->getContents()),
-                    'inline' => strtolower((string) $part->getContentDisposition()) === 'inline',
-                ],
-                self::attached($message),
-                array_keys(self::attached($message)),
-            ) : [],
+            'attachments' => $attachments,
+            // Files sent with it, not pictures shown in its words: what "Those attached" keeps
+            'attached' => count(array_filter($attachments, fn (array $each) => ! $each['inline'])),
         ];
     }
 
