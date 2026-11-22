@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { LoaderCircle, Upload } from '@lucide/vue';
+import { HardDrive, LoaderCircle, Upload } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -20,6 +20,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { useTableStore } from '@/features/tables/composables/useTableStore';
+import { listDriveMedia } from '@/lib/drive';
+import type { DriveFile } from '@/lib/drive';
+import { xsrfToken } from '@/lib/utils';
+import { importSheet } from '@/routes/tables';
 import type { ColumnMeta } from '@/types';
 import {
     MOST_ROWS,
@@ -32,7 +36,9 @@ import {
 
 // A spreadsheet brought into the table: its columns matched by name to the
 // table's, each one chosen again here, or added as a new field, or left out.
-// The rows go at the end, and one undo takes them all back.
+// The rows go at the end, and one undo takes them all back. A CSV is read
+// here; a book (Excel, OpenDocument, Numbers) by the server, from the
+// device or the Drive, and its sheet chosen first.
 const open = defineModel<boolean>('open', { required: true });
 
 const store = useTableStore();
@@ -49,6 +55,14 @@ const lines = ref<string[][]>([]);
 const choices = ref<string[]>([]);
 const busy = ref(false);
 const tooMany = ref(false);
+// A book's sheets, each its rows as words; the one chosen
+const sheets = ref<{ name: string; rows: string[][] }[]>([]);
+const sheetAt = ref('0');
+const reading = ref(false);
+// Spreadsheets in the Drive, to bring one in from there
+const fromDrive = ref(false);
+const driveFiles = ref<DriveFile[]>([]);
+const driveQuery = ref('');
 
 watch(open, (isOpen) => {
     if (isOpen) {
@@ -59,8 +73,90 @@ watch(open, (isOpen) => {
         lines.value = [];
         choices.value = [];
         tooMany.value = false;
+        sheets.value = [];
+        sheetAt.value = '0';
+        fromDrive.value = false;
     }
 });
+
+const PLAIN = /\.(csv|tsv|txt)$/i;
+
+/** A book's sheets read by the server: a file sent, or one in the Drive. */
+async function readBook(body: FormData, name: string): Promise<void> {
+    reading.value = true;
+
+    try {
+        const response = await fetch(importSheet.url(store.activeTable.value), {
+            method: 'POST',
+            headers: {
+                Accept: 'application/json',
+                'X-Requested-With': 'XMLHttpRequest',
+                'X-XSRF-TOKEN': xsrfToken(),
+            },
+            body,
+        });
+
+        if (!response.ok) {
+            throw new Error(
+                (await response.json().catch(() => null))?.message ??
+                    'Couldn’t read that spreadsheet.',
+            );
+        }
+
+        const got = (await response.json()).sheets as typeof sheets.value;
+
+        if (!got.some((sheet) => sheet.rows.length)) {
+            toast.error('That spreadsheet is empty.');
+
+            return;
+        }
+
+        sheets.value = got;
+        fileName.value = name;
+        // The first sheet with anything on it
+        sheetAt.value = String(
+            Math.max(
+                0,
+                got.findIndex((sheet) => sheet.rows.length),
+            ),
+        );
+        useSheet();
+    } catch (error) {
+        toast.error((error as Error).message);
+    } finally {
+        reading.value = false;
+    }
+}
+
+function useSheet(): void {
+    parsed.value = sheets.value[Number(sheetAt.value)]?.rows ?? [];
+    layout();
+}
+
+watch(sheetAt, () => sheets.value.length && useSheet());
+
+async function listDrive(): Promise<void> {
+    try {
+        driveFiles.value = (
+            await listDriveMedia('any', driveQuery.value.trim())
+        ).filter((file) => file.sheet);
+    } catch (error) {
+        toast.error((error as Error).message);
+    }
+}
+
+function openDrive(): void {
+    fromDrive.value = !fromDrive.value;
+
+    if (fromDrive.value) void listDrive();
+}
+
+function pickDrive(file: DriveFile): void {
+    const body = new FormData();
+    body.append('drive', file.ref_id);
+    fromDrive.value = false;
+    void readBook(body, file.name);
+}
 
 const columns = computed(() => store.columns.value.filter(takesWords));
 
@@ -71,6 +167,14 @@ async function read(event: Event) {
         return;
     }
 
+    if (!PLAIN.test(file.name)) {
+        const body = new FormData();
+        body.append('file', file);
+
+        return readBook(body, file.name);
+    }
+
+    sheets.value = [];
     const rows = parseCsv(await file.text());
 
     if (!rows.length) {
@@ -183,7 +287,7 @@ async function bring() {
             data-test="table-import-dialog"
         >
             <DialogHeader>
-                <DialogTitle>Import a CSV file</DialogTitle>
+                <DialogTitle>Import a spreadsheet</DialogTitle>
                 <DialogDescription>
                     Its first line is taken as the names of its columns, unless
                     you say it holds none. The rows go at the end of this table,
@@ -192,21 +296,93 @@ async function bring() {
                 </DialogDescription>
             </DialogHeader>
 
-            <label
-                class="hover:bg-muted flex cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-3 text-sm"
-            >
-                <Upload class="size-4 shrink-0" />
-                <span class="truncate">{{
-                    fileName || 'Choose a file: CSV or tab-separated'
-                }}</span>
+            <div class="flex gap-2">
+                <label
+                    class="hover:bg-muted flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-md border border-dashed px-3 py-3 text-sm"
+                >
+                    <LoaderCircle
+                        v-if="reading"
+                        class="size-4 shrink-0 animate-spin"
+                    />
+                    <Upload v-else class="size-4 shrink-0" />
+                    <span class="truncate">{{
+                        fileName ||
+                        'Choose a file: Excel, OpenDocument, Numbers or CSV'
+                    }}</span>
+                    <input
+                        type="file"
+                        accept=".csv,.tsv,.txt,.xlsx,.xlsm,.xls,.ods,.numbers,.xlsb,text/csv,text/tab-separated-values"
+                        class="sr-only"
+                        data-test="table-import-file"
+                        @change="read"
+                    />
+                </label>
+                <Button
+                    variant="outline"
+                    class="h-auto shrink-0"
+                    :aria-pressed="fromDrive"
+                    data-test="table-import-drive"
+                    @click="openDrive"
+                >
+                    <HardDrive /> From the Drive
+                </Button>
+            </div>
+
+            <div v-if="fromDrive" class="grid gap-2 rounded-md border p-2">
                 <input
-                    type="file"
-                    accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
-                    class="sr-only"
-                    data-test="table-import-file"
-                    @change="read"
+                    v-model="driveQuery"
+                    class="bg-muted/50 rounded px-2 py-1 text-sm"
+                    placeholder="Find a spreadsheet by name"
+                    aria-label="Find a spreadsheet by name"
+                    @keydown.enter.prevent="listDrive"
                 />
-            </label>
+                <p
+                    v-if="!driveFiles.length"
+                    class="text-muted-foreground px-1 text-sm"
+                >
+                    No spreadsheets found.
+                </p>
+                <button
+                    v-for="file in driveFiles.slice(0, 20)"
+                    :key="file.ref_id"
+                    type="button"
+                    class="hover:bg-muted truncate rounded px-2 py-1 text-left text-sm"
+                    data-test="table-import-drive-file"
+                    @click="pickDrive(file)"
+                >
+                    {{ file.name }}
+                </button>
+            </div>
+
+            <!-- A book of several sheets: which one comes in -->
+            <div
+                v-if="sheets.length > 1"
+                class="flex items-center gap-2 text-sm"
+            >
+                <span class="shrink-0">Sheet</span>
+                <Select v-model="sheetAt">
+                    <SelectTrigger
+                        class="w-full"
+                        aria-label="Sheet"
+                        data-test="table-import-sheet"
+                        :data-value="sheetAt"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem
+                            v-for="(sheet, at) in sheets"
+                            :key="at"
+                            :value="String(at)"
+                            :data-test="`table-import-sheet-${at}`"
+                            >{{ sheet.name }} ({{
+                                sheet.rows.length
+                            }}
+                            rows)</SelectItem
+                        >
+                    </SelectContent>
+                </Select>
+            </div>
 
             <template v-if="headers.length">
                 <p class="text-muted-foreground text-sm">

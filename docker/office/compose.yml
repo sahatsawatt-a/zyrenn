@@ -1,0 +1,34 @@
+# Optional overlay: the office converter (docker/office, LibreOffice Calc headless), which makes spreadsheets
+# PhpSpreadsheet can't read -- Apple Numbers, xlsb, StarOffice, Lotus -- into xlsx, and reads and writes
+# OpenDocument with its number formats kept. CPU only. NOT loaded by default -- opt in per machine in .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker/office/compose.yml
+#   OFFICE_URL=http://office:3000     # without it those files aren't read, and .ods is read by PhpSpreadsheet
+#
+# Then `docker compose up -d --no-deps office`.
+#
+# No `ports`: only the app and the workers ask it, on the compose network. It reaches nothing.
+services:
+    office:
+        build: ./docker/office
+        image: zyrenn-office:local
+        pull_policy: never
+        restart: unless-stopped
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/office/server.py:/srv/server.py:ro
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # One LibreOffice at a time: a few hundred MB while it works, little while it waits
+        mem_limit: 1g
+        pids_limit: 128
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 30s
+            timeout: 5s
+            retries: 4
+            start_period: 20s

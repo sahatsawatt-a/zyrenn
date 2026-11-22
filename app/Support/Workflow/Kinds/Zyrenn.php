@@ -228,6 +228,13 @@ final class Zyrenn
             Kind::of('drive.read', Steps\DriveRead::class, 'Read a file', 'file-text', 'Gives out one of the Drive\'s files -- its name, kind, size and url -- and, for a text file, what it says as text (the first 64 KB).', [
                 ['name' => 'file', 'label' => 'File', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("find").files, 1).ref_id }}', 'help' => 'A file\'s ref_id, as "Save to Drive", "Find files" and the "get the file" steps give it.'],
             ]),
+            Kind::of('drive.sheet', Steps\DriveSheetRead::class, 'Spreadsheet: read rows', 'sheet', 'Reads one sheet of a spreadsheet in the Drive -- Excel, OpenDocument, CSV or Numbers -- as rows. Gives out rows (each a record named by the first row, or a list when the sheet has no names at the top), columns, count, sheet (its name), sheets (every sheet\'s name) and more (true when rows were left past "At most"). Numbers come as numbers, dates as YYYY-MM-DD HH:MM:SS, a formula as what it gives.', [
+                ['name' => 'file', 'label' => 'Spreadsheet', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("find").files, 1).ref_id }}', 'help' => 'A spreadsheet\'s ref_id, as "Save to Drive", "Find files" and the "get the file" steps give it.'],
+                ['name' => 'sheet', 'label' => 'Sheet', 'type' => 'template', 'required' => false, 'placeholder' => 'Sheet1', 'help' => 'Its name, or its number from 0. Left empty, the first.'],
+                ['name' => 'range', 'label' => 'Range', 'type' => 'template', 'required' => false, 'placeholder' => 'A1:H200', 'help' => 'Only these cells. Left empty, the whole sheet.'],
+                ['name' => 'header', 'label' => 'Names at the top', 'type' => 'choice', 'required' => true, 'default' => 'first', 'options' => ['first' => 'The first row names the columns', 'none' => 'None: each row a list']],
+                ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 1000, 'help' => 'Rows, from 1 to 5000.'],
+            ]),
             Kind::of('drive.link', Steps\DriveLink::class, 'Make a link to a file', 'link', 'Gives out an address, as url, that opens one of the Drive\'s files for anyone who has it, without signing in, until its time is up -- for sending a file where only words can go.', [
                 ['name' => 'file', 'label' => 'File', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(trigger.files, 1) }}', 'help' => 'A file\'s ref_id.'],
                 ['name' => 'hours', 'label' => 'Good for, in hours', 'type' => 'number', 'required' => true, 'default' => 24, 'help' => 'At most a week. The app has to be reachable from outside.'],

@@ -20,7 +20,7 @@ The search box under the title (**Search file and folder names in your Drive**) 
 
 ## Open them
 
-Click a picture to see it full size, a video to play it, and a PDF to read it. The menu on a file's card has **View**, **Play** or **Open** (whichever fits the file), and **Download**, which saves the file to your computer. For a picture it also has **Edit photo** (not shown to project viewers) and, if your install has the picture service, **Find similar**. For a sound or a video it has **Edit sound** or **Edit video**, and, if your install has speech-to-text, **Transcribe** or **Transcript**. For a PDF it has **Text and pictures**. Those are explained below.
+Click a picture to see it full size, a video to play it, and a PDF to read it. The menu on a file's card has **View**, **Play** or **Open** (whichever fits the file), and **Download**, which saves the file to your computer. For a picture it also has **Edit photo** (not shown to project viewers) and, if your install has the picture service, **Find similar**. For a sound or a video it has **Edit sound** or **Edit video**, and, if your install has speech-to-text, **Transcribe** or **Transcript**. For a PDF it has **Text and pictures**. A spreadsheet opens in a preview. Those are explained below.
 
 ## Find similar pictures
 
@@ -58,6 +58,12 @@ Keep in mind:
 
 - It needs the text reader, a separate service that may be switched off on your install. When it is off, the box says **Reading PDFs isn't set up on this machine.** Ask whoever runs your install.
 - A PDF locked with a password can't be read.
+
+## Preview a spreadsheet
+
+**Where to find it:** Menu > **Drive** > press a spreadsheet, or the three dots on it > **Open**.
+
+Excel (.xlsx, .xlsm, .xls), OpenDocument (.ods), CSV and Numbers files open in a preview: their sheets as tabs along the bottom, their cells as Excel shows them, a formula seen beside **fx** when its cell is chosen, and links that open. Nothing can be changed there. **Open in Spreadsheets**, at the top, opens it in the **Spreadsheets** app to change it, and **Edit in Spreadsheets** in a spreadsheet's menu does the same.
 
 ## Transcribe a recording
 

@@ -55,7 +55,9 @@ use App\Mcp\Tools\Devices\DoDeviceStep;
 use App\Mcp\Tools\Devices\ListDevices;
 use App\Mcp\Tools\Devices\LookAtScreen;
 use App\Mcp\Tools\Devices\OpenDevice;
+use App\Mcp\Tools\Drive\CreateSpreadsheet;
 use App\Mcp\Tools\Drive\DeleteFile;
+use App\Mcp\Tools\Drive\EditSpreadsheet;
 use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\GetTranscript;
 use App\Mcp\Tools\Drive\ListDrive;
@@ -329,6 +331,8 @@ final class Toolset
         UploadFile::class,
         RequestUpload::class,
         UpdateFile::class,
+        EditSpreadsheet::class,
+        CreateSpreadsheet::class,
         DeleteFile::class,
         RestoreFile::class,
     ];

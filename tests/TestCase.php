@@ -15,6 +15,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\Fluent\AssertableJson;
 use Laravel\Fortify\Features;
 use Laravel\Mcp\Server\Tool;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -137,6 +140,42 @@ abstract class TestCase extends BaseTestCase
             });
 
         return $answer;
+    }
+
+    /**
+     * A small book in a temporary file, written by PhpSpreadsheet as `$ext`
+     * (xlsx, xls, ods, csv): sheet "Value" -- Thai text, numbers in a format,
+     * formulas (with their results kept, unless `$results` is false), a real
+     * link and a URL as plain text, a merge, a date -- and sheet "Terms".
+     * tests/fixtures/sheets holds the same written by LibreOffice.
+     */
+    protected static function workbook(string $ext = 'xlsx', bool $results = true): string
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet()->setTitle('Value');
+        $sheet->fromArray([
+            ['ที่ดิน', 'ราคา', 'ไร่', 'ราคาต่อไร่', 'ประกาศ'],
+            ['หนองเรือ', 8900000, 5.75, '=B2/C2', 'listing'],
+            ['มะลิวัลย์', 100000000, 16, '=B3/C3', 'https://example.com/b'],
+            ['Average', null, null, '=AVERAGE(D2:D3)', null],
+        ]);
+        $sheet->getStyle('B2:D4')->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle('A1:E1')->getFont()->setBold(true);
+        $sheet->getCell('E2')->getHyperlink()->setUrl('https://example.com/a');
+        $sheet->setCellValue('A6', 'รวม')->mergeCells('A6:C6');
+        $sheet->setCellValue('F2', Date::PHPToExcel(new \DateTimeImmutable('2026-11-21')));
+        $sheet->getStyle('F2')->getNumberFormat()->setFormatCode('yyyy-mm-dd');
+        $book->createSheet()->setTitle('Terms')->setCellValue('A1', 'Five years');
+
+        $path = tempnam(sys_get_temp_dir(), 'book').'.'.$ext;
+        $writer = IOFactory::createWriter($book, match ($ext) {
+            'xls' => 'Xls', 'ods' => 'Ods', 'csv' => 'Csv', default => 'Xlsx',
+        });
+        $writer->setPreCalculateFormulas($results);
+        $writer->save($path);
+        $book->disconnectWorksheets();
+
+        return $path;
     }
 
     protected function work(string $queues = 'default'): void

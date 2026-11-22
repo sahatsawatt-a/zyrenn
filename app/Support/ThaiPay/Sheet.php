@@ -2,12 +2,11 @@
 
 namespace App\Support\ThaiPay;
 
-use OpenSpout\Reader\XLSX\Reader;
-use Throwable;
+use App\Support\Spreadsheet\Workbook;
 
 /**
- * The rows of a spreadsheet a bank or a courier sends -- CSV, or Excel's
- * XLSX -- each a record named by its header: the first row that names
+ * The rows of a spreadsheet a bank or a courier sends -- CSV, or an Excel
+ * or OpenDocument book, read by Workbook -- each a record named by its header: the first row that names
  * enough columns, not a title above it. And which of a row's columns is
  * which, by what the bank or courier calls it, in Thai or English.
  */
@@ -23,7 +22,7 @@ final class Sheet
      */
     public static function rows(string $path, string $name): array
     {
-        $grid = strtolower(pathinfo($name, PATHINFO_EXTENSION)) === 'xlsx' ? self::xlsx($path) : self::csv($path);
+        $grid = self::grid($path, $name);
 
         // The header: the first row with three or more named columns
         $at = null;
@@ -93,55 +92,24 @@ final class Sheet
         return null;
     }
 
-    /** @return list<list<mixed>> */
-    private static function csv(string $path): array
+    /**
+     * The first sheet's cells: a CSV's as written, a book's as values
+     * (numbers as numbers, dates as "Y-m-d H:i:s").
+     *
+     * @return list<list<mixed>>
+     */
+    private static function grid(string $path, string $name): array
     {
-        $text = (string) file_get_contents($path);
-        // Thai banks' exports are often in Windows-874, not UTF-8
-        $text = mb_check_encoding($text, 'UTF-8') ? $text : (string) mb_convert_encoding($text, 'UTF-8', 'CP874');
-        $text = preg_replace('/^\xEF\xBB\xBF/', '', $text) ?? $text;
-        $first = strtok($text, "\n") ?: '';
-        $by = substr_count($first, "\t") > substr_count($first, ',') ? "\t" : (substr_count($first, ';') > substr_count($first, ',') ? ';' : ',');
-        $grid = [];
-        $handle = fopen('php://temp', 'r+') ?: throw new \RuntimeException('It could not be read.');
-        fwrite($handle, $text);
-        rewind($handle);
+        $csv = in_array(Workbook::ext($name), ['csv', 'tsv', 'tab', 'txt'], true);
+        $sheet = Workbook::read($path, $csv ? 'file.csv' : $name)['sheets'][0] ?? null;
 
-        while (($row = fgetcsv($handle, null, $by, '"', '')) !== false && count($grid) <= self::MOST + 50) {
-            $grid[] = $row;
+        if ($sheet === null) {
+            return [];
         }
 
-        fclose($handle);
-
-        return $grid;
-    }
-
-    /** @return list<list<mixed>> */
-    private static function xlsx(string $path): array
-    {
-        $reader = new Reader;
-
-        try {
-            $reader->open($path);
-            $grid = [];
-
-            foreach ($reader->getSheetIterator() as $sheet) {
-                foreach ($sheet->getRowIterator() as $row) {
-                    $grid[] = array_map(fn ($cell) => $cell instanceof \DateTimeInterface ? $cell->format('Y-m-d H:i:s') : $cell, $row->toArray());
-
-                    if (count($grid) > self::MOST + 50) {
-                        break;
-                    }
-                }
-
-                break;
-            }
-
-            return $grid;
-        } catch (Throwable $e) {
-            throw new \RuntimeException('It could not be read as an Excel file: '.$e->getMessage());
-        } finally {
-            $reader->close();
-        }
+        return array_map(
+            fn (array $row) => array_map(fn (?array $cell) => $csv ? ($cell['v'] ?? null) : Workbook::value($cell), $row),
+            array_slice($sheet['grid'], 0, self::MOST + 50),
+        );
     }
 }

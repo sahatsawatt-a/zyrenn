@@ -21,6 +21,7 @@
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
         "openspout/openspout": "^4.28",
+        "phpoffice/phpspreadsheet": "^5.11",
         "zbateson/mail-mime-parser": "^3.0"
     },
     "require-dev": {

@@ -27,6 +27,7 @@ final class Apps
         'notes' => false,
         'boards' => false,
         'tables' => false,
+        'sheets' => false,
         'exercises' => false,
         'drive' => false,
         'maps' => false,
@@ -73,7 +74,7 @@ final class Apps
     {
         $group = fn (string $title, string ...$apps) => ['title' => $title, 'apps' => array_values($apps)];
         $talk = $group('Talk', 'inbox', 'chat');
-        $work = $group('Work', 'notes', 'boards', 'tables', 'exercises', 'designs', 'cad', 'circuits', 'things', 'parts', 'drive', 'media', 'music');
+        $work = $group('Work', 'notes', 'boards', 'tables', 'sheets', 'exercises', 'designs', 'cad', 'circuits', 'things', 'parts', 'drive', 'media', 'music');
         $places = $group('Places', 'maps', 'trips');
         $automate = $group('Automate', 'workflows', 'agents', 'knowledge', 'lab');
         $build = $group('Build', 'product', 'tickets', 'prototypes', 'browser_checks');
@@ -86,12 +87,12 @@ final class Apps
                 'groups' => [
                     $group('Gather', 'inbox', 'chat', 'product'),
                     $group('Design', 'notes', 'boards', 'prototypes', 'designs', 'cad', 'circuits', 'things', 'parts', 'media', 'music'),
-                    $group('Build', 'tickets', 'workflows', 'tables', 'exercises', 'drive'),
+                    $group('Build', 'tickets', 'workflows', 'tables', 'sheets', 'exercises', 'drive'),
                     $group('Check', 'browser_checks'),
                     $places,
                     $group('Automate', 'agents', 'knowledge', 'lab'),
                 ],
-                'on' => ['inbox', 'chat', 'product', 'notes', 'boards', 'prototypes', 'tickets', 'workflows', 'tables', 'drive', 'browser_checks'],
+                'on' => ['inbox', 'chat', 'product', 'notes', 'boards', 'prototypes', 'tickets', 'workflows', 'tables', 'sheets', 'drive', 'browser_checks'],
             ],
             [
                 'key' => 'customer-service', 'name' => 'Customer service', 'icon' => 'headset',
@@ -99,11 +100,11 @@ final class Apps
                 'groups' => [
                     $talk,
                     $automate,
-                    $group('Work', 'notes', 'tables', 'exercises', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits', 'things', 'parts', 'music'),
+                    $group('Work', 'notes', 'tables', 'sheets', 'exercises', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits', 'things', 'parts', 'music'),
                     $places,
                     $build,
                 ],
-                'on' => ['inbox', 'chat', 'agents', 'knowledge', 'workflows', 'notes', 'tables', 'drive'],
+                'on' => ['inbox', 'chat', 'agents', 'knowledge', 'workflows', 'notes', 'tables', 'sheets', 'drive'],
             ],
             [
                 'key' => 'hardware', 'name' => 'Hardware / IoT', 'icon' => 'cpu',
@@ -115,25 +116,25 @@ final class Apps
                     $places,
                     $automate,
                 ],
-                'on' => ['chat', 'notes', 'boards', 'tables', 'designs', 'cad', 'circuits', 'things', 'parts', 'drive', 'product', 'tickets'],
+                'on' => ['chat', 'notes', 'boards', 'tables', 'sheets', 'designs', 'cad', 'circuits', 'things', 'parts', 'drive', 'product', 'tickets'],
             ],
             [
                 'key' => 'travel', 'name' => 'Travel', 'icon' => 'plane',
                 'description' => 'Planning a trip together: places on a map, the days of the trip, and the notes and bookings around it.',
                 'groups' => [
                     $group('Talk', 'chat', 'inbox'),
-                    $group('Work', 'notes', 'tables', 'exercises', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits', 'things', 'parts', 'music'),
+                    $group('Work', 'notes', 'tables', 'sheets', 'exercises', 'drive', 'media', 'boards', 'designs', 'cad', 'circuits', 'things', 'parts', 'music'),
                     $places,
                     $automate,
                     $build,
                 ],
-                'on' => ['chat', 'notes', 'tables', 'drive', 'maps', 'trips'],
+                'on' => ['chat', 'notes', 'tables', 'sheets', 'drive', 'maps', 'trips'],
             ],
             [
                 'key' => 'study', 'name' => 'Study', 'icon' => 'graduation-cap',
                 'description' => 'Learning together: notes and lessons, boards to work things out on, and tables to keep what was found.',
                 'groups' => [$group('Talk', 'chat', 'inbox'), $work, $places, $automate, $build],
-                'on' => ['chat', 'notes', 'boards', 'tables', 'exercises', 'drive'],
+                'on' => ['chat', 'notes', 'boards', 'tables', 'sheets', 'exercises', 'drive'],
             ],
             [
                 'key' => ProjectType::GENERAL, 'name' => 'General', 'icon' => 'layout-grid',

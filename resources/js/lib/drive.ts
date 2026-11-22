@@ -29,6 +29,8 @@ export type DriveFile = {
     is_image: boolean;
     is_video: boolean;
     url: string;
+    // A spreadsheet: previewed in the Drive (SheetPreview), edited in the Spreadsheets app
+    sheet?: boolean;
     // A video's copy that every browser plays (PlayableCopy): wanted by an
     // iPhone's HEVC, say; null when the video plays everywhere as it is
     play?: 'making' | 'ready' | 'failed' | null;

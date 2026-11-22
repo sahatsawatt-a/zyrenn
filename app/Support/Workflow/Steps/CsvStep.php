@@ -121,7 +121,7 @@ final class CsvStep implements Step
      * @param  list<string>  $first
      * @return list<string>
      */
-    private static function names(array $first): array
+    public static function names(array $first): array
     {
         $names = [];
 

@@ -10,12 +10,15 @@ import { useSocketState } from './useSocketState';
  * channel follows `name`, so a page that swaps what it shows swaps channels.
  * `missed`: what to ask for again when the socket is back after a break --
  * a hidden tab lets it go (lib/restWhenHidden) -- since what was said
- * meanwhile is gone.
+ * meanwhile is gone. `whispers`: what the others' pages say straight to
+ * this one, not through the server (where they are, what they type), and
+ * `whisper` says the same to theirs.
  */
 export function usePresence(
     name: () => string,
     on: Record<string, (payload: any) => void> = {},
     missed: () => void = () => {},
+    whispers: Record<string, (payload: any) => void> = {},
 ) {
     const page = usePage();
     const members = ref<Member[]>([]);
@@ -37,6 +40,8 @@ export function usePresence(
     });
 
     let joined: string | null = null;
+    let presenceChannel: ReturnType<ReturnType<typeof echo>['join']> | null =
+        null;
 
     // For the e2e suites to wait on: the channels this page is in, once each
     // has said who is there -- from then, what is changed elsewhere reaches it
@@ -49,6 +54,7 @@ export function usePresence(
             inChannels().delete(joined);
             echo().leave(joined);
             joined = null;
+            presenceChannel = null;
         }
 
         members.value = [];
@@ -84,11 +90,26 @@ export function usePresence(
         for (const [event, handler] of Object.entries(on)) {
             presence.listen(`.${event}`, handler);
         }
+
+        for (const [event, handler] of Object.entries(whispers)) {
+            presence.listenForWhisper(event, handler);
+        }
+
+        presenceChannel = presence;
+    };
+
+    /** Said to the others' pages on the channel, not through the server. */
+    const whisper = (event: string, payload: Record<string, unknown>) => {
+        try {
+            presenceChannel?.whisper(event, payload);
+        } catch {
+            // Not joined yet, or the socket is away: the next one will do
+        }
     };
 
     useSocketState(missed);
     watch(name, join, { immediate: true });
     onBeforeUnmount(leave);
 
-    return { others };
+    return { others, whisper };
 }

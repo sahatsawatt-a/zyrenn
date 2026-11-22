@@ -24,6 +24,7 @@ import {
     Plane,
     Presentation,
     RadioTower,
+    Sheet,
     Table2,
     Ticket,
     Workflow,
@@ -48,6 +49,7 @@ import { index as knowledgeIndex } from '@/routes/knowledge';
 import { index as labIndex } from '@/routes/lab';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as mediaIndex } from '@/routes/media';
+import { index as sheetsIndex } from '@/routes/sheets';
 import { index as songsIndex } from '@/routes/songs';
 import { index as notesIndex } from '@/routes/notes';
 import { index as partsIndex } from '@/routes/parts';
@@ -63,6 +65,7 @@ import { index as projectExercisesIndex } from '@/routes/projects/exercises';
 import { index as projectKnowledgeIndex } from '@/routes/projects/knowledge';
 import { index as projectMapsIndex } from '@/routes/projects/maps';
 import { index as projectMediaIndex } from '@/routes/projects/media';
+import { index as projectSheetsIndex } from '@/routes/projects/sheets';
 import { index as projectSongsIndex } from '@/routes/projects/songs';
 import { index as projectNotesIndex } from '@/routes/projects/notes';
 import { index as projectProduct } from '@/routes/projects/product';
@@ -156,6 +159,12 @@ export const APPS: Record<AppKey, App> = {
         icon: Table2,
         about: 'Rows and columns, like a spreadsheet.',
         href: owned(tablesIndex, projectTablesIndex),
+    },
+    sheets: {
+        title: 'Spreadsheets',
+        icon: Sheet,
+        about: 'Excel, OpenDocument, CSV and Numbers files, seen and edited.',
+        href: owned(sheetsIndex, projectSheetsIndex),
     },
     exercises: {
         title: 'Exercises',

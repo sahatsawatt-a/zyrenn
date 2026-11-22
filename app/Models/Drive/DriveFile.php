@@ -18,6 +18,8 @@ use App\Support\Drive\PublicFiles;
 use App\Support\Drive\Thumbnails;
 use App\Support\Drive\VideoMp4;
 use App\Support\Live\Listed;
+use App\Support\Spreadsheet\DriveSheets;
+use App\Support\Spreadsheet\SheetLive;
 use App\Support\Workflow\Inbound\DriveWatch;
 use Database\Factories\Drive\DriveFileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -138,6 +140,11 @@ class DriveFile extends Model
 
         // ...and again when its bytes are other ones
         static::updated(function (DriveFile $file) {
+            // A spreadsheet open in the Spreadsheets app shows its new bytes, however they came
+            if ($file->wasChanged('path') && DriveSheets::wanted($file)) {
+                SheetLive::version($file);
+            }
+
             if ($file->wasChanged('path') && PictureLooks::wanted($file)) {
                 MakePictureVector::dispatch($file->id)->afterCommit();
             }
@@ -165,6 +172,7 @@ class DriveFile extends Model
             PlayableCopy::forget($file);
             Thumbnails::forget($file);
             PdfExtracting::forget($file);
+            DriveSheets::forget($file);
         });
     }
 
@@ -315,7 +323,7 @@ class DriveFile extends Model
      * folder, by its link, so every note and board showing it shows them.
      * What was made of the old bytes (a transcript) goes with them.
      */
-    public function replaceWith(UploadedFile $upload): self
+    public function replaceWith(UploadedFile $upload, bool $keepOld = false): self
     {
         $ext = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: 'bin');
         $mime = $upload->getMimeType() ?: $upload->getClientMimeType();
@@ -339,10 +347,32 @@ class DriveFile extends Model
         ])->save();
 
         // The old bytes let go of a while later: someone may be part way
-        // through fetching them
-        dispatch(fn () => Storage::disk(self::DISK)->delete($old))->delay(now()->addMinutes(10));
+        // through fetching them. Not when they are its original's now.
+        if (! $keepOld) {
+            dispatch(fn () => Storage::disk(self::DISK)->delete($old))->delay(now()->addMinutes(10));
+        }
 
         return $this;
+    }
+
+    /**
+     * The first time a file is changed in place -- a photo or a spreadsheet
+     * edited -- its bytes as they were are kept under a file of their own,
+     * "<name> (original)", which it then points to (`source`). Whether one
+     * was kept now: then its old bytes are the original's, not to delete.
+     */
+    public function keepOriginal(): bool
+    {
+        if ($this->source_id !== null) {
+            return false;
+        }
+
+        $original = $this->replicate(['ref_id', 'source_id', 'edit']);
+        $original->name = self::freeName($this->owner(), $this->folder_id, pathinfo($this->name, PATHINFO_FILENAME).' (original)', $this->ext ?? 'bin');
+        $original->save();
+        $this->source_id = $original->id;
+
+        return true;
     }
 
     /**
@@ -475,6 +505,8 @@ class DriveFile extends Model
             'is_image' => $this->isImage(),
             'is_video' => $this->isVideo(),
             'url' => $this->url(),
+            // A spreadsheet, opened in the Drive's own viewer and editor
+            ...(DriveSheets::wanted($this) ? ['sheet' => true] : []),
             // A video's copy that every browser plays: being made, ready, or failed
             ...($this->isVideo() ? ['play' => $this->play_state] : []),
             'created_at' => $this->created_at,

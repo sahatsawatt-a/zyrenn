@@ -12,6 +12,7 @@ use App\Http\Controllers\Drive\MediaController;
 use App\Http\Controllers\Drive\MediaEditController;
 use App\Http\Controllers\Drive\PdfExtractController;
 use App\Http\Controllers\Drive\PhotoEditController;
+use App\Http\Controllers\Drive\SheetController;
 use App\Http\Controllers\Drive\TranscriptController;
 use Illuminate\Support\Facades\Route;
 
@@ -73,6 +74,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('files/{file}/pdf', [PdfExtractController::class, 'store'])->middleware('throttle:20,1')->name('files.pdf.store');
         Route::get('files/{file}/pdf/pictures/{n}', [PdfExtractController::class, 'picture'])->whereNumber('n')->name('files.pdf.picture');
         Route::post('files/{file}/pdf/pictures', [PdfExtractController::class, 'keepPictures'])->middleware('throttle:10,1')->name('files.pdf.pictures.store');
+        // A spreadsheet: its sheets, a sheet's rows, its pictures, edits to it
+        Route::get('files/{file}/sheet', [SheetController::class, 'show'])->name('files.sheet.show');
+        Route::post('files/{file}/sheet', [SheetController::class, 'update'])->middleware('throttle:240,1')->name('files.sheet.update');
+        Route::get('files/{file}/sheet/pictures/{name}', [SheetController::class, 'picture'])->name('files.sheet.picture');
+        Route::get('files/{file}/sheet/{sheet}', [SheetController::class, 'rows'])->name('files.sheet.rows');
         // A recording's words (#76)
         Route::get('files/{file}/transcript', [TranscriptController::class, 'show'])->name('files.transcript.show');
         Route::post('files/{file}/transcript', [TranscriptController::class, 'store'])

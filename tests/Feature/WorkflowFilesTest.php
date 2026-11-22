@@ -643,6 +643,26 @@ class WorkflowFilesTest extends TestCase
         $this->assertStringContainsString('Give the file a name', $this->step($run, 'save')->error['message']);
     }
 
+    public function test_a_spreadsheets_sheet_is_read_as_rows()
+    {
+        $user = User::factory()->create();
+        $book = DriveFile::keep(self::workbook(), 'Land.xlsx', $user, null, $user);
+
+        $run = $this->runChain($user, [
+            $this->node('named', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => 'Value', 'range' => 'A1:D3', 'header' => 'first', 'limit' => 10]),
+            $this->node('lists', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => '1', 'header' => 'none', 'limit' => 10]),
+            $this->node('nowhere', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => 'Nowhere', 'header' => 'first', 'limit' => 10]),
+        ]);
+
+        $named = $this->step($run, 'named')->output;
+        $this->assertSame(['ที่ดิน', 'ราคา', 'ไร่', 'ราคาต่อไร่'], $named['columns']);
+        // Numbers as numbers; a formula as what it gives
+        $this->assertSame(['ที่ดิน' => 'หนองเรือ', 'ราคา' => 8900000, 'ไร่' => 5.75, 'ราคาต่อไร่' => 1547826.0869565217], $named['rows'][0]);
+        $this->assertSame([2, 'Value', ['Value', 'Terms'], false], [$named['count'], $named['sheet'], $named['sheets'], $named['more']]);
+        $this->assertSame([['Five years']], $this->step($run, 'lists')->output['rows']);
+        $this->assertStringContainsString('It has no sheet “Nowhere”', $this->step($run, 'nowhere')->error['message']);
+    }
+
     public function test_a_projects_workflow_keeps_its_files_in_the_projects_drive_and_reads_no_one_elses()
     {
         $editor = User::factory()->create();

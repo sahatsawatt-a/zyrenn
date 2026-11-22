@@ -103,6 +103,12 @@ return [
         'url' => env('OCR_URL'),
     ],
 
+    'office' => [
+        // LibreOffice headless (docker/office): makes Numbers, xlsb and other spreadsheets PhpSpreadsheet
+        // can't read into an xlsx it can; empty leaves those files unread
+        'url' => env('OFFICE_URL'),
+    ],
+
     'video' => [
         // The video downloader (docker/video, from docker/video/compose.yml): yt-dlp and ffmpeg, which
         // save a video from a link into the Drive, from the Lab's Videos tab; empty turns that off

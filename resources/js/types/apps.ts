@@ -18,6 +18,7 @@ export type AppKey =
     | 'floorplans'
     | 'houses'
     | 'tables'
+    | 'sheets'
     | 'exercises'
     | 'drive'
     | 'maps'

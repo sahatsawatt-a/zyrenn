@@ -28,7 +28,7 @@ class Guide
     /** What the topics are for, in the order they are read. */
     public const SECTIONS = [
         'Start here' => ['getting-started', 'dashboard', 'build-something'],
-        'Write and plan' => ['notes', 'tables', 'exercises', 'maps-and-trips'],
+        'Write and plan' => ['notes', 'tables', 'spreadsheets', 'exercises', 'maps-and-trips'],
         'Draw and build' => ['boards', 'prototypes', 'designs', 'laser-cad', 'circuits', 'parts'],
         'Files, video and sound' => ['drive', 'media-editor', 'music'],
         'Talk' => ['chat', 'inbox'],

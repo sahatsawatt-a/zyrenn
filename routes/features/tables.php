@@ -7,6 +7,7 @@ use App\Http\Controllers\Table\TableFolderController;
 use App\Http\Controllers\Table\TableFormulaPreviewController;
 use App\Http\Controllers\Table\TableRowController;
 use App\Http\Controllers\Table\TableSavedViewController;
+use App\Http\Controllers\Table\TableSheetImportController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -29,6 +30,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
             ->whereNumber('row')->name('rows.duplicate');
         Route::post('rows/restore', [TableRowController::class, 'restore'])->name('rows.restore');
         Route::post('rows/import', [TableRowController::class, 'import'])->middleware('throttle:60,1')->name('rows.import');
+        // A spreadsheet's sheets read for an import: from the device or the Drive
+        Route::post('import-sheet', TableSheetImportController::class)->middleware('throttle:30,1')->name('import-sheet');
         // A formula as it is written: what it comes to on the first rows, or what is wrong
         Route::post('formula-preview', TableFormulaPreviewController::class)->middleware('throttle:240,1')->name('formula-preview');
         // The rows and columns shown, as an Excel workbook

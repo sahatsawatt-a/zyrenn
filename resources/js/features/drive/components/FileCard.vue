@@ -8,15 +8,17 @@ import {
     FileArchive,
     FileAudio,
     FileText,
+    FileSpreadsheet,
     FileVideo,
     Folder,
     Link2,
     Play,
     ScanSearch,
     ScrollText,
+    Sheet,
     SlidersHorizontal,
 } from '@lucide/vue';
-import { router } from '@inertiajs/vue3';
+import { Link, router } from '@inertiajs/vue3';
 import { computed, ref, useTemplateRef } from 'vue';
 import { toast } from 'vue-sonner';
 import Highlight from '@/components/common/Highlight.vue';
@@ -25,6 +27,7 @@ import PhotoEditor from '@/components/photo/PhotoEditor.vue';
 import MediaEditor from '@/components/media-editor/MediaEditor.vue';
 import FileShareDialog from '@/features/drive/components/FileShareDialog.vue';
 import PdfDialog from '@/features/drive/components/PdfDialog.vue';
+import SheetPreview from '@/features/drive/components/SheetPreview.vue';
 import TranscriptDialog from '@/features/drive/components/TranscriptDialog.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import type { DriveFile } from '@/lib/drive';
@@ -32,6 +35,7 @@ import { transcribe } from '@/lib/drive';
 import { canChange } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
 import { poster, show, thumb } from '@/routes/drive/files';
+import { show as sheetRoute } from '@/routes/sheets';
 import Tip from '@/components/common/Tip.vue';
 
 // A file in the Drive grid. Drag handlers bound on it fall through to the card.
@@ -122,8 +126,17 @@ const making = computed(() =>
 const reading = ref(false);
 const readTranscript = () => setTimeout(() => (reading.value = true));
 
+// A spreadsheet is previewed here, and edited in the Spreadsheets app
+const sheetOpen = ref(false);
+const openSheet = () => setTimeout(() => (sheetOpen.value = true));
+
 // A sound is played in the same dialog its words are read in
-const openIt = () => (isSound.value ? readTranscript() : emit('open'));
+const openIt = () =>
+    isSound.value
+        ? readTranscript()
+        : props.file.sheet
+          ? openSheet()
+          : emit('open');
 
 const startTranscribing = async () => {
     try {
@@ -146,16 +159,17 @@ const similarOffered = computed(
         props.file.mime !== 'image/svg+xml',
 );
 
-const icon = computed(
-    () =>
-        ({
-            pdf: FileText,
-            doc: FileText,
-            audio: FileAudio,
-            video: FileVideo,
-            archive: FileArchive,
-            model: Box,
-        })[props.file.kind as string] ?? FileIcon,
+const icon = computed(() =>
+    props.file.sheet
+        ? FileSpreadsheet
+        : ({
+              pdf: FileText,
+              doc: FileText,
+              audio: FileAudio,
+              video: FileVideo,
+              archive: FileArchive,
+              model: Box,
+          }[props.file.kind as string] ?? FileIcon),
 );
 
 // Right-clicked, its menu opens there (ItemActions)
@@ -376,6 +390,15 @@ const shared = ref(props.file.shared ?? null);
                     <ScrollText /> Transcribe
                 </DropdownMenuItem>
                 <DropdownMenuItem
+                    v-if="file.sheet && canChange()"
+                    as-child
+                    data-test="edit-spreadsheet"
+                >
+                    <Link :href="sheetRoute.url(file.ref_id)"
+                        ><Sheet /> Edit in Spreadsheets</Link
+                    >
+                </DropdownMenuItem>
+                <DropdownMenuItem
                     v-if="isPdf"
                     data-test="pdf-text-and-pictures"
                     @select="readPdf"
@@ -410,6 +433,8 @@ const shared = ref(props.file.shared ?? null);
         />
 
         <PdfDialog v-if="readingPdf" v-model:open="readingPdf" :file="file" />
+
+        <SheetPreview v-if="sheetOpen" v-model:open="sheetOpen" :file="file" />
 
         <TranscriptDialog
             v-if="reading"

@@ -84,16 +84,8 @@ class PhotoEditController extends Controller
 
         DB::transaction(function () use ($request, $file, $owner, $validated) {
             $before = $file->path;
-            $kept = false;
-
             // An original keeps its bytes, under a file of its own
-            if ($file->source_id === null) {
-                $original = $file->replicate(['ref_id', 'source_id', 'edit']);
-                $original->name = DriveFile::freeName($owner, $file->folder_id, pathinfo($file->name, PATHINFO_FILENAME).' (original)', $file->ext ?? 'png');
-                $original->save();
-                $file->source_id = $original->id;
-                $kept = true;
-            }
+            $kept = $file->keepOriginal();
 
             $upload = $request->file('file');
             $ext = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: 'png');
