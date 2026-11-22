@@ -4,6 +4,13 @@ import { Check, Copy, Ellipsis, FileDown, Trash2 } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import BoardCanvas from '@/features/boards/canvas/BoardCanvas.vue';
+import {
+    CadBar,
+    PlanBar,
+    PrototypeBar,
+    ScreenFeedback,
+    useKindParts,
+} from '@/features/boards/canvas/kindParts';
 import BoardView from '@/features/boards/drawing/BoardView.vue';
 import type { Deck } from '@/features/boards/deck/deck';
 import type { Item } from '@/features/boards/model/items';
@@ -48,8 +55,6 @@ import {
     show as presentationShow,
 } from '@/routes/presentations';
 import { index as presentationsProjectIndex } from '@/routes/projects/presentations';
-import PrototypeBar from '@/features/prototypes/PrototypeBar.vue';
-import CadBar from '@/features/cad/CadBar.vue';
 import type { CadSettings } from '@/features/cad/context';
 import { index as cadOwnIndex, show as cadShow } from '@/routes/cad';
 import { index as cadProjectIndex } from '@/routes/projects/cad';
@@ -65,8 +70,6 @@ import {
 } from '@/routes/floorplans';
 import { index as floorplansProjectIndex } from '@/routes/projects/floorplans';
 import type { PlanSettings } from '@/features/floorplans/model';
-import PlanBar from '@/features/floorplans/components/PlanBar.vue';
-import ScreenFeedback from '@/features/prototypes/ScreenFeedback.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
 import { fetchExport, nameFrom } from '@/lib/exporting';
@@ -143,6 +146,9 @@ const listOf = () =>
 
 // The canvas, for the prototype's bar to go to and add screens
 const canvas = ref<InstanceType<typeof BoardCanvas> | null>(null);
+// A floor plan's, a circuit's, a CAD sheet's or a prototype's own tools and
+// panels, fetched before the board is drawn, so it opens whole
+const partsReady = useKindParts(props);
 
 // A project's viewers see the whole board, drawn as it is, and change nothing
 const editable = canChange();
@@ -626,7 +632,7 @@ const statusLabel = computed(() => {
     </div>
 
     <BoardCanvas
-        v-else
+        v-else-if="partsReady"
         ref="canvas"
         :items="props.board.content?.items ?? []"
         :title="title || untitled"

@@ -1,13 +1,17 @@
 <script setup lang="ts">
 import { SlidersHorizontal } from '@lucide/vue';
-import { ref } from 'vue';
-import PhotoEditor from '@/components/photo/PhotoEditor.vue';
+import { defineAsyncComponent, ref } from 'vue';
 import type { Fit, Item } from '../model/items';
 
 // A picture chosen on its own: how it fills its box, and the photo editor
 // for its pixels, which saves a new picture in its place.
 defineProps<{ picture: Item }>();
 const emit = defineEmits<{ update: [patch: Partial<Item>] }>();
+
+// The photo editor, fetched when a picture is first edited
+const PhotoEditor = defineAsyncComponent(
+    () => import('@/components/photo/PhotoEditor.vue'),
+);
 
 const editing = ref(false);
 

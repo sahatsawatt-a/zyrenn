@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { PanelLeftOpen, PanelRightOpen } from '@lucide/vue';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
-import { useElementSize, useMediaQuery } from '@vueuse/core';
+import { useElementSize } from '@vueuse/core';
 import type Konva from 'konva';
 import type { Ref } from 'vue';
 import type * as Y from 'yjs';
-import { computed, onMounted, provide, ref, useTemplateRef, watch } from 'vue';
+import { computed, provide, ref, useTemplateRef, watch } from 'vue';
 import PickOrAdd from '@/components/common/PickOrAdd.vue';
 import Tip from '@/components/common/Tip.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
@@ -15,9 +15,7 @@ import type { ProjectTable } from '../inspector/play/tables';
 import { Layer, Stage, Transformer } from 'vue-konva';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import MediaViewer from '@/components/media/MediaViewer.vue';
-import CircuitTextDialog from '../circuit/CircuitTextDialog.vue';
 import { useBoardCircuit } from '../circuit/useBoardCircuit';
-import BreadboardPanel from '@/features/circuits/BreadboardPanel.vue';
 import { useBench } from '@/features/circuits/useBench';
 import { ZOOM } from '@/features/circuits/zoom';
 import TroubleMarks from '@/features/circuits/TroubleMarks.vue';
@@ -26,10 +24,9 @@ import GuideMarks from '@/features/circuits/GuideMarks.vue';
 import NetMarks from '@/features/circuits/NetMarks.vue';
 import { circuitTool } from '@/features/circuits/boardTools';
 import { KINDS, kindOf } from '../kinds';
-import PartInspector from '@/features/circuits/PartInspector.vue';
 import type { GuideStep } from '@/features/circuits/guide';
 import type { Deck } from '../deck/deck';
-import { provideDeck, slidesRestyled } from '../deck/deck';
+import { provideDeck } from '../deck/deck';
 import PresentControls from '../deck/PresentControls.vue';
 import { BUILD_HIDDEN } from '../deck/useBuild';
 import { ERASING } from '../model/erase';
@@ -39,20 +36,17 @@ import BoardFormulae from '../drawing/BoardFormulae.vue';
 import BoardNode from '../drawing/BoardNode.vue';
 import { provideBoardTheme } from '../drawing/useBoardTheme';
 import { useVideos } from '../drawing/useVideos';
-import InspectorPanel from '../inspector/InspectorPanel.vue';
 import { hopsOnTop } from '../model/connectors';
 import { boundsOfAll } from '../model/geometry';
 import { offSlide } from '../model/slides';
 import type { Item, Tool } from '../model/items';
 import { isTable } from '../model/schema';
-import { isSketched, sketchLook } from '../model/sketch';
-import { restyled } from '../model/styles';
-import { loadHandFonts } from '../drawing/fonts';
 import { itemsOfShape } from '../model/myShapes';
 import type { MyShape } from '../model/myShapes';
 import PenOverlay from '../pen/PenOverlay.vue';
 import { usePen } from '../pen/usePen';
 import BoardBar from './BoardBar.vue';
+import BoardInspector from './BoardInspector.vue';
 import BoardOverlay from './BoardOverlay.vue';
 import BoardPointers from './BoardPointers.vue';
 import LinkBadges from './LinkBadges.vue';
@@ -65,6 +59,13 @@ import SlideNotesDialog from './SlideNotesDialog.vue';
 import SlideTies from './SlideTies.vue';
 import TemplateDialog from './TemplateDialog.vue';
 import ZoomPill from './ZoomPill.vue';
+import {
+    BreadboardPanel,
+    CircuitTextDialog,
+    HousePane,
+    PlanSide,
+    PlanTools,
+} from './kindParts';
 import { useBoard } from './useBoard';
 import { useBoardPointers, useBoardSync } from './useBoardSync';
 import { useCamera } from './useCamera';
@@ -73,6 +74,7 @@ import { useConnectorEnds } from './useConnectorEnds';
 import { useConnectorRoutes } from './useConnectorRoutes';
 import { useDrawing } from './useDrawing';
 import { useFitOnOpen } from './useFitOnOpen';
+import { useFloorPlan } from './useFloorPlan';
 import { useFrameMenu } from './useFrameMenu';
 import { useGestures } from './useGestures';
 import { useGrid } from './useGrid';
@@ -92,37 +94,11 @@ import { useSlides } from './useSlides';
 import { useTransformer } from './useTransformer';
 import { useVideoControls } from './useVideoControls';
 import { useSpellcheck } from '@/composables/useSpellcheck';
-import CadInspector from '@/features/cad/CadInspector.vue';
 import type { CadSettings } from '@/features/cad/context';
 import { LASER, provideCad } from '@/features/cad/context';
-import PlanInspector from '@/features/floorplans/components/PlanInspector.vue';
-import PlanSettingsPanel from '@/features/floorplans/components/PlanSettingsPanel.vue';
-import PlanSide from '@/features/floorplans/components/PlanSide.vue';
-import PlanTools from '@/features/floorplans/components/PlanTools.vue';
-import { planOrder, providePlan } from '@/features/floorplans/context';
-import type { PlanItem, PlanSettings } from '@/features/floorplans/model';
-import {
-    builtBy,
-    isPlanKind,
-    phaseOf,
-    isWall,
-    settingsOf,
-    storeyOf,
-} from '@/features/floorplans/model';
+import type { PlanSettings } from '@/features/floorplans/model';
 import PlanOverlay from '@/features/floorplans/PlanOverlay.vue';
 import PlanUnder from '@/features/floorplans/PlanUnder.vue';
-import { inRoom } from '@/features/floorplans/geometry';
-import {
-    isZone,
-    pieceOf,
-    PLAN_PIECE,
-    PLAN_WALKER,
-} from '@/features/floorplans/furniture';
-import HousePane from '@/features/houses/HousePane.vue';
-import type { Where } from '@/features/houses/useHouseStage';
-import { usePlanEditing } from '@/features/floorplans/usePlanEditing';
-import { provideRoomTypes } from '@/features/floorplans/useRoomTypes';
-import type { WallType } from '@/features/floorplans/usePlanEditing';
 
 // The board editor: the canvas and everything laid over it. What each part
 // does lives in its own composable or component; this joins them up.
@@ -212,66 +188,6 @@ const emit = defineEmits<{
 }>();
 
 const board = useBoard(props.items);
-
-// ------------------------------------------------------------- Floor plan
-// A house drawn to scale (#140): the storey drawn on, and what every piece of
-// the plan hears -- the walls' outlines, the rooms they close -- worked out
-// once for the board (features/floorplans)
-const storey = ref(settingsOf(props.plan).storeys[0].id);
-// A plan built in phases, seen as it stands after one: later ones left out
-const phase = ref<number | null>(null);
-const phases = computed(() =>
-    props.plan
-        ? Math.max(1, ...board.items.value.map((item) => phaseOf(item)))
-        : 1,
-);
-const planContext = props.plan
-    ? providePlan(
-          () => builtBy(board.items.value, phase.value),
-          () => props.plan,
-          storey,
-      )
-    : null;
-// Another storey drawn: what was picked on the one left is let go of -- its
-// handles would hang over pieces that are not there
-watch(storey, (now) => {
-    const kept = board.selected.value.filter((item) => {
-        const on = storeyOf(item as PlanItem);
-
-        return on === null || on === now;
-    });
-
-    if (kept.length !== board.selected.value.length) {
-        board.select(kept.map((item) => item.id));
-    }
-});
-const wallType = ref<WallType>('exterior');
-const piece = ref('sofa-3');
-const dimensions = ref(true);
-const house = ref(false);
-// A phone's screen: the house in 3D goes over the plan rather than beside it.
-// Read from the window, not the canvas, which the 3D beside it narrows
-const phone = useMediaQuery('(max-width: 767px)');
-// Walking through the house in 3D: where, shown on the plan as it goes
-const walker = ref<Where | null>(null);
-
-const onWalk = (where: Where | null) => {
-    walker.value = where;
-
-    // Up or down the stairs, the plan follows to the storey walked on
-    if (where && where.storey !== storey.value) {
-        storey.value = where.storey;
-    }
-};
-
-// A room picked on the plan: walking starts in it
-const walkStart = computed(() => {
-    const room = board.selected.value.find((item) => item.kind === 'room');
-
-    return room
-        ? { x: room.x + room.width / 2, y: room.y + room.height / 2 }
-        : null;
-});
 
 // A circuit's white bench grows to hold its parts (features/circuits)
 useBench(board, () => props.circuit);
@@ -524,6 +440,61 @@ useTransformer({
     applyTransform: () => applyTransform(),
 });
 
+// ------------------------------------------------------------- Floor plan
+// A house drawn to scale (#140): its storeys and phases, its own tools, its
+// room types, the walker and the house in 3D beside it (useFloorPlan)
+const {
+    context: planContext,
+    storey,
+    phase,
+    phases,
+    wallType,
+    piece,
+    dimensions,
+    house,
+    setHouse,
+    phone,
+    walker,
+    onWalk,
+    walkStart,
+    walkerHeld,
+    walkDrop,
+    roomTypes,
+    edit: planEdit,
+    bar: planBar,
+    side: planSide,
+    toggleLibrary,
+    choosePiece,
+    pickable,
+    pressed: pressedOnPlan,
+    pickFloor: pickPlanFloor,
+    drop: dropOnPlan,
+    shown: shownOfPlan,
+    built: builtOfPlan,
+    picked: planPicked,
+    nameRoom,
+    addStorey,
+} = useFloorPlan({
+    board,
+    camera,
+    stage,
+    tool,
+    settings: () => props.plan,
+    editable: () => props.editable,
+    boardRef: () => props.myShapes?.board ?? props.refId ?? null,
+    forProject: () => !!props.myShapes?.project,
+    transformer: () => transformerRef.value?.getNode(),
+    canvas: () => canvas.value,
+    painted: () => painted.value,
+    width,
+    panelOpen,
+    layersOpen,
+    uncovered,
+    fitAll,
+    changeSettings: (changes) => emit('plan', changes),
+    showHouse: (shown) => emit('house', shown),
+});
+
 // ------------------------------------------------------- Pointer behaviour
 const {
     draft,
@@ -558,11 +529,7 @@ const {
     startEditing: (id) => startEditing(id),
     connectorPath,
     // On a floor plan, only what is on the storey drawn: the others are not shown
-    pickable: (item) => {
-        const on = planContext ? storeyOf(item as PlanItem) : null;
-
-        return on === null || on === storey.value;
-    },
+    pickable,
 });
 // The strokes the eraser is passing over show they are going
 provide(ERASING, erasing);
@@ -580,377 +547,12 @@ const pen = usePen({
     stroke: strokeColour,
 });
 
-/** What was picked when the pointer last went down on the board. */
-let selectionAtPress: string[] = [];
-
-/**
- * The piece of furniture or the stair standing at a point on the storey
- * drawn, as turned as it is: the smallest of them, which is drawn on top.
- */
-function pieceUnder(point: { x: number; y: number }): Item | null {
-    return (
-        painted.value
-            .filter((item) => {
-                if (
-                    (item.kind !== 'furniture' && item.kind !== 'stair') ||
-                    isZone(item) ||
-                    item.hidden ||
-                    item.locked
-                ) {
-                    return false;
-                }
-
-                // The point in the piece's own frame: it turns about its top left
-                const turn = (-(item.rotation ?? 0) * Math.PI) / 180;
-                const dx = point.x - item.x;
-                const dy = point.y - item.y;
-                const x = dx * Math.cos(turn) - dy * Math.sin(turn);
-                const y = dx * Math.sin(turn) + dy * Math.cos(turn);
-
-                return x >= 0 && x <= item.width && y >= 0 && y <= item.height;
-            })
-            .sort((a, b) => a.width * a.height - b.width * b.height)[0] ?? null
-    );
-}
-
-/**
- * A floor plan's floor clicked, with nothing on it there: the room it is in
- * is picked -- not only by its name -- or, out of the rooms, the zone.
- */
-function pickPlanFloor(event: Konva.KonvaEventObject<MouseEvent>): boolean {
-    const node = stage();
-
-    // The walker picked up: this tap is where it goes
-    if (planContext && walkerHeld.value) {
-        const at = node?.getPointerPosition();
-
-        if (at) {
-            walkFromHere(camera.toBoard(at));
-
-            return true;
-        }
-    }
-
-    // What the click landed on: the floor itself, or something lying over it
-    // that is only an area -- a zone, a picture traced over -- which a click
-    // goes through to the room under it (#188)
-    const under =
-        event.target === node
-            ? null
-            : (board.byId.value.get(
-                  event.target
-                      .findAncestor(
-                          (one: Konva.Node) => board.byId.value.has(one.id()),
-                          true,
-                      )
-                      ?.id() ?? '',
-              ) ?? null);
-    const through =
-        event.target === node ||
-        (!!under && (isZone(under) || under.kind === 'image'));
-    const at = node?.getPointerPosition();
-    const point = at ? camera.toBoard(at) : null;
-
-    // A picked room's name clicked (not dragged) over a piece standing
-    // there: the piece is what was meant -- its name only takes the pointer
-    // while the room is picked, to be dragged
-    if (planContext && tool.value === 'select' && under?.kind === 'room') {
-        const piece = point ? pieceUnder(point) : null;
-
-        if (!piece) {
-            return false;
-        }
-
-        if (event.evt.shiftKey) {
-            board.toggleInSelection(piece.id);
-        } else {
-            board.select([piece.id]);
-        }
-
-        return true;
-    }
-
-    if (!planContext || tool.value !== 'select' || !through || !point) {
-        return false;
-    }
-
-    const room = planContext.shape.value.rooms
-        .filter((one) => one.room && inRoom(point, one))
-        .sort((a, b) => a.area - b.area)[0]?.room;
-
-    // The room already picked: a second click goes on to what lies over its
-    // floor there -- the zone or the picture -- picked as any item is when
-    // it was clicked itself, else (a zone taking clicks only on its edge)
-    // the smallest zone round the point
-    // (as it was when the pointer went down: a press on the floor lets go
-    // of the pick, to start a marquee)
-    const roomPicked =
-        !!room &&
-        selectionAtPress.length === 1 &&
-        selectionAtPress[0] === room.id;
-
-    if (under && (!room || roomPicked)) {
-        return false;
-    }
-
-    const inBox = (item: Item) =>
-        point.x >= item.x &&
-        point.x <= item.x + item.width &&
-        point.y >= item.y &&
-        point.y <= item.y + item.height;
-    // A name in walls that don't close a room yet: picked by its own box
-    const loose = room
-        ? null
-        : painted.value.find(
-              (item) => item.kind === 'room' && !item.hidden && inBox(item),
-          );
-    const zone =
-        (room && !roomPicked) || loose
-            ? null
-            : painted.value
-                  .filter((item) => isZone(item) && !item.hidden && inBox(item))
-                  .sort((a, b) => a.width * a.height - b.width * b.height)[0];
-    // The board's own item, which knows whether it is locked
-    const picked = board.byId.value.get(
-        (roomPicked ? zone?.id : null) ??
-            room?.id ??
-            loose?.id ??
-            zone?.id ??
-            '',
-    );
-
-    if (!picked || picked.locked || picked.hidden) {
-        return false;
-    }
-
-    if (event.evt.shiftKey) {
-        board.toggleInSelection(picked.id);
-    } else {
-        board.select([picked.id]);
-    }
-
-    // ...and its panel opened, put away or not, to change it there
-    panelOpen.value = true;
-
-    return true;
-}
-
-// A floor plan's room types (#187): rooms kept to put on any plan, put down
-// following their type or as copies; and walls lying on each other merged
-const roomTypes = planContext
-    ? provideRoomTypes({
-          board,
-          plan: planContext,
-          boardRef: () => props.myShapes?.board ?? props.refId ?? null,
-          editable: () => props.editable,
-          fit: (item) => planEdit?.fit(item),
-          picture: pictureOfBox,
-          reach: () => 12 / camera.scale.value,
-          forProject: () => !!props.myShapes?.project,
-      })
-    : null;
-
-/** A part of the board as a small picture, as it is drawn now: a room type's card. */
-function pictureOfBox(box: {
-    x: number;
-    y: number;
-    width: number;
-    height: number;
-}) {
-    const node = stage();
-
-    if (!node) {
-        return null;
-    }
-
-    const scale = camera.scale.value;
-    const at = camera.position.value;
-    const handles = transformerRef.value?.getNode();
-    const shown = handles?.visible();
-
-    try {
-        handles?.visible(false);
-
-        return node.toDataURL({
-            x: box.x * scale + at.x,
-            y: box.y * scale + at.y,
-            width: box.width * scale,
-            height: box.height * scale,
-            pixelRatio: Math.min(2, 200 / Math.max(1, box.width * scale)),
-            mimeType: 'image/png',
-        });
-    } catch {
-        // A picture from elsewhere that taints the canvas: kept without one
-        return null;
-    } finally {
-        handles?.visible(shown ?? true);
-    }
-}
-
-// A floor plan drawn on: its walls drawn corner to corner, a room as a box,
-// a door put on a wall, a wall dragged with what is joined to it
-const planEdit = planContext
-    ? usePlanEditing({
-          board,
-          camera,
-          stage,
-          tool,
-          plan: planContext,
-          editable: () => props.editable,
-          piece,
-          wallType,
-          rooms: roomTypes
-              ? {
-                    armed: () => !!roomTypes.armed.value,
-                    hover: roomTypes.hover,
-                    put: roomTypes.put,
-                    cancel: roomTypes.disarm,
-                }
-              : null,
-      })
-    : null;
-
-watch([tool, piece], () => planEdit?.reset());
-
-// A room type picked puts the plan's other tools away, and another tool
-// picked puts the room type away
-watch(
-    () => roomTypes?.armed.value,
-    (armed) => {
-        if (armed && tool.value !== 'select') {
-            tool.value = 'select';
-        }
-    },
-);
-watch(tool, (now) => {
-    if (now !== 'select') {
-        roomTypes?.disarm();
-    }
-});
-onMounted(() => {
-    if (roomTypes && props.editable) {
-        void roomTypes.load();
-    }
-});
-
-// A floor plan's tools, along the top between the panels: their names beside
-// them with room to spare, under them when the panels leave less
-const planBar = computed(() => {
-    const open = uncovered();
-    const room = Math.max(240, width.value - open.left - open.right - 32);
-
-    return {
-        room,
-        centre: open.left + (width.value - open.left - open.right) / 2,
-        stacked: room < 980,
-    };
-});
-
-// Down a floor plan's left: the things to put in, picked first, or its layers
-const planSide = ref<'things' | 'rooms' | 'layers'>(
-    props.editable ? 'things' : 'layers',
-);
-// The Rooms tab left: a room type picked there is put away
-watch(planSide, (tab) => {
-    if (tab !== 'rooms') {
-        roomTypes?.disarm();
-    }
-});
-
-const toggleLibrary = () => {
-    if (layersOpen.value && planSide.value === 'things') {
-        layersOpen.value = false;
-
-        return;
-    }
-
-    planSide.value = 'things';
-    layersOpen.value = true;
-};
-
-/** A thing picked from the catalogue: the plan puts it down where clicked next. */
-const choosePiece = (id: string) => {
-    if (
-        (tool.value === 'furniture' || tool.value === 'fence') &&
-        piece.value === id
-    ) {
-        tool.value = 'select';
-
-        return;
-    }
-
-    piece.value = id;
-    // A fence or a hedge is drawn corner to corner with the fence tool
-    tool.value = pieceOf(id)?.draw === 'run' ? 'fence' : 'furniture';
-};
-
-// The walker, dropped on a floor plan (or picked up, then a tap on it): the
-// 3D opens beside the plan, walking from that spot
-const walkerHeld = ref(false);
-const walkDrop = ref<{
-    x: number;
-    y: number;
-    storey: string;
-    seq: number;
-} | null>(null);
-
-const walkFromHere = (at: { x: number; y: number }) => {
-    walkerHeld.value = false;
-    walkDrop.value = { ...at, storey: storey.value, seq: Date.now() };
-
-    if (!house.value) {
-        house.value = true;
-        emit('house', true);
-    }
-};
-
-/**
- * Something dropped on the board: a piece from a floor plan's catalogue goes
- * where it was let go, the walker walks from there; files are pictures, as
- * on any board.
- */
+/** Something dropped on the board: the floor plan's, or files -- pictures, as on any board. */
 function onDrop(event: DragEvent) {
-    const id = event.dataTransfer?.getData(PLAN_PIECE);
-    const box = canvas.value?.getBoundingClientRect();
-
-    if (event.dataTransfer?.getData(PLAN_WALKER) && planContext && box) {
-        event.preventDefault();
-        walkFromHere(
-            camera.toBoard({
-                x: event.clientX - box.left,
-                y: event.clientY - box.top,
-            }),
-        );
-
-        return;
+    if (!dropOnPlan(event)) {
+        onDropFiles(event);
     }
-
-    if (id && planEdit && box) {
-        event.preventDefault();
-        planEdit.dropPiece(
-            id,
-            camera.toBoard({
-                x: event.clientX - box.left,
-                y: event.clientY - box.top,
-            }),
-        );
-
-        return;
-    }
-
-    onDropFiles(event);
 }
-
-// The 3D opened or put away: the plan fitted again to the room it has now
-watch(house, () => setTimeout(() => fitAll(), 60));
-
-// The plan's pieces' boxes kept to their drawing, once it has opened: a plan
-// made from a sample or a file has only rough ones for its doors
-onMounted(() => {
-    if (planEdit && props.editable) {
-        planEdit.fitAll();
-    }
-});
 
 // Which pointer that is, where there are several: a pen, the hand resting
 // beside it, and the fingers that slide and pinch the board. While the
@@ -965,7 +567,7 @@ const { onStagePointerDown, onStagePointerMove } = useGestures({
     select: board.select,
     onPointerDown: (event) => {
         // What was picked as the press began, for a click on a plan's floor
-        selectionAtPress = [...board.selection.value];
+        pressedOnPlan();
 
         return planEdit && !panning.value && planEdit.takes(event)
             ? planEdit.down(event)
@@ -1115,9 +717,31 @@ const {
     connectorPath,
 });
 
+// A breadboard part picked, and what it is doing on the circuit: for its
+// look in 3D, on top of the panel
+const partShown = computed(() =>
+    partPicked.value
+        ? {
+              item: partPicked.value,
+              live: {
+                  reading: bench.value?.parts.get(partPicked.value.id),
+                  knob: knobs.value.get(partPicked.value.id),
+                  pressed: pressed.value.has(partPicked.value.id),
+                  on: !!partPicked.value.on,
+              },
+          }
+        : null,
+);
+
 const hasSchema = computed(() => board.items.value.some(isTable));
 
 const writingCircuit = ref(false);
+const circuitTextOpened = ref(false);
+watch(writingCircuit, (open) => {
+    if (open) {
+        circuitTextOpened.value = true;
+    }
+});
 const choosingTemplate = ref(false);
 const readingSchema = ref(false);
 
@@ -1230,99 +854,14 @@ const drawn = computed(() =>
 const isSelected = (item: Item) =>
     board.selection.value.includes(item.id) && editingId.value !== item.id;
 
-/**
- * The hand-drawn look put on, or taken off: what is selected, or the whole
- * board. The handwritten font is fetched first, so each label is measured
- * -- and a box hugging its words sized -- in the font it is drawn in.
- */
-const sketchBoard = async (on: boolean, whole: boolean) => {
-    const chosen = whole ? null : [...board.selected.value];
-
-    if (on) {
-        await loadHandFonts();
-    }
-
-    board.updateEach(sketchLook(board.items.value, chosen, on));
-};
-
 // ...drawn so the line that hops is over the one it hops, and a circuit's
 // wires lit as it is run
 const painted = computed(() => {
     const list = hopsOnTop(drawn.value, hops.value).map(circuitLook);
 
-    // A floor plan: only the storey drawn on, its doors over its walls -- and
-    // only what is built by the phase looked at
-    return planContext
-        ? planOrder(builtBy(list, phase.value), storey.value)
-        : list;
+    // A floor plan: only the storey drawn on, and what is built by the phase
+    return shownOfPlan(list);
 });
-
-// What is picked is all the plan's: its own section says it all
-const planPicked = computed(
-    () =>
-        !!planContext &&
-        board.selected.value.length > 0 &&
-        board.selected.value.every((item) => isPlanKind(item.kind)),
-);
-
-/** A room with no name given one, where its name goes, to be typed over. */
-const nameRoom = (at: { x: number; y: number }) => {
-    board.commit();
-    const label = board.makeItem('room', 0, 0);
-    label.x = Math.round(at.x - label.width / 2);
-    label.y = Math.round(at.y - label.height / 2);
-    label.plan = { storey: storey.value, floor: 'tile', use: 'other' };
-    board.items.value.push(label);
-    board.select([label.id]);
-};
-
-/** A storey above the top one, with the outside walls of the one below if asked. */
-const addStorey = (copyWalls: boolean) => {
-    const settings = settingsOf(props.plan);
-    const top = [...settings.storeys].sort(
-        (a, b) => b.elevation - a.elevation,
-    )[0];
-    let number = settings.storeys.length;
-    let id = `floor${number}`;
-
-    while (settings.storeys.some((one) => one.id === id)) {
-        id = `floor${++number}`;
-    }
-
-    emit('plan', {
-        storeys: [
-            ...settings.storeys,
-            {
-                id,
-                name: `Floor ${settings.storeys.length + 1}`,
-                elevation: top.elevation + top.height,
-                height: top.height,
-            },
-        ],
-    });
-
-    if (copyWalls) {
-        const below = board.items.value.filter(
-            (item) =>
-                isWall(item) &&
-                item.plan.storey === top.id &&
-                !!item.plan.exterior,
-        );
-
-        if (below.length) {
-            board.commit();
-            board.items.value.push(
-                ...below.map((wall) => ({
-                    ...wall,
-                    id: board.makeItem('wall', 0, 0).id,
-                    plan: { ...wall.plan, storey: id },
-                })),
-            );
-        }
-    }
-
-    storey.value = id;
-};
 
 // For what the page puts beside it -- a prototype's screens bar goes to a
 // screen and adds one -- the board and its camera
@@ -1664,10 +1203,7 @@ defineExpose({ board, camera, storey });
                         :editable="editable"
                         :compact="compact"
                         :stacked="planBar.stacked"
-                        @update:house="
-                            house = $event;
-                            emit('house', $event);
-                        "
+                        @update:house="setHouse"
                     />
                 </div>
 
@@ -1796,116 +1332,48 @@ defineExpose({ board, camera, storey });
                     class="board-float"
                     :class="compact ? 'board-sheet' : 'top-3 right-3 bottom-16'"
                 >
-                    <InspectorPanel
-                        :plain="planPicked"
-                        :hide-geometry="!!props.cad"
-                        :no-slides="!kindTools.slides"
-                        :no-sketch="!kindTools.sketch"
-                        :no-restyle="!kindTools.restyle"
+                    <BoardInspector
+                        :board="board"
+                        :kind-tools="kindTools"
+                        :title="props.title"
+                        :fill="fillColour"
+                        :stroke="strokeColour"
                         :lean="lean"
-                        :selection="board.selected.value"
-                        :fill="board.selected.value[0]?.fill ?? fillColour"
-                        :stroke="
-                            board.selected.value[0]?.stroke ?? strokeColour
-                        "
-                        :item-count="board.items.value.length"
-                        :frame-count="board.frames.value.length"
+                        :cad="props.cad"
                         :prototype="props.prototype"
-                        :items="board.items.value"
                         :tables="props.tables"
-                        :link="connectorLink"
                         :deck="deck"
                         :deck-ready="deckReady && !props.circuit && !props.cad"
+                        :link="connectorLink"
                         :slide="selectedSlide"
                         :name-of="nameOf"
-                        @animate="
-                            (slide, steps) =>
-                                board.updateEach(
-                                    new Map([[slide, { build: steps }]]),
-                                )
+                        :savable="!!props.myShapes"
+                        :plan="
+                            planContext && planEdit
+                                ? {
+                                      context: planContext,
+                                      edit: planEdit,
+                                      picked: planPicked,
+                                      editable,
+                                  }
+                                : null
                         "
-                        @preview="build.preview"
-                        @deck="emit('deck', $event)"
-                        @restyle-deck="
-                            board.updateEach(
-                                slidesRestyled(
-                                    board.items.value,
-                                    $event === undefined ? deck : $event,
-                                ),
-                            )
-                        "
+                        :part="partShown"
                         @paint="paintFill"
                         @paint-stroke="paintStroke"
                         @resize="resizeSelection"
                         @align="alignSelection"
                         @space="spaceSelection"
-                        :grouped="!!board.selectionGroup.value"
-                        :savable="!!props.myShapes"
-                        @group="board.group"
-                        @ungroup="board.ungroup"
                         @save-shape="shapeSaving.start"
-                        @duplicate="board.duplicate"
-                        @belong="
-                            board.belongTo([...board.selection.value], $event)
-                        "
                         @remove="removeSelection"
-                        @reorder="board.reorder"
-                        @update="board.updateSelected"
-                        @restyle="board.updateEach"
-                        @restyle-board="
-                            board.updateEach(
-                                restyled(
-                                    board.items.value,
-                                    $event.set,
-                                    $event.style,
-                                ),
-                            )
-                        "
-                        :sketched="board.items.value.some(isSketched)"
-                        @sketch="sketchBoard"
                         @turn="turnSelection"
                         @close="panelOpen = false"
-                    >
-                        <template v-if="props.cad" #top>
-                            <CadInspector
-                                :board="board"
-                                :cad="props.cad"
-                                :title="props.title"
-                            />
-                        </template>
-                        <!-- A breadboard part picked: what it looks like, in 3D -->
-                        <template v-else-if="planContext && planEdit" #top>
-                            <PlanInspector
-                                :board="board"
-                                :plan="planContext!"
-                                :put-walls="planEdit!.putWalls"
-                                :fit="planEdit!.fit"
-                            />
-                        </template>
-                        <template v-else-if="partPicked" #top>
-                            <PartInspector
-                                v-if="partPicked"
-                                :item="partPicked"
-                                :live="{
-                                    reading: bench?.parts.get(partPicked.id),
-                                    knob: knobs.get(partPicked.id),
-                                    pressed: pressed.has(partPicked.id),
-                                    on: !!partPicked.on,
-                                }"
-                            />
-                        </template>
-                        <template v-if="planContext" #idle>
-                            <PlanSettingsPanel
-                                :plan="planContext"
-                                :items="board.items.value"
-                                :editable="editable"
-                                @settings="emit('plan', $event)"
-                                @add-storey="addStorey"
-                                @pick="board.select([$event])"
-                                @name="nameRoom"
-                            />
-                        </template>
-                    </InspectorPanel>
+                        @deck="emit('deck', $event)"
+                        @preview="build.preview"
+                        @plan="emit('plan', $event)"
+                        @add-storey="addStorey"
+                        @name-room="nameRoom"
+                    />
                 </div>
 
                 <Tip text="Show the panel">
@@ -1985,7 +1453,7 @@ defineExpose({ board, camera, storey });
                 data-own-keys
             >
                 <HousePane
-                    :items="builtBy(board.items.value, phase)"
+                    :items="builtOfPlan(board.items.value)"
                     :settings="props.plan ?? null"
                     :storey="storey"
                     :title="props.title"
@@ -2007,7 +1475,9 @@ defineExpose({ board, camera, storey });
             @mermaid="addMermaid"
         />
 
+        <!-- Fetched as it is first opened, and kept: it opens again as it was left -->
         <CircuitTextDialog
+            v-if="circuitTextOpened"
             v-model:open="writingCircuit"
             @insert="placeCircuit"
         />
