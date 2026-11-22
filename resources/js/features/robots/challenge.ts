@@ -11,7 +11,7 @@ import { parseDesign } from '@/features/designs/lang/parse';
 import type { Bodies } from './bodies';
 import { buildBodies } from './bodies';
 import { chainOf, reach } from './ik';
-import { RobotWorld } from './physics';
+import type { RobotWorld } from './physics';
 import type { Rig } from './rig';
 import { driveOf, restOf, rigOf } from './rig';
 import type { Compiled } from './program/compile';
@@ -408,7 +408,9 @@ export class Trial {
         const rig = rigOf(text, worked);
         const bodies = await buildBodies(rig, worked.parts);
         const world = WORLDS[challenge.world];
-        const physics = await RobotWorld.make(rig, bodies.parts, world);
+        // The engine (Rapier) comes when a challenge is first tried
+        const engine = await import('./physics');
+        const physics = await engine.RobotWorld.make(rig, bodies.parts, world);
         const refused = notAllowed(challenge, workspace);
         const compiled: Compiled = compileProgram(workspace, {
             joints: rig.joints.map((joint) => joint.name),

@@ -8,11 +8,10 @@ import {
     Map as MapIcon,
     Table2,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import BulkSelectionBar from './BulkSelectionBar.vue';
 import ColumnDialog from './ColumnDialog.vue';
 import GridViewGrid from './GridViewGrid.vue';
-import TableMapView from './TableMapView.vue';
 import TableParameters from './TableParameters.vue';
 import TableToolbar from './TableToolbar.vue';
 import {
@@ -36,6 +35,10 @@ import type { ColumnMeta, ColumnOption, ColumnType } from '@/types';
 // for a column. It works on the shared table state, so whichever page shows
 // it -- a saved table or the demo -- only has to load that state first.
 const store = useTableStore();
+
+// The map brings the map's code with it: fetched on the Map tab, as a
+// note's table view does (views/TableViews)
+const TableMapView = defineAsyncComponent(() => import('./TableMapView.vue'));
 
 // Ctrl+Z and Ctrl+Shift+Z (or Ctrl+Y) take a change back, from anywhere in the
 // grid. Boxes outside it, like the search or a dialog's fields, keep their own undo.

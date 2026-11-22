@@ -1,5 +1,5 @@
 import { useLocalStorage } from '@vueuse/core';
-import { PALETTE } from '../model/items';
+import { PALETTE } from '../model/palette';
 
 /** As many as three rows of swatches hold. */
 export const MOST_COLOURS = 28;

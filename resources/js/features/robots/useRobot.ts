@@ -16,8 +16,8 @@ import { buildBodies } from './bodies';
 import type { Reach } from './ik';
 import { chainOf, reach } from './ik';
 import { poseBodies, poseSensors } from './kinematics';
-import type { Placed } from './physics';
-import { MOST_FRAME, RobotWorld } from './physics';
+import { MOST_FRAME } from './clock';
+import type { Placed, RobotWorld } from './physics';
 import type { Rig, RigMove } from './rig';
 import { driveOf, restOf, rigOf, within } from './rig';
 import type { WorldKey } from './worlds';
@@ -117,7 +117,9 @@ export function useRobot(
         physics = null;
 
         if (mode.value === 'physics' && bodies.value) {
-            physics = await RobotWorld.make(
+            // The engine (Rapier) comes when a robot is first run
+            const engine = await import('./physics');
+            physics = await engine.RobotWorld.make(
                 rig.value,
                 bodies.value.parts,
                 world.value,

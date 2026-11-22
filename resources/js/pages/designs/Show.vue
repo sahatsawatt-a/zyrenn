@@ -4,7 +4,14 @@ import { useDesignMaterial } from '@/features/designs/composables/useDesignMater
 import { Head, setLayoutProps } from '@inertiajs/vue3';
 import { Bot, Code, LoaderCircle, X } from '@lucide/vue';
 import { useMediaQuery } from '@vueuse/core';
-import { computed, nextTick, ref, useTemplateRef, watchEffect } from 'vue';
+import {
+    computed,
+    defineAsyncComponent,
+    nextTick,
+    ref,
+    useTemplateRef,
+    watchEffect,
+} from 'vue';
 import CodeEditor from '@/components/common/CodeEditor.vue';
 import FoldSection from '@/components/common/FoldSection.vue';
 import SaveState from '@/components/common/SaveState.vue';
@@ -22,7 +29,6 @@ import DesignSliders from '@/features/designs/components/DesignSliders.vue';
 import DesignViews from '@/features/designs/components/DesignViews.vue';
 import DesignViewTools from '@/features/designs/components/DesignViewTools.vue';
 import HandTools from '@/features/designs/components/HandTools.vue';
-import PartPanel from '@/features/designs/components/PartPanel.vue';
 import PartsLibraryDialog from '@/features/designs/components/PartsLibraryDialog.vue';
 import PartsList from '@/features/designs/components/PartsList.vue';
 import PreviewTools from '@/features/designs/components/PreviewTools.vue';
@@ -40,7 +46,6 @@ import { keepCodeOpen } from '@/features/designs/lib/designs';
 import { placePart } from '@/features/designs/system/library';
 import type { LibraryPart, Size } from '@/features/designs/system/library';
 import type { DesignChoice } from '@/features/designs/lib/designs';
-import RobotPanel from '@/features/robots/components/RobotPanel.vue';
 import RobotView from '@/features/robots/RobotView.vue';
 import { useRobot } from '@/features/robots/useRobot';
 import { canChange, owned } from '@/lib/projects';
@@ -66,6 +71,15 @@ const props = defineProps<{
     // The system's own design it stands in for: "system:aa_cell", "model:bb_led"
     system?: string | null;
 }>();
+
+// Shown only once a part is picked, or for a robot: fetched then -- a
+// part's ratings bring the circuits' parts, a robot its program
+const PartPanel = defineAsyncComponent(
+    () => import('@/features/designs/components/PartPanel.vue'),
+);
+const RobotPanel = defineAsyncComponent(
+    () => import('@/features/robots/components/RobotPanel.vue'),
+);
 
 const editable = canChange();
 const preview = useTemplateRef<InstanceType<typeof DesignPreview>>('preview');

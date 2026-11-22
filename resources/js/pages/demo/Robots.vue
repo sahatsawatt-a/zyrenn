@@ -17,7 +17,8 @@ import {
 import { computed, ref } from 'vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { AUTOPILOTS } from '@/features/robots/autopilots';
-import { ANSWERS, CHALLENGES } from '@/features/robots/challenges';
+import { ANSWERS } from '@/features/robots/answers';
+import { CHALLENGES } from '@/features/robots/challenges';
 import ChallengeView from '@/features/robots/components/ChallengeView.vue';
 import RobotExample from '@/features/robots/components/RobotExample.vue';
 import { SAMPLES } from '@/features/robots/samples';

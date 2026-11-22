@@ -2,7 +2,7 @@
 import { Pencil } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
-import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import TiptapEditor from '@/features/notes/components/TiptapEditorLater';
 import type { SaveTicket } from '@/features/tickets/composables/useTicketSave';
 import type { Ticket } from '@/features/tickets/tickets';
 

@@ -393,23 +393,9 @@ export const STICKY_COLOURS = [
     '#ddd6fe',
 ];
 
-/** Presets beside the colour picker -- a starting point, not the whole range. */
-export const PALETTE = [
-    '#ffffff',
-    '#0f172a',
-    '#64748b',
-    '#ef4444',
-    '#f97316',
-    '#fde68a',
-    '#22c55e',
-    '#bbf7d0',
-    '#0ea5e9',
-    '#bfdbfe',
-    '#6366f1',
-    '#ddd6fe',
-    '#ec4899',
-    '#fbcfe8',
-];
+// The colour picker's presets live on their own (palette.ts), for a picker
+// outside a board -- a note's model, a design -- not to load all of this
+export { PALETTE } from './palette';
 
 export const SHAPE_FILL = '#ffffff';
 export const INK = '#0f172a';

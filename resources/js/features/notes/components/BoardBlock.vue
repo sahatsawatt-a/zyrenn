@@ -10,10 +10,10 @@ import {
     onBeforeUnmount,
     onMounted,
     ref,
+    shallowRef,
     watch,
 } from 'vue';
 import type { Item } from '@/features/boards/model/items';
-import { nameOf } from '@/features/boards/model/items';
 import type { BoardContent, BoardSummary } from '@/features/boards/lib/api';
 import { boardContent, listBoards } from '@/features/boards/lib/api';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
@@ -35,6 +35,9 @@ const BoardView = defineAsyncComponent(loadBoardView);
 const HousePane = defineAsyncComponent(
     () => import('@/features/houses/HousePane.vue'),
 );
+// A frame's name, as the board says it: items.ts brings every circuit symbol
+// and part with it, so it comes with the board, not with the note
+const nameOf = shallowRef<((item: Item) => string) | null>(null);
 
 // The PDF printer waits for the board to be drawn (see printReady)
 const releasePrint = holdPrint();
@@ -97,7 +100,12 @@ const load = async (refId: string) => {
     problem.value = '';
 
     try {
-        board.value = await boardContent(refId);
+        const [content, items] = await Promise.all([
+            boardContent(refId),
+            import('@/features/boards/model/items'),
+        ]);
+        nameOf.value = items.nameOf;
+        board.value = content;
     } catch (error) {
         board.value = null;
         problem.value = (error as Error).message;
@@ -168,7 +176,7 @@ const boardFrames = computed(() => [
         : []),
     ...frames.value.map((frame, index) => ({
         value: frame.id,
-        label: `${index + 1} · ${nameOf(frame)}`,
+        label: `${index + 1} · ${nameOf.value?.(frame) ?? ''}`,
     })),
 ]);
 

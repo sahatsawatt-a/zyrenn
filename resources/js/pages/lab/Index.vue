@@ -13,14 +13,11 @@ import {
     ScanEye,
     ScanText,
 } from '@lucide/vue';
-import { ref, watch } from 'vue';
+import { defineAsyncComponent, ref, watch } from 'vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
-import LabAnimation from '@/features/lab/components/LabAnimation.vue';
 import LabDocuments from '@/features/lab/components/LabDocuments.vue';
-import LabHands from '@/features/lab/components/LabHands.vue';
-import LabLive from '@/features/lab/components/LabLive.vue';
 import LabPdf from '@/features/lab/components/LabPdf.vue';
 import LabPictures from '@/features/lab/components/LabPictures.vue';
 import LabSpeech from '@/features/lab/components/LabSpeech.vue';
@@ -47,6 +44,18 @@ const props = defineProps<{
     on: Record<Tab, boolean>;
     languages: Record<string, string>;
 }>();
+
+// The camera's tabs and the moving person bring 3D, hand tracking and the
+// circuits with them: each fetched when its tab is opened
+const LabAnimation = defineAsyncComponent(
+    () => import('@/features/lab/components/LabAnimation.vue'),
+);
+const LabHands = defineAsyncComponent(
+    () => import('@/features/lab/components/LabHands.vue'),
+);
+const LabLive = defineAsyncComponent(
+    () => import('@/features/lab/components/LabLive.vue'),
+);
 
 const tab = ref<Tab>(props.tab);
 

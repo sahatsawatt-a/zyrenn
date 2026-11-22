@@ -3,7 +3,7 @@ import type { JSONContent } from '@tiptap/vue-3';
 import { useResizeObserver } from '@vueuse/core';
 import { computed, ref } from 'vue';
 import Tip from '@/components/common/Tip.vue';
-import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import TiptapEditor from '@/features/notes/components/TiptapEditorLater';
 import { getInitials } from '@/composables/useInitials';
 import { formatRelativeTime } from '@/lib/utils';
 

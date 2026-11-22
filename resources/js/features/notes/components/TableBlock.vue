@@ -9,7 +9,14 @@ import {
     RefreshCw,
 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import {
+    computed,
+    defineAsyncComponent,
+    onBeforeUnmount,
+    onMounted,
+    ref,
+    watch,
+} from 'vue';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
     Popover,
@@ -20,7 +27,6 @@ import Tip from '@/components/common/Tip.vue';
 import { linksNote, searchPages } from '@/features/notes/lib/pageLinks';
 import TicketPick from '@/features/tickets/components/TicketPick.vue';
 import type { FormatRule } from '@/features/tables/lib/formats';
-import TableViews from '@/features/tables/views/TableViews.vue';
 import ViewChoices from '@/features/tables/views/ViewChoices.vue';
 import { VIEWS } from '@/features/tables/views/views';
 import type { TableViewName, ViewOptions } from '@/features/tables/views/views';
@@ -37,6 +43,10 @@ import type { ColumnMeta, RowData } from '@/types';
 const props = defineProps<NodeViewProps>();
 
 const releasePrint = holdPrint();
+// The views (a chart, a calendar, a board...) come with the first table
+// shown, fetched beside its rows; the printer waits for both
+const loadViews = () => import('@/features/tables/views/TableViews.vue');
+const TableViews = defineAsyncComponent(loadViews);
 onBeforeUnmount(releasePrint);
 
 const KEYS = [
@@ -148,6 +158,7 @@ const load = async () => {
     loading.value = true;
 
     try {
+        const views = loadViews().catch(() => undefined);
         const response = await fetch(
             tableView.url(note, { query: { source: source.value } }),
             { headers: { Accept: 'application/json' } },
@@ -160,6 +171,7 @@ const load = async () => {
         } else {
             problem.value = '';
             loaded.value = answer as Loaded;
+            await views;
         }
     } finally {
         loading.value = false;

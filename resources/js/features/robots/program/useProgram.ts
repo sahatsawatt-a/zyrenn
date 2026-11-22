@@ -5,7 +5,7 @@ import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import { xsrfToken } from '@/lib/utils';
 import * as programRoutes from '@/routes/designs/program';
-import { MOST_FRAME } from '../physics';
+import { MOST_FRAME } from '../clock';
 import type { Robot } from '../useRobot';
 import { pinsOf } from './arduino';
 import { compileProgram } from './compile';

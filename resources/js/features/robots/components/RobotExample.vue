@@ -12,7 +12,7 @@ import { owned } from '@/lib/projects';
 import { store as projectStore } from '@/routes/projects/designs';
 import { store } from '@/routes/designs';
 import type { Autopilot } from '../autopilots';
-import { MOST_FRAME } from '../physics';
+import { MOST_FRAME } from '../clock';
 import RobotView from '../RobotView.vue';
 import { useRobot } from '../useRobot';
 import type { WorldKey } from '../worlds';

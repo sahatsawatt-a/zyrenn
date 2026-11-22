@@ -22,6 +22,7 @@ import { leanOf } from './kinematics';
 import { axisOf, restOf, within } from './rig';
 import type { World } from './worlds';
 import { onLine } from './worlds';
+import { MOST_FRAME, STEP } from './clock';
 
 /** One of a body's parts, as built: its mesh, and whether it slides (a ball caster). */
 export type BodyPart = { name: string; mesh: MeshData; slippery?: boolean };
@@ -31,20 +32,10 @@ export type BodyParts = Record<string, BodyPart[]>;
 /** Where a body is: its place in metres and its turn as a quaternion x, y, z, w. */
 export type Placed = { p: Vec3; q: [number, number, number, number] };
 
-/** Steps a second: small enough that a servo's arm doesn't shake. */
-export const STEP = 1 / 240;
-/**
- * Most steps for one frame, a twentieth of a second's: a slower page plays
- * slower than real time rather than let a program or an autopilot, which
- * look once a frame, go too long between looks (a balancer falls).
- */
-const MOST_STEPS = 12;
-/**
- * The most time one frame moves on, in seconds: the physics's, and so every
- * clock the page keeps beside it -- a move's keys, a program's waits -- so on
- * a slow page they all slow together and never run ahead of the robot.
- */
-export const MOST_FRAME = STEP * MOST_STEPS;
+// How often it steps and how far a frame goes: the clock, apart (clock.ts),
+// for a page to keep time without loading the engine
+export { MOST_FRAME, STEP };
+
 /** About a printed part's weight, its walls and infill and the screws in it, kg/m³. */
 export const DENSITY = 600;
 const KG_CM = 9.81 / 100;
@@ -604,7 +595,7 @@ export class RobotWorld {
 
     /** Run the world on by `dt` seconds of the page's time. */
     advance(dt: number) {
-        this.left = Math.min(this.left + dt, STEP * MOST_STEPS);
+        this.left = Math.min(this.left + dt, MOST_FRAME);
         let into = 0;
 
         while (this.left >= STEP) {

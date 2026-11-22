@@ -3,7 +3,7 @@ import { Link2, Quote, StickyNote, Ticket as TicketIcon } from '@lucide/vue';
 import { ref } from 'vue';
 import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
-import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
+import TiptapEditor from '@/features/notes/components/TiptapEditorLater';
 import { NOTE, fromOutside, nameOver, timeOf, whenOf } from '../conversation';
 import type { Entry } from '../conversation';
 import type { Message, Room } from '../types';

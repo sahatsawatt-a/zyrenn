@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { Box, Cpu, FileCode } from '@lucide/vue';
-import { ref } from 'vue';
+import { defineAsyncComponent, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
 import EnclosureDialog from '@/features/designs/components/EnclosureDialog.vue';
-import OpenScadDialog from '@/features/designs/components/OpenScadDialog.vue';
 import FolderListPage from '@/components/folders/FolderListPage.vue';
 import type { ListItem } from '@/components/folders/FolderListPage.vue';
 import type { FolderRef } from '@/composables/useFolderPage';
@@ -27,6 +26,13 @@ const props = defineProps<{
 const casing = ref(false);
 // OpenSCAD pasted in, read into a design
 const pasting = ref(false);
+// It builds the design it is given, so it brings the whole 3D engine: fetched
+// the first time it is opened, then kept, for its closing to show
+const OpenScadDialog = defineAsyncComponent(
+    () => import('@/features/designs/components/OpenScadDialog.vue'),
+);
+const pastingAsked = ref(false);
+watch(pasting, (open) => open && (pastingAsked.value = true));
 </script>
 
 <template>
@@ -78,6 +84,7 @@ const pasting = ref(false);
         :folder="props.folder?.ref_id ?? null"
     />
     <OpenScadDialog
+        v-if="pastingAsked"
         v-model:open="pasting"
         :folder="props.folder?.ref_id ?? null"
     />

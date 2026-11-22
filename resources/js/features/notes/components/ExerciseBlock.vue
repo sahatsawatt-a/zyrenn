@@ -10,7 +10,6 @@ import {
     watch,
 } from 'vue';
 import ExercisePrint from '@/features/exercises/components/ExercisePrint.vue';
-import ExerciseRunner from '@/features/exercises/components/ExerciseRunner.vue';
 import {
     readFence,
     signedIn,
@@ -31,6 +30,13 @@ import { show as exercisePage } from '@/routes/exercises';
 // for those who may change it, the answers after them.
 const props = defineProps<NodeViewProps>();
 
+// Doing it comes with the block, fetched beside the exercise itself; no
+// note without an exercise pays for it (hidden in print, where
+// ExercisePrint shows the questions)
+const loadRunner = () =>
+    import('@/features/exercises/components/ExerciseRunner.vue');
+const ExerciseRunner = defineAsyncComponent(loadRunner);
+void loadRunner();
 const ExercisePickerDialog = defineAsyncComponent(
     () => import('@/features/exercises/components/ExercisePickerDialog.vue'),
 );

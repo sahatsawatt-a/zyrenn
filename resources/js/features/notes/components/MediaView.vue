@@ -91,14 +91,20 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3';
 import { Maximize2, SlidersHorizontal } from '@lucide/vue';
-import PhotoEditor from '@/components/photo/PhotoEditor.vue';
-import MediaEditor from '@/components/media-editor/MediaEditor.vue';
 import { driveRefOf } from '@/lib/drive';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
+
+// The editors open only when asked for: no note pays for them up front
+const PhotoEditor = defineAsyncComponent(
+    () => import('@/components/photo/PhotoEditor.vue'),
+);
+const MediaEditor = defineAsyncComponent(
+    () => import('@/components/media-editor/MediaEditor.vue'),
+);
 import type { ViewerItem } from '@/composables/useMediaViewer';
 import type { ImageSize } from '@/features/notes/nodes/ImageNode';
 

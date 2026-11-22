@@ -147,7 +147,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { nodeViewProps } from '@tiptap/vue-3';
 import { Minus, Plus } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, shallowRef } from 'vue';
 import RangeField from '@/components/common/RangeField.vue';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -160,21 +160,7 @@ import {
     circuitExamples,
     exampleFor,
 } from '@/features/boards/circuit/examples';
-import { parseCircuit } from '@/features/boards/circuit/parse';
-import {
-    partValues,
-    steppedValue,
-    typedValue,
-    valueSteps,
-    valueText,
-    withValue,
-} from '@/features/boards/circuit/partValues';
-import { renderCircuit } from '@/features/boards/circuit/render';
-import { solveCircuit } from '@/features/boards/circuit/solve';
-import { noteFor } from '@/features/boards/circuit/values';
 import type { DiagramKind } from '@/features/notes/lib/diagramKind';
-import { buildCircuit } from '@/features/circuits/buildCircuit';
-import { textOnBreadboard } from '@/features/circuits/fromDiagram';
 import { svgFile } from '@/lib/svgImage';
 import DiagramBlock from './DiagramBlock.vue';
 
@@ -187,6 +173,18 @@ const props = defineProps(nodeViewProps);
 // A note's circuit is drawn larger than a board's, to be read at a glance
 const NOTE_SCALE = 1.4;
 
+// What it works with -- reading, solving, drawing -- comes with the first
+// circuit block (lib/circuitEngine): it brings every part's record. Until
+// then there is nothing to set, and the drawing waits for it.
+type Engine = typeof import('@/features/notes/lib/circuitEngine');
+const engine = shallowRef<Engine | null>(null);
+const loadEngine = async () =>
+    (engine.value ??= await import('@/features/notes/lib/circuitEngine'));
+void loadEngine();
+
+const valueText = (value: number, unit: string) =>
+    engine.value?.valueText(value, unit) ?? '';
+
 // ---------------------------------------------------------------- its values
 // The circuit worked out -- the voltage on each wire, the current through
 // each part -- and written on the drawing. The text says where a reader
@@ -194,9 +192,9 @@ const NOTE_SCALE = 1.4;
 // for a guess to be made first. Showing and hiding is each reader's own,
 // and is not kept.
 const asked = computed(() => {
-    const read = parseCircuit(props.node.textContent);
+    const read = engine.value?.parseCircuit(props.node.textContent);
 
-    if (!read.ok) {
+    if (!read?.ok) {
         return { shown: false, hidden: false, driven: false };
     }
 
@@ -234,15 +232,23 @@ const toggle = () => {
 const editable = computed(() => props.editor.isEditable);
 const tried = ref<Record<string, number>>({});
 
-const triedOn = (source: string) =>
-    Object.entries(tried.value).reduce((text, [name, value]) => {
-        const part = partValues(text).find((each) => each.name === name);
+const triedOn = (source: string, using: Engine | null = engine.value) =>
+    using
+        ? Object.entries(tried.value).reduce((text, [name, value]) => {
+              const part = using
+                  .partValues(text)
+                  .find((each) => each.name === name);
 
-        return part ? withValue(text, name, value, part.unit) : text;
-    }, source);
+              return part
+                  ? using.withValue(text, name, value, part.unit)
+                  : text;
+          }, source)
+        : source;
 
 const shownSource = computed(() => triedOn(props.node.textContent));
-const values = computed(() => partValues(shownSource.value));
+const values = computed(
+    () => engine.value?.partValues(shownSource.value) ?? [],
+);
 
 const write = (text: string) => {
     const pos = props.getPos();
@@ -263,7 +269,7 @@ const write = (text: string) => {
 const set = (name: string, value: number, keep = true) => {
     const part = values.value.find((each) => each.name === name);
 
-    if (!part || !(value > 0)) {
+    if (!part || !(value > 0) || !engine.value) {
         return;
     }
 
@@ -272,7 +278,14 @@ const set = (name: string, value: number, keep = true) => {
 
     if (editable.value && keep) {
         tried.value = rest;
-        write(withValue(props.node.textContent, name, value, part.unit));
+        write(
+            engine.value.withValue(
+                props.node.textContent,
+                name,
+                value,
+                part.unit,
+            ),
+        );
     } else {
         tried.value = { ...rest, [name]: value };
     }
@@ -310,7 +323,9 @@ const close = () => {
 };
 
 const steps = computed(() =>
-    chosen.value ? valueSteps(chosen.value.unit, chosen.value.value) : [1],
+    chosen.value && engine.value
+        ? engine.value.valueSteps(chosen.value.unit, chosen.value.value)
+        : [1],
 );
 const stepAt = computed(() => {
     const value = chosen.value?.value ?? 1;
@@ -326,11 +341,15 @@ const stepAt = computed(() => {
 });
 
 const step = (by: 1 | -1) => {
-    if (chosen.value) {
+    if (chosen.value && engine.value) {
         typing.value = null;
         set(
             chosen.value.name,
-            steppedValue(chosen.value.value, chosen.value.unit, by),
+            engine.value.steppedValue(
+                chosen.value.value,
+                chosen.value.unit,
+                by,
+            ),
         );
     }
 };
@@ -342,7 +361,10 @@ const slid = (at: number) =>
 
 // Typed as a value is written: "4.7k", "330", "9V"
 const typed = () => {
-    const value = typing.value === null ? null : typedValue(typing.value);
+    const value =
+        typing.value === null
+            ? null
+            : (engine.value?.typedValue(typing.value) ?? null);
 
     if (chosen.value && value !== null) {
         set(chosen.value.name, value);
@@ -353,13 +375,15 @@ const typed = () => {
 
 // What flows through the part open, and what is across it
 const chosenNote = computed(() => {
-    const read = parseCircuit(shownSource.value);
+    const using = engine.value;
+    const read = using?.parseCircuit(shownSource.value);
 
-    if (!chosen.value || !read.ok) {
+    if (!using || !chosen.value || !read?.ok) {
         return '';
     }
 
-    const solved = solveCircuit(read.circuit);
+    const { noteFor } = using;
+    const solved = using.solveCircuit(read.circuit);
     const answer = solved.ok ? solved.parts.get(chosen.value.name) : undefined;
     const part = read.circuit.parts.find(
         (each) => each.name === chosen.value?.name,
@@ -393,10 +417,11 @@ const chosenNote = computed(() => {
 // called after the note it was in
 const page = usePage<{ note?: { title?: string } }>();
 const building = ref(false);
-const toBreadboard = () => {
+const toBreadboard = async () => {
     const note = page.props.note?.title?.trim();
 
     building.value = true;
+    const { buildCircuit, textOnBreadboard } = await loadEngine();
     buildCircuit(
         textOnBreadboard(shownSource.value),
         note ? `${note} on a breadboard` : 'Circuit from a note',
@@ -414,8 +439,9 @@ const circuitKind: DiagramKind = {
     // Drawn in the note's own text colour, so it follows light and dark;
     // only the parts with a number to set are left to be clicked
     render: async (source) => {
-        const tryOn = triedOn(source);
-        const drawn = renderCircuit(tryOn, {
+        const using = await loadEngine();
+        const tryOn = triedOn(source, using);
+        const drawn = using.renderCircuit(tryOn, {
             values: showing.value,
             pickable: true,
             scale: NOTE_SCALE,
@@ -425,7 +451,9 @@ const circuitKind: DiagramKind = {
             return drawn;
         }
 
-        const settable = new Set(partValues(tryOn).map((part) => part.name));
+        const settable = new Set(
+            using.partValues(tryOn).map((part) => part.name),
+        );
 
         return {
             ok: true,
@@ -437,7 +465,8 @@ const circuitKind: DiagramKind = {
     },
     image: async (source, type) => {
         // A file stands on its own: dark ink, white paper
-        const drawn = renderCircuit(triedOn(source), {
+        const using = await loadEngine();
+        const drawn = using.renderCircuit(triedOn(source, using), {
             ink: '#0f172a',
             paper: '#ffffff',
             values: showing.value,
