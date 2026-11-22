@@ -1,0 +1,41 @@
+# Optional overlay: the video downloader (docker/video, #185, yt-dlp and ffmpeg), which saves a video from a link
+# -- YouTube and the many other sites yt-dlp reads -- into the Drive, from the Lab's Videos tab. CPU only.
+# NOT loaded by default -- opt in per machine in .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker/video/compose.yml
+#   VIDEO_URL=http://video:3000     # without it the Lab offers no Videos tab to download with
+#
+# Then `docker compose up -d --no-deps video`. Sites change, and yt-dlp with them: when downloads start
+# failing, `docker compose build --no-cache video && docker compose up -d --no-deps video` takes the newest.
+#
+# No `ports`: only the app and the workers ask it, on the compose network. It reaches the internet, but only
+# links whose host is on the public internet are followed (checked in the app and again in server.py).
+services:
+    video:
+        build: ./docker/video
+        image: zyrenn-video:local
+        pull_policy: never
+        restart: unless-stopped
+        volumes:
+            # The server itself from the checkout, so a change to it needs only a restart
+            - ./docker/video/server.py:/srv/server.py:ro
+            # Downloads while they are made, until the app has taken them into the Drive
+            - video-work:/work
+        expose:
+            - '3000'
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        # yt-dlp, Deno reading YouTube's page, and ffmpeg joining picture and sound: a few hundred MB
+        mem_limit: 1g
+        pids_limit: 128
+        healthcheck:
+            test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:3000/health']
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 20s
+
+volumes:
+    video-work:

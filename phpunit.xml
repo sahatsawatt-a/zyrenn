@@ -27,6 +27,7 @@
         <env name="DINO_URL" value=""/>
         <env name="WHISPER_URL" value=""/>
         <env name="OCR_URL" value=""/>
+        <env name="VIDEO_URL" value=""/>
         <env name="ARDUINO_URL" value=""/>
         <env name="LAYOUT_URL" value=""/>
         <!-- Not the machine's imported test run (storage/app/lab/documents): a test that wants one sets its own -->

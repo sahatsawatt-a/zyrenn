@@ -103,6 +103,12 @@ return [
         'url' => env('OCR_URL'),
     ],
 
+    'video' => [
+        // The video downloader (docker/video, from docker/video/compose.yml): yt-dlp and ffmpeg, which
+        // save a video from a link into the Drive, from the Lab's Videos tab; empty turns that off
+        'url' => env('VIDEO_URL'),
+    ],
+
     'arduino' => [
         // The Arduino compiler (docker/arduino, from docker/arduino/compose.yml): arduino-cli with the AVR
         // core, which makes a sketch into the program the board simulator runs; empty turns that off

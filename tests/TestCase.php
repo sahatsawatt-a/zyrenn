@@ -139,11 +139,12 @@ abstract class TestCase extends BaseTestCase
         return $answer;
     }
 
-    protected function work(): void
+    protected function work(string $queues = 'default'): void
     {
         // The worker's own memory cap is for a worker; here it shares the
-        // test run's, which a whole suite grows past it
-        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096])->assertSuccessful();
+        // test run's, which a whole suite grows past it. `$queues` as the
+        // worker's --queue: "media,default" for a job on the media worker's
+        $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096, '--queue' => $queues])->assertSuccessful();
     }
 
     /**

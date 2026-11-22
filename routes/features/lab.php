@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\LabController;
+use App\Http\Controllers\LabVideoController;
 use App\Http\Controllers\LabVoiceController;
 use Illuminate\Support\Facades\Route;
 
@@ -18,6 +19,10 @@ Route::middleware(['auth', 'verified'])->prefix('lab')->name('lab.')->group(func
     Route::delete('voice/voices/{voice:ref_id}/takes/{n}', [LabVoiceController::class, 'forget'])->whereNumber('n')->name('voice.forget');
     Route::post('voice/voices/{voice:ref_id}/train', [LabVoiceController::class, 'train'])->name('voice.train');
     Route::post('voice/voices/{voice:ref_id}/stop', [LabVoiceController::class, 'stop'])->name('voice.stop');
+    // Videos (#185): a video from a link downloaded into one's Drive
+    Route::get('videos', [LabVideoController::class, 'index'])->name('videos');
+    Route::post('videos/{download}/stop', [LabVideoController::class, 'stop'])->name('videos.stop');
+    Route::delete('videos/{download}', [LabVideoController::class, 'destroy'])->name('videos.destroy');
     Route::get('documents/pages/{page}/picture', [LabController::class, 'documentsPicture'])->where('page', '[A-Za-z0-9\-]+')->name('documents.picture');
 
     Route::middleware('throttle:30,1')->group(function () {
@@ -25,6 +30,8 @@ Route::middleware(['auth', 'verified'])->prefix('lab')->name('lab.')->group(func
         Route::post('speech', [LabController::class, 'speech'])->name('speech');
         Route::post('text', [LabController::class, 'text'])->name('text');
         Route::post('documents/read', [LabController::class, 'documentsRead'])->name('documents.read');
+        Route::post('videos/look', [LabVideoController::class, 'look'])->name('videos.look');
+        Route::post('videos', [LabVideoController::class, 'store'])->name('videos.store');
         Route::post('voice/speak', [LabVoiceController::class, 'speak'])->name('voice.speak');
         Route::post('voice/voices/{voice:ref_id}/takes', [LabVoiceController::class, 'record'])->name('voice.record');
     });

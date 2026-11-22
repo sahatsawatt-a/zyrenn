@@ -1,6 +1,7 @@
 import { xsrfToken } from '@/lib/utils';
 import * as lab from '@/routes/lab';
 import * as labDocuments from '@/routes/lab/documents';
+import * as labVideos from '@/routes/lab/videos';
 
 // The Lab's calls (LabController): a file goes as an upload, or as the
 // ref_id of one of the Drive's, under `{field}_drive`. Nothing is kept.
@@ -345,4 +346,130 @@ export async function readDocument(
     }
 
     return response.json();
+}
+
+// ------------------------------------------------------------------ Videos
+// The Videos tab (LabVideoController, #185): a video from a link downloaded
+// into one's Drive, in Downloads. Unlike the rest of the Lab, it is kept.
+
+/** What a link's video is, and the qualities it comes in. */
+export type VideoLook = {
+    title: string;
+    uploader: string | null;
+    duration: number | null;
+    picture: string | null;
+    site: string | null;
+    url: string | null;
+    heights: number[];
+    // Roughly how big at each height ("1080"), and the sound alone ("audio")
+    sizes: Record<string, number | null>;
+};
+
+export type VideoQuality = 'best' | 'audio' | `${number}`;
+
+export type VideoDownload = {
+    ref_id: string;
+    url: string;
+    quality: VideoQuality;
+    title: string | null;
+    uploader: string | null;
+    duration: number | null;
+    picture: string | null;
+    status:
+        | 'waiting'
+        | 'downloading'
+        | 'saving'
+        | 'done'
+        | 'failed'
+        | 'stopped';
+    percent: number;
+    // video, sound, merging or saving
+    stage: string | null;
+    speed: number | null;
+    eta: number | null;
+    error: string | null;
+    file: {
+        ref_id: string;
+        name: string;
+        size: number;
+        url: string;
+        folder: string | null;
+    } | null;
+    created_at: string | null;
+};
+
+const sendJson = (body: Record<string, unknown>) => ({
+    method: 'POST',
+    headers: { ...headers(), 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+});
+
+/** What the video at a link is. */
+export async function lookAtVideo(url: string): Promise<VideoLook> {
+    const response = await fetch(labVideos.look.url(), sendJson({ url }));
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t read that link.');
+    }
+
+    return response.json();
+}
+
+/** One's downloads, the newest first. */
+export async function videoDownloads(): Promise<VideoDownload[]> {
+    const response = await fetch(lab.videos.url(), { headers: headers() });
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t load your downloads.');
+    }
+
+    return (await response.json()).downloads;
+}
+
+/** Starts downloading the video looked at, at a quality. */
+export async function downloadVideo(
+    url: string,
+    quality: VideoQuality,
+    look: VideoLook | null,
+): Promise<VideoDownload> {
+    const response = await fetch(
+        labVideos.store.url(),
+        sendJson({
+            url,
+            quality,
+            title: look?.title ?? null,
+            uploader: look?.uploader ?? null,
+            duration: look?.duration ?? null,
+            picture: look?.picture ?? null,
+        }),
+    );
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t start the download.');
+    }
+
+    return (await response.json()).download;
+}
+
+/** Stops a download where it is. */
+export async function stopVideo(ref: string): Promise<VideoDownload> {
+    const response = await fetch(labVideos.stop.url(ref), sendJson({}));
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t stop it.');
+    }
+
+    return (await response.json()).download;
+}
+
+/** Takes a download off the list; the file it made stays in the Drive. */
+export async function forgetVideo(ref: string): Promise<void> {
+    const response = await fetch(labVideos.destroy.url(ref), {
+        method: 'DELETE',
+        headers: headers(),
+    });
+
+    if (!response.ok) {
+        throw await refused(response, 'Couldn’t take it off the list.');
+    }
 }

@@ -2,7 +2,7 @@
 
 **Where to find it:** Menu > **Lab**. The tabs along the top are its tools.
 
-The Lab is a place to try the models and vision tools on this machine, plainly, to see what they can do. Nothing you give them is kept.
+The Lab is a place to try the models and vision tools on this machine, plainly, to see what they can do. Nothing you give them is kept, except the videos you download, which go into your Drive.
 
 Pick a file with **Drop a file here, or** choose one, or use **From the Drive**. Some tabs only work where the model's service is running. If one isn't available, its tab says so.
 
@@ -19,6 +19,7 @@ Pick a file with **Drop a file here, or** choose one, or use **From the Drive**.
 | **Text**      | Words read from a picture or PDF, each boxed by how sure it is   |
 | **Documents** | How well different methods read a document                       |
 | **Voice**     | Turning words into speech, or your own voice                     |
+| **Videos**    | A video from a link downloaded into your Drive                   |
 | **Live**      | Reading a resistor's colour bands from a camera or photo         |
 | **Hands**     | Following hands from a camera                                    |
 
@@ -39,6 +40,16 @@ Give it **A picture or a PDF**. **Text** boxes each word by how sure it is. For 
 Type **Words to hear**, and choose a **Language** and **Model**. Use **Listen and pick** to compare voices. **Your own voice** works from **Sentences to record**.
 
 Only clone a voice with that person's permission.
+
+## Videos
+
+Paste a link to a video into the box, from YouTube, Facebook, TikTok, Vimeo, X and many other sites, or a link to a video file, then press **Look**. You see its title, who posted it and how long it is.
+
+Choose a **Quality**: **Best there is**, a size such as **720p**, or **Sound only**. Each shows roughly how big it will be. The Drive takes a file up to 500 MB, so a bigger one can't be chosen; pick a lower quality instead. Press **Download**.
+
+Your downloads are listed underneath, newest first. One on its way shows how far it has got, how fast, and how long is left, and **Stop** stops it. A finished one is in your Drive, in the **Downloads** folder, and **Open in the Drive** takes you there. **Take off the list** clears a download from the list; the file stays in your Drive.
+
+A live stream can't be downloaded while it's live, and a link to a whole playlist needs to be one video from it. Only download videos you have the right to keep.
 
 ## Live
 
