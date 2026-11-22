@@ -5,6 +5,8 @@ import {
     Copy,
     ExternalLink,
     Globe,
+    ImagePlus,
+    ImageUp,
     LoaderCircle,
     Navigation,
     Phone,
@@ -15,6 +17,9 @@ import {
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import IconByName from '@/components/icons/IconByName.vue';
+import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
+import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
+import { useMediaViewer } from '@/composables/useMediaViewer';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -108,6 +113,32 @@ const forget = async () => {
     }
 };
 
+// Its own photo: across the top, larger when clicked; an editor adds,
+// changes or takes it off with the picker (upload, the Drive, a link)
+const viewer = useMediaViewer();
+const picking = ref(false);
+const photo = computed(() => saved.value?.photo ?? null);
+
+const viewPhoto = () => {
+    if (photo.value) {
+        viewer.open([
+            { type: 'image', src: photo.value, alt: props.place.name },
+        ]);
+    }
+};
+
+const setPhoto = (src: string | null) => {
+    if (saved.value) {
+        void props.store.update(saved.value.ref_id, { photo: src });
+    }
+};
+
+const picked = (media: PickedMedia[]) => {
+    if (media[0]) {
+        setPhoto(media[0].src);
+    }
+};
+
 const coordinates = computed(
     () => `${props.place.lat.toFixed(6)}, ${props.place.lng.toFixed(6)}`,
 );
@@ -136,6 +167,44 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
 
 <template>
     <div class="space-y-4 p-4" data-test="place-card">
+        <div v-if="photo" class="relative">
+            <button
+                type="button"
+                class="block w-full overflow-hidden rounded-lg"
+                aria-label="Open photo"
+                @click="viewPhoto"
+            >
+                <img
+                    :src="photo"
+                    :alt="place.name"
+                    referrerpolicy="no-referrer"
+                    class="h-44 w-full object-cover"
+                    data-test="place-photo"
+                />
+            </button>
+            <div v-if="editable" class="absolute right-2 bottom-2 flex gap-1">
+                <Button
+                    size="sm"
+                    variant="secondary"
+                    class="h-7 px-2 shadow"
+                    data-test="change-photo"
+                    @click="picking = true"
+                >
+                    <ImageUp class="size-3.5" /> Change
+                </Button>
+                <Button
+                    size="sm"
+                    variant="secondary"
+                    class="h-7 px-2 shadow"
+                    aria-label="Remove photo"
+                    data-test="remove-photo"
+                    @click="setPhoto(null)"
+                >
+                    <Trash2 class="size-3.5" />
+                </Button>
+            </div>
+        </div>
+
         <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">
                 <input
@@ -183,6 +252,15 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
                 @click="emit('directionsFrom', place)"
                 >Start here</Button
             >
+            <Button
+                v-if="saved && editable && !photo"
+                size="sm"
+                variant="outline"
+                data-test="add-photo"
+                @click="picking = true"
+            >
+                <ImagePlus class="size-4" /> Photo
+            </Button>
 
             <DropdownMenu v-if="editable">
                 <DropdownMenuTrigger as-child>
@@ -407,5 +485,13 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
         >
             Open in OpenStreetMap <ExternalLink class="size-3" />
         </a>
+
+        <MediaPickerDialog
+            v-if="saved && editable"
+            v-model:open="picking"
+            kind="image"
+            destination="the place"
+            @insert="picked"
+        />
     </div>
 </template>

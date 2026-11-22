@@ -18,11 +18,11 @@ use App\Models\Map\Place;
 use App\Models\Map\Trip;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Maps\TripDocument;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\Fluent\AssertableJson;
-use App\Support\Maps\TripDocument;
 use Tests\TestCase;
 
 /**
@@ -399,6 +399,15 @@ class McpTripsTest extends TestCase
                 ->where('places.0.name', 'Din Tai Fung')
                 ->where('lists.1.places', 2)
                 ->etc());
+
+        // A photo of its own, read back by list-places; "" takes it off
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photo' => '/drive/files/abc123xyz9'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('photo', '/drive/files/abc123xyz9')->etc());
+        $server->tool(ListPlaces::class, ['search' => 'Yu Garden'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('places.0.photo', '/drive/files/abc123xyz9')->etc());
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photo' => 'http://insecure.example/a.jpg'])->assertHasErrors();
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photo' => '']);
+        $this->assertNull($garden->refresh()->photo);
 
         $server->tool(SavePlace::class, ['name' => 'No coordinates'])->assertHasErrors();
         $server->tool(DeletePlace::class, ['ref_id' => $garden->ref_id])->assertOk();

@@ -14,6 +14,12 @@ Press **Save** on the place's card and choose a list: "Want to go", "Clients", "
 
 A saved place keeps a **Note**: the opening hours, who to ask for, the side entrance. The **Note** box is on the card once the place is saved. Rename the place in the name at the top of its card.
 
+## A photo of the place
+
+A saved place can have a photo of its own. Press **Photo** among the buttons on its card and choose one from your computer, from the Drive, or from a link. The photo then shows across the top of the card; click it to see it larger. **Change** and the bin on the photo replace it or take it off.
+
+The photo also shows as a small picture beside the place in **Your places**, and on the map as a round picture over the place's dot once you zoom in close (at the street level, so they don't pile on top of each other). The **Photos** switch at the top of **Your places** turns the pictures on the map off and on; the app remembers your choice on this device.
+
 In the list of saved places, right-click a place to **Open** it, move it to another list, or **Delete** it. Right-click a list to **Show** or **Hide** it on the map, **Rename** it, or **Delete** it.
 
 In a project where you are a viewer, you can look at the places but **Save**, **New list** and the list menus are not shown.

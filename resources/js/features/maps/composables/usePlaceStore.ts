@@ -109,7 +109,7 @@ export function usePlaceStore(initial: {
     const update = (
         ref: string,
         changes: Partial<
-            Pick<SavedPlace, 'name' | 'note' | 'list' | 'details'>
+            Pick<SavedPlace, 'name' | 'note' | 'list' | 'details' | 'photo'>
         >,
     ) => {
         const place = places.value.find((each) => each.ref_id === ref);

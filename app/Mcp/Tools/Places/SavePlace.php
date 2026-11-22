@@ -15,7 +15,9 @@ use Laravel\Mcp\Server\Attributes\Description;
 Save a place on the map, in a list -- or, given a saved place's "ref_id" (from list-places), change it:
 only the fields passed change, and a "list" moves it there. A new place needs a "name", "lat" and
 "lng"; search-places finds where something is. A list named that doesn't exist yet is made; with no
-list named, a new place goes in the first list.
+list named, a new place goes in the first list. A "photo" is shown on its card, in its list and on
+the map: a picture in the same Drive (upload it with upload-file or request-upload, with the same
+"project", and pass the "url" it answers), or an https link; "" takes it off.
 TEXT)]
 class SavePlace extends PlaceTool
 {
@@ -30,6 +32,7 @@ class SavePlace extends PlaceTool
             'kind' => $schema->string()->max(120)->description('What sort of place, e.g. "restaurant".'),
             'note' => $schema->string()->max(5000),
             'list' => $schema->string()->max(80)->description('The list to keep it in, by name or ref_id.'),
+            'photo' => $schema->string()->max(2048)->description('Its photo: "/drive/files/<ref_id>" from the same Drive, or an https link; "" for none.'),
         ];
     }
 
@@ -49,7 +52,8 @@ class SavePlace extends PlaceTool
             'kind' => ['sometimes', 'nullable', 'string', 'max:120'],
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'list' => ['sometimes', 'nullable', 'string', 'max:80'],
-        ]);
+            'photo' => ['sometimes', 'nullable', 'string', 'max:2048', 'regex:'.Place::PHOTO],
+        ], ['photo.regex' => Place::PHOTO_MESSAGE]);
 
         if ($creating) {
             $place = (new Place)->ownedBy($owner, $user);
@@ -71,6 +75,10 @@ class SavePlace extends PlaceTool
             if (array_key_exists($text, $values)) {
                 $values[$text] = (string) $values[$text];
             }
+        }
+
+        if (array_key_exists('photo', $validated)) {
+            $values['photo'] = $validated['photo'] ?: null;
         }
 
         $place->fill($values)->save();

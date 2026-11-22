@@ -78,6 +78,8 @@ export interface SavedPlace {
     lat: number;
     lng: number;
     details: PlaceInfo | null;
+    /** A photo of its own: "/drive/files/<ref_id>" or an https link. */
+    photo: string | null;
     updated_at: string | null;
 }
 
@@ -211,7 +213,10 @@ export const savePlace = (
 export const updatePlace = (
     place: string,
     changes: Partial<
-        Pick<SavedPlace, 'name' | 'note' | 'list' | 'lat' | 'lng' | 'details'>
+        Pick<
+            SavedPlace,
+            'name' | 'note' | 'list' | 'lat' | 'lng' | 'details' | 'photo'
+        >
     >,
 ) =>
     send<{ place: SavedPlace }>(

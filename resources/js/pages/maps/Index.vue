@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
+import { useLocalStorage } from '@vueuse/core';
+import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
 import MeasurePanel from '@/features/maps/components/MeasurePanel.vue';
@@ -14,7 +15,8 @@ import PlaceCard from '@/features/maps/components/explore/PlaceCard.vue';
 import PlacesPanel from '@/features/maps/components/explore/PlacesPanel.vue';
 import { usePlaceStore } from '@/features/maps/composables/usePlaceStore';
 import FloatingPanel from '@/features/maps/components/FloatingPanel.vue';
-import { pin, placePin } from '@/components/map/markers';
+import { photoPin, pin, placePin } from '@/components/map/markers';
+import MediaViewer from '@/components/media/MediaViewer.vue';
 import type { LocalPlace } from '@/components/map/PlaceSearch.vue';
 import PlaceSearch from '@/components/map/PlaceSearch.vue';
 import { useMap } from '@/components/map/useMap';
@@ -224,6 +226,66 @@ watch(
 
             return marker;
         });
+    },
+);
+
+// ---- photos: a saved place's own photo over its dot, once close enough ----
+
+// Shown unless switched off; remembered on this device
+const photos = useLocalStorage('maps.photo-pins', true);
+// Further out than this they would pile on one another
+const PHOTOS_FROM_ZOOM = 13;
+const zoom = ref(0);
+
+watch(map, (made) => {
+    if (made) {
+        zoom.value = made.getZoom();
+        made.on('zoomend', () => (zoom.value = made.getZoom()));
+    }
+});
+
+let photoPins: Marker[] = [];
+
+watch(
+    [
+        // By what is drawn, not deeply: the places themselves are big to walk
+        () =>
+            JSON.stringify(
+                store.shown.value
+                    .filter((place) => place.photo)
+                    .map((place) => [
+                        place.ref_id,
+                        place.photo,
+                        place.lat,
+                        place.lng,
+                        store.listOf(place)?.color,
+                    ]),
+            ),
+        photos,
+        () => zoom.value >= PHOTOS_FROM_ZOOM,
+        map,
+    ],
+    () => {
+        photoPins.forEach((marker) => marker.remove());
+        photoPins = [];
+        const made = map.value;
+
+        if (!made || !photos.value || zoom.value < PHOTOS_FROM_ZOOM) {
+            return;
+        }
+
+        photoPins = store.shown.value
+            .filter((place) => place.photo)
+            .map((place) =>
+                photoPin(
+                    place.photo!,
+                    store.listOf(place)?.color ?? '#3b82f6',
+                    place.name,
+                    () => openSaved(place),
+                )
+                    .setLngLat([place.lng, place.lat])
+                    .addTo(made),
+            );
     },
 );
 
@@ -535,10 +597,12 @@ const closeDirections = () => {
             />
             <PlacesPanel
                 v-else
+                v-model:photos="photos"
                 :store="store"
                 :editable="editable"
                 @open="openSaved"
             />
         </FloatingPanel>
     </div>
+    <MediaViewer />
 </template>

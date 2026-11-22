@@ -50,7 +50,7 @@ class PlaceController extends Controller
         $validated = $request->validate([
             'list' => ['required', 'string', self::ownList($owner)],
             ...self::fields(required: true),
-        ]);
+        ], ['photo.regex' => Place::PHOTO_MESSAGE]);
 
         $list = PlaceList::query()->where('ref_id', $validated['list'])->firstOrFail();
         $place = (new Place)->ownedBy($owner, $request->user());
@@ -67,7 +67,7 @@ class PlaceController extends Controller
         $validated = $request->validate([
             'list' => ['sometimes', 'string', self::ownList($place->owner())],
             ...self::fields(required: false),
-        ]);
+        ], ['photo.regex' => Place::PHOTO_MESSAGE]);
 
         if (isset($validated['list'])) {
             $place->list_id = PlaceList::query()->where('ref_id', $validated['list'])->value('id');
@@ -102,23 +102,29 @@ class PlaceController extends Controller
             'lat' => [$must, 'numeric', 'between:-90,90'],
             'lng' => [$must, 'numeric', 'between:-180,180'],
             'details' => ['sometimes', 'nullable', 'array'],
+            'photo' => ['sometimes', 'nullable', 'string', 'max:2048', 'regex:'.Place::PHOTO],
         ];
     }
 
     /**
-     * What may be written to a place: blank text stays blank, not null.
+     * What may be written to a place: blank text stays blank, not null; a
+     * blank photo is no photo.
      *
      * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     private static function values(array $validated): array
     {
-        $values = array_intersect_key($validated, array_flip(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details']));
+        $values = array_intersect_key($validated, array_flip(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details', 'photo']));
 
         foreach (['address', 'kind'] as $text) {
             if (array_key_exists($text, $values)) {
                 $values[$text] = (string) $values[$text];
             }
+        }
+
+        if (array_key_exists('photo', $values)) {
+            $values['photo'] = $values['photo'] ?: null;
         }
 
         return $values;

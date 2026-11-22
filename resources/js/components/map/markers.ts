@@ -33,3 +33,43 @@ export function placePin(
         marker.remove();
     }
 }
+
+/**
+ * A saved place's photo as a round bubble over its dot, ringed in its list's
+ * colour; the dot and the name under it stay in sight. A click opens it.
+ */
+export function photoPin(
+    src: string,
+    color: string,
+    name: string,
+    open: () => void,
+): Marker {
+    // MapLibre moves the marker by its transform, so the button that grows
+    // under the pointer is inside it, not it
+    const element = document.createElement('div');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className =
+        'block size-11 cursor-pointer overflow-hidden rounded-full border-[3px] bg-white shadow-md transition-transform hover:scale-110';
+    button.style.borderColor = color;
+    button.title = name;
+    button.setAttribute('aria-label', name);
+    button.dataset.test = 'photo-pin';
+
+    const picture = document.createElement('img');
+    picture.src = src;
+    picture.alt = '';
+    picture.loading = 'lazy';
+    picture.referrerPolicy = 'no-referrer';
+    picture.className = 'size-full object-cover';
+    button.append(picture);
+    element.append(button);
+
+    // A marker sits in the map's own box: kept from reaching the map's click
+    button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        open();
+    });
+
+    return new Marker({ element, anchor: 'bottom', offset: [0, -7] });
+}

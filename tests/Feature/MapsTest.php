@@ -304,6 +304,32 @@ class MapsTest extends TestCase
             ->assertJsonPath('places.0.icon', 'utensils-crossed');
     }
 
+    public function test_a_place_keeps_a_photo_of_its_own_through_a_google_lookup()
+    {
+        $user = User::factory()->create();
+        $place = Place::factory()->for(PlaceList::factory()->for($user), 'list')->create();
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photo' => '/drive/files/abc123xyz9'])
+            ->assertOk()
+            ->assertJsonPath('place.photo', '/drive/files/abc123xyz9');
+
+        // Google's details are replaced whole; the photo is not among them
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['details' => ['found' => true, 'rating' => 4.5]])
+            ->assertJsonPath('place.photo', '/drive/files/abc123xyz9');
+
+        // Drawn for everyone who opens the map: the Drive's own address or https, nothing else
+        foreach (['http://example.com/a.jpg', 'javascript:alert(1)', '/drive/files/../x', 'data:image/png;base64,xx'] as $bad) {
+            $this->actingAs($user)->patchJson(route('places.update', $place), ['photo' => $bad])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors('photo');
+        }
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photo' => 'https://example.com/a.jpg'])
+            ->assertJsonPath('place.photo', 'https://example.com/a.jpg');
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photo' => ''])
+            ->assertJsonPath('place.photo', null);
+    }
+
     public function test_a_deleted_list_hands_its_places_to_another()
     {
         $user = User::factory()->create();

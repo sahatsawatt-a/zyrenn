@@ -5,6 +5,7 @@ import {
     Download,
     Eye,
     EyeOff,
+    Images,
     MapPin,
     MoreHorizontal,
     Pencil,
@@ -16,6 +17,7 @@ import { ref } from 'vue';
 import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import IconPicker from '@/components/icons/IconPicker.vue';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -33,6 +35,8 @@ import type { PlaceStore } from '@/features/maps/composables/usePlaceStore';
 
 const props = defineProps<{ store: PlaceStore; editable: boolean }>();
 const emit = defineEmits<{ open: [place: SavedPlace] }>();
+// Places' own photos drawn on the map, as well as listed here
+const photos = defineModel<boolean>('photos', { default: true });
 
 const expanded = ref<Record<string, boolean>>({});
 
@@ -151,11 +155,22 @@ const upload = async (event: Event) => {
 
 <template>
     <div class="flex flex-col" data-test="places">
-        <div class="flex items-center justify-between px-4 pt-3 pb-1">
+        <div class="flex items-center justify-between gap-3 px-4 pt-3 pb-1">
             <h2 class="text-sm font-semibold">Your places</h2>
-            <span class="text-muted-foreground text-xs"
-                >{{ store.places.value.length }} saved</span
-            >
+            <div class="flex items-center gap-3">
+                <label
+                    v-if="store.places.value.some((place) => place.photo)"
+                    class="text-muted-foreground flex cursor-pointer items-center gap-1.5 text-xs"
+                    title="Show places' photos on the map when zoomed in"
+                    data-test="photos-on-map"
+                >
+                    <Images class="size-3.5" /> Photos
+                    <Switch v-model="photos" aria-label="Photos on map" />
+                </label>
+                <span class="text-muted-foreground text-xs"
+                    >{{ store.places.value.length }} saved</span
+                >
+            </div>
         </div>
         <p
             v-if="store.error.value"
@@ -277,18 +292,29 @@ const upload = async (event: Event) => {
                 <li
                     v-for="place in store.placesIn(list.ref_id)"
                     :key="place.ref_id"
-                    class="hover:bg-accent cursor-pointer py-1.5 pr-4 pl-12"
+                    class="hover:bg-accent flex cursor-pointer items-center gap-3 py-1.5 pr-4 pl-12"
                     data-test="place-row"
                     @click="emit('open', place)"
                     @contextmenu="rightClicked($event, { place })"
                 >
-                    <div class="truncate text-sm">{{ place.name }}</div>
-                    <div
-                        v-if="place.note || place.address"
-                        class="text-muted-foreground truncate text-xs"
-                    >
-                        {{ place.note || place.address }}
+                    <div class="min-w-0 flex-1">
+                        <div class="truncate text-sm">{{ place.name }}</div>
+                        <div
+                            v-if="place.note || place.address"
+                            class="text-muted-foreground truncate text-xs"
+                        >
+                            {{ place.note || place.address }}
+                        </div>
                     </div>
+                    <img
+                        v-if="place.photo"
+                        :src="place.photo"
+                        alt=""
+                        loading="lazy"
+                        referrerpolicy="no-referrer"
+                        class="size-10 shrink-0 rounded-md object-cover"
+                        data-test="place-row-photo"
+                    />
                 </li>
                 <li
                     v-if="!store.placesIn(list.ref_id).length"

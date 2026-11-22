@@ -27,10 +27,11 @@ use Illuminate\Support\Carbon;
  * @property float $lat
  * @property float $lng
  * @property array<string, mixed>|null $details
+ * @property string|null $photo
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details'])]
+#[Fillable(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details', 'photo'])]
 class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
@@ -45,6 +46,15 @@ class Place extends Model
         'address' => '',
         'kind' => '',
     ];
+
+    /**
+     * A photo of its own, as the map draws it for everyone who opens it: a
+     * picture in the Drive ("/drive/files/<ref_id>") or an https link.
+     */
+    public const PHOTO = '#^(/drive/files/[A-Za-z0-9]+|https://\S+)$#';
+
+    /** What is said when a photo is neither. */
+    public const PHOTO_MESSAGE = 'A photo is a picture in the Drive, as "/drive/files/<ref_id>", or an https link.';
 
     /**
      * Get the attributes that should be cast.
@@ -87,6 +97,7 @@ class Place extends Model
             'lat' => $this->lat,
             'lng' => $this->lng,
             'details' => $this->details,
+            'photo' => $this->photo,
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }
