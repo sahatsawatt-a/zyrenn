@@ -23,6 +23,7 @@ final class ServiceKinds
         return [
             ...Kinds\SerpApi::all(),
             ...Kinds\Tavily::all(),
+            ...Kinds\Dpt::all(),
             ...Kinds\Ddns::all(),
             ...Kinds\Cloudflare::all(),
             ...Kinds\Tailscale::all(),

@@ -6,7 +6,12 @@ use App\Mcp\Servers\UserServer;
 use App\Models\Browser\BrowserSuite;
 use App\Models\Project;
 use App\Models\User;
+use App\Models\Workflow\Workflow;
+use App\Models\Workflow\WorkflowRun;
+use App\Models\Workflow\WorkflowVersion;
 use App\Support\Outside\RemoteDownload;
+use App\Support\Workflow\Engine;
+use App\Support\Workflow\References;
 use Closure;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\Client\Request;
@@ -184,6 +189,30 @@ abstract class TestCase extends BaseTestCase
         // test run's, which a whole suite grows past it. `$queues` as the
         // worker's --queue: "media,default" for a job on the media worker's
         $this->artisan('queue:work', ['--stop-when-empty' => true, '--sleep' => 0, '--memory' => 4096, '--queue' => $queues])->assertSuccessful();
+    }
+
+    /**
+     * A test run of steps one after another, after a manual start, run to
+     * where it stops: $steps as key => [type, config].
+     *
+     * @param  array<string, array{0: string, 1?: array<string, mixed>}>  $steps
+     */
+    protected function runInLine(User $user, array $steps): WorkflowRun
+    {
+        $nodes = [['id' => 'start', 'key' => 'start', 'type' => 'trigger.manual', 'position' => ['x' => 0, 'y' => 0], 'config' => ['payload' => '{}']]];
+        $edges = [];
+
+        foreach ($steps as $key => $step) {
+            $edges[] = ['id' => "{$nodes[count($nodes) - 1]['id']}.out.{$key}", 'source' => $nodes[count($nodes) - 1]['id'], 'sourceHandle' => 'out', 'target' => $key];
+            $nodes[] = ['id' => $key, 'key' => $key, 'type' => $step[0], 'position' => ['x' => 0, 'y' => 0], 'config' => $step[1] ?? []];
+        }
+
+        $workflow = Workflow::factory()->for($user)->steps($nodes, $edges)->create();
+        $this->assertSame([], References::allProblems($workflow));
+        $run = Engine::start($workflow, $workflow->freeze(WorkflowVersion::TEST, $user), $user);
+        $this->work();
+
+        return $run->fresh();
     }
 
     /**

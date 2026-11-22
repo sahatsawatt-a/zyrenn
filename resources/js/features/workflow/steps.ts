@@ -352,6 +352,11 @@ const TONES: Record<string, { strip: string; tile: string }> = {
         strip: 'bg-rose-500',
         tile: 'bg-rose-500/10 text-rose-600 dark:text-rose-400',
     },
+    // DPT's town-plan map: the community zone's pink
+    dpt: {
+        strip: 'bg-[#e0607e]',
+        tile: 'bg-[#e0607e]/10 text-[#c2405f] dark:bg-[#f57d96]/15 dark:text-[#f7a3b6]',
+    },
     code: {
         strip: 'bg-indigo-500',
         tile: 'bg-indigo-500/10 text-indigo-600 dark:text-indigo-400',

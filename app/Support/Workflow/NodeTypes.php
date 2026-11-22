@@ -198,6 +198,7 @@ final class NodeTypes
             'code' => 'Code',
             'serpapi' => 'SerpApi',
             'tavily' => 'Tavily',
+            'dpt' => 'DPT town plan',
             'duckdns' => 'DuckDNS',
             'noip' => 'No-IP',
             'dynu' => 'Dynu',
