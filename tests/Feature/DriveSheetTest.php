@@ -231,6 +231,38 @@ class DriveSheetTest extends TestCase
         $this->assertSame(2, DriveFile::count());
     }
 
+    public function test_cells_can_be_merged_unmerged_formatted_and_cleared()
+    {
+        $user = User::factory()->create();
+        $file = $this->inDrive($user, self::workbook(), 'Land.xlsx');
+
+        // Style with underline, strikethrough, size, border, wrap, format, and merge
+        $this->actingAs($user)->postJson("/drive/files/{$file->ref_id}/sheet", ['ops' => [
+            ['op' => 'style', 'range' => 'B2', 'underline' => true, 'strikethrough' => true, 'size' => 16, 'border' => 'all', 'wrap' => true, 'format' => '฿#,##0.00'],
+            ['op' => 'merge_cells', 'range' => 'G1:H2'],
+        ]])->assertOk();
+
+        $sheet = DriveSheets::sheet($file->fresh(), 0);
+        $look = DriveSheets::book($file->fresh())['styles'][self::cell($sheet, 'B2')['s']];
+        $this->assertTrue($look['u']);
+        $this->assertTrue($look['x']);
+        $this->assertTrue($look['w']);
+        $this->assertEquals(16, $look['pt']);
+        $this->assertTrue($look['bdt']);
+        $this->assertContains('G1:H2', $sheet['merges']);
+
+        // Unmerge and clear formats
+        $this->actingAs($user)->postJson("/drive/files/{$file->ref_id}/sheet", ['ops' => [
+            ['op' => 'unmerge_cells', 'range' => 'G1:H2'],
+            ['op' => 'clear', 'range' => 'B2', 'contents' => false, 'formats' => true],
+        ]])->assertOk();
+
+        $sheetAfter = DriveSheets::sheet($file->fresh(), 0);
+        $this->assertNotContains('G1:H2', $sheetAfter['merges']);
+        // B2 still has its value because contents was false, but format was reset to General
+        $this->assertSame('8900000', self::cell($sheetAfter, 'B2')['v']);
+    }
+
     public function test_rows_columns_and_sheets_move_with_their_formulas()
     {
         $user = User::factory()->create();

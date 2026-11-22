@@ -21,7 +21,9 @@ use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Shared\Font as SharedFont;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
+use PhpOffice\PhpSpreadsheet\Style\Font;
 use PhpOffice\PhpSpreadsheet\Worksheet\BaseDrawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Drawing;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
@@ -65,7 +67,7 @@ final class SheetEdits
     /** Written back in their own format. */
     public const WRITERS_EXT = ['xlsx', 'xlsm', 'xltx', 'xltm', 'xls', 'ods', 'csv', 'tsv', 'tab'];
 
-    public const OPS = ['set', 'clear', 'insert_rows', 'delete_rows', 'insert_cols', 'delete_cols', 'add_sheet', 'rename_sheet', 'delete_sheet', 'link', 'style', 'width', 'height', 'picture', 'add_picture'];
+    public const OPS = ['set', 'clear', 'merge_cells', 'unmerge_cells', 'insert_rows', 'delete_rows', 'insert_cols', 'delete_cols', 'add_sheet', 'rename_sheet', 'delete_sheet', 'link', 'style', 'width', 'height', 'picture', 'add_picture'];
 
     /** The most edits in one go. */
     public const MOST_OPS = 1000;
@@ -264,7 +266,9 @@ final class SheetEdits
 
         match ($kind) {
             'set' => $this->set($sheet, $op),
-            'clear' => $this->clear($sheet, $this->range($op['range'] ?? null)),
+            'clear' => $this->clear($sheet, $op),
+            'merge_cells' => $this->mergeCells($sheet, $op),
+            'unmerge_cells' => $this->unmergeCells($sheet, $op),
             'insert_rows' => $sheet->insertNewRowBefore($this->rowOf($op['at'] ?? null), $this->count($op)),
             'delete_rows' => $sheet->removeRow($this->rowOf($op['at'] ?? null), $this->count($op)),
             'insert_cols' => $sheet->insertNewColumnBefore($this->colOf($op['at'] ?? null), $this->count($op)),
@@ -522,16 +526,94 @@ final class SheetEdits
         return $this->csv ? new StringValueBinder : new AdvancedValueBinder;
     }
 
-    private function clear(Worksheet $sheet, string $range): void
+    /** @param array<string, mixed> $op */
+    private function clear(Worksheet $sheet, array $op): void
     {
-        foreach ($this->cellsIn($range) as $at) {
-            if ($sheet->cellExists($at)) {
-                $sheet->getCell($at)->setValueExplicit(null, DataType::TYPE_NULL);
+        $range = $this->range($op['range'] ?? null);
+        $clearContents = ($op['contents'] ?? true) !== false;
+        $clearFormats = (bool) ($op['formats'] ?? false);
 
-                if ($sheet->hyperlinkExists($at)) {
-                    $sheet->setHyperlink($at, null);
+        if ($clearContents) {
+            foreach ($this->cellsIn($range) as $at) {
+                if ($sheet->cellExists($at)) {
+                    $sheet->getCell($at)->setValueExplicit(null, DataType::TYPE_NULL);
+
+                    if ($sheet->hyperlinkExists($at)) {
+                        $sheet->setHyperlink($at, null);
+                    }
                 }
             }
+        }
+
+        if ($clearFormats) {
+            $sheet->getStyle($range)->applyFromArray([
+                'font' => [
+                    'bold' => false,
+                    'italic' => false,
+                    'underline' => Font::UNDERLINE_NONE,
+                    'strikethrough' => false,
+                    'size' => 11,
+                    'color' => ['rgb' => '000000'],
+                ],
+                'fill' => [
+                    'fillType' => Fill::FILL_NONE,
+                ],
+                'alignment' => [
+                    'horizontal' => Alignment::HORIZONTAL_GENERAL,
+                    'wrapText' => false,
+                ],
+                'numberFormat' => [
+                    'formatCode' => 'General',
+                ],
+                'borders' => [
+                    'allBorders' => [
+                        'borderStyle' => Border::BORDER_NONE,
+                    ],
+                ],
+            ]);
+        }
+
+        $this->touched[] = ['sheet' => $sheet->getTitle(), 'range' => $range];
+    }
+
+    /** @param array<string, mixed> $op */
+    private function mergeCells(Worksheet $sheet, array $op): void
+    {
+        $this->noCsv('A CSV file keeps no merges.');
+        $range = $this->range($op['range'] ?? null);
+
+        if (! str_contains($range, ':')) {
+            throw new RuntimeException('A merge needs at least two cells, such as “A1:B2”.');
+        }
+
+        $sheet->mergeCells($range);
+        $this->touched[] = ['sheet' => $sheet->getTitle(), 'range' => $range];
+    }
+
+    /** @param array<string, mixed> $op */
+    private function unmergeCells(Worksheet $sheet, array $op): void
+    {
+        $this->noCsv('A CSV file keeps no merges.');
+        $range = $this->range($op['range'] ?? null);
+        $merges = $sheet->getMergeCells();
+        $unmerged = false;
+
+        if (isset($merges[$range])) {
+            $sheet->unmergeCells($range);
+            $unmerged = true;
+        } else {
+            [[$c1, $r1], [$c2, $r2]] = Coordinate::rangeBoundaries(str_contains($range, ':') ? $range : $range.':'.$range);
+            foreach ($merges as $mergeRange) {
+                [[$mc1, $mr1], [$mc2, $mr2]] = Coordinate::rangeBoundaries($mergeRange);
+                if (max($r1, $mr1) <= min($r2, $mr2) && max($c1, $mc1) <= min($c2, $mc2)) {
+                    $sheet->unmergeCells($mergeRange);
+                    $unmerged = true;
+                }
+            }
+        }
+
+        if (! $unmerged) {
+            throw new RuntimeException('No merged cells found in '.$range.'.');
         }
 
         $this->touched[] = ['sheet' => $sheet->getTitle(), 'range' => $range];
@@ -575,6 +657,21 @@ final class SheetEdits
             $style->getFont()->setItalic((bool) $op['italic']);
         }
 
+        if (array_key_exists('underline', $op)) {
+            $style->getFont()->setUnderline($op['underline'] ? Font::UNDERLINE_SINGLE : Font::UNDERLINE_NONE);
+        }
+
+        if (array_key_exists('strikethrough', $op)) {
+            $style->getFont()->setStrikethrough((bool) $op['strikethrough']);
+        }
+
+        if (array_key_exists('size', $op)) {
+            $size = is_numeric($op['size']) && (float) $op['size'] >= 6 && (float) $op['size'] <= 72
+                ? (float) $op['size']
+                : throw new RuntimeException('“size” is between 6 and 72 pt.');
+            $style->getFont()->setSize($size);
+        }
+
         if (array_key_exists('color', $op)) {
             $style->getFont()->getColor()->setRGB($this->hex($op['color']) ?? '000000');
         }
@@ -602,6 +699,23 @@ final class SheetEdits
 
         if (array_key_exists('format', $op)) {
             $style->getNumberFormat()->setFormatCode(mb_substr((string) ($op['format'] ?: 'General'), 0, 255));
+        }
+
+        if (array_key_exists('border', $op)) {
+            $border = (string) $op['border'];
+            $borderColor = $this->hex($op['border_color'] ?? null) ?? '000000';
+            match ($border) {
+                'all' => $style->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor),
+                'outline' => $style->getBorders()->getOutline()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor),
+                'bottom' => $style->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor),
+                'top' => $style->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor),
+                'top_bottom' => (function () use ($style, $borderColor) {
+                    $style->getBorders()->getTop()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor);
+                    $style->getBorders()->getBottom()->setBorderStyle(Border::BORDER_THIN)->getColor()->setRGB($borderColor);
+                })(),
+                'none' => $style->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_NONE),
+                default => throw new RuntimeException('“border” is all, outline, bottom, top, top_bottom or none.'),
+            };
         }
 
         $this->touched[] = ['sheet' => $sheet->getTitle(), 'range' => $range];

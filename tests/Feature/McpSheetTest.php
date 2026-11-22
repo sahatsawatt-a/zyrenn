@@ -85,6 +85,20 @@ class McpSheetTest extends TestCase
             ->assertHasErrors(['Edit 1 (rename_sheet): It already has a sheet “Value”.']);
     }
 
+    public function test_edits_support_merge_and_formatting()
+    {
+        $user = User::factory()->create();
+        $file = $this->book($user);
+
+        $answer = $this->mcpAnswer($user, EditSpreadsheet::class, ['ref_id' => $file->ref_id, 'sheet' => 'Value', 'edits' => [
+            ['op' => 'merge_cells', 'range' => 'E1:F2'],
+            ['op' => 'style', 'range' => 'A1', 'underline' => true, 'size' => 14],
+        ]]);
+
+        $this->assertArrayHasKey('cells', $answer);
+        $this->assertContains('E1:F2', DriveSheets::sheet($file->fresh(), 0)['merges']);
+    }
+
     public function test_someone_who_can_only_see_it_cant_change_it()
     {
         $user = User::factory()->create();

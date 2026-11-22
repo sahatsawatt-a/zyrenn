@@ -233,6 +233,8 @@ final class Zyrenn
                 ['name' => 'sheet', 'label' => 'Sheet', 'type' => 'template', 'required' => false, 'placeholder' => 'Sheet1', 'help' => 'Its name, or its number from 0. Left empty, the first.'],
                 ['name' => 'range', 'label' => 'Range', 'type' => 'template', 'required' => false, 'placeholder' => 'A1:H200', 'help' => 'Only these cells. Left empty, the whole sheet.'],
                 ['name' => 'header', 'label' => 'Names at the top', 'type' => 'choice', 'required' => true, 'default' => 'first', 'options' => ['first' => 'The first row names the columns', 'none' => 'None: each row a list']],
+                ['name' => 'values', 'label' => 'Values', 'type' => 'choice', 'required' => false, 'default' => 'formatted', 'options' => ['formatted' => 'Formatted (as Excel shows them)', 'raw' => 'Raw (formulas as formulas, raw numbers)']],
+                ['name' => 'skip_empty', 'label' => 'Empty rows', 'type' => 'choice', 'required' => false, 'default' => 'skip', 'options' => ['skip' => 'Skip completely empty rows', 'keep' => 'Keep empty rows']],
                 ['name' => 'limit', 'label' => 'At most', 'type' => 'number', 'required' => true, 'default' => 1000, 'help' => 'Rows, from 1 to 5000.'],
             ]),
             Kind::of('drive.link', Steps\DriveLink::class, 'Make a link to a file', 'link', 'Gives out an address, as url, that opens one of the Drive\'s files for anyone who has it, without signing in, until its time is up -- for sending a file where only words can go.', [

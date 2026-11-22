@@ -6,20 +6,27 @@ import {
     Bold,
     Bot,
     Columns3,
+    Combine,
+    Eraser,
     ExternalLink,
+    Grid2x2,
     ImagePlus,
     Italic,
     Link2,
     PaintBucket,
+    Percent,
     Redo2,
     Rows3,
     Sigma,
+    Strikethrough,
     Trash2,
     Type,
+    Underline,
     Undo2,
+    WrapText,
 } from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import PresenceAvatars from '@/components/common/PresenceAvatars.vue';
@@ -39,8 +46,11 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import { Spinner } from '@/components/ui/spinner';
+import SheetFxHelper from '@/features/sheets/components/SheetFxHelper.vue';
 import SheetGrid from '@/features/sheets/components/SheetGrid.vue';
 import SheetTabs from '@/features/sheets/components/SheetTabs.vue';
+import type { FunctionDoc } from '@/features/sheets/lib/functions';
+import { parseFormulaState } from '@/features/sheets/lib/functions';
 import {
     colName,
     editTextOf,
@@ -217,6 +227,141 @@ const deleteCols = () =>
         },
     ]);
 
+const FONT_SIZES = [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 36] as const;
+
+const FORMATS = [
+    { key: 'general', label: 'Automatic', format: 'General', sample: '1234.5' },
+    { key: 'number', label: 'Number', format: '#,##0.00', sample: '1,234.50' },
+    { key: 'integer', label: 'Integer', format: '#,##0', sample: '1,235' },
+    {
+        key: 'currency-thb',
+        label: 'Currency (฿)',
+        format: '฿#,##0.00',
+        sample: '฿1,234.50',
+    },
+    {
+        key: 'currency-usd',
+        label: 'Currency ($)',
+        format: '$#,##0.00',
+        sample: '$1,234.50',
+    },
+    { key: 'percent', label: 'Percent', format: '0.0%', sample: '12.5%' },
+    { key: 'date', label: 'Date', format: 'yyyy-mm-dd', sample: '2026-11-22' },
+    { key: 'time', label: 'Time', format: 'hh:mm:ss', sample: '14:30:00' },
+    { key: 'text', label: 'Plain text', format: '@', sample: '1234' },
+] as const;
+
+const merge = () => {
+    const rng = range();
+    if (!rng.includes(':')) {
+        toast.error('Select at least two cells to merge.');
+        return;
+    }
+    edit(
+        [{ op: 'merge_cells', sheet: -1, range: rng }],
+        [{ op: 'unmerge_cells', sheet: -1, range: rng }],
+    );
+};
+
+const unmerge = () => {
+    const rng = range();
+    edit(
+        [{ op: 'unmerge_cells', sheet: -1, range: rng }],
+        [{ op: 'merge_cells', sheet: -1, range: rng }],
+    );
+};
+
+const clearAll = () =>
+    edit([
+        {
+            op: 'clear',
+            sheet: -1,
+            range: range(),
+            contents: true,
+            formats: true,
+        },
+    ]);
+const clearContents = () =>
+    edit([{ op: 'clear', sheet: -1, range: range(), contents: true }]);
+const clearFormats = () =>
+    edit([
+        {
+            op: 'clear',
+            sheet: -1,
+            range: range(),
+            contents: false,
+            formats: true,
+        },
+    ]);
+
+const formulaInput = useTemplateRef<HTMLInputElement>('formulaInput');
+const fxBrowserOpen = ref(false);
+const formulaCursor = ref(0);
+
+function toggleFxBrowser(): void {
+    if (!editable.value) return;
+    fxBrowserOpen.value = !fxBrowserOpen.value;
+    if (fxBrowserOpen.value && !editing.value) {
+        draft.value = '=';
+        editing.value = true;
+        formulaCursor.value = 1;
+        nextTick(() => formulaInput.value?.focus());
+    }
+}
+
+function handlePickFunction(fn: FunctionDoc): void {
+    if (!editable.value) return;
+    const current = draft.value;
+    const cursor = formulaCursor.value || current.length;
+
+    // If user was typing a partial prefix e.g. "=SU", replace that prefix with "=SUM("
+    const before = current.slice(0, cursor);
+    const m = /([A-Za-z0-9_]+)$/.exec(before);
+    if (m && before.startsWith('=')) {
+        const from = m.index;
+        const newText =
+            current.slice(0, from) + fn.name + '(' + current.slice(cursor);
+        draft.value = newText;
+        editing.value = true;
+        const newCursor = from + fn.name.length + 1;
+        formulaCursor.value = newCursor;
+        nextTick(() => {
+            formulaInput.value?.focus();
+            formulaInput.value?.setSelectionRange(newCursor, newCursor);
+        });
+        fxBrowserOpen.value = false;
+        return;
+    }
+
+    const rng = range();
+    const cell = nameOf(focus.value);
+    const text = fn.defaultCall ? fn.defaultCall(rng, cell) : `=${fn.name}()`;
+    draft.value = text;
+    editing.value = true;
+    fxBrowserOpen.value = false;
+    nextTick(() => {
+        formulaInput.value?.focus();
+        const paren = text.indexOf('(');
+        if (paren >= 0 && text.endsWith('()')) {
+            formulaInput.value?.setSelectionRange(paren + 1, paren + 1);
+            formulaCursor.value = paren + 1;
+        } else {
+            formulaCursor.value = text.length;
+        }
+    });
+}
+
+function onFormulaInput(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    draft.value = target.value;
+    formulaCursor.value = target.selectionStart ?? target.value.length;
+}
+
+function updateCursor(event: Event): void {
+    const target = event.target as HTMLInputElement;
+    formulaCursor.value = target.selectionStart ?? target.value.length;
+}
+
 const ALIGNS = [
     { align: 'left', icon: AlignLeft, words: 'Align left' },
     { align: 'center', icon: AlignCenter, words: 'Centre' },
@@ -250,19 +395,31 @@ function barFocused(): void {
     if (editable.value && !editing.value) {
         draft.value = editTextOf(chosenCell.value);
         editing.value = true;
+        formulaCursor.value = draft.value.length;
     }
 }
 
 function barKey(event: KeyboardEvent): void {
     if (event.isComposing) return;
 
+    if (event.key === 'Tab') {
+        const state = parseFormulaState(draft.value, formulaCursor.value);
+        if (state?.mode === 'suggest' && state.items.length > 0) {
+            event.preventDefault();
+            handlePickFunction(state.items[0]);
+            return;
+        }
+    }
+
     if (event.key === 'Enter') {
         event.preventDefault();
+        fxBrowserOpen.value = false;
         grid.value?.commit();
         grid.value?.focus();
     } else if (event.key === 'Escape') {
         event.preventDefault();
         event.stopPropagation();
+        fxBrowserOpen.value = false;
         grid.value?.cancel();
         grid.value?.focus();
     }
@@ -414,6 +571,9 @@ function editorKey(event: KeyboardEvent): void {
     } else if (key === 'i') {
         event.preventDefault();
         style({ italic: !chosenLook.value.i });
+    } else if (key === 'u') {
+        event.preventDefault();
+        style({ underline: !chosenLook.value.u });
     }
 }
 defineExpose({ focus: () => grid.value?.focus() });
@@ -492,6 +652,33 @@ defineExpose({ focus: () => grid.value?.focus() });
                         </button>
                     </Tip>
                     <span class="bg-border mx-1 h-5 w-px shrink-0" />
+                    <Tip text="Font size">
+                        <span class="inline-flex">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="sheet-tool w-auto px-1.5 text-xs font-medium"
+                                        aria-label="Font size"
+                                        data-test="sheet-font-size"
+                                    >
+                                        {{ chosenLook.pt ?? 11 }}
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent class="w-20">
+                                    <DropdownMenuItem
+                                        v-for="s in FONT_SIZES"
+                                        :key="s"
+                                        :data-test="`sheet-font-size-${s}`"
+                                        @select="style({ size: s })"
+                                    >
+                                        {{ s }}
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </span>
+                    </Tip>
+                    <span class="bg-border mx-1 h-5 w-px shrink-0" />
                     <Tip text="Bold (Ctrl+B)">
                         <button
                             type="button"
@@ -510,9 +697,34 @@ defineExpose({ focus: () => grid.value?.focus() });
                             class="sheet-tool"
                             :class="{ 'bg-accent': chosenLook.i }"
                             aria-label="Italic"
+                            data-test="sheet-italic"
                             @click="style({ italic: !chosenLook.i })"
                         >
                             <Italic />
+                        </button>
+                    </Tip>
+                    <Tip text="Underline (Ctrl+U)">
+                        <button
+                            type="button"
+                            class="sheet-tool"
+                            :class="{ 'bg-accent': chosenLook.u }"
+                            aria-label="Underline"
+                            data-test="sheet-underline"
+                            @click="style({ underline: !chosenLook.u })"
+                        >
+                            <Underline />
+                        </button>
+                    </Tip>
+                    <Tip text="Strikethrough">
+                        <button
+                            type="button"
+                            class="sheet-tool"
+                            :class="{ 'bg-accent': chosenLook.x }"
+                            aria-label="Strikethrough"
+                            data-test="sheet-strikethrough"
+                            @click="style({ strikethrough: !chosenLook.x })"
+                        >
+                            <Strikethrough />
                         </button>
                     </Tip>
                     <Tip text="Text colour">
@@ -573,8 +785,8 @@ defineExpose({ focus: () => grid.value?.focus() });
                                         :style="{ backgroundColor: colour }"
                                         :aria-label="
                                             colour === '#FFFFFF'
-                                                ? 'No fill'
-                                                : colour
+                                                 ? 'No fill'
+                                                 : colour
                                         "
                                         :data-test="`sheet-fill-${colour.slice(1)}`"
                                         @click="
@@ -588,6 +800,54 @@ defineExpose({ focus: () => grid.value?.focus() });
                                     />
                                 </PopoverContent>
                             </Popover>
+                        </span>
+                    </Tip>
+                    <Tip text="Borders">
+                        <span class="inline-flex">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="sheet-tool"
+                                        aria-label="Borders"
+                                        data-test="sheet-borders"
+                                    >
+                                        <Grid2x2 />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuItem
+                                        data-test="sheet-border-all"
+                                        @select="style({ border: 'all' })"
+                                    >
+                                        All borders
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-border-outline"
+                                        @select="style({ border: 'outline' })"
+                                    >
+                                        Outer borders
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-border-bottom"
+                                        @select="style({ border: 'bottom' })"
+                                    >
+                                        Bottom border
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-border-top"
+                                        @select="style({ border: 'top' })"
+                                    >
+                                        Top border
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-border-none"
+                                        @select="style({ border: 'none' })"
+                                    >
+                                        Clear borders
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
                         </span>
                     </Tip>
                     <span class="bg-border mx-1 h-5 w-px shrink-0" />
@@ -614,6 +874,113 @@ defineExpose({ focus: () => grid.value?.focus() });
                         >
                             <component :is="one.icon" />
                         </button>
+                    </Tip>
+                    <Tip text="Wrap text">
+                        <button
+                            type="button"
+                            class="sheet-tool"
+                            :class="{ 'bg-accent': chosenLook.w }"
+                            aria-label="Wrap text"
+                            data-test="sheet-wrap"
+                            @click="style({ wrap: !chosenLook.w })"
+                        >
+                            <WrapText />
+                        </button>
+                    </Tip>
+                    <span class="bg-border mx-1 h-5 w-px shrink-0" />
+                    <Tip text="Number format">
+                        <span class="inline-flex">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="sheet-tool"
+                                        aria-label="Number format"
+                                        data-test="sheet-number-format"
+                                    >
+                                        <Percent />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent class="w-52">
+                                    <DropdownMenuItem
+                                        v-for="fmt in FORMATS"
+                                        :key="fmt.label"
+                                        :data-test="`sheet-format-${fmt.key}`"
+                                        class="flex items-center justify-between text-xs"
+                                        @select="style({ format: fmt.format })"
+                                    >
+                                        <span>{{ fmt.label }}</span>
+                                        <span class="text-muted-foreground font-mono text-[11px]">{{ fmt.sample }}</span>
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </span>
+                    </Tip>
+                    <Tip text="Merge cells">
+                        <span class="inline-flex">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="sheet-tool"
+                                        aria-label="Merge cells"
+                                        data-test="sheet-merge"
+                                    >
+                                        <Combine />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuItem
+                                        data-test="sheet-merge-cells"
+                                        @select="merge"
+                                    >
+                                        Merge selected cells
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-unmerge-cells"
+                                        @select="unmerge"
+                                    >
+                                        Unmerge cells
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </span>
+                    </Tip>
+                    <Tip text="Clear">
+                        <span class="inline-flex">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger as-child>
+                                    <button
+                                        type="button"
+                                        class="sheet-tool"
+                                        aria-label="Clear"
+                                        data-test="sheet-clear"
+                                    >
+                                        <Eraser />
+                                    </button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    <DropdownMenuItem
+                                        data-test="sheet-clear-all"
+                                        @select="clearAll"
+                                    >
+                                        Clear all
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-clear-contents"
+                                        @select="clearContents"
+                                    >
+                                        Clear contents
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem
+                                        data-test="sheet-clear-formats"
+                                        @select="clearFormats"
+                                    >
+                                        Clear formatting
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </span>
                     </Tip>
                     <span class="bg-border mx-1 h-5 w-px shrink-0" />
                     <Tip text="Rows">
@@ -747,20 +1114,35 @@ defineExpose({ focus: () => grid.value?.focus() });
                     data-test="sheet-place"
                     @keydown.enter.prevent="goTo"
                 />
-                <span
-                    class="text-muted-foreground shrink-0 px-1 font-serif italic"
-                    >fx</span
-                >
+                <Tip :text="fxBrowserOpen ? 'Close formula helper' : 'Formula helper (fx)'">
+                    <button
+                        type="button"
+                        class="shrink-0 rounded px-1.5 py-0.5 font-serif font-bold italic text-sm transition-colors"
+                        :class="
+                            fxBrowserOpen
+                                ? 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300'
+                                : 'text-sky-600 hover:text-sky-800 hover:bg-accent'
+                        "
+                        aria-label="Formula helper"
+                        data-test="sheet-fx-btn"
+                        @click="toggleFxBrowser"
+                    >
+                        fx
+                    </button>
+                </Tip>
                 <input
+                    ref="formulaInput"
                     :value="editing ? draft : editTextOf(chosenCell)"
                     :readonly="!editable"
-                    class="min-w-0 flex-1 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-sky-600"
+                    class="min-w-0 flex-1 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-sky-600 font-mono text-xs"
                     aria-label="What the cell holds"
                     data-test="sheet-formula"
                     autocomplete="off"
                     spellcheck="false"
                     @focus="barFocused"
-                    @input="draft = ($event.target as HTMLInputElement).value"
+                    @input="onFormulaInput"
+                    @click="updateCursor"
+                    @keyup="updateCursor"
                     @keydown="barKey"
                 />
                 <Tip v-if="chosenLink" text="Open the link">
@@ -775,6 +1157,19 @@ defineExpose({ focus: () => grid.value?.focus() });
                     </button>
                 </Tip>
             </div>
+
+            <!-- Formula function helper / parameter tooltip & browser -->
+            <SheetFxHelper
+                v-if="editable && ((editing && draft.startsWith('=')) || fxBrowserOpen)"
+                :text="draft"
+                :cursor="formulaCursor"
+                :range="range()"
+                :place="nameOf(focus)"
+                :open-browser="fxBrowserOpen"
+                @pick="handlePickFunction"
+                @close="fxBrowserOpen = false"
+                @toggle-browser="fxBrowserOpen = !fxBrowserOpen"
+            />
             <p
                 v-if="chosenCell?.c"
                 class="shrink-0 border-b bg-amber-50 px-3 py-1 text-xs whitespace-pre-wrap text-amber-950 dark:bg-amber-950/40 dark:text-amber-100"

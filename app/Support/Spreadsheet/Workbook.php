@@ -14,6 +14,7 @@ use PhpOffice\PhpSpreadsheet\Shared\Date;
 use PhpOffice\PhpSpreadsheet\Shared\Drawing as SharedDrawing;
 use PhpOffice\PhpSpreadsheet\Shared\Font as SharedFont;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Style\Border;
 use PhpOffice\PhpSpreadsheet\Style\Fill;
 use PhpOffice\PhpSpreadsheet\Style\Font;
 use PhpOffice\PhpSpreadsheet\Style\NumberFormat;
@@ -490,6 +491,8 @@ final class Workbook
 
         if ($style !== null) {
             $font = $style->getFont();
+            $borders = $style->getBorders();
+            $hasBorder = fn (Border $b) => $b->getBorderStyle() !== Border::BORDER_NONE && $b->getBorderStyle() !== '';
             $look = array_filter([
                 'b' => $font->getBold() ?: null,
                 'i' => $font->getItalic() ?: null,
@@ -502,6 +505,10 @@ final class Workbook
                     : null,
                 'w' => $style->getAlignment()->getWrapText() ?: null,
                 'pt' => $font->getSize() !== null && abs($font->getSize() - 11) >= 1 && $font->getSize() >= 6 ? round($font->getSize(), 1) : null,
+                'bdt' => $hasBorder($borders->getTop()) ? true : null,
+                'bdb' => $hasBorder($borders->getBottom()) ? true : null,
+                'bdl' => $hasBorder($borders->getLeft()) ? true : null,
+                'bdr' => $hasBorder($borders->getRight()) ? true : null,
             ], fn ($one) => $one !== null);
         }
 

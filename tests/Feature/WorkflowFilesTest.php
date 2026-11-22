@@ -650,6 +650,7 @@ class WorkflowFilesTest extends TestCase
 
         $run = $this->runChain($user, [
             $this->node('named', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => 'Value', 'range' => 'A1:D3', 'header' => 'first', 'limit' => 10]),
+            $this->node('raw', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => 'Value', 'range' => 'A1:D3', 'header' => 'first', 'values' => 'raw']),
             $this->node('lists', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => '1', 'header' => 'none', 'limit' => 10]),
             $this->node('nowhere', 'drive.sheet', ['file' => $book->ref_id, 'sheet' => 'Nowhere', 'header' => 'first', 'limit' => 10]),
         ]);
@@ -658,6 +659,8 @@ class WorkflowFilesTest extends TestCase
         $this->assertSame(['ที่ดิน', 'ราคา', 'ไร่', 'ราคาต่อไร่'], $named['columns']);
         // Numbers as numbers; a formula as what it gives
         $this->assertSame(['ที่ดิน' => 'หนองเรือ', 'ราคา' => 8900000, 'ไร่' => 5.75, 'ราคาต่อไร่' => 1547826.0869565217], $named['rows'][0]);
+        $raw = $this->step($run, 'raw')->output;
+        $this->assertSame('=B2/C2', $raw['rows'][0]['ราคาต่อไร่']);
         $this->assertSame([2, 'Value', ['Value', 'Terms'], false], [$named['count'], $named['sheet'], $named['sheets'], $named['more']]);
         $this->assertSame([['Five years']], $this->step($run, 'lists')->output['rows']);
         $this->assertStringContainsString('It has no sheet “Nowhere”', $this->step($run, 'nowhere')->error['message']);

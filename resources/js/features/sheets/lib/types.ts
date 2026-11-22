@@ -25,6 +25,10 @@ export type Look = {
     h?: 'left' | 'center' | 'right' | 'justify';
     w?: true;
     pt?: number;
+    bdt?: true;
+    bdb?: true;
+    bdl?: true;
+    bdr?: true;
 };
 
 export type Picture = {
@@ -97,7 +101,15 @@ export type Edit =
           cell: string;
           values: (string | number | null)[][];
       }
-    | { op: 'clear'; sheet: number; range: string }
+    | {
+          op: 'clear';
+          sheet: number;
+          range: string;
+          contents?: boolean;
+          formats?: boolean;
+      }
+    | { op: 'merge_cells'; sheet: number; range: string }
+    | { op: 'unmerge_cells'; sheet: number; range: string }
     | {
           op: 'insert_rows' | 'delete_rows';
           sheet: number;
@@ -120,11 +132,22 @@ export type Edit =
           range: string;
           bold?: boolean;
           italic?: boolean;
+          underline?: boolean;
+          strikethrough?: boolean;
+          size?: number;
           color?: string | null;
           fill?: string | null;
           align?: 'left' | 'center' | 'right' | '';
           wrap?: boolean;
           format?: string;
+          border?:
+              | 'all'
+              | 'outline'
+              | 'bottom'
+              | 'top'
+              | 'top_bottom'
+              | 'none';
+          border_color?: string | null;
       }
     | {
           op: 'width';

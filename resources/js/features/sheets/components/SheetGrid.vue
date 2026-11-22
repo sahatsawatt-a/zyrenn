@@ -166,6 +166,10 @@ function cellStyle(row: number, col: number, cell: Cell | null) {
                     ? 'center'
                     : 'left'),
         whiteSpace: look.w ? 'pre-wrap' : 'pre',
+        borderTop: look.bdt ? '1px solid #171717' : undefined,
+        borderBottom: look.bdb ? '1px solid #171717' : undefined,
+        borderLeft: look.bdl ? '1px solid #171717' : undefined,
+        borderRight: look.bdr ? '1px solid #171717' : undefined,
         position: frozen ? ('sticky' as const) : undefined,
         top: row <= frozenRows.value ? `${rowTops.value[row]}px` : undefined,
         left: col <= frozenCols.value ? `${colLefts.value[col]}px` : undefined,

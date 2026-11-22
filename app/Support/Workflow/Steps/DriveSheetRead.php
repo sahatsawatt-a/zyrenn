@@ -31,7 +31,10 @@ final class DriveSheetRead implements Step
             throw new StepFailed($e->getMessage());
         }
 
-        $grid = Workbook::values($sheet);
+        $raw = $step->setting('values') === 'raw';
+        $grid = $raw
+            ? array_values(array_map(fn (array $row) => array_values(array_map(fn (?array $cell) => $cell['f'] ?? $cell['n'] ?? $cell['v'] ?? null, $row)), $sheet['grid']))
+            : Workbook::values($sheet);
         $range = strtoupper(str_replace('$', '', trim($step->text('range'))));
 
         if ($range !== '') {
@@ -46,8 +49,10 @@ final class DriveSheetRead implements Step
             );
         }
 
-        // Rows with nothing in them are no rows
-        $grid = array_values(array_filter($grid, fn (array $row) => array_filter($row, fn ($cell) => $cell !== null && $cell !== '') !== []));
+        // Rows with nothing in them are no rows when skip_empty isn't keep
+        if ($step->setting('skip_empty') !== 'keep') {
+            $grid = array_values(array_filter($grid, fn (array $row) => array_filter($row, fn ($cell) => $cell !== null && $cell !== '') !== []));
+        }
         $limit = max(1, min(5000, (int) ($step->setting('limit') ?: 1000)));
 
         if ($step->setting('header') === 'none') {
