@@ -28,6 +28,7 @@ import type {
 } from '@/features/exercises/lib/exercises';
 import { owned } from '@/lib/projects';
 import { destroy, index as ownIndex, show } from '@/routes/exercises';
+import * as email from '@/routes/exercises/email';
 import share from '@/routes/exercises/share';
 import { index as projectIndex } from '@/routes/projects/exercises';
 
@@ -284,6 +285,10 @@ const remove = () => router.delete(destroy.url(props.exercise.ref_id));
             :on="share.store(exercise.ref_id)"
             :off="share.destroy(exercise.ref_id)"
             test="exercise-share"
+            :email="{
+                senders: email.senders(exercise.ref_id),
+                send: email.send(exercise.ref_id),
+            }"
         />
 
         <DeleteDialog

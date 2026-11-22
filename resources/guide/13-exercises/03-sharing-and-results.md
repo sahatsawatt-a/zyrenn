@@ -5,7 +5,7 @@
 ## Share one exercise
 
 1. Open the exercise and press **Share to do**.
-2. Turn on **Anyone with the link can do it**, and copy the link.
+2. Turn on **Anyone with the link can do it**, and copy the link, or send it under **Send by email** (a folder's link too). It needs an **Email (SMTP)** connection, in Settings > Connections (or a project's own, for a project's things): with one, it is sent from that one; with more, choose which under **Send by email**. Without one, the window says where to add it.
 
 People can do it signed in, or as a guest by giving **Your name**. Each try shows under results. Pictures from the Drive show to guests too.
 

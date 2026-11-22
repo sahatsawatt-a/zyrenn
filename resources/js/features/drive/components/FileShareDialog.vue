@@ -2,6 +2,7 @@
 import { Check, Copy, Link2, Link2Off } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
+import ShareByEmail from '@/components/common/ShareByEmail.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -19,11 +20,13 @@ import {
 } from '@/components/ui/select';
 import type { DriveFile } from '@/lib/drive';
 import { copyToClipboard, xsrfToken } from '@/lib/utils';
+import * as email from '@/routes/drive/files/email';
 import { destroy, store } from '@/routes/drive/files/share';
 
 // A file shared with anyone who has its link (Drive\DriveShareController):
 // for a day, a week, a month or with no end. Its link stays the same while
-// it is shared; stopped, it stops working.
+// it is shared; stopped, it stops working. Or sent by email, attached or by
+// that link (ShareByEmail).
 const open = defineModel<boolean>('open', { required: true });
 const props = defineProps<{ file: DriveFile }>();
 const emit = defineEmits<{ changed: [shared: DriveFile['shared']] }>();
@@ -96,6 +99,14 @@ const share = () =>
     ask(store(props.file.ref_id).url, 'POST', { for: lasts.value });
 const stop = () => ask(destroy(props.file.ref_id).url, 'DELETE');
 
+// Sent by its link: shared now, if it wasn't
+function sent(answer: { shared?: DriveFile['shared'] }) {
+    if (answer.shared !== undefined) {
+        shared.value = answer.shared ?? null;
+        emit('changed', shared.value);
+    }
+}
+
 async function copy() {
     if (shared.value) {
         await copyToClipboard(shared.value.url);
@@ -109,7 +120,7 @@ async function copy() {
     <Dialog v-model:open="open">
         <DialogContent class="sm:max-w-md" data-test="file-share">
             <DialogHeader>
-                <DialogTitle>Share a link</DialogTitle>
+                <DialogTitle>Share</DialogTitle>
                 <DialogDescription class="truncate">{{
                     file.name
                 }}</DialogDescription>
@@ -192,6 +203,16 @@ async function copy() {
                     <Link2Off /> Stop sharing
                 </Button>
             </div>
+
+            <ShareByEmail
+                :senders="email.senders(file.ref_id)"
+                :send="email.send(file.ref_id)"
+                attachable
+                :lasts="lasts"
+                :linked="!!shared && !shared.ended"
+                test="file-share"
+                @sent="sent"
+            />
         </DialogContent>
     </Dialog>
 </template>

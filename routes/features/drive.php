@@ -14,6 +14,7 @@ use App\Http\Controllers\Drive\PdfExtractController;
 use App\Http\Controllers\Drive\PhotoEditController;
 use App\Http\Controllers\Drive\SheetController;
 use App\Http\Controllers\Drive\TranscriptController;
+use App\Http\Controllers\ShareEmailController;
 use Illuminate\Support\Facades\Route;
 
 // A user's private file store, and each project's. Every file is streamed back
@@ -58,6 +59,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Shared with anyone who has its link, for a while or with no end
         Route::post('files/{file}/share', [DriveShareController::class, 'store'])->name('files.share.store');
         Route::delete('files/{file}/share', [DriveShareController::class, 'destroy'])->name('files.share.destroy');
+        // Sent by email, attached or by its link, from a mail server of theirs
+        Route::get('files/{file}/email', [ShareEmailController::class, 'fileSenders'])->name('files.email.senders');
+        Route::post('files/{file}/email', [ShareEmailController::class, 'file'])->middleware('throttle:10,1')->name('files.email.send');
         Route::get('files/{file}/original', [PhotoEditController::class, 'original'])->name('files.original');
         // The photo editor's picture put in the place of the one opened
         Route::post('files/{file}/photo-edit', [PhotoEditController::class, 'replace'])->name('files.photo-edit');

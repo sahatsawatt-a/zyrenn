@@ -420,7 +420,7 @@ const shared = ref(props.file.shared ?? null);
                     data-test="share-file"
                     @select="sharing = true"
                 >
-                    <Link2 /> {{ shared ? 'Shared by link…' : 'Share a link…' }}
+                    <Link2 /> {{ shared ? 'Shared by link…' : 'Share…' }}
                 </DropdownMenuItem>
             </ItemActions>
         </div>

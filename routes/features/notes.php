@@ -17,6 +17,7 @@ use App\Http\Controllers\Note\PageLinkController;
 use App\Http\Controllers\Note\PlotController;
 use App\Http\Controllers\Note\QuizScoreController;
 use App\Http\Controllers\Note\TableViewController;
+use App\Http\Controllers\ShareEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -36,6 +37,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Shared with anyone who has its link, or no longer
     Route::post('notes/{note}/share', [NoteShareController::class, 'store'])->name('notes.share.store');
     Route::delete('notes/{note}/share', [NoteShareController::class, 'destroy'])->name('notes.share.destroy');
+    // Its link sent by email, from a mail server of theirs
+    Route::get('notes/{note}/email', [ShareEmailController::class, 'noteSenders'])->name('notes.email.senders');
+    Route::post('notes/{note}/email', [ShareEmailController::class, 'note'])->middleware('throttle:10,1')->name('notes.email.send');
     // Its PDF's own header and footer, kept for everyone
     Route::put('notes/{note}/pdf-margins', NotePdfMarginsController::class)->name('notes.pdf-margins');
     // What its live values, {{ … }}, come to now

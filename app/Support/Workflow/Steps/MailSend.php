@@ -47,9 +47,9 @@ final class MailSend implements Step
         }
 
         try {
-            $from = new Address((string) $smtp->setting('from'), (string) ($smtp->setting('from_name') ?? ''));
-        } catch (\Throwable) {
-            throw new StepFailed("\"{$smtp->name}\" has no address to send from.");
+            $from = SmtpTransports::sender($smtp);
+        } catch (\InvalidArgumentException $e) {
+            throw new StepFailed($e->getMessage());
         }
 
         $email = (new Email)->from($from)->to(...$to)->cc(...$cc)->bcc(...$bcc)->replyTo(...$replyTo)->subject($subject);
@@ -76,13 +76,7 @@ final class MailSend implements Step
         }
 
         try {
-            $transport = app(SmtpTransports::class)->for(
-                (string) $smtp->setting('host'),
-                (int) ($smtp->setting('port') ?: 587),
-                (string) ($smtp->setting('security') ?: 'tls'),
-                $smtp->setting('username'),
-                $smtp->secret('password'),
-            );
+            $transport = app(SmtpTransports::class)->of($smtp);
         } catch (RemoteDownloadFailed $e) {
             throw new StepFailed($e->getMessage());
         }

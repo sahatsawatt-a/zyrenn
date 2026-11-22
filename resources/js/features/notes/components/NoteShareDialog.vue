@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import ShareLinkDialog from '@/components/common/ShareLinkDialog.vue';
+import * as email from '@/routes/notes/email';
 import share from '@/routes/notes/share';
 
 // A note shared with anyone who has its link, to read: switched on gives the
@@ -20,5 +21,9 @@ const url = defineModel<string | null>('url', { required: true });
         :on="share.store(props.refId)"
         :off="share.destroy(props.refId)"
         test="note-share"
+        :email="{
+            senders: email.senders(props.refId),
+            send: email.send(props.refId),
+        }"
     />
 </template>

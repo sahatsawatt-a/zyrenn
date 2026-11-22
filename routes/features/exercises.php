@@ -9,6 +9,7 @@ use App\Http\Controllers\Exercise\ExerciseRegradeController;
 use App\Http\Controllers\Exercise\ExerciseShareController;
 use App\Http\Controllers\Exercise\RobotGradeController;
 use App\Http\Controllers\Exercise\SharedExerciseController;
+use App\Http\Controllers\ShareEmailController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -29,6 +30,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('share', [ExerciseFolderShareController::class, 'store'])->name('store');
         Route::put('share', [ExerciseFolderShareController::class, 'update'])->name('update');
         Route::delete('share', [ExerciseFolderShareController::class, 'destroy'])->name('destroy');
+        // Its link sent by email, from a mail server of theirs
+        Route::get('email', [ShareEmailController::class, 'folderSenders'])->name('email.senders');
+        Route::post('email', [ShareEmailController::class, 'folder'])->middleware('throttle:10,1')->name('email.send');
     });
 
     Route::prefix('exercises/{exercise}')->name('exercises.')->group(function () {
@@ -53,6 +57,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         // Its public link, switched on and off by them
         Route::post('share', [ExerciseShareController::class, 'store'])->name('share.store');
         Route::delete('share', [ExerciseShareController::class, 'destroy'])->name('share.destroy');
+        // Its link sent by email, from a mail server of theirs
+        Route::get('email', [ShareEmailController::class, 'exerciseSenders'])->name('email.senders');
+        Route::post('email', [ShareEmailController::class, 'exercise'])->middleware('throttle:10,1')->name('email.send');
 
         // A try: started, answered a question at a time, handed in
         Route::post('attempts', [ExerciseAttemptController::class, 'store'])->name('attempts.store');

@@ -25,7 +25,7 @@ await runBoard(
             fetch(url, { redirect: 'manual' }).then((answer) => answer.status);
 
         await card.click({ button: 'right', position: { x: 40, y: 40 } });
-        await page.getByRole('menuitem', { name: 'Share a link…' }).click();
+        await page.getByRole('menuitem', { name: 'Share…' }).click();
         const dialog = page.locator('[data-test="file-share"]');
         await dialog.waitFor();
 

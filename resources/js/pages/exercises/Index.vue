@@ -11,6 +11,7 @@ import type { FolderRef } from '@/composables/useFolderPage';
 import { xsrfToken } from '@/lib/utils';
 import * as folderRoutes from '@/routes/exercise-folders';
 import * as share from '@/routes/exercise-folders/share';
+import * as folderEmail from '@/routes/exercise-folders/share/email';
 import * as routes from '@/routes/exercises';
 import * as projectFolderRoutes from '@/routes/projects/exercise-folders';
 import * as projectRoutes from '@/routes/projects/exercises';
@@ -112,6 +113,10 @@ const turnLater = async (on: boolean) => {
         :on="share.store(folderShare.ref_id)"
         :off="share.destroy(folderShare.ref_id)"
         test="folder-share"
+        :email="{
+            senders: folderEmail.senders(folderShare.ref_id),
+            send: folderEmail.send(folderShare.ref_id),
+        }"
     >
         <label class="grid grid-cols-[1fr_auto] items-center gap-x-3 text-sm">
             Include exercises added later

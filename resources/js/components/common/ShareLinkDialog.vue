@@ -2,6 +2,7 @@
 import { Check, Copy } from '@lucide/vue';
 import { ref } from 'vue';
 import { toast } from 'vue-sonner';
+import ShareByEmail from '@/components/common/ShareByEmail.vue';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -26,6 +27,8 @@ const props = defineProps<{
     off: { url: string };
     // The data-test names' start: `${test}-dialog`, `-switch`, `-url`, `-copy`
     test: string;
+    // Its link sent by email, once it is shared (ShareByEmail)
+    email?: { senders: { url: string }; send: { url: string } };
 }>();
 const open = defineModel<boolean>('open', { required: true });
 const url = defineModel<string | null>('url', { required: true });
@@ -110,6 +113,13 @@ const copy = async () => {
                 Switched off, this link stops working; on again, it is a new
                 one.
             </p>
+
+            <ShareByEmail
+                v-if="url && email"
+                :senders="email.senders"
+                :send="email.send"
+                :test="test"
+            />
         </DialogContent>
     </Dialog>
 </template>

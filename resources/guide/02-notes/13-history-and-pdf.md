@@ -20,7 +20,7 @@ Only people who can change the note see **Share**. Someone who can only read the
 
 1. Press **Share**. A window called Share to read opens.
 2. Turn on **Anyone with the link can read it**.
-3. Press **Copy** beside the link and send it.
+3. Press **Copy** beside the link and send it, or send it from there under **Send by email**: type the address, a message if you like, and press **Send**. It needs an **Email (SMTP)** connection, in Settings > Connections (or a project's own, for a project's things): with one, it is sent from that one; with more, choose which under **Send by email**. Without one, the window says where to add it.
 
 Once a note is shared, the button reads **Shared** and is coloured, so you can see at a glance that a link is out.
 
