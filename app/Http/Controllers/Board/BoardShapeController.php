@@ -93,8 +93,9 @@ class BoardShapeController extends Controller
      */
     public static function offered(User $user, Board $board): Collection
     {
-        $own = $user->boardShapes()->orderBy('name')->get();
-        $shared = $board->project?->boardShapes()->orderBy('name')->get() ?? new Collection;
+        // Shapes only: a floor plan's room types are its own (RoomTypeController)
+        $own = $user->boardShapes()->where('kind', BoardShape::SHAPE)->orderBy('name')->get();
+        $shared = $board->project?->boardShapes()->where('kind', BoardShape::SHAPE)->orderBy('name')->get() ?? new Collection;
 
         return $own->concat($shared);
     }

@@ -86,6 +86,13 @@ interface Owner
     public function presentations(): HasMany;
 
     /**
+     * Its floor plans: houses drawn to scale, kept as boards.
+     *
+     * @return HasMany<Board, covariant Model&Owner>
+     */
+    public function floorPlans(): HasMany;
+
+    /**
      * Boards and prototypes together, as the MCP board tools reach them.
      *
      * @return HasMany<Board, covariant Model&Owner>

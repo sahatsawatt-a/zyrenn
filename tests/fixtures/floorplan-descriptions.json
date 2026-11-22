@@ -1,0 +1,149 @@
+{
+    "cases": [
+        {
+            "name": "a Thai house with a balcony, an open hall, a stair and furniture",
+            "house": {
+                "title": "Thai house, 2 bedrooms",
+                "roof": {
+                    "kind": "hip",
+                    "pitch": 30,
+                    "overhang": 100,
+                    "finish": "tile",
+                    "along": "auto"
+                },
+                "storeys": [
+                    {
+                        "name": "Ground floor",
+                        "height": 3,
+                        "rooms": [
+                            {
+                                "name": "Living room",
+                                "use": "living",
+                                "rect": [0, 0, 4.6, 6.0],
+                                "floor": "tile"
+                            },
+                            {
+                                "name": "Kitchen",
+                                "use": "kitchen",
+                                "rect": [0, 6.0, 4.6, 9.0],
+                                "floor": "tile"
+                            },
+                            {
+                                "name": "Bedroom 2",
+                                "use": "bedroom",
+                                "rect": [4.6, 0, 8.0, 3.4],
+                                "floor": "wood"
+                            },
+                            {
+                                "name": "Hall",
+                                "use": "hall",
+                                "rect": [4.6, 3.4, 6.0, 5.4],
+                                "floor": "tile"
+                            },
+                            {
+                                "name": "Bathroom",
+                                "use": "bathroom",
+                                "rect": [6.0, 3.4, 8.0, 5.4],
+                                "floor": "tile"
+                            },
+                            {
+                                "name": "Main bedroom",
+                                "use": "bedroom",
+                                "rect": [4.6, 5.4, 8.0, 9.0],
+                                "floor": "wood"
+                            },
+                            {
+                                "name": "Balcony",
+                                "use": "balcony",
+                                "rect": [0, -1.5, 4.6, 0],
+                                "floor": "tile",
+                                "outdoor": "balcony"
+                            }
+                        ],
+                        "open": [[4.6, 3.4, 4.6, 5.4]],
+                        "doors": [
+                            {
+                                "at": [2.3, 0],
+                                "width": 1.6,
+                                "style": "double",
+                                "into": "Living room"
+                            },
+                            {
+                                "at": [2.3, 6.0],
+                                "width": 0.8,
+                                "into": "Kitchen"
+                            },
+                            {
+                                "at": [6.0, 4.4],
+                                "width": 0.7,
+                                "into": "Bathroom"
+                            }
+                        ],
+                        "windows": [
+                            {
+                                "at": [0, 3.0],
+                                "width": 1.8,
+                                "sill": 0.9,
+                                "style": "double-casement"
+                            },
+                            {
+                                "at": [8.0, 4.4],
+                                "width": 0.6,
+                                "sill": 1.5,
+                                "style": "awning"
+                            }
+                        ],
+                        "stairs": [
+                            {
+                                "rect": [0.2, 6.2, 1.2, 8.8],
+                                "climbs": "N",
+                                "risers": 16
+                            }
+                        ],
+                        "furniture": [
+                            {
+                                "piece": "sofa-3",
+                                "at": [2.3, 4.2],
+                                "turn": 180
+                            },
+                            {
+                                "piece": "bed-queen",
+                                "at": [6.5, 1.3]
+                            }
+                        ]
+                    }
+                ]
+            },
+            "expect": {
+                "walls": [
+                    [0, 0, 800, 0, 20, null],
+                    [0, -600, 460, -600, 10, null],
+                    [0, 150, 0, 0, 10, 110],
+                    [0, 0, 0, -900, 20, null],
+                    [460, 150, 460, 0, 10, 110],
+                    [460, 0, 460, -340, 10, null],
+                    [460, -540, 460, -900, 10, null],
+                    [0, -900, 800, -900, 20, null],
+                    [460, -340, 800, -340, 10, null],
+                    [800, 0, 800, -900, 20, null],
+                    [460, -540, 800, -540, 10, null],
+                    [600, -340, 600, -540, 10, null],
+                    [0, 150, 460, 150, 10, 110]
+                ],
+                "openings": [
+                    ["door", 230, "left", 160, 0],
+                    ["door", 230, "left", 80, 0],
+                    ["door", 100, "right", 70, 0],
+                    ["window", 300, "left", 180, 90],
+                    ["window", 440, "left", 60, 150]
+                ],
+                "stairs": [[20, -620, 260, 100, -90]],
+                "furniture": [
+                    [335, -375, 180],
+                    [574, -229, 0]
+                ]
+            }
+        }
+    ],
+    "about": "A house described by its rooms (MCP create-floor-plan's \"house\"), and the pieces it is made into: wall ends and thickness (and a railing's height), each door's and window's place on its wall and the side it opens to, each stair's box and turn, each piece of furniture's corner and turn -- in board units, centimetres with y down. Read by tests/Feature/FloorPlanTest.php (App\\Support\\FloorPlan\\FromRooms) and features/floorplans/samples.test.ts (fromDescription), which must agree."
+}

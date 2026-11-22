@@ -10,7 +10,8 @@ export type BoardKind =
     | 'presentation'
     | 'prototype'
     | 'cad'
-    | 'circuit';
+    | 'circuit'
+    | 'floor_plan';
 
 export type KindTools = {
     // What can be picked up to draw with
@@ -80,6 +81,18 @@ export const KINDS: Record<BoardKind, KindTools> = {
         sketch: false,
         restyle: false,
     },
+    // A house drawn to scale: its walls, doors, rooms and furniture come from
+    // the plan's own tools (features/floorplans); of the board's only picking,
+    // words and a picture to trace over -- nothing a house is not drawn with
+    floor_plan: {
+        offers: among('select', 'text'),
+        slides: false,
+        templates: false,
+        pictures: true,
+        videos: false,
+        sketch: false,
+        restyle: false,
+    },
     // Parts as they look, and the wires between them
     circuit: {
         offers: (tool) =>
@@ -100,7 +113,12 @@ export const kindOf = (board: {
     prototype?: unknown;
     cad?: unknown;
     circuit?: boolean;
+    plan?: unknown;
 }): BoardKind => {
+    if (board.plan || board.kind === 'floor_plan') {
+        return 'floor_plan';
+    }
+
     if (board.circuit) {
         return 'circuit';
     }

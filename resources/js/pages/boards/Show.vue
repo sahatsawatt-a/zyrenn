@@ -58,6 +58,14 @@ import {
     show as circuitShow,
 } from '@/routes/circuits';
 import { index as circuitsProjectIndex } from '@/routes/projects/circuits';
+import {
+    index as floorplansOwnIndex,
+    show as floorplanShow,
+    update as floorplanUpdate,
+} from '@/routes/floorplans';
+import { index as floorplansProjectIndex } from '@/routes/projects/floorplans';
+import type { PlanSettings } from '@/features/floorplans/model';
+import PlanBar from '@/features/floorplans/components/PlanBar.vue';
 import ScreenFeedback from '@/features/prototypes/ScreenFeedback.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import NoteBacklinks from '@/features/notes/components/NoteBacklinks.vue';
@@ -87,6 +95,8 @@ const props = defineProps<{
     kind?: string;
     // A circuit (features/circuits): a breadboard and parts to wire up and run
     circuit?: boolean;
+    // A floor plan's settings (#140): its storeys, roof and the rest
+    plan?: Partial<PlanSettings> | null;
     // A prototype's project's tables, for its screens to list and save to
     tables: {
         ref_id: string;
@@ -98,6 +108,7 @@ const props = defineProps<{
 // A prototype is drawn here as a board, but is called what it is, and its
 // way back is to its project's prototypes
 const presentation = props.kind === 'presentation';
+const floorPlan = !!props.plan;
 const noun = props.prototype
     ? 'prototype'
     : props.cad
@@ -106,7 +117,9 @@ const noun = props.prototype
         ? 'circuit'
         : presentation
           ? 'presentation'
-          : 'board';
+          : floorPlan
+            ? 'house'
+            : 'board';
 const untitled = `Untitled ${noun}`;
 const cadIndex = owned(cadOwnIndex, cadProjectIndex);
 const circuitsIndex = owned(circuitsOwnIndex, circuitsProjectIndex);
@@ -114,6 +127,7 @@ const presentationsIndex = owned(
     presentationsOwnIndex,
     presentationsProjectIndex,
 );
+const floorplansIndex = owned(floorplansOwnIndex, floorplansProjectIndex);
 const listOf = () =>
     props.prototype && currentProject()
         ? prototypesIndex(currentProject()!.ref_id)
@@ -123,7 +137,9 @@ const listOf = () =>
             ? circuitsIndex()
             : presentation
               ? presentationsIndex()
-              : index();
+              : floorPlan
+                ? floorplansIndex()
+                : index();
 
 // The canvas, for the prototype's bar to go to and add screens
 const canvas = ref<InstanceType<typeof BoardCanvas> | null>(null);
@@ -215,7 +231,9 @@ watchEffect(() => {
                     ? { title: 'Circuits', href: listOf() }
                     : presentation
                       ? { title: 'Presentations', href: listOf() }
-                      : { title: 'Boards', href: index() },
+                      : floorPlan
+                        ? { title: 'Floor plans', href: listOf() }
+                        : { title: 'Boards', href: index() },
             ...props.breadcrumbs.map((crumb) => ({
                 title: crumb.name,
                 href: index({ query: { folder: crumb.ref_id } }),
@@ -230,7 +248,9 @@ watchEffect(() => {
                         ? circuitShow(props.board.ref_id)
                         : presentation
                           ? presentationShow(props.board.ref_id)
-                          : show(props.board.ref_id),
+                          : floorPlan
+                            ? floorplanShow(props.board.ref_id)
+                            : show(props.board.ref_id),
             },
         ],
     });
@@ -250,6 +270,29 @@ function onBoardChange(next: Item[]): void {
 
     items = next;
     markDirty('content');
+}
+
+// A floor plan's settings changed: kept a moment after the last change, so a
+// number typed figure by figure goes as one
+let planChanges: Partial<PlanSettings> = {};
+let planTimer: ReturnType<typeof setTimeout> | null = null;
+
+function onPlanChange(changes: Partial<PlanSettings>): void {
+    planChanges = { ...planChanges, ...changes };
+
+    if (planTimer) {
+        clearTimeout(planTimer);
+    }
+
+    planTimer = setTimeout(() => {
+        const sent = planChanges;
+        planChanges = {};
+        router.patch(floorplanUpdate(props.board.ref_id).url, sent, {
+            preserveScroll: true,
+            preserveState: true,
+            only: ['plan'],
+        });
+    }, 400);
 }
 
 function onDeckChange(next: Deck | null): void {
@@ -573,7 +616,12 @@ const statusLabel = computed(() => {
             </Button>
         </div>
         <div class="min-h-0 flex-1 overflow-hidden rounded-xl border">
-            <BoardView :items="viewed" :deck="deck" :title="title" />
+            <BoardView
+                :items="viewed"
+                :deck="deck"
+                :title="title"
+                :plan="props.plan"
+            />
         </div>
     </div>
 
@@ -596,7 +644,11 @@ const statusLabel = computed(() => {
         :tables="props.tables"
         :cad="props.cad"
         :circuit="props.circuit"
+        :plan="props.plan"
+        :ref-id="props.board.ref_id"
+        :editable="editable"
         :kind="props.kind"
+        @plan="onPlanChange"
         @change-kind="changeKind"
         @change="onBoardChange"
         @deck="onDeckChange"
@@ -625,6 +677,16 @@ const statusLabel = computed(() => {
 
         <template #actions>
             <PresenceAvatars :others="others" class="mr-1" />
+
+            <PlanBar
+                v-if="props.plan && canvas"
+                :ref-id="props.board.ref_id"
+                :plan="props.plan"
+                :board="canvas.board"
+                :title="title || untitled"
+                :can-change="editable"
+                :storey="canvas.storey"
+            />
 
             <CadBar
                 v-if="props.cad"

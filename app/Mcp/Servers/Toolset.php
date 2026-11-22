@@ -10,18 +10,22 @@ use App\Mcp\Tools\Agents\SaveAgent;
 use App\Mcp\Tools\Boards\CircuitAsDiagram;
 use App\Mcp\Tools\Boards\CreateBoard;
 use App\Mcp\Tools\Boards\CreateCircuit;
+use App\Mcp\Tools\Boards\CreateFloorPlan;
 use App\Mcp\Tools\Boards\DeleteBoard;
 use App\Mcp\Tools\Boards\GetBoard;
 use App\Mcp\Tools\Boards\GetCircuitBench;
+use App\Mcp\Tools\Boards\GetFloorPlan;
 use App\Mcp\Tools\Boards\GetPart;
 use App\Mcp\Tools\Boards\ListBoardFolders;
 use App\Mcp\Tools\Boards\ListBoards;
 use App\Mcp\Tools\Boards\ListBoardVersions;
 use App\Mcp\Tools\Boards\ListMyShapes;
+use App\Mcp\Tools\Boards\LookAtHouse;
 use App\Mcp\Tools\Boards\PlaceMyShape;
 use App\Mcp\Tools\Boards\RestoreBoardVersion;
 use App\Mcp\Tools\Boards\SaveMyShape;
 use App\Mcp\Tools\Boards\UpdateBoard;
+use App\Mcp\Tools\Boards\UpdateFloorPlan;
 use App\Mcp\Tools\BrowserChecks\CloseBrowserPage;
 use App\Mcp\Tools\BrowserChecks\DoBrowserStep;
 use App\Mcp\Tools\BrowserChecks\EditBrowserCheck;
@@ -212,6 +216,10 @@ final class Toolset
         GetCircuitBench::class,
         CircuitAsDiagram::class,
         GetPart::class,
+        CreateFloorPlan::class,
+        GetFloorPlan::class,
+        LookAtHouse::class,
+        UpdateFloorPlan::class,
         ListTables::class,
         ListTableFolders::class,
         GetTable::class,

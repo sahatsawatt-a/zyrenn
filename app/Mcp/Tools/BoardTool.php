@@ -77,6 +77,8 @@ abstract class BoardTool extends FiledTool
             // A circuit says so: a breadboard wired and run
             ...($thing->kind === Board::CIRCUIT ? ['kind' => Board::CIRCUIT] : []),
             ...($thing->kind === Board::PRESENTATION ? ['kind' => Board::PRESENTATION] : []),
+            // A house drawn to scale: get-floor-plan reads it in metres
+            ...($thing->kind === Board::FLOOR_PLAN ? ['kind' => Board::FLOOR_PLAN] : []),
         ];
     }
 
@@ -93,6 +95,7 @@ abstract class BoardTool extends FiledTool
             Board::CAD => route('cad.show', $thing),
             Board::CIRCUIT => route('circuits.show', $thing),
             Board::PRESENTATION => route('presentations.show', $thing),
+            Board::FLOOR_PLAN => route('floorplans.show', $thing),
             default => parent::urlOf($thing),
         };
     }

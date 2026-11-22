@@ -23,6 +23,9 @@ defineProps<{
     grouped?: boolean;
     // Whether it can be kept as a shape of one's own, for any board
     savable?: boolean;
+    // A floor plan's pieces: drawn in the plan's own order, never grouped or
+    // kept as shapes -- only copied and taken away
+    plain?: boolean;
 }>();
 const emit = defineEmits<{
     reorder: [to: 'front' | 'back' | 'forward' | 'backward'];
@@ -37,46 +40,48 @@ const emit = defineEmits<{
 
 <template>
     <div class="inspector-actions">
-        <Tip text="Bring to front (Ctrl+Shift+])">
-            <button
-                type="button"
-                aria-label="Bring to front (Ctrl+Shift+])"
-                data-test="to-front"
-                @click="emit('reorder', 'front')"
-            >
-                <BringToFront class="size-4" />
-            </button>
-        </Tip>
-        <Tip text="Bring forward (Ctrl+])">
-            <button
-                type="button"
-                aria-label="Bring forward (Ctrl+])"
-                data-test="forward"
-                @click="emit('reorder', 'forward')"
-            >
-                <ChevronUp class="size-4" />
-            </button>
-        </Tip>
-        <Tip text="Send backward (Ctrl+[)">
-            <button
-                type="button"
-                aria-label="Send backward (Ctrl+[)"
-                data-test="backward"
-                @click="emit('reorder', 'backward')"
-            >
-                <ChevronDown class="size-4" />
-            </button>
-        </Tip>
-        <Tip text="Send to back (Ctrl+Shift+[)">
-            <button
-                type="button"
-                aria-label="Send to back (Ctrl+Shift+[)"
-                data-test="to-back"
-                @click="emit('reorder', 'back')"
-            >
-                <SendToBack class="size-4" />
-            </button>
-        </Tip>
+        <template v-if="!plain">
+            <Tip text="Bring to front (Ctrl+Shift+])">
+                <button
+                    type="button"
+                    aria-label="Bring to front (Ctrl+Shift+])"
+                    data-test="to-front"
+                    @click="emit('reorder', 'front')"
+                >
+                    <BringToFront class="size-4" />
+                </button>
+            </Tip>
+            <Tip text="Bring forward (Ctrl+])">
+                <button
+                    type="button"
+                    aria-label="Bring forward (Ctrl+])"
+                    data-test="forward"
+                    @click="emit('reorder', 'forward')"
+                >
+                    <ChevronUp class="size-4" />
+                </button>
+            </Tip>
+            <Tip text="Send backward (Ctrl+[)">
+                <button
+                    type="button"
+                    aria-label="Send backward (Ctrl+[)"
+                    data-test="backward"
+                    @click="emit('reorder', 'backward')"
+                >
+                    <ChevronDown class="size-4" />
+                </button>
+            </Tip>
+            <Tip text="Send to back (Ctrl+Shift+[)">
+                <button
+                    type="button"
+                    aria-label="Send to back (Ctrl+Shift+[)"
+                    data-test="to-back"
+                    @click="emit('reorder', 'back')"
+                >
+                    <SendToBack class="size-4" />
+                </button>
+            </Tip>
+        </template>
         <Tip v-if="turnable" text="Turn a quarter turn (R)">
             <button
                 type="button"
@@ -87,7 +92,7 @@ const emit = defineEmits<{
                 <RotateCw class="size-4" />
             </button>
         </Tip>
-        <Tip v-if="grouped" text="Ungroup: each on its own again">
+        <Tip v-if="grouped && !plain" text="Ungroup: each on its own again">
             <button
                 type="button"
                 aria-label="Ungroup: each on its own again"
@@ -98,7 +103,7 @@ const emit = defineEmits<{
             </button>
         </Tip>
         <Tip
-            v-else-if="groupable"
+            v-else-if="groupable && !plain"
             text="Group: picked, moved and sized together"
         >
             <button
@@ -110,7 +115,7 @@ const emit = defineEmits<{
                 <Group class="size-4" />
             </button>
         </Tip>
-        <Tip v-if="savable" text="Save as my shape, for any board">
+        <Tip v-if="savable && !plain" text="Save as my shape, for any board">
             <button
                 type="button"
                 aria-label="Save as my shape, for any board"

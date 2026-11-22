@@ -8,6 +8,8 @@ import type {
     ScreenSettings,
 } from '@/features/prototypes/interactions';
 import type { BuildStep, Transition } from '../deck/build';
+import type { PlanPart } from '@/features/floorplans/model';
+import { pieceOf } from '@/features/floorplans/furniture';
 import { makeRow, rowsHeight } from './rows';
 import type { Row } from './rows';
 import { SHAPE_PATHS, shapeOf } from './shapes';
@@ -43,7 +45,18 @@ export type ItemKind =
     | 'arrow'
     | 'draw'
     // A vector line or shape: SVG path data, drawn from its own box
-    | 'path';
+    | 'path'
+    // A floor plan's pieces (#140): what each is, in `plan`
+    // (features/floorplans/model)
+    | 'wall'
+    | 'door'
+    | 'window'
+    | 'room'
+    | 'furniture'
+    | 'stair'
+    // A fence, joined as walls are, and a gate in one as a door in a wall
+    | 'fence'
+    | 'gate';
 
 /** Shapes drawn as a closed polygon fitted to the item's box. */
 export const POLYGONS: ItemKind[] = ['triangle', 'diamond', 'hexagon'];
@@ -349,6 +362,9 @@ export type Item = {
     d?: string;
     viewWidth?: number;
     viewHeight?: number;
+    // A floor plan's piece only: a wall's ends, a door's place on its wall,
+    // a room's floor, which piece of furniture... (features/floorplans/model)
+    plan?: PlanPart;
     // Connectors only: where each end is pinned and how the line is drawn
     from: Endpoint | null;
     to: Endpoint | null;
@@ -427,6 +443,11 @@ export const hasText = (item: Item): boolean =>
     item.kind !== 'draw' &&
     item.kind !== 'path' &&
     item.kind !== 'video' &&
+    // A plan's walls, doors and windows, its furniture and stairs are named
+    // by what they are; a room is named by its words
+    !['wall', 'door', 'window', 'furniture', 'stair', 'fence', 'gate'].includes(
+        item.kind,
+    ) &&
     // A junction is only its dot
     !(item.kind === 'symbol' && symbolOf(item.symbol)?.labels === 'none');
 
@@ -612,6 +633,26 @@ export const makeItem = (
                 fill: colours.fill ?? base.fill,
                 stroke: colours.stroke ?? base.stroke,
             };
+        case 'wall':
+        case 'door':
+        case 'window':
+        case 'furniture':
+        case 'stair':
+        case 'fence':
+        case 'gate':
+            return { ...base, fill: 'transparent', stroke: 'transparent' };
+        case 'room':
+            // Its name in letters 24 cm high: read at the zoom a house fits in
+            return {
+                ...base,
+                width: 200,
+                height: 60,
+                fill: 'transparent',
+                stroke: 'transparent',
+                text: 'Room',
+                fontSize: 24,
+                padding: 0,
+            };
         case 'arrow':
         case 'draw':
             return {
@@ -710,6 +751,12 @@ export const nameOf = (item: Item): string => {
             return 'Data';
         case 'process':
             return 'Predefined process';
+        case 'furniture':
+            return (
+                pieceOf(
+                    (item.plan as { piece?: string } | undefined)?.piece ?? '',
+                )?.label ?? 'Furniture'
+            );
         default:
             return (
                 shapeOf(item.kind)?.label ??

@@ -77,6 +77,8 @@ const props = defineProps<{
     // A circuit with the board's tools put away: what a breadboard's parts,
     // wires and bench are given is what wiring them takes -- not their style
     lean?: boolean;
+    // What is picked is a floor plan's: its own section says it all
+    plain?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -279,6 +281,7 @@ const summary = computed(() => {
                 :groupable="selection.length > 1"
                 :grouped="grouped"
                 :savable="savable"
+                :plain="plain"
                 @reorder="emit('reorder', $event)"
                 @turn="emit('turn')"
                 @group="emit('group')"
@@ -294,167 +297,176 @@ const summary = computed(() => {
                 @space="emit('space', $event)"
             />
 
-            <!-- A part's name and its value, the two things said of it -->
-            <PartSettings
-                v-if="part"
-                :item="part"
-                @update="emit('update', $event)"
-            />
-
-            <!-- What is inside it, when it has a structure of its own: a
-                 table's columns, a class's members, a lane's title -->
-            <StructureSettings
-                v-if="structured"
-                :item="structured"
-                @update="emit('update', $event)"
-            />
-
-            <!-- The ways it can be drawn: a database as a cylinder, a
-                 stack of discs, a card with an icon -->
-            <div v-if="designed" class="inspector-section">
-                <p class="inspector-label">Design</p>
-                <DesignPicker
-                    :kind="designed.kind"
-                    :variant="designed.variant"
-                    @pick="emit('update', { variant: $event })"
+            <!-- A floor plan's pieces say all there is to say about them in
+                 the plan's own section above: no colours, labels or boxes -->
+            <template v-if="!plain">
+                <!-- A part's name and its value, the two things said of it -->
+                <PartSettings
+                    v-if="part"
+                    :item="part"
+                    @update="emit('update', $event)"
                 />
-            </div>
 
-            <!-- Its colours and a ready-made style, and how heavy its edge is:
-                 in a circuit, only a wire's colour -->
-            <ColourChips
-                v-if="!circuitOnly || wired"
-                :selection="selection"
-                :styles="!circuitOnly"
-                :fill="fill"
-                :stroke="stroke"
-                :beside="beside"
-                @update="emit('update', $event)"
-                @paint="emit('paint', $event)"
-                @paint-stroke="emit('paint-stroke', $event)"
-                @restyle="emit('restyle', $event)"
-            />
+                <!-- What is inside it, when it has a structure of its own: a
+                 table's columns, a class's members, a lane's title -->
+                <StructureSettings
+                    v-if="structured"
+                    :item="structured"
+                    @update="emit('update', $event)"
+                />
 
-            <!-- In a prototype: what it does in Play -- or, for a screen,
-                 what the screen does by itself -->
-            <PlaySettings
-                v-if="linkable"
-                :selection="linkable"
-                :items="items ?? []"
-                :tables="tables ?? []"
-                @update="emit('update', $event)"
-            />
-            <ScreenPlaySettings
-                v-else-if="prototype && one?.kind === 'frame'"
-                :screen="one"
-                :items="items ?? []"
-                :tables="tables ?? []"
-                @update="emit('update', $event)"
-            />
-
-            <!-- Corners, how see-through, a fading fill, a box as tall as its
-                 words, a picture's point in view, a video's still -->
-            <LookSettings
-                v-if="!lineOnly && !circuitOnly"
-                :selection="selection"
-                :beside="beside"
-                @update="emit('update', $event)"
-            />
-
-            <!-- Lines drawn as by hand, and the whole look in a click -->
-            <SketchSettings
-                v-if="!circuitOnly && !noSketch"
-                :selection="selection"
-                @update="emit('update', $event)"
-                @sketch="emit('sketch', $event, false)"
-            />
-
-            <!-- Where the label sits, its type and size, the room round it -->
-            <LabelSettings
-                v-if="label && !circuitOnly"
-                :label="label"
-                @update="emit('update', $event)"
-            />
-
-            <!-- The slide a note belongs to, wherever it sits -->
-            <SlideNoteSettings
-                v-if="noteable"
-                :selection="selection"
-                :items="items ?? []"
-                @belong="emit('belong', $event)"
-            />
-
-            <!-- Whether the frame is a page of the PDF -->
-            <div v-if="frames.length && !noSlides" class="inspector-align">
-                <label class="inspector-switch">
-                    Hide in PDF
-                    <Switch
-                        :model-value="frames.every((frame) => frame.pdfHidden)"
-                        data-test="prop-pdf-hidden"
-                        @update:model-value="
-                            emit('update', { pdfHidden: $event })
-                        "
+                <!-- The ways it can be drawn: a database as a cylinder, a
+                 stack of discs, a card with an icon -->
+                <div v-if="designed" class="inspector-section">
+                    <p class="inspector-label">Design</p>
+                    <DesignPicker
+                        :kind="designed.kind"
+                        :variant="designed.variant"
+                        @pick="emit('update', { variant: $event })"
                     />
-                </label>
-            </div>
+                </div>
 
-            <!-- A slide's background picture, its section and its notes -->
-            <SlideSettings
-                v-if="frames.length === 1 && !noSlides"
-                :frame="frames[0]"
-                @update="emit('update', $event)"
-            />
-            <SlideAnimations
-                v-if="frames.length === 1 && nameOf && !noSlides"
-                :frame="frames[0]"
-                :name-of="nameOf"
-                @update="emit('update', $event)"
-                @preview="emit('preview', frames[0])"
-            />
-            <DeckSettings
-                v-if="frames.length && deckReady"
-                :deck="deck ?? null"
-                :side="beside"
-                @update="emit('deck', $event)"
-                @restyle="emit('restyle-deck', $event)"
-            />
+                <!-- Its colours and a ready-made style, and how heavy its edge is:
+                 in a circuit, only a wire's colour -->
+                <ColourChips
+                    v-if="!circuitOnly || wired"
+                    :selection="selection"
+                    :styles="!circuitOnly"
+                    :fill="fill"
+                    :stroke="stroke"
+                    :beside="beside"
+                    @update="emit('update', $event)"
+                    @paint="emit('paint', $event)"
+                    @paint-stroke="emit('paint-stroke', $event)"
+                    @restyle="emit('restyle', $event)"
+                />
 
-            <!-- How a picture fills its box, and its photo editor -->
-            <PictureSettings
-                v-if="picture"
-                :picture="picture"
-                @update="emit('update', $event)"
-            />
+                <!-- In a prototype: what it does in Play -- or, for a screen,
+                 what the screen does by itself -->
+                <PlaySettings
+                    v-if="linkable"
+                    :selection="linkable"
+                    :items="items ?? []"
+                    :tables="tables ?? []"
+                    @update="emit('update', $event)"
+                />
+                <ScreenPlaySettings
+                    v-else-if="prototype && one?.kind === 'frame'"
+                    :screen="one"
+                    :items="items ?? []"
+                    :tables="tables ?? []"
+                    @update="emit('update', $event)"
+                />
 
-            <!-- Connector-only controls, when a line is what is selected -->
-            <ConnectorSettings
-                v-if="line"
-                :line="line"
-                @update="emit('update', $event)"
-            />
+                <!-- Corners, how see-through, a fading fill, a box as tall as its
+                 words, a picture's point in view, a video's still -->
+                <LookSettings
+                    v-if="!lineOnly && !circuitOnly"
+                    :selection="selection"
+                    :beside="beside"
+                    @update="emit('update', $event)"
+                />
 
-            <!-- How it comes in, draws the eye or goes, on its slide -->
-            <ItemAnimation
-                v-if="one && slide && one.kind !== 'frame' && !circuitOnly"
-                :item="one"
-                :slide="slide"
-                @build="emit('animate', slide.id, $event)"
-                @preview="emit('preview', slide)"
-            />
+                <!-- Lines drawn as by hand, and the whole look in a click -->
+                <SketchSettings
+                    v-if="!circuitOnly && !noSketch"
+                    :selection="selection"
+                    @update="emit('update', $event)"
+                    @sketch="emit('sketch', $event, false)"
+                />
 
-            <!-- Where it is and how big, to the pixel: there when wanted -->
-            <GeometryFold
-                v-if="one && !hideGeometry"
-                :item="one"
-                :fixed-size="!!symbolOf(one.symbol)?.real"
-                @resize="emit('resize', $event)"
-            />
+                <!-- Where the label sits, its type and size, the room round it -->
+                <LabelSettings
+                    v-if="label && !circuitOnly"
+                    :label="label"
+                    @update="emit('update', $event)"
+                />
+
+                <!-- The slide a note belongs to, wherever it sits -->
+                <SlideNoteSettings
+                    v-if="noteable"
+                    :selection="selection"
+                    :items="items ?? []"
+                    @belong="emit('belong', $event)"
+                />
+
+                <!-- Whether the frame is a page of the PDF -->
+                <div v-if="frames.length && !noSlides" class="inspector-align">
+                    <label class="inspector-switch">
+                        Hide in PDF
+                        <Switch
+                            :model-value="
+                                frames.every((frame) => frame.pdfHidden)
+                            "
+                            data-test="prop-pdf-hidden"
+                            @update:model-value="
+                                emit('update', { pdfHidden: $event })
+                            "
+                        />
+                    </label>
+                </div>
+
+                <!-- A slide's background picture, its section and its notes -->
+                <SlideSettings
+                    v-if="frames.length === 1 && !noSlides"
+                    :frame="frames[0]"
+                    @update="emit('update', $event)"
+                />
+                <SlideAnimations
+                    v-if="frames.length === 1 && nameOf && !noSlides"
+                    :frame="frames[0]"
+                    :name-of="nameOf"
+                    @update="emit('update', $event)"
+                    @preview="emit('preview', frames[0])"
+                />
+                <DeckSettings
+                    v-if="frames.length && deckReady"
+                    :deck="deck ?? null"
+                    :side="beside"
+                    @update="emit('deck', $event)"
+                    @restyle="emit('restyle-deck', $event)"
+                />
+
+                <!-- How a picture fills its box, and its photo editor -->
+                <PictureSettings
+                    v-if="picture"
+                    :picture="picture"
+                    @update="emit('update', $event)"
+                />
+
+                <!-- Connector-only controls, when a line is what is selected -->
+                <ConnectorSettings
+                    v-if="line"
+                    :line="line"
+                    @update="emit('update', $event)"
+                />
+
+                <!-- How it comes in, draws the eye or goes, on its slide -->
+                <ItemAnimation
+                    v-if="one && slide && one.kind !== 'frame' && !circuitOnly"
+                    :item="one"
+                    :slide="slide"
+                    @build="emit('animate', slide.id, $event)"
+                    @preview="emit('preview', slide)"
+                />
+
+                <!-- Where it is and how big, to the pixel: there when wanted -->
+                <GeometryFold
+                    v-if="one && !hideGeometry"
+                    :item="one"
+                    :fixed-size="!!symbolOf(one.symbol)?.real"
+                    @resize="emit('resize', $event)"
+                />
+            </template>
         </div>
 
         <!-- A circuit, its tools put away: nothing to restyle or sketch -->
         <p v-else-if="lean" class="inspector-hint" data-test="inspector-lean">
             Pick a part for its name, its value and how it looks in 3D.
         </p>
+        <!-- Nothing picked: what the kind of board has to say of itself,
+             or the board's look -->
+        <slot v-else-if="$slots.idle" name="idle" />
         <BoardSettings
             v-else
             :item-count="itemCount"

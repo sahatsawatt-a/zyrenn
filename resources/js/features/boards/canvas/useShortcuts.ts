@@ -61,6 +61,23 @@ const ARROWS: Record<string, [number, number]> = {
 };
 
 /**
+ * Whether a key belongs to something beside the board with keys of its own
+ * (marked `data-own-keys`): it has the focus, or holds the pointer, as a
+ * house walked through in 3D does.
+ */
+export const ownKeys = (event: KeyboardEvent): boolean => {
+    const mine = '[data-own-keys]';
+    const within = (node: unknown) =>
+        node instanceof Element && node.closest(mine) !== null;
+
+    return (
+        within(event.target) ||
+        within(document.activeElement) ||
+        within(document.pointerLockElement)
+    );
+};
+
+/**
  * What the keyboard does to a board: the shortcuts a drawing tool is expected
  * to have, the arrows that move a presentation along, and the space bar that
  * turns the pointer into a hand.
@@ -81,6 +98,12 @@ export function useShortcuts({
     offered = () => true,
 }: Keys) {
     useEventListener(window, 'keydown', (event: KeyboardEvent) => {
+        // Keys pressed in something beside the board that has its own -- a
+        // floor plan's house in 3D, walked with the arrows -- are its alone
+        if (ownKeys(event)) {
+            return;
+        }
+
         // A key pressed in something opened over the board -- a colour's
         // swatches, a dialog, a menu -- is that thing's: Esc closes it, and
         // leaves chosen whatever it was opened for

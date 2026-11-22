@@ -130,6 +130,9 @@ const shapeShown = computed(() =>
         : lastShape.value,
 );
 
+// A board that offers no shapes at all (a floor plan) has no shapes button
+const anyShape = computed(() => props.lean || shapes.some(offered));
+
 const shapeActive = computed(() =>
     shapes.some((entry) => entry.tool === props.tool),
 );
@@ -181,7 +184,10 @@ const pickShape = (entry: Entry) => {
 
         <!-- The tip is round the whole popover: inside it, the tip's own
              anchor would be taken for the popover's -->
-        <Tip :text="lean ? 'Breadboard parts' : 'Shapes and flowchart'">
+        <Tip
+            v-if="anyShape"
+            :text="lean ? 'Breadboard parts' : 'Shapes and flowchart'"
+        >
             <span class="inline-flex">
                 <Popover v-model:open="open">
                     <PopoverTrigger as-child>

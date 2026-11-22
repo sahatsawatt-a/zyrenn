@@ -28,7 +28,7 @@ describe('sidebarSections', () => {
                 'Work',
                 [
                     'notes',
-                    'boards: boards presentations circuits cad',
+                    'boards: boards presentations floorplans circuits cad',
                     'tables',
                 ],
             ],
@@ -37,13 +37,13 @@ describe('sidebarSections', () => {
 
     it('lists them in the family’s order, whatever order they came in', () => {
         expect(titles([group('Work', 'circuits', 'boards')])).toEqual([
-            ['Work', ['boards: boards presentations circuits']],
+            ['Work', ['boards: boards presentations floorplans circuits']],
         ]);
     });
 
-    it('shows Designs as a plain entry while it is alone in 3D', () => {
+    it('puts Houses beside Designs in 3D', () => {
         expect(titles([group('Work', 'designs')])).toEqual([
-            ['Work', ['designs']],
+            ['Work', ['3d: designs houses']],
         ]);
     });
 
@@ -64,7 +64,10 @@ describe('sidebarSections', () => {
         ).toEqual([
             [
                 'Work',
-                ['notes', 'boards: boards presentations circuits prototypes'],
+                [
+                    'notes',
+                    'boards: boards presentations floorplans circuits prototypes',
+                ],
             ],
             ['Check', ['browser_checks']],
         ]);
@@ -85,7 +88,7 @@ describe('sidebarSections', () => {
                 [group('Work', 'boards', 'circuits', 'cad', 'prototypes')],
                 noPrototypes,
             ),
-        ).toEqual([['Work', ['boards: boards presentations']]]);
+        ).toEqual([['Work', ['boards: boards presentations floorplans']]]);
     });
 
     it('keeps every app in the sidebar reachable, once', () => {
@@ -96,7 +99,16 @@ describe('sidebarSections', () => {
         ];
 
         expect(appsInOrder(sidebarSections(groups, everything)).sort()).toEqual(
-            ['boards', 'cad', 'chat', 'designs', 'notes', 'presentations'],
+            [
+                'boards',
+                'cad',
+                'chat',
+                'designs',
+                'floorplans',
+                'houses',
+                'notes',
+                'presentations',
+            ],
         );
     });
 });

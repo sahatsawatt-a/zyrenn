@@ -11,6 +11,7 @@ import { isConnector } from '@/features/boards/model/items';
 import { inItsState } from '@/features/boards/model/shapes';
 import type { Hops } from '@/lib/lineHops';
 import BoardItem from './BoardItem.vue';
+import { drawnByPlan } from '@/features/floorplans/model';
 
 // One thing on the canvas, in a component of its own so that it is drawn again
 // only when it changes: moving the camera, or dragging something else, leaves
@@ -62,11 +63,20 @@ const config = computed(() => ({
     ...blending(props.item),
     width: props.item.width,
     height: props.item.height,
-    // Locked: still drawn, but the pointer goes straight through it
-    listening: !props.item.locked,
+    // Locked: still drawn, but the pointer goes straight through it. A floor
+    // plan's room name, drawn over the furniture, too until its room is
+    // picked (a click on the floor picks it): it never takes a click meant
+    // for the bed under it, and is dragged once picked (#188)
+    listening:
+        !props.item.locked && (props.item.kind !== 'room' || props.selected),
     // A connector is wherever its ends are: dragging its body would slide the
     // line off the shapes it is pinned to
-    draggable: props.canDrag && !isConnector(props.item),
+    // ...and a wall, a door or a window is moved by its plan
+    // (features/floorplans/usePlanEditing), its joins and its wall followed
+    draggable:
+        props.canDrag &&
+        !isConnector(props.item) &&
+        !drawnByPlan(props.item.kind),
     dragBoundFunc: dragBound.value,
 }));
 

@@ -24,6 +24,8 @@ import { fittedHeight } from './labels';
 import { paint, strokePaint } from './paint';
 import { figureOf } from './sketch';
 import { useCad } from '@/features/cad/context';
+import PlanShape from '@/features/floorplans/PlanShape.vue';
+import { isPlanKind } from '@/features/floorplans/model';
 
 // How one thing on the board is drawn. The canvas decides where it sits and
 // what may be done to it; this decides what it looks like. A kind with much
@@ -88,8 +90,16 @@ const sketched = computed(() =>
 </script>
 
 <template>
+    <!-- A floor plan's piece: a wall, a door, a room... (features/floorplans) -->
+    <PlanShape
+        v-if="isPlanKind(item.kind)"
+        :item="item"
+        :selected="selected"
+        :editing="editing"
+    />
+
     <FrameShape
-        v-if="item.kind === 'frame'"
+        v-else-if="item.kind === 'frame'"
         :item="item"
         :selected="selected"
         :editing="editing"
@@ -304,6 +314,7 @@ const sketched = computed(() =>
     <ItemLabel
         v-if="
             hasText(item) &&
+            !isPlanKind(item.kind) &&
             item.kind !== 'frame' &&
             item.kind !== 'math' &&
             item.kind !== 'symbol' &&

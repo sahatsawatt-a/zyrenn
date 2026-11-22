@@ -9,7 +9,9 @@ import {
     Cpu,
     FlaskConical,
     HardDrive,
+    House,
     Inbox,
+    LayoutPanelTop,
     ListTree,
     Map as MapIcon,
     Music,
@@ -30,6 +32,10 @@ import type { Component } from 'vue';
 import { index as agentsIndex } from '@/routes/agents';
 import { index as boardsIndex } from '@/routes/boards';
 import { index as presentationsIndex } from '@/routes/presentations';
+import { index as floorplansIndex } from '@/routes/floorplans';
+import { index as projectFloorplansIndex } from '@/routes/projects/floorplans';
+import { index as housesIndex } from '@/routes/houses';
+import { index as projectHousesIndex } from '@/routes/projects/houses';
 import { index as projectPresentationsIndex } from '@/routes/projects/presentations';
 import { index as checksIndex } from '@/routes/checks';
 import { index as cadIndex } from '@/routes/cad';
@@ -132,6 +138,18 @@ export const APPS: Record<AppKey, App> = {
         icon: MonitorPlay,
         about: 'Slides to show, with the tools for slides.',
         href: owned(presentationsIndex, projectPresentationsIndex),
+    },
+    floorplans: {
+        title: 'Floor plans',
+        icon: LayoutPanelTop,
+        about: 'Houses drawn to scale: walls, doors, windows and rooms.',
+        href: owned(floorplansIndex, projectFloorplansIndex),
+    },
+    houses: {
+        title: 'Houses',
+        icon: House,
+        about: 'Houses in 3D from their floor plans, to look round and walk through.',
+        href: owned(housesIndex, projectHousesIndex),
     },
     tables: {
         title: 'Tables',

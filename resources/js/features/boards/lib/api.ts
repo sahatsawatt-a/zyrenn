@@ -1,5 +1,6 @@
 // Reading boards from somewhere that is not the board page -- a note showing
 // one, say. The board's own page holds its items already and needs none of this.
+import type { PlanSettings } from '@/features/floorplans/model';
 import type { Item } from '@/features/boards/model/items';
 import { owned } from '@/lib/projects';
 import { content, pick } from '@/routes/boards';
@@ -17,6 +18,8 @@ export type BoardContent = {
     ref_id: string;
     title: string;
     items: Item[];
+    // A floor plan's settings (#140): its storeys, roof and the rest
+    plan?: Partial<PlanSettings>;
 };
 
 const headers = () => ({

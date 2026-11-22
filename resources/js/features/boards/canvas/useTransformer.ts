@@ -7,6 +7,7 @@ import { isConnector } from '../model/items';
 import type { useBoard } from './useBoard';
 import { onGrid, snapGrid } from './useSnapGrid';
 import { useCad } from '@/features/cad/context';
+import { drawnByPlan } from '@/features/floorplans/model';
 
 type Handles = {
     board: ReturnType<typeof useBoard>;
@@ -65,6 +66,11 @@ export function useTransformer({
                               (id) =>
                                   !isConnector(
                                       board.byId.value.get(id) ?? ({} as Item),
+                                  ) &&
+                                  // A wall is moved by its ends, a door along
+                                  // its wall (features/floorplans)
+                                  !drawnByPlan(
+                                      board.byId.value.get(id)?.kind ?? '',
                                   ),
                           )
                           .map((id) => target.findOne(`#${id}`))

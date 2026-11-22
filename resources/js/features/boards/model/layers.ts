@@ -11,6 +11,13 @@ export type LayerGroup = {
     frame: Item | null;
     /** Top of the stack first, the way the list reads. */
     items: Item[];
+    /** Its heading, when it is not a frame's: a floor plan's room or zone. */
+    title?: string;
+    /** What clicking its heading picks, when it is not a frame. */
+    pick?: string;
+    /** The group it sits in, and how deep: a room inside a zone. */
+    parent?: string;
+    depth?: number;
 };
 
 /** Whether the middle of an item falls inside a frame. */

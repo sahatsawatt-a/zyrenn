@@ -31,6 +31,10 @@ const props = defineProps<NodeViewProps>();
 // Konva is heavy and most notes hold no board at all
 const loadBoardView = () => import('@/features/boards/drawing/BoardView.vue');
 const BoardView = defineAsyncComponent(loadBoardView);
+// A floor plan's house in 3D, fetched only when one is shown
+const HousePane = defineAsyncComponent(
+    () => import('@/features/houses/HousePane.vue'),
+);
 
 // The PDF printer waits for the board to be drawn (see printReady)
 const releasePrint = holdPrint();
@@ -136,11 +140,28 @@ const boardOptions = computed(() =>
                 ? `${option.title || 'Untitled circuit'} (circuit)`
                 : option.kind === 'presentation'
                   ? `${option.title || 'Untitled'} (slides)`
-                  : option.title || 'Untitled board',
+                  : option.kind === 'floor_plan'
+                    ? `${option.title || 'Untitled house'} (house)`
+                    : option.title || 'Untitled board',
     })),
 );
 
-const frameOptions = computed(() => [
+const frameOptions = computed(() =>
+    board.value?.plan
+        ? [
+              { value: WHOLE_BOARD, label: 'The plan' },
+              ...(storeys.value.length > 1
+                  ? storeys.value.map((one) => ({
+                        value: `storey:${one.id}`,
+                        label: `Plan, ${one.name}`,
+                    }))
+                  : []),
+              { value: HOUSE, label: 'The house in 3D' },
+          ]
+        : boardFrames.value,
+);
+
+const boardFrames = computed(() => [
     { value: WHOLE_BOARD, label: 'Whole board' },
     ...(frames.value.length > 1
         ? [{ value: ONE_AT_A_TIME, label: 'Slides, one at a time' }]
@@ -171,18 +192,44 @@ const onStepKey = (event: KeyboardEvent) => {
     }
 };
 
+// A floor plan (#140) is shown a storey at a time, or as its house in 3D:
+// "frame: storey:<id>" or "frame: 3d" in the fence
+const HOUSE = '3d';
+const storeys = computed(() =>
+    board.value?.plan?.storeys?.length
+        ? [...board.value.plan.storeys].sort(
+              (a, b) => a.elevation - b.elevation,
+          )
+        : [],
+);
+const storeyShown = computed(() =>
+    reference.value.frame.startsWith('storey:')
+        ? reference.value.frame.slice(7)
+        : (storeys.value[0]?.id ?? null),
+);
+const house = computed(
+    () => !!board.value?.plan && reference.value.frame === HOUSE,
+);
+
 const shownFrame = computed(() =>
-    stepping.value
-        ? (frames.value[at.value]?.id ?? null)
-        : reference.value.frame === WHOLE_BOARD
-          ? null
-          : reference.value.frame,
+    board.value?.plan
+        ? null
+        : stepping.value
+          ? (frames.value[at.value]?.id ?? null)
+          : reference.value.frame === WHOLE_BOARD
+            ? null
+            : reference.value.frame,
 );
 
 // A frame shown takes the note's whole width, at its own shape -- with the
 // room BoardView keeps round it and for its title -- rather than a strip of
 // fixed height it is shrunk into. A whole board keeps that strip.
 const stageShape = computed(() => {
+    // A house in 3D: room to look round it
+    if (house.value) {
+        return { height: '26rem' };
+    }
+
     const frame = frames.value.find(
         (item: Item) => item.id === shownFrame.value,
     );
@@ -218,11 +265,11 @@ const link = computed(() =>
             <TicketPick
                 class="max-w-64 min-w-0 flex-1"
                 compact
-                label="Frame"
+                :label="board?.plan ? 'View' : 'Frame'"
                 data-test="frame-choose"
                 :model-value="reference.frame"
                 :options="frameOptions"
-                :disabled="!frames.length"
+                :disabled="!frames.length && !board?.plan"
                 @update:model-value="onFrameChosen"
             />
 
@@ -243,10 +290,19 @@ const link = computed(() =>
             <p v-else-if="!reference.ref" class="board-message">
                 Choose a board to show it here.
             </p>
+            <HousePane
+                v-else-if="board && house"
+                :items="board.items"
+                :settings="board.plan ?? null"
+                :storey="storeyShown ?? 'ground'"
+                :title="board.title"
+            />
             <BoardView
                 v-else-if="board"
                 :items="board.items"
                 :frame="shownFrame"
+                :plan="board.plan ?? null"
+                :storey="storeyShown"
             />
         </div>
 

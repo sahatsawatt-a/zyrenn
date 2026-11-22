@@ -119,6 +119,16 @@ trait OwnsContent
     }
 
     /**
+     * Its floor plans: houses drawn to scale, kept as boards, each with its 3D.
+     *
+     * @return HasMany<Board, $this>
+     */
+    public function floorPlans(): HasMany
+    {
+        return $this->hasMany(Board::class)->where('kind', Board::FLOOR_PLAN);
+    }
+
+    /**
      * @return HasMany<BoardFolder, $this>
      */
     public function boardFolders(): HasMany

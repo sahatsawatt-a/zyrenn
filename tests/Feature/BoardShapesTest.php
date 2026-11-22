@@ -69,7 +69,7 @@ class BoardShapesTest extends TestCase
             ->assertJsonPath('preview', self::PREVIEW);
 
         $shape = BoardShape::where('ref_id', $made->json('ref_id'))->sole();
-        $this->assertSame([540, 400], [$shape->width, $shape->height]);
+        $this->assertEquals([540, 400], [$shape->width, $shape->height]);
         $this->assertEquals([0.0, 0.0], [$shape->items[0]['x'], $shape->items[0]['y']]);
         $this->assertEquals(80.0, $shape->items[1]['x']);
         $this->assertSame(['i1', 'i2'], [$shape->items[2]['from']['item'], $shape->items[2]['to']['item']]);

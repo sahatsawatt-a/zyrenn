@@ -22,6 +22,10 @@ import { provideBoardTheme } from '@/features/boards/drawing/useBoardTheme';
 import { useImageCache } from '@/features/boards/drawing/useImageCache';
 import { useVideos } from '@/features/boards/drawing/useVideos';
 import BoardFormulae from './BoardFormulae.vue';
+import { planOrder, providePlan } from '@/features/floorplans/context';
+import type { PlanSettings } from '@/features/floorplans/model';
+import { settingsOf, storeyOf } from '@/features/floorplans/model';
+import PlanUnder from '@/features/floorplans/PlanUnder.vue';
 import BoardItem from './BoardItem.vue';
 
 /** How much room a frame's title needs above it, in board units. */
@@ -46,6 +50,9 @@ const props = withDefaults(
         title?: string;
         /** What each slide says, worked out already: a slide on its own. */
         decor?: Record<string, SlideDecor> | null;
+        /** A floor plan's settings, and the storey of it shown (#140). */
+        plan?: Partial<PlanSettings> | null;
+        storey?: string | null;
     }>(),
     {
         frame: null,
@@ -55,6 +62,8 @@ const props = withDefaults(
         deck: null,
         title: '',
         decor: null,
+        plan: null,
+        storey: null,
     },
 );
 
@@ -76,8 +85,23 @@ const byId = computed(
     () => new Map(drawn.value.map((item) => [item.id, item])),
 );
 
+// A floor plan on it is drawn a storey at a time, from its walls together
+const planStorey = computed(
+    () => props.storey ?? settingsOf(props.plan).storeys[0].id,
+);
+
+providePlan(
+    () => drawn.value,
+    () => props.plan,
+    planStorey,
+);
+
 const shown = computed(() => {
-    const visible = drawn.value.filter((item) => !item.hidden);
+    const visible = drawn.value.filter(
+        (item) =>
+            !item.hidden &&
+            (storeyOf(item) === null || storeyOf(item) === planStorey.value),
+    );
 
     if (!props.frame) {
         return visible;
@@ -197,7 +221,9 @@ const path = (item: Item) =>
 // Where lines cross, which hops over which
 const hops = computed(() => connectorHops(shown.value, path));
 // ...drawn so the line that hops is over the one it hops
-const painted = computed(() => hopsOnTop(shown.value, hops.value));
+const painted = computed(() =>
+    planOrder(hopsOnTop(shown.value, hops.value), planStorey.value),
+);
 </script>
 
 <template>
@@ -221,6 +247,7 @@ const painted = computed(() => hopsOnTop(shown.value, hops.value));
             }"
         >
             <Layer ref="layer">
+                <PlanUnder />
                 <Group
                     v-for="item in painted"
                     :key="item.id"

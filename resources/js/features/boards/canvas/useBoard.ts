@@ -125,6 +125,10 @@ export function useBoard(initial: Item[] | null = null) {
                     item.kind === 'arrow' &&
                     ((item.from?.item && ids.includes(item.from.item)) ||
                         (item.to?.item && ids.includes(item.to.item)))
+                ) &&
+                // ...and a door or a window with its wall (features/floorplans)
+                !ids.includes(
+                    (item.plan as { wall?: string } | undefined)?.wall ?? '',
                 ),
         );
 

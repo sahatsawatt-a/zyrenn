@@ -10,6 +10,7 @@ use App\Models\Board\BoardFolder;
 use App\Models\Owner;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
+use App\Support\FloorPlan\PlanSettings;
 use App\Support\Live\Collab;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -104,6 +105,10 @@ class BoardController extends Controller
             return to_route('presentations.show', $board);
         }
 
+        if ($board->isFloorPlan()) {
+            return to_route('floorplans.show', $board);
+        }
+
         return self::page($board);
     }
 
@@ -129,6 +134,8 @@ class BoardController extends Controller
             'cad' => $board->isCad() ? ($board->cad ?? Board::CAD_DEFAULTS) : null,
             // A breadboard wired and run (#105), drawn as a circuit
             'circuit' => $board->isCircuit(),
+            // A floor plan's storeys, roof and the rest (#140); none on a board
+            'plan' => $board->isFloorPlan() ? PlanSettings::merge($board->plan) : null,
             // Which kind it is, for the tools it offers (features/boards/kinds)
             'kind' => $board->kind,
         ]);
@@ -242,6 +249,13 @@ class BoardController extends Controller
             return redirect(self::ownerRoute($owner, 'cad.index'));
         }
 
+        // A floor plan goes back to its floor plans
+        if ($board->isFloorPlan()) {
+            Inertia::flash('toast', ['type' => 'success', 'message' => __('Floor plan deleted.')]);
+
+            return redirect(self::ownerRoute($owner, 'floorplans.index'));
+        }
+
         // A circuit goes back to its circuits
         if ($board->isCircuit()) {
             Inertia::flash('toast', ['type' => 'success', 'message' => __('Circuit deleted.')]);
@@ -261,7 +275,7 @@ class BoardController extends Controller
     public function pick(Request $request): JsonResponse
     {
         return $this->picker($request, 'boards', fn (Owner $owner) => $owner->boardsAndPrototypes()
-            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT, Board::PRESENTATION]), ['kind'], fn (Board $board) => ['kind' => $board->kind]);
+            ->whereIn('kind', [Board::BOARD, Board::CIRCUIT, Board::PRESENTATION, Board::FLOOR_PLAN]), ['kind'], fn (Board $board) => ['kind' => $board->kind]);
     }
 
     /**
@@ -276,6 +290,8 @@ class BoardController extends Controller
             'title' => $board->title,
             'items' => $board->content['items'] ?? [],
             'deck' => $board->content['deck'] ?? null,
+            // A floor plan's storeys and roof, for its plan and its 3D in a note
+            ...($board->isFloorPlan() ? ['plan' => PlanSettings::merge($board->plan)] : []),
         ]);
     }
 

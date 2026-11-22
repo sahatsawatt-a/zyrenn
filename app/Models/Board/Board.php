@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property string $kind a board, a prototype (screens at a device's size), a CAD board (parts drawn to cut), or a circuit (a breadboard wired and run)
  * @property array{device: string, start: string|null, data?: string}|null $prototype a prototype's own settings: its device, the screen Play opens on, and where Play's saves go
  * @property array{width: float|int, height: float|int, thickness: float|int, material: string, kerf: float|int}|null $cad a CAD board's sheet: its size and thickness in mm, what it is, and the beam's kerf
+ * @property array<string, mixed>|null $plan a floor plan's settings: its storeys, new walls' thickness, the roof, north and where it stands (features/floorplans/model.ts)
  * @property array<string, mixed>|null $content
  * @property string|null $plain_text
  * @property string|null $ydoc the collaboration server's shared state, base64
@@ -55,6 +56,9 @@ class Board extends Model
 
     /** Slides to show: a board with the tools for slides and not the rest. */
     public const PRESENTATION = 'presentation';
+
+    /** A house drawn to scale (#140): walls, doors, windows and rooms, storey by storey, and its 3D. */
+    public const FLOOR_PLAN = 'floor_plan';
 
     /** A CAD board's sheet, as a new one starts. */
     public const CAD_DEFAULTS = ['width' => 300, 'height' => 200, 'thickness' => 3, 'material' => 'plywood', 'kerf' => 0.15];
@@ -172,6 +176,7 @@ class Board extends Model
             'content' => 'array',
             'prototype' => 'array',
             'cad' => 'array',
+            'plan' => 'array',
         ];
     }
 
@@ -193,6 +198,11 @@ class Board extends Model
     public function isPresentation(): bool
     {
         return $this->kind === self::PRESENTATION;
+    }
+
+    public function isFloorPlan(): bool
+    {
+        return $this->kind === self::FLOOR_PLAN;
     }
 
     /**

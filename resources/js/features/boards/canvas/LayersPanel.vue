@@ -19,6 +19,7 @@ import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import { nameOf } from '@/features/boards/model/items';
 import type { Item } from '@/features/boards/model/items';
 import { groupItems } from '@/features/boards/model/layers';
+import type { LayerGroup } from '@/features/boards/model/layers';
 import type { Across } from '@/features/boards/model/slides';
 import { slidesOf } from '@/features/boards/model/slides';
 import Tip from '@/components/common/Tip.vue';
@@ -38,6 +39,11 @@ const props = defineProps<{
     selection: string[];
     // How the slides are kept laid out; null when they are not
     kept?: Across | null;
+    // Grouped otherwise than by frame -- a floor plan's by zone and room --
+    // and each named so; with no heading of its own, inside a panel that has one
+    groups?: LayerGroup[];
+    name?: (item: Item) => string;
+    headless?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -64,7 +70,24 @@ const toggleGroup = (key: string) => {
     collapsed.value = shut;
 };
 
-const groups = computed(() => groupItems(props.items));
+const groups = computed(() => props.groups ?? groupItems(props.items));
+
+const label = (item: Item) => props.name?.(item) || nameOf(item);
+
+// A group folded away folds away the groups inside it too
+const shut = (group: LayerGroup): boolean => {
+    let at: LayerGroup | undefined = group;
+
+    while (at?.parent) {
+        if (collapsed.value.has(at.parent)) {
+            return true;
+        }
+
+        at = groups.value.find((one) => one.key === at!.parent);
+    }
+
+    return false;
+};
 
 // Slides to lay out: two or more
 const arrangeable = computed(() => slidesOf(props.items).length > 1);
@@ -106,8 +129,13 @@ function rightClicked(
 </script>
 
 <template>
-    <section class="layers" data-test="layers" data-own-menu>
-        <div class="layers-head">
+    <section
+        class="layers"
+        :class="{ 'is-headless': headless }"
+        data-test="layers"
+        data-own-menu
+    >
+        <div v-if="!headless" class="layers-head">
             <button
                 type="button"
                 class="layers-heading"
@@ -160,13 +188,23 @@ function rightClicked(
         </div>
 
         <div v-show="!folded" class="layers-list">
-            <template v-for="group in groups" :key="group.key">
+            <template
+                v-for="group in groups.filter((one) => !shut(one))"
+                :key="group.key"
+            >
                 <!-- A frame is the heading for whatever sits on it -->
                 <div
                     class="layers-group"
+                    :style="
+                        group.depth
+                            ? { paddingLeft: `${group.depth * 0.9}rem` }
+                            : undefined
+                    "
                     :class="{
                         'is-selected':
-                            group.frame && selection.includes(group.frame.id),
+                            (group.frame &&
+                                selection.includes(group.frame.id)) ||
+                            (!!group.pick && selection.includes(group.pick)),
                         'is-dimmed': group.frame?.hidden,
                     }"
                     :data-test="`layer-group-${group.key}`"
@@ -174,9 +212,9 @@ function rightClicked(
                         group.frame && rightClicked($event, group.frame)
                     "
                     @click="
-                        group.frame &&
+                        (group.frame?.id ?? group.pick) &&
                         emit('select', {
-                            id: group.frame.id,
+                            id: (group.frame?.id ?? group.pick)!,
                             add: $event.shiftKey,
                         })
                     "
@@ -209,7 +247,9 @@ function rightClicked(
 
                     <Frame v-if="group.frame" class="size-3.5 shrink-0" />
                     <span class="layers-name">{{
-                        group.frame ? nameOf(group.frame) : 'On the board'
+                        group.frame
+                            ? nameOf(group.frame)
+                            : (group.title ?? 'On the board')
                     }}</span>
                     <span class="layers-count">{{ group.items.length }}</span>
 
@@ -292,8 +332,18 @@ function rightClicked(
                 </div>
 
                 <p
-                    v-if="!group.items.length && !collapsed.has(group.key)"
+                    v-if="
+                        !group.items.length &&
+                        !group.pick &&
+                        !collapsed.has(group.key) &&
+                        !groups.some((one) => one.parent === group.key)
+                    "
                     class="layers-empty"
+                    :style="
+                        group.depth
+                            ? { paddingLeft: `${group.depth * 0.9 + 1.5}rem` }
+                            : undefined
+                    "
                 >
                     Nothing on it yet
                 </p>
@@ -302,6 +352,11 @@ function rightClicked(
                     v-for="item in collapsed.has(group.key) ? [] : group.items"
                     :key="item.id"
                     class="layers-row"
+                    :style="
+                        group.depth
+                            ? { marginLeft: `${group.depth * 0.9 + 0.75}rem` }
+                            : undefined
+                    "
                     :class="{
                         'is-selected': selection.includes(item.id),
                         'is-over': over === item.id,
@@ -324,7 +379,7 @@ function rightClicked(
                     "
                 >
                     <GripVertical class="layers-grip size-3.5" />
-                    <span class="layers-name">{{ nameOf(item) }}</span>
+                    <span class="layers-name">{{ label(item) }}</span>
 
                     <Tip :text="item.locked ? 'Unlock' : 'Lock'">
                         <button
@@ -507,6 +562,16 @@ function rightClicked(
     padding: 0.25rem 0.375rem 0.25rem 1.75rem;
     font-size: 0.6875rem;
     color: var(--muted-foreground);
+}
+
+/* Inside a panel of the floor plan's, with its own frame and heading */
+.layers.is-headless {
+    width: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
 }
 
 /* Rows sit under their heading */

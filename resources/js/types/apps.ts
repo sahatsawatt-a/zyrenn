@@ -13,6 +13,10 @@ export type AppKey =
     | 'boards'
     // Beside Boards in the sidebar, and on whenever Boards is (lib/appFamilies)
     | 'presentations'
+    // Houses drawn to scale (#140): beside Boards as Floor plans, and in 3D
+    // as Houses, on whenever Boards and Designs are (lib/appFamilies)
+    | 'floorplans'
+    | 'houses'
     | 'tables'
     | 'exercises'
     | 'drive'

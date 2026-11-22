@@ -73,4 +73,16 @@ describe('kindOf', () => {
         expect(kindOf({ cad: { width: 1 } })).toBe('cad');
         expect(kindOf({ prototype: { device: 'phone' } })).toBe('prototype');
     });
+
+    it('gives a floor plan words, notes and pictures to trace, and no parts or slides', () => {
+        expect(kindOf({ kind: 'floor_plan' })).toBe('floor_plan');
+        expect(kindOf({ plan: {} })).toBe('floor_plan');
+        expect(KINDS.floor_plan.slides).toBe(false);
+        expect(KINDS.floor_plan.pictures).toBe(true);
+        expect(KINDS.floor_plan.offers('text')).toBe(true);
+        expect(KINDS.floor_plan.offers('frame')).toBe(false);
+        expect(KINDS.floor_plan.offers('sticky')).toBe(false);
+        expect(KINDS.floor_plan.offers('draw')).toBe(false);
+        expect(KINDS.floor_plan.offers(drawn)).toBe(false);
+    });
 });

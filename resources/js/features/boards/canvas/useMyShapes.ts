@@ -6,7 +6,7 @@ import { index, store } from '@/routes/boards/shapes';
 import type { Item } from '../model/items';
 import type { MyShape } from '../model/myShapes';
 
-const headers = () => ({
+export const headers = () => ({
     'Content-Type': 'application/json',
     Accept: 'application/json',
     'X-Requested-With': 'XMLHttpRequest',
@@ -14,7 +14,7 @@ const headers = () => ({
 });
 
 /** What the server said went wrong, in its words when it gave some. */
-async function problem(response: Response, fallback: string) {
+export async function problem(response: Response, fallback: string) {
     const body = await response.json().catch(() => ({}));
     const first = Object.values(body.errors ?? {})[0] as string[] | undefined;
 

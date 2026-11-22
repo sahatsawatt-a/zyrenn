@@ -62,6 +62,8 @@ type Drawing = {
     startEditing: (id: string) => void;
     /** The drawn path of a connector, for joining a new wire to it. */
     connectorPath: (item: Item) => number[];
+    /** Whether an item may be picked by a box drawn round it: a floor plan's on the storey shown. */
+    pickable?: (item: Item) => boolean;
 };
 
 /**
@@ -84,6 +86,7 @@ export function useDrawing({
     clearTarget,
     startEditing,
     connectorPath,
+    pickable = () => true,
 }: Drawing) {
     type Draft = { item: Item; originX: number; originY: number } | null;
 
@@ -448,6 +451,7 @@ export function useDrawing({
                             (item) =>
                                 !item.hidden &&
                                 !item.locked &&
+                                pickable(item) &&
                                 overlaps(boundsOf(item), box),
                         )
                         .map((item) => item.id),
@@ -583,7 +587,13 @@ export function useDrawing({
             return;
         }
 
-        const id = event.target.id() || event.target.getParent()?.id();
+        // The item it is part of, however deep in its drawing the click landed
+        const id = event.target
+            .findAncestor(
+                (node: Konva.Node) => board.byId.value.has(node.id()),
+                true,
+            )
+            ?.id();
 
         if (!id || !board.byId.value.has(id)) {
             return;

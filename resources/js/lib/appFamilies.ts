@@ -18,12 +18,24 @@ export const APP_FAMILIES: AppFamily[] = [
     {
         key: 'boards',
         title: 'Boards',
-        apps: ['boards', 'presentations', 'circuits', 'cad', 'prototypes'],
+        apps: [
+            'boards',
+            'presentations',
+            'floorplans',
+            'circuits',
+            'cad',
+            'prototypes',
+        ],
         labels: { boards: 'Whiteboards' },
-        alongside: { presentations: 'boards' },
+        alongside: { presentations: 'boards', floorplans: 'boards' },
     },
-    // Only Designs for now, so a plain entry; houses will join it
-    { key: '3d', title: '3D', apps: ['designs'] },
+    // Parts made from sizes, and houses made from their floor plans
+    {
+        key: '3d',
+        title: '3D',
+        apps: ['designs', 'houses'],
+        alongside: { houses: 'designs' },
+    },
 ];
 
 /** Reference to look things up in: in the Help menu, not among the apps. */
