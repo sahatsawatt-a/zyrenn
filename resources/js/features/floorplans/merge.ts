@@ -8,6 +8,7 @@
 // stays closed. The same sums put a room type down against walls already
 // there (roomTypes.ts), and the server's (App\Support\FloorPlan\WallMerge)
 // do them for MCP and for rooms following a type.
+import { crossing } from './geometry';
 import type { OpeningPart, Point, WallPart } from './model';
 import {
     along,
@@ -77,19 +78,6 @@ export function alongside(
 /** Which of two walls is kept: an outside wall, then the thicker, then the longer. */
 export const strength = (wall: WallPart): number =>
     (wall.exterior ? 1e9 : 0) + wall.thickness * 1e5 + wallLength(wall);
-
-/** Where two lines cross: through p along d, through q along e. */
-function crossing(p: Point, d: Point, q: Point, e: Point): Point | null {
-    const det = d.x * e.y - d.y * e.x;
-
-    if (Math.abs(det) < 1e-9) {
-        return null;
-    }
-
-    const t = ((q.x - p.x) * e.y - (q.y - p.y) * e.x) / det;
-
-    return { x: p.x + d.x * t, y: p.y + d.y * t };
-}
 
 export type MergeWall = { id: string; plan: WallPart };
 export type MergeOpening = { id: string; plan: OpeningPart };

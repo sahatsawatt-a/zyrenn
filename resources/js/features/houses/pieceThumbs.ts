@@ -21,6 +21,7 @@ import {
 import { pieceOf } from '@/features/floorplans/furniture';
 import { furnitureModel } from './furniture3d';
 import { HouseMaterials } from './materials';
+import { kept } from './thumbsKept';
 
 const WIDTH = 192;
 const HEIGHT = 144;
@@ -93,7 +94,6 @@ function stageOf(): Stage | null {
     return stage;
 }
 
-const kept = new Map<string, string | null>();
 const waiting = new Map<string, ((url: string | null) => void)[]>();
 let frame = 0;
 
@@ -181,5 +181,4 @@ export function pieceThumb(id: string): Promise<string | null> {
     });
 }
 
-/** Whether a piece's picture is drawn already. */
-export const thumbKept = (id: string): string | null => kept.get(id) ?? null;
+export { thumbKept } from './thumbsKept';

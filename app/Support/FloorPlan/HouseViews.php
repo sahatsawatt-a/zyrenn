@@ -5,6 +5,7 @@ namespace App\Support\FloorPlan;
 use App\Models\Board\Board;
 use App\Support\Chrome\Chrome;
 use App\Support\Live\Collab;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 
@@ -32,6 +33,7 @@ class HouseViews
      * @param  array<string, mixed>  $ask  room, views, outside, above, storey, phase, plan (as features/houses/views.ts has them)
      * @return array{jpeg: string|null, plan: string|null, views: list<array<string, mixed>>, room: array<string, mixed>|null}
      *
+     * @throws ConnectionException when the browser can't be reached
      * @throws RuntimeException when nothing could be drawn
      */
     public static function look(Board $board, array $ask): array

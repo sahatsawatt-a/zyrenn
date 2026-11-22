@@ -1,10 +1,8 @@
 import { useResizeObserver } from '@vueuse/core';
 import {
     AgXToneMapping,
-    Color,
     DirectionalLight,
     HemisphereLight,
-    Mesh,
     PCFShadowMap,
     PMREMGenerator,
     PerspectiveCamera,
@@ -15,7 +13,6 @@ import {
     Vector3,
     WebGLRenderer,
 } from 'three';
-import type { Material } from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
@@ -37,8 +34,35 @@ import type {
 import { buildHouse } from './build';
 import type { HouseModel } from './build';
 import { HouseMaterials } from './materials';
-import { sunDirection, sunPosition } from './sun';
-import { floorAt, openWay, slide } from './walk';
+import {
+    frameHouse,
+    keptKey as keptKeyOf,
+    readKept,
+    writeKept,
+} from './stage/view';
+import type { Kept } from './stage/view';
+import { glbOf, pictureOf } from './stage/files';
+import { drawAt } from './stage/quality';
+import { roomLightsOf } from './stage/roomLights';
+import { placeSun as lightTheSky } from './stage/sky';
+import { LEVELS } from './stage/types';
+import type {
+    HouseStageEvents,
+    HouseStageProps,
+    Level,
+    Shot,
+    Where,
+} from './stage/types';
+import {
+    dayOpen,
+    editable,
+    KEYS,
+    moveWalker,
+    swingDoors as swing,
+    whereOf,
+} from './stage/walker';
+import type { Walker } from './stage/walker';
+import { floorAt, openWay } from './walk';
 
 // The stage a house is shown on in 3D (#140), for HouseView: looked at from
 // outside, turned and zoomed (orbit), its ceilings off and the storeys over
@@ -54,103 +78,21 @@ import { floorAt, openWay, slide } from './walk';
 // from outside it draws only when something changes; walking, every frame.
 // The sky follows the hour where the house stands, not the page's theme:
 // blue by day, warm at dawn and dusk, dark at night.
+//
+// Its parts are in stage/: what it is asked and what each quality costs
+// (types.ts) and what quality changes (quality.ts), the sun and sky
+// (sky.ts), the rooms' lights (roomLights.ts), walking and the doors
+// (walker.ts), the view framed or kept on this device (view.ts), a picture
+// and a glTF of it (files.ts).
 
-export type HouseQuality = 'auto' | 'low' | 'medium' | 'high';
-export type HouseMode = 'orbit' | 'walk';
-
-/** Where a walker is, for the plan to mark: board units, its storey, which way it faces (degrees clockwise from up the plan). */
-export type Where = { x: number; y: number; storey: string; heading: number };
-
-/**
- * One picture of the house, for a look at it from afar (pages/houses/Views):
- * stood somewhere inside -- metres on the plan, y down it as the board has
- * it; yaw 0 faces north, a quarter turn west -- or from outside, the camera
- * and what it looks at in the scene's metres (y up).
- */
-export type Shot =
-    | {
-          walk: {
-              at: { x: number; y: number };
-              yaw: number;
-              pitch: number;
-              storey: string | null;
-              /** Eye height, metres; left out, as walking has it. */
-              eye?: number;
-          };
-      }
-    | {
-          orbit: {
-              position: [number, number, number];
-              target: [number, number, number];
-          };
-      };
-
-export type HouseStageProps = {
-    items: PlanItem[];
-    settings: Partial<PlanSettings> | null | undefined;
-    quality: HouseQuality;
-    mode: HouseMode;
-    /** The storey looked into from outside: those over it are lifted away. Left out, all of them. */
-    storey: string | null;
-    /** The hour on the clocks there, 6 to 19. */
-    time: number;
-    /** The day, for the sun; left out, today. */
-    date: Date | string | null;
-    roof: boolean;
-    lights: boolean;
-    /** Eye height, metres. */
-    eye: number;
-    /** Walking pace, metres a second (Shift runs at twice it). */
-    speed?: number;
-    /**
-     * Kept on this device under this name (a board's ref): where the view
-     * was -- looking round or walking -- to open there again.
-     */
-    remember?: string | null;
-};
-
-export type HouseStageEvents = {
-    where: (where: Where) => void;
-    mode: (mode: HouseMode) => void;
-};
-
-type Level = 'low' | 'medium' | 'high';
-
-/** What each quality costs. */
-const LEVELS: Record<Level, { ratio: number; shadow: number; lights: number }> =
-    {
-        low: { ratio: 1, shadow: 0, lights: 4 },
-        medium: { ratio: 1.5, shadow: 1024, lights: 10 },
-        high: { ratio: 2, shadow: 2048, lights: 18 },
-    };
-
-/** Walking pace, metres a second; Shift doubles it. */
-const PACE = 1.4;
-/** Doors open for a walker this near, metres. */
-const DOOR_REACH = 1.2;
-const KEYS: Record<string, 'forward' | 'back' | 'left' | 'right' | 'run'> = {
-    KeyW: 'forward',
-    ArrowUp: 'forward',
-    KeyS: 'back',
-    ArrowDown: 'back',
-    KeyA: 'left',
-    ArrowLeft: 'left',
-    KeyD: 'right',
-    ArrowRight: 'right',
-    ShiftLeft: 'run',
-    ShiftRight: 'run',
-};
-
-const smooth = (from: number, to: number, x: number) => {
-    const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
-
-    return t * t * (3 - 2 * t);
-};
-
-const editable = (target: EventTarget | null) =>
-    target instanceof HTMLElement &&
-    (target.isContentEditable ||
-        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
+export type {
+    HouseMode,
+    HouseQuality,
+    HouseStageEvents,
+    HouseStageProps,
+    Shot,
+    Where,
+} from './stage/types';
 
 export function useHouseStage(
     host: Ref<HTMLElement | undefined>,
@@ -300,53 +242,9 @@ export function useHouseStage(
 
     // ---- the sky ----
 
-    const dateOf = () => {
-        const given = props.date ? new Date(props.date) : new Date();
-
-        return Number.isNaN(given.getTime()) ? new Date() : given;
-    };
-
     /** The sun where it is at the hour, its shadows over the whole house, and the sky to go with it. */
     const placeSun = () => {
-        const site = props.settings?.site ?? { lat: 13.7563, lng: 100.5018 };
-        const position = sunPosition(site.lat, site.lng, dateOf(), props.time);
-        const way = sunDirection(position, props.settings?.north ?? 0);
-        const day = smooth(-4, 12, position.elevation);
-        const high = smooth(5, 40, position.elevation);
-        const bounds = model?.bounds;
-        const middle =
-            bounds && !bounds.isEmpty()
-                ? bounds.getCenter(new Vector3())
-                : new Vector3();
-        const radius =
-            bounds && !bounds.isEmpty()
-                ? bounds.getBoundingSphere(new Sphere()).radius + 1
-                : 10;
-
-        sun.position.set(
-            middle.x + way.x * radius * 2,
-            middle.y + Math.max(way.y, 0.02) * radius * 2,
-            middle.z + way.z * radius * 2,
-        );
-        sun.target.position.copy(middle);
-        sun.target.updateMatrixWorld();
-        const shadow = sun.shadow.camera;
-        shadow.left = -radius;
-        shadow.right = radius;
-        shadow.top = radius;
-        shadow.bottom = -radius;
-        shadow.near = 0.1;
-        shadow.far = radius * 4;
-        shadow.updateProjectionMatrix();
-        sun.intensity = 3.2 * day * (0.5 + 0.5 * high);
-        sun.color.set('#ffb36b').lerp(new Color('#fff6e8'), high);
-        sky.intensity = 0.15 + 0.85 * day;
-        scene.environmentIntensity = 0.08 + 0.27 * day;
-
-        const air = new Color('#1d2438')
-            .lerp(new Color('#f1b88c'), smooth(-6, 2, position.elevation))
-            .lerp(new Color('#a9c9ea'), high);
-        scene.background = air;
+        lightTheSky({ scene, sun, sky }, model?.bounds, props);
         draw();
     };
 
@@ -400,58 +298,14 @@ export function useHouseStage(
             return;
         }
 
-        const chosen = storeyIndex();
-        const here = walking.value
-            ? walkStorey.value
-            : (model.storeys[Math.min(chosen, model.storeys.length - 1)]?.id ??
-              null);
-        const shown = model.rooms.filter(
-            (room) =>
-                walking.value ||
-                model!.storeys.findIndex((s) => s.id === room.storey) <= chosen,
-        );
-        const order = [...shown].sort(
-            (a, b) =>
-                Number(b.storey === here) - Number(a.storey === here) ||
-                b.area - a.area,
-        );
-
-        // A long room -- an aisle, a hall -- has its lights spread along
-        // it, up to the budget the quality allows
-        let budget = LEVELS[level.value].lights;
-
-        for (const room of order) {
-            if (budget <= 0) {
-                break;
-            }
-
-            const xs = room.polygon.map((p) => p.x);
-            const ys = room.polygon.map((p) => p.y);
-            const long = {
-                x: Math.max(...xs) - Math.min(...xs),
-                y: Math.max(...ys) - Math.min(...ys),
-            };
-            const run = Math.max(long.x, long.y);
-            const count = Math.min(budget, Math.max(1, Math.round(run / 9)));
-            budget -= count;
-
-            for (let k = 0; k < count; k++) {
-                const t = (k + 0.5) / count;
-                const along =
-                    long.x >= long.y
-                        ? { x: Math.min(...xs) + long.x * t, y: room.centre.y }
-                        : { x: room.centre.x, y: Math.min(...ys) + long.y * t };
-                const light = new PointLight(
-                    '#ffe2bd',
-                    4 * Math.min(2.5, Math.max(0.8, room.area / count / 12)),
-                    0,
-                    1.6,
-                );
-                light.position.set(along.x, room.ceilingY - 0.2, along.y);
-                light.name = `Light ${room.name}`;
-                scene.add(light);
-                roomLights.push(light);
-            }
+        for (const light of roomLightsOf(model, {
+            chosen: storeyIndex(),
+            walking: walking.value,
+            walkStorey: walkStorey.value,
+            budget: LEVELS[level.value].lights,
+        })) {
+            scene.add(light);
+            roomLights.push(light);
         }
 
         draw();
@@ -463,72 +317,16 @@ export function useHouseStage(
             return;
         }
 
-        const look = LEVELS[level.value];
-        renderer.setPixelRatio(
-            Math.min(window.devicePixelRatio || 1, look.ratio),
-        );
-        renderer.shadowMap.enabled = look.shadow > 0;
-        sun.castShadow = look.shadow > 0;
-
-        if (look.shadow && sun.shadow.mapSize.x !== look.shadow) {
-            sun.shadow.mapSize.set(look.shadow, look.shadow);
-            sun.shadow.map?.dispose();
-            sun.shadow.map = null;
-        }
-
-        // Shaders made again with or without shadows
-        scene.traverse((object) => {
-            if (object instanceof Mesh) {
-                [object.material]
-                    .flat()
-                    .forEach(
-                        (material: Material) => (material.needsUpdate = true),
-                    );
-            }
-        });
+        drawAt(renderer, sun, scene, LEVELS[level.value]);
         resize();
         placeLights();
     };
 
     /** The camera back far enough to have the whole house in view; false while there is nothing yet. */
-    const frameHouse = (): boolean => {
-        if (!model || model.bounds.isEmpty()) {
-            return false;
-        }
-
-        const middle = model.bounds.getCenter(new Vector3());
-        const radius = model.bounds.getBoundingSphere(new Sphere()).radius || 5;
-        const up = (camera.fov * Math.PI) / 360;
-        const across = Math.atan(Math.tan(up) * (camera.aspect || 1));
-        const distance = (radius / Math.sin(Math.min(up, across))) * 1.05;
-        camera.position
-            .set(0.85, 0.8, 1.15)
-            .normalize()
-            .multiplyScalar(distance)
-            .add(middle);
-        controls?.target.copy(middle);
-
-        if (controls) {
-            controls.maxDistance = distance * 4;
-            controls.update();
-        }
-
-        return true;
-    };
 
     // ---- where the view was, kept on this device ----
 
-    type Kept = {
-        orbit: { position: number[]; target: number[] };
-        walk: {
-            at: Point;
-            yaw: number;
-            pitch: number;
-            storey: string | null;
-        } | null;
-    };
-    const keptKey = () =>
-        props.remember ? `zyrenn.house-view.${props.remember}` : null;
+    const keptKey = () => keptKeyOf(props.remember);
     let keepTimer: ReturnType<typeof setTimeout> | null = null;
 
     /** The view as it is now, written down. */
@@ -561,11 +359,7 @@ export function useHouseStage(
                 : null,
         };
 
-        try {
-            localStorage.setItem(key, JSON.stringify(kept));
-        } catch {
-            // (a full or private store: it opens framed next time)
-        }
+        writeKept(key, kept);
     };
 
     /**
@@ -592,17 +386,9 @@ export function useHouseStage(
             return false;
         }
 
-        let kept: Kept | null = null;
+        const kept = readKept(key);
 
-        try {
-            kept = JSON.parse(
-                localStorage.getItem(key) ?? 'null',
-            ) as Kept | null;
-        } catch {
-            kept = null;
-        }
-
-        if (!kept?.orbit?.position || kept.orbit.position.length !== 3) {
+        if (!kept) {
             return false;
         }
 
@@ -695,7 +481,8 @@ export function useHouseStage(
             // Framed once, when there is first something to frame; kept after
             // -- where it was left last time, when it was kept
             if (!framed) {
-                framed = restoreView() || frameHouse();
+                framed =
+                    restoreView() || frameHouse(camera, controls, model.bounds);
             }
 
             if (!measured && props.quality === 'auto') {
@@ -746,7 +533,7 @@ export function useHouseStage(
 
     // ---- walking ----
 
-    const walker = {
+    const walker: Walker = {
         at: { x: 0, y: 0 } as Point,
         eyeY: 1.6,
         yaw: 0,
@@ -875,55 +662,15 @@ export function useHouseStage(
             return;
         }
 
-        walker.yaw -= pads.look.x * 2.2 * dt;
-        walker.pitch = Math.max(
-            -1.4,
-            Math.min(1.4, walker.pitch + pads.look.y * 1.2 * dt),
+        moveWalker(
+            walker,
+            model,
+            walkStorey.value,
+            held,
+            pads,
+            dt,
+            props.speed,
         );
-        let ahead =
-            (held.has('forward') ? 1 : 0) -
-            (held.has('back') ? 1 : 0) +
-            pads.move.y;
-        let aside =
-            (held.has('right') ? 1 : 0) -
-            (held.has('left') ? 1 : 0) +
-            pads.move.x;
-        const much = Math.hypot(ahead, aside);
-
-        if (much > 1) {
-            ahead /= much;
-            aside /= much;
-        }
-
-        if (much > 0.01) {
-            const pace = (props.speed ?? PACE) * (held.has('run') ? 2 : 1) * dt;
-            const sin = Math.sin(walker.yaw);
-            const cos = Math.cos(walker.yaw);
-            const to = {
-                x: walker.at.x + (-sin * ahead + cos * aside) * pace,
-                y: walker.at.y + (-cos * ahead - sin * aside) * pace,
-            };
-            const moved = slide(
-                walker.at,
-                to,
-                model.colliders(walkStorey.value),
-            );
-            // Kept on the lawn
-            const edge = model.site.geometry.boundingBox;
-
-            if (edge) {
-                moved.x = Math.min(
-                    edge.max.x - 1,
-                    Math.max(edge.min.x + 1, moved.x),
-                );
-                moved.y = Math.min(
-                    edge.max.z - 1,
-                    Math.max(edge.min.z + 1, moved.y),
-                );
-            }
-
-            walker.at = moved;
-        }
 
         const ground = floorAt(model, walkStorey.value, walker.at);
 
@@ -946,14 +693,7 @@ export function useHouseStage(
             return;
         }
 
-        const where: Where = {
-            x: Math.round(walker.at.x * 1000) / 10,
-            y: Math.round(walker.at.y * 1000) / 10,
-            storey: walkStorey.value,
-            heading: Math.round(
-                ((((-walker.yaw * 180) / Math.PI) % 360) + 360) % 360,
-            ),
-        };
+        const where: Where = whereOf(walker, walkStorey.value);
         const key = JSON.stringify(where);
 
         if (key !== walker.saidAt) {
@@ -964,41 +704,16 @@ export function useHouseStage(
         }
     };
 
-    /** Whether a door stands open of itself now: one open by day, in the day. */
-    const dayOpen = (door: { dayOpen?: boolean }) =>
-        !!door.dayOpen && props.time >= 8 && props.time < 18;
-
     /** Doors open as a walker comes near and shut behind; answers whether any moved. */
-    const swingDoors = (dt: number): boolean => {
-        if (!model) {
-            return false;
-        }
-
-        let moved = false;
-
-        for (const door of model.doors) {
-            const near =
-                walking.value &&
-                door.storey === walkStorey.value &&
-                Math.hypot(
-                    door.centre.x - walker.at.x,
-                    door.centre.y - walker.at.y,
-                ) < DOOR_REACH;
-            const goal = near || dayOpen(door) ? 1 : 0;
-
-            if (door.amount !== goal) {
-                const by = dt * 1.6;
-                door.open(
-                    goal > door.amount
-                        ? Math.min(goal, door.amount + by)
-                        : Math.max(goal, door.amount - by),
-                );
-                moved = true;
-            }
-        }
-
-        return moved;
-    };
+    const swingDoors = (dt: number): boolean =>
+        !!model &&
+        swing(
+            model,
+            walker,
+            { on: walking.value, storey: walkStorey.value },
+            props.time,
+            dt,
+        );
 
     // ---- the walker's keys, mouse and pointer ----
 
@@ -1149,21 +864,7 @@ export function useHouseStage(
     // ---- pictures and files ----
 
     /** A PNG of the view as it is now. */
-    const picture = (): Promise<Blob> =>
-        new Promise((resolve, reject) => {
-            if (!renderer) {
-                reject(new Error('Nothing is drawn yet'));
-
-                return;
-            }
-
-            renderer.render(scene, camera);
-            renderer.domElement.toBlob(
-                (blob) =>
-                    blob ? resolve(blob) : reject(new Error('No picture came')),
-                'image/png',
-            );
-        });
+    const picture = (): Promise<Blob> => pictureOf(renderer, scene, camera);
 
     /**
      * The house from where a shot says, drawn at once: a JPEG data URL, or
@@ -1198,7 +899,7 @@ export function useHouseStage(
 
         // Doors as they stand at this hour, at once: no one walking by
         for (const door of model.doors) {
-            door.open(dayOpen(door) ? 1 : 0);
+            door.open(dayOpen(door, props.time) ? 1 : 0);
         }
 
         showWhat();
@@ -1208,20 +909,7 @@ export function useHouseStage(
     };
 
     /** The house as a binary glTF: metres, y up, each part named; the lawn and lights left out. */
-    const exportGlb = async (): Promise<Blob> => {
-        if (!model) {
-            throw new Error('The house is not built yet');
-        }
-
-        const { GLTFExporter } =
-            await import('three/examples/jsm/exporters/GLTFExporter.js');
-        const out = await new GLTFExporter().parseAsync(model.group, {
-            binary: true,
-            onlyVisible: false,
-        });
-
-        return new Blob([out as ArrayBuffer], { type: 'model/gltf-binary' });
-    };
+    const exportGlb = (): Promise<Blob> => glbOf(model);
 
     // ---- setting up and letting go ----
 

@@ -8,6 +8,7 @@ use App\Mcp\Tools\Boards\LookAtHouse;
 use App\Models\Board\Board;
 use App\Models\User;
 use App\Support\FloorPlan\FromRooms;
+use App\Support\FloorPlan\Furniture;
 use App\Support\FloorPlan\PlanItems;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -132,7 +133,7 @@ class HouseViewsTest extends TestCase
         $this->assertSame([180, 90], $pieces->pluck('rotation')->all());
 
         $this->expectException(ValidationException::class);
-        FromRooms::turnFacing('up');
+        Furniture::turnFacing('up');
     }
 
     public function test_the_page_is_for_a_signed_link_only()

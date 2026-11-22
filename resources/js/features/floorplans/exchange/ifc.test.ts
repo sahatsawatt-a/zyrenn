@@ -6,23 +6,17 @@ import {
     SAMPLE_TITLE,
     planDifferences,
 } from './fixtures';
-import {
-    compound,
-    compressGuid,
-    expandGuid,
-    exportIfc,
-    globalId,
-    stepReal,
-    stepString,
-} from './ifc';
+import { exportIfc } from './ifc';
+import { compressGuid, expandGuid, globalId } from './ifcIds';
+import { compound, stepReal, stepString } from './stepWrite';
+import { importIfc } from './ifcRead';
 import {
     StepEnum,
     StepRef,
     StepTyped,
     decodeStepString,
-    importIfc,
     parseStep,
-} from './ifcRead';
+} from './stepRead';
 
 const DATE = new Date('2026-11-14T10:00:00Z');
 const sample = () =>

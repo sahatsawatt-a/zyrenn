@@ -13,7 +13,7 @@ import {
     Rotate3d,
     ScanEye,
 } from '@lucide/vue';
-import { computed, ref, watch } from 'vue';
+import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import RangeField from '@/components/common/RangeField.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import Tip from '@/components/common/Tip.vue';
@@ -26,8 +26,12 @@ import {
 import type { PlanItem, PlanSettings } from '@/features/floorplans/model';
 import { isRoom, settingsOf } from '@/features/floorplans/model';
 import { deliver } from '@/lib/exporting';
-import HouseView from './HouseView.vue';
+import type HouseViewOf from './HouseView.vue';
 import type { HouseMode, HouseQuality, Where } from './useHouseStage';
+
+// three.js comes with the view, loaded when the pane is first shown: a plan's
+// board opens without it
+const HouseView = defineAsyncComponent(() => import('./HouseView.vue'));
 
 const props = defineProps<{
     items: PlanItem[];
@@ -49,7 +53,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{ where: [where: Where | null] }>();
 
-const view = ref<InstanceType<typeof HouseView> | null>(null);
+const view = ref<InstanceType<typeof HouseViewOf> | null>(null);
 const mode = ref<HouseMode>('orbit');
 const time = ref(10);
 const roof = ref(true);
@@ -358,6 +362,8 @@ defineExpose({
     width: 100%;
     height: 100%;
     min-height: 0;
+    /* The view's sky, while the view itself is still on its way */
+    background-color: #a9c9ea;
 }
 
 .house-bar {

@@ -13,7 +13,7 @@ import {
     PlaneGeometry,
     SphereGeometry,
 } from 'three';
-import type { Parts } from './furniture3d';
+import type { Parts } from './parts';
 import type { HouseMaterials } from './materials';
 
 type Size = { w: number; d: number; h: number };

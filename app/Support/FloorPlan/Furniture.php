@@ -2,6 +2,8 @@
 
 namespace App\Support\FloorPlan;
 
+use Illuminate\Support\Arr;
+
 /**
  * The furniture and fittings a floor plan offers (#140), each at its real
  * size in centimetres: as the page has them, from the same list
@@ -41,5 +43,43 @@ class Furniture
         $piece = self::all()[$id] ?? null;
 
         return $piece === null ? null : array_intersect_key($piece, array_flip(['width', 'depth', 'height', 'lift']));
+    }
+
+    /**
+     * How a piece is laid: "run" along a line (a fence), "area" sized to a
+     * box (paving), or null, put by its middle.
+     */
+    public static function drawOf(string $piece): ?string
+    {
+        $draw = Arr::get(self::all(), $piece.'.draw');
+
+        return is_string($draw) ? $draw : null;
+    }
+
+    /**
+     * The pieces laid one way.
+     *
+     * @return list<string>
+     */
+    public static function drawn(string $draw): array
+    {
+        return array_values(array_filter(self::ids(), fn ($id) => self::drawOf($id) === $draw));
+    }
+
+    /**
+     * The turn that makes a piece face a way: unturned, its front (the side
+     * one stands or sits at, a sign's face) looks south; 90 west, 180 north,
+     * 270 east -- as features/floorplans/furniture.ts turnFacing has it.
+     */
+    public static function turnFacing(mixed $facing): int
+    {
+        $turns = ['south' => 0, 'west' => 90, 'north' => 180, 'east' => 270];
+        $way = strtolower(trim((string) $facing));
+
+        if (! isset($turns[$way])) {
+            Metres::fail('"facing" is north, east, south or west, the way its front looks.');
+        }
+
+        return $turns[$way];
     }
 }

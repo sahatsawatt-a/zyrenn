@@ -1,3 +1,5 @@
+import type { DxfPair } from '@/lib/dxfRead';
+import { arcPoints, dxfPairs, withBulges } from '@/lib/dxfRead';
 import type { LaserOp } from './context';
 import type { Contour, Outlines } from './outline';
 import type { Brought } from './svgIn';
@@ -23,19 +25,6 @@ const UNITS: Record<number, number> = {
 /** Steps for a whole turn of a circle or a curved segment. */
 const ROUND = 72;
 
-type Pair = [number, string];
-
-const pairsOf = (text: string): Pair[] => {
-    const lines = text.split(/\r?\n/);
-    const pairs: Pair[] = [];
-
-    for (let at = 0; at + 1 < lines.length; at += 2) {
-        pairs.push([Number(lines[at].trim()), lines[at + 1].trim()]);
-    }
-
-    return pairs;
-};
-
 /** What a shape is for, by its layer's name or else its colour (ACI). */
 export function dxfOpOf(layer = '', colour?: number): LaserOp {
     const named = layer.toUpperCase();
@@ -55,78 +44,13 @@ export function dxfOpOf(layer = '', colour?: number): LaserOp {
     return colour === 5 ? 'score' : 'cut';
 }
 
-/** Points along a circle's arc, counter-clockwise from `from` to `to` degrees. */
-const arcPoints = (
-    cx: number,
-    cy: number,
-    r: number,
-    from: number,
-    to: number,
-): Contour => {
-    const sweep = ((to - from + 360) % 360 || 360) * (Math.PI / 180);
-    const steps = Math.max(2, Math.ceil((ROUND * sweep) / (2 * Math.PI)));
-    const start = (from * Math.PI) / 180;
-
-    return Array.from({ length: steps + 1 }, (_, i) => {
-        const a = start + (sweep * i) / steps;
-
-        return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
-    });
-};
-
-/** A polyline's points, each curved segment (its bulge) as an arc. */
-function withBulges(
-    points: [number, number, number][],
-    closed: boolean,
-): Contour {
-    const out: Contour = [];
-    const count = closed ? points.length : points.length - 1;
-
-    for (let i = 0; i < count; i++) {
-        const [x1, y1, bulge] = points[i];
-        const [x2, y2] = points[(i + 1) % points.length];
-        out.push([x1, y1]);
-
-        if (Math.abs(bulge) > 1e-9) {
-            // The included angle is 4·atan(bulge); the centre is off the chord's middle
-            const angle = 4 * Math.atan(bulge);
-            const chord = Math.hypot(x2 - x1, y2 - y1);
-            const r = chord / (2 * Math.sin(Math.abs(angle) / 2));
-            const [mx, my] = [(x1 + x2) / 2, (y1 + y2) / 2];
-            const off =
-                Math.sqrt(Math.max(0, r * r - (chord / 2) ** 2)) *
-                Math.sign(bulge) *
-                (Math.abs(angle) > Math.PI ? -1 : 1);
-            const [ux, uy] = [-(y2 - y1) / chord, (x2 - x1) / chord];
-            const [cx, cy] = [mx + ux * off, my + uy * off];
-            const a1 = Math.atan2(y1 - cy, x1 - cx);
-            const steps = Math.max(
-                2,
-                Math.ceil((ROUND * Math.abs(angle)) / (2 * Math.PI)),
-            );
-
-            for (let s = 1; s < steps; s++) {
-                const a = a1 + (angle * s) / steps;
-                out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]);
-            }
-        }
-    }
-
-    if (!closed && points.length) {
-        const last = points[points.length - 1];
-        out.push([last[0], last[1]]);
-    }
-
-    return out;
-}
-
 /**
  * The DXF's shapes as outlines in millimetres, turned over on a sheet
  * `height` mm tall, by what each is for. Splines, ellipses, text and blocks
  * aren't read.
  */
 export function readDxf(text: string, height: number): Brought[] {
-    const pairs = pairsOf(text);
+    const pairs = dxfPairs(text);
 
     if (!pairs.some(([code, value]) => code === 0 && value === 'SECTION')) {
         throw new Error('That isn’t a DXF file.');
@@ -174,7 +98,7 @@ export function readDxf(text: string, height: number): Brought[] {
         }
 
         // One entity's own pairs, up to the next 0
-        const fields: Pair[] = [];
+        const fields: DxfPair[] = [];
         at++;
 
         while (at < pairs.length && pairs[at][0] !== 0) {
@@ -201,14 +125,28 @@ export function readDxf(text: string, height: number): Brought[] {
                 );
                 break;
             case 'CIRCLE': {
-                const ring = arcPoints(num(10), num(20), num(40), 0, 360);
+                const ring = arcPoints(
+                    num(10),
+                    num(20),
+                    num(40),
+                    0,
+                    360,
+                    ROUND,
+                );
                 keep(op, ring.slice(0, -1), true);
                 break;
             }
             case 'ARC':
                 keep(
                     op,
-                    arcPoints(num(10), num(20), num(40), num(50), num(51)),
+                    arcPoints(
+                        num(10),
+                        num(20),
+                        num(40),
+                        num(50),
+                        num(51),
+                        ROUND,
+                    ),
                     false,
                 );
                 break;
@@ -226,7 +164,7 @@ export function readDxf(text: string, height: number): Brought[] {
                 }
 
                 const closed = (num(70) & 1) === 1;
-                keep(op, withBulges(points, closed), closed);
+                keep(op, withBulges(points, closed, ROUND), closed);
                 break;
             }
             case 'POLYLINE':
@@ -239,7 +177,7 @@ export function readDxf(text: string, height: number): Brought[] {
                 if (polyline) {
                     keep(
                         polyline.op,
-                        withBulges(polyline.points, polyline.closed),
+                        withBulges(polyline.points, polyline.closed, ROUND),
                         polyline.closed,
                     );
                     polyline = null;

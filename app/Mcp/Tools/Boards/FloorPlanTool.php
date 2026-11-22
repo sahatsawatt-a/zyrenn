@@ -5,7 +5,6 @@ namespace App\Mcp\Tools\Boards;
 use App\Mcp\Tools\BoardTool;
 use App\Models\Board\Board;
 use App\Models\Owner;
-use App\Support\FloorPlan\FromRooms;
 use App\Support\FloorPlan\Furniture;
 use App\Support\FloorPlan\PlanItems;
 use App\Support\FloorPlan\PlanSettings;
@@ -115,7 +114,7 @@ TEXT.self::catalogue().'.');
         $groups = [];
 
         foreach (Furniture::ids() as $id) {
-            $draw = FromRooms::drawOf($id);
+            $draw = Furniture::drawOf($id);
             $groups[Furniture::all()[$id]['group']][] = $id.($draw !== null ? " ({$draw})" : '');
         }
 

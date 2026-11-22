@@ -2,8 +2,10 @@
 // A catalogue piece as it looks in 3D, small (houses/pieceThumbs), with its
 // plan symbol in the corner: what it is, and how the plan will draw it.
 // Until its picture is drawn -- or where 3D can't be drawn -- the symbol alone.
+// The drawing (and three.js with it) loads with the first picture asked for,
+// not with the plan.
 import { onMounted, ref, watch } from 'vue';
-import { pieceThumb, thumbKept } from '@/features/houses/pieceThumbs';
+import { thumbKept } from '@/features/houses/thumbsKept';
 import PieceSymbol from './PieceSymbol.vue';
 
 const props = defineProps<{ id: string }>();
@@ -14,11 +16,15 @@ const load = (id: string) => {
     url.value = thumbKept(id);
 
     if (!url.value) {
-        void pieceThumb(id).then((made) => {
-            if (props.id === id) {
-                url.value = made;
-            }
-        });
+        void import('@/features/houses/pieceThumbs')
+            .then(({ pieceThumb }) => pieceThumb(id))
+            .then((made) => {
+                if (props.id === id) {
+                    url.value = made;
+                }
+            })
+            // Not loaded (offline): the symbol alone, as with no WebGL
+            .catch(() => undefined);
     }
 };
 

@@ -6,7 +6,7 @@
 // Each draws into Parts in the piece's own box: x across its width, y up from
 // its foot, z from its back (0, against the wall) to its front (d).
 import { BoxGeometry, CylinderGeometry } from 'three';
-import type { Parts } from './furniture3d';
+import type { Parts } from './parts';
 import type { HouseMaterials } from './materials';
 
 type Size = { w: number; d: number; h: number };

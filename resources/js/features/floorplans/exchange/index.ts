@@ -18,8 +18,8 @@ export { exportDxf } from './dxf';
 export type { DxfOptions } from './dxf';
 
 /** Any DXF read in as shapes to trace over (board units, with layers), and walls found from paired lines. */
-export { importDxf } from './dxf';
-export type { DxfUnderlay, UnderlayShape } from './dxf';
+export { importDxf } from './dxfUnderlay';
+export type { DxfUnderlay, UnderlayShape } from './dxfUnderlay';
 
 /** The plan as a Sweet Home 3D home: the .sh3d zip's bytes. */
 export { exportSh3d } from './sh3d';

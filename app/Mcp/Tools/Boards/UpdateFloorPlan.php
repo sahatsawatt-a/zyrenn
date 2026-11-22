@@ -4,7 +4,9 @@ namespace App\Mcp\Tools\Boards;
 
 use App\Models\Board\Board;
 use App\Support\FloorPlan\FromRooms;
+use App\Support\FloorPlan\Furniture;
 use App\Support\FloorPlan\PlanItems;
+use App\Support\FloorPlan\PlanMistakes;
 use App\Support\FloorPlan\PlanSettings;
 use App\Support\FloorPlan\RoomTypes;
 use App\Support\FloorPlan\WallMerge;
@@ -175,7 +177,7 @@ class UpdateFloorPlan extends FloorPlanTool
         $board->save();
         $board->refresh();
 
-        $warnings = FromRooms::detectMistakes($cleaned, $settings);
+        $warnings = PlanMistakes::find($cleaned, $settings);
 
         // Only what this call did: the rest is as get-floor-plan read it
         return Response::structured([
@@ -427,7 +429,7 @@ class UpdateFloorPlan extends FloorPlanTool
         }
 
         if (isset($change['facing']) && $item['kind'] === 'furniture') {
-            $change['turn'] = FromRooms::turnFacing($change['facing']);
+            $change['turn'] = Furniture::turnFacing($change['facing']);
             // Turned about its middle, which stays where it was
             $change['move_to'] ??= (function () use ($item) {
                 $turn = deg2rad((float) ($item['rotation'] ?? 0));

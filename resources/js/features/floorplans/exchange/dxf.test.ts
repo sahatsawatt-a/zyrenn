@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WallPart } from '../model';
-import { dxfText, exportDxf, importDxf, plainDxfText } from './dxf';
+import { dxfText, exportDxf, importDxf } from './dxf';
+import { plainDxfText } from './dxfUnderlay';
 import { SAMPLE_ITEMS, SAMPLE_SETTINGS, SAMPLE_TITLE } from './fixtures';
 
 const sample = () =>
