@@ -1565,7 +1565,7 @@ defineExpose({
                 class="absolute z-[7] flex items-center overflow-visible"
                 :class="
                     editing
-                        ? 'bg-white shadow-md outline-2 -outline-offset-2 outline-sky-600'
+                        ? 'bg-white dark:bg-neutral-900 shadow-md outline-2 -outline-offset-2 outline-sky-600'
                         : 'pointer-events-none opacity-0'
                 "
                 :style="{
@@ -1581,7 +1581,7 @@ defineExpose({
                     :value="editing ? draft : ''"
                     :readonly="!editable"
                     :inputmode="editing ? 'text' : 'none'"
-                    class="h-full border-0 bg-transparent px-1 font-mono text-[13px] text-neutral-900 outline-none"
+                    class="h-full border-0 bg-transparent px-1 font-mono text-[13px] text-neutral-900 dark:text-neutral-100 outline-none"
                     :style="{
                         width: editing ? `${Math.max(draft.length * 8 + 8, 20)}px` : '100%',
                     }"
@@ -1599,18 +1599,18 @@ defineExpose({
                 />
                 <span
                     v-if="editing && ghostText"
-                    class="pointer-events-none select-none font-mono text-[13px] text-neutral-400 italic pr-2 whitespace-nowrap flex items-center gap-1"
+                    class="pointer-events-none select-none font-mono text-[13px] text-neutral-400 dark:text-neutral-500 italic pr-2 whitespace-nowrap flex items-center gap-1"
                     data-test="sheet-cell-ghost"
                 >
                     <span>{{ ghostText }}</span>
-                    <span class="rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 px-1 py-0.2 text-[9px] not-italic font-sans text-neutral-600 dark:text-neutral-300">Tab</span>
+                    <span class="rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 px-1 py-0.2 text-[9px] not-italic font-sans text-neutral-600 dark:text-neutral-300">Tab</span>
                 </span>
             </div>
 
             <!-- Inline formula helper: autocomplete + argument hints at the cell -->
             <div
                 v-if="editing && cellFormulaState"
-                class="absolute z-[9] min-w-64 max-w-88 rounded-lg border bg-white text-xs shadow-lg dark:bg-neutral-900"
+                class="absolute z-[9] min-w-64 max-w-88 rounded-lg border border-neutral-200 bg-white text-xs shadow-lg dark:border-neutral-800 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
                 :style="cellFxPosition"
                 data-test="sheet-cell-fx"
                 @pointerdown.prevent
@@ -1641,11 +1641,11 @@ defineExpose({
 
                 <!-- Autocomplete suggestions -->
                 <template v-if="cellFormulaState.mode === 'suggest'">
-                    <div class="border-b px-2.5 py-1 text-[10px] font-medium text-neutral-500 flex items-center justify-between">
+                    <div class="border-b border-neutral-200 dark:border-neutral-800 px-2.5 py-1 text-[10px] font-medium text-neutral-500 dark:text-neutral-400 flex items-center justify-between">
                         <span>
                             {{ cellFormulaState.query ? `Functions starting with “${cellFormulaState.query}”` : 'Popular functions' }}
                         </span>
-                        <span class="text-neutral-400">Arrow keys + Tab</span>
+                        <span class="text-neutral-400 dark:text-neutral-500">Arrow keys + Tab</span>
                     </div>
                     <div class="max-h-44 overflow-y-auto py-0.5">
                         <button
@@ -1654,13 +1654,27 @@ defineExpose({
                             type="button"
                             class="flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
                             :class="idx === selectedSuggestIndex
-                                ? 'bg-sky-100 dark:bg-sky-900/60 font-semibold text-sky-900 dark:text-sky-100'
-                                : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'"
+                                ? 'bg-sky-100 dark:bg-sky-950 font-semibold'
+                                : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/80'"
                             :data-test="`sheet-cell-fx-${item.name}`"
                             @click="pickInlineFn(item)"
                         >
-                            <span class="font-mono text-xs">{{ item.name }}</span>
-                            <span class="truncate font-mono text-[10px] text-neutral-500">{{ item.syntax }}</span>
+                            <span
+                                class="font-mono text-xs"
+                                :class="idx === selectedSuggestIndex
+                                    ? 'text-sky-900 dark:text-sky-200'
+                                    : 'text-neutral-900 dark:text-neutral-100'"
+                            >
+                                {{ item.name }}
+                            </span>
+                            <span
+                                class="truncate font-mono text-[10px]"
+                                :class="idx === selectedSuggestIndex
+                                    ? 'text-sky-700 dark:text-sky-300'
+                                    : 'text-neutral-500 dark:text-neutral-400'"
+                            >
+                                {{ item.syntax }}
+                            </span>
                         </button>
                     </div>
                 </template>
@@ -1672,7 +1686,7 @@ defineExpose({
                             <span class="rounded bg-sky-100 px-1.5 py-0.5 font-mono font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
                                 {{ cellFormulaState.fn.name }}
                             </span>
-                            <span class="truncate font-mono text-[10px] text-neutral-500">
+                            <span class="truncate font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
                                 {{ cellFormulaState.fn.syntax }}
                             </span>
                         </div>
@@ -1699,7 +1713,7 @@ defineExpose({
                             </strong>
                             {{ cellFormulaState.currentArg.desc }}
                         </p>
-                        <p class="text-[10px] text-neutral-500">
+                        <p class="text-[10px] text-neutral-500 dark:text-neutral-400">
                             {{ cellFormulaState.fn.desc }}
                         </p>
                     </div>

@@ -219,7 +219,14 @@ function insertDoc(fn: FunctionDoc): void {
                     :data-test="`sheet-fx-suggest-${item.name}`"
                     @click="insertDoc(item)"
                 >
-                    <span class="font-mono font-bold text-foreground text-xs">{{ item.name }}</span>
+                    <span
+                        class="font-mono font-bold text-xs"
+                        :class="idx === (props.selectedSuggestIndex ?? 0)
+                            ? 'text-sky-900 dark:text-sky-200'
+                            : 'text-foreground'"
+                    >
+                        {{ item.name }}
+                    </span>
                     <span class="text-muted-foreground font-mono text-[10px]">{{ item.syntax }}</span>
                 </button>
             </div>
@@ -237,7 +244,7 @@ function insertDoc(fn: FunctionDoc): void {
                     <input
                         v-model="search"
                         placeholder="Search formulas by name or description..."
-                        class="bg-background w-full rounded border py-1 pr-3 pl-8 text-xs outline-none focus:ring-1 focus:ring-sky-600"
+                        class="bg-background text-foreground w-full rounded border py-1 pr-3 pl-8 text-xs outline-none focus:ring-1 focus:ring-sky-600"
                         data-test="sheet-fx-search"
                     />
                 </div>

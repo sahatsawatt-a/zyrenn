@@ -1165,7 +1165,7 @@ defineExpose({ focus: () => grid.value?.focus() });
                 <input
                     v-model="goingTo"
                     :placeholder="place"
-                    class="bg-muted/50 placeholder:text-foreground w-20 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs"
+                    class="bg-muted/50 text-foreground placeholder:text-muted-foreground w-20 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs"
                     aria-label="Go to a cell"
                     data-test="sheet-place"
                     @keydown.enter.prevent="goTo"
@@ -1190,7 +1190,7 @@ defineExpose({ focus: () => grid.value?.focus() });
                     ref="formulaInput"
                     :value="editing ? draft : editTextOf(chosenCell)"
                     :readonly="!editable"
-                    class="min-w-0 flex-1 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-sky-600 font-mono text-xs"
+                    class="bg-transparent text-foreground min-w-0 flex-1 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-sky-600 font-mono text-xs"
                     aria-label="What the cell holds"
                     data-test="sheet-formula"
                     autocomplete="off"
