@@ -3,8 +3,8 @@
 namespace App\Mcp\Tools\Knowledge;
 
 use App\Mcp\Tools\KnowledgeTool;
-use App\Support\Knowledge\Knowledge;
 use App\Support\Ai\AiFailed;
+use App\Support\Knowledge\Knowledge;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;

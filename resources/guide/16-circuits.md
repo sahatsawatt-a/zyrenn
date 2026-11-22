@@ -42,6 +42,7 @@ Write a sketch for the Uno, then run it on the bench. It's compiled for real and
 - **Breadboard to diagram:** a breadboard can be read back as its diagram.
 
 The circuit's text is written in a code editor here, as it is in a board's **Circuit from text** and in the wiring guide's box to check against. As you type, it offers what fits where you are:
+
 - after a part's name and its colon (`D1: `), what the part can be: `led`, `resistor`, `npn` and the rest;
 - after a part's name and a dot (`D1.`), that part's own pins (`a`, `k`);
 - at a wire's end, the parts and nets already written.

@@ -16,7 +16,7 @@ You don't have to know the field names or the functions by heart. The **Formula*
 
 - **The fields, above the box:** click one and it goes in where the cursor is, written as the formula reads it, such as `[Price]`. Parameters are there too, with a dashed edge.
 - **Suggestions as you type:** start a field's name, a parameter or a function, and the ones that fit appear under the box. Click one, or press **Tab** for the first.
-- **"Did you mean":** a name the table doesn't have is underlined in red, with the field it was most likely meant to be, such as *No field called "Qyt": did you mean Qty?* Click the name to put it right.
+- **"Did you mean":** a name the table doesn't have is underlined in red, with the field it was most likely meant to be, such as _No field called "Qyt": did you mean Qty?_ Click the name to put it right.
 - **What it comes to:** before you save, a small list shows what the formula gives on the table's first five rows. A row that can't be worked out says why, such as dividing by nothing.
 - **Start from an example:** while the box is empty, a few formulas made with your table's own fields are offered, such as **[Price] × [Qty]**, **Total with 7% VAT** and **✅ if done, otherwise ⏳**.
 - **Build from plain words:** pick **Add up a column**, **Average of a column**, **Percent of…**, **Round to … places**, **If … then … otherwise …**, **Days between two dates** or **Join text**. Fill in the small form, and **Use this** writes the formula for you. When the box already has something in it, the new part goes in where the cursor is (**Round** can round the whole formula).

@@ -1,7 +1,14 @@
 // What the broker decides by itself (npx vitest run docker/mqtt).
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { isReadings, readMessage, relay, saidBy, toldTo, topicAllowed } from './access.mjs';
+import {
+    isReadings,
+    readMessage,
+    relay,
+    saidBy,
+    toldTo,
+    topicAllowed,
+} from './access.mjs';
 
 test('a login uses only the topics it was given, by name', () => {
     const thing = ['things/k3x9m2p7qa/out'];
@@ -23,11 +30,16 @@ test('which thing said it, and where the app may publish', () => {
 });
 
 test('only a JSON object is a message', () => {
-    assert.deepEqual(readMessage(Buffer.from('{"sensors":{"light":0.5}}')), { sensors: { light: 0.5 } });
+    assert.deepEqual(readMessage(Buffer.from('{"sensors":{"light":0.5}}')), {
+        sensors: { light: 0.5 },
+    });
     assert.equal(readMessage(Buffer.from('[1,2]')), null);
     assert.equal(readMessage(Buffer.from('hello')), null);
     assert.equal(readMessage(Buffer.alloc(0)), null);
-    assert.equal(readMessage(Buffer.from(`{"a":"${'x'.repeat(17000)}"}`)), null);
+    assert.equal(
+        readMessage(Buffer.from(`{"a":"${'x'.repeat(17000)}"}`)),
+        null,
+    );
     assert.ok(isReadings({ joints: {}, sensors: {} }));
     assert.ok(isReadings({ sensors: { soil: 0.4 }, relay: 1 }));
     assert.ok(!isReadings({ sensors: {}, event: 'button' }));

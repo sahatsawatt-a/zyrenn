@@ -16,7 +16,9 @@ const OUT = /^things\/([a-z0-9]{1,16})\/out$/;
  * wildcards, so nobody hears more than their own things.
  */
 export const topicAllowed = (topics, topic) =>
-    Array.isArray(topics) && typeof topic === 'string' && topics.includes(topic);
+    Array.isArray(topics) &&
+    typeof topic === 'string' &&
+    topics.includes(topic);
 
 /** The thing a topic is what it says on, or null. */
 export const saidBy = (topic) => OUT.exec(topic ?? '')?.[1] ?? null;
@@ -33,7 +35,9 @@ export const readMessage = (payload) => {
     try {
         const read = JSON.parse(payload.toString('utf8'));
 
-        return read && typeof read === 'object' && !Array.isArray(read) ? read : null;
+        return read && typeof read === 'object' && !Array.isArray(read)
+            ? read
+            : null;
     } catch {
         return null;
     }
@@ -53,11 +57,22 @@ export const isReadings = (message) => !Object.hasOwn(message, 'event');
  * is now, and a slow app isn't asked again and again at once. `send` may
  * answer a promise: the thing's next readings wait for it to settle.
  */
-export function relay({ every = 1000, send, now = () => Date.now(), later = setTimeout, cancel = clearTimeout }) {
+export function relay({
+    every = 1000,
+    send,
+    now = () => Date.now(),
+    later = setTimeout,
+    cancel = clearTimeout,
+}) {
     const things = new Map();
 
     const sendNow = (ref, message) => {
-        const thing = things.get(ref) ?? { at: -Infinity, waiting: null, timer: null, busy: false };
+        const thing = things.get(ref) ?? {
+            at: -Infinity,
+            waiting: null,
+            timer: null,
+            busy: false,
+        };
 
         thing.at = now();
         thing.waiting = null;
@@ -107,7 +122,11 @@ export function relay({ every = 1000, send, now = () => Date.now(), later = setT
         hear(ref, message) {
             const thing = things.get(ref);
 
-            if (!isReadings(message) || !thing || (!thing.busy && now() - thing.at >= every)) {
+            if (
+                !isReadings(message) ||
+                !thing ||
+                (!thing.busy && now() - thing.at >= every)
+            ) {
                 sendNow(ref, message);
 
                 return;

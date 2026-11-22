@@ -141,9 +141,9 @@ const failedDesk = await runBoard(
         await page.keyboard.press('Escape');
         const { writeFileSync, mkdtempSync } = await import('node:fs');
         const { tmpdir } = await import('node:os');
-        const { join } = await import('node:path');
-        const drawn = join(
-            mkdtempSync(join(tmpdir(), 'cad-svg-')),
+        const path = await import('node:path');
+        const drawn = path.join(
+            mkdtempSync(path.join(tmpdir(), 'cad-svg-')),
             'drawn.svg',
         );
         writeFileSync(
@@ -184,8 +184,8 @@ const failedDesk = await runBoard(
         await page.screenshot({ path: `${SHOTS}/cad-svg-in.png` });
 
         // The plate's own DXF, sent out above, brought back: where it was
-        const sentOut = join(
-            mkdtempSync(join(tmpdir(), 'cad-dxf-')),
+        const sentOut = path.join(
+            mkdtempSync(path.join(tmpdir(), 'cad-dxf-')),
             'plate.dxf',
         );
         writeFileSync(sentOut, dxf);

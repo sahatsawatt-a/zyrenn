@@ -55,14 +55,14 @@ A run on a **Delay** or waiting for an approval stays in the list until it is do
 
 A run that goes wrong, such as a loop that never ends, stops at its limits instead of running on. Each workflow can set its own:
 
-| Limit | Given when you set none | What it stops |
-| --- | --- | --- |
-| **Steps a run may begin** | 1000 | A run that has begun this many steps begins no more. |
-| **Minutes a run may go on** | No limit | A run still going this long after it began, waits included. |
-| **KB a step may give out** | 256 | A step that hands on more than this fails. |
-| **How deep runs it sets off may go** | 5 | Runs started by its runs, through a message or a **For each**, and theirs. At 0 it starts none. |
-| **Steps a run may run at once** | No limit | When this many of its steps are going, one more that is ready waits its turn, and goes as soon as one of them is done. It doesn't fail. |
-| **AI tokens a run may use** | No limit | Once its AI steps (**Ask AI**, **Ask an agent**) have used this many tokens, read and written together, no more steps begin. The step that goes past it still finishes. |
+| Limit                                | Given when you set none | What it stops                                                                                                                                                           |
+| ------------------------------------ | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Steps a run may begin**            | 1000                    | A run that has begun this many steps begins no more.                                                                                                                    |
+| **Minutes a run may go on**          | No limit                | A run still going this long after it began, waits included.                                                                                                             |
+| **KB a step may give out**           | 256                     | A step that hands on more than this fails.                                                                                                                              |
+| **How deep runs it sets off may go** | 5                       | Runs started by its runs, through a message or a **For each**, and theirs. At 0 it starts none.                                                                         |
+| **Steps a run may run at once**      | No limit                | When this many of its steps are going, one more that is ready waits its turn, and goes as soon as one of them is done. It doesn't fail.                                 |
+| **AI tokens a run may use**          | No limit                | Once its AI steps (**Ask AI**, **Ask an agent**) have used this many tokens, read and written together, no more steps begin. The step that goes past it still finishes. |
 
 Leave a box empty for what every run is given. A run that reaches a limit says **Failed**, with which limit it reached, and is sent to you like any failed run. A run that is waiting, on a **Delay** or for an approval, is stopped too once its minutes are up. A step waiting its turn shows **Waiting its turn** in the **Run** tab; a step on a **Delay**, waiting for an approval or waiting to try again doesn't take a place while it waits. A change applies to runs that start after you save it; a published workflow's runs use the limits it was published with.
 

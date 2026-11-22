@@ -586,7 +586,10 @@ const server = http.createServer(async (req, res) => {
         }
 
         if (path === '/run') {
-            if (typeof body.url !== 'string' || !/^https?:\/\//.test(body.url)) {
+            if (
+                typeof body.url !== 'string' ||
+                !/^https?:\/\//.test(body.url)
+            ) {
                 return fail(res, 400, 'url is required and must be http(s)');
             }
 
