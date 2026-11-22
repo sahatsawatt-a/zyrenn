@@ -3,6 +3,7 @@ import {
     BookOpen,
     CircleHelp,
     Search,
+    Sparkles,
     X,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
@@ -18,6 +19,8 @@ const props = defineProps<{
     range: string;
     place: string;
     openBrowser?: boolean;
+    contextSuggestion?: { formula: string; label: string } | null;
+    selectedSuggestIndex?: number;
 }>();
 
 const emit = defineEmits<{
@@ -33,7 +36,11 @@ const dismissed = ref(false);
 
 const formulaState = computed(() => {
     if (dismissed.value) return null;
-    return parseFormulaState(props.text, props.cursor ?? props.text.length);
+    return parseFormulaState(
+        props.text,
+        props.cursor ?? props.text.length,
+        props.contextSuggestion,
+    );
 });
 
 const categories = [
@@ -157,24 +164,58 @@ function insertDoc(fn: FunctionDoc): void {
             </div>
         </div>
 
-        <!-- Autocomplete suggestions when typing function prefix -->
+        <!-- Autocomplete suggestions when typing function prefix or '=' -->
         <div
             v-else-if="formulaState?.mode === 'suggest' && !openBrowser"
-            class="space-y-1.5"
+            class="space-y-2"
             data-test="sheet-fx-suggestions"
         >
+            <!-- Google Sheets style contextual formula suggestion chip -->
+            <div
+                v-if="formulaState.contextSuggestion"
+                class="flex items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
+                data-test="sheet-fx-context-suggestion"
+            >
+                <div class="flex items-center gap-1.5 min-w-0">
+                    <Sparkles class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span class="text-[11px] font-medium">Suggestion:</span>
+                    <code class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                        {{ formulaState.contextSuggestion.formula }}
+                    </code>
+                </div>
+                <button
+                    type="button"
+                    class="shrink-0 rounded bg-amber-600 px-2 py-0.5 text-[11px] font-medium text-white transition-colors hover:bg-amber-700"
+                    data-test="sheet-fx-accept-context"
+                    @click="emit('insert', formulaState.contextSuggestion.formula)"
+                >
+                    Accept (Tab)
+                </button>
+            </div>
+
             <div class="text-muted-foreground flex items-center justify-between text-[11px]">
                 <span class="flex items-center gap-1 font-medium">
-                    <CircleHelp class="size-3" /> Functions starting with “{{ formulaState.query }}”
+                    <CircleHelp class="size-3" />
+                    <template v-if="formulaState.query">
+                        Functions starting with “{{ formulaState.query }}”
+                    </template>
+                    <template v-else>
+                        Popular functions
+                    </template>
                 </span>
-                <span class="text-[10px]">Click or press Tab to select</span>
+                <span class="text-[10px]">Click, or Arrow keys + Tab</span>
             </div>
             <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                 <button
-                    v-for="item in formulaState.items"
+                    v-for="(item, idx) in formulaState.items"
                     :key="item.name"
                     type="button"
-                    class="hover:border-sky-500 hover:bg-sky-50 dark:hover:bg-sky-950 flex items-center gap-2 rounded border bg-background px-2 py-1 text-left transition-colors"
+                    class="flex items-center gap-2 rounded border bg-background px-2 py-1 text-left transition-colors"
+                    :class="
+                        idx === (props.selectedSuggestIndex ?? 0)
+                            ? 'border-sky-500 bg-sky-50 shadow-xs dark:bg-sky-950 dark:border-sky-400'
+                            : 'hover:border-sky-400 hover:bg-sky-50/60 dark:hover:bg-sky-950/40'
+                    "
                     :data-test="`sheet-fx-suggest-${item.name}`"
                     @click="insertDoc(item)"
                 >

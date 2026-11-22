@@ -500,6 +500,17 @@ export const SPREADSHEET_FUNCTIONS: Record<string, FunctionDoc> = {
     },
 };
 
+export const POPULAR_FUNCTIONS = [
+    'SUM',
+    'AVERAGE',
+    'COUNT',
+    'COUNTA',
+    'IF',
+    'MAX',
+    'MIN',
+    'VLOOKUP',
+] as const;
+
 export type FormulaState =
     | {
           mode: 'arg';
@@ -512,13 +523,21 @@ export type FormulaState =
           mode: 'suggest';
           query: string;
           items: FunctionDoc[];
+          contextSuggestion?: {
+              formula: string;
+              label: string;
+          };
       }
     | null;
 
 /**
  * Parses formula text up to cursor position and determines active function/parameter.
  */
-export function parseFormulaState(text: string, cursor = text.length): FormulaState {
+export function parseFormulaState(
+    text: string,
+    cursor = text.length,
+    contextSuggestion?: { formula: string; label: string } | null,
+): FormulaState {
     if (!text.startsWith('=')) {
         return null;
     }
@@ -578,6 +597,19 @@ export function parseFormulaState(text: string, cursor = text.length): FormulaSt
         }
     }
 
+    // If formula is just '=' with no function name typed yet: show popular functions and optional context suggestion
+    if (before.trim() === '') {
+        const popular = POPULAR_FUNCTIONS.map((name) => SPREADSHEET_FUNCTIONS[name]).filter(
+            (fn): fn is FunctionDoc => !!fn,
+        );
+        return {
+            mode: 'suggest',
+            query: '',
+            items: popular,
+            contextSuggestion: contextSuggestion ?? undefined,
+        };
+    }
+
     // Typing a function name (e.g. "=SU" or "=V")
     const m = /[A-Za-z0-9_]+$/.exec(before);
     const query = m ? m[0].toUpperCase() : '';
@@ -592,9 +624,81 @@ export function parseFormulaState(text: string, cursor = text.length): FormulaSt
                 mode: 'suggest',
                 query,
                 items: matches.slice(0, 8),
+                contextSuggestion: contextSuggestion ?? undefined,
             };
         }
     }
 
     return null;
+}
+
+/**
+ * Detects adjacent numbers above or to the left of the active cell to suggest formulas like =SUM(A1:A10).
+ */
+export function suggestContextFormula(
+    cellValueAt: (row: number, col: number) => { v: string; t?: string } | null,
+    targetRow: number,
+    targetCol: number,
+    colLetter: (col: number) => string,
+): { formula: string; label: string } | null {
+    // 1. Check directly above: count contiguous numeric cells
+    let r = targetRow - 1;
+    while (r >= 1) {
+        const cell = cellValueAt(r, targetCol);
+        if (!cell || cell.v === '' || (cell.t !== 'n' && isNaN(Number(cell.v.replace(/,/g, ''))))) {
+            break;
+        }
+        r--;
+    }
+    const topRow = r + 1;
+    if (targetRow - topRow >= 2) {
+        const col = colLetter(targetCol);
+        const rng = `${col}${topRow}:${col}${targetRow - 1}`;
+        return {
+            formula: `=SUM(${rng})`,
+            label: `SUM(${rng})`,
+        };
+    }
+
+    // 2. Check directly to the left: count contiguous numeric cells
+    let c = targetCol - 1;
+    while (c >= 1) {
+        const cell = cellValueAt(targetRow, c);
+        if (!cell || cell.v === '' || (cell.t !== 'n' && isNaN(Number(cell.v.replace(/,/g, ''))))) {
+            break;
+        }
+        c--;
+    }
+    const leftCol = c + 1;
+    if (targetCol - leftCol >= 2) {
+        const start = colLetter(leftCol);
+        const end = colLetter(targetCol - 1);
+        const rng = `${start}${targetRow}:${end}${targetRow}`;
+        return {
+            formula: `=SUM(${rng})`,
+            label: `SUM(${rng})`,
+        };
+    }
+
+    return null;
+}
+
+/**
+ * Auto-closes any unclosed parentheses in a formula when committing on Enter.
+ */
+export function autoCloseFormula(formula: string): string {
+    if (!formula.startsWith('=')) return formula;
+    let openCount = 0;
+    let inQuote: string | null = null;
+    for (let i = 1; i < formula.length; i++) {
+        const ch = formula[i];
+        if (inQuote) {
+            if (ch === inQuote) inQuote = null;
+            continue;
+        }
+        if (ch === '"' || ch === "'") inQuote = ch;
+        else if (ch === '(') openCount++;
+        else if (ch === ')') openCount = Math.max(0, openCount - 1);
+    }
+    return openCount > 0 ? formula + ')'.repeat(openCount) : formula;
 }

@@ -19,6 +19,12 @@ import {
 import type { At } from '../lib/grid';
 import type { Cell, Edit, Look, SheetRows } from '../lib/types';
 import type { Flash, Remote } from '../lib/useSheet';
+import type { FunctionDoc } from '../lib/functions';
+import {
+    autoCloseFormula,
+    parseFormulaState,
+    suggestContextFormula,
+} from '../lib/functions';
 import { colourFor } from '@/lib/live';
 
 // A sheet's cells as Excel shows them: letters across, numbers down, each
@@ -244,6 +250,20 @@ const isFocus = (row: number, col: number) =>
 const scroller = ref<HTMLElement | null>(null);
 const input = ref<HTMLInputElement | null>(null);
 let dragging = false;
+let draggingRef = false;
+
+// Formula cell/range point-and-click reference
+const formulaPointing = ref<{
+    startAt: At;
+    currentAt: At;
+    prefix: string;
+    suffix: string;
+} | null>(null);
+
+const formulaRefBox = computed(() => {
+    if (!formulaPointing.value) return null;
+    return boxOf(formulaPointing.value.startAt, formulaPointing.value.currentAt);
+});
 
 function choose(at: At, extend = false): void {
     if (editing.value) commit();
@@ -257,6 +277,42 @@ function choose(at: At, extend = false): void {
 
 function down(event: PointerEvent, row: number, col: number): void {
     if (event.button !== 0) return;
+
+    // Point-and-click cell/range reference while writing a formula
+    if (editing.value && draft.value.startsWith('=')) {
+        const isSelf = row === focus.value.row && col === focus.value.col;
+        if (!isSelf) {
+            const cur = cellCursor.value || draft.value.length;
+            const before = draft.value.slice(0, cur);
+            const isRefDelimiter = /[=(,+\-*\/^&:]\s*$/.test(before);
+
+            if (formulaPointing.value || isRefDelimiter) {
+                event.preventDefault();
+                if (!formulaPointing.value) {
+                    formulaPointing.value = {
+                        startAt: { row, col },
+                        currentAt: { row, col },
+                        prefix: before,
+                        suffix: draft.value.slice(cur),
+                    };
+                } else {
+                    formulaPointing.value.startAt = { row, col };
+                    formulaPointing.value.currentAt = { row, col };
+                }
+
+                const refStr = nameOf({ row, col });
+                draft.value = formulaPointing.value.prefix + refStr + formulaPointing.value.suffix;
+                const newCur = formulaPointing.value.prefix.length + refStr.length;
+                cellCursor.value = newCur;
+                if (input.value) {
+                    input.value.value = draft.value;
+                    input.value.setSelectionRange(newCur, newCur);
+                }
+                draggingRef = true;
+                return;
+            }
+        }
+    }
 
     // Ctrl/⌘ on a cell with a link follows it, as in Excel and Google Sheets;
     // a plain click only chooses the cell, and its link shows under it
@@ -276,10 +332,26 @@ function down(event: PointerEvent, row: number, col: number): void {
 }
 
 function over(row: number, col: number): void {
+    if (draggingRef && formulaPointing.value) {
+        formulaPointing.value.currentAt = { row, col };
+        const refStr = rangeOf(formulaPointing.value.startAt, formulaPointing.value.currentAt);
+        draft.value = formulaPointing.value.prefix + refStr + formulaPointing.value.suffix;
+        const newCur = formulaPointing.value.prefix.length + refStr.length;
+        cellCursor.value = newCur;
+        if (input.value) {
+            input.value.value = draft.value;
+            input.value.setSelectionRange(newCur, newCur);
+        }
+        return;
+    }
+
     if (dragging) focus.value = { row, col };
 }
 
-const up = () => (dragging = false);
+const up = () => {
+    dragging = false;
+    draggingRef = false;
+};
 
 /** A whole column chosen by its letter, or as far as it with Shift. */
 function pickColumn(col: number, event: MouseEvent): void {
@@ -355,6 +427,201 @@ function scrolled(): void {
 
 const editStyle = ref<Record<string, string>>({});
 
+// Inline formula helper: track cursor in the cell input, parse formula state
+const cellCursor = ref(0);
+const selectedSuggestIndex = ref(0);
+
+const contextFormula = computed(() => {
+    if (!editing.value || draft.value !== '=') return null;
+    return suggestContextFormula(
+        (r, c) => cellOf(r, c),
+        focus.value.row,
+        focus.value.col,
+        colName,
+    );
+});
+
+const cellFormulaState = computed(() => {
+    if (!editing.value || !draft.value.startsWith('=')) return null;
+    return parseFormulaState(draft.value, cellCursor.value, contextFormula.value);
+});
+
+// Inline ghost text suggestion right inside the active cell
+const ghostText = computed(() => {
+    if (!editing.value || !draft.value.startsWith('=')) return '';
+
+    if (draft.value === '=' && cellFormulaState.value?.contextSuggestion) {
+        return cellFormulaState.value.contextSuggestion.label;
+    }
+
+    if (cellFormulaState.value?.mode === 'suggest' && cellFormulaState.value.query) {
+        const topItem =
+            cellFormulaState.value.items[selectedSuggestIndex.value] ??
+            cellFormulaState.value.items[0];
+        if (topItem && topItem.name.startsWith(cellFormulaState.value.query)) {
+            const remainder = topItem.name.slice(cellFormulaState.value.query.length);
+            return remainder ? `${remainder}()` : '()';
+        }
+    }
+
+    return '';
+});
+
+// Auto-expand the cell input horizontally to accommodate long formulas and ghost text
+const cellInputWidth = computed(() => {
+    const cell = scroller.value?.querySelector<HTMLElement>(
+        `[data-at="${focus.value.row}:${focus.value.col}"]`,
+    );
+    const cellWidth = cell ? cell.offsetWidth : 80;
+    const charCount =
+        draft.value.length +
+        (ghostText.value.length ? ghostText.value.length + 6 : 0);
+    const needed = Math.max(cellWidth, charCount * 8 + 24);
+    return Math.min(needed, 600);
+});
+
+// Smart positioning for the floating helper attached to the active cell
+const cellFxPosition = computed(() => {
+    const topNum = Number.parseFloat(editStyle.value.top ?? '0');
+    const leftNum = Number.parseFloat(editStyle.value.left ?? '0');
+    const heightNum = Number.parseFloat(editStyle.value.height ?? '0');
+
+    const scrollerHeight = scroller.value?.clientHeight ?? 600;
+    const scrollTop = scroller.value?.scrollTop ?? 0;
+    const cellBottomRel = topNum + heightNum - scrollTop;
+
+    const showAbove = cellBottomRel > scrollerHeight - 200 && topNum > 200;
+
+    return {
+        left: `${Math.max(NUMBERS, leftNum)}px`,
+        top: showAbove ? `${topNum - 200}px` : `${topNum + heightNum + 4}px`,
+    };
+});
+
+// Color palette for formula cell references on the grid (Google Sheets / Excel style)
+const formulaColorPalette = [
+    '#d97706', // amber-600
+    '#7c3aed', // violet-600
+    '#059669', // emerald-600
+    '#db2777', // pink-600
+    '#0284c7', // sky-600
+    '#ea580c', // orange-600
+];
+
+const formulaActiveRefs = computed(() => {
+    if (!editing.value || !draft.value.startsWith('=')) return [];
+    const text = draft.value;
+    const re =
+        /(?:^|[^A-Za-z0-9_$])(\$?[A-Za-z]{1,3}\$?\d+(?::\$?[A-Za-z]{1,3}\$?\d+)?)(?=[^A-Za-z0-9_$]|$)/g;
+    const refs: {
+        key: string;
+        box: Record<string, string>;
+        color: string;
+    }[] = [];
+    let match: RegExpExecArray | null;
+    let colorIdx = 0;
+
+    while ((match = re.exec(text)) !== null) {
+        const token = match[1].replace(/\$/g, '');
+        if (token.includes(':')) {
+            const [aStr, bStr] = token.split(':');
+            const a = parseAt(aStr);
+            const b = parseAt(bStr);
+            if (a && b) {
+                const box = boxOf(a, b);
+                if (box) {
+                    refs.push({
+                        key: `${token}:${colorIdx}`,
+                        box,
+                        color: formulaColorPalette[
+                            colorIdx % formulaColorPalette.length
+                        ],
+                    });
+                    colorIdx++;
+                }
+            }
+        } else {
+            const at = parseAt(token);
+            if (at) {
+                const box = boxOf(at, at);
+                if (box) {
+                    refs.push({
+                        key: `${token}:${colorIdx}`,
+                        box,
+                        color: formulaColorPalette[
+                            colorIdx % formulaColorPalette.length
+                        ],
+                    });
+                    colorIdx++;
+                }
+            }
+        }
+    }
+    return refs;
+});
+
+watch([draft, cellCursor], () => {
+    selectedSuggestIndex.value = 0;
+});
+
+function acceptContextSuggestion(formula: string): void {
+    draft.value = formula;
+    cellCursor.value = formula.length;
+    nextTick(() => {
+        if (input.value) {
+            input.value.value = formula;
+            input.value.setSelectionRange(formula.length, formula.length);
+        }
+    });
+}
+
+// When an inline suggestion is picked: insert the function name + open paren
+function pickInlineFn(fn: FunctionDoc): void {
+    const current = draft.value;
+    const cursor = cellCursor.value || current.length;
+    const before = current.slice(0, cursor);
+    const m = /([A-Za-z0-9_]+)$/.exec(before);
+    if (m && before.startsWith('=')) {
+        const from = m.index;
+        const text = current.slice(0, from) + fn.name + '(' + current.slice(cursor);
+        draft.value = text;
+        const newCur = from + fn.name.length + 1;
+        cellCursor.value = newCur;
+        nextTick(() => {
+            if (input.value) {
+                input.value.value = text;
+                input.value.setSelectionRange(newCur, newCur);
+            }
+        });
+    } else if (before === '=') {
+        const text = `=${fn.name}(` + current.slice(cursor);
+        draft.value = text;
+        const newCur = fn.name.length + 2;
+        cellCursor.value = newCur;
+        nextTick(() => {
+            if (input.value) {
+                input.value.value = text;
+                input.value.setSelectionRange(newCur, newCur);
+            }
+        });
+    } else {
+        // No partial prefix: insert full call
+        const rng = rangeOf(top.value, end.value);
+        const cell = nameOf(focus.value);
+        const text = fn.defaultCall ? fn.defaultCall(rng, cell) : `=${fn.name}()`;
+        draft.value = text;
+        const paren = text.indexOf('(');
+        const newCur = paren >= 0 && text.endsWith('()') ? paren + 1 : text.length;
+        cellCursor.value = newCur;
+        nextTick(() => {
+            if (input.value) {
+                input.value.value = text;
+                input.value.setSelectionRange(newCur, newCur);
+            }
+        });
+    }
+}
+
 function placeInput(): void {
     const cell = scroller.value?.querySelector<HTMLElement>(
         `[data-at="${focus.value.row}:${focus.value.col}"]`,
@@ -393,10 +660,14 @@ function start(text?: string, how: 'enter' | 'edit' = 'edit'): void {
 function commit(): void {
     if (!editing.value) return;
 
+    formulaPointing.value = null;
+    draggingRef = false;
     editing.value = false;
     const at = focus.value;
     const before = editTextOf(cellOf(at.row, at.col));
-    const text = draft.value;
+    const text = draft.value.startsWith('=')
+        ? autoCloseFormula(draft.value)
+        : draft.value;
 
     if (text !== before) {
         emit(
@@ -409,12 +680,16 @@ function commit(): void {
 }
 
 function cancel(): void {
+    formulaPointing.value = null;
+    draggingRef = false;
     editing.value = false;
     draft.value = '';
 }
 
 function typed(): void {
     if (!props.editable) return;
+
+    formulaPointing.value = null;
 
     // A key that wrote into the input while only chosen: typing has started.
     // (A model set here reads its old value until the parent has it: not read back.)
@@ -425,6 +700,7 @@ function typed(): void {
     }
 
     draft.value = input.value?.value ?? '';
+    cellCursor.value = input.value?.selectionStart ?? draft.value.length;
 }
 
 function key(event: KeyboardEvent): void {
@@ -460,11 +736,47 @@ function key(event: KeyboardEvent): void {
     const command = event.ctrlKey || event.metaKey;
 
     if (editing.value) {
+        if (event.key.length === 1 && !event.ctrlKey && !event.metaKey) {
+            formulaPointing.value = null;
+        }
+
+        const state = cellFormulaState.value;
+
+        if (state?.mode === 'suggest' && state.items.length > 0) {
+            if (event.key === 'ArrowDown') {
+                event.preventDefault();
+                selectedSuggestIndex.value =
+                    (selectedSuggestIndex.value + 1) % state.items.length;
+                return;
+            }
+            if (event.key === 'ArrowUp') {
+                event.preventDefault();
+                selectedSuggestIndex.value =
+                    (selectedSuggestIndex.value - 1 + state.items.length) %
+                    state.items.length;
+                return;
+            }
+        }
+
         if (event.key === 'Enter' && !event.altKey) {
             event.preventDefault();
             commit();
             move(event.shiftKey ? -1 : 1, 0, false);
         } else if (event.key === 'Tab') {
+            if (state?.mode === 'suggest') {
+                if (state.contextSuggestion && draft.value === '=') {
+                    event.preventDefault();
+                    acceptContextSuggestion(state.contextSuggestion.formula);
+                    return;
+                }
+                if (state.items.length > 0) {
+                    event.preventDefault();
+                    pickInlineFn(
+                        state.items[selectedSuggestIndex.value] ?? state.items[0],
+                    );
+                    return;
+                }
+            }
             event.preventDefault();
             commit();
             move(0, event.shiftKey ? -1 : 1, false);
@@ -1227,28 +1539,172 @@ defineExpose({
                 <span class="truncate">{{ chosenLink }}</span>
             </a>
 
-            <input
-                ref="input"
-                :value="editing ? draft : ''"
-                :readonly="!editable"
-                :inputmode="editing ? 'text' : 'none'"
-                class="absolute z-[7] border-0 px-1 text-[13px] text-neutral-900 outline-2 -outline-offset-2 outline-sky-600"
+            <!-- Cell references highlighted on the grid in matching colors (Google Sheets & Excel style) -->
+            <div
+                v-for="refItem in formulaActiveRefs"
+                :key="refItem.key"
+                class="pointer-events-none absolute z-[6] border-2 border-dashed transition-all"
+                :style="{
+                    ...refItem.box,
+                    borderColor: refItem.color,
+                    backgroundColor: `${refItem.color}15`,
+                }"
+                data-test="sheet-formula-ref-highlight"
+            />
+
+            <!-- Point-and-click active reference box while dragging -->
+            <div
+                v-if="formulaRefBox"
+                class="pointer-events-none absolute z-[8] border-2 border-dashed border-amber-500 bg-amber-400/10 transition-all shadow-xs"
+                :style="formulaRefBox"
+                data-test="sheet-formula-ref-box"
+            />
+
+            <!-- The active cell editor: auto-expanding box with inline ghost text on the cell -->
+            <div
+                class="absolute z-[7] flex items-center overflow-visible"
                 :class="
                     editing
-                        ? 'bg-white shadow-md'
+                        ? 'bg-white shadow-md outline-2 -outline-offset-2 outline-sky-600'
                         : 'pointer-events-none opacity-0'
                 "
-                :style="editStyle"
-                aria-label="Cell"
-                data-test="sheet-cell-input"
-                autocomplete="off"
-                spellcheck="false"
-                @input="typed"
-                @compositionstart="typed"
-                @keydown="key"
-                @copy="copy"
-                @paste="paste"
-            />
+                :style="{
+                    left: editStyle.left,
+                    top: editStyle.top,
+                    minWidth: editStyle.minWidth,
+                    width: editing ? `${cellInputWidth}px` : editStyle.minWidth,
+                    height: editStyle.height,
+                }"
+            >
+                <input
+                    ref="input"
+                    :value="editing ? draft : ''"
+                    :readonly="!editable"
+                    :inputmode="editing ? 'text' : 'none'"
+                    class="h-full border-0 bg-transparent px-1 font-mono text-[13px] text-neutral-900 outline-none"
+                    :style="{
+                        width: editing ? `${Math.max(draft.length * 8 + 8, 20)}px` : '100%',
+                    }"
+                    aria-label="Cell"
+                    data-test="sheet-cell-input"
+                    autocomplete="off"
+                    spellcheck="false"
+                    @input="typed"
+                    @compositionstart="typed"
+                    @keydown="key"
+                    @keyup="cellCursor = ($event.target as HTMLInputElement).selectionStart ?? 0"
+                    @click="cellCursor = ($event.target as HTMLInputElement).selectionStart ?? 0"
+                    @copy="copy"
+                    @paste="paste"
+                />
+                <span
+                    v-if="editing && ghostText"
+                    class="pointer-events-none select-none font-mono text-[13px] text-neutral-400 italic pr-2 whitespace-nowrap flex items-center gap-1"
+                    data-test="sheet-cell-ghost"
+                >
+                    <span>{{ ghostText }}</span>
+                    <span class="rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-600 px-1 py-0.2 text-[9px] not-italic font-sans text-neutral-600 dark:text-neutral-300">Tab</span>
+                </span>
+            </div>
+
+            <!-- Inline formula helper: autocomplete + argument hints at the cell -->
+            <div
+                v-if="editing && cellFormulaState"
+                class="absolute z-[9] min-w-64 max-w-88 rounded-lg border bg-white text-xs shadow-lg dark:bg-neutral-900"
+                :style="cellFxPosition"
+                data-test="sheet-cell-fx"
+                @pointerdown.prevent
+            >
+                <!-- Contextual formula suggestion (e.g. =SUM(A1:A5) when numbers above) -->
+                <div
+                    v-if="cellFormulaState.mode === 'suggest' && cellFormulaState.contextSuggestion"
+                    class="border-b border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                    data-test="sheet-cell-context-suggestion"
+                >
+                    <div class="flex items-center justify-between gap-1.5">
+                        <span class="flex items-center gap-1 font-semibold text-[11px] text-amber-800 dark:text-amber-300">
+                            ✨ Suggestion:
+                        </span>
+                        <code class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                            {{ cellFormulaState.contextSuggestion.formula }}
+                        </code>
+                        <button
+                            type="button"
+                            class="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-amber-700"
+                            data-test="sheet-cell-accept-context"
+                            @click="acceptContextSuggestion(cellFormulaState.contextSuggestion.formula)"
+                        >
+                            Tab
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Autocomplete suggestions -->
+                <template v-if="cellFormulaState.mode === 'suggest'">
+                    <div class="border-b px-2.5 py-1 text-[10px] font-medium text-neutral-500 flex items-center justify-between">
+                        <span>
+                            {{ cellFormulaState.query ? `Functions starting with “${cellFormulaState.query}”` : 'Popular functions' }}
+                        </span>
+                        <span class="text-neutral-400">Arrow keys + Tab</span>
+                    </div>
+                    <div class="max-h-44 overflow-y-auto py-0.5">
+                        <button
+                            v-for="(item, idx) in cellFormulaState.items"
+                            :key="item.name"
+                            type="button"
+                            class="flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
+                            :class="idx === selectedSuggestIndex
+                                ? 'bg-sky-100 dark:bg-sky-900/60 font-semibold text-sky-900 dark:text-sky-100'
+                                : 'hover:bg-neutral-100 dark:hover:bg-neutral-800'"
+                            :data-test="`sheet-cell-fx-${item.name}`"
+                            @click="pickInlineFn(item)"
+                        >
+                            <span class="font-mono text-xs">{{ item.name }}</span>
+                            <span class="truncate font-mono text-[10px] text-neutral-500">{{ item.syntax }}</span>
+                        </button>
+                    </div>
+                </template>
+
+                <!-- Argument helper -->
+                <template v-else-if="cellFormulaState.mode === 'arg'">
+                    <div class="space-y-1.5 px-2.5 py-2">
+                        <div class="flex items-center gap-2">
+                            <span class="rounded bg-sky-100 px-1.5 py-0.5 font-mono font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                                {{ cellFormulaState.fn.name }}
+                            </span>
+                            <span class="truncate font-mono text-[10px] text-neutral-500">
+                                {{ cellFormulaState.fn.syntax }}
+                            </span>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-1">
+                            <span
+                                v-for="(arg, idx) in cellFormulaState.allArgs"
+                                :key="arg.name"
+                                class="rounded px-1.5 py-0.5 font-mono text-[11px] transition-colors"
+                                :class="
+                                    idx === cellFormulaState.argIndex
+                                        ? 'bg-sky-600 font-bold text-white shadow-xs'
+                                        : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
+                                "
+                            >
+                                {{ arg.name }}{{ arg.optional ? '?' : '' }}
+                            </span>
+                        </div>
+                        <p
+                            v-if="cellFormulaState.currentArg"
+                            class="text-[11px] text-neutral-700 dark:text-neutral-300"
+                        >
+                            <strong class="font-mono text-sky-700 dark:text-sky-400">
+                                {{ cellFormulaState.currentArg.name }}:
+                            </strong>
+                            {{ cellFormulaState.currentArg.desc }}
+                        </p>
+                        <p class="text-[10px] text-neutral-500">
+                            {{ cellFormulaState.fn.desc }}
+                        </p>
+                    </div>
+                </template>
+            </div>
         </div>
     </div>
 </template>

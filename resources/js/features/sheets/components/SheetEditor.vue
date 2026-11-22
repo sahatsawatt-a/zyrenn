@@ -50,7 +50,11 @@ import SheetFxHelper from '@/features/sheets/components/SheetFxHelper.vue';
 import SheetGrid from '@/features/sheets/components/SheetGrid.vue';
 import SheetTabs from '@/features/sheets/components/SheetTabs.vue';
 import type { FunctionDoc } from '@/features/sheets/lib/functions';
-import { parseFormulaState } from '@/features/sheets/lib/functions';
+import {
+    autoCloseFormula,
+    parseFormulaState,
+    suggestContextFormula,
+} from '@/features/sheets/lib/functions';
 import {
     colName,
     editTextOf,
@@ -297,6 +301,23 @@ const clearFormats = () =>
 const formulaInput = useTemplateRef<HTMLInputElement>('formulaInput');
 const fxBrowserOpen = ref(false);
 const formulaCursor = ref(0);
+const selectedSuggestIndex = ref(0);
+
+const contextFormula = computed(() => {
+    if (!editing.value || draft.value !== '=') return null;
+    const p = sheet.page.value;
+    if (!p) return null;
+    return suggestContextFormula(
+        (r, c) => sheet.cellAt(r, c),
+        focus.value.row,
+        focus.value.col,
+        colName,
+    );
+});
+
+watch([draft, formulaCursor], () => {
+    selectedSuggestIndex.value = 0;
+});
 
 function toggleFxBrowser(): void {
     if (!editable.value) return;
@@ -307,6 +328,14 @@ function toggleFxBrowser(): void {
         formulaCursor.value = 1;
         nextTick(() => formulaInput.value?.focus());
     }
+}
+
+function handleDirectInsert(text: string): void {
+    if (!editable.value) return;
+    draft.value = text;
+    formulaCursor.value = text.length;
+    editing.value = true;
+    nextTick(() => formulaInput.value?.focus());
 }
 
 function handlePickFunction(fn: FunctionDoc): void {
@@ -402,18 +431,45 @@ function barFocused(): void {
 function barKey(event: KeyboardEvent): void {
     if (event.isComposing) return;
 
-    if (event.key === 'Tab') {
-        const state = parseFormulaState(draft.value, formulaCursor.value);
-        if (state?.mode === 'suggest' && state.items.length > 0) {
+    const state = parseFormulaState(draft.value, formulaCursor.value, contextFormula.value);
+
+    if (state?.mode === 'suggest' && state.items.length > 0) {
+        if (event.key === 'ArrowDown') {
             event.preventDefault();
-            handlePickFunction(state.items[0]);
+            selectedSuggestIndex.value =
+                (selectedSuggestIndex.value + 1) % state.items.length;
             return;
+        }
+        if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            selectedSuggestIndex.value =
+                (selectedSuggestIndex.value - 1 + state.items.length) %
+                state.items.length;
+            return;
+        }
+    }
+
+    if (event.key === 'Tab') {
+        if (state?.mode === 'suggest') {
+            if (state.contextSuggestion && draft.value === '=') {
+                event.preventDefault();
+                handleDirectInsert(state.contextSuggestion.formula);
+                return;
+            }
+            if (state.items.length > 0) {
+                event.preventDefault();
+                const chosen =
+                    state.items[selectedSuggestIndex.value] ?? state.items[0];
+                handlePickFunction(chosen);
+                return;
+            }
         }
     }
 
     if (event.key === 'Enter') {
         event.preventDefault();
         fxBrowserOpen.value = false;
+        draft.value = autoCloseFormula(draft.value);
         grid.value?.commit();
         grid.value?.focus();
     } else if (event.key === 'Escape') {
@@ -1166,7 +1222,10 @@ defineExpose({ focus: () => grid.value?.focus() });
                 :range="range()"
                 :place="nameOf(focus)"
                 :open-browser="fxBrowserOpen"
+                :context-suggestion="contextFormula"
+                :selected-suggest-index="selectedSuggestIndex"
                 @pick="handlePickFunction"
+                @insert="handleDirectInsert"
                 @close="fxBrowserOpen = false"
                 @toggle-browser="fxBrowserOpen = !fxBrowserOpen"
             />

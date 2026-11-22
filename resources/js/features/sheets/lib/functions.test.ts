@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseFormulaState, SPREADSHEET_FUNCTIONS } from './functions';
+import {
+    autoCloseFormula,
+    parseFormulaState,
+    POPULAR_FUNCTIONS,
+    SPREADSHEET_FUNCTIONS,
+    suggestContextFormula,
+} from './functions';
 
 describe('Spreadsheet functions & fx helper', () => {
     it('has full function documentation with examples and args', () => {
@@ -12,6 +18,16 @@ describe('Spreadsheet functions & fx helper', () => {
     it('returns null for non-formula text', () => {
         expect(parseFormulaState('12345')).toBeNull();
         expect(parseFormulaState('Hello world')).toBeNull();
+    });
+
+    it('returns popular functions when just = is typed (like Google Sheets & Excel)', () => {
+        const state = parseFormulaState('=');
+        expect(state?.mode).toBe('suggest');
+        if (state?.mode === 'suggest') {
+            expect(state.query).toBe('');
+            expect(state.items.length).toBe(POPULAR_FUNCTIONS.length);
+            expect(state.items[0].name).toBe('SUM');
+        }
     });
 
     it('identifies suggestions when typing a formula function prefix', () => {
@@ -69,5 +85,44 @@ describe('Spreadsheet functions & fx helper', () => {
             expect(state.fn.name).toBe('CONCATENATE');
             expect(state.argIndex).toBe(1);
         }
+    });
+
+    it('suggests contextual =SUM formula when numbers exist directly above', () => {
+        const grid: Record<string, { v: string; t?: 'n' | 'd' | 'b' | 'e' }> = {
+            '1:1': { v: '10', t: 'n' },
+            '2:1': { v: '20', t: 'n' },
+            '3:1': { v: '30', t: 'n' },
+        };
+        const suggestion = suggestContextFormula(
+            (r, c) => grid[`${r}:${c}`] ?? null,
+            4,
+            1,
+            () => 'A',
+        );
+        expect(suggestion).not.toBeNull();
+        expect(suggestion?.formula).toBe('=SUM(A1:A3)');
+    });
+
+    it('suggests contextual =SUM formula when numbers exist directly to the left', () => {
+        const grid: Record<string, { v: string; t?: 'n' | 'd' | 'b' | 'e' }> = {
+            '2:1': { v: '100', t: 'n' },
+            '2:2': { v: '200', t: 'n' },
+        };
+        const colNames = ['', 'A', 'B', 'C'];
+        const suggestion = suggestContextFormula(
+            (r, c) => grid[`${r}:${c}`] ?? null,
+            2,
+            3,
+            (c) => colNames[c] ?? '',
+        );
+        expect(suggestion).not.toBeNull();
+        expect(suggestion?.formula).toBe('=SUM(A2:B2)');
+    });
+
+    it('auto-closes unclosed parentheses in formulas', () => {
+        expect(autoCloseFormula('=SUM(A1:A10')).toBe('=SUM(A1:A10)');
+        expect(autoCloseFormula('=IF(AND(A1>0, B1>0), 1, 0')).toBe('=IF(AND(A1>0, B1>0), 1, 0)');
+        expect(autoCloseFormula('=SUM(A1:A10)')).toBe('=SUM(A1:A10)');
+        expect(autoCloseFormula('Hello world')).toBe('Hello world');
     });
 });
