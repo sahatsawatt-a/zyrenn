@@ -45,7 +45,7 @@ class EditSpreadsheet extends DriveTool
         $file = $this->findFile($owner, $validated['ref_id']);
 
         if (! $file) {
-            return Response::error("File {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         if (! DriveSheets::wanted($file)) {

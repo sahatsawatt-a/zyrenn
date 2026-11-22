@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools\Notes;
 
 use App\Mcp\Tools\NoteTool;
-use App\Models\Note\Note;
 use App\Models\Note\NoteVersion;
 use App\Support\Live\Collab;
 use App\Support\Note\NoteBlocks;
@@ -32,14 +31,10 @@ class ListNoteVersions extends NoteTool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $owner = $this->targetOwner($request);
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
+        $note = $this->asked($request);
 
-        /** @var Note|null $note */
-        $note = $this->find($owner, $validated['ref_id']);
-
-        if (! $note) {
-            return $this->notFound($validated['ref_id']);
+        if ($note instanceof Response) {
+            return $note;
         }
 
         Collab::flush($note);

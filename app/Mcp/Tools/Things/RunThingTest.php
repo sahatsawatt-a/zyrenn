@@ -30,7 +30,7 @@ class RunThingTest extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'part' => $schema->string()->max(24)->description('The part to test, by name; all of them when left out.'),
             'ready' => $schema->boolean()->description('Whatever a test moves is clear (and a pump\'s outlet in a pot): needed to move one.'),
             'wait' => $schema->boolean()->description('Wait for the results (true when left out).'),
@@ -49,7 +49,7 @@ class RunThingTest extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         try {

@@ -482,7 +482,7 @@ class Deck
 
             if ($formula !== '') {
                 $under = collect($layout['parts'])->first(fn (array $part) => in_array($part['slot'], self::FORMULA_UNDER, true))
-                    ?? (($layout['id'] ?? null) === 'title-only' ? ['slot' => '', 'x' => 56, 'y' => 124, 'width' => 848, 'height' => 360] : null);
+                    ?? ($layout['id'] === 'title-only' ? ['slot' => '', 'x' => 56, 'y' => 124, 'width' => 848, 'height' => 360] : null);
             }
 
             $shared = $under !== null && $under['slot'] !== '' && $words($under['slot']) !== '';

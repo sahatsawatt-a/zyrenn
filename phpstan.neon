@@ -11,3 +11,8 @@ parameters:
         - routes/
 
     level: 7
+
+    # A model's casts() is declared array<string, string>, so without this a
+    # column cast there but not named in the model's @property lines is read
+    # as its migration's type: a timestamp as a string, jsonb as a string
+    parseModelCastsMethod: true

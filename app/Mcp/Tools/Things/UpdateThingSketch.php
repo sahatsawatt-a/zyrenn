@@ -31,7 +31,7 @@ class UpdateThingSketch extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'own' => $schema->object()->description('The expert\'s code by place: "includes", "globals", "setup", "loop", "told". Places left out stay as they are.'),
             'sketch' => $schema->string()->description('The whole sketch as shown, edited between its "your own" marks (or anywhere, with "as_own").'),
             'libraries' => $schema->array()->items($schema->string())->description('The libraries it uses beyond the compiler\'s own, from the Arduino library list: "Adafruit SSD1306", or "Adafruit SSD1306@2.5.13" for that version (get-thing-sketch "find_library" finds them). Installed when it compiles. Replaces its list; [] for none.'),
@@ -54,7 +54,7 @@ class UpdateThingSketch extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         $network = Network::here();

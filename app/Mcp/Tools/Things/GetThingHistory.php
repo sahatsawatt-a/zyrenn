@@ -25,7 +25,7 @@ class GetThingHistory extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'reading' => $schema->string()->max(64)->description('The reading, by its path: "sensors.soil".'),
             'span' => $schema->string()->enum(array_keys(ThingHistory::SPANS))->description('The last hour, day or week.'),
             'from' => $schema->string()->description('From when, ISO 8601, in place of "span".'),
@@ -47,7 +47,7 @@ class GetThingHistory extends ThingTool
         $thing = $this->thing($this->targetOwner($request), $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         if (! ThingHistory::ready()) {

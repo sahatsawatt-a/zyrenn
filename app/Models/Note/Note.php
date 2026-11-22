@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
 use App\Models\Concerns\HasSnippet;
 use App\Models\Concerns\RecordsEditor;
+use App\Models\Concerns\SharedByLink;
 use App\Models\Concerns\TellsLists;
 use App\Support\Live\Collab;
 use App\Support\Live\Live;
@@ -39,6 +40,7 @@ use Illuminate\Support\Facades\Context;
  * @property string|null $saved_via how what it says was last saved (NoteVersion::VIAS)
  * @property string|null $share_token the secret in its public link, while anyone with it may read it
  * @property Carbon|null $shared_at
+ * @property array{header: string, footer: string, numbers: bool}|null $pdf_margins its PDF's own header and footer, and page numbers; null as usual (NotePdfMarginsController)
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -53,7 +55,7 @@ class Note extends Model
     private const SHARED = ['content', 'title', 'is_wide'];
 
     /** @use HasFactory<NoteFactory> */
-    use BelongsToOwner, HasFactory, HasRefId, HasSnippet, RecordsEditor, TellsLists;
+    use BelongsToOwner, HasFactory, HasRefId, HasSnippet, RecordsEditor, SharedByLink, TellsLists;
 
     /**
      * Mirror the column defaults so new instances match what the database stores.

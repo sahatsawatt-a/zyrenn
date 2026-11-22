@@ -172,6 +172,34 @@ class ChatRoom extends Model
     }
 
     /**
+     * A person's own room kept under a key -- their "Workflow alerts",
+     * "Browser check alerts", "Thing alerts" -- made the first time it is
+     * asked for, by `$title`.
+     */
+    public static function personal(User $user, string $key, string $title): self
+    {
+        $found = $user->chatRooms()->where('external_key', $key)->first();
+
+        if ($found !== null) {
+            return $found;
+        }
+
+        try {
+            $room = new self;
+            $room->kind = self::PERSONAL;
+            $room->user_id = $user->id;
+            $room->title = $title;
+            $room->external_key = $key;
+            $room->save();
+
+            return $room;
+        } catch (UniqueConstraintViolationException) {
+            // Asked for twice at once; the other one made it
+            return $user->chatRooms()->where('external_key', $key)->firstOrFail();
+        }
+    }
+
+    /**
      * Start a group in a project, with whoever started it and the people they chose.
      *
      * @param  iterable<int>  $people  ids of others in the project

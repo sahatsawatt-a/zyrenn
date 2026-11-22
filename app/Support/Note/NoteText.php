@@ -2,13 +2,11 @@
 
 namespace App\Support\Note;
 
-use App\Models\Exercise\Exercise;
 use App\Models\Note\Note;
 use App\Models\User;
-use App\Support\Exercise\Portable;
 use App\Support\Formula\NoteValues;
+use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Markdown\TiptapToMarkdown;
-use Illuminate\Support\Facades\Gate;
 
 /**
  * A note as a plain text file, to read anywhere: its title, then its words
@@ -64,8 +62,8 @@ final class NoteText
 
             $language = ($child['type'] ?? '') === 'codeBlock' ? ($child['attrs']['language'] ?? null) : null;
             $blocks = match ($language) {
-                'quiz' => Quiz::portable(self::textOf($child)),
-                NoteExercises::LANGUAGE => $this->exercise($child),
+                'quiz' => Quiz::portable(TiptapMarkdown::codeText($child)),
+                NoteExercises::LANGUAGE => NoteExercises::writtenOut($child, $this->user),
                 default => null,
             };
 
@@ -79,33 +77,5 @@ final class NoteText
         $node['content'] = $content;
 
         return $node;
-    }
-
-    /**
-     * An exercise's questions, and their answers for one who may change it.
-     *
-     * @param  array<string, mixed>  $node
-     * @return list<array<string, mixed>>|null
-     */
-    private function exercise(array $node): ?array
-    {
-        $ref = NoteExercises::refOf(self::textOf($node));
-        $exercise = $ref === null ? null : Exercise::query()->where('ref_id', $ref)->first();
-
-        if (! $exercise || Gate::forUser($this->user)->denies('view', $exercise)) {
-            return null;
-        }
-
-        return Portable::blocks($exercise, Gate::forUser($this->user)->allows('update', $exercise));
-    }
-
-    /**
-     * The words a code block holds.
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private static function textOf(array $node): string
-    {
-        return implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? []));
     }
 }

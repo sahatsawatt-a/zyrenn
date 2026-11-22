@@ -24,7 +24,7 @@ class UpdateNote extends NoteTool
             'title' => $schema->string()->max(255)->description('New title.'),
             'markdown' => $schema->string()->description('New body as Markdown; replaces the existing content.'),
             'is_wide' => $schema->boolean()->description('Use the full-width page layout.'),
-            'folder' => $this->folderArgument($schema, 'Move the note to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
             'base' => $this->sinceArgument($schema, 'The note as you read it: if it changed since, nothing is written and what changed is answered instead.'),
         ];
     }
@@ -71,9 +71,7 @@ class UpdateNote extends NoteTool
             $note->is_wide = $validated['is_wide'];
         }
 
-        if (array_key_exists('folder', $validated)) {
-            $note->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($note, $owner, $validated, $user);
 
         $note->save();
 

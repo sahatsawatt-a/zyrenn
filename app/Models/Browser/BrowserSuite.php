@@ -38,7 +38,7 @@ use Illuminate\Validation\Rule;
  * @property string $title
  * @property list<array{id: string, title: string, size?: string, as?: string, fresh?: bool, microphone?: string, device?: string, log_tag?: string, steps: list<array<string, string>>}> $checks
  * @property int $version
- * @property array{every?: string, at?: string, zone?: string, tickets?: bool, retries?: int, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}, local?: bool}|null $settings
+ * @property array{every?: string, at?: string, zone?: string, tickets?: bool, alert?: bool, retries?: int, sign_ins?: list<array{name: string, check: string}>, limits?: array{step?: int, check?: int}, local?: bool}|null $settings
  * @property list<array{name: string, value: string}>|null $secret_values
  * @property CarbonInterface|null $next_run_at
  * @property Carbon|null $created_at

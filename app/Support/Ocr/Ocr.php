@@ -35,31 +35,7 @@ final class Ocr
      */
     public static function read(string $path, string $name, string $lang = 'tha+eng', int $pages = 5): array
     {
-        if (! self::on()) {
-            throw new RuntimeException('Reading text is not set up on this machine');
-        }
-
-        $file = fopen($path, 'r') ?: throw new RuntimeException('The file could not be read');
-
-        try {
-            $response = Http::timeout(300)->connectTimeout(5)
-                ->attach('file', $file, $name)
-                ->post(rtrim((string) config('services.ocr.url'), '/').'/read', ['lang' => $lang, 'pages' => $pages]);
-        } catch (ConnectionException) {
-            throw new RuntimeException('The text reader is not running');
-        } finally {
-            if (is_resource($file)) {
-                fclose($file);
-            }
-        }
-
-        if (! $response->successful()) {
-            $said = $response->json('error');
-
-            throw new RuntimeException(is_string($said) && $said !== '' ? $said : 'The text reader answered '.$response->status());
-        }
-
-        return (array) $response->json();
+        return self::send('/read', $path, $name, 300, ['lang' => $lang, 'pages' => $pages]);
     }
 
     /** How long a whole PDF may take: its text and pictures, no OCR -- seconds, a long one a minute. */
@@ -78,31 +54,7 @@ final class Ocr
      */
     public static function extract(string $path, string $name): array
     {
-        if (! self::on()) {
-            throw new RuntimeException('Reading text is not set up on this machine');
-        }
-
-        $file = fopen($path, 'r') ?: throw new RuntimeException('The file could not be read');
-
-        try {
-            $response = Http::timeout(self::EXTRACT_TIMEOUT)->connectTimeout(5)
-                ->attach('file', $file, $name)
-                ->post(self::url('/extract'));
-        } catch (ConnectionException) {
-            throw new RuntimeException('The text reader is not running');
-        } finally {
-            if (is_resource($file)) {
-                fclose($file);
-            }
-        }
-
-        if (! $response->successful()) {
-            $said = $response->json('error');
-
-            throw new RuntimeException(is_string($said) && $said !== '' ? $said : 'The text reader answered '.$response->status());
-        }
-
-        return (array) $response->json();
+        return self::send('/extract', $path, $name, self::EXTRACT_TIMEOUT);
     }
 
     /**
@@ -127,6 +79,44 @@ final class Ocr
     public static function forgetExtract(string $extract): void
     {
         rescue(fn () => Http::timeout(10)->connectTimeout(5)->delete(self::url("/extracts/{$extract}")), report: false);
+    }
+
+    /**
+     * The file at `$path` sent to one of its addresses, and what it answered;
+     * that it is off, couldn't be reached or what it said went wrong, thrown.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     *
+     * @throws RuntimeException
+     */
+    private static function send(string $to, string $path, string $name, int $timeout, array $data = []): array
+    {
+        if (! self::on()) {
+            throw new RuntimeException('Reading text is not set up on this machine');
+        }
+
+        $file = fopen($path, 'r') ?: throw new RuntimeException('The file could not be read');
+
+        try {
+            $response = Http::timeout($timeout)->connectTimeout(5)
+                ->attach('file', $file, $name)
+                ->post(self::url($to), $data);
+        } catch (ConnectionException) {
+            throw new RuntimeException('The text reader is not running');
+        } finally {
+            if (is_resource($file)) {
+                fclose($file);
+            }
+        }
+
+        if (! $response->successful()) {
+            $said = $response->json('error');
+
+            throw new RuntimeException(is_string($said) && $said !== '' ? $said : 'The text reader answered '.$response->status());
+        }
+
+        return (array) $response->json();
     }
 
     private static function url(string $path): string

@@ -22,19 +22,16 @@ trait DeletesThing
 
     public function handle(Request $request): Response
     {
-        $owner = $this->targetOwner($request, changes: true);
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
+        $thing = $this->asked($request, changes: true);
 
-        $thing = $this->find($owner, $validated['ref_id']);
-
-        if (! $thing) {
-            return $this->notFound($validated['ref_id']);
+        if ($thing instanceof Response) {
+            return $thing;
         }
 
         $this->deleting($thing, $request);
         $title = $thing->getAttribute('title') ?: 'Untitled';
         $thing->delete();
 
-        return Response::text("Deleted {$this->noun()} {$validated['ref_id']} (\"{$title}\").");
+        return Response::text("Deleted {$this->noun()} {$thing->getAttribute('ref_id')} (\"{$title}\").");
     }
 }

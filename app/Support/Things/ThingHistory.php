@@ -122,8 +122,8 @@ final class ThingHistory
             return [];
         }
 
-        return DB::table('thing_readings')->where('thing_id', $thing->id)->where('minute', '>=', $from->toDateTimeString())
-            ->distinct()->orderBy('path')->pluck('path')->map(fn (mixed $path) => (string) $path)->values()->all();
+        return array_values(DB::table('thing_readings')->where('thing_id', $thing->id)->where('minute', '>=', $from->toDateTimeString())
+            ->distinct()->orderBy('path')->pluck('path')->map(fn (mixed $path) => (string) $path)->all());
     }
 
     /**

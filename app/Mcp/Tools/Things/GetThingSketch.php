@@ -33,7 +33,7 @@ class GetThingSketch extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'find_library' => $schema->string()->max(60)->description('Words to look for in the Arduino library list ("ssd1306", "bme280"): the first 20, with their latest version.'),
         ];
     }
@@ -44,7 +44,7 @@ class GetThingSketch extends ThingTool
         $thing = $this->thing($this->targetOwner($request), $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         try {

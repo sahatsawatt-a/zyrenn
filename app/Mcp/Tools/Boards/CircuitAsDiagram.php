@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools\Boards;
 
 use App\Mcp\Tools\BoardTool;
-use App\Models\Board\Board;
 use App\Support\Board\BoardItemProblem;
 use App\Support\Board\Breadboard;
 use App\Support\Live\Collab;
@@ -32,17 +31,10 @@ class CircuitAsDiagram extends BoardTool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $owner = $this->targetOwner($request);
+        $board = $this->asked($request);
 
-        $validated = $request->validate([
-            'ref_id' => ['required', 'string', 'max:16'],
-        ]);
-
-        /** @var Board|null $board */
-        $board = $this->find($owner, $validated['ref_id']);
-
-        if (! $board) {
-            return $this->notFound($validated['ref_id']);
+        if ($board instanceof Response) {
+            return $board;
         }
 
         // Open and being wired: read what everyone has built

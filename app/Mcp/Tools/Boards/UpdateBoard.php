@@ -67,7 +67,7 @@ class UpdateBoard extends BoardTool
             'deck' => $this->deckArgument($schema),
             'restyle' => $schema->boolean()->description('Put every slide in the deck\'s look, as the deck panel\'s "Put every slide in this look" does: each frame in its kind\'s background (a designed theme has its own for the title slide, a section\'s first slide and the rest), the words written on it in its typefaces and colours, and lines that would vanish on the new background in its ink. Shapes and pictures keep their colours. Send with "deck" to change the theme and restyle at once.'),
             'add_slides' => $this->slidesArgument($schema, 'Slides to add after the last frame, in order, each laid out from a layout in the deck\'s look.'),
-            'folder' => $this->folderArgument($schema, 'Move the board to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
         ];
     }
 
@@ -77,9 +77,7 @@ class UpdateBoard extends BoardTool
         $owner = $this->targetOwner($request, changes: true);
 
         $validated = $request->validate([
-            'ref_id' => ['required', 'string', 'max:16'],
-            'title' => ['sometimes', 'string', 'max:255'],
-            'folder' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            ...$this->updateRules(),
             'delete_items' => ['sometimes', 'array', 'max:'.self::MAX_ITEMS],
             'delete_items.*' => ['string', 'max:64'],
             'delete_frames' => ['sometimes', 'array', 'max:'.self::MAX_ITEMS],
@@ -268,9 +266,7 @@ class UpdateBoard extends BoardTool
             $board->title = $validated['title'];
         }
 
-        if (array_key_exists('folder', $validated)) {
-            $board->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($board, $owner, $validated, $user);
 
         $board->save();
 

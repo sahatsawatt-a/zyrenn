@@ -167,11 +167,13 @@ final class FilmFrames
         }, $pictures);
         $first = collect($images)->first(fn ($image) => $image !== null);
 
-        if ($first === null) {
+        // None given, or none of them drawn
+        if ($images === [] || $first === null) {
             throw new RuntimeException('None of the film could be drawn.');
         }
 
-        $height = (int) round(imagesy($first) * self::WIDTH / imagesx($first));
+        // A picture far wider than it is tall is still a pixel high
+        $height = max(1, (int) round(imagesy($first) * self::WIDTH / imagesx($first)));
         $strip = imagecreatetruecolor(self::WIDTH * count($images), $height);
         imagefill($strip, 0, 0, (int) imagecolorallocate($strip, 200, 200, 200));
 
@@ -205,7 +207,7 @@ final class FilmFrames
 
         // The media service away, or the film unreadable: none, the run as it was
         try {
-            $times = self::times((float) (Media::probe($film)['duration'] ?? 0));
+            $times = self::times((float) Media::probe($film)['duration']);
             $strip = $times === [] ? null : self::joined(Media::frames($film, $times, self::WIDTH));
         } catch (Throwable $problem) {
             report($problem);

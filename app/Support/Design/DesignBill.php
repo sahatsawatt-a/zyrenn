@@ -25,8 +25,10 @@ final class DesignBill
         $values = ['pi' => M_PI, 'e' => M_E];
         $scope = new class($values) implements Scope
         {
-            /** @param  array<string, float>  $values */
-            public function __construct(public array $values) {}
+            public function __construct(
+                /** @var array<string, float> */
+                public array $values,
+            ) {}
 
             public function lookup(string $name): mixed
             {

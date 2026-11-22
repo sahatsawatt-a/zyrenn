@@ -19,7 +19,6 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
@@ -44,9 +43,7 @@ class ExerciseShareController extends Controller
     {
         Gate::authorize('update', $exercise);
 
-        if ($exercise->share_token === null) {
-            $exercise->forceFill(['share_token' => Str::random(40), 'shared_at' => now()])->saveQuietly();
-        }
+        $exercise->share(true);
 
         return response()->json(['url' => $exercise->shareUrl()]);
     }
@@ -56,7 +53,7 @@ class ExerciseShareController extends Controller
     {
         Gate::authorize('update', $exercise);
 
-        $exercise->forceFill(['share_token' => null, 'shared_at' => null])->saveQuietly();
+        $exercise->share(false);
 
         return response()->json(['url' => null]);
     }

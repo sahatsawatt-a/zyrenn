@@ -26,7 +26,7 @@ class SaveThingAlert extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'alert' => $schema->object()->description('The alert, as above; with "id" to replace that one.'),
             'remove' => $schema->string()->max(16)->description('An alert to take away, by id.'),
         ];
@@ -43,7 +43,7 @@ class SaveThingAlert extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         $alerts = array_map(fn (array $alert) => array_diff_key($alert, ['state' => true]), ThingAlerts::of($thing));

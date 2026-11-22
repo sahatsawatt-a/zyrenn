@@ -50,7 +50,7 @@ class SaveAgent extends AgentTool
             $agent = $this->agent($owner, $validated['ref_id']);
 
             if ($agent === null) {
-                return Response::error("Agent {$validated['ref_id']} was not found.");
+                return $this->notFound($validated['ref_id']);
             }
         } else {
             $preset = isset($validated['preset']) ? Presets::all()[$validated['preset']] : null;
@@ -76,29 +76,17 @@ class SaveAgent extends AgentTool
             $agent->update(['name' => trim($validated['name'])]);
         }
 
-        if (array_key_exists('connection', $validated)) {
-            $changes['connection_id'] = $validated['connection'] === null ? null : $owner->connections()->ai()->where('ref_id', $validated['connection'])->value('id');
+        $asked = Agent::changesAsked($validated, $owner);
 
-            if ($validated['connection'] !== null && $changes['connection_id'] === null) {
-                return Response::error("{$validated['connection']} is not an AI connection here: see list-connections.");
-            }
+        if ($asked === 'connection') {
+            return Response::error("{$validated['connection']} is not an AI connection here: see list-connections.");
         }
 
-        if (array_key_exists('model', $validated)) {
-            $changes['model'] = filled($validated['model']) ? trim($validated['model']) : null;
+        if ($asked === 'knowledge') {
+            return Response::error("{$validated['knowledge']} is not a knowledge base here: see list-knowledge.");
         }
 
-        if (array_key_exists('instructions', $validated)) {
-            $changes['instructions'] = (string) $validated['instructions'];
-        }
-
-        if (array_key_exists('knowledge', $validated)) {
-            $changes['knowledge_base_id'] = $validated['knowledge'] === null ? null : KnowledgeBase::query()->of($owner)->where('ref_id', $validated['knowledge'])->value('id');
-
-            if ($validated['knowledge'] !== null && $changes['knowledge_base_id'] === null) {
-                return Response::error("{$validated['knowledge']} is not a knowledge base here: see list-knowledge.");
-            }
-        }
+        $changes = [...$changes, ...$asked];
 
         if ($changes !== []) {
             $agent->change($changes, $user, $validated['note'] ?? null);

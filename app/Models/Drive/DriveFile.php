@@ -55,6 +55,8 @@ use Illuminate\Support\Str;
  * @property int|null $source_id
  * @property int|null $edits_count
  * @property array<string, mixed>|null $edit
+ * @property string|null $share_token the secret in its link for anyone, while it is shared (shared())
+ * @property Carbon|null $share_until when that link stops working; null for no end
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at

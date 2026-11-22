@@ -161,6 +161,22 @@ class CronSaidTest extends TestCase
         }
     }
 
+    public function test_a_span_that_runs_backwards_isnt_a_schedule()
+    {
+        // CronExpression lets these through but never runs them, and throws
+        // when asked for their next time; the words once threw on the first
+        foreach (['30-12/5 9 * * *', '0 9-5 * * *', '0 9 * * 5-1', '0 9 31-1 * *'] as $line) {
+            $this->assertFalse(CronSaid::valid($line), $line);
+            $of = CronSaid::of($line);
+            $this->assertFalse($of['valid'], $line);
+            $this->assertStringStartsWith('Not a schedule yet', $of['said']);
+        }
+
+        // Asked for in words all the same, it is said part by part
+        $this->assertSame('Minute 30-12/5, hour 9, day *, month *, weekday *', CronSaid::words('30-12/5 9 * * *'));
+        $this->assertSame('Minute 0, hour 9-5, day *, month *, weekday *', CronSaid::words('0 9-5 * * *'));
+    }
+
     public function test_asked_for_by_the_editor()
     {
         $this->actingAs(User::factory()->create())

@@ -102,7 +102,7 @@ class UpdateTrip extends TripTool
             'delete_stays' => $schema->array()->max(TripDocument::MAX_STAYS)->items($schema->string()->max(32)),
             'set_rides' => $schema->array()->max(TripDocument::MAX_LEGS)->items($ride(true)),
             'clear_rides' => $schema->array()->max(TripDocument::MAX_LEGS)->items($ride(false)),
-            'folder' => $this->folderArgument($schema, 'Move the trip to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
         ];
     }
 
@@ -113,9 +113,7 @@ class UpdateTrip extends TripTool
 
         $day = ['nullable', 'max:32'];
         $validated = $request->validate([
-            'ref_id' => ['required', 'string', 'max:16'],
-            'title' => ['sometimes', 'string', 'max:255'],
-            'folder' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            ...$this->updateRules(),
             'start_date' => ['sometimes', 'date_format:Y-m-d'],
             'currency' => ['sometimes', 'nullable', 'string', 'max:8'],
             'rates' => ['sometimes', 'array', 'max:10'],
@@ -186,9 +184,7 @@ class UpdateTrip extends TripTool
 
         $trip->fill(['content' => $doc, ...array_intersect_key($validated, ['title' => true])]);
 
-        if (array_key_exists('folder', $validated)) {
-            $trip->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($trip, $owner, $validated, $user);
 
         $trip->save();
 

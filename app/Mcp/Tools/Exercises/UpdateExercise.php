@@ -39,7 +39,7 @@ class UpdateExercise extends ExerciseTool
                 'after' => $schema->string()->max(24)->description('The id it goes after; null for the top.'),
             ]))->description('Questions to move, in turn.'),
             'settings' => $this->settingsArgument($schema),
-            'folder' => $this->folderArgument($schema, 'Move the exercise to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
         ];
     }
 
@@ -139,21 +139,9 @@ class UpdateExercise extends ExerciseTool
 
         $exercise->questions = $cleaned;
 
-        if (array_key_exists('title', $validated)) {
-            $exercise->title = $validated['title'];
-        }
+        $exercise->applyEdits($validated);
 
-        if (array_key_exists('intro', $validated)) {
-            $exercise->intro = (string) $validated['intro'];
-        }
-
-        if (array_key_exists('settings', $validated)) {
-            $exercise->settings = Settings::of([...$exercise->rules(), ...$validated['settings']]);
-        }
-
-        if (array_key_exists('folder', $validated)) {
-            $exercise->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($exercise, $owner, $validated, $user);
 
         $exercise->save();
 

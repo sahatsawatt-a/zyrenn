@@ -4,11 +4,13 @@ namespace App\Mcp\Tools;
 
 use App\Models\Folder;
 use App\Models\Owner;
+use App\Models\User;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
 use Illuminate\Support\Str;
+use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
 
 /**
@@ -82,11 +84,65 @@ abstract class FiledTool extends ScopedTool
     }
 
     /**
+     * The one a tool asks for by its "ref_id" alone, among whose the call is
+     * about -- one it changes, when `$changes` -- or the answer that it isn't
+     * there. Whose it is comes first, then the ref_id, so a call wrong in
+     * both hears of the project.
+     *
+     * @return TThing|Response
+     */
+    protected function asked(Request $request, bool $changes = false): Model|Response
+    {
+        $owner = $this->targetOwner($request, $changes);
+        $refId = $request->validate(['ref_id' => ['required', 'string', 'max:16']])['ref_id'];
+
+        return $this->find($owner, $refId) ?? $this->notFound($refId);
+    }
+
+    /**
      * Schema for the reference argument of a tool about one of them.
      */
     protected function refIdArgument(JsonSchema $schema): Type
     {
         return $schema->string()->description("The {$this->noun()}'s ref_id (shown on its page, e.g. \"k3x9m2p7qa\").")->required();
+    }
+
+    /**
+     * Schema for the folder an update moves one to.
+     */
+    protected function moveArgument(JsonSchema $schema): Type
+    {
+        return $this->folderArgument($schema, "Move the {$this->noun()} to this folder; folders that don't exist yet are created.");
+    }
+
+    /**
+     * The rules an update starts with: which one, and its new title and
+     * folder when they change.
+     *
+     * @return array<string, list<string>>
+     */
+    protected function updateRules(): array
+    {
+        return [
+            'ref_id' => ['required', 'string', 'max:16'],
+            'title' => ['sometimes', 'string', 'max:255'],
+            'folder' => ['sometimes', 'nullable', 'string', 'max:1000'],
+        ];
+    }
+
+    /**
+     * Moves one to the folder an update names, made along with any missing
+     * on the way ("" or null: the top level) -- when it names one. Not saved
+     * yet.
+     *
+     * @param  TThing  $thing
+     * @param  array<string, mixed>  $validated
+     */
+    protected function refile(Model $thing, Owner $owner, array $validated, User $by): void
+    {
+        if (array_key_exists('folder', $validated)) {
+            $thing->setAttribute('folder_id', $this->ensureFolderAt($owner, $validated['folder'] ?? '', $by)?->getKey());
+        }
     }
 
     /**

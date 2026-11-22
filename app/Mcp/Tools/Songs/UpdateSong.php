@@ -68,7 +68,7 @@ class UpdateSong extends SongTool
             'sections' => $schema->array()->description('Its sections in place of what it has: [{"bar": 1, "name": "Intro"}, {"bar": 5, "name": "Verse"}, ...].'),
             'copy' => $schema->object()->description('Bars copied: {"from_bar", "to_bar", "to": the bar they go to, "times": how many times over (1), "tracks": [ids] (all if left out)}; what was there is replaced, and the song made longer if need be. Done after "tracks".'),
             'lyrics' => $schema->object()->description('{"set": [LINE, ...]} in place of all its lines, {"add": [...]} more, or {"remove": {"from": BEAT, "to": BEAT}}.'),
-            'folder' => $this->folderArgument($schema, 'Move the song to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
         ];
     }
 
@@ -183,9 +183,7 @@ class UpdateSong extends SongTool
             $song->title = $validated['title'];
         }
 
-        if (array_key_exists('folder', $validated)) {
-            $song->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($song, $owner, $validated, $user);
 
         $song->content = SongContent::clean($content);
         $song->save();

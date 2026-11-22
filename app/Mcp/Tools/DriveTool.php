@@ -10,6 +10,7 @@ use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Response;
 
 /**
  * Base for the Drive tools shared by both MCP servers. The user scoping and
@@ -33,6 +34,11 @@ abstract class DriveTool extends ScopedTool
     protected function findFile(Owner $owner, string $refId): ?DriveFile
     {
         return $owner->driveFiles()->where('ref_id', $refId)->first();
+    }
+
+    protected function notFound(string $refId): Response
+    {
+        return Response::error("File {$refId} was not found.");
     }
 
     /**

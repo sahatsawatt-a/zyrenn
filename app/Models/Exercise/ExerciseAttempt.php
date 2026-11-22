@@ -24,6 +24,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed> $answers
  * @property array<string, mixed> $marks by question id {right, points}: "right" is wholly right, "points" may be part of its points (Support\Exercise\PartialMarks); and under REGRADES, what it was before each regrade (questionMarks() for the marks alone)
  * @property array<string, array<string, mixed>>|null $drawn the values its changing questions came out with, by question id
+ * @property array{reveal?: string, picked?: list<string>, focus?: true}|null $choices made when it started (Attempts::start): when its answers show, the questions it asks when only some, and whether it is practice of those missed
  * @property int $seed
  * @property int $score
  * @property int $total

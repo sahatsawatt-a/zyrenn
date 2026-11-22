@@ -86,7 +86,7 @@ final class Results
                 // How many had each blank right
                 ...($question['kind'] === 'blanks' ? ['blanks' => array_map(
                     fn (int $at) => ['right' => count(array_filter($people, fn (array $person) => $person['blanks'][$question['id']]['right'][$at] ?? false))],
-                    array_keys($question['blanks']),
+                    array_keys(Blanks::settings($question)),
                 )] : []),
             ];
         }, $exercise->live(), array_keys($exercise->live()));

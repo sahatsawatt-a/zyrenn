@@ -344,6 +344,14 @@ class TripDocument
         return 1.0;
     }
 
+    /**
+     * The first `$max` of a list, each made by `$each`; one it makes nothing of is left out.
+     *
+     * @template T
+     *
+     * @param  callable(array<mixed>): (T|null)  $each
+     * @return list<T>
+     */
     private static function listOf(mixed $items, int $max, callable $each): array
     {
         if (! is_array($items)) {

@@ -337,13 +337,10 @@ final class OracleCall implements Step
         }
 
         if ($response->successful()) {
-            $body = $response->json();
-
-            return is_array($body) ? $body : [];
+            return ServiceCalls::body($response);
         }
 
-        $said = $response->json('message');
-        $said = is_string($said) ? $said : "nothing it could be read by ({$response->status()}).";
+        $said = ServiceCalls::said($response);
 
         throw match (true) {
             $response->status() === 401 => new StepFailed("Oracle Cloud refused the API key: {$said} The fingerprint, the OCIDs and the private key have to be the same key's."),

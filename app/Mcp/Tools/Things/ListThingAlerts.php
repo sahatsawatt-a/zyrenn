@@ -18,17 +18,16 @@ class ListThingAlerts extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
         ];
     }
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
-        $thing = $this->thing($this->targetOwner($request), $validated['ref_id']);
+        $thing = $this->asked($request);
 
-        if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+        if ($thing instanceof Response) {
+            return $thing;
         }
 
         return Response::structured(['ref_id' => $thing->ref_id, ...ThingAlertController::shown($thing)]);

@@ -2,6 +2,12 @@
 
 namespace App\Support\Note;
 
+use App\Models\Exercise\Exercise;
+use App\Models\User;
+use App\Support\Exercise\Portable;
+use App\Support\Markdown\TiptapMarkdown;
+use Illuminate\Support\Facades\Gate;
+
 /**
  * An exercise shown in a note: a ```exercise block naming it by its
  * ref_id, "ref: k3x9m2p7qa", and its title for whoever reads the Markdown,
@@ -20,6 +26,27 @@ final class NoteExercises
     }
 
     /**
+     * A block's exercise as its questions, then -- for whoever may change
+     * it -- their answers, as a note exported or written out as text shows
+     * it; null, to keep the block as it is, when there is no such exercise
+     * for `$user` to see.
+     *
+     * @param  array<string, mixed>  $node
+     * @return list<array<string, mixed>>|null
+     */
+    public static function writtenOut(array $node, User $user): ?array
+    {
+        $ref = self::refOf(TiptapMarkdown::codeText($node));
+        $exercise = $ref === null ? null : Exercise::query()->where('ref_id', $ref)->first();
+
+        if (! $exercise || Gate::forUser($user)->denies('view', $exercise)) {
+            return null;
+        }
+
+        return Portable::blocks($exercise, Gate::forUser($user)->allows('update', $exercise));
+    }
+
+    /**
      * Every exercise a note's content shows, by ref_id.
      *
      * @param  array<string, mixed>|null  $node
@@ -32,7 +59,7 @@ final class NoteExercises
         }
 
         if (($node['type'] ?? '') === 'codeBlock' && ($node['attrs']['language'] ?? null) === self::LANGUAGE) {
-            $ref = self::refOf(implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? [])));
+            $ref = self::refOf(TiptapMarkdown::codeText($node));
 
             return $ref === null ? [] : [$ref];
         }

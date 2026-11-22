@@ -2,6 +2,8 @@
 
 namespace App\Support\Note;
 
+use App\Support\Markdown\TiptapMarkdown;
+
 /**
  * A ```toc block: the note's headings, listed live. The note keeps only which
  * levels to show ("levels: 1-3"), never the headings, so nothing written can
@@ -141,7 +143,7 @@ final class NoteToc
             }
 
             if (($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === self::LANGUAGE) {
-                array_push($content, ...self::listFor(self::source($child), $headings, $links));
+                array_push($content, ...self::listFor(TiptapMarkdown::codeText($child), $headings, $links));
             } else {
                 $content[] = self::writtenOut($child, $headings, $links);
             }
@@ -245,15 +247,5 @@ final class NoteToc
             PageLinks::NODE => (string) (($attrs['text'] ?? '') ?: ($attrs['title'] ?? '')),
             default => implode('', array_map(fn ($child) => is_array($child) ? self::words($child) : '', $node['content'] ?? [])),
         };
-    }
-
-    /**
-     * The words a code block holds.
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private static function source(array $node): string
-    {
-        return implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? []));
     }
 }

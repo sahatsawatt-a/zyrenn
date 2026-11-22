@@ -106,27 +106,11 @@ class AgentController extends Controller
             $agent->update(['name' => trim($validated['name'])]);
         }
 
-        $changes = [];
-
-        if (array_key_exists('connection', $validated)) {
-            $changes['connection_id'] = $validated['connection'] === null ? null
-                : ($owner->connections()->ai()->where('ref_id', $validated['connection'])->value('id')
-                    ?? throw ValidationException::withMessages(['connection' => __('Choose one of these AI connections.')]));
-        }
-
-        if (array_key_exists('model', $validated)) {
-            $changes['model'] = filled($validated['model']) ? trim($validated['model']) : null;
-        }
-
-        if (array_key_exists('instructions', $validated)) {
-            $changes['instructions'] = (string) $validated['instructions'];
-        }
-
-        if (array_key_exists('knowledge', $validated)) {
-            $changes['knowledge_base_id'] = $validated['knowledge'] === null ? null
-                : (KnowledgeBase::query()->of($owner)->where('ref_id', $validated['knowledge'])->value('id')
-                    ?? throw ValidationException::withMessages(['knowledge' => __('Choose one of these knowledge bases.')]));
-        }
+        $changes = match ($asked = Agent::changesAsked($validated, $owner)) {
+            'connection' => throw ValidationException::withMessages(['connection' => __('Choose one of these AI connections.')]),
+            'knowledge' => throw ValidationException::withMessages(['knowledge' => __('Choose one of these knowledge bases.')]),
+            default => $asked,
+        };
 
         if (array_key_exists('tools', $validated)) {
             // Only what its owner's servers offer, each once, in a steady order

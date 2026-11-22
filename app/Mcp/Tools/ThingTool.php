@@ -5,6 +5,10 @@ namespace App\Mcp\Tools;
 use App\Models\Owner;
 use App\Models\Thing\Thing;
 use App\Support\Things\ThingParts;
+use Illuminate\Contracts\JsonSchema\JsonSchema;
+use Illuminate\JsonSchema\Types\Type;
+use Laravel\Mcp\Request;
+use Laravel\Mcp\Response;
 
 /**
  * A thing: a real board on the app's MQTT broker, told what to do on
@@ -15,6 +19,29 @@ abstract class ThingTool extends SpaceTool
     protected function thing(Owner $owner, string $refId): ?Thing
     {
         return Thing::query()->of($owner)->where('ref_id', $refId)->first();
+    }
+
+    /** Schema for the thing a tool is about. */
+    protected function refIdArgument(JsonSchema $schema): Type
+    {
+        return $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).');
+    }
+
+    protected function notFound(string $refId): Response
+    {
+        return Response::error("Thing {$refId} was not found.");
+    }
+
+    /**
+     * The thing a tool asks for by its "ref_id" alone, among whose the call
+     * is about, or the answer that it isn't there. The ref_id is checked
+     * before whose it is, as these tools always have.
+     */
+    protected function asked(Request $request): Thing|Response
+    {
+        $refId = $request->validate(['ref_id' => ['required', 'string', 'max:16']])['ref_id'];
+
+        return $this->thing($this->targetOwner($request), $refId) ?? $this->notFound($refId);
     }
 
     /**

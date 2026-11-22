@@ -30,4 +30,14 @@ class TiptapMarkdown
     {
         return (new MarkdownToTiptap)->convert($markdown);
     }
+
+    /**
+     * The words a code block holds, as written.
+     *
+     * @param  array<string, mixed>  $node
+     */
+    public static function codeText(array $node): string
+    {
+        return implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? []));
+    }
 }

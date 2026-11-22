@@ -107,9 +107,9 @@ final class Sheet
             return [];
         }
 
-        return array_map(
-            fn (array $row) => array_map(fn (?array $cell) => $csv ? ($cell['v'] ?? null) : Workbook::value($cell), $row),
+        return array_values(array_map(
+            fn (array $row) => array_values(array_map(fn (?array $cell) => $csv ? ($cell['v'] ?? null) : Workbook::value($cell), $row)),
             array_slice($sheet['grid'], 0, self::MOST + 50),
-        );
+        ));
     }
 }

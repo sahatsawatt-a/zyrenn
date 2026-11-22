@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools\Boards;
 
 use App\Mcp\Tools\BoardTool;
-use App\Models\Board\Board;
 use App\Models\Board\BoardVersion;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -27,14 +26,10 @@ class ListBoardVersions extends BoardTool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $owner = $this->targetOwner($request);
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
+        $board = $this->asked($request);
 
-        /** @var Board|null $board */
-        $board = $this->find($owner, $validated['ref_id']);
-
-        if (! $board) {
-            return $this->notFound($validated['ref_id']);
+        if ($board instanceof Response) {
+            return $board;
         }
 
         return Response::structured([

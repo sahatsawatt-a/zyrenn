@@ -6,6 +6,7 @@ use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
 use App\Models\Connection;
 use App\Models\Knowledge\KnowledgeBase;
+use App\Models\Owner;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
@@ -104,6 +105,48 @@ class Agent extends Model
         });
 
         return true;
+    }
+
+    /**
+     * What a save asks to change of what it is -- its AI connection and its
+     * knowledge base, each by ref_id among its owner's, its model and its
+     * instructions -- each only when it is sent: its page (AgentController)
+     * and save-agent alike. A ref_id that names none of the owner's comes
+     * back as which one it is, "connection" or "knowledge", for the caller
+     * to say so in its own way.
+     *
+     * @param  array<string, mixed>  $given
+     * @return array<string, mixed>|'connection'|'knowledge'
+     */
+    public static function changesAsked(array $given, Owner $owner): array|string
+    {
+        $changes = [];
+
+        if (array_key_exists('connection', $given)) {
+            $changes['connection_id'] = $given['connection'] === null ? null : $owner->connections()->ai()->where('ref_id', $given['connection'])->value('id');
+
+            if ($given['connection'] !== null && $changes['connection_id'] === null) {
+                return 'connection';
+            }
+        }
+
+        if (array_key_exists('model', $given)) {
+            $changes['model'] = filled($given['model']) ? trim($given['model']) : null;
+        }
+
+        if (array_key_exists('instructions', $given)) {
+            $changes['instructions'] = (string) $given['instructions'];
+        }
+
+        if (array_key_exists('knowledge', $given)) {
+            $changes['knowledge_base_id'] = $given['knowledge'] === null ? null : KnowledgeBase::query()->of($owner)->where('ref_id', $given['knowledge'])->value('id');
+
+            if ($given['knowledge'] !== null && $changes['knowledge_base_id'] === null) {
+                return 'knowledge';
+            }
+        }
+
+        return $changes;
     }
 
     /**

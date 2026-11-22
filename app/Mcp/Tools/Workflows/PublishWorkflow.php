@@ -27,14 +27,10 @@ class PublishWorkflow extends WorkflowTool
     public function handle(Request $request): Response|ResponseFactory
     {
         $user = $this->targetUser($request);
-        $owner = $this->targetOwner($request, changes: true);
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
+        $workflow = $this->asked($request, changes: true);
 
-        /** @var Workflow|null $workflow */
-        $workflow = $this->find($owner, $validated['ref_id']);
-
-        if (! $workflow) {
-            return $this->notFound($validated['ref_id']);
+        if ($workflow instanceof Response) {
+            return $workflow;
         }
 
         $problems = References::allProblems($workflow);

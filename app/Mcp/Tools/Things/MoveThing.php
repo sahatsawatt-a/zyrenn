@@ -23,7 +23,7 @@ class MoveThing extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'part' => $schema->string()->max(24)->required()->description('The output, by its part\'s name.'),
             'value' => $schema->number()->required()->description('Where to: an angle, a speed -1 to 1, or 0/1.'),
             'for' => $schema->integer()->enum(ThingMoves::FOR)->description('How long, s, then back to rest. 3 unless said.'),
@@ -42,7 +42,7 @@ class MoveThing extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         try {

@@ -7,7 +7,7 @@ use Illuminate\Http\Client\Response;
 
 /**
  * What the services' ...Call classes share in how they call: a JSON API
- * asked by method, and yes and no written out in a form.
+ * asked by method and its answer read, and yes and no written out in a form.
  */
 final class ServiceCalls
 {
@@ -25,6 +25,29 @@ final class ServiceCalls
             'DELETE' => $request->delete($url),
             default => $request->send($method, $url, ['json' => $data]),
         };
+    }
+
+    /**
+     * A JSON answer's body; [] for one that isn't an object or a list.
+     *
+     * @return array<mixed>
+     */
+    public static function body(Response $response): array
+    {
+        $body = $response->json();
+
+        return is_array($body) ? $body : [];
+    }
+
+    /**
+     * What a refusal said, from its JSON's "message" -- or that it said
+     * nothing it could be read by, and with what status.
+     */
+    public static function said(Response $response): string
+    {
+        $said = $response->json('message');
+
+        return is_string($said) ? $said : "nothing it could be read by ({$response->status()}).";
     }
 
     /**

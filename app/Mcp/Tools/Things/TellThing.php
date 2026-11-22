@@ -17,7 +17,7 @@ class TellThing extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'message' => $schema->object()->required()->description('What to tell it, e.g. {"set": {"arm": 90, "claw": 20}}.'),
         ];
     }
@@ -32,7 +32,7 @@ class TellThing extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         if (array_is_list($validated['message']) && $validated['message'] !== []) {

@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Models\Workflow\WorkflowNodeRun;
 use App\Models\Workflow\WorkflowRun;
 use App\Models\Workflow\WorkflowVersion;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -150,7 +149,7 @@ final class Alerts
             return;
         }
 
-        self::room($to)->messages()->create([
+        ChatRoom::personal($to, self::ROOM_KEY, 'Workflow alerts')->messages()->create([
             'role' => ChatMessage::WORKFLOW,
             'content' => $text,
             'meta' => [
@@ -181,27 +180,5 @@ final class Alerts
         $who = $run->actor();
 
         return $who !== null && $workflow->project instanceof Project && $workflow->project->roleOf($who) !== null ? $who : null;
-    }
-
-    private static function room(User $user): ChatRoom
-    {
-        $found = $user->chatRooms()->where('external_key', self::ROOM_KEY)->first();
-
-        if ($found !== null) {
-            return $found;
-        }
-
-        try {
-            $room = new ChatRoom;
-            $room->kind = ChatRoom::PERSONAL;
-            $room->user_id = $user->id;
-            $room->title = 'Workflow alerts';
-            $room->external_key = self::ROOM_KEY;
-            $room->save();
-
-            return $room;
-        } catch (UniqueConstraintViolationException) {
-            return $user->chatRooms()->where('external_key', self::ROOM_KEY)->firstOrFail();
-        }
     }
 }

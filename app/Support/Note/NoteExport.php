@@ -3,11 +3,9 @@
 namespace App\Support\Note;
 
 use App\Models\Drive\DriveFile;
-use App\Models\Exercise\Exercise;
 use App\Models\Note\Note;
 use App\Models\User;
 use App\Support\Chrome\Chrome;
-use App\Support\Exercise\Portable;
 use App\Support\Formula\NoteValues;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Markdown\TiptapToMarkdown;
@@ -369,7 +367,7 @@ class NoteExport
             foreach ($node['content'] as $child) {
                 // A quiz goes out as its questions, then their answers
                 $quiz = is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === 'quiz'
-                    ? Quiz::portable(self::textOf($child))
+                    ? Quiz::portable(TiptapMarkdown::codeText($child))
                     : null;
 
                 // A table shown in the note goes out as its rows, as a Markdown table (#82)
@@ -384,7 +382,7 @@ class NoteExport
 
                 // An exercise goes out as its questions, then their answers for those who may change it
                 $exercise = $quiz === null && is_array($child) && ($child['type'] ?? '') === 'codeBlock' && ($child['attrs']['language'] ?? null) === NoteExercises::LANGUAGE
-                    ? $this->exercise($child)
+                    ? NoteExercises::writtenOut($child, $this->user)
                     : null;
 
                 if ($model !== null) {
@@ -419,7 +417,7 @@ class NoteExport
      */
     private function model(array $node, Note $note, string $prefix, array $shots): ?array
     {
-        $source = self::textOf($node);
+        $source = TiptapMarkdown::codeText($node);
         $file = preg_match('/^\s*file\s*:\s*(\S+)\s*$/mi', $source, $m) === 1 ? $m[1] : null;
         $design = preg_match('/^\s*design\s*:\s*([A-Za-z0-9]+)\s*$/mi', $source, $m) === 1 ? $m[1] : null;
         $name = preg_match('/^\s*name\s*:\s*(.+?)\s*$/mi', $source, $m) === 1 ? $m[1] : '';
@@ -461,39 +459,9 @@ class NoteExport
      */
     private function table(array $node, Note $note): ?array
     {
-        $view = NoteTables::view($note->owner(), $this->user, NoteTables::parse(self::textOf($node)));
+        $view = NoteTables::view($note->owner(), $this->user, NoteTables::parse(TiptapMarkdown::codeText($node)));
 
         return is_string($view) ? null : array_values(TiptapMarkdown::toDoc(NoteTables::markdown($view))['content']);
-    }
-
-    /**
-     * A ```exercise block as its questions, then -- for whoever may change
-     * the exercise -- their answers: null, to keep the fence as it is, when
-     * there is no such exercise for them to see.
-     *
-     * @param  array<string, mixed>  $node
-     * @return list<array<string, mixed>>|null
-     */
-    private function exercise(array $node): ?array
-    {
-        $ref = NoteExercises::refOf(self::textOf($node));
-        $exercise = $ref === null ? null : Exercise::query()->where('ref_id', $ref)->first();
-
-        if (! $exercise || Gate::forUser($this->user)->denies('view', $exercise)) {
-            return null;
-        }
-
-        return Portable::blocks($exercise, Gate::forUser($this->user)->allows('update', $exercise));
-    }
-
-    /**
-     * The words a code block holds.
-     *
-     * @param  array<string, mixed>  $node
-     */
-    private static function textOf(array $node): string
-    {
-        return implode('', array_map(fn ($child) => is_array($child) ? (string) ($child['text'] ?? '') : '', $node['content'] ?? []));
     }
 
     /**

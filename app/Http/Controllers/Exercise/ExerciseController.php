@@ -238,17 +238,7 @@ class ExerciseController extends Controller
             }
         }
 
-        if (array_key_exists('title', $validated)) {
-            $exercise->title = (string) $validated['title'];
-        }
-
-        if (array_key_exists('intro', $validated)) {
-            $exercise->intro = (string) $validated['intro'];
-        }
-
-        if (array_key_exists('settings', $validated)) {
-            $exercise->settings = Settings::of([...$exercise->rules(), ...$validated['settings']]);
-        }
+        $exercise->applyEdits($validated);
 
         if (array_key_exists('folder', $validated)) {
             $exercise->folder_id = self::folderId($validated['folder']);

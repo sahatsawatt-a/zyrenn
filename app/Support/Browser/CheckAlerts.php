@@ -8,7 +8,6 @@ use App\Models\Chat\ChatMessage;
 use App\Models\Chat\ChatRoom;
 use App\Models\Project;
 use App\Models\User;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -48,7 +47,7 @@ class CheckAlerts
         $failed = count(array_filter($results, fn (array $check) => ! ($check['ok'] ?? false)));
         $first = collect($results)->first(fn (array $check) => ! ($check['ok'] ?? false));
 
-        self::room($to)->messages()->create([
+        ChatRoom::personal($to, self::ROOM_KEY, 'Browser check alerts')->messages()->create([
             'role' => ChatMessage::WORKFLOW,
             'content' => __('“:suite” started failing: :failed of :all checks, first “:check”. :url', [
                 'suite' => $suite->title,
@@ -78,27 +77,5 @@ class CheckAlerts
         }
 
         return $maker !== null && $suite->project instanceof Project && $suite->project->roleOf($maker) !== null ? $maker : null;
-    }
-
-    private static function room(User $user): ChatRoom
-    {
-        $found = $user->chatRooms()->where('external_key', self::ROOM_KEY)->first();
-
-        if ($found !== null) {
-            return $found;
-        }
-
-        try {
-            $room = new ChatRoom;
-            $room->kind = ChatRoom::PERSONAL;
-            $room->user_id = $user->id;
-            $room->title = 'Browser check alerts';
-            $room->external_key = self::ROOM_KEY;
-            $room->save();
-
-            return $room;
-        } catch (UniqueConstraintViolationException) {
-            return $user->chatRooms()->where('external_key', self::ROOM_KEY)->firstOrFail();
-        }
     }
 }

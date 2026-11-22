@@ -8,7 +8,6 @@ use App\Models\Drive\DriveFile;
 use App\Models\Note\Note;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\Response;
@@ -26,9 +25,7 @@ class NoteShareController extends Controller
     {
         Gate::authorize('update', $note);
 
-        if ($note->share_token === null) {
-            $note->forceFill(['share_token' => Str::random(40), 'shared_at' => now()])->saveQuietly();
-        }
+        $note->share(true);
 
         return response()->json(['url' => $note->shareUrl()]);
     }
@@ -38,7 +35,7 @@ class NoteShareController extends Controller
     {
         Gate::authorize('update', $note);
 
-        $note->forceFill(['share_token' => null, 'shared_at' => null])->saveQuietly();
+        $note->share(false);
 
         return response()->json(['url' => null]);
     }

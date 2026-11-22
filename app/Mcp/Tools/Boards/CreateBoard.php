@@ -92,7 +92,7 @@ class CreateBoard extends BoardTool
         $presentation = ($validated['kind'] ?? null) === Board::PRESENTATION;
 
         // A presentation has the tools for slides, not those for circuits or diagrams
-        if ($presentation && (filled($validated['circuit'] ?? null) || filled($validated['template'] ?? null) || collect($validated['items'] ?? [])->contains(fn ($item) => is_array($item) && ($item['kind'] ?? null) === 'symbol'))) {
+        if ($presentation && (filled($validated['circuit'] ?? null) || filled($validated['template'] ?? null) || array_any(is_array($validated['items'] ?? null) ? $validated['items'] : [], fn ($item) => is_array($item) && ($item['kind'] ?? null) === 'symbol'))) {
             return Response::error('A presentation has no circuit parts or diagram templates. Make a board (kind "board") for those, or leave them out.');
         }
 

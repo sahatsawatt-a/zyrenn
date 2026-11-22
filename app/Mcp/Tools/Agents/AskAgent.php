@@ -35,7 +35,7 @@ class AskAgent extends AgentTool
         $agent = $this->agent($this->targetOwner($request), $validated['ref_id']);
 
         if ($agent === null) {
-            return Response::error("Agent {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         try {

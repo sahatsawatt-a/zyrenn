@@ -22,6 +22,8 @@ use Illuminate\Support\Str;
  * each, in order. Someone doing it is never sent the answers: they get the
  * words drawn with each blank a gap ("_____" marked "blank", which a page that
  * knows no blanks shows as the gap it is), and what kind each blank is.
+ *
+ * @phpstan-type Setting array{kind: 'text'}|array{kind: 'number', tolerance: int|float, tolerance_kind: string, unit?: string}
  */
 final class Blanks
 {
@@ -52,6 +54,7 @@ final class Blanks
      */
     public static function parts(string $words): array
     {
+        /** @var list<array{text: string}|array{blank: int, answers: list<string>}> $parts */
         $parts = [];
         $buffer = '';
         $count = 0;
@@ -413,7 +416,7 @@ final class Blanks
      */
     public static function shown(array $question): array
     {
-        return array_map(fn (array $setting) => ['kind' => $setting['kind']], $question['blanks']);
+        return array_map(fn (array $setting) => ['kind' => $setting['kind']], self::settings($question));
     }
 
     /** The words with each blank a mark of its place. */
@@ -468,6 +471,18 @@ final class Blanks
     // ------------------------------------------------------------- Marking
 
     /**
+     * How each of a question's blanks is marked, in order, as clean() keeps them.
+     *
+     * @param  array<string, mixed>  $question
+     * @return list<Setting>
+     */
+    public static function settings(array $question): array
+    {
+        /** @var list<Setting> */
+        return $question['blanks'] ?? [];
+    }
+
+    /**
      * Whether an answer has a blank's shape: what was typed in each, in order.
      *
      * @param  array<string, mixed>  $question
@@ -502,8 +517,8 @@ final class Blanks
 
         return array_map(
             fn (array $setting, int $at) => self::right($setting, $answers[$at] ?? [], $given[$at] ?? null, $after[$at] ?? ''),
-            $question['blanks'] ?? [],
-            array_keys($question['blanks'] ?? []),
+            $settings = self::settings($question),
+            array_keys($settings),
         );
     }
 
@@ -568,7 +583,7 @@ final class Blanks
             }
 
             return $words;
-        }, $question['blanks'] ?? [], array_keys($question['blanks'] ?? [])));
+        }, $settings = self::settings($question), array_keys($settings)));
     }
 
     /**
@@ -584,7 +599,7 @@ final class Blanks
         return implode(' · ', array_map(
             fn (bool $right, int $at) => (trim((string) ($given[$at] ?? '')) !== '' ? trim(preg_replace('/\s+/u', ' ', (string) $given[$at]) ?? '') : '—').($right ? ' ✓' : ' ✗'),
             self::each($question, $answer),
-            array_keys($question['blanks'] ?? []),
+            array_keys(self::settings($question)),
         ));
     }
 }

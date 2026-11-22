@@ -11,7 +11,6 @@ use App\Models\User;
 use App\Support\Connections\Line;
 use App\Support\Connections\Services;
 use App\Support\Connections\Telegram;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -348,24 +347,7 @@ final class ThingAlerts
     /** Its "Thing alerts" room, made the first time. */
     public static function roomFor(User $user): ChatRoom
     {
-        $found = $user->chatRooms()->where('external_key', self::ROOM_KEY)->first();
-
-        if ($found !== null) {
-            return $found;
-        }
-
-        try {
-            $room = new ChatRoom;
-            $room->kind = ChatRoom::PERSONAL;
-            $room->user_id = $user->id;
-            $room->title = 'Thing alerts';
-            $room->external_key = self::ROOM_KEY;
-            $room->save();
-
-            return $room;
-        } catch (UniqueConstraintViolationException) {
-            return $user->chatRooms()->where('external_key', self::ROOM_KEY)->firstOrFail();
-        }
+        return ChatRoom::personal($user, self::ROOM_KEY, 'Thing alerts');
     }
 
     /** One of its owner's Telegram or LINE connections. */
@@ -375,7 +357,8 @@ final class ThingAlerts
             ->whereIn('service', [Services::TELEGRAM, Services::LINE])->first();
     }
 
-    private static function amount(int|float $value, string $unit): string
+    /** @param  int|float|numeric-string  $value  as kept, or as read */
+    private static function amount(int|float|string $value, string $unit): string
     {
         $text = rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
 

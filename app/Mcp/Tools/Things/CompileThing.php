@@ -25,7 +25,7 @@ class CompileThing extends ThingTool
     protected function arguments(JsonSchema $schema): array
     {
         return [
-            'ref_id' => $schema->string()->max(16)->required()->description('The thing, by ref_id (list-things).'),
+            'ref_id' => $this->refIdArgument($schema),
             'sketch' => $schema->string()->description('A sketch to compile in place of its own, to try it first.'),
         ];
     }
@@ -40,7 +40,7 @@ class CompileThing extends ThingTool
         $thing = $this->thing($owner, $validated['ref_id']);
 
         if ($thing === null) {
-            return Response::error("Thing {$validated['ref_id']} was not found.");
+            return $this->notFound($validated['ref_id']);
         }
 
         try {

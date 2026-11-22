@@ -7,6 +7,7 @@ use App\Models\Concerns\BelongsToOwner;
 use App\Models\Concerns\HasRefId;
 use App\Models\Concerns\KeepsRevisions;
 use App\Models\Concerns\RecordsEditor;
+use App\Models\Concerns\SharedByLink;
 use App\Models\Concerns\TellsLists;
 use App\Support\Exercise\Questions;
 use App\Support\Exercise\Settings;
@@ -46,7 +47,7 @@ class Exercise extends Model
     public const LISTED_BY = ['title', 'folder_id'];
 
     /** @use HasFactory<ExerciseFactory> */
-    use BelongsToOwner, HasFactory, HasRefId, KeepsRevisions, RecordsEditor, TellsLists;
+    use BelongsToOwner, HasFactory, HasRefId, KeepsRevisions, RecordsEditor, SharedByLink, TellsLists;
 
     /**
      * Mirror the column defaults so new instances match what the database stores.
@@ -137,6 +138,28 @@ class Exercise extends Model
     public function rules(): array
     {
         return Settings::of($this->settings ?? []);
+    }
+
+    /**
+     * Its title, intro and settings as a save sends them -- its page's
+     * autosave, update-exercise -- each only when it is sent, the settings
+     * over those it has. Not saved yet.
+     *
+     * @param  array<string, mixed>  $given
+     */
+    public function applyEdits(array $given): void
+    {
+        if (array_key_exists('title', $given)) {
+            $this->title = (string) $given['title'];
+        }
+
+        if (array_key_exists('intro', $given)) {
+            $this->intro = (string) $given['intro'];
+        }
+
+        if (array_key_exists('settings', $given)) {
+            $this->settings = Settings::of([...$this->rules(), ...$given['settings']]);
+        }
     }
 
     /** The most points it can give. */

@@ -150,7 +150,19 @@ final class CronSaid
     /** A line a schedule can run by: a cron line, or once, on a date. */
     public static function valid(string $line): bool
     {
-        return self::once($line) !== null || CronExpression::isValidExpression($line);
+        return self::once($line) !== null || (CronExpression::isValidExpression($line) && ! self::backwards($line));
+    }
+
+    /**
+     * Whether a span in it runs backwards -- "30-12/5", "9-5", "5-1" --
+     * which CronExpression lets through but never runs at, nor finds a next
+     * time for (it throws).
+     */
+    private static function backwards(string $line): bool
+    {
+        preg_match_all('/(\d+)-(\d+)/', $line, $spans, PREG_SET_ORDER);
+
+        return array_any($spans, fn (array $span) => (int) $span[1] > (int) $span[2]);
     }
 
     /** A valid cron line in words, short: "Every 5 minutes, 9:00–9:30". */
@@ -184,9 +196,10 @@ final class CronSaid
 
     /**
      * One part of a line read: every one, a step (over a span, or all of it),
-     * a list of values, or a span. Null when it isn't one of those.
+     * a list of values, or a span. Null when it isn't one of those, or a
+     * span runs backwards.
      *
-     * @return array{kind: 'any'}|array{kind: 'step', n: int, from: int, to: int}|array{kind: 'list', values: list<int>}|null
+     * @return array{kind: 'any'}|array{kind: 'step', n: int, from: int, to: int}|array{kind: 'list', values: non-empty-list<int>}|null
      */
     private static function field(string $text, int $low, int $high): ?array
     {
@@ -198,14 +211,14 @@ final class CronSaid
             $from = $m[1] === '*' ? $low : (int) $m[2];
             $to = $m[1] === '*' ? $high : (int) $m[3];
 
-            return (int) $m[4] >= 1 ? ['kind' => 'step', 'n' => (int) $m[4], 'from' => $from, 'to' => $to] : null;
+            return (int) $m[4] >= 1 && $from <= $to ? ['kind' => 'step', 'n' => (int) $m[4], 'from' => $from, 'to' => $to] : null;
         }
 
         // A list, its spans spread out: "1-3,10" is 1, 2, 3 and 10
         $values = [];
 
         foreach (explode(',', $text) as $piece) {
-            if (! preg_match('/^(\d+)(?:-(\d+))?$/', $piece, $m)) {
+            if (! preg_match('/^(\d+)(?:-(\d+))?$/', $piece, $m) || (int) ($m[2] ?? $m[1]) < (int) $m[1]) {
                 return null;
             }
 
@@ -218,7 +231,11 @@ final class CronSaid
         return ['kind' => 'list', 'values' => $values];
     }
 
-    /** A list's values that run on one by one: 1, 2, 3, 4 but not 1, 3. */
+    /**
+     * A list's values that run on one by one: 1, 2, 3, 4 but not 1, 3.
+     *
+     * @param  non-empty-list<int>  $values
+     */
     private static function run(array $values): bool
     {
         return count($values) > 2 && end($values) - $values[0] === count($values) - 1;
@@ -279,7 +296,8 @@ final class CronSaid
 
         // ---- many times in each of those hours: every so many minutes
         if ($often !== null) {
-            $through = max(array_filter($each, fn (int $m) => $m <= $mTo));
+            // The last minute it runs at, in an hour: a step's last one may come before its span ends
+            $through = end($each);
 
             if (count($within) === 1 || self::run($within) || $hours['kind'] === 'step' && $hours['n'] === 1) {
                 return ['said' => "{$often}, ".$span($each[0], $through), 'often' => true];

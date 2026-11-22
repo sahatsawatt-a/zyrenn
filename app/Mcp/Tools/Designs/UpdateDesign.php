@@ -29,7 +29,7 @@ class UpdateDesign extends DesignTool
             'source' => $schema->string()->max(DesignController::MAX_SOURCE)->description('The whole text, in place of what is there.'),
             'parts' => $schema->object()->description('Parts by name: the rest of its line, or null to take it away.'),
             'sizes' => $schema->object()->description('Sizes by name: a new value (a number or a formula).'),
-            'folder' => $this->folderArgument($schema, 'Move the design to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
         ];
     }
 
@@ -88,9 +88,7 @@ class UpdateDesign extends DesignTool
             $design->title = $validated['title'];
         }
 
-        if (array_key_exists('folder', $validated)) {
-            $design->folder_id = $this->ensureFolderAt($owner, $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($design, $owner, $validated, $user);
 
         $design->save();
 

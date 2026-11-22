@@ -25,7 +25,7 @@ class UpdateTable extends TableTool
         return [
             'ref_id' => $this->refIdArgument($schema),
             'title' => $schema->string()->max(255)->description('New title.'),
-            'folder' => $this->folderArgument($schema, 'Move the table to this folder; folders that don\'t exist yet are created.'),
+            'folder' => $this->moveArgument($schema),
             'parameters' => $this->parametersArgument($schema),
             'add_columns' => $this->columnsArgument($schema, 'Columns to add after the ones there are.'),
             'update_columns' => $schema->array()->max(50)->items($schema->object([
@@ -50,9 +50,7 @@ class UpdateTable extends TableTool
         $owner = $this->targetOwner($request, changes: true);
 
         $validated = $request->validate([
-            'ref_id' => ['required', 'string', 'max:16'],
-            'title' => ['sometimes', 'string', 'max:255'],
-            'folder' => ['sometimes', 'nullable', 'string', 'max:1000'],
+            ...$this->updateRules(),
             'parameters' => ['sometimes', 'array', 'max:'.TableFormulas::MAX_PARAMETERS],
             ...$this->columnRules('add_columns'),
             'update_columns' => ['nullable', 'array', 'max:50'],
@@ -106,9 +104,7 @@ class UpdateTable extends TableTool
             $table->title = $validated['title'];
         }
 
-        if (array_key_exists('folder', $validated)) {
-            $table->folder_id = $this->ensureFolderAt($table->owner(), $validated['folder'] ?? '', $user)?->id;
-        }
+        $this->refile($table, $table->owner(), $validated, $user);
 
         if (array_key_exists('parameters', $validated)) {
             $this->setParameters($table, $validated['parameters']);

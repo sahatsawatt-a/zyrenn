@@ -3,7 +3,6 @@
 namespace App\Mcp\Tools\Exercises;
 
 use App\Mcp\Tools\ExerciseTool;
-use App\Models\Exercise\Exercise;
 use App\Support\Exercise\Results;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
@@ -23,14 +22,10 @@ class GetExerciseResults extends ExerciseTool
 
     public function handle(Request $request): Response|ResponseFactory
     {
-        $owner = $this->targetOwner($request);
-        $validated = $request->validate(['ref_id' => ['required', 'string', 'max:16']]);
+        $exercise = $this->asked($request);
 
-        /** @var Exercise|null $exercise */
-        $exercise = $this->find($owner, $validated['ref_id']);
-
-        if (! $exercise) {
-            return $this->notFound($validated['ref_id']);
+        if ($exercise instanceof Response) {
+            return $exercise;
         }
 
         if (! $this->targetUser($request)->can('update', $exercise)) {

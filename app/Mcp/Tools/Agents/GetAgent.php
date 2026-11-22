@@ -25,7 +25,7 @@ class GetAgent extends AgentTool
         $agent = $this->agent($this->targetOwner($request), $validated['ref_id']);
 
         return $agent === null
-            ? Response::error("Agent {$validated['ref_id']} was not found.")
+            ? $this->notFound($validated['ref_id'])
             : Response::structured($this->described($agent, whole: true));
     }
 }
