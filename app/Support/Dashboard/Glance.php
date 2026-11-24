@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * A project at a glance: its tickets by how far along they are, what is
@@ -45,22 +46,25 @@ final class Glance
     public static function projects(User $user): array
     {
         $projects = $user->projects()->get();
+        $ids = array_values($projects->map(fn (Project $project) => $project->id)->all());
+
+        // Each part read once for all of them, not once a project (13
+        // statements a project before)
+        $tickets = self::ticketCounts($ids);
+        $building = self::buildingOf($ids, 3);
+        $running = self::runningOf($ids);
+        $activity = self::activityOf($projects, 1);
 
         return $projects
-            ->map(function (Project $project) {
-                $tickets = self::tickets($project);
-                $activity = self::activity($project, 1);
-
-                return [
-                    'ref_id' => $project->ref_id,
-                    'name' => $project->name,
-                    'role' => $project->getRelationValue('pivot')?->getAttribute('role'),
-                    'tickets' => $tickets['counts'],
-                    'building' => self::building($project, 3),
-                    'running' => self::running($project),
-                    'last' => $activity[0] ?? null,
-                ];
-            })
+            ->map(fn (Project $project) => [
+                'ref_id' => $project->ref_id,
+                'name' => $project->name,
+                'role' => $project->getRelationValue('pivot')?->getAttribute('role'),
+                'tickets' => $tickets[$project->id],
+                'building' => $building[$project->id],
+                'running' => $running[$project->id],
+                'last' => $activity[$project->id][0] ?? null,
+            ])
             ->sortByDesc(fn (array $card) => $card['last']['at'] ?? '')
             ->values()
             ->all();
@@ -74,24 +78,21 @@ final class Glance
     public static function project(Project $project): array
     {
         return [
-            'tickets' => self::tickets($project, withLists: true),
-            'building' => self::building($project, 6),
-            'running' => self::running($project),
+            'tickets' => self::tickets($project),
+            'building' => self::buildingOf([$project->id], 6)[$project->id],
+            'running' => self::runningOf([$project->id])[$project->id],
             'activity' => self::activity($project, 8),
         ];
     }
 
     /**
-     * How many tickets stand where; and, in full, who has those in
-     * progress and what those on hold wait on.
+     * How many tickets stand where, who has those in progress and what those
+     * on hold wait on.
      *
-     * @return array{counts: array{open: int, in_progress: int, on_hold: int}, in_progress?: array<int, array<string, mixed>>, on_hold?: array<int, array<string, mixed>>}
+     * @return array{counts: array{open: int, in_progress: int, on_hold: int}, in_progress: array<int, array<string, mixed>>, on_hold: array<int, array<string, mixed>>}
      */
-    private static function tickets(Project $project, bool $withLists = false): array
+    private static function tickets(Project $project): array
     {
-        $counts = Ticket::query()->where('project_id', $project->id)
-            ->whereIn('status', Ticket::UNSETTLED)
-            ->groupBy('status')->selectRaw('status, count(*) as n')->pluck('n', 'status');
         $line = fn (Ticket $ticket) => [
             'number' => $ticket->number,
             'title' => $ticket->title,
@@ -101,62 +102,101 @@ final class Glance
         ];
 
         return [
-            'counts' => [
-                'open' => (int) ($counts[Ticket::OPEN] ?? 0),
-                'in_progress' => (int) ($counts[Ticket::IN_PROGRESS] ?? 0),
-                'on_hold' => (int) ($counts[Ticket::ON_HOLD] ?? 0),
-            ],
-            ...$withLists ? [
-                'in_progress' => $project->tickets()->where('status', Ticket::IN_PROGRESS)->with('assignee:id,name')
-                    ->latest('updated_at')->limit(4)->get()->map($line)->values()->all(),
-                'on_hold' => $project->tickets()->where('status', Ticket::ON_HOLD)->with('assignee:id,name')
-                    ->latest('updated_at')->limit(2)->get()->map($line)->values()->all(),
-            ] : [],
+            'counts' => self::ticketCounts([$project->id])[$project->id],
+            'in_progress' => $project->tickets()->where('status', Ticket::IN_PROGRESS)->with('assignee:id,name')
+                ->latest('updated_at')->limit(4)->get()->map($line)->values()->all(),
+            'on_hold' => $project->tickets()->where('status', Ticket::ON_HOLD)->with('assignee:id,name')
+                ->latest('updated_at')->limit(2)->get()->map($line)->values()->all(),
         ];
     }
 
     /**
-     * What the product tree says is being made.
+     * How many of each project's tickets stand where, by project id.
      *
-     * @return array<int, array{code: string, name: string, status: string}>
+     * @param  list<int>  $ids
+     * @return array<int, array{open: int, in_progress: int, on_hold: int}>
      */
-    private static function building(Project $project, int $most): array
+    private static function ticketCounts(array $ids): array
     {
-        return ProductElement::query()->where('project_id', $project->id)
-            ->where('kind', 'capability')->whereIn('status', self::BUILDING)
-            ->orderByRaw("case status when 'building' then 0 when 'verifying' then 1 else 2 end")
-            ->latest('updated_at')->limit($most)
-            ->get(['code', 'name', 'status'])
-            ->map(fn (ProductElement $part) => ['code' => $part->code, 'name' => $part->name, 'status' => $part->status])
-            ->values()
-            ->all();
+        $counts = Ticket::query()->whereIn('project_id', $ids)
+            ->whereIn('status', Ticket::UNSETTLED)
+            ->groupBy('project_id', 'status')->selectRaw('project_id, status, count(*) as n')->get()
+            ->groupBy('project_id');
+
+        return collect($ids)->mapWithKeys(function (int $id) use ($counts) {
+            $of = $counts->get($id, collect())->pluck('n', 'status');
+
+            return [$id => [
+                'open' => (int) ($of[Ticket::OPEN] ?? 0),
+                'in_progress' => (int) ($of[Ticket::IN_PROGRESS] ?? 0),
+                'on_hold' => (int) ($of[Ticket::ON_HOLD] ?? 0),
+            ]];
+        })->all();
     }
 
     /**
-     * Whether its workflows and checks run well, and new requests.
+     * What the product tree says is being made in each project, the first
+     * $most of each, by project id.
      *
-     * @return array{workflows_on: int, runs_failed: int, suites: int, suites_failing: int, requests_new: int}
+     * @param  list<int>  $ids
+     * @return array<int, array<int, array{code: string, name: string, status: string}>>
      */
-    private static function running(Project $project): array
+    private static function buildingOf(array $ids, int $most): array
     {
-        $workflows = Workflow::query()->where('project_id', $project->id);
-        $suites = BrowserSuite::query()->where('project_id', $project->id);
-        $latestRuns = BrowserRun::query()->whereIn('suite_id', (clone $suites)->select('id'))
+        $ranked = ProductElement::query()->whereIn('project_id', $ids)
+            ->where('kind', 'capability')->whereIn('status', self::BUILDING)
+            ->select(['project_id', 'code', 'name', 'status'])
+            ->selectRaw("row_number() over (partition by project_id order by case status when 'building' then 0 when 'verifying' then 1 else 2 end, updated_at desc) as place");
+
+        $parts = DB::query()->fromSub($ranked->toBase(), 'ranked')->where('place', '<=', $most)
+            ->orderBy('place')->get()->groupBy('project_id');
+
+        return collect($ids)->mapWithKeys(fn (int $id) => [$id => $parts->get($id, collect())
+            ->map(fn (\stdClass $part) => ['code' => (string) $part->code, 'name' => (string) $part->name, 'status' => (string) $part->status])
+            ->values()
+            ->all()])->all();
+    }
+
+    /**
+     * Whether each project's workflows and checks run well, and new
+     * requests, by project id.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, array{workflows_on: int, runs_failed: int, suites: int, suites_failing: int, requests_new: int}>
+     */
+    private static function runningOf(array $ids): array
+    {
+        $workflows = Workflow::query()->whereIn('project_id', $ids)->get(['id', 'project_id', 'enabled']);
+        $suites = BrowserSuite::query()->whereIn('project_id', $ids)->pluck('project_id', 'id');
+
+        $failed = WorkflowRun::query()
+            ->whereIn('workflow_id', $workflows->pluck('id'))
+            ->whereHas('version', fn (Builder $v) => $v->where('kind', '!=', WorkflowVersion::TEST))
+            ->where('status', RunStatus::Failed->value)
+            ->where('finished_at', '>=', Carbon::now()->subDay())
+            ->groupBy('workflow_id')->selectRaw('workflow_id, count(*) as n')->pluck('n', 'workflow_id');
+
+        // Each suite's last run that ended, failed
+        $latestRuns = BrowserRun::query()->whereIn('suite_id', $suites->keys())
             ->where('trial', false)->whereIn('state', [BrowserRun::PASSED, BrowserRun::FAILED])
             ->groupBy('suite_id')->selectRaw('max(id)');
+        $failing = BrowserRun::query()->whereIn('id', $latestRuns)->where('state', BrowserRun::FAILED)->pluck('suite_id')
+            ->map(fn ($suite) => $suites[$suite])->countBy();
 
-        return [
-            'workflows_on' => (clone $workflows)->where('enabled', true)->count(),
-            'runs_failed' => WorkflowRun::query()
-                ->whereIn('workflow_id', (clone $workflows)->select('id'))
-                ->whereHas('version', fn (Builder $v) => $v->where('kind', '!=', WorkflowVersion::TEST))
-                ->where('status', RunStatus::Failed->value)
-                ->where('finished_at', '>=', Carbon::now()->subDay())
-                ->count(),
-            'suites' => (clone $suites)->count(),
-            'suites_failing' => BrowserRun::query()->whereIn('id', $latestRuns)->where('state', BrowserRun::FAILED)->count(),
-            'requests_new' => ProductRequest::query()->where('project_id', $project->id)->where('status', 'new')->count(),
-        ];
+        $requests = ProductRequest::query()->whereIn('project_id', $ids)->where('status', 'new')
+            ->groupBy('project_id')->selectRaw('project_id, count(*) as n')->pluck('n', 'project_id');
+
+        return collect($ids)->mapWithKeys(function (int $id) use ($workflows, $suites, $failed, $failing, $requests) {
+            $own = $workflows->where('project_id', $id);
+
+            return [$id => [
+                'workflows_on' => $own->where('enabled', true)->count(),
+                'runs_failed' => (int) $own->sum(fn (Workflow $workflow) => (int) ($failed[$workflow->id] ?? 0)),
+                'suites' => $suites->filter(fn ($project) => (int) $project === $id)->count(),
+                'suites_failing' => (int) ($failing[$id] ?? 0),
+                'requests_new' => (int) ($requests[$id] ?? 0),
+            ]];
+        })->all();
     }
 
     /**
@@ -167,25 +207,46 @@ final class Glance
      */
     public static function activity(Project $project, int $most): array
     {
-        $since = Carbon::now()->subDays(30);
+        return self::activityOf(collect([$project]), $most)[$project->id];
+    }
 
-        $edits = collect();
+    /**
+     * What happened in each project lately, the newest $most of each, by
+     * project id: read once for all of them.
+     *
+     * @param  Collection<int, Project>|\Illuminate\Database\Eloquent\Collection<int, Project>  $projects
+     * @return array<int, array<int, array{who: string|null, text: string, at: string, href: string|null}>>
+     */
+    private static function activityOf(Collection $projects, int $most): array
+    {
+        $since = Carbon::now()->subDays(30);
+        $ids = array_values($projects->map(fn (Project $project) => $project->id)->all());
+        $byId = $projects->keyBy('id');
+
+        /** @var array<int, list<array{who: string|null, text: string, at: mixed, href: string|null}>> $lines */
+        $lines = array_fill_keys($ids, []);
+        $add = function (Collection $found) use (&$lines) {
+            foreach ($found as [$project, $line]) {
+                $lines[$project][] = $line;
+            }
+        };
 
         foreach ([[Note::class, 'note', 'notes.show'], [Board::class, 'board', 'boards.show'], [Table::class, 'table', 'tables.show']] as [$class, $word, $page]) {
-            $edits = $edits->concat($class::query()
-                ->where('project_id', $project->id)->where('updated_at', '>=', $since)
-                ->with('editor:id,name')->latest('updated_at')->limit($most)->get()
-                ->map(fn (Model $thing) => [
+            /** @var Builder<Model> $edited */
+            $edited = $class::query()->where('updated_at', '>=', $since);
+            $add(self::newestOf($edited, $ids, 'updated_at', $most)
+                ->with('editor:id,name')->get()
+                ->map(fn (Model $thing) => [$thing->getAttribute('project_id'), [
                     'who' => $thing->getRelationValue('editor')?->getAttribute('name'),
                     'text' => "edited the {$word} “".($thing->getAttribute('title') ?: 'Untitled').'”',
                     'at' => $thing->getAttribute('updated_at'),
                     'href' => route($page, $thing),
-                ]));
+                ]]));
         }
 
-        $tickets = Ticket::query()->where('project_id', $project->id)->where('updated_at', '>=', $since)
-            ->with(['creator:id,name', 'assignee:id,name'])->latest('updated_at')->limit($most)->get()
-            ->map(fn (Ticket $ticket) => [
+        $add(self::newestOf(Ticket::query()->where('updated_at', '>=', $since), $ids, 'updated_at', $most)
+            ->with(['creator:id,name', 'assignee:id,name'])->get()
+            ->map(fn (Ticket $ticket) => [$ticket->project_id, [
                 // Filed, by whoever filed it; moved on, by whoever has it
                 'who' => $ticket->status === Ticket::OPEN || $ticket->assignee === null
                     ? $ticket->creator?->name
@@ -198,28 +259,51 @@ final class Glance
                     default => "filed #{$ticket->number} {$ticket->title}",
                 },
                 'at' => $ticket->updated_at,
-                'href' => route('projects.tickets.index', [$project, 'ticket' => $ticket->number]),
-            ]);
+                'href' => route('projects.tickets.index', [$byId[$ticket->project_id], 'ticket' => $ticket->number]),
+            ]]));
 
-        $audit = AuditEvent::query()->where('project_id', $project->id)->where('created_at', '>=', $since)
-            ->whereNotIn('action', self::QUIET)->with('actor:id,name')->latest('id')->limit($most)->get()
-            ->map(fn (AuditEvent $event) => [
+        $add(self::newestOf(AuditEvent::query()->where('created_at', '>=', $since)->whereNotIn('action', self::QUIET), $ids, 'id', $most)
+            ->with('actor:id,name')->get()
+            ->map(fn (AuditEvent $event) => [$event->project_id, [
                 'who' => $event->actor?->name,
                 'text' => self::said($event),
                 'at' => $event->created_at,
                 'href' => null,
-            ]);
+            ]]));
 
-        /** @var Collection<int, array{who: string|null, text: string, at: mixed, href: string|null}> $all */
-        $all = $edits->concat($tickets)->concat($audit);
+        return array_map(function (array $all) use ($most) {
+            /** @var Collection<int, array{who: string|null, text: string, at: mixed, href: string|null}> $found */
+            $found = collect($all);
 
-        return $all
-            ->filter(fn (array $line) => $line['at'] !== null)
-            ->sortByDesc(fn (array $line) => Carbon::parse($line['at'])->getTimestamp())
-            ->take($most)
-            ->map(fn (array $line) => [...$line, 'at' => Carbon::parse($line['at'])->toIso8601String()])
-            ->values()
-            ->all();
+            return $found
+                ->filter(fn (array $line) => $line['at'] !== null)
+                ->sortByDesc(fn (array $line) => Carbon::parse($line['at'])->getTimestamp())
+                ->take($most)
+                ->map(fn (array $line) => [...$line, 'at' => Carbon::parse($line['at'])->toIso8601String()])
+                ->values()
+                ->all();
+        }, $lines);
+    }
+
+    /**
+     * Of what $query finds, the newest $most of each project by $by, newest
+     * first: one statement for every project.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @param  list<int>  $ids
+     * @param  'updated_at'|'id'  $by
+     * @return Builder<TModel>
+     */
+    private static function newestOf(Builder $query, array $ids, string $by, int $most): Builder
+    {
+        $ranked = (clone $query)->whereIn('project_id', $ids)->select('id')
+            ->selectRaw("row_number() over (partition by project_id order by {$by} desc) as place");
+
+        return $query->getModel()->newQuery()
+            ->whereIn('id', DB::query()->fromSub($ranked->toBase(), 'ranked')->where('place', '<=', $most)->select('id'))
+            ->latest($by);
     }
 
     private static function said(AuditEvent $event): string

@@ -6,6 +6,7 @@ use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Support\Maps\PlaceRefs;
 use App\Support\Workflow\Inbound\TableWatch;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -271,6 +272,30 @@ class TableStorage
     public static function count(Table $table): int
     {
         return DB::table(self::physicalName($table))->count();
+    }
+
+    /**
+     * How many rows each table holds, by the table's id: asked in one
+     * statement per 200 tables (one each before), well under SQLite's 500
+     * parts a statement.
+     *
+     * @param  iterable<Table>  $tables
+     * @return array<int, int>
+     */
+    public static function counts(iterable $tables): array
+    {
+        $counts = [];
+
+        foreach (collect($tables)->chunk(200) as $chunk) {
+            $union = $chunk->map(fn (Table $table) => DB::table(self::physicalName($table))->selectRaw('cast(? as integer) as id, count(*) as n', [$table->id]))
+                ->reduce(fn (?Builder $all, Builder $one) => $all === null ? $one : $all->unionAll($one));
+
+            foreach ($union?->get() ?? [] as $row) {
+                $counts[(int) $row->id] = (int) $row->n;
+            }
+        }
+
+        return $counts;
     }
 
     /**

@@ -10,6 +10,7 @@ use App\Models\Ticket\Ticket;
 use App\Models\User;
 use App\Support\Browser\BrowserCheck;
 use App\Support\Browser\SuiteRun;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -114,11 +115,35 @@ final class Replay
             return null;
         }
 
-        return $ticket->suite->allRuns()
-            ->latest('id')
-            ->limit(self::LOOKED_BACK)
-            ->get()
-            ->first(fn (BrowserRun $run) => self::did($run, (string) $ticket->browser_check));
+        $runs = $ticket->suite->relationLoaded('recentRuns')
+            ? $ticket->suite->getRelation('recentRuns')
+            : self::recentRuns($ticket->suite);
+
+        return $runs->first(fn (BrowserRun $run) => self::did($run, (string) $ticket->browser_check));
+    }
+
+    /**
+     * Readies a list of the project's tickets to be described: each told its
+     * project, and each suite they name read for its latest runs once --
+     * rather than both again for every ticket (two queries a ticket before).
+     *
+     * @param  Collection<int, Ticket>  $tickets  with their suites loaded
+     */
+    public static function prepare(Collection $tickets, Project $project): void
+    {
+        $tickets->each(fn (Ticket $ticket) => $ticket->setRelation('project', $project));
+
+        $tickets->filter(fn (Ticket $ticket) => $ticket->browser_check !== null)
+            ->pluck('suite')->filter()->unique('id')
+            ->each(fn (BrowserSuite $suite) => $suite->setRelation('recentRuns', self::recentRuns($suite)));
+    }
+
+    /**
+     * @return Collection<int, BrowserRun>
+     */
+    private static function recentRuns(BrowserSuite $suite): Collection
+    {
+        return $suite->allRuns()->latest('id')->limit(self::LOOKED_BACK)->get();
     }
 
     /** Whether a run did -- or is about to do -- the check. */

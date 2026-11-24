@@ -38,6 +38,7 @@ class TicketController extends Controller
             ->with(['creator:id,name', 'assignee:id,name', 'room:id,ref_id', 'suite'])
             ->orderByDesc('number')
             ->get();
+        Replay::prepare($tickets, $project);
 
         return Inertia::render('tickets/Index', [
             'tickets' => $tickets->map(fn (Ticket $ticket) => $ticket->summary())->values(),

@@ -16,6 +16,7 @@ use App\Support\Folders;
 use App\Support\ListSorts;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Http\JsonResponse;
@@ -92,8 +93,10 @@ trait BrowsesFolders
      * @param  list<string>  $searchIn  the columns a search looks in
      * @param  Closure(TItem, string): array<string, mixed>  $describe  what the list shows of a thing beyond its
      *                                                                  title and dates, given the search ('' when none)
+     * @param  (Closure(Collection<int, TItem>): void)|null  $prepare  given every thing found before any is
+     *                                                                 described, to read for all at once what each needs
      */
-    protected function browse(Request $request, string $page, string $key, HasMany $items, array $searchIn, Closure $describe): Response
+    protected function browse(Request $request, string $page, string $key, HasMany $items, array $searchIn, Closure $describe, ?Closure $prepare = null): Response
     {
         $owner = $items->getParent();
         // Their own order, where this kind has one: by place, the rest after
@@ -148,7 +151,13 @@ trait BrowsesFolders
             $items->orderBy($column, $direction);
         }
 
-        $found = $items->orderByDesc('id')->get()
+        $found = $items->orderByDesc('id')->get();
+
+        if ($prepare !== null) {
+            $prepare($found);
+        }
+
+        $found = $found
             ->map(fn ($thing) => [
                 'ref_id' => $thing->getAttribute('ref_id'),
                 'title' => $thing->getAttribute('title'),

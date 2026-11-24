@@ -37,6 +37,9 @@ final class Tracker
             ->orderBy('id')
             ->get();
         $children = $elements->groupBy('parent_id');
+        // Each part's ref_id by its id, looked up once rather than searched
+        // for under every part (a search each took ~1.3 s over 550 parts)
+        $refs = $elements->pluck('ref_id', 'id');
 
         // A component counts the capabilities anywhere under it, by how they stand
         $counts = function (ProductElement $element) use (&$counts, $children): array {
@@ -55,7 +58,7 @@ final class Tracker
 
         return array_values($elements->map(fn (ProductElement $element) => [
             'ref_id' => $element->ref_id,
-            'parent' => $element->parent_id === null ? null : $elements->firstWhere('id', $element->parent_id)?->ref_id,
+            'parent' => $element->parent_id === null ? null : $refs[$element->parent_id] ?? null,
             'kind' => $element->kind,
             'code' => $element->code,
             'name' => $element->name,

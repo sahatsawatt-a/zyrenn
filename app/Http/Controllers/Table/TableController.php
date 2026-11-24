@@ -15,6 +15,7 @@ use App\Support\Table\TableFormats;
 use App\Support\Table\TableFormulas;
 use App\Support\Table\TableLooks;
 use App\Support\Table\TableStorage;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -35,17 +36,26 @@ class TableController extends Controller
      */
     public function index(Request $request): Response
     {
+        // Every listed table's rows counted together, not one statement each
+        /** @var array<int, int> $rows */
+        $rows = [];
+
         return $this->browse(
             $request,
             'tables/Index',
             'tables',
             $this->owner($request)->tables()->withCount('columns'),
             ['title'],
-            fn (Table $table) => [
-                // The id column is always there; the ones the user added are what count
-                'columns' => max(0, $table->columns_count - 1),
-                'rows' => TableStorage::count($table),
-            ],
+            function (Table $table) use (&$rows) {
+                return [
+                    // The id column is always there; the ones the user added are what count
+                    'columns' => max(0, $table->columns_count - 1),
+                    'rows' => $rows[$table->id] ?? 0,
+                ];
+            },
+            function (Collection $tables) use (&$rows) {
+                $rows = TableStorage::counts($tables);
+            },
         );
     }
 
