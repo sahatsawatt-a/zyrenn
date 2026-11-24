@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { ClipboardCheck, LoaderCircle, Plus, Search } from '@lucide/vue';
-import { useDebounceFn } from '@vueuse/core';
-import { ref, watch } from 'vue';
+import { ref } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -12,6 +11,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useSearchedList } from '@/composables/useSearchedList';
 import { currentProject } from '@/lib/projects';
 import { listExercises, makeExercise } from '../lib/exercises';
 import type { ExerciseChoice } from '../lib/exercises';
@@ -24,27 +24,13 @@ const emit = defineEmits<{
     pick: [exercise: { ref_id: string; title: string }, made: boolean];
 }>();
 
-const exercises = ref<ExerciseChoice[]>([]);
-const loading = ref(false);
-const query = ref('');
+const {
+    items: exercises,
+    loading,
+    query,
+} = useSearchedList(open, listExercises);
 const making = ref(false);
 const inProject = !!currentProject();
-
-const load = async () => {
-    loading.value = true;
-
-    try {
-        exercises.value = await listExercises(query.value.trim());
-    } catch (error) {
-        toast.error((error as Error).message);
-    } finally {
-        loading.value = false;
-    }
-};
-
-const later = useDebounceFn(load, 250);
-watch(query, () => void later());
-watch(open, (now) => now && void load(), { immediate: true });
 
 const choose = (exercise: ExerciseChoice) => {
     emit('pick', exercise, false);

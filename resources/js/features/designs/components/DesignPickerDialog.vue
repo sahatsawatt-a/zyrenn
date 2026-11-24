@@ -1,8 +1,5 @@
 <script setup lang="ts">
 import { Box, LoaderCircle, Search } from '@lucide/vue';
-import { useDebounceFn } from '@vueuse/core';
-import { ref, watch } from 'vue';
-import { toast } from 'vue-sonner';
 import Tip from '@/components/common/Tip.vue';
 import {
     Dialog,
@@ -12,6 +9,7 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { useSearchedList } from '@/composables/useSearchedList';
 import type { DesignChoice } from '../lib/designs';
 import { listDesigns } from '../lib/designs';
 
@@ -26,27 +24,15 @@ const props = defineProps<{
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ pick: [design: DesignChoice] }>();
 
-const designs = ref<DesignChoice[]>([]);
-const loading = ref(false);
-const query = ref('');
-
-const load = async () => {
-    loading.value = true;
-
-    try {
-        designs.value = (await listDesigns(query.value.trim())).filter(
-            (design) => design.ref_id !== props.leaveOut,
-        );
-    } catch (error) {
-        toast.error((error as Error).message);
-    } finally {
-        loading.value = false;
-    }
-};
-
-const later = useDebounceFn(load, 250);
-watch(query, () => void later());
-watch(open, (now) => now && void load(), { immediate: true });
+const {
+    items: designs,
+    loading,
+    query,
+} = useSearchedList(open, async (typed) =>
+    (await listDesigns(typed)).filter(
+        (design) => design.ref_id !== props.leaveOut,
+    ),
+);
 
 const choose = (design: DesignChoice) => {
     emit('pick', design);

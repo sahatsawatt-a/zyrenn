@@ -1,6 +1,6 @@
 import { toast } from 'vue-sonner';
 import { followSystemParts } from '@/features/designs/system/edited';
-import { xsrfToken } from '@/lib/utils';
+import { serverSaid, xsrfToken } from '@/lib/utils';
 import type { RouteDefinition } from '@/wayfinder';
 
 /**
@@ -26,11 +26,7 @@ export async function sendChange(
         const got = await answer.json().catch(() => ({}));
 
         if (!answer.ok) {
-            const first = Object.values(got.errors ?? {})[0] as
-                | string[]
-                | undefined;
-
-            return first?.[0] ?? got.message ?? 'It wasn’t kept.';
+            return serverSaid(got) ?? 'It wasn’t kept.';
         }
 
         followSystemParts(got.version);

@@ -69,6 +69,17 @@ export function xsrfToken(): string {
     return match ? decodeURIComponent(match[1]) : '';
 }
 
+/**
+ * What the app said went wrong in a JSON answer: the first thing wrong with
+ * what was sent, or its message -- undefined when it said neither.
+ */
+export function serverSaid(answer: {
+    errors?: Record<string, string[]>;
+    message?: string;
+}): string | undefined {
+    return Object.values(answer.errors ?? {})[0]?.[0] ?? answer.message;
+}
+
 export function formatBytes(bytes: number): string {
     if (bytes < 1024) {
         return `${bytes} B`;

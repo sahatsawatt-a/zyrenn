@@ -31,6 +31,10 @@ import {
     remember,
     remembered,
 } from '@/components/media/playback';
+import { useFullscreen } from './useFullscreen';
+import VideoProblem from './VideoProblem.vue';
+import { useScrubBar } from './useScrubBar';
+import { useVideoTaps } from './useVideoTaps';
 
 // The app's one video player, wherever a video plays -- a note, a chat, the
 // Drive's viewer, a browser check's film: the picture, and over it controls
@@ -88,7 +92,7 @@ const loaded = ref(0);
 const volume = ref(1);
 const muted = ref(false);
 const rate = ref(1);
-const full = ref(false);
+const { full, canPip, toggleFull, togglePip } = useFullscreen(root, video);
 // Fullscreen shows only the player: a tip of its buttons is drawn inside it then
 const fullTip = computed(() => (full.value && root.value) || undefined);
 const started = ref(false);
@@ -96,10 +100,6 @@ const narrow = ref(false);
 // Why nothing can be seen: the browser can't play the file at all, or plays
 // only its sound -- an iPhone's HEVC video in a browser without HEVC
 const problem = ref<'error' | 'no-picture' | null>(null);
-const hevcPlays = () =>
-    !!document
-        .createElement('video')
-        .canPlayType('video/mp4; codecs="hvc1.1.6.L93.B0"');
 // ------------------------------------------------------------ Time
 const chapterAt = (seconds: number) =>
     props.chapters.findLast((chapter) => chapter.at <= seconds + 0.05) ?? null;
@@ -242,46 +242,18 @@ const shown = computed(
 );
 
 // ------------------------------------------------------------ Timeline
-const bar = ref<HTMLDivElement | null>(null);
-const scrubbing = ref(false);
-const hoverAt = ref<number | null>(null);
 const hoverX = ref(0);
-let wasPlaying = false;
-
-const fraction = (x: number) => {
-    const box = bar.value!.getBoundingClientRect();
-
-    return Math.min(1, Math.max(0, (x - box.left) / box.width));
-};
-
-function barMove(event: PointerEvent) {
-    if (!length.value || !bar.value) return;
-
-    const at = fraction(event.clientX) * length.value;
-    hoverAt.value = at;
-    hoverX.value = event.clientX - bar.value.getBoundingClientRect().left;
-    preview(at);
-
-    if (scrubbing.value) seek(at);
-}
-
-function barDown(event: PointerEvent) {
-    if (!length.value) return;
-
-    scrubbing.value = true;
-    wasPlaying = !(video.value?.paused ?? true);
-    pause();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    seek(fraction(event.clientX) * length.value);
-}
-
-function barUp() {
-    if (!scrubbing.value) return;
-
-    scrubbing.value = false;
-
-    if (wasPlaying) play();
-}
+const { bar, scrubbing, hoverAt, barMove, barDown, barUp } = useScrubBar({
+    length,
+    seek,
+    play,
+    pause,
+    paused: () => video.value?.paused ?? true,
+    moved: (at, x) => {
+        hoverX.value = x;
+        preview(at);
+    },
+});
 
 // A picture of the moment under the pointer: a second, silent copy of the
 // video, sought there -- made only once the timeline is first pointed at
@@ -307,67 +279,6 @@ const tipLeft = computed(() => {
 // Drawn inside the player, not in a layer of the page: fullscreen shows only
 // what is inside it
 const speedOpen = ref(false);
-
-// ------------------------------------------------------------ Fullscreen, PiP
-const canPip = computed(
-    () =>
-        typeof document !== 'undefined' &&
-        'pictureInPictureEnabled' in document &&
-        document.pictureInPictureEnabled,
-);
-
-async function toggleFull() {
-    const el = root.value;
-
-    if (!el) return;
-
-    if (document.fullscreenElement) {
-        await document.exitFullscreen().catch(() => {});
-
-        return;
-    }
-
-    const own = () =>
-        (
-            video.value as HTMLVideoElement & {
-                webkitEnterFullscreen?: () => void;
-            }
-        )?.webkitEnterFullscreen?.();
-
-    if (document.fullscreenEnabled && el.requestFullscreen) {
-        await el.requestFullscreen().catch(own);
-
-        // A phone held upright turns a wide video on its side to fill the
-        // screen; a desktop has no lock, and says so
-        const v = video.value;
-        const orientation = screen.orientation as ScreenOrientation & {
-            lock?: (to: string) => Promise<void>;
-        };
-
-        if (document.fullscreenElement && v && v.videoWidth > v.videoHeight) {
-            await orientation.lock?.('landscape').catch(() => {});
-        }
-    } else {
-        // An iPhone: only the video itself goes fullscreen, with its own controls
-        own();
-    }
-}
-
-async function togglePip() {
-    if (!video.value) return;
-
-    if (document.pictureInPictureElement) {
-        await document.exitPictureInPicture().catch(() => {});
-    } else {
-        await video.value.requestPictureInPicture().catch(() => {});
-    }
-}
-
-function onFullChange() {
-    full.value = document.fullscreenElement === root.value;
-
-    if (!document.fullscreenElement) screen.orientation?.unlock?.();
-}
 
 // ------------------------------------------------------------ Keys
 function onKey(event: KeyboardEvent) {
@@ -441,65 +352,19 @@ function onKey(event: KeyboardEvent) {
 // A click plays or pauses; a double click goes fullscreen. On a touch
 // screen a tap brings the controls up (then plays or pauses), and a double
 // tap on either side skips back or on
-const burst = ref<{ side: 'back' | 'on'; key: number } | null>(null);
-let lastTap = 0;
-// What last pressed the picture: a double click carries no pointer type,
-// and a finger's double tap -- a skip -- is sent as one too
-let lastPointer = 'mouse';
-let tapTimer: ReturnType<typeof setTimeout> | undefined;
-
-function onPictureUp(event: PointerEvent) {
-    root.value?.focus({ preventScroll: true });
-    lastPointer = event.pointerType;
-
-    if (event.pointerType !== 'touch') {
-        clearTimeout(tapTimer);
-        tapTimer = setTimeout(toggle, 220);
-
-        return;
-    }
-
-    const at = Date.now();
-    const box = root.value!.getBoundingClientRect();
-    const x = (event.clientX - box.left) / box.width;
-
-    if (at - lastTap < 300 && (x < 0.35 || x > 0.65)) {
-        clearTimeout(tapTimer);
-        const side = x < 0.35 ? 'back' : 'on';
-        skip(side === 'back' ? -SKIP : SKIP);
-        burst.value = { side, key: at };
-        setTimeout(() => {
-            if (burst.value?.key === at) burst.value = null;
-        }, 600);
-        lastTap = 0;
-
-        return;
-    }
-
-    lastTap = at;
-    clearTimeout(tapTimer);
-    tapTimer = setTimeout(() => {
-        if (!shown.value) {
-            wake();
-        } else {
-            toggle();
-            wake();
-        }
-    }, 300);
-}
-
-function onPictureDouble() {
-    if (lastPointer === 'touch') return;
-
-    clearTimeout(tapTimer);
-    void toggleFull();
-}
+const { burst, onPictureUp, onPictureDouble } = useVideoTaps({
+    root,
+    shown,
+    toggle,
+    skip,
+    wake,
+    toggleFull,
+});
 
 // ------------------------------------------------------------ Size
 let watcher: ResizeObserver | undefined;
 
 onMounted(() => {
-    document.addEventListener('fullscreenchange', onFullChange);
     watcher = new ResizeObserver(([entry]) => {
         narrow.value = entry.contentRect.width < 420;
     });
@@ -514,11 +379,9 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
-    document.removeEventListener('fullscreenchange', onFullChange);
     watcher?.disconnect();
     clearTimeout(resting);
     clearTimeout(peekTimer);
-    clearTimeout(tapTimer);
 });
 
 const volumeIcon = computed(() =>
@@ -597,37 +460,12 @@ defineExpose({
         />
 
         <!-- Nothing to see: said, with the file to take elsewhere -->
-        <div
+        <VideoProblem
             v-if="problem"
-            class="pointer-events-none absolute inset-x-0 top-0 bottom-14 flex flex-col items-center justify-center gap-1 px-6 text-center text-sm"
-            data-test="vp-problem"
-        >
-            <p class="font-medium">
-                {{
-                    problem === 'error'
-                        ? 'This video can’t be played in this browser'
-                        : 'This browser can’t show this video’s picture'
-                }}
-            </p>
-            <p class="text-xs text-white/70">
-                <template v-if="making"
-                    >A copy that plays here is being made. Open it again in a
-                    little while.</template
-                >
-                <template v-else-if="!hevcPlays()"
-                    >It may be HEVC (H.265), as iPhones record. Safari or a
-                    phone plays it, or download it.</template
-                >
-                <template v-else>Download it to play it elsewhere.</template>
-            </p>
-            <a
-                :href="src"
-                download
-                class="pointer-events-auto mt-2 rounded-md bg-white/15 px-3 py-1.5 text-xs font-medium hover:bg-white/25"
-                data-test="vp-download"
-                >Download</a
-            >
-        </div>
+            :problem="problem"
+            :making="making"
+            :src="src"
+        />
 
         <!-- Waiting for the picture -->
         <div

@@ -8,8 +8,8 @@ import {
     PopoverTrigger,
 } from '@/components/ui/popover';
 import type { StudioPlan } from '../composables/useStudio';
-import { soundMode } from '../engine/studio';
-import type { SoundMode } from '../engine/studio';
+import { soundMode } from '../engine/audioContext';
+import type { SoundMode } from '../engine/audioContext';
 
 // How long this device takes from a key to the sound, as its audio says: the
 // buffer the sound is worked in and the way out to the speakers. Opened, what

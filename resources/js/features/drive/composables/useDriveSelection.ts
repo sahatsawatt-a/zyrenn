@@ -5,7 +5,7 @@ import { toast } from 'vue-sonner';
 import { clicked, everything, kept, nothingChosen } from '@/lib/selection';
 import type { Chosen } from '@/lib/selection';
 import { owned } from '@/lib/projects';
-import { xsrfToken } from '@/lib/utils';
+import { serverSaid, xsrfToken } from '@/lib/utils';
 import * as own from '@/routes/drive/selection';
 import * as inProject from '@/routes/projects/drive/selection';
 
@@ -69,13 +69,8 @@ export async function sendChosen<T = Answer>(
     const answer = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        const first = Object.values(answer.errors ?? {})[0] as
-            | string[]
-            | undefined;
-
         throw new Error(
-            first?.[0] ??
-                answer.message ??
+            serverSaid(answer) ??
                 (response.status === 429
                     ? 'Too many at once. Try again in a minute.'
                     : 'That didn’t work.'),

@@ -4,7 +4,7 @@ import { decibels, resultOf } from '../lib/soundcheck';
 import type { Measured, Measures } from '../lib/soundcheck';
 import type { SongContent, SoundCheckResult } from '../lib/song';
 import { heard } from '../lib/song';
-import { renderSong } from './studio';
+import { renderSong } from './render';
 
 // A song's sound check: the song rendered once as it is, and each track that
 // plays by itself, then measured. That is about two exports' work, as all the

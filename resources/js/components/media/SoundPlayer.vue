@@ -27,6 +27,7 @@ import {
     VolumeX,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
+import { useScrubBar } from './useScrubBar';
 
 // The app's one sound player, the video player's partner where there is
 // nothing to look at: a recording in the Drive, read beside its transcript.
@@ -161,43 +162,13 @@ watch(
 );
 
 // ------------------------------------------------------------ Timeline
-const bar = ref<HTMLDivElement | null>(null);
-const scrubbing = ref(false);
-const hoverAt = ref<number | null>(null);
-let wasPlaying = false;
-
-const fraction = (x: number) => {
-    const box = bar.value!.getBoundingClientRect();
-
-    return Math.min(1, Math.max(0, (x - box.left) / box.width));
-};
-
-function barMove(event: PointerEvent) {
-    if (!length.value || !bar.value) return;
-
-    const at = fraction(event.clientX) * length.value;
-    hoverAt.value = at;
-
-    if (scrubbing.value) seek(at);
-}
-
-function barDown(event: PointerEvent) {
-    if (!length.value) return;
-
-    scrubbing.value = true;
-    wasPlaying = !(sound.value?.paused ?? true);
-    pause();
-    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
-    seek(fraction(event.clientX) * length.value);
-}
-
-function barUp() {
-    if (!scrubbing.value) return;
-
-    scrubbing.value = false;
-
-    if (wasPlaying) void play();
-}
+const { bar, scrubbing, hoverAt, barMove, barDown, barUp } = useScrubBar({
+    length,
+    seek,
+    play,
+    pause,
+    paused: () => sound.value?.paused ?? true,
+});
 
 const share = (seconds: number) =>
     `${length.value ? (seconds / length.value) * 100 : 0}%`;

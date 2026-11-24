@@ -2,7 +2,6 @@
 import { useDebounceFn, useIntervalFn } from '@vueuse/core';
 import {
     Check,
-    ChevronDown,
     Lightbulb,
     RotateCcw,
     Send,
@@ -21,7 +20,7 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import DocView from '@/features/chat/components/DocView.vue';
-import { ExerciseError } from '../lib/exercises';
+import { ExerciseError, when } from '../lib/exercises';
 import { points } from '../lib/partialMarks';
 import type {
     RevealChoice,
@@ -35,7 +34,10 @@ import type {
     ShownQuestion,
     Written,
 } from '../lib/exercises';
+import { useTryClock } from '../composables/useTryClock';
 import BlanksSentence from './BlanksSentence.vue';
+import ExerciseTopics from './ExerciseTopics.vue';
+import ExerciseTries from './ExerciseTries.vue';
 import QuestionAnswer from './QuestionAnswer.vue';
 
 // A robot challenge's question, its physics loaded only when there is one
@@ -106,45 +108,16 @@ const notYet = computed(
 );
 
 // ---- the clock, counted from what the server says is left ----
-const secondsLeft = ref<number | null>(null);
-let endsAt = 0;
-
-const setClock = (seconds: number | null | undefined) => {
-    secondsLeft.value = seconds ?? null;
-    endsAt =
-        seconds === null || seconds === undefined
-            ? 0
-            : performance.now() + seconds * 1000;
-};
-
-setClock(props.doing.window?.seconds_left);
-
-useIntervalFn(() => {
-    if (secondsLeft.value === null || finished.value) {
-        return;
-    }
-
-    secondsLeft.value = Math.max(
-        0,
-        Math.ceil((endsAt - performance.now()) / 1000),
-    );
-
-    if (secondsLeft.value === 0 && attemptId.value !== null && !busy.value) {
-        toast.info('Time is up, so it’s handed in.');
-        void handIn();
-    }
-}, 500);
-
-const clock = computed(() => {
-    const seconds = secondsLeft.value ?? 0;
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    const tens = (value: number) => String(value).padStart(2, '0');
-
-    return hours
-        ? `${hours}:${tens(minutes)}:${tens(seconds % 60)}`
-        : `${minutes}:${tens(seconds % 60)}`;
-});
+const { secondsLeft, setClock, clock } = useTryClock(
+    props.doing.window?.seconds_left,
+    () => finished.value,
+    () => {
+        if (attemptId.value !== null && !busy.value) {
+            toast.info('Time is up, so it’s handed in.');
+            void handIn();
+        }
+    },
+);
 
 async function startTimed() {
     busy.value = true;
@@ -280,40 +253,6 @@ const partly = (question: ShownQuestion) => {
 
     return !!mark && !mark.right && mark.points > 0;
 };
-// Handed in: how each topic went, weakest first -- when its questions say
-// what they are about, and are about more than one thing
-const byTopic = computed(() => {
-    if (!result.value) return [];
-
-    const topics = new Map<
-        string,
-        { topic: string; hundredths: number; total: number }
-    >();
-
-    for (const question of props.doing.questions) {
-        if (!question.topic) continue;
-
-        const one = topics.get(question.topic) ?? {
-            topic: question.topic,
-            hundredths: 0,
-            total: 0,
-        };
-        one.hundredths += Math.round((markOf(question)?.points ?? 0) * 100);
-        one.total += question.points;
-        topics.set(question.topic, one);
-    }
-
-    if (topics.size < 2) return [];
-
-    return [...topics.values()]
-        .map((one) => ({
-            topic: one.topic,
-            scored: one.hundredths / 100,
-            total: one.total,
-            percent: one.total ? Math.floor(one.hundredths / one.total) : 100,
-        }))
-        .sort((a, b) => a.percent - b.percent);
-});
 
 const percent = computed(() =>
     total.value ? Math.floor((scored.value * 100) / total.value) : 100,
@@ -642,18 +581,10 @@ async function again() {
     }
 }
 
-const triesOpen = ref(false);
 // Tries at it, practice left out: an average of one is only the best again
 const tried = computed(
     () => mine.value?.attempts.filter((one) => !one.practice).length ?? 0,
 );
-const when = (iso: string | null) =>
-    iso
-        ? new Date(iso).toLocaleString(undefined, {
-              dateStyle: 'medium',
-              timeStyle: 'short',
-          })
-        : '';
 </script>
 
 <template>
@@ -916,29 +847,12 @@ const when = (iso: string | null) =>
         </div>
 
         <!-- Handed in: how each topic went, weakest first -->
-        <div
-            v-if="byTopic.length"
-            class="grid gap-1 border-t px-4 py-3 text-sm"
-            data-test="exercise-topics"
-        >
-            <span class="text-muted-foreground text-xs font-medium"
-                >By topic</span
-            >
-            <div
-                v-for="one in byTopic"
-                :key="one.topic"
-                class="flex items-baseline gap-2"
-                data-test="exercise-topic"
-            >
-                <span class="min-w-0 flex-1 truncate">{{ one.topic }}</span>
-                <span
-                    class="shrink-0 tabular-nums"
-                    :class="{ 'text-destructive': one.percent < settings.pass }"
-                    >{{ points(one.scored) }} of {{ one.total }} ·
-                    {{ one.percent }}%</span
-                >
-            </div>
-        </div>
+        <ExerciseTopics
+            :questions="doing.questions"
+            :mark-of="markOf"
+            :handed-in="result !== null"
+            :pass="settings.pass"
+        />
 
         <div class="exercise-foot">
             <span class="exercise-hint" data-test="exercise-best">
@@ -1025,48 +939,7 @@ const when = (iso: string | null) =>
         </div>
 
         <!-- Their own tries, behind a click -->
-        <div v-if="mine && mine.attempts.length" class="exercise-tries">
-            <button
-                type="button"
-                class="text-muted-foreground hover:text-foreground flex items-center gap-1 text-xs"
-                :aria-expanded="triesOpen"
-                data-test="exercise-tries"
-                @click="triesOpen = !triesOpen"
-            >
-                <ChevronDown
-                    class="size-3.5 transition-transform"
-                    :class="{ '-rotate-90': !triesOpen }"
-                />
-                Your tries ({{ mine.attempts.length }})
-            </button>
-            <ul v-if="triesOpen" class="mt-1 grid gap-0.5 text-xs">
-                <li
-                    v-for="one in mine.attempts"
-                    :key="one.id ?? 0"
-                    class="flex gap-2"
-                >
-                    <span class="tabular-nums">{{ one.percent }}%</span>
-                    <span
-                        v-if="one.practice"
-                        class="text-muted-foreground"
-                        data-test="exercise-try-practice"
-                        >practice</span
-                    >
-                    <span v-else-if="one.passed" class="text-success"
-                        >passed</span
-                    >
-                    <span
-                        v-if="one.regraded_at"
-                        class="text-muted-foreground"
-                        data-test="exercise-try-regraded"
-                        >regraded</span
-                    >
-                    <span class="text-muted-foreground ml-auto">{{
-                        when(one.finished_at)
-                    }}</span>
-                </li>
-            </ul>
-        </div>
+        <ExerciseTries v-if="mine && mine.attempts.length" :mine="mine" />
     </div>
 </template>
 
@@ -1210,10 +1083,5 @@ const when = (iso: string | null) =>
     min-width: 0;
     font-size: 0.78125rem;
     color: var(--muted-foreground);
-}
-
-.exercise-tries {
-    padding: 0.5rem 1rem 0.75rem;
-    background-color: var(--muted);
 }
 </style>

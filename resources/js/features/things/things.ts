@@ -1,4 +1,4 @@
-import { xsrfToken } from '@/lib/utils';
+import { formatRelativeTime, xsrfToken } from '@/lib/utils';
 import type { RouteDefinition } from '@/wayfinder';
 
 // A thing as its page is given it (ThingController::shown): never its secret
@@ -165,3 +165,14 @@ export const oneLine = (message: unknown, most = 140) => {
 
     return text.length > most ? `${text.slice(0, most - 1)}…` : text;
 };
+
+/** Whether a thing is on, or when it was last seen. */
+export const seenLabel = (thing: {
+    online: boolean;
+    last_seen_at: string | null;
+}) =>
+    thing.online
+        ? 'On now'
+        : thing.last_seen_at
+          ? `Seen ${formatRelativeTime(thing.last_seen_at)}`
+          : 'Not seen yet';

@@ -34,7 +34,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import type { SongPlan } from '../composables/useSong';
 import type { StudioPlan } from '../composables/useStudio';
-import type { SoundMode } from '../engine/studio';
+import type { SoundMode } from '../engine/audioContext';
 import { useLevel } from '../composables/useLevel';
 import LatencyInfo from './LatencyInfo.vue';
 import SongParts from './SongParts.vue';

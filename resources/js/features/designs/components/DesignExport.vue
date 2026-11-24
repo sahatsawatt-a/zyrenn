@@ -18,11 +18,11 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useMediaViewer } from '@/composables/useMediaViewer';
 import { driveFileLink, uploadToDrive } from '@/lib/drive';
 import BuildGuide from '../assembly/BuildGuide.vue';
 import PartsToMake from '../assembly/PartsToMake.vue';
 import type { DesignPlan } from '../composables/useDesign';
+import { useModelToDrive } from '../composables/useModelToDrive';
 import type { ExportFormat } from '../engine/export';
 
 // A design out, for printing: as STL or 3MF to the Drive or a download, or
@@ -30,7 +30,7 @@ import type { ExportFormat } from '../engine/export';
 // parts to make one by one.
 const props = defineProps<{ plan: DesignPlan }>();
 
-const viewer = useMediaViewer();
+const modelToDrive = useModelToDrive();
 const exporting = ref(false);
 // How it goes together (#156), and what of it is made to do so (#157)
 const guideOpen = ref(false);
@@ -57,16 +57,7 @@ const toDrive = async (format: ExportFormat) => {
     exporting.value = true;
 
     try {
-        const stored = await uploadToDrive(await fileOf(format));
-        toast.success(`${stored.name} is in the Drive.`, {
-            action: {
-                label: 'Look at it',
-                onClick: () =>
-                    viewer.open([
-                        { type: 'model', src: stored.url, title: stored.name },
-                    ]),
-            },
-        });
+        await modelToDrive(await fileOf(format));
     } catch (error) {
         toast.error((error as Error).message);
     } finally {

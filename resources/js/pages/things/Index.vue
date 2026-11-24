@@ -1,22 +1,21 @@
 <script setup lang="ts">
 import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/vue3';
 import { Pencil, Plus, RadioTower, Trash2 } from '@lucide/vue';
-import { computed, onBeforeUnmount, onMounted, ref, watchEffect } from 'vue';
+import { computed, ref, watchEffect } from 'vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import EmptyState from '@/components/common/EmptyState.vue';
 import NameDialog from '@/components/common/NameDialog.vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import Tip from '@/components/common/Tip.vue';
 import { Button } from '@/components/ui/button';
-import { oneLine } from '@/features/things/things';
+import { oneLine, seenLabel } from '@/features/things/things';
+import { useThingsFresh } from '@/features/things/useThingsFresh';
 import type {
     BrokerInfo,
     Thing,
     ThingCatalogue,
 } from '@/features/things/things';
-import { useSpaceChanges } from '@/composables/useSpaceChanges';
 import { owned } from '@/lib/projects';
-import { formatRelativeTime } from '@/lib/utils';
 import { index as projectThings } from '@/routes/projects/things';
 import { destroy, index as ownThings, show, update } from '@/routes/things';
 
@@ -94,44 +93,8 @@ function remove() {
     }
 }
 
-// Whether each is on, at once as it comes on or goes off (ListChanged)...
-// Asked again behind the person's back -- its news, a moment after opening, every
-// 15 s -- only when nothing is open: a menu, a list to pick from or a dialog
-// would be closed by the redraw. The next one catches up
-function freshen() {
-    if (
-        document.visibilityState === 'visible' &&
-        !document.querySelector(
-            '[role="listbox"], [role="menu"], [role="dialog"]',
-        )
-    ) {
-        router.reload({ only: ['things'] });
-    }
-}
-
-useSpaceChanges(['things'], freshen);
-
-// ...and what it said last, kept fresh while the page is looked at
-let fresh: ReturnType<typeof setInterval> | null = null;
-
-// A thing that came on or went off while this page was opening -- its news
-// broadcast before the page was listening -- is caught a moment after
-let opening: ReturnType<typeof setTimeout> | null = null;
-
-onMounted(() => {
-    opening = setTimeout(freshen, 2000);
-    fresh = setInterval(freshen, 15_000);
-});
-onBeforeUnmount(() => opening && clearTimeout(opening));
-
-onBeforeUnmount(() => fresh && clearInterval(fresh));
-
-const seen = (thing: Thing) =>
-    thing.online
-        ? 'On now'
-        : thing.last_seen_at
-          ? `Seen ${formatRelativeTime(thing.last_seen_at)}`
-          : 'Not seen yet';
+// Whether each is on, kept fresh while the page is looked at
+useThingsFresh('things');
 </script>
 
 <template>
@@ -199,7 +162,7 @@ const seen = (thing: Thing) =>
                             class="text-muted-foreground truncate text-xs"
                             data-test="thing-seen"
                         >
-                            {{ seen(thing) }} · {{ thing.ref_id }}
+                            {{ seenLabel(thing) }} · {{ thing.ref_id }}
                         </p>
                     </div>
                     <template v-if="can.manage">

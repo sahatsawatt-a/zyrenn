@@ -19,6 +19,7 @@ import type {
     ShownQuestion,
     Written,
 } from '../lib/exercises';
+import { textArea } from '../lib/exercises';
 import { points } from '../lib/partialMarks';
 
 // One question's answer, as its kind takes it: an option, several, true or
@@ -153,9 +154,6 @@ const say = (had: boolean) => {
     emit('answer', { text: writing.value, had });
     emit('check');
 };
-
-const textArea =
-    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';
 
 // ---- an order ----
 

@@ -1,7 +1,7 @@
 import { NEUTRAL } from './mediaGrade.mjs';
 import type { Grade } from './mediaGrade.mjs';
 import { owned } from './projects';
-import { xsrfToken } from './utils';
+import { serverSaid, xsrfToken } from './utils';
 import type { DriveFile } from './drive';
 import { frames, media, mediaInfo, wave } from '@/routes/drive/files';
 import { show, store } from '@/routes/drive/media-edits';
@@ -354,11 +354,7 @@ async function json<T>(response: Response, fallback: string): Promise<T> {
     const answer = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        const first = Object.values(answer.errors ?? {})[0] as
-            | string[]
-            | undefined;
-
-        throw new Error(first?.[0] ?? answer.message ?? fallback);
+        throw new Error(serverSaid(answer) ?? fallback);
     }
 
     return answer as T;

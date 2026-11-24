@@ -33,25 +33,18 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { useLevel } from '../composables/useLevel';
+import { useLyricsFit } from '../composables/useLyricsFit';
 import type { StudioPlan } from '../composables/useStudio';
 import {
-    applyFit,
-    choruses,
-    groupsOf,
     ordered,
-    partPlace,
     partsOf,
     placeOf,
-    planFit,
     readLyrics,
     readPlace,
-    spansOf,
     spread,
     writeLyrics,
 } from '../lib/lyrics';
-import type { LyricGroup } from '../lib/lyrics';
 import type { Lyric, SongContent } from '../lib/song';
-import { secondsAt } from '../lib/tempo';
 
 // The words to sing -- the song's people's own -- written or pasted here a
 // line each, in parts by "[Chorus]" or a blank line. Then one press fits them
@@ -129,165 +122,34 @@ const showTab = (now: Tab) => {
 };
 
 // ---- fitted to the song, each part to a section ----
-const spans = computed(() =>
-    spansOf(props.content.sections ?? [], props.content.bars),
-);
-/** The lines as they came, the plan changed against them and applied again. */
-const fitting = ref<{
-    lines: Lyric[];
-    groups: LyricGroup[];
-    plan: number[];
-} | null>(null);
-
-/** What is there now, its parts read: a plan from where each line already is. */
-function startFit() {
-    const lines = props.content.lyrics.map((line) => ({ ...line }));
-    const groups = groupsOf(lines);
-    const inSpan = (group: LyricGroup) => {
-        const t = lines[group.from].t;
-
-        return t === null
-            ? -1
-            : spans.value.findIndex(
-                  (span) =>
-                      t >= (span.bar - 1) * props.content.beats &&
-                      t < span.toBar * props.content.beats,
-              );
-    };
-
-    fitting.value = { lines, groups, plan: groups.map(inSpan) };
-}
-
-const applyPlan = () => {
-    if (fitting.value) {
-        keepLines(
-            applyFit(
-                fitting.value.lines,
-                fitting.value.groups,
-                fitting.value.plan,
-                spans.value,
-                props.content.beats,
-            ),
-        );
-    }
-};
-
-/** One press: what is written, each part in the section it most likely is. */
-const fitToSong = () => {
-    keep();
-    tab.value = 'fit';
-    text.value = writeLyrics(props.content.lyrics);
-    const lines = props.content.lyrics.map((line) => ({ ...line }));
-    const groups = groupsOf(lines);
-    const plan = planFit(groups, spans.value);
-    const next = applyFit(
-        lines,
-        groups,
-        plan,
-        spans.value,
-        props.content.beats,
-    );
-    // Places already there, some set by ear: asked before they go
-    const moving = lines.filter(
-        (line, at) => line.t !== null && line.t !== next[at].t,
-    ).length;
-    const go = () => {
-        fitting.value = { lines, groups, plan };
-        applyPlan();
-        heardLast.value = -1;
-        moved.value = '';
-        refitting.value = null;
-    };
-
-    if (moving) {
-        refitting.value = { moving, go };
-    } else {
-        go();
-    }
-};
-
-/** A fit waiting on a yes, because it would move lines already placed. */
-const refitting = ref<{ moving: number; go: () => void } | null>(null);
-
-const NO_SECTION = '-1';
-
-const changePlan = (group: number, section: string) => {
-    if (fitting.value) {
-        fitting.value.plan[group] = Number(section);
-        applyPlan();
-    }
-};
-
-/** A part's own bars and how long its lines get, to see if they fit. */
-const planNote = (group: number) => {
-    const plan = fitting.value;
-    const place =
-        plan &&
-        partPlace(
-            plan.lines,
-            plan.groups,
-            plan.plan,
-            spans.value,
-            props.content.beats,
-            group,
-        );
-
-    if (!plan || !place) {
-        return { text: 'Won’t show while playing', warn: '' };
-    }
-
-    const start = (place.fromBar - 1) * props.content.beats;
-    const seconds =
-        secondsAt(props.content, start + place.slot) -
-        secondsAt(props.content, start);
-
-    return {
-        text:
-            place.fromBar === place.toBar
-                ? `Bar ${place.fromBar} · about ${seconds.toFixed(1)} s a line`
-                : `Bars ${place.fromBar}–${place.toBar} · about ${seconds.toFixed(1)} s a line`,
-        warn: seconds < 2.5 ? 'tight' : seconds > 12 ? 'very long' : '',
-    };
-};
-
-const unsung = computed(() =>
-    spans.value
-        .filter((_, at) => !fitting.value?.plan.includes(at))
-        .map((span) => span.name),
-);
-
-/** A chorus with no words is most likely a part in the wrong place. */
-const emptyChoruses = computed(() => choruses(unsung.value));
-const noSections = computed(() => !props.content.sections?.length);
-
-/** What is being sung, listened to: nudged by ear, not by numbers. */
-const heardLast = ref(-1);
-const nowAt = computed(() =>
-    singing.value >= 0 ? singing.value : heardLast.value,
-);
-const moved = ref('');
-
-const listen = () => {
-    const first = lines.value.find((line) => line.t !== null);
-
-    if (first) {
-        moved.value = '';
-        // A bar early, to hear the first line come in
-        props.studio.play(Math.max(0, (first.t ?? 0) - props.content.beats));
-    }
-};
-
-const earlierLater = (by: number) => {
-    const at = nowAt.value;
-
-    if (at >= 0 && lines.value[at]?.t !== null) {
-        const line = lines.value[at];
-        moveLine(at, (line.t ?? 0) + by);
-        const t = lines.value.find((one) => one.text === line.text)?.t ?? 0;
-        moved.value = `Moved ${by < 0 ? 'earlier' : 'later'}, to bar ${placeOf(t, props.content.beats).replace('.', ', beat ')}`;
-        startFit();
-    }
-};
+const {
+    spans,
+    fitting,
+    startFit,
+    fitToSong,
+    refitting,
+    NO_SECTION,
+    changePlan,
+    planNote,
+    unsung,
+    emptyChoruses,
+    noSections,
+    heardLast,
+    nowAt,
+    moved,
+    listen,
+    earlierLater,
+} = useLyricsFit({
+    content: () => props.content,
+    studio: props.studio,
+    lines,
+    keepLines,
+    keep,
+    tab,
+    text,
+    singing: () => singing.value,
+    moveLine: (at, t) => moveLine(at, t),
+});
 
 /** The song's own parts, to start a part with one tap. */
 const sectionNames = computed(() => [

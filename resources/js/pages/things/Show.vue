@@ -8,14 +8,7 @@ import {
     Pencil,
     RadioTower,
 } from '@lucide/vue';
-import {
-    computed,
-    onBeforeUnmount,
-    onMounted,
-    ref,
-    watch,
-    watchEffect,
-} from 'vue';
+import { computed, ref, watch, watchEffect } from 'vue';
 import NameDialog from '@/components/common/NameDialog.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import type { Segment } from '@/components/common/SegmentTabs.vue';
@@ -38,8 +31,8 @@ import type {
     Thing,
     ThingCatalogue,
 } from '@/features/things/things';
-import { useSpaceChanges } from '@/composables/useSpaceChanges';
-import { formatRelativeTime } from '@/lib/utils';
+import { seenLabel } from '@/features/things/things';
+import { useThingsFresh } from '@/features/things/useThingsFresh';
 import { update } from '@/routes/things';
 
 // One thing on a page of its own (#178): its name, whether it is on, its
@@ -112,42 +105,10 @@ watch(tab, (now) => {
 
 // ---- whether it is on: from the page, at once as it changes (ListChanged), kept
 // fresh, and from its link
-// Asked again behind the person's back -- its news, a moment after opening, every
-// 15 s -- only when nothing is open: a menu, a list to pick from or a dialog
-// would be closed by the redraw. The next one catches up
-function freshen() {
-    if (
-        document.visibilityState === 'visible' &&
-        !document.querySelector(
-            '[role="listbox"], [role="menu"], [role="dialog"]',
-        )
-    ) {
-        router.reload({ only: ['thing'] });
-    }
-}
-
-useSpaceChanges(['things'], freshen);
+useThingsFresh('thing');
 const linked = ref('closed');
-let fresh: ReturnType<typeof setInterval> | null = null;
 
-// A thing that came on or went off while this page was opening -- its news
-// broadcast before the page was listening -- is caught a moment after
-let opening: ReturnType<typeof setTimeout> | null = null;
-
-onMounted(() => {
-    opening = setTimeout(freshen, 2000);
-    fresh = setInterval(freshen, 15_000);
-});
-onBeforeUnmount(() => opening && clearTimeout(opening));
-onBeforeUnmount(() => fresh && clearInterval(fresh));
-
-const seen = computed(() =>
-    props.thing.online
-        ? 'On now'
-        : props.thing.last_seen_at
-          ? `Seen ${formatRelativeTime(props.thing.last_seen_at)}`
-          : 'Not seen yet',
-);
+const seen = computed(() => seenLabel(props.thing));
 const boardName = computed(() =>
     props.thing.settings.board === 'uno' ? 'Arduino Uno' : 'ESP32 DevKit',
 );

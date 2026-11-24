@@ -30,7 +30,7 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
 import DocView from '@/features/chat/components/DocView.vue';
-import { blankQuestion, KINDS, saveExercise } from '../lib/exercises';
+import { blankQuestion, KINDS, saveExercise, textArea } from '../lib/exercises';
 import type {
     Question,
     QuestionKind,
@@ -284,9 +284,6 @@ defineExpose({
     takeTheirs: saving.takeTheirs,
     keepMine: saving.keepMine,
 });
-
-const textArea =
-    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';
 </script>
 
 <template>

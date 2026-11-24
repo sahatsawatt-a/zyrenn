@@ -11,12 +11,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
-import { useMediaViewer } from '@/composables/useMediaViewer';
-import { uploadToDrive } from '@/lib/drive';
 import { owned } from '@/lib/projects';
 import { store as cadStore } from '@/routes/cad';
 import { store as projectCadStore } from '@/routes/projects/cad';
 import type { DesignPlan } from '../composables/useDesign';
+import { useModelToDrive } from '../composables/useModelToDrive';
 import type { ToMake } from './make';
 import { madeName, sheetMaterial } from './make';
 
@@ -27,7 +26,7 @@ import { madeName, sheetMaterial } from './make';
 const props = defineProps<{ plan: DesignPlan }>();
 const open = defineModel<boolean>('open', { default: false });
 
-const viewer = useMediaViewer();
+const modelToDrive = useModelToDrive();
 const parts = shallowRef<ToMake[]>([]);
 const working = ref(false);
 const busy = ref(false);
@@ -124,7 +123,7 @@ const threeMfToDrive = async () => {
 
     try {
         const { partsTo3mf } = await import('../engine/export');
-        const stored = await uploadToDrive(
+        await modelToDrive(
             await partsTo3mf(
                 parts.value.map((made) => ({
                     name: madeName(made),
@@ -133,15 +132,6 @@ const threeMfToDrive = async () => {
                 `${title()} parts to make`,
             ),
         );
-        toast.success(`${stored.name} is in the Drive.`, {
-            action: {
-                label: 'Look at it',
-                onClick: () =>
-                    viewer.open([
-                        { type: 'model', src: stored.url, title: stored.name },
-                    ]),
-            },
-        });
     } catch (error) {
         toast.error((error as Error).message);
     } finally {

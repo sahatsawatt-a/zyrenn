@@ -1,4 +1,4 @@
-import { xsrfToken } from '@/lib/utils';
+import { serverSaid, xsrfToken } from '@/lib/utils';
 
 /**
  * Asks the app for JSON, and throws what it said when it says no: the first
@@ -20,14 +20,8 @@ export async function ask<T>(
     const answer = await response.json().catch(() => ({}));
 
     if (!response.ok) {
-        const first = Object.values(answer.errors ?? {})[0] as
-            | string[]
-            | undefined;
-
         throw new Error(
-            first?.[0] ??
-                answer.message ??
-                `The app answered ${response.status}`,
+            serverSaid(answer) ?? `The app answered ${response.status}`,
         );
     }
 

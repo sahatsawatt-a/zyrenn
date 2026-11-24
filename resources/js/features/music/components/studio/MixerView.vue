@@ -7,6 +7,7 @@ import { hasEq, masterLevel } from '../../lib/mix';
 import { newId } from '../../lib/song';
 import type { SongContent, Track } from '../../lib/song';
 import type { StudioPlan } from '../../composables/useStudio';
+import ChannelMuteSolo from './ChannelMuteSolo.vue';
 import LevelMeter from './LevelMeter.vue';
 import VerticalFader from './VerticalFader.vue';
 
@@ -85,32 +86,7 @@ const isOn = (track: Track) =>
                 >
                     {{ track.name || 'Untitled' }}
                 </button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :aria-pressed="track.mute"
-                    aria-label="Mute"
-                    :class="
-                        track.mute ? 'bg-destructive/15 text-destructive' : ''
-                    "
-                    :disabled="!editable"
-                    data-test="music-channel-mute"
-                    @click="track.mute = !track.mute"
-                >
-                    M
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :aria-pressed="track.solo"
-                    aria-label="Solo"
-                    :class="track.solo ? 'bg-primary/15 text-primary' : ''"
-                    :disabled="!editable"
-                    data-test="music-channel-solo"
-                    @click="track.solo = !track.solo"
-                >
-                    S
-                </Button>
+                <ChannelMuteSolo :track="track" :editable="editable" />
                 <Button
                     variant="ghost"
                     size="icon-sm"
@@ -233,32 +209,7 @@ const isOn = (track: Track) =>
                 {{ db(track.volume) }}
             </p>
             <div class="flex justify-center gap-1">
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :aria-pressed="track.mute"
-                    aria-label="Mute"
-                    :class="
-                        track.mute ? 'bg-destructive/15 text-destructive' : ''
-                    "
-                    :disabled="!editable"
-                    data-test="music-channel-mute"
-                    @click="track.mute = !track.mute"
-                >
-                    M
-                </Button>
-                <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    :aria-pressed="track.solo"
-                    aria-label="Solo"
-                    :class="track.solo ? 'bg-primary/15 text-primary' : ''"
-                    :disabled="!editable"
-                    data-test="music-channel-solo"
-                    @click="track.solo = !track.solo"
-                >
-                    S
-                </Button>
+                <ChannelMuteSolo :track="track" :editable="editable" />
             </div>
         </div>
         <div

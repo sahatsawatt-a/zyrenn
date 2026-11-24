@@ -845,3 +845,16 @@ export const readFence = (
           }
         : null;
 };
+
+/** A moment as the exercise screens say it: its date and time, short. */
+export const when = (iso: string | null) =>
+    iso
+        ? new Date(iso).toLocaleString(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+          })
+        : '';
+
+/** A text box the exercise screens write in, as their inputs look. */
+export const textArea =
+    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';

@@ -11,10 +11,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { blanksIn, settingOf } from '../lib/blanks';
-import type { BlankSetting } from '../lib/blanks';
-import { newId, ROBOT_CHALLENGES } from '../lib/exercises';
-import type { Question, RobotChallenge } from '../lib/exercises';
+import { newId, textArea } from '../lib/exercises';
+import type { Question } from '../lib/exercises';
 import { takesPartial } from '../lib/partialMarks';
 import { useDrawnWords } from '../lib/useDrawnWords';
 import DrawnWords from './DrawnWords.vue';
@@ -22,6 +20,8 @@ import ConditionField from '@/components/formula/ConditionField.vue';
 import { exerciseOptions } from '../lib/formulaBox';
 import ExerciseFormulaBox from './ExerciseFormulaBox.vue';
 import PartialMarksForm from './PartialMarksForm.vue';
+import QuestionBlanks from './QuestionBlanks.vue';
+import QuestionRobot from './QuestionRobot.vue';
 import QuestionValues from './QuestionValues.vue';
 import QuestionWordsHelp from './QuestionWordsHelp.vue';
 
@@ -41,29 +41,6 @@ const more = ref(
 );
 
 const MAX = 12;
-
-// ---- a robot challenge: which, and what of it this question changes ----
-const setChallenge = (key: keyof RobotChallenge, value: unknown) => {
-    const now: Record<string, unknown> = {
-        ...(props.question.challenge ?? { from: 'stop' }),
-    };
-
-    if (value === '' || value === null || value === undefined) {
-        delete now[key];
-    } else {
-        now[key] = value;
-    }
-
-    // Only a stop is within so many cm of the wall
-    if (now.from !== 'stop') {
-        delete now.within;
-    }
-
-    props.question.challenge = now as RobotChallenge;
-};
-
-const textArea =
-    'bg-background dark:bg-input/30 w-full rounded-md border px-3 py-2 text-sm';
 
 // ---- options ----
 
@@ -163,33 +140,6 @@ const toleranceKind = (value: unknown) => {
 // ---- answers taken ----
 
 const addAccepted = () => props.question.accepted?.push('');
-
-// ---- blanks, written in the question as [[answer]] ----
-
-const found = computed(() =>
-    props.question.kind === 'blanks' ? blanksIn(props.question.prompt) : [],
-);
-
-const blank = (at: number) =>
-    settingOf(props.question.blanks, found.value[at] ?? [], at);
-
-/** One blank's setting changed: those before it written down as they are. */
-const setBlank = (at: number, change: Partial<BlankSetting>) => {
-    const settings = found.value.map((answers, one) =>
-        settingOf(props.question.blanks, answers, one),
-    );
-    const now = { ...settings[at], ...change };
-
-    settings[at] =
-        now.kind === 'number'
-            ? {
-                  ...now,
-                  tolerance: now.tolerance ?? 0,
-                  tolerance_kind: now.tolerance_kind ?? 'amount',
-              }
-            : { kind: 'text' };
-    props.question.blanks = settings;
-};
 
 // ---- how the words will look ----
 
@@ -492,186 +442,16 @@ const { drawn, unreachable } = useDrawnWords(
         </div>
 
         <!-- Fill in the blanks: each written in the question, marked here -->
-        <div
+        <QuestionBlanks
             v-else-if="question.kind === 'blanks'"
-            class="grid gap-1.5"
-            data-test="question-blanks"
-        >
-            <span class="text-xs font-medium"
-                >Blanks
-                <span class="text-muted-foreground font-normal"
-                    >· write each in the question as [[answer]], other answers
-                    after a bar: [[I | current]]. \[[ shows [[</span
-                ></span
-            >
-            <p v-if="!found.length" class="text-muted-foreground text-xs">
-                None yet.
-            </p>
-            <div
-                v-for="(answers, at) in found"
-                :key="at"
-                class="flex flex-wrap items-center gap-1.5"
-                data-test="question-blank"
-            >
-                <span class="text-muted-foreground w-4 text-xs">{{
-                    at + 1
-                }}</span>
-                <span
-                    class="min-w-0 flex-1 truncate text-sm"
-                    data-test="question-blank-answers"
-                    >{{ answers.join(' / ') || 'No answer yet' }}</span
-                >
-                <Select
-                    :model-value="blank(at).kind"
-                    @update:model-value="
-                        setBlank(at, {
-                            kind: $event === 'number' ? 'number' : 'text',
-                        })
-                    "
-                >
-                    <SelectTrigger
-                        class="w-28"
-                        aria-label="Marked as"
-                        data-test="question-blank-kind"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="text">Words</SelectItem>
-                        <SelectItem value="number">Number</SelectItem>
-                    </SelectContent>
-                </Select>
-                <span
-                    v-if="blank(at).kind === 'number'"
-                    class="flex items-center gap-1.5"
-                >
-                    <NumberField
-                        :model-value="blank(at).tolerance ?? 0"
-                        label="Give or take"
-                        :min="0"
-                        :step="blank(at).tolerance_kind === 'percent' ? 1 : 0.1"
-                        compact
-                        data-test="question-blank-tolerance"
-                        @update:model-value="
-                            setBlank(at, { tolerance: $event ?? 0 })
-                        "
-                    />
-                    <Select
-                        :model-value="blank(at).tolerance_kind ?? 'amount'"
-                        @update:model-value="
-                            setBlank(at, {
-                                tolerance_kind:
-                                    $event === 'percent' ? 'percent' : 'amount',
-                            })
-                        "
-                    >
-                        <SelectTrigger
-                            class="w-20"
-                            aria-label="Give or take in"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="amount">±</SelectItem>
-                            <SelectItem value="percent">%</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </span>
-            </div>
-        </div>
+            :question="question"
+        />
 
         <!-- A robot challenge: which, and what of it this question changes -->
-        <div
+        <QuestionRobot
             v-else-if="question.kind === 'robot'"
-            class="grid gap-2 sm:grid-cols-2"
-            data-test="question-robot"
-        >
-            <label class="grid gap-1 text-xs font-medium sm:col-span-2">
-                <span
-                    >Challenge
-                    <span class="text-muted-foreground font-normal"
-                        >· a program handed in is run in the physics on the
-                        server and judged there</span
-                    ></span
-                >
-                <Select
-                    :model-value="question.challenge?.from ?? 'stop'"
-                    @update:model-value="setChallenge('from', String($event))"
-                >
-                    <SelectTrigger data-test="question-robot-from">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem
-                            v-for="each in ROBOT_CHALLENGES"
-                            :key="each.key"
-                            :value="each.key"
-                            >{{ each.title }}</SelectItem
-                        >
-                    </SelectContent>
-                </Select>
-            </label>
-            <label class="grid gap-1 text-xs font-medium">
-                Its title
-                <Input
-                    :model-value="question.challenge?.title ?? ''"
-                    placeholder="The challenge's own"
-                    maxlength="120"
-                    data-test="question-robot-title"
-                    @update:model-value="setChallenge('title', String($event))"
-                />
-            </label>
-            <label class="grid gap-1 text-xs font-medium">
-                Seconds it has
-                <NumberField
-                    :model-value="question.challenge?.seconds ?? null"
-                    label="Seconds"
-                    :min="5"
-                    :max="300"
-                    nullable
-                    placeholder="The challenge's own"
-                    unit="s"
-                    compact
-                    class="w-full"
-                    @update:model-value="setChallenge('seconds', $event)"
-                />
-            </label>
-            <label
-                v-if="(question.challenge?.from ?? 'stop') === 'stop'"
-                class="grid gap-1 text-xs font-medium"
-            >
-                Stopped within
-                <NumberField
-                    :model-value="question.challenge?.within ?? null"
-                    label="Within"
-                    :min="1"
-                    :max="50"
-                    nullable
-                    placeholder="5"
-                    unit="cm"
-                    compact
-                    class="w-full"
-                    data-test="question-robot-within"
-                    @update:model-value="setChallenge('within', $event)"
-                />
-            </label>
-            <label class="grid gap-1 text-xs font-medium sm:col-span-2">
-                Its task
-                <textarea
-                    :value="question.challenge?.task ?? ''"
-                    rows="2"
-                    maxlength="1000"
-                    :class="textArea"
-                    placeholder="The challenge's own: what the robot is to do"
-                    @input="
-                        setChallenge(
-                            'task',
-                            ($event.target as HTMLTextAreaElement).value,
-                        )
-                    "
-                />
-            </label>
-        </div>
+            :question="question"
+        />
 
         <!-- Written: a model answer the doer checks theirs against -->
         <div v-else-if="question.kind === 'written'" class="grid gap-1.5">

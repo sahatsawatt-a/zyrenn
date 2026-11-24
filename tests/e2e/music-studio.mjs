@@ -110,7 +110,7 @@ const rendered = (page, change) =>
     page.evaluate(
         async ([content, change]) => {
             const { renderSong } =
-                await import('/resources/js/features/music/engine/studio.ts');
+                await import('/resources/js/features/music/engine/render.ts');
             const song = {
                 key: 'C',
                 scale: 'major',
