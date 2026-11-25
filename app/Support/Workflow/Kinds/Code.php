@@ -57,6 +57,18 @@ final class Code
                 $folder,
                 $name,
             ]),
+            Kind::of('code.copies', Steps\CodeSteps::class, 'Code: find copies (jscpd)', 'copy-check', 'Finds the code copied in a codebase with jscpd: the same run of tokens in two places, within a file or across files, in about 150 languages. The count jscpd gives when run by hand -- how much is copied, by language -- where "Code: find alike pieces" also finds copies with their names changed. Gives out percent, copied_lines, lines, files, count, languages (each with percent, copied_lines, lines and count), copies (the longest first, each with its language, lines, both places -- a and b, by path, start and end -- and its code), over (true when the percent is above "Too much above"), text (a report to read, or give an AI) and file: every copy, kept in the Drive.', [
+                $zip,
+                $only,
+                $not,
+                ['name' => 'lines', 'label' => 'At least', 'type' => 'number', 'required' => false, 'default' => 5, 'help' => 'Lines a copy has to be, 2 to 1000 (jscpd\'s own is 5).'],
+                ['name' => 'tokens', 'label' => 'And at least', 'type' => 'number', 'required' => false, 'default' => 50, 'help' => 'Tokens -- words, names, signs -- a copy has to be, 10 to 10000 (jscpd\'s own is 50).'],
+                ['name' => 'mode', 'label' => 'Compared', 'type' => 'choice', 'required' => true, 'default' => 'mild', 'options' => ['mild' => 'Mild: blank lines and spaces don\'t count (jscpd\'s own)', 'weak' => 'Weak: comments don\'t count either', 'strict' => 'Strict: every character counts']],
+                ['name' => 'over', 'label' => 'Too much above', 'type' => 'number', 'required' => false, 'help' => 'A percent of lines copied: above it, "over" is true, for a later step to open a ticket or send a message. Empty, never.'],
+                ['name' => 'most', 'label' => 'Copies given out', 'type' => 'number', 'required' => false, 'default' => 20, 'help' => 'The longest, at most 100; the file has them all.'],
+                $folder,
+                $name,
+            ]),
         ];
     }
 }

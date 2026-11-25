@@ -23,9 +23,12 @@
  *                    ran out of time or memory, or gave back what can't be kept
  *   POST /install -> {name, version}
  *                 -> 200 {ok: true, version, size, source} or {ok: false, error}
+ *   POST /copies  -> {files: [{path, text}], lines, tokens, mode}
+ *                 -> 200 the copies jscpd finds in them (copies.mjs), or
+ *                    {ok: false, error}
  *   Anything else wrong with the request is a JSON {"error"} with a 4xx/5xx.
  */
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
@@ -39,6 +42,9 @@ const MAX_BUNDLE = 3 * 1024 * 1024; // one library, bundled
 const NPM_NAME = /^(@[a-z0-9][a-z0-9._~-]*\/)?[a-z0-9][a-z0-9._~-]*$/;
 const VERSION = /^[A-Za-z0-9.^~<>=*!+,| -]{1,64}$/;
 const MAX_AT_ONCE = 4; // threads running; more than this wait their turn
+const MAX_CODEBASE = 48 * 1024 * 1024; // a codebase's text, for /copies
+const COPIES_SECONDS = 140; // a workflow's step is stopped at 150
+const MAX_COPIES_ANSWER = 32 * 1024 * 1024;
 
 let running = 0;
 const waiting = [];
@@ -229,6 +235,70 @@ async function install(name, version) {
     }
 }
 
+/**
+ * The copies in a codebase, found by jscpd in a process of its own
+ * (copies.mjs): its own memory ceiling, stopped when its time is up.
+ */
+function copies(body) {
+    return new Promise((resolve) => {
+        const child = spawn(
+            process.execPath,
+            [
+                '--max-old-space-size=560',
+                new URL('./copies.mjs', import.meta.url).pathname,
+            ],
+            { stdio: ['pipe', 'pipe', 'pipe'] },
+        );
+        const out = [];
+        // The last of what it said wrong, to say why when it gives no answer
+        let said = '';
+        let size = 0;
+        let over = false;
+        const stop = setTimeout(() => {
+            over = true;
+            child.kill('SIGKILL');
+        }, COPIES_SECONDS * 1000);
+
+        child.stderr.on('data', (part) => {
+            said = (said + part.toString('utf8')).slice(-2000);
+        });
+        child.stdout.on('data', (part) => {
+            size += part.length;
+
+            if (size > MAX_COPIES_ANSWER) {
+                child.kill('SIGKILL');
+            } else {
+                out.push(part);
+            }
+        });
+        child.on('close', (code) => {
+            clearTimeout(stop);
+            const text = Buffer.concat(out).toString('utf8');
+
+            if (over) {
+                return resolve({
+                    ok: false,
+                    error: `It took more than ${COPIES_SECONDS} seconds: look at fewer files.`,
+                });
+            }
+
+            try {
+                resolve(JSON.parse(text));
+            } catch {
+                resolve({
+                    ok: false,
+                    error:
+                        code === null || size > MAX_COPIES_ANSWER
+                            ? 'It ran out of room: look at fewer files.'
+                            : `jscpd could not read it${said.trim() ? `: ${said.trim().split('\n').pop().slice(0, 300)}` : ''} (it stopped with ${code}).`,
+                });
+            }
+        });
+        child.stdin.on('error', () => {});
+        child.stdin.end(body);
+    });
+}
+
 const answer = (response, status, body) => {
     const text = typeof body === 'string' ? body : JSON.stringify(body);
 
@@ -247,18 +317,19 @@ http.createServer((request, response) => {
 
     if (
         request.method !== 'POST' ||
-        !['/run', '/install'].includes(request.url)
+        !['/run', '/install', '/copies'].includes(request.url)
     ) {
         return answer(response, 404, { error: 'Not found.' });
     }
 
     const parts = [];
     let size = 0;
+    const most = request.url === '/copies' ? MAX_CODEBASE : MAX_BODY;
 
     request.on('data', (part) => {
         size += part.length;
 
-        if (size > MAX_BODY) {
+        if (size > most) {
             answer(response, 413, { error: 'Too much to run.' });
             request.destroy();
         } else {
@@ -267,6 +338,21 @@ http.createServer((request, response) => {
     });
 
     request.on('end', async () => {
+        // Handed on as it came: copies.mjs reads it
+        if (request.url === '/copies') {
+            await turn();
+
+            try {
+                return answer(
+                    response,
+                    200,
+                    await copies(Buffer.concat(parts)),
+                );
+            } finally {
+                done();
+            }
+        }
+
         let asked;
 
         try {

@@ -25,6 +25,7 @@ use Database\Factories\ConnectionFactory;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -2490,6 +2491,60 @@ class WorkflowServicesTest extends TestCase
             $this->node('pieces', 'code.pieces', ['file' => $repo['file']['ref_id'], 'least' => 5]),
         ], []);
         $this->assertSame(1, $user->driveFiles()->where('name', 'me-shop-main-pieces.json')->count());
+    }
+
+    public function test_jscpd_finds_a_repositorys_copies_through_the_code_service(): void
+    {
+        $user = User::factory()->create();
+        $github = Connection::factory()->github()->for($user)->create()->ref_id;
+        $copy = ['format' => 'php', 'lines' => 9, 'tokens' => 74, 'a' => ['path' => 'app/Cart.php', 'start' => 3, 'end' => 12], 'b' => ['path' => 'app/Order.php', 'start' => 3, 'end' => 12], 'fragment' => "function total(array \$items): int\n{"];
+        $figures = ['lines' => 30, 'tokens' => 250, 'sources' => 2, 'clones' => 1, 'duplicatedLines' => 9, 'duplicatedTokens' => 74, 'percentage' => 30, 'percentageTokens' => 29.6];
+        Http::fake([
+            'api.github.com/repos/me/shop/zipball/main' => Http::response($this->shopZip()),
+            'code:3000/copies' => Http::response(['ok' => true, 'files' => 2, 'total' => $figures, 'formats' => ['php' => $figures], 'clones' => [$copy], 'cut' => false]),
+        ]);
+
+        $run = $this->runChain($user, [
+            $this->node('repo', 'github.repo_read', ['connection' => $github, 'repo' => 'https://github.com/me/shop', 'ref' => 'main']),
+            $this->node('copies', 'code.copies', ['file' => '{{ node("repo").file }}', 'lines' => 8, 'tokens' => 60, 'mode' => 'weak', 'over' => 25]),
+        ], []);
+
+        $this->assertAllWentThrough($run);
+        $out = $this->step($run, 'copies')->output;
+        $this->assertSame([30, 9, 30, 2, 1, true], [$out['percent'], $out['copied_lines'], $out['lines'], $out['files'], $out['count'], $out['over']]);
+        $this->assertSame(['percent' => 30, 'copied_lines' => 9, 'lines' => 30, 'count' => 1], $out['languages']['php']);
+        $this->assertSame(['app/Cart.php', 3, 12, 'app/Order.php', 'php'], [$out['copies'][0]['a']['path'], $out['copies'][0]['a']['start'], $out['copies'][0]['a']['end'], $out['copies'][0]['b']['path'], $out['copies'][0]['language']]);
+        $this->assertStringContainsString('9 lines (php): app/Cart.php:3-12 = app/Order.php:3-12', $out['text']);
+        $this->assertSame('me-shop-main-copies.json', $out['file']['name']);
+
+        // The code service was sent the codebase's own files, not the vendor copy or the picture, with the settings
+        $sent = Http::recorded()->first(fn (array $pair) => str_ends_with($pair[0]->url(), '/copies'))[0];
+        $asked = json_decode($sent->body(), true);
+        $this->assertSame(['app/Cart.php', 'app/Order.php'], array_column($asked['files'], 'path'));
+        $this->assertSame([8, 60, 'weak'], [$asked['lines'], $asked['tokens'], $asked['mode']]);
+
+        // Every copy is kept in the Drive
+        $kept = json_decode((string) Storage::disk(DriveFile::DISK)->get($user->driveFiles()->where('name', 'me-shop-main-copies.json')->sole()->path), true);
+        $this->assertSame(['zyrenn.code.copies', 1, "function total(array \$items): int\n{"], [$kept['kind'], count($kept['copies']), $kept['copies'][0]['code']]);
+    }
+
+    public function test_jscpd_says_why_when_it_cant_look(): void
+    {
+        $user = User::factory()->create();
+        $temp = (string) tempnam(sys_get_temp_dir(), 'shop');
+        file_put_contents($temp, $this->shopZip());
+        $zip = DriveFile::keep($temp, 'shop.zip', $user, null, $user);
+        @unlink($temp);
+        Http::fake(['code:3000/copies' => Http::response(['ok' => false, 'error' => 'It ran out of room: look at fewer files.'])]);
+
+        $failed = $this->step($this->runChain($user, [$this->node('copies', 'code.copies', ['file' => $zip->ref_id])], []), 'copies');
+        $this->assertSame('It ran out of room: look at fewer files.', $failed->error['message']);
+
+        // Nothing left after Only: said before anything is sent
+        Http::fake();
+        $empty = $this->step($this->runChain($user, [$this->node('copies', 'code.copies', ['file' => $zip->ref_id, 'only' => 'docs/**'])], []), 'copies');
+        $this->assertStringContainsString('There are no files to look at', $empty->error['message']);
+        Http::assertNothingSent();
     }
 
     public function test_any_texts_are_fingerprinted_and_compared(): void

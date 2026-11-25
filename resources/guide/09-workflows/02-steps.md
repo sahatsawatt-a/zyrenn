@@ -25,12 +25,13 @@ Add the next step from the **+** at the end of a step on the canvas, and pick it
 
 ## In the app
 
-| Group  | Steps                                                                               |
-| ------ | ----------------------------------------------------------------------------------- |
-| Chat   | Write in a room, Read a room, Find or make a room                                   |
-| Tables | Find rows, Add a row, Change a row                                                  |
-| Drive  | Save to Drive, Find files, Read a file, Make a link to a file, Make a PDF from HTML |
-| AI     | Ask AI: a model of your own or a hosted one, with pictures if it can see            |
+| Group  | Steps                                                                                                                                                            |
+| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat   | Write in a room, Read a room, Find or make a room                                                                                                                |
+| Tables | Find rows, Add a row, Change a row                                                                                                                               |
+| Drive  | Save to Drive, Find files, Read a file, Make a link to a file, Make a PDF from HTML                                                                              |
+| AI     | Ask AI: a model of your own or a hosted one, with pictures if it can see                                                                                         |
+| Code   | List the files, Split into pieces, Fingerprint, Find alike pieces, Find copies (jscpd): on a codebase's zip in the Drive, as GitHub: read a repository gives one |
 
 ## Outside
 
@@ -50,6 +51,16 @@ A step that talks to a service uses a **connection**: that service's key, saved 
 **Make a PDF from HTML** draws a page of HTML as a PDF and keeps it in the Drive: a receipt, a report, a letter. Write the page in the step, choose the paper, and give it a name and a folder. It gives out the file, ready to send.
 
 What a formula such as `{{ trigger.row.name }}` gives is escaped, so a value can't break the page. To keep your page safe, it's drawn with no network and no scripts. Links to outside pictures and fonts won't load, so a picture has to be inside the page as a `data:` address.
+
+## Copies in code
+
+**Code: find copies (jscpd)** looks for code written twice in a codebase: the same run of code, in one file or in two. It is the count the jscpd tool gives when it is run by hand. Give it the codebase's zip from **GitHub: read a repository** (or one in the Drive), and narrow it with **Only** and **Not** as the other Code steps take them.
+
+It gives out how much is copied, as a percent of the lines and for each language, the longest copies with both places they are in and their code, a report to read or hand to **Ask AI**, and a file in the Drive with every copy. Set **Too much above** to a percent, and **over** is true when there is more than that: follow it with **If** to open a ticket or send a message when copies grow.
+
+**At least** (lines) and **And at least** (tokens) say how long a copy must be; **Compared** says whether comments count. To find copies whose names were changed, use **Code: fingerprint** and **Code: find alike pieces** instead.
+
+A large codebase can be too much for it: it then says so, and keeping to part of it with **Only** helps.
 
 ## When a step fails
 

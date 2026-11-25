@@ -5,6 +5,7 @@ namespace App\Support\Workflow\Steps;
 use App\Models\Drive\DriveFile;
 use App\Support\Code\Codebase;
 use App\Support\Code\CodeFailed;
+use App\Support\Code\Copies;
 use App\Support\Code\Fingerprint;
 use App\Support\Code\Pieces;
 use App\Support\Code\Similar;
@@ -15,7 +16,7 @@ use Illuminate\Support\Facades\Storage;
  * repository" keeps one -- listed, cut into pieces, the pieces fingerprinted,
  * and the alike among them found. Each step is of use on its own: the files
  * counted by language, pieces of any text fingerprinted, any fingerprints
- * compared.
+ * compared. Beside them, jscpd's own count of what is copied (Copies).
  *
  * What one hands the next is too large for a step to give out (a run keeps
  * at most Engine::MAX_OUTPUT_BYTES of each), so it is kept in the Drive as a
@@ -31,6 +32,11 @@ final class CodeSteps implements Step
 
     private const SIMILAR = 'zyrenn.code.similar';
 
+    private const COPIES = 'zyrenn.code.copies';
+
+    /** Copies a step gives out at most; the file keeps every one. */
+    private const MOST_COPIES = 100;
+
     /** Pieces cut from one codebase at most. */
     private const MOST_PIECES = 60000;
 
@@ -45,6 +51,7 @@ final class CodeSteps implements Step
                 'code.pieces' => self::pieces($step),
                 'code.fingerprint' => self::fingerprint($step),
                 'code.similar' => self::similar($step),
+                'code.copies' => self::copies($step),
 
                 default => throw new StepFailed("This app doesn't know the Code step \"{$step->node['type']}\"."),
             });
@@ -194,6 +201,64 @@ final class CodeSteps implements Step
     }
 
     /**
+     * The copies jscpd finds in a codebase: how much is copied, by language,
+     * the longest copies given out, every one kept in the Drive, a report to
+     * read, and whether it is over the share the step allows.
+     *
+     * @return array<string, mixed>
+     */
+    private static function copies(StepContext $step): array
+    {
+        $zip = DriveSteps::file($step, 'file');
+        $how = [
+            'lines' => max(2, min(1000, (int) ($step->setting('lines') ?: 5))),
+            'tokens' => max(10, min(10000, (int) ($step->setting('tokens') ?: 50))),
+            'mode' => in_array($step->setting('mode'), Copies::MODES, true) ? (string) $step->setting('mode') : 'mild',
+        ];
+        $found = Copies::find(Codebase::files(DriveSteps::path($zip), ...self::patterns($step)), $how);
+        $most = max(1, min(self::MOST_COPIES, (int) ($step->setting('most') ?: 20)));
+        $total = $found['total'];
+        $allowed = $step->setting('over');
+        $copy = fn (array $clone) => [
+            'language' => $clone['format'],
+            'lines' => $clone['lines'],
+            'tokens' => $clone['tokens'],
+            'a' => $clone['a'],
+            'b' => $clone['b'],
+            'code' => $clone['fragment'],
+        ];
+        $kept = self::keep($step, self::named($step, $zip, 'copies'), [
+            'kind' => self::COPIES,
+            'from' => $zip->ref_id,
+            ...$how,
+            'files' => $found['files'],
+            'total' => $total,
+            'formats' => $found['formats'],
+            'copies' => array_map($copy, $found['clones']),
+            'cut' => $found['cut'],
+        ]);
+
+        return [
+            'percent' => $total['percentage'],
+            'copied_lines' => $total['duplicatedLines'],
+            'lines' => $total['lines'],
+            'files' => $found['files'],
+            'count' => $total['clones'],
+            'languages' => array_map(fn (array $each) => [
+                'percent' => $each['percentage'],
+                'copied_lines' => $each['duplicatedLines'],
+                'lines' => $each['lines'],
+                'count' => $each['clones'],
+            ], $found['formats']),
+            'copies' => array_map($copy, array_slice($found['clones'], 0, $most)),
+            // Only when a share is set: over it, a later step can say so
+            'over' => $allowed !== null && $allowed !== '' && (float) $total['percentage'] > (float) $allowed,
+            'text' => Copies::report($found, $most),
+            'file' => DriveSteps::summary($kept),
+        ];
+    }
+
+    /**
      * What a pieces or fingerprints file holds, made sure it is that.
      *
      * @return array<string, mixed>
@@ -249,7 +314,7 @@ final class CodeSteps implements Step
             return str_ends_with(strtolower($name), '.json') ? $name : "{$name}.json";
         }
 
-        $stem = $from ? (string) preg_replace('/-(pieces|fingerprints|similar)$/', '', pathinfo($from->name, PATHINFO_FILENAME)) : 'texts';
+        $stem = $from ? (string) preg_replace('/-(pieces|fingerprints|similar|copies)$/', '', pathinfo($from->name, PATHINFO_FILENAME)) : 'texts';
 
         return "{$stem}-{$what}.json";
     }

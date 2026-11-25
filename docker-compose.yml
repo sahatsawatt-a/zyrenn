@@ -304,6 +304,9 @@ services:
     # wrote (docker/code/server.mjs) -- JavaScript in a QuickJS interpreter
     # compiled to WebAssembly, which has no files, no network and no process
     # to reach, stopped when its time is up and kept to a fixed memory.
+    # It also finds the copies in a codebase for "Code: find copies (jscpd)"
+    # (docker/code/copies.mjs): jscpd reads the files as text, in a process of
+    # its own, and runs nothing in them.
     #
     # It shares nothing with the app: its own image, only its two scripts
     # mounted, no .env, no volumes, no added rights, a ceiling on memory and
@@ -321,9 +324,9 @@ services:
             - ./docker/code:/srv:ro
         command: >
             sh -c "mkdir -p /home/node/work && cd /home/node/work &&
-                   { [ -d node_modules/esbuild ] || npm i quickjs-emscripten@0.31.0 esbuild@0.24.2 >/tmp/npm.log 2>&1 ||
+                   { [ -d node_modules/@jscpd/leveldb-store ] || npm i quickjs-emscripten@0.31.0 esbuild@0.24.2 jscpd@4.3.0 @jscpd/leveldb-store@4.2.6 >/tmp/npm.log 2>&1 ||
                      { echo 'npm install failed:'; tail -20 /tmp/npm.log; exit 1; }; } &&
-                   cp /srv/server.mjs /srv/run.mjs /home/node/work/ && exec node /home/node/work/server.mjs"
+                   cp /srv/server.mjs /srv/run.mjs /srv/copies.mjs /home/node/work/ && exec node /home/node/work/server.mjs"
         expose:
             - '3000'
         cap_drop:
