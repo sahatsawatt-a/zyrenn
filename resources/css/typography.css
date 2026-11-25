@@ -99,6 +99,23 @@
     color: var(--foreground);
 }
 
+/* A diagram's labels keep the size Mermaid measured them at: the note's own
+   paragraph rule above would give them its margin and line height, moving
+   the words off their box's middle. Words that still come out a little wider
+   than measured (another font, the page zoomed after drawing) show whole
+   past the box's edge rather than being cut (#197). */
+.mermaid-svg foreignObject p,
+.viewer-svg foreignObject p {
+    margin: 0;
+    line-height: inherit;
+    font-size: inherit;
+}
+
+.mermaid-svg foreignObject,
+.viewer-svg foreignObject {
+    overflow: visible;
+}
+
 /* Inline Code styling (code blocks are styled by CodeBlockView) */
 .tiptap :not(pre) > code {
     background: var(--muted);

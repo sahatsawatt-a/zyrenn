@@ -43,6 +43,10 @@ export function renderMermaid(
 ): Promise<MermaidResult> {
     const run = async (): Promise<MermaidResult> => {
         const mermaid = await loadMermaid();
+        // Mermaid sizes each box by measuring its words: measured before the
+        // page's fonts are in, a box is cut to the fallback font's width and
+        // the words drawn later run past it (#197)
+        await document.fonts?.ready;
         const theme = options.theme ?? (isDarkMode() ? 'dark' : 'default');
         const htmlLabels = options.htmlLabels ?? true;
         const config = `${theme}:${htmlLabels}`;
