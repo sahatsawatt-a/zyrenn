@@ -262,7 +262,10 @@ const formulaPointing = ref<{
 
 const formulaRefBox = computed(() => {
     if (!formulaPointing.value) return null;
-    return boxOf(formulaPointing.value.startAt, formulaPointing.value.currentAt);
+    return boxOf(
+        formulaPointing.value.startAt,
+        formulaPointing.value.currentAt,
+    );
 });
 
 function choose(at: At, extend = false): void {
@@ -284,7 +287,7 @@ function down(event: PointerEvent, row: number, col: number): void {
         if (!isSelf) {
             const cur = cellCursor.value || draft.value.length;
             const before = draft.value.slice(0, cur);
-            const isRefDelimiter = /[=(,+\-*\/^&:]\s*$/.test(before);
+            const isRefDelimiter = /[=(,+\-*/^&:]\s*$/.test(before);
 
             if (formulaPointing.value || isRefDelimiter) {
                 event.preventDefault();
@@ -301,8 +304,12 @@ function down(event: PointerEvent, row: number, col: number): void {
                 }
 
                 const refStr = nameOf({ row, col });
-                draft.value = formulaPointing.value.prefix + refStr + formulaPointing.value.suffix;
-                const newCur = formulaPointing.value.prefix.length + refStr.length;
+                draft.value =
+                    formulaPointing.value.prefix +
+                    refStr +
+                    formulaPointing.value.suffix;
+                const newCur =
+                    formulaPointing.value.prefix.length + refStr.length;
                 cellCursor.value = newCur;
                 if (input.value) {
                     input.value.value = draft.value;
@@ -334,8 +341,14 @@ function down(event: PointerEvent, row: number, col: number): void {
 function over(row: number, col: number): void {
     if (draggingRef && formulaPointing.value) {
         formulaPointing.value.currentAt = { row, col };
-        const refStr = rangeOf(formulaPointing.value.startAt, formulaPointing.value.currentAt);
-        draft.value = formulaPointing.value.prefix + refStr + formulaPointing.value.suffix;
+        const refStr = rangeOf(
+            formulaPointing.value.startAt,
+            formulaPointing.value.currentAt,
+        );
+        draft.value =
+            formulaPointing.value.prefix +
+            refStr +
+            formulaPointing.value.suffix;
         const newCur = formulaPointing.value.prefix.length + refStr.length;
         cellCursor.value = newCur;
         if (input.value) {
@@ -443,23 +456,36 @@ const contextFormula = computed(() => {
 
 const cellFormulaState = computed(() => {
     if (!editing.value || !draft.value.startsWith('=')) return null;
-    return parseFormulaState(draft.value, cellCursor.value, contextFormula.value);
+    return parseFormulaState(
+        draft.value,
+        cellCursor.value,
+        contextFormula.value,
+    );
 });
 
 // Inline ghost text suggestion right inside the active cell
 const ghostText = computed(() => {
     if (!editing.value || !draft.value.startsWith('=')) return '';
 
-    if (draft.value === '=' && cellFormulaState.value?.contextSuggestion) {
+    if (
+        draft.value === '=' &&
+        cellFormulaState.value?.mode === 'suggest' &&
+        cellFormulaState.value.contextSuggestion
+    ) {
         return cellFormulaState.value.contextSuggestion.label;
     }
 
-    if (cellFormulaState.value?.mode === 'suggest' && cellFormulaState.value.query) {
+    if (
+        cellFormulaState.value?.mode === 'suggest' &&
+        cellFormulaState.value.query
+    ) {
         const topItem =
             cellFormulaState.value.items[selectedSuggestIndex.value] ??
             cellFormulaState.value.items[0];
         if (topItem && topItem.name.startsWith(cellFormulaState.value.query)) {
-            const remainder = topItem.name.slice(cellFormulaState.value.query.length);
+            const remainder = topItem.name.slice(
+                cellFormulaState.value.query.length,
+            );
             return remainder ? `${remainder}()` : '()';
         }
     }
@@ -583,7 +609,8 @@ function pickInlineFn(fn: FunctionDoc): void {
     const m = /([A-Za-z0-9_]+)$/.exec(before);
     if (m && before.startsWith('=')) {
         const from = m.index;
-        const text = current.slice(0, from) + fn.name + '(' + current.slice(cursor);
+        const text =
+            current.slice(0, from) + fn.name + '(' + current.slice(cursor);
         draft.value = text;
         const newCur = from + fn.name.length + 1;
         cellCursor.value = newCur;
@@ -608,10 +635,13 @@ function pickInlineFn(fn: FunctionDoc): void {
         // No partial prefix: insert full call
         const rng = rangeOf(top.value, end.value);
         const cell = nameOf(focus.value);
-        const text = fn.defaultCall ? fn.defaultCall(rng, cell) : `=${fn.name}()`;
+        const text = fn.defaultCall
+            ? fn.defaultCall(rng, cell)
+            : `=${fn.name}()`;
         draft.value = text;
         const paren = text.indexOf('(');
-        const newCur = paren >= 0 && text.endsWith('()') ? paren + 1 : text.length;
+        const newCur =
+            paren >= 0 && text.endsWith('()') ? paren + 1 : text.length;
         cellCursor.value = newCur;
         nextTick(() => {
             if (input.value) {
@@ -772,7 +802,8 @@ function key(event: KeyboardEvent): void {
                 if (state.items.length > 0) {
                     event.preventDefault();
                     pickInlineFn(
-                        state.items[selectedSuggestIndex.value] ?? state.items[0],
+                        state.items[selectedSuggestIndex.value] ??
+                            state.items[0],
                     );
                     return;
                 }
@@ -1555,7 +1586,7 @@ defineExpose({
             <!-- Point-and-click active reference box while dragging -->
             <div
                 v-if="formulaRefBox"
-                class="pointer-events-none absolute z-[8] border-2 border-dashed border-amber-500 bg-amber-400/10 transition-all shadow-xs"
+                class="pointer-events-none absolute z-[8] border-2 border-dashed border-amber-500 bg-amber-400/10 shadow-xs transition-all"
                 :style="formulaRefBox"
                 data-test="sheet-formula-ref-box"
             />
@@ -1565,7 +1596,7 @@ defineExpose({
                 class="absolute z-[7] flex items-center overflow-visible"
                 :class="
                     editing
-                        ? 'bg-white dark:bg-neutral-900 shadow-md outline-2 -outline-offset-2 outline-sky-600'
+                        ? 'bg-white shadow-md outline-2 -outline-offset-2 outline-sky-600 dark:bg-neutral-900'
                         : 'pointer-events-none opacity-0'
                 "
                 :style="{
@@ -1581,9 +1612,11 @@ defineExpose({
                     :value="editing ? draft : ''"
                     :readonly="!editable"
                     :inputmode="editing ? 'text' : 'none'"
-                    class="h-full border-0 bg-transparent px-1 font-mono text-[13px] text-neutral-900 dark:text-neutral-100 outline-none"
+                    class="h-full border-0 bg-transparent px-1 font-mono text-[13px] text-neutral-900 outline-none dark:text-neutral-100"
                     :style="{
-                        width: editing ? `${Math.max(draft.length * 8 + 8, 20)}px` : '100%',
+                        width: editing
+                            ? `${Math.max(draft.length * 8 + 8, 20)}px`
+                            : '100%',
                     }"
                     aria-label="Cell"
                     data-test="sheet-cell-input"
@@ -1592,47 +1625,69 @@ defineExpose({
                     @input="typed"
                     @compositionstart="typed"
                     @keydown="key"
-                    @keyup="cellCursor = ($event.target as HTMLInputElement).selectionStart ?? 0"
-                    @click="cellCursor = ($event.target as HTMLInputElement).selectionStart ?? 0"
+                    @keyup="
+                        cellCursor =
+                            ($event.target as HTMLInputElement)
+                                .selectionStart ?? 0
+                    "
+                    @click="
+                        cellCursor =
+                            ($event.target as HTMLInputElement)
+                                .selectionStart ?? 0
+                    "
                     @copy="copy"
                     @paste="paste"
                 />
                 <span
                     v-if="editing && ghostText"
-                    class="pointer-events-none select-none font-mono text-[13px] text-neutral-400 dark:text-neutral-500 italic pr-2 whitespace-nowrap flex items-center gap-1"
+                    class="pointer-events-none flex items-center gap-1 pr-2 font-mono text-[13px] whitespace-nowrap text-neutral-400 italic select-none dark:text-neutral-500"
                     data-test="sheet-cell-ghost"
                 >
                     <span>{{ ghostText }}</span>
-                    <span class="rounded bg-neutral-100 dark:bg-neutral-800 border border-neutral-300 dark:border-neutral-700 px-1 py-0.2 text-[9px] not-italic font-sans text-neutral-600 dark:text-neutral-300">Tab</span>
+                    <span
+                        class="py-0.2 rounded border border-neutral-300 bg-neutral-100 px-1 font-sans text-[9px] text-neutral-600 not-italic dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-300"
+                        >Tab</span
+                    >
                 </span>
             </div>
 
             <!-- Inline formula helper: autocomplete + argument hints at the cell -->
             <div
                 v-if="editing && cellFormulaState"
-                class="absolute z-[9] min-w-64 max-w-88 rounded-lg border border-neutral-200 bg-white text-xs shadow-lg dark:border-neutral-800 dark:bg-neutral-900 text-neutral-900 dark:text-neutral-100"
+                class="absolute z-[9] max-w-88 min-w-64 rounded-lg border border-neutral-200 bg-white text-xs text-neutral-900 shadow-lg dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-100"
                 :style="cellFxPosition"
                 data-test="sheet-cell-fx"
                 @pointerdown.prevent
             >
                 <!-- Contextual formula suggestion (e.g. =SUM(A1:A5) when numbers above) -->
                 <div
-                    v-if="cellFormulaState.mode === 'suggest' && cellFormulaState.contextSuggestion"
+                    v-if="
+                        cellFormulaState.mode === 'suggest' &&
+                        cellFormulaState.contextSuggestion
+                    "
                     class="border-b border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
                     data-test="sheet-cell-context-suggestion"
                 >
                     <div class="flex items-center justify-between gap-1.5">
-                        <span class="flex items-center gap-1 font-semibold text-[11px] text-amber-800 dark:text-amber-300">
+                        <span
+                            class="flex items-center gap-1 text-[11px] font-semibold text-amber-800 dark:text-amber-300"
+                        >
                             ✨ Suggestion:
                         </span>
-                        <code class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                        <code
+                            class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-bold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
+                        >
                             {{ cellFormulaState.contextSuggestion.formula }}
                         </code>
                         <button
                             type="button"
                             class="rounded bg-amber-600 px-1.5 py-0.5 text-[10px] font-medium text-white hover:bg-amber-700"
                             data-test="sheet-cell-accept-context"
-                            @click="acceptContextSuggestion(cellFormulaState.contextSuggestion.formula)"
+                            @click="
+                                acceptContextSuggestion(
+                                    cellFormulaState.contextSuggestion.formula,
+                                )
+                            "
                         >
                             Tab
                         </button>
@@ -1641,11 +1696,19 @@ defineExpose({
 
                 <!-- Autocomplete suggestions -->
                 <template v-if="cellFormulaState.mode === 'suggest'">
-                    <div class="border-b border-neutral-200 dark:border-neutral-800 px-2.5 py-1 text-[10px] font-medium text-neutral-500 dark:text-neutral-400 flex items-center justify-between">
+                    <div
+                        class="flex items-center justify-between border-b border-neutral-200 px-2.5 py-1 text-[10px] font-medium text-neutral-500 dark:border-neutral-800 dark:text-neutral-400"
+                    >
                         <span>
-                            {{ cellFormulaState.query ? `Functions starting with “${cellFormulaState.query}”` : 'Popular functions' }}
+                            {{
+                                cellFormulaState.query
+                                    ? `Functions starting with “${cellFormulaState.query}”`
+                                    : 'Popular functions'
+                            }}
                         </span>
-                        <span class="text-neutral-400 dark:text-neutral-500">Arrow keys + Tab</span>
+                        <span class="text-neutral-400 dark:text-neutral-500"
+                            >Arrow keys + Tab</span
+                        >
                     </div>
                     <div class="max-h-44 overflow-y-auto py-0.5">
                         <button
@@ -1653,25 +1716,31 @@ defineExpose({
                             :key="item.name"
                             type="button"
                             class="flex w-full items-center gap-2 px-2.5 py-1.5 text-left transition-colors"
-                            :class="idx === selectedSuggestIndex
-                                ? 'bg-sky-100 dark:bg-sky-950 font-semibold'
-                                : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/80'"
+                            :class="
+                                idx === selectedSuggestIndex
+                                    ? 'bg-sky-100 font-semibold dark:bg-sky-950'
+                                    : 'hover:bg-neutral-100 dark:hover:bg-neutral-800/80'
+                            "
                             :data-test="`sheet-cell-fx-${item.name}`"
                             @click="pickInlineFn(item)"
                         >
                             <span
                                 class="font-mono text-xs"
-                                :class="idx === selectedSuggestIndex
-                                    ? 'text-sky-900 dark:text-sky-200'
-                                    : 'text-neutral-900 dark:text-neutral-100'"
+                                :class="
+                                    idx === selectedSuggestIndex
+                                        ? 'text-sky-900 dark:text-sky-200'
+                                        : 'text-neutral-900 dark:text-neutral-100'
+                                "
                             >
                                 {{ item.name }}
                             </span>
                             <span
                                 class="truncate font-mono text-[10px]"
-                                :class="idx === selectedSuggestIndex
-                                    ? 'text-sky-700 dark:text-sky-300'
-                                    : 'text-neutral-500 dark:text-neutral-400'"
+                                :class="
+                                    idx === selectedSuggestIndex
+                                        ? 'text-sky-700 dark:text-sky-300'
+                                        : 'text-neutral-500 dark:text-neutral-400'
+                                "
                             >
                                 {{ item.syntax }}
                             </span>
@@ -1683,10 +1752,14 @@ defineExpose({
                 <template v-else-if="cellFormulaState.mode === 'arg'">
                     <div class="space-y-1.5 px-2.5 py-2">
                         <div class="flex items-center gap-2">
-                            <span class="rounded bg-sky-100 px-1.5 py-0.5 font-mono font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                            <span
+                                class="rounded bg-sky-100 px-1.5 py-0.5 font-mono font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300"
+                            >
                                 {{ cellFormulaState.fn.name }}
                             </span>
-                            <span class="truncate font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                            <span
+                                class="truncate font-mono text-[10px] text-neutral-500 dark:text-neutral-400"
+                            >
                                 {{ cellFormulaState.fn.syntax }}
                             </span>
                         </div>
@@ -1708,12 +1781,16 @@ defineExpose({
                             v-if="cellFormulaState.currentArg"
                             class="text-[11px] text-neutral-700 dark:text-neutral-300"
                         >
-                            <strong class="font-mono text-sky-700 dark:text-sky-400">
+                            <strong
+                                class="font-mono text-sky-700 dark:text-sky-400"
+                            >
                                 {{ cellFormulaState.currentArg.name }}:
                             </strong>
                             {{ cellFormulaState.currentArg.desc }}
                         </p>
-                        <p class="text-[10px] text-neutral-500 dark:text-neutral-400">
+                        <p
+                            class="text-[10px] text-neutral-500 dark:text-neutral-400"
+                        >
                             {{ cellFormulaState.fn.desc }}
                         </p>
                     </div>

@@ -1,11 +1,5 @@
 <script setup lang="ts">
-import {
-    BookOpen,
-    CircleHelp,
-    Search,
-    Sparkles,
-    X,
-} from '@lucide/vue';
+import { BookOpen, CircleHelp, Search, Sparkles, X } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import type { FunctionDoc } from '@/features/sheets/lib/functions';
 import {
@@ -59,7 +53,8 @@ const filteredFunctions = computed(() => {
     const q = search.value.trim().toLowerCase();
     return allFunctions.value.filter((fn) => {
         const matchesCategory =
-            selectedCategory.value === 'all' || fn.category === selectedCategory.value;
+            selectedCategory.value === 'all' ||
+            fn.category === selectedCategory.value;
         const matchesSearch =
             !q ||
             fn.name.toLowerCase().includes(q) ||
@@ -77,7 +72,7 @@ function insertDoc(fn: FunctionDoc): void {
 <template>
     <div
         v-if="formulaState || openBrowser"
-        class="border-b bg-muted/30 px-3 py-2 text-xs transition-all"
+        class="bg-muted/30 border-b px-3 py-2 text-xs transition-all"
         data-test="sheet-fx-helper"
     >
         <!-- Parameter argument guide while typing inside a function -->
@@ -86,24 +81,31 @@ function insertDoc(fn: FunctionDoc): void {
             class="flex items-start justify-between gap-3"
             data-test="sheet-fx-arg-helper"
         >
-            <div class="space-y-1 min-w-0 flex-1">
+            <div class="min-w-0 flex-1 space-y-1">
                 <div class="flex items-center gap-2">
                     <span
                         class="rounded bg-sky-100 px-1.5 py-0.5 font-mono text-xs font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300"
                     >
                         {{ formulaState.fn.name }}
                     </span>
-                    <span class="text-muted-foreground uppercase text-[10px] tracking-wider font-semibold">
+                    <span
+                        class="text-muted-foreground text-[10px] font-semibold tracking-wider uppercase"
+                    >
                         {{ formulaState.fn.category }}
                     </span>
-                    <span class="text-muted-foreground font-mono text-[11px] truncate">
+                    <span
+                        class="text-muted-foreground truncate font-mono text-[11px]"
+                    >
                         {{ formulaState.fn.syntax }}
                     </span>
                 </div>
 
                 <!-- Syntax arguments with active highlighted -->
                 <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
-                    <template v-for="(arg, idx) in formulaState.allArgs" :key="arg.name">
+                    <template
+                        v-for="(arg, idx) in formulaState.allArgs"
+                        :key="arg.name"
+                    >
                         <span
                             class="rounded px-1.5 py-0.5 font-mono text-[11px] transition-colors"
                             :class="
@@ -118,7 +120,8 @@ function insertDoc(fn: FunctionDoc): void {
                         <span
                             v-if="idx < formulaState.allArgs.length - 1"
                             class="text-muted-foreground text-[10px]"
-                        >,</span>
+                            >,</span
+                        >
                     </template>
                 </div>
 
@@ -135,18 +138,22 @@ function insertDoc(fn: FunctionDoc): void {
                 </p>
 
                 <!-- Function description & example -->
-                <div class="text-muted-foreground flex flex-wrap items-center gap-3 text-[11px]">
+                <div
+                    class="text-muted-foreground flex flex-wrap items-center gap-3 text-[11px]"
+                >
                     <span>{{ formulaState.fn.desc }}</span>
-                    <span class="font-mono text-neutral-600 dark:text-neutral-400">
+                    <span
+                        class="font-mono text-neutral-600 dark:text-neutral-400"
+                    >
                         Example: {{ formulaState.fn.example }}
                     </span>
                 </div>
             </div>
 
-            <div class="flex items-center gap-1 shrink-0">
+            <div class="flex shrink-0 items-center gap-1">
                 <button
                     type="button"
-                    class="text-muted-foreground hover:text-foreground flex items-center gap-1 rounded p-1 hover:bg-muted"
+                    class="text-muted-foreground hover:text-foreground hover:bg-muted flex items-center gap-1 rounded p-1"
                     title="Browse all functions"
                     @click="emit('toggleBrowser')"
                 >
@@ -155,7 +162,7 @@ function insertDoc(fn: FunctionDoc): void {
                 </button>
                 <button
                     type="button"
-                    class="text-muted-foreground hover:text-foreground rounded p-1 hover:bg-muted"
+                    class="text-muted-foreground hover:text-foreground hover:bg-muted rounded p-1"
                     aria-label="Close formula helper"
                     @click="emit('close')"
                 >
@@ -176,10 +183,14 @@ function insertDoc(fn: FunctionDoc): void {
                 class="flex items-center justify-between gap-2 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-xs text-amber-950 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-100"
                 data-test="sheet-fx-context-suggestion"
             >
-                <div class="flex items-center gap-1.5 min-w-0">
-                    <Sparkles class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div class="flex min-w-0 items-center gap-1.5">
+                    <Sparkles
+                        class="size-3.5 shrink-0 text-amber-600 dark:text-amber-400"
+                    />
                     <span class="text-[11px] font-medium">Suggestion:</span>
-                    <code class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100">
+                    <code
+                        class="rounded bg-amber-200/60 px-1 py-0.5 font-mono text-xs font-semibold text-amber-900 dark:bg-amber-900/60 dark:text-amber-100"
+                    >
                         {{ formulaState.contextSuggestion.formula }}
                     </code>
                 </div>
@@ -187,47 +198,53 @@ function insertDoc(fn: FunctionDoc): void {
                     type="button"
                     class="shrink-0 rounded bg-amber-600 px-2 py-0.5 text-[11px] font-medium text-white transition-colors hover:bg-amber-700"
                     data-test="sheet-fx-accept-context"
-                    @click="emit('insert', formulaState.contextSuggestion.formula)"
+                    @click="
+                        emit('insert', formulaState.contextSuggestion.formula)
+                    "
                 >
                     Accept (Tab)
                 </button>
             </div>
 
-            <div class="text-muted-foreground flex items-center justify-between text-[11px]">
+            <div
+                class="text-muted-foreground flex items-center justify-between text-[11px]"
+            >
                 <span class="flex items-center gap-1 font-medium">
                     <CircleHelp class="size-3" />
                     <template v-if="formulaState.query">
                         Functions starting with “{{ formulaState.query }}”
                     </template>
-                    <template v-else>
-                        Popular functions
-                    </template>
+                    <template v-else> Popular functions </template>
                 </span>
                 <span class="text-[10px]">Click, or Arrow keys + Tab</span>
             </div>
-            <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
+            <div class="flex max-h-32 flex-wrap gap-1.5 overflow-y-auto">
                 <button
                     v-for="(item, idx) in formulaState.items"
                     :key="item.name"
                     type="button"
-                    class="flex items-center gap-2 rounded border bg-background px-2 py-1 text-left transition-colors"
+                    class="bg-background flex items-center gap-2 rounded border px-2 py-1 text-left transition-colors"
                     :class="
                         idx === (props.selectedSuggestIndex ?? 0)
-                            ? 'border-sky-500 bg-sky-50 shadow-xs dark:bg-sky-950 dark:border-sky-400'
+                            ? 'border-sky-500 bg-sky-50 shadow-xs dark:border-sky-400 dark:bg-sky-950'
                             : 'hover:border-sky-400 hover:bg-sky-50/60 dark:hover:bg-sky-950/40'
                     "
                     :data-test="`sheet-fx-suggest-${item.name}`"
                     @click="insertDoc(item)"
                 >
                     <span
-                        class="font-mono font-bold text-xs"
-                        :class="idx === (props.selectedSuggestIndex ?? 0)
-                            ? 'text-sky-900 dark:text-sky-200'
-                            : 'text-foreground'"
+                        class="font-mono text-xs font-bold"
+                        :class="
+                            idx === (props.selectedSuggestIndex ?? 0)
+                                ? 'text-sky-900 dark:text-sky-200'
+                                : 'text-foreground'
+                        "
                     >
                         {{ item.name }}
                     </span>
-                    <span class="text-muted-foreground font-mono text-[10px]">{{ item.syntax }}</span>
+                    <span class="text-muted-foreground font-mono text-[10px]">{{
+                        item.syntax
+                    }}</span>
                 </button>
             </div>
         </div>
@@ -239,8 +256,10 @@ function insertDoc(fn: FunctionDoc): void {
             data-test="sheet-fx-browser"
         >
             <div class="flex items-center justify-between gap-2">
-                <div class="relative flex-1 max-w-sm">
-                    <Search class="text-muted-foreground absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2" />
+                <div class="relative max-w-sm flex-1">
+                    <Search
+                        class="text-muted-foreground absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+                    />
                     <input
                         v-model="search"
                         placeholder="Search formulas by name or description..."
@@ -251,7 +270,7 @@ function insertDoc(fn: FunctionDoc): void {
                 <div class="flex items-center gap-1">
                     <button
                         type="button"
-                        class="text-muted-foreground hover:text-foreground rounded p-1 hover:bg-muted"
+                        class="text-muted-foreground hover:text-foreground hover:bg-muted rounded p-1"
                         aria-label="Close function browser"
                         @click="emit('toggleBrowser')"
                     >
@@ -266,7 +285,7 @@ function insertDoc(fn: FunctionDoc): void {
                     v-for="cat in categories"
                     :key="cat.key"
                     type="button"
-                    class="rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors shrink-0"
+                    class="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors"
                     :class="
                         selectedCategory === cat.key
                             ? 'bg-sky-600 text-white'
@@ -279,34 +298,47 @@ function insertDoc(fn: FunctionDoc): void {
             </div>
 
             <!-- Function cards list -->
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-1">
+            <div
+                class="grid max-h-56 grid-cols-1 gap-2 overflow-y-auto pr-1 md:grid-cols-2 lg:grid-cols-3"
+            >
                 <div
                     v-for="fn in filteredFunctions"
                     :key="fn.name"
-                    class="rounded border bg-background p-2.5 space-y-1.5 flex flex-col justify-between"
+                    class="bg-background flex flex-col justify-between space-y-1.5 rounded border p-2.5"
                 >
                     <div>
                         <div class="flex items-center justify-between gap-1">
-                            <span class="font-mono font-bold text-xs text-foreground">{{ fn.name }}</span>
-                            <span class="text-muted-foreground uppercase text-[9px] font-semibold tracking-wider">
+                            <span
+                                class="text-foreground font-mono text-xs font-bold"
+                                >{{ fn.name }}</span
+                            >
+                            <span
+                                class="text-muted-foreground text-[9px] font-semibold tracking-wider uppercase"
+                            >
                                 {{ fn.category }}
                             </span>
                         </div>
-                        <div class="text-sky-700 dark:text-sky-400 font-mono text-[10px] truncate">
+                        <div
+                            class="truncate font-mono text-[10px] text-sky-700 dark:text-sky-400"
+                        >
                             {{ fn.syntax }}
                         </div>
-                        <p class="text-muted-foreground text-[11px] line-clamp-2 pt-0.5">
+                        <p
+                            class="text-muted-foreground line-clamp-2 pt-0.5 text-[11px]"
+                        >
                             {{ fn.desc }}
                         </p>
                     </div>
 
-                    <div class="flex items-center justify-between pt-1 border-t text-[10px]">
-                        <span class="text-muted-foreground font-mono truncate">
+                    <div
+                        class="flex items-center justify-between border-t pt-1 text-[10px]"
+                    >
+                        <span class="text-muted-foreground truncate font-mono">
                             {{ fn.example }}
                         </span>
                         <button
                             type="button"
-                            class="rounded bg-sky-600 hover:bg-sky-700 px-2 py-0.5 text-white font-medium shrink-0 transition-colors"
+                            class="shrink-0 rounded bg-sky-600 px-2 py-0.5 font-medium text-white transition-colors hover:bg-sky-700"
                             :data-test="`sheet-fx-insert-${fn.name}`"
                             @click="insertDoc(fn)"
                         >

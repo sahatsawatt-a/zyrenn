@@ -121,7 +121,9 @@ describe('Spreadsheet functions & fx helper', () => {
 
     it('auto-closes unclosed parentheses in formulas', () => {
         expect(autoCloseFormula('=SUM(A1:A10')).toBe('=SUM(A1:A10)');
-        expect(autoCloseFormula('=IF(AND(A1>0, B1>0), 1, 0')).toBe('=IF(AND(A1>0, B1>0), 1, 0)');
+        expect(autoCloseFormula('=IF(AND(A1>0, B1>0), 1, 0')).toBe(
+            '=IF(AND(A1>0, B1>0), 1, 0)',
+        );
         expect(autoCloseFormula('=SUM(A1:A10)')).toBe('=SUM(A1:A10)');
         expect(autoCloseFormula('Hello world')).toBe('Hello world');
     });

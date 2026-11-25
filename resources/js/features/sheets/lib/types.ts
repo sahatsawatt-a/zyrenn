@@ -140,13 +140,7 @@ export type Edit =
           align?: 'left' | 'center' | 'right' | '';
           wrap?: boolean;
           format?: string;
-          border?:
-              | 'all'
-              | 'outline'
-              | 'bottom'
-              | 'top'
-              | 'top_bottom'
-              | 'none';
+          border?: 'all' | 'outline' | 'bottom' | 'top' | 'top_bottom' | 'none';
           border_color?: string | null;
       }
     | {

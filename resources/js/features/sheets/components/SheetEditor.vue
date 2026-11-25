@@ -431,7 +431,11 @@ function barFocused(): void {
 function barKey(event: KeyboardEvent): void {
     if (event.isComposing) return;
 
-    const state = parseFormulaState(draft.value, formulaCursor.value, contextFormula.value);
+    const state = parseFormulaState(
+        draft.value,
+        formulaCursor.value,
+        contextFormula.value,
+    );
 
     if (state?.mode === 'suggest' && state.items.length > 0) {
         if (event.key === 'ArrowDown') {
@@ -841,8 +845,8 @@ defineExpose({ focus: () => grid.value?.focus() });
                                         :style="{ backgroundColor: colour }"
                                         :aria-label="
                                             colour === '#FFFFFF'
-                                                 ? 'No fill'
-                                                 : colour
+                                                ? 'No fill'
+                                                : colour
                                         "
                                         :data-test="`sheet-fill-${colour.slice(1)}`"
                                         @click="
@@ -966,7 +970,10 @@ defineExpose({ focus: () => grid.value?.focus() });
                                         @select="style({ format: fmt.format })"
                                     >
                                         <span>{{ fmt.label }}</span>
-                                        <span class="text-muted-foreground font-mono text-[11px]">{{ fmt.sample }}</span>
+                                        <span
+                                            class="text-muted-foreground font-mono text-[11px]"
+                                            >{{ fmt.sample }}</span
+                                        >
                                     </DropdownMenuItem>
                                 </DropdownMenuContent>
                             </DropdownMenu>
@@ -1170,14 +1177,20 @@ defineExpose({ focus: () => grid.value?.focus() });
                     data-test="sheet-place"
                     @keydown.enter.prevent="goTo"
                 />
-                <Tip :text="fxBrowserOpen ? 'Close formula helper' : 'Formula helper (fx)'">
+                <Tip
+                    :text="
+                        fxBrowserOpen
+                            ? 'Close formula helper'
+                            : 'Formula helper (fx)'
+                    "
+                >
                     <button
                         type="button"
-                        class="shrink-0 rounded px-1.5 py-0.5 font-serif font-bold italic text-sm transition-colors"
+                        class="shrink-0 rounded px-1.5 py-0.5 font-serif text-sm font-bold italic transition-colors"
                         :class="
                             fxBrowserOpen
                                 ? 'bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-300'
-                                : 'text-sky-600 hover:text-sky-800 hover:bg-accent'
+                                : 'hover:bg-accent text-sky-600 hover:text-sky-800'
                         "
                         aria-label="Formula helper"
                         data-test="sheet-fx-btn"
@@ -1190,7 +1203,7 @@ defineExpose({ focus: () => grid.value?.focus() });
                     ref="formulaInput"
                     :value="editing ? draft : editTextOf(chosenCell)"
                     :readonly="!editable"
-                    class="bg-transparent text-foreground min-w-0 flex-1 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-sky-600 font-mono text-xs"
+                    class="text-foreground min-w-0 flex-1 rounded bg-transparent px-1.5 py-0.5 font-mono text-xs outline-none focus:ring-1 focus:ring-sky-600"
                     aria-label="What the cell holds"
                     data-test="sheet-formula"
                     autocomplete="off"
@@ -1216,7 +1229,10 @@ defineExpose({ focus: () => grid.value?.focus() });
 
             <!-- Formula function helper / parameter tooltip & browser -->
             <SheetFxHelper
-                v-if="editable && ((editing && draft.startsWith('=')) || fxBrowserOpen)"
+                v-if="
+                    editable &&
+                    ((editing && draft.startsWith('=')) || fxBrowserOpen)
+                "
                 :text="draft"
                 :cursor="formulaCursor"
                 :range="range()"
