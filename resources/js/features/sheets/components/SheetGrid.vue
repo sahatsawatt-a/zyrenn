@@ -128,8 +128,40 @@ const widthOf = (col: number) =>
         : (sizing.value.cols[col] ??
           props.sheet.widths[col] ??
           props.sheet.width);
+// A row whose height the file doesn't fix is as tall as its biggest font, as
+// Excel opens it: words that spill past their cell are drawn over the cells
+// beside them, so they can't make the row grow themselves (or they reach
+// into the rows below)
+const fittedHeights = computed(() => {
+    const fitted: Record<number, number> = {};
+
+    props.sheet.grid.forEach((cells, at) => {
+        let biggest = 0;
+
+        for (const cell of cells ?? []) {
+            if (cell && cell.v !== '') {
+                biggest = Math.max(biggest, lookOf(cell).pt ?? 0);
+            }
+        }
+
+        if (biggest) {
+            // As cellStyle draws a size: 11pt is 13px
+            const tall = Math.round((biggest / 11) * 13 * 1.35);
+
+            if (tall > props.sheet.height) {
+                fitted[at + 1] = tall;
+            }
+        }
+    });
+
+    return fitted;
+});
+
 const heightOf = (row: number) =>
-    sizing.value.rows[row] ?? props.sheet.heights[row] ?? props.sheet.height;
+    sizing.value.rows[row] ??
+    props.sheet.heights[row] ??
+    fittedHeights.value[row] ??
+    props.sheet.height;
 const merges = computed(() => mergesOf(props.sheet.merges));
 
 const cellOf = (row: number, col: number): Cell | null =>
