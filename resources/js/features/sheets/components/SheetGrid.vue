@@ -64,6 +64,25 @@ const emit = defineEmits<{
 const anchor = defineModel<At>('anchor', { required: true });
 const focus = defineModel<At>('focus', { required: true });
 const draft = defineModel<string>('draft', { required: true });
+
+/** A text colour dark enough to vanish on the dark page: #rgb or #rrggbb. */
+const nearBlack = (colour: string): boolean => {
+    const hex = colour.replace('#', '');
+    const full =
+        hex.length === 3
+            ? Array.from(hex, (one) => one + one).join('')
+            : hex.slice(0, 6);
+
+    if (!/^[0-9a-f]{6}$/i.test(full)) {
+        return false;
+    }
+
+    const [r, g, b] = [0, 2, 4].map(
+        (at) => parseInt(full.slice(at, at + 2), 16) / 255,
+    );
+
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b < 0.2;
+};
 const editing = defineModel<boolean>('editing', { required: true });
 
 const HEAD = 24;
@@ -159,8 +178,16 @@ function cellStyle(row: number, col: number, cell: Cell | null) {
             [look.u ? 'underline' : '', look.x ? 'line-through' : '']
                 .filter(Boolean)
                 .join(' ') || undefined,
-        color: look.c,
-        backgroundColor: look.bg ?? (frozen ? '#ffffff' : undefined),
+        // A file's own colours are kept, but on the dark page near-black words
+        // with no fill of their own would vanish: they take the page's ink
+        // there (--sheet-ink is set in dark mode only), never in the file.
+        // A cell with a light fill of its own keeps dark words on either page
+        color:
+            look.c && !look.bg && nearBlack(look.c)
+                ? `var(--sheet-ink, ${look.c})`
+                : (look.c ??
+                  (look.bg && !nearBlack(look.bg) ? '#171717' : undefined)),
+        backgroundColor: look.bg ?? (frozen ? 'var(--sheet-paper)' : undefined),
         fontSize: look.pt ? `${(look.pt / 11) * 13}px` : undefined,
         textAlign:
             look.h ??
@@ -172,10 +199,10 @@ function cellStyle(row: number, col: number, cell: Cell | null) {
                     ? 'center'
                     : 'left'),
         whiteSpace: look.w ? 'pre-wrap' : 'pre',
-        borderTop: look.bdt ? '1px solid #171717' : undefined,
-        borderBottom: look.bdb ? '1px solid #171717' : undefined,
-        borderLeft: look.bdl ? '1px solid #171717' : undefined,
-        borderRight: look.bdr ? '1px solid #171717' : undefined,
+        borderTop: look.bdt ? '1px solid var(--sheet-rule)' : undefined,
+        borderBottom: look.bdb ? '1px solid var(--sheet-rule)' : undefined,
+        borderLeft: look.bdl ? '1px solid var(--sheet-rule)' : undefined,
+        borderRight: look.bdr ? '1px solid var(--sheet-rule)' : undefined,
         position: frozen ? ('sticky' as const) : undefined,
         top: row <= frozenRows.value ? `${rowTops.value[row]}px` : undefined,
         left: col <= frozenCols.value ? `${colLefts.value[col]}px` : undefined,
@@ -189,6 +216,38 @@ function cellStyle(row: number, col: number, cell: Cell | null) {
 
 // Text spills into the empty cells to its right, as in Excel, up to the
 // first that has something: how wide it may be then, or null when it doesn't
+/**
+ * Words spilling past their cell over the empty ones beside it: as wide as
+ * they may go and, when their own cell has a light fill, dark over the fill
+ * and in the page's ink past it -- on the dark page, dark words would vanish
+ * there. (On a light page --sheet-ink is unset: dark all the way.)
+ */
+function spillStyle(row: number, col: number, cell: Cell | null) {
+    const width = spillWidth(row, col, cell);
+
+    if (!width) {
+        return undefined;
+    }
+
+    const look = lookOf(cell);
+    const ink = look.c ?? '#171717';
+
+    if (!look.bg || nearBlack(look.bg) || !nearBlack(ink)) {
+        return { width: `${width}px` };
+    }
+
+    // The words start 4px into the cell (left-1)
+    const edge = Math.max(0, widthOf(col) - 4);
+
+    return {
+        width: `${width}px`,
+        color: 'transparent',
+        backgroundImage: `linear-gradient(to right, ${ink} ${edge}px, var(--sheet-ink, ${ink}) ${edge}px)`,
+        backgroundClip: 'text',
+        WebkitBackgroundClip: 'text',
+    };
+}
+
 function spillWidth(
     row: number,
     col: number,
@@ -1337,7 +1396,7 @@ defineExpose({
 <template>
     <div
         ref="scroller"
-        class="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-white text-[13px] text-neutral-900 select-none"
+        class="relative min-h-0 flex-1 overflow-auto overscroll-contain bg-white text-[13px] text-neutral-900 select-none [--sheet-paper:#ffffff] [--sheet-rule:#171717] dark:bg-neutral-950 dark:text-neutral-100 dark:[--sheet-ink:#f5f5f5] dark:[--sheet-paper:#0a0a0a] dark:[--sheet-rule:#d4d4d4]"
         data-test="sheet-grid"
         @scroll.passive="scrolled"
         @pointerup="up"
@@ -1364,12 +1423,12 @@ defineExpose({
                 <thead>
                     <tr :style="{ height: `${HEAD}px` }">
                         <th
-                            class="sticky top-0 left-0 z-[6] border-r border-b border-neutral-300 bg-neutral-100"
+                            class="sticky top-0 left-0 z-[6] border-r border-b border-neutral-300 bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900"
                         />
                         <th
                             v-for="col in colList"
                             :key="col"
-                            class="sticky top-0 z-[5] cursor-pointer overflow-hidden border-r border-b border-neutral-300 bg-neutral-100 px-1 text-center text-xs font-normal text-neutral-600"
+                            class="sticky top-0 z-[5] cursor-pointer overflow-hidden border-r border-b border-neutral-300 bg-neutral-100 px-1 text-center text-xs font-normal text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
                             :class="{
                                 'bg-sky-100 text-sky-900':
                                     col >= top.col && col <= end.col,
@@ -1406,7 +1465,7 @@ defineExpose({
                         "
                     >
                         <th
-                            class="sticky left-0 z-[3] cursor-pointer border-r border-b border-neutral-300 bg-neutral-100 px-1 text-right text-xs font-normal text-neutral-600"
+                            class="sticky left-0 z-[3] cursor-pointer border-r border-b border-neutral-300 bg-neutral-100 px-1 text-right text-xs font-normal text-neutral-600 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400"
                             :class="{
                                 'bg-sky-100 text-sky-900':
                                     row >= top.row && row <= end.row,
@@ -1438,13 +1497,13 @@ defineExpose({
                                 :colspan="
                                     merges.spans.get(`${row}:${col}`)?.cols
                                 "
-                                class="relative border-r border-b border-neutral-200 px-1 leading-tight"
+                                class="relative border-r border-b border-neutral-200 px-1 leading-tight dark:border-neutral-800"
                                 :class="[
                                     spillWidth(row, col, cellOf(row, col))
                                         ? 'overflow-visible'
                                         : 'overflow-hidden',
                                     chosen(row, col) && !isFocus(row, col)
-                                        ? 'bg-sky-100/70!'
+                                        ? 'bg-sky-100/70! dark:bg-sky-900/60!'
                                         : '',
                                     isFocus(row, col)
                                         ? 'z-[2] outline-2 -outline-offset-2 outline-sky-600'
@@ -1472,11 +1531,7 @@ defineExpose({
                                             : 'contents'
                                     "
                                     :style="
-                                        spillWidth(row, col, cellOf(row, col))
-                                            ? {
-                                                  width: `${spillWidth(row, col, cellOf(row, col))}px`,
-                                              }
-                                            : undefined
+                                        spillStyle(row, col, cellOf(row, col))
                                     "
                                 >
                                     <!-- Drawn as a link; opened from the box under the chosen cell, or with Ctrl/⌘ -->
