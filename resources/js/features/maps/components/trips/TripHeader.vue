@@ -12,7 +12,7 @@ import {
     Settings2,
 } from '@lucide/vue';
 import { router } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { toast } from 'vue-sonner';
 import DateTimeField from '@/components/common/DateTimeField.vue';
 import {
@@ -94,6 +94,18 @@ const over = computed(() =>
 );
 
 // Empty, nothing or less: no budget at all
+// The budget's and the currencies' folds: open from the start when the trip
+// has one, then as the person leaves them. Bound straight to whether it has
+// one, a fold opened to type the first budget snapped shut again on the
+// page's next redraw -- with routes coming in, often at once (#196)
+const folds = reactive({
+    budget: Boolean(props.plan.trip.budget),
+    rates: (props.plan.trip.rates ?? []).length > 0,
+});
+const folded = (which: 'budget' | 'rates', event: Event) => {
+    folds[which] = (event.target as HTMLDetailsElement).open;
+};
+
 const setBudget = (event: Event) => {
     const value = Number((event.target as HTMLInputElement).value);
 
@@ -381,7 +393,8 @@ const field =
                         <details
                             class="text-muted-foreground text-xs"
                             data-test="trip-budget-fold"
-                            :open="Boolean(plan.trip.budget)"
+                            :open="folds.budget"
+                            @toggle="folded('budget', $event)"
                         >
                             <summary class="cursor-pointer">Budget</summary>
                             <input
@@ -406,7 +419,8 @@ const field =
                         <details
                             class="text-muted-foreground text-xs"
                             data-test="trip-rates"
-                            :open="(plan.trip.rates ?? []).length > 0"
+                            :open="folds.rates"
+                            @toggle="folded('rates', $event)"
                         >
                             <summary class="cursor-pointer">
                                 Other currencies

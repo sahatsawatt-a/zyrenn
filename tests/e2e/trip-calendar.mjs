@@ -432,12 +432,15 @@ print(json.dumps({
     // Opened again, its routes are asked for again: a GPS file's tracks are
     // its routes, so it waits for them (one request brings every day's)
     await page.keyboard.press('Escape');
+    // Gone, not fading out: still seen while it fades, its buttons do nothing
+    // and then go (#196)
+    await byTest('trip-gpx').waitFor({ state: 'hidden' });
     await until(legsTimed, { timeout: 40000 });
 
     // The same trip as a GPS file, read back as a GPX reader reads it
-    if (!(await byTest('trip-gpx').isVisible())) {
-        await byTest('open-settings').click();
-    }
+    await byTest('open-settings').click();
+    await byTest('trip-gpx').waitFor();
+    await until(popoverStill);
 
     const [gpxFile] = await Promise.all([
         page.waitForEvent('download'),
@@ -584,8 +587,15 @@ print(json.dumps({
     await until(async () => !(await byTest('trip-budget-fold').isVisible()));
     const spent = await totalOf();
     const setBudget = async (value) => {
+        // From closed: pressed while open, the button closes it, and what is
+        // typed into the fading popover is never kept (#196)
+        if (await byTest('trip-budget-fold').isVisible()) {
+            await page.keyboard.press('Escape');
+            await byTest('trip-budget-fold').waitFor({ state: 'hidden' });
+        }
         await byTest('open-settings').click();
         await byTest('trip-budget-fold').waitFor();
+        await until(popoverStill);
         if (!(await byTest('trip-budget-input').isVisible())) {
             await byTest('trip-budget-fold').locator('summary').click();
         }
