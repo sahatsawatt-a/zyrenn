@@ -46,6 +46,24 @@ const failedDesk = await runBoard(
         const { page, check, soon } = ctx;
         await noYouTube(page);
         const byTest = (id) => page.locator(`[data-test="${id}"]`);
+        // The note's last line clicked, and the editor's own caret there before
+        // a key is pressed: the editor takes a click in from the browser's
+        // selection a moment later, and keys pressed sooner act where the
+        // caret was before -- the start of the note (#196)
+        const clickLastLine = async () => {
+            await page.locator('.ProseMirror p').last().click();
+            await until(() =>
+                page.evaluate(() => {
+                    const { state } =
+                        document.querySelector('.ProseMirror').editor;
+
+                    return (
+                        state.selection.$from.index(0) ===
+                        state.doc.childCount - 1
+                    );
+                }),
+            );
+        };
         const players = byTest('note-youtube');
         const frames = byTest('note-youtube-frame');
         const base = new URL(page.url()).origin;
@@ -99,7 +117,7 @@ const failedDesk = await runBoard(
         );
 
         // ------------------------------------------------------- Pasted
-        await page.locator('.ProseMirror p').last().click();
+        await clickLastLine();
         await page.keyboard.press('End');
         await page.keyboard.press('Enter');
         await page.evaluate((url) => {
@@ -124,7 +142,7 @@ const failedDesk = await runBoard(
         );
 
         // ---------------------------------------------------- From /video
-        await page.locator('.ProseMirror p').last().click();
+        await clickLastLine();
         await page.keyboard.press('End');
         await page.keyboard.press('Enter');
         await slash(page, 'video');
@@ -160,7 +178,7 @@ const failedDesk = await runBoard(
             .press('Enter');
 
         // --------------------------------------------------- /youtube
-        await page.locator('.ProseMirror p').last().click();
+        await clickLastLine();
         await page.keyboard.press('End');
         await page.keyboard.press('Enter');
         await slash(page, 'youtube', 'YouTube');
