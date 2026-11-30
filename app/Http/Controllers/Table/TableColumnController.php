@@ -103,6 +103,7 @@ class TableColumnController extends Controller
         }
 
         $column->fill(array_intersect_key($validated, array_flip(['label', 'type', 'width', 'hidden', 'sort_order'])));
+
         $column->save();
         $table->touch();
 
@@ -166,6 +167,8 @@ class TableColumnController extends Controller
             'limits.max' => ['nullable', 'numeric', 'gte:limits.min'],
             // A words column's longest, in characters
             'limits.longest' => ['nullable', 'integer', 'min:1', 'max:'.TableLimits::LONGEST],
+            // Each value in one row only
+            'limits.unique' => ['sometimes', 'boolean'],
         ];
     }
 

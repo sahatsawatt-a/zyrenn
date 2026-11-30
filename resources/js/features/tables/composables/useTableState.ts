@@ -28,6 +28,8 @@ export const filterGroups = ref<TableFilterGroup[]>([]);
 export const sort = ref<TableSort | null>(null);
 export const density = ref<TableDensity>('normal');
 export const selectedRowIds = ref<number[]>([]);
+// Only the rows that share a value in a unique column, to choose which to keep
+export const onlyRepeated = ref<boolean>(false);
 // Who a "user" column can name: the project's members, or the table's owner
 export const people = ref<string[]>([]);
 // Named values the table's formulas share (rate = 5), as the server keeps them

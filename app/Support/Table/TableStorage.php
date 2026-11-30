@@ -356,13 +356,15 @@ class TableStorage
 
     /**
      * Adds a row, with any values given, keyed by column name, and returns its id.
+     * `$repeats` lets in a value another row has in a unique column, to be
+     * marked there: an import, whose rows are chosen from afterwards.
      *
      * @param  array<string, mixed>  $values
      */
-    public static function insertRow(Table $table, array $values = []): int
+    public static function insertRow(Table $table, array $values = [], bool $repeats = false): int
     {
-        // A number outside its column's limits is refused before anything is written
-        TableLimits::check($table->columns, $values);
+        // A number outside its column's limits, or a value another row has in a unique column, is refused before anything is written
+        TableLimits::check($table, $values, repeats: $repeats);
 
         $id = DB::table(self::physicalName($table))->insertGetId([
             ...self::stored($table, $values),
@@ -412,8 +414,8 @@ class TableStorage
      */
     public static function updateRow(Table $table, int $id, array $values): bool
     {
-        // As for a new row; a row put back after a delete is never refused (restoreRow)
-        TableLimits::check($table->columns, $values);
+        // As for a new row, this row's own value not counting; a row put back after a delete is never refused (restoreRow)
+        TableLimits::check($table, $values, $id);
 
         $changed = DB::table(self::physicalName($table))
             ->where('id', $id)

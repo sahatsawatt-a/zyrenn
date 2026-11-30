@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Table\Table;
 use App\Support\Live\Live;
 use App\Support\Table\RowValues;
+use App\Support\Table\TableLimits;
 use App\Support\Table\TableStorage;
 use App\Support\Workflow\Inbound\TableWatch;
 use Illuminate\Http\JsonResponse;
@@ -81,9 +82,16 @@ class TableRowController extends Controller
         $source = DB::table(TableStorage::physicalName($table))->where('id', $row)->first();
         abort_unless($source !== null, 404);
 
+        // A column that takes each value once is left empty in the copy
         $values = collect((array) $source)
             ->except(['id', 'created_at', 'updated_at'])
             ->all();
+
+        foreach ($table->columns as $column) {
+            if (TableLimits::uniqueOf($column) && array_key_exists($column->name, $values)) {
+                $values[$column->name] = null;
+            }
+        }
 
         $id = DB::table(TableStorage::physicalName($table))
             ->insertGetId([...$values, 'created_at' => now(), 'updated_at' => now()]);
@@ -136,7 +144,8 @@ class TableRowController extends Controller
 
         try {
             $ids = DB::transaction(fn () => array_map(
-                fn (array $values) => TableStorage::insertRow($table, RowValues::of($table, $values)),
+                // A value repeated in a unique column comes in, and is marked in the grid to choose from
+                fn (array $values) => TableStorage::insertRow($table, RowValues::of($table, $values), repeats: true),
                 $validated['rows'],
             ));
         } catch (RuntimeException $problem) {

@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Support\Formula\Parser;
 use App\Support\Live\Live;
 use App\Support\Table\TableFormulas;
+use App\Support\Table\TableLimits;
 use App\Support\Table\TableStorage;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Support\Facades\DB;
@@ -88,6 +89,8 @@ class UpdateTable extends TableTool
             'added_rows' => $added,
             'updated_rows' => count($validated['update_rows'] ?? []),
             'deleted_rows' => count($validated['delete_rows'] ?? []),
+            // Rows sharing a value in a column that takes each value once, as the grid marks them
+            'repeated' => array_values(array_filter($table->columns->map(fn ($column) => TableLimits::repeated($table, $column))->all())),
         ])));
     }
 

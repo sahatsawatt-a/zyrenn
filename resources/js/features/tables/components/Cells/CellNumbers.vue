@@ -70,6 +70,10 @@ const save = (event: Event) => {
             ? Math.round(value)
             : value,
     );
+    // Refused as another row's in a unique column: the box shows the cell's own again
+    void nextTick(() => {
+        box.value = String(props.modelValue ?? '');
+    });
 };
 
 const rate = (star: number) =>

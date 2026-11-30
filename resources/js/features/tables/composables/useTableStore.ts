@@ -9,7 +9,8 @@ import type {
     TableParameter,
 } from '@/types';
 import type { FormatRule } from '@/features/tables/lib/formats';
-import { refusal } from '@/features/tables/lib/limits';
+import { refusal, repeatedIn, uniqueOf } from '@/features/tables/lib/limits';
+import { repeats } from './repeats';
 import { useColumns } from './useColumns';
 import { useRows } from './useRows';
 import { useTableExport } from './useTableExport';
@@ -26,6 +27,7 @@ import {
     filters,
     formatRules,
     isLoading,
+    onlyRepeated,
     parameters,
     rows,
     searchQuery,
@@ -80,6 +82,7 @@ export function useTableStore() {
         activeView.value = null;
         sort.value = null;
         selectedRowIds.value = [];
+        onlyRepeated.value = false;
         history.clear();
     };
 
@@ -92,9 +95,11 @@ export function useTableStore() {
     ): void => {
         const before = rows.value.find((row) => row.id === rowId)?.[columnName];
         const column = columns.value.find((item) => item.name === columnName);
-        const refused = column ? refusal(column, newValue) : null;
+        const refused = column
+            ? refusal(column, newValue, rows.value, rowId)
+            : null;
 
-        // Outside its column's limits: said, and the cell keeps what it had
+        // Outside its column's limits, or another row's in a unique one: said, and the cell keeps what it had
         if (refused) {
             toast.error(refused);
 
@@ -118,8 +123,10 @@ export function useTableStore() {
     const putInCell = (rowId: number, columnName: string, value: unknown) => {
         const row = rows.value.find((item) => item.id === rowId);
         const column = columns.value.find((item) => item.name === columnName);
-        // A value from before the column had limits can't be put back now
-        const refused = column ? refusal(column, value) : null;
+        // A value from before the column had limits, or another row's since, can't be put back now
+        const refused = column
+            ? refusal(column, value, rows.value, rowId)
+            : null;
 
         if (refused) {
             toast.error(refused);
@@ -318,6 +325,21 @@ export function useTableStore() {
     ): Promise<void> => {
         const column = columns.value.find((item) => item.name === columnName);
         const before = column && structuredClone(toRaw(column));
+        // Made to take each value once while rows share one: kept, and those rows marked to choose from
+        const repeated =
+            column && !uniqueOf(column) && updates.limits?.unique
+                ? repeatedIn(
+                      { ...column, type: updates.type ?? column.type },
+                      rows.value,
+                  )
+                : null;
+
+        if (repeated) {
+            toast.warning(repeated, {
+                description:
+                    'Those rows are marked: show them, tick the ones to remove and delete them.',
+            });
+        }
 
         colModule.updateColumn(columnName, updates);
 
@@ -652,6 +674,8 @@ export function useTableStore() {
         canUndo: history.canUndo,
         canRedo: history.canRedo,
         filteredRows,
+        repeats,
+        onlyRepeated,
         isAllSelected: rowModule.isAllSelected,
         isPartiallySelected: rowModule.isPartiallySelected,
         toggleRowSelection: rowModule.toggleRowSelection,

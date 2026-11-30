@@ -9,6 +9,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { typedInto } from '@/features/tables/composables/useCellCell';
 import { longestOf } from '@/features/tables/lib/limits';
 import type { ColumnMeta } from '@/types';
 
@@ -47,10 +48,11 @@ const open = ref(false);
                 rows="12"
                 autofocus
                 class="border-input focus-visible:border-ring focus-visible:ring-ring/40 dark:bg-input/30 min-h-64 w-full resize-y rounded-md border bg-transparent p-3 text-sm leading-relaxed outline-none focus-visible:ring-2"
-                @input="
-                    emit(
-                        'update:modelValue',
-                        ($event.target as HTMLTextAreaElement).value,
+                v-on="
+                    typedInto(
+                        column,
+                        (value) => emit('update:modelValue', value),
+                        () => modelValue,
                     )
                 "
             />

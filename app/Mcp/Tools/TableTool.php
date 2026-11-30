@@ -148,6 +148,7 @@ abstract class TableTool extends FiledTool
             'lowest' => $schema->number()->nullable()->description('For integer, numeric, currency and percent columns: the lowest value it takes; anything lower is refused, however it comes. Null: none.'),
             'highest' => $schema->number()->nullable()->description('As lowest, the highest value it takes.'),
             'longest' => $schema->integer()->min(1)->max(TableLimits::LONGEST)->nullable()->description('For varchar, text, email, url and phone columns: the most characters it takes; anything longer is refused. Null: any length.'),
+            'unique' => $schema->boolean()->description('For varchar, text, email, url, phone, select, user, integer, numeric, currency, percent and date columns: true takes each value in one row only (words compared without regard to case, empty cells not counting); a value another row has is refused. Rows that already share a value are kept, and said back in "repeated" for the user to choose which to keep. False: any.'),
         ];
     }
 
@@ -164,6 +165,7 @@ abstract class TableTool extends FiledTool
             "{$key}.*.lowest" => ['sometimes', 'nullable', 'numeric'],
             "{$key}.*.highest" => ['sometimes', 'nullable', 'numeric'],
             "{$key}.*.longest" => ['sometimes', 'nullable', 'integer', 'min:1', 'max:'.TableLimits::LONGEST],
+            "{$key}.*.unique" => ['sometimes', 'boolean'],
         ];
     }
 
@@ -205,6 +207,11 @@ abstract class TableTool extends FiledTool
             $limits['longest'] = $given['longest'] === null ? null : (int) $given['longest'];
         }
 
+        if (array_key_exists('unique', $given)) {
+            in_array($type, TableLimits::UNIQUE, true) || $refuse('unique', 'varchar, text, email, url, phone, select, user, integer, numeric, currency, percent and date');
+            $limits['unique'] = $given['unique'] ? true : null;
+        }
+
         if (isset($limits['min'], $limits['max']) && $limits['max'] < $limits['min']) {
             throw new TableProblem("\"{$label}\"'s highest ({$limits['max']}) can't be below its lowest ({$limits['min']}).");
         }
@@ -235,6 +242,7 @@ abstract class TableTool extends FiledTool
             'lowest' => in_array($column->type, TableLimits::KINDS, true) && is_numeric($limits['min'] ?? null) ? $limits['min'] + 0 : null,
             'highest' => in_array($column->type, TableLimits::KINDS, true) && is_numeric($limits['max'] ?? null) ? $limits['max'] + 0 : null,
             'longest' => TableLimits::longestOf($column),
+            'unique' => TableLimits::uniqueOf($column) ?: null,
         ];
     }
 

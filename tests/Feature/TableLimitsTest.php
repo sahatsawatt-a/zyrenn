@@ -3,9 +3,11 @@
 namespace Tests\Feature;
 
 use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\Tables\GetTable;
 use App\Mcp\Tools\Tables\UpdateTable;
 use App\Models\Table\Table;
 use App\Models\User;
+use App\Support\Table\TableLimits;
 use App\Support\Table\TableStorage;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -151,5 +153,97 @@ class TableLimitsTest extends TestCase
         // A longest on a number column means nothing
         $count = TableStorage::newColumn($table->fresh(), ['label' => 'Count', 'type' => 'integer', 'options_meta' => ['limits' => ['longest' => 1]]])->name;
         $this->patchJson(route('tables.rows.update', [$table->fresh(), $row]), ['column' => $count, 'value' => 12345])->assertOk();
+    }
+
+    public function test_a_unique_column_refuses_a_value_another_row_has_however_it_comes()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create(['title' => 'Members'])->fresh();
+        $mail = TableStorage::newColumn($table, ['label' => 'Mail', 'type' => 'email'])->name;
+        $age = TableStorage::newColumn($table, ['label' => 'Age', 'type' => 'integer'])->name;
+        $first = TableStorage::insertRow($table->fresh(), [$mail => 'ada@example.com', $age => 36]);
+        $second = TableStorage::insertRow($table->fresh(), [$mail => 'ADA@example.com', $age => 36]);
+        $this->actingAs($user);
+
+        // Two rows share a value: it is turned on all the same, and the two are said to be repeats, to choose from
+        $this->patchJson(route('tables.columns.update', [$table, $mail]), ['limits' => ['unique' => true, 'longest' => 40]])
+            ->assertOk()
+            ->assertJsonPath('column.limits', ['longest' => 40, 'unique' => true]);
+        $table = $table->fresh();
+        $column = $table->columns->firstWhere('name', $mail);
+        $this->assertSame('“Mail” has “ada@example.com” in 2 rows, but takes each value once: choose which to keep.', TableLimits::repeated($table, $column));
+
+        // Another cell of a repeated row changes freely; its own value, changed, is no longer a repeat
+        $this->patchJson(route('tables.rows.update', [$table, $second]), ['column' => $age, 'value' => 37])->assertOk();
+        $this->patchJson(route('tables.rows.update', [$table, $second]), ['column' => $mail, 'value' => 'grace@example.com'])->assertOk();
+        $this->assertNull(TableLimits::repeated($table, $column));
+
+        // The grid: another row's value refused whatever its case; its own kept again is fine
+        $this->patchJson(route('tables.rows.update', [$table, $second]), ['column' => $mail, 'value' => 'Ada@Example.com'])
+            ->assertUnprocessable()
+            ->assertJsonPath('message', '“Mail” already has “Ada@Example.com” (ID '.$first.'); each value can be in one row only.');
+        $this->assertSame('grace@example.com', TableStorage::row($table, $second)[$mail]);
+        $this->patchJson(route('tables.rows.update', [$table, $first]), ['column' => $mail, 'value' => 'ada@example.com'])->assertOk();
+        // Empty cells never count as the same
+        $this->patchJson(route('tables.rows.update', [$table, $first]), ['column' => $mail, 'value' => ''])->assertOk();
+        $this->patchJson(route('tables.rows.update', [$table, $second]), ['column' => $mail, 'value' => ''])->assertOk();
+        $this->postJson(route('tables.rows.store', $table))->assertCreated();
+
+        // An import that repeats a value, among its own rows or against the table's, comes in whole, to choose from
+        $count = count(TableStorage::rows($table));
+        $this->postJson(route('tables.rows.import', $table), ['rows' => [['Mail' => 'x@example.com'], ['Mail' => 'X@example.com'], ['Mail' => 'grace@example.com']]])
+            ->assertCreated();
+        $this->assertCount($count + 3, TableStorage::rows($table));
+        $this->assertSame('“Mail” has “x@example.com” in 2 rows, but takes each value once: choose which to keep.', TableLimits::repeated($table, $column));
+        $count += 3;
+
+        // A copied row leaves it empty
+        TableStorage::updateRow($table, $first, [$mail => 'ada@example.com']);
+        $copy = $this->postJson(route('tables.rows.duplicate', [$table, $first]))->assertCreated()->json('row');
+        $this->assertSame('', (string) $copy[$mail]);
+        $this->assertSame(36, $copy[$age]);
+
+        // An agent the same
+        UserServer::actingAs($user)
+            ->tool(UpdateTable::class, ['ref_id' => $table->ref_id, 'add_rows' => [['Mail' => 'ada@EXAMPLE.com']]])
+            ->assertHasErrors(['“Mail” already has “ada@EXAMPLE.com” (ID '.$first.'); each value can be in one row only.']);
+        $this->assertCount($count + 1, TableStorage::rows($table->fresh()));
+
+        // Taken away, a value can repeat again
+        $this->patchJson(route('tables.columns.update', [$table, $mail]), ['limits' => null])->assertOk();
+        $this->patchJson(route('tables.rows.update', [$table->fresh(), $second]), ['column' => $mail, 'value' => 'ada@example.com'])->assertOk();
+    }
+
+    public function test_an_agent_sets_unique_on_kinds_it_suits_and_reads_it_back()
+    {
+        $user = User::factory()->create();
+        $table = Table::factory()->for($user)->create(['title' => 'Stock'])->fresh();
+        $price = TableStorage::newColumn($table, ['label' => 'Price', 'type' => 'currency'])->name;
+        $done = TableStorage::newColumn($table, ['label' => 'Done', 'type' => 'boolean'])->name;
+        TableStorage::insertRow($table->fresh(), [$price => 10]);
+        TableStorage::insertRow($table->fresh(), [$price => '10.00']);
+
+        // Numbers compared as numbers: 10 and 10.00 are the same, kept and said back
+        UserServer::actingAs($user)
+            ->tool(UpdateTable::class, ['ref_id' => $table->ref_id, 'update_columns' => [['column' => 'Price', 'unique' => true]]])
+            ->assertOk()
+            ->assertSee('“Price” has “10” in 2 rows, but takes each value once: choose which to keep.');
+
+        UserServer::actingAs($user)
+            ->tool(UpdateTable::class, ['ref_id' => $table->ref_id, 'update_columns' => [['column' => 'Done', 'unique' => true]]])
+            ->assertHasErrors(['"Done" holds boolean; only varchar, text, email, url, phone, select, user, integer, numeric, currency, percent and date columns take "unique".']);
+
+        UserServer::actingAs($user)
+            ->tool(UpdateTable::class, ['ref_id' => $table->ref_id, 'add_columns' => [['label' => 'SKU', 'unique' => true]]])
+            ->assertOk();
+        $sku = $table->fresh()->columns->firstWhere('label', 'SKU');
+        $this->assertTrue(TableLimits::uniqueOf($sku));
+
+        UserServer::actingAs($user)
+            ->tool(GetTable::class, ['ref_id' => $table->ref_id])
+            ->assertOk()
+            ->assertSee('"unique":true');
+        $this->assertNotNull($done);
+        $this->assertNotNull($price);
     }
 }

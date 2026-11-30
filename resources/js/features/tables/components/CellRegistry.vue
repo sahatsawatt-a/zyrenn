@@ -7,7 +7,10 @@ import CellSelects from './Cells/CellSelects.vue';
 import CellUser from './Cells/CellUser.vue';
 import CellWeblines from './Cells/CellWeblines.vue';
 import { Checkbox } from '@/components/ui/checkbox';
-import { CELL_INPUT } from '@/features/tables/composables/useCellCell';
+import {
+    CELL_INPUT,
+    typedInto,
+} from '@/features/tables/composables/useCellCell';
 import { longestOf } from '@/features/tables/lib/limits';
 import type { ColumnMeta } from '@/types';
 
@@ -94,10 +97,11 @@ const WEBLINES = ['date', 'email', 'url', 'phone'];
             :value="modelValue ?? ''"
             :maxlength="longestOf(column)"
             :class="CELL_INPUT"
-            @input="
-                emit(
-                    'update:modelValue',
-                    ($event.target as HTMLInputElement).value,
+            v-on="
+                typedInto(
+                    column,
+                    (value) => emit('update:modelValue', value),
+                    () => modelValue,
                 )
             "
         />

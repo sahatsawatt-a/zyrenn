@@ -67,6 +67,8 @@ export interface ColumnMeta {
         min?: number | null;
         max?: number | null;
         longest?: number | null;
+        // Each value in one row only (TableLimits::uniqueOf)
+        unique?: boolean | null;
     } | null;
 }
 

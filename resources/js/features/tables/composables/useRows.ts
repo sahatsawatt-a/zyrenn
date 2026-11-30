@@ -65,8 +65,10 @@ export function useRows() {
         newValue: any,
         rowIndex?: number,
     ): void => {
+        // The index is where the row is shown, which under a search, filter
+        // or sort isn't where it is kept: a hint only, taken when it is the row
         const targetIdx =
-            rowIndex !== undefined
+            rowIndex !== undefined && rows.value[rowIndex]?.id === rowId
                 ? rowIndex
                 : rows.value.findIndex((r) => r.id === rowId);
         if (targetIdx === -1) return;

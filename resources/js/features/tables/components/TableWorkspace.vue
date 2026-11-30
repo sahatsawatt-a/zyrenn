@@ -7,9 +7,11 @@ import {
     LayoutGrid,
     Map as MapIcon,
     Table2,
+    TriangleAlert,
 } from '@lucide/vue';
 import { computed, defineAsyncComponent, ref, watch } from 'vue';
 import BulkSelectionBar from './BulkSelectionBar.vue';
+import { Button } from '@/components/ui/button';
 import ColumnDialog from './ColumnDialog.vue';
 import GridViewGrid from './GridViewGrid.vue';
 import TableParameters from './TableParameters.vue';
@@ -216,13 +218,32 @@ const densityPaddingClass = computed(() => {
 });
 
 const isFiltered = computed(
-    () => !!store.searchQuery.value || store.filterCount.value > 0,
+    () =>
+        !!store.searchQuery.value ||
+        store.filterCount.value > 0 ||
+        store.onlyRepeated.value,
 );
 
 const clearFilters = () => {
     store.searchQuery.value = '';
+    store.onlyRepeated.value = false;
     store.clearFilters();
 };
+
+// Rows sharing a value in a column that takes each value once -- from before
+// it was made so, or an import -- and those columns, to choose which to keep
+const repeatedIn = computed(() => {
+    const names = new Set(
+        [...store.repeats.value.values()].flatMap((byColumn) =>
+            Object.keys(byColumn),
+        ),
+    );
+
+    return store.columns.value
+        .filter((column) => names.has(column.name))
+        .map((column) => `“${column.label}”`)
+        .join(', ');
+});
 
 const openAddColumn = () => {
     editingColumn.value = null;
@@ -331,6 +352,27 @@ const duplicateSelected = () => {
 
         <TableParameters @saved="emit('reload')" />
 
+        <div
+            v-if="store.repeats.value.size"
+            class="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-1.5 text-sm"
+            data-test="table-repeats"
+        >
+            <TriangleAlert class="size-4 shrink-0 text-amber-500" />
+            <span class="min-w-0 flex-1">
+                {{ store.repeats.value.size }} rows share a value in
+                {{ repeatedIn }}, which takes each value once. Tick the ones to
+                remove and delete them, or change their values.
+            </span>
+            <Button
+                size="sm"
+                variant="outline"
+                data-test="table-repeats-show"
+                @click="store.onlyRepeated.value = !store.onlyRepeated.value"
+            >
+                {{ store.onlyRepeated.value ? 'Show all rows' : 'Show them' }}
+            </Button>
+        </div>
+
         <TableMapView
             v-if="view === 'map'"
             :columns="store.visibleColumns.value"
@@ -380,6 +422,7 @@ const duplicateSelected = () => {
             :is-filtered="isFiltered"
             :density-padding-class="densityPaddingClass"
             :rules="store.formatRules.value"
+            :repeats="store.repeats.value"
             @select-all="(checked) => store.handleSelectAll(checked)"
             @toggle-row-selection="(id) => store.toggleRowSelection(id)"
             @patch-cell="

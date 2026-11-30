@@ -9,10 +9,12 @@ import type {
     FilterMatch,
     FilterTree,
 } from '@/features/tables/lib/filterGroups';
+import { repeats } from './repeats';
 import {
     filterGroups,
     filterMatch,
     filters,
+    onlyRepeated,
     searchQuery,
 } from './useTableState';
 import { useColumns } from './useColumns';
@@ -105,6 +107,11 @@ export function useTableFilters() {
         // 2. Structured Operator Matrix Evaluation Loop
         if (conditionCount(tree.value) > 0) {
             result = result.filter((row) => rowPasses(row, tree.value));
+        }
+
+        // 3. Only rows sharing a value in a unique column, counted over all of them
+        if (onlyRepeated.value) {
+            result = result.filter((row) => repeats.value.has(row.id));
         }
 
         return result;

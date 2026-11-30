@@ -9,6 +9,7 @@ import {
 import {
     CELL_INPUT,
     ensureHttp,
+    typedInto,
 } from '@/features/tables/composables/useCellCell';
 import { longestOf } from '@/features/tables/lib/limits';
 import type { ColumnMeta } from '@/types';
@@ -196,10 +197,11 @@ const line = computed(
                 column.type === 'url' ? 'text-primary' : '',
                 column.type === 'phone' ? 'tabular-nums' : '',
             ]"
-            @input="
-                emit(
-                    'update:modelValue',
-                    ($event.target as HTMLInputElement).value,
+            v-on="
+                typedInto(
+                    column,
+                    (value) => emit('update:modelValue', value),
+                    () => modelValue,
                 )
             "
         />

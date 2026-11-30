@@ -2,6 +2,7 @@
 import { Plus, Trash2, X } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { Button } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Dialog,
     DialogContent,
@@ -19,7 +20,7 @@ import {
 } from '@/features/tables/composables/columnTypes';
 import { SUMMARIES } from '@/features/tables/composables/formulas';
 import FormulaEditor from './FormulaEditor.vue';
-import { LIMITED, WORDS } from '@/features/tables/lib/limits';
+import { LIMITED, UNIQUE, WORDS } from '@/features/tables/lib/limits';
 import type { Tone } from '@/features/tables/composables/tones';
 import {
     TONES,
@@ -81,6 +82,11 @@ const decimalsOpen = ref(false);
 // A words column's longest, as typed ('' for none)
 const longest = ref('');
 const worded = computed(() => isEditing.value && WORDS.includes(type.value));
+// Each value in one row only
+const unique = ref(false);
+const uniqueable = computed(
+    () => isEditing.value && UNIQUE.includes(type.value),
+);
 const limitsOpen = ref(false);
 const limitsWrong = computed(
     () =>
@@ -116,8 +122,12 @@ watch(open, (isOpen) => {
     longest.value = String(props.column?.limits?.longest ?? '');
     decimals.value = props.column?.decimals ?? '';
     decimalsOpen.value = decimals.value !== '';
+    unique.value = props.column?.limits?.unique === true;
     limitsOpen.value =
-        lowest.value !== '' || highest.value !== '' || longest.value !== '';
+        lowest.value !== '' ||
+        highest.value !== '' ||
+        longest.value !== '' ||
+        unique.value;
     newOption.value = '';
     tone.value = TONES[0];
 });
@@ -150,6 +160,22 @@ const removeOption = (id: string) => {
     options.value = options.value.filter((option) => option.id !== id);
 };
 
+// The column's limits as set in the dialog, null when there are none
+const limitsGiven = (): ColumnMeta['limits'] => {
+    const number = (typed: string) => (typed === '' ? null : Number(typed));
+    const given = {
+        ...(worded.value && longest.value !== ''
+            ? { longest: Math.max(1, Math.round(Number(longest.value))) }
+            : {}),
+        ...(limited.value && (lowest.value !== '' || highest.value !== '')
+            ? { min: number(lowest.value), max: number(highest.value) }
+            : {}),
+        ...(uniqueable.value && unique.value ? { unique: true } : {}),
+    };
+
+    return Object.keys(given).length ? given : null;
+};
+
 const save = () => {
     const cleanLabel = label.value.trim();
 
@@ -173,35 +199,8 @@ const save = () => {
             ...(PLACED.includes(type.value)
                 ? { decimals: decimals.value === '' ? null : decimals.value }
                 : {}),
-            ...(worded.value
-                ? {
-                      limits:
-                          longest.value === ''
-                              ? null
-                              : {
-                                    longest: Math.max(
-                                        1,
-                                        Math.round(Number(longest.value)),
-                                    ),
-                                },
-                  }
-                : {}),
-            ...(limited.value
-                ? {
-                      limits:
-                          lowest.value === '' && highest.value === ''
-                              ? null
-                              : {
-                                    min:
-                                        lowest.value === ''
-                                            ? null
-                                            : Number(lowest.value),
-                                    max:
-                                        highest.value === ''
-                                            ? null
-                                            : Number(highest.value),
-                                },
-                  }
+            ...(worded.value || limited.value || uniqueable.value
+                ? { limits: limitsGiven() }
                 : {}),
         },
     });
@@ -474,7 +473,7 @@ const segment = (active: boolean) =>
 
                 <!-- Folded until wanted: the values the column takes -->
                 <details
-                    v-if="limited || worded"
+                    v-if="limited || worded || uniqueable"
                     class="rounded-md border px-3 py-2"
                     data-test="column-limits"
                     :open="limitsOpen"
@@ -496,7 +495,10 @@ const segment = (active: boolean) =>
                             data-test="column-longest"
                         />
                     </div>
-                    <div v-else class="mt-2 grid grid-cols-2 gap-2">
+                    <div
+                        v-else-if="limited"
+                        class="mt-2 grid grid-cols-2 gap-2"
+                    >
                         <div class="grid gap-1">
                             <Label for="column-lowest">Lowest</Label>
                             <Input
@@ -518,11 +520,24 @@ const segment = (active: boolean) =>
                             />
                         </div>
                     </div>
+                    <label
+                        v-if="uniqueable"
+                        class="mt-2 flex items-center gap-2 text-sm"
+                    >
+                        <Checkbox
+                            :model-value="unique"
+                            data-test="column-unique"
+                            @update:model-value="unique = $event === true"
+                        />
+                        Each value in one row only
+                    </label>
                     <p class="text-muted-foreground mt-2 text-xs">
                         {{
                             worded
-                                ? 'Anything longer is refused, however it comes:'
-                                : 'A value outside them is refused, however it comes:'
+                                ? 'Anything longer, or a value another row has, is refused, however it comes:'
+                                : limited
+                                  ? 'A value outside them, or one another row has, is refused, however it comes:'
+                                  : 'A value another row has is refused, however it comes:'
                         }}
                         typed, imported, or written by a workflow or an agent.
                     </p>

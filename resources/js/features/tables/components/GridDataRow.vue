@@ -1,6 +1,8 @@
 <script setup lang="ts">
+import { TriangleAlert } from '@lucide/vue';
 import { computed } from 'vue';
 import CellRegistry from './CellRegistry.vue';
+import Tip from '@/components/common/Tip.vue';
 import { frozenStyle } from '@/features/tables/lib/freeze';
 import { Checkbox } from '@/components/ui/checkbox';
 import { fillClass } from '@/features/tables/composables/tones';
@@ -18,7 +20,12 @@ const props = defineProps<{
     rules?: FormatRule[];
     // How many columns stay put at the left
     frozen?: number;
+    // By column, the other rows (by id) with this row's value in a unique column
+    repeated?: Record<string, number[]>;
 }>();
+
+const sameAs = (ids: number[]) =>
+    `Also in ${ids.length === 1 ? 'the row with ID' : 'the rows with IDs'} ${ids.join(', ')}: this column takes each value once`;
 
 const format = computed(() => formatOf(props.rules, props.row));
 const widths = computed(() =>
@@ -74,9 +81,14 @@ const emit = defineEmits<{
                 width: `${column.width || 180}px`,
                 ...frozenStyle(widths, index, frozen ?? 0),
             }"
+            :data-repeated="repeated?.[column.name] ? '' : undefined"
             class="border-border/60 focus-within:ring-primary/50 relative flex shrink-0 items-center border-r focus-within:ring-2 focus-within:ring-inset"
             :class="[
                 densityPaddingClass,
+                // Shares its value in a unique column: marked, to choose which to keep
+                repeated?.[column.name]
+                    ? 'ring-1 ring-amber-500/70 ring-inset'
+                    : '',
                 // A cell's own colour; a frozen one with none takes the row's,
                 // so what scrolls under it doesn't show through
                 fillClass(format.cells[column.name]) ||
@@ -90,6 +102,20 @@ const emit = defineEmits<{
                     emit('patch-cell', row.id, column.name, $event, rowIndex)
                 "
             />
+            <Tip
+                v-if="repeated?.[column.name]"
+                :text="sameAs(repeated[column.name])"
+            >
+                <span
+                    tabindex="0"
+                    role="img"
+                    :aria-label="sameAs(repeated[column.name])"
+                    data-test="cell-repeated"
+                    class="absolute top-0.5 right-0.5 text-amber-500 outline-none"
+                >
+                    <TriangleAlert class="size-3.5" />
+                </span>
+            </Tip>
         </div>
 
         <div class="w-12 shrink-0" />

@@ -24,6 +24,8 @@ const props = defineProps<{
     densityPaddingClass: string;
     // The table's colour rules
     rules?: FormatRule[];
+    // Rows sharing a value in a unique column (lib/limits repeatsOf)
+    repeats?: Map<number, Record<string, number[]>>;
 }>();
 
 const emit = defineEmits<{
@@ -108,6 +110,7 @@ const freeze = (count: number) => {
                 :density-padding-class="densityPaddingClass"
                 :rules="rules"
                 :frozen="frozen"
+                :repeated="repeats?.get(row.id)"
                 @toggle-row-selection="emit('toggle-row-selection', $event)"
                 @patch-cell="
                     (id, column, value, index) =>
