@@ -10,13 +10,13 @@ namespace App\Support\Planner;
  */
 final class Platforms
 {
-    /** @var array<string, array{label: string, most: int, picture: bool}>|null */
+    /** @var array<string, array{label: string, most: int, picture: bool, pictures: int}>|null */
     private static ?array $rules = null;
 
-    /** @return array<string, array{label: string, most: int, picture: bool}> */
+    /** @return array<string, array{label: string, most: int, picture: bool, pictures: int}> */
     public static function rules(): array
     {
-        /** @var array<string, array{label: string, most: int, picture: bool}> $read */
+        /** @var array<string, array{label: string, most: int, picture: bool, pictures: int}> $read */
         $read = json_decode((string) file_get_contents(resource_path('js/features/planner/platforms.json')), true);
 
         return self::$rules ??= $read;

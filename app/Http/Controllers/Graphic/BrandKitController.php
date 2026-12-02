@@ -19,7 +19,7 @@ class BrandKitController extends Controller
 
     public function show(Request $request): JsonResponse
     {
-        return response()->json(['brand' => $this->owner($request)->brandKit()->first()?->content ?? BrandKit::EMPTY]);
+        return response()->json(['brand' => $this->owner($request)->brandKit()->first()->content ?? BrandKit::EMPTY]);
     }
 
     public function update(Request $request): JsonResponse

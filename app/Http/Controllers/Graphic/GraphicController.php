@@ -92,7 +92,7 @@ class GraphicController extends Controller
             'back' => OwnerUrl::to($owner, 'graphics.index'),
             // A project's can be sent to its content planner
             'project' => $owner instanceof Project ? $owner->only(['ref_id', 'name']) : null,
-            'brand' => $owner->brandKit()->first()?->content ?? BrandKit::EMPTY,
+            'brand' => $owner->brandKit()->first()->content ?? BrandKit::EMPTY,
         ]);
     }
 
