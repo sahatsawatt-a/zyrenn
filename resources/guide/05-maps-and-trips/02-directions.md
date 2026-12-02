@@ -12,6 +12,8 @@ Times by walking, driving and cycling are worked out with Valhalla on OpenStreet
 
 **Metro** finds the way by the city's metro. It walks you to a station's nearest entrance, then lists each ride: the line in its colour, which way it goes ("towards …"), where you get on and off, and how many stops. Each change and the exit to leave by are listed too. Under the time it says how many changes there are, and when walking would be quicker. The rides are drawn on the map along the track, in their lines' colours with the line's number on them, and the walks are dashed. The map marks where to get on, where to change and where to get off, and the entrance and exit numbers. The metro's own lines fade while a route is shown. Press a ride or a walk in the list to see it alone on the map, and press it again to see the whole route.
 
+An assistant connected over [MCP](/guide/settings/ai-clients) can find the same way with `get-metro-route`, and keep it on a trip.
+
 The metro comes from OpenStreetMap. The first time anyone in the app asks about a city, its metro is fetched, which can take up to a minute. The panel says so while it waits. After that it's kept, and fetched again once a month. Times are estimates from the distances between stations, a wait for each train and a walk at each change. They aren't timetables, and fares aren't shown.
 
 ## The metro on the map

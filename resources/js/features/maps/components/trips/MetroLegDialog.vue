@@ -80,21 +80,6 @@ watch(
 
 onBeforeUnmount(() => pending?.abort());
 
-/** The leg's note: the whole route, or -- past what a note holds -- its rides. */
-const noteOf = (leg: MetroLeg) => {
-    if (leg.note.length <= 200) {
-        return leg.note;
-    }
-
-    const rides = leg.steps.flatMap((step) =>
-        step.kind === 'ride' ? [`${step.line.label} to ${step.to.name}`] : [],
-    );
-    const out = leg.steps.findLast((step) => step.kind === 'walk');
-    const exit = out?.kind === 'walk' && out.exit ? `; exit ${out.exit}` : '';
-
-    return `${rides.join(', ')}${exit}`.slice(0, 200);
-};
-
 const leg = computed(() => found.value?.legs[0] ?? null);
 
 const use = () => {
@@ -103,7 +88,7 @@ const use = () => {
             mode: 'metro',
             minutes: leg.value.minutes,
             cost: props.cost,
-            note: noteOf(leg.value),
+            note: leg.value.ride_note,
         });
         open.value = false;
     }

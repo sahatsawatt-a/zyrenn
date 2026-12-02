@@ -42,6 +42,7 @@ final class Scopes
         'tickets' => 'Tickets',
         'product' => 'Product',
         'chats' => 'Chats with customers',
+        'planner' => 'Planner (posts)',
         'knowledge' => 'Knowledge',
         'agents' => 'Agents',
         'things' => 'Things (real boards)',
@@ -66,6 +67,7 @@ final class Scopes
         'Tickets' => 'tickets',
         'Product' => 'product',
         'Chats' => 'chats',
+        'Planner' => 'planner',
         'Knowledge' => 'knowledge',
         'Agents' => 'agents',
         'Things' => 'things',
@@ -76,7 +78,7 @@ final class Scopes
     /** Tools that change nothing, by how their names begin -- or by name. */
     private const READING = ['List', 'Get', 'Search'];
 
-    private const ALSO_READING = ['LookAtPage', 'CircuitAsDiagram', 'AskAgent'];
+    private const ALSO_READING = ['LookAtPage', 'LookAtLink', 'CircuitAsDiagram', 'AskAgent'];
 
     /**
      * The part a tool is about, and whether it changes anything; null for a

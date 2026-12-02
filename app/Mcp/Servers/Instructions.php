@@ -62,7 +62,7 @@ TEXT,
     private const LINES = [
         'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs', 'songs' => 'Songs',
         'places' => 'Saved places', 'workflows' => 'Workflows', 'checks' => 'Browser checks',
-        'tickets' => 'Tickets', 'product' => 'Product', 'chats' => 'Chats with customers', 'drive' => 'Drive',
+        'tickets' => 'Tickets', 'product' => 'Product', 'chats' => 'Chats', 'planner' => 'Planner', 'drive' => 'Drive',
     ];
 
     /**
@@ -124,13 +124,13 @@ descriptions.
   list-trips, get-trip, create-trip, update-trip, list-trip-folders.
 - Designs: 3D parts as text, a part a line. list-designs, get-design, create-design, update-design.
 - Songs: notes by name. list-songs, get-song, create-song, update-song.
-- Saved places: map pins in lists. list-places, save-place, delete-place.
+- Saved places: map pins in lists. list-places, save-place, delete-place; get-metro-route.
 - Workflows: steps that run by themselves; list-workflow-steps by "search".
   create-workflow, update-workflow (the draft, by step key), publish-workflow, then switch-workflow to
   turn it on; run-workflow, get-workflow-run. Steps that send messages or change tables do so for real.
 - Browser checks: steps a real browser does on a public site, going by what a person reads there.
   Asked to test a site: open-browser-page, do-browser-step with "keep" until the check is whole,
-  close-browser-page, then run-browser-suite with "wait". look-at-page lists what a page offers.
+  close-browser-page, then run-browser-suite with "wait".
 - Tickets (always "project"): bugs and features by number. list-tickets, get-ticket, create-ticket,
   update-ticket ("in_progress", "done"; "on_hold" and "dropped" take a "reason").
 - Product (always "project"): components (CMP-n) with capabilities (CAP-n), requests (RQ-n, word for
@@ -138,8 +138,10 @@ descriptions.
   shared part), update-product, list-product-requests, save-product-request, list-requirements,
   save-requirement.
 - Chats in a project's inbox: list-chats, get-chat, say-in-chat (to the customer, unless a "note"),
-  update-chat. Its Planner's posts: list-posts, save-post.
-- Drive: files {whose} or a project's. list-drive, get-file, upload-file, request-upload, update-file.
+  update-chat.
+- Planner: social media posts. list-posts, save-post.
+- Drive: files {whose} or a project's. list-drive, get-file, upload-file, request-upload, update-file,
+  download-link.
 
 A picture or video for a note or a board goes into the Drive first {drive}: a file on your disk by
 request-upload and the curl it gives, one on the web by upload-file's "source_url". Then put the

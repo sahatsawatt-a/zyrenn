@@ -110,6 +110,8 @@ export interface MetroLeg {
     steps: MetroStep[];
     /** The route in a line, as a trip's leg keeps it. */
     note: string;
+    /** The same, no longer than a trip's ride keeps. */
+    ride_note: string;
 }
 
 export interface MetroRoute {

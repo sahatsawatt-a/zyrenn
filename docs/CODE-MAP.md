@@ -327,7 +327,7 @@ Real boards on the app's own MQTT broker.
 
 ### What MCP reaches beyond each app's own tools
 
-- `Mcp/Tools/Knowledge`, `Agents`, `Connections`, `Guide` (bases `KnowledgeTool`, `AgentTool`, `SpaceTool`); `Drive/{GetTranscript,TranscribeFile}`, `Notes/ShareNote`, `Exercises/ShareExercise`. A new folder of tools needs its part in `Mcp/Scopes.php`, or a key with its parts chosen never sees it.
+- `Mcp/Tools/Knowledge`, `Agents`, `Connections`, `Guide` (bases `KnowledgeTool`, `AgentTool`, `SpaceTool`); `Drive/{GetTranscript,TranscribeFile}`, `Notes/ShareNote`, `Exercises/ShareExercise`. The Downloader (#215): `Drive/{LookAtLink,DownloadLink,GetDownload,StopDownload}` on `DownloadTool`, by the page's own `Support/Video/Downloads`. The way by metro: `Places/GetMetroRoute`, by Directions' own `Support/Maps/MetroWay`. A new folder of tools needs its part in `Mcp/Scopes.php`, or a key with its parts chosen never sees it.
 
 ### Guide (CMP-45)
 
@@ -512,7 +512,8 @@ are both tested on are in `tests/fixtures`.
   video); a job ends in `files` (a video and its `cover`, or each piece of a post, photos fetched at their
   fullest), taken one by one from `/jobs/<id>/files/<n>`. Asked through `Support/Video/VideoDownloader.php`.
   `Http/Controllers/DownloadController` (the page `downloads/Index`, look, start, stop, the list; routes
-  `routes/features/downloads.php`), `Models/Downloads/Download` (table `downloads`), `Jobs/DownloadFromLink` (on
+  `routes/features/downloads.php`), `Support/Video/Downloads` (started, stopped, shown: the page and MCP both),
+  `Models/Downloads/Download` (table `downloads`), `Jobs/DownloadFromLink` (on
   the media queue: asks once, keeps the progress, comes back a second later; the finished files into the
   person's Drive, `Downloads`, a post's into `Downloads/<its name>`). `/lab?tab=videos` redirects there. Page:
   `pages/downloads/Index.vue`, `features/downloads/components/Downloader.vue`, calls in `features/downloads/api.ts`.

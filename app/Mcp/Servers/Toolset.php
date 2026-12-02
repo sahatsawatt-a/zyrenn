@@ -58,12 +58,16 @@ use App\Mcp\Tools\Devices\LookAtScreen;
 use App\Mcp\Tools\Devices\OpenDevice;
 use App\Mcp\Tools\Drive\CreateSpreadsheet;
 use App\Mcp\Tools\Drive\DeleteFile;
+use App\Mcp\Tools\Drive\DownloadLink;
 use App\Mcp\Tools\Drive\EditSpreadsheet;
+use App\Mcp\Tools\Drive\GetDownload;
 use App\Mcp\Tools\Drive\GetFile;
 use App\Mcp\Tools\Drive\GetTranscript;
 use App\Mcp\Tools\Drive\ListDrive;
+use App\Mcp\Tools\Drive\LookAtLink;
 use App\Mcp\Tools\Drive\RequestUpload;
 use App\Mcp\Tools\Drive\RestoreFile;
+use App\Mcp\Tools\Drive\StopDownload;
 use App\Mcp\Tools\Drive\TranscribeFile;
 use App\Mcp\Tools\Drive\UpdateFile;
 use App\Mcp\Tools\Drive\UploadFile;
@@ -96,6 +100,7 @@ use App\Mcp\Tools\Notes\SetNoteOrder;
 use App\Mcp\Tools\Notes\ShareNote;
 use App\Mcp\Tools\Notes\UpdateNote;
 use App\Mcp\Tools\Places\DeletePlace;
+use App\Mcp\Tools\Places\GetMetroRoute;
 use App\Mcp\Tools\Places\ListPlaces;
 use App\Mcp\Tools\Places\SavePlace;
 use App\Mcp\Tools\Places\SearchPlaces;
@@ -326,6 +331,7 @@ final class Toolset
         ListWorkflowRuns::class,
         GetWorkflowRun::class,
         SearchPlaces::class,
+        GetMetroRoute::class,
         ListPlaces::class,
         SavePlace::class,
         DeletePlace::class,
@@ -336,6 +342,10 @@ final class Toolset
         GetMediaEdit::class,
         UploadFile::class,
         RequestUpload::class,
+        LookAtLink::class,
+        DownloadLink::class,
+        GetDownload::class,
+        StopDownload::class,
         UpdateFile::class,
         EditSpreadsheet::class,
         CreateSpreadsheet::class,

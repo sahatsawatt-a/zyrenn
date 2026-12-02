@@ -4,7 +4,7 @@ namespace App\Http\Controllers\Map;
 
 use App\Http\Controllers\Controller;
 use App\Support\Maps\Metro;
-use App\Support\Maps\MetroRouter;
+use App\Support\Maps\MetroWay;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -54,66 +54,13 @@ class MetroController extends Controller
     public function route(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'stops' => ['required', 'array', 'min:2', 'max:5'],
+            'stops' => ['required', 'array', 'min:2', 'max:'.MetroWay::MOST_STOPS],
             'stops.*.lat' => ['required', 'numeric', 'between:-90,90'],
             'stops.*.lng' => ['required', 'numeric', 'between:-180,180'],
         ]);
 
         $stops = array_values(array_map(fn (array $stop) => ['lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']], $data['stops']));
-        $networks = [];
-        $waiting = [];
 
-        foreach ($stops as $stop) {
-            $near = Metro::near($stop['lat'], $stop['lng']);
-
-            foreach ($near['networks'] as $network) {
-                $networks[$network['id']] ??= Metro::network($network['id']);
-            }
-
-            if ($near['state'] === 'fetching' || $near['state'] === 'failed') {
-                $waiting[] = [$stop, $near];
-            }
-        }
-
-        // A place whose own patch of the map isn't known yet needn't wait for
-        // it when a network already kept for another runs by it
-        foreach ($waiting as [$stop, $near]) {
-            if (! self::covered($stop, array_filter($networks))) {
-                return response()->json(['state' => $near['state'], 'message' => $near['message'] ?? null]);
-            }
-        }
-
-        $route = $networks ? (new MetroRouter(array_values(array_filter($networks))))->route($stops) : null;
-
-        if ($route === null) {
-            return response()->json([
-                'state' => 'none',
-                'message' => $networks
-                    ? __('No metro station within 2 km of every place.')
-                    : __('No metro runs here.'),
-            ]);
-        }
-
-        return response()->json(['state' => 'ready', ...$route]);
-    }
-
-    /**
-     * Whether a place is inside a network's stations' box, or close to it.
-     *
-     * @param  array{lat: float, lng: float}  $stop
-     * @param  array<string, array<string, mixed>>  $networks
-     */
-    private static function covered(array $stop, array $networks): bool
-    {
-        foreach ($networks as $network) {
-            [$west, $south, $east, $north] = $network['bbox'];
-
-            // About 2 km, as far as a station is walked to
-            if ($stop['lng'] > $west - 0.02 && $stop['lng'] < $east + 0.02 && $stop['lat'] > $south - 0.02 && $stop['lat'] < $north + 0.02) {
-                return true;
-            }
-        }
-
-        return false;
+        return response()->json(MetroWay::through($stops));
     }
 }

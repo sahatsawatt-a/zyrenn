@@ -36,13 +36,13 @@ final class VideoDownloader
      * bytes|null, "audio": ...}} -- or a post of photos, {kind: post, ...,
      * items: [{kind: photo|video, picture}]}.
      *
-     * @return array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>, items?: list<array{kind: string, picture: string|null}>}
+     * @return array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<int|string, int|null>, items?: list<array{kind: string, picture: string|null}>}
      *
      * @throws RuntimeException with words for the person: it is off, down, or the site said no
      */
     public static function look(string $url): array
     {
-        /** @var array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>, items?: list<array{kind: string, picture: string|null}>} $seen */
+        /** @var array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<int|string, int|null>, items?: list<array{kind: string, picture: string|null}>} $seen */
         $seen = self::answer(fn () => self::client(self::LOOK_TIMEOUT)->post('/look', ['url' => $url]));
 
         return $seen;

@@ -2,6 +2,8 @@
 
 namespace Tests\Feature;
 
+use App\Mcp\Scopes;
+use App\Mcp\Servers\Instructions;
 use App\Mcp\Servers\UserServer;
 use App\Mcp\Tools\Planner\ListPosts;
 use App\Mcp\Tools\Planner\SavePost;
@@ -106,5 +108,16 @@ class McpPlannerTest extends TestCase
         UserServer::actingAs($viewer)
             ->tool(SavePost::class, ['project' => 'Lakeshore', 'post' => $later->ref_id, 'text' => 'Mine'])
             ->assertHasErrors(['only its owners and editors can plan posts']);
+    }
+
+    public function test_a_key_is_given_the_planner_as_a_part_of_its_own()
+    {
+        $this->assertSame(['part' => 'planner', 'changes' => false], Scopes::of(ListPosts::class));
+        $this->assertSame(['part' => 'planner', 'changes' => true], Scopes::of(SavePost::class));
+
+        // A key sees the lines of its own parts, chats and posts apart
+        $text = Instructions::text(global: false, parts: ['planner']);
+        $this->assertStringContainsString('save-post', $text);
+        $this->assertStringNotContainsString('say-in-chat', $text);
     }
 }

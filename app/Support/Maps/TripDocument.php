@@ -39,6 +39,9 @@ class TripDocument
 
     public const LEG_MODES = ['metro', 'bus', 'taxi', 'train', 'walk', 'other'];
 
+    /** The longest note a ride typed in by hand keeps, in letters. */
+    public const MAX_RIDE_NOTE = 200;
+
     private const WEEKDAYS = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
 
     /**
@@ -242,7 +245,7 @@ class TripDocument
                 'mode' => in_array($leg['mode'] ?? null, self::LEG_MODES, true) ? $leg['mode'] : 'other',
                 'minutes' => self::minutes($leg['minutes'] ?? 0),
                 'cost' => self::money($leg['cost'] ?? 0),
-                'note' => self::text($leg['note'] ?? '', 200),
+                'note' => self::text($leg['note'] ?? '', self::MAX_RIDE_NOTE),
             ];
         }
 

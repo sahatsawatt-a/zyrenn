@@ -32,7 +32,7 @@ Change a trip a part at a time, by the ids get-trip shows. Only what you pass ch
 - Hotels: "add_stays", "update_stays" ({id, ...}), "delete_stays". A hotel's "cost" is the whole stay.
 - Rides between two places one after the other on a day's route (get-trip with "day" lists them):
   "set_rides" ({from, to, mode, minutes, cost, note}) types one in by hand -- a metro, a taxi -- in
-  place of the map's own routing; "clear_rides" ({from, to}) hands it back. "day" is needed only
+  place of the map's own routing (get-metro-route finds a metro's minutes and note); "clear_rides" ({from, to}) hands it back. "day" is needed only
   when the two are both hotels or airports, which more than one day can go between.
 
 Every place needs a "lat" and "lng" (search-places finds them), but a rest: {"rest": "here"} is a

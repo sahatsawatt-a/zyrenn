@@ -361,8 +361,28 @@ class MetroRouter
             'walk_minutes' => $walkOnly,
             'changes' => $changes,
             'steps' => $steps,
-            'note' => $this->note($steps),
+            'note' => $note = $this->note($steps),
+            'ride_note' => mb_strlen($note) <= TripDocument::MAX_RIDE_NOTE ? $note : $this->shortNote($steps),
         ];
+    }
+
+    /**
+     * The route where its whole note is longer than a trip's ride keeps: its
+     * rides, and the exit -- "Line 13 to Wuning Road, Line 14 to Yuyuan
+     * Garden; exit 7".
+     *
+     * @param  list<array<string, mixed>>  $steps
+     */
+    private function shortNote(array $steps): string
+    {
+        $rides = array_map(
+            fn (array $step) => "{$step['line']['label']} to {$step['to']['name']}",
+            array_filter($steps, fn (array $step) => $step['kind'] === 'ride'),
+        );
+        $out = $steps[count($steps) - 1];
+        $exit = $out['kind'] === 'walk' && $out['exit'] ? "; exit {$out['exit']}" : '';
+
+        return mb_substr(implode(', ', $rides).$exit, 0, TripDocument::MAX_RIDE_NOTE);
     }
 
     /**

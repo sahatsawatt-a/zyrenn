@@ -30,3 +30,7 @@ Press **Download all**. Each photo is saved at its full size, and each video at 
 One on its way shows how far it has got, how fast, and how long is left, and **Stop** stops it. A finished one says where in your Drive it is, and **Open in the Drive** takes you to that folder. **Take off the list** clears a download from the list; its files stay in your Drive.
 
 A live stream can't be downloaded while it's live, and a link to a whole playlist needs to be one video from it. Posts that need signing in to see, such as Stories or private accounts, can't be downloaded. Only download what you have the right to keep.
+
+## From an assistant
+
+An assistant connected over [MCP](/guide/settings/ai-clients) can do the same: ask it to look at a link, or to save the video or the post's photos to your Drive and put them in a note. It uses `look-at-link`, `download-link`, `get-download` and `stop-download`, and what it downloads is in your list here too.

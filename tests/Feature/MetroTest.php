@@ -3,14 +3,19 @@
 namespace Tests\Feature;
 
 use App\Jobs\FetchMetro;
+use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\Places\GetMetroRoute;
 use App\Models\User;
 use App\Support\Maps\Metro;
+use App\Support\Maps\MetroRouter;
 use App\Support\Maps\Overpass;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Sleep;
+use Illuminate\Testing\Fluent\AssertableJson;
 use Tests\TestCase;
 
 /**
@@ -141,6 +146,61 @@ class MetroTest extends TestCase
         );
         $this->assertSame(1, $route['legs'][0]['changes']);
         $this->assertSame($route['minutes'], array_sum(array_column($steps, 'minutes')) + 3 + 2 + 2, 'wait, in and out of the stations');
+    }
+
+    public function test_over_mcp_a_route_is_told_in_words_with_a_note_for_a_trip()
+    {
+        $this->fakeOverpass();
+        Sleep::fake(syncWithCarbon: true);
+
+        // Not asked about before: fetched, waited for, and answered in one call
+        UserServer::actingAs(User::factory()->create())->tool(GetMetroRoute::class, ['places' => [
+            ['lat' => self::LAT, 'lng' => self::LNG - 0.002],
+            ['lat' => self::LAT + 0.032, 'lng' => self::LNG + 0.021],
+        ]])->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json
+            ->where('state', 'ready')
+            ->has('legs', 1)
+            ->where('legs.0.changes', 1)
+            ->where('legs.0.ride_note', 'Line 1 from Alpha towards Cross, 2 stops; change at Cross to Line 2 towards Echo, 2 stops; get off at Echo, exit 4')
+            ->where('legs.0.steps.0.entrance', 'A')
+            ->where('legs.0.steps.1', ['kind' => 'ride', 'line' => 'Line 1', 'towards' => 'Cross', 'from' => 'Alpha', 'to' => 'Cross (ครอส)', 'stops' => 2, 'minutes' => 4])
+            ->where('legs.0.steps.2.at', 'Cross (ครอส)')
+            ->where('legs.0.steps.4.exit', '4')
+            ->etc());
+    }
+
+    public function test_over_mcp_a_city_still_being_fetched_says_so()
+    {
+        Queue::fake();
+        Sleep::fake(syncWithCarbon: true);
+
+        UserServer::actingAs(User::factory()->create())
+            ->tool(GetMetroRoute::class, ['places' => [['lat' => self::LAT, 'lng' => self::LNG], ['lat' => self::LAT, 'lng' => self::LNG + 0.02]], 'wait' => 4])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('state', 'fetching')->etc());
+        Sleep::assertSleptTimes(2);
+    }
+
+    public function test_over_mcp_far_from_any_station_is_said_plainly()
+    {
+        $this->fakeOverpass();
+        $this->warmUp();
+
+        // South of every station, in the same patch of the map
+        UserServer::actingAs(User::factory()->create())
+            ->tool(GetMetroRoute::class, ['places' => [['lat' => self::LAT - 0.15, 'lng' => self::LNG], ['lat' => self::LAT - 0.15, 'lng' => self::LNG + 0.02]]])
+            ->assertHasErrors(['No metro station within 2 km']);
+    }
+
+    public function test_a_long_route_s_note_for_a_trip_is_its_rides()
+    {
+        $router = new MetroRouter([]);
+        $ride = fn (string $line, string $to) => ['kind' => 'ride', 'line' => ['label' => $line], 'to' => ['name' => $to]];
+        $short = (new \ReflectionMethod($router, 'shortNote'))->invoke($router, [
+            $ride('Line 13', 'Wuning Road'), ['kind' => 'change'], $ride('Line 14', 'Yuyuan Garden'), ['kind' => 'walk', 'exit' => '7'],
+        ]);
+
+        $this->assertSame('Line 13 to Wuning Road, Line 14 to Yuyuan Garden; exit 7', $short);
     }
 
     public function test_a_line_mapped_one_way_is_ridden_back_too()
