@@ -26,7 +26,7 @@ use Illuminate\Support\Str;
  * written, a step nothing leads to -- can be saved as a draft, and is only
  * refused when it is published (problems).
  *
- * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool, atOnce?: int}
+ * @phpstan-type Node array{id: string, key: string, type: string, nodeVersion: int, label: string, position: array{x: float, y: float}, config: array<string, mixed>, onError: string, retries?: int, retryWait?: int, errorAlert?: bool, atOnce?: int, kept?: bool}
  * @phpstan-type Edge array{id: string, source: string, sourceHandle: string, target: string, targetHandle: string}
  * @phpstan-type Env array{name: string, test: string, live: string}
  * @phpstan-type Shape array{schemaVersion: int, nodes: list<Node>, edges: list<Edge>, settings: array{env?: list<Env>, limits?: array<string, int>}}
@@ -102,6 +102,39 @@ final class Definition
             $payload = preg_replace('/\s+/', '', (string) ($node['settings']['payload'] ?? '{}'));
 
             return $payload === '{}' ? 'start' : null;
+        }
+
+        return null;
+    }
+
+    /**
+     * What a new draft would take away of the steps the workflow is made
+     * around ("kept": the Planner's own workflow, say): each must still be
+     * there, of its kind and kept, whatever else is added or changed. Said
+     * as a problem, or null when they all are.
+     *
+     * @param  array<string, mixed>|null  $before
+     * @param  array<string, mixed>  $after
+     */
+    public static function keptGone(?array $before, array $after): ?string
+    {
+        /** @var array<string, array<string, mixed>> $now */
+        $now = [];
+
+        foreach ((array) ($after['nodes'] ?? []) as $node) {
+            $now[(string) $node['id']] = $node;
+        }
+
+        foreach ((array) ($before['nodes'] ?? []) as $node) {
+            if (($node['kept'] ?? false) !== true) {
+                continue;
+            }
+
+            $still = $now[$node['id']] ?? null;
+
+            if (! is_array($still) || $still['type'] !== $node['type'] || ($still['kept'] ?? false) !== true) {
+                return "\"{$node['label']}\" is what this workflow is made around: it can't be taken away. Change its settings, or add steps before or after it.";
+            }
         }
 
         return null;
@@ -207,6 +240,8 @@ final class Definition
                 ...self::retrying($node),
                 ...self::alerting($node['errorAlert'] ?? null, $onError),
                 ...$type['trigger'] ? self::atOnce($node['atOnce'] ?? null) : [],
+                // A step the workflow is made around (Definition::keptGone): its settings change, it stays
+                ...($node['kept'] ?? null) === true ? ['kept' => true] : [],
             ];
         }
 

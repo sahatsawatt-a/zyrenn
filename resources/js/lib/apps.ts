@@ -7,10 +7,12 @@ import {
     CircuitBoard,
     ClipboardCheck,
     Cpu,
+    Download,
     FlaskConical,
     HardDrive,
     House,
     Inbox,
+    Megaphone,
     LayoutPanelTop,
     ListTree,
     Map as MapIcon,
@@ -47,6 +49,7 @@ import { index as driveIndex } from '@/routes/drive';
 import { index as exercisesIndex } from '@/routes/exercises';
 import { index as knowledgeIndex } from '@/routes/knowledge';
 import { index as labIndex } from '@/routes/lab';
+import { index as downloadsIndex } from '@/routes/downloads';
 import { index as mapsIndex } from '@/routes/maps';
 import { index as mediaIndex } from '@/routes/media';
 import { index as sheetsIndex } from '@/routes/sheets';
@@ -54,6 +57,7 @@ import { index as songsIndex } from '@/routes/songs';
 import { index as notesIndex } from '@/routes/notes';
 import { index as partsIndex } from '@/routes/parts';
 import { chat as projectChat, inbox as projectInbox } from '@/routes/projects';
+import { index as projectPlanner } from '@/routes/projects/planner';
 import { index as projectAgentsIndex } from '@/routes/projects/agents';
 import { index as projectBoardsIndex } from '@/routes/projects/boards';
 import { index as projectCadIndex } from '@/routes/projects/cad';
@@ -123,6 +127,13 @@ export const APPS: Record<AppKey, App> = {
         about: 'Customers’ messages from every service, in one place.',
         projectOnly: true,
         href: projectOnly(projectInbox),
+    },
+    planner: {
+        title: 'Planner',
+        icon: Megaphone,
+        about: 'Posts for social media planned on a calendar, one version for each platform, published by a workflow.',
+        projectOnly: true,
+        href: projectOnly(projectPlanner),
     },
     notes: {
         title: 'Notes',
@@ -284,6 +295,13 @@ export const APPS: Record<AppKey, App> = {
         about: 'Try the models on this machine: pictures, speech, text.',
         // The same page in any space: it keeps nothing
         href: () => labIndex(),
+    },
+    downloads: {
+        title: 'Downloader',
+        icon: Download,
+        about: 'A video, or a post’s photos, from a link saved to your Drive.',
+        // The same page in any space: what it downloads goes into one's own Drive
+        href: () => downloadsIndex(),
     },
 };
 

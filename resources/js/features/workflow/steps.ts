@@ -326,6 +326,10 @@ const TONES: Record<string, { strip: string; tile: string }> = {
         strip: 'bg-red-500',
         tile: 'bg-red-500/10 text-red-600 dark:text-red-400',
     },
+    planner: {
+        strip: 'bg-pink-500',
+        tile: 'bg-pink-500/10 text-pink-600 dark:text-pink-400',
+    },
     notes: {
         strip: 'bg-emerald-500',
         tile: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',

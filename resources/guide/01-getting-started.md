@@ -56,6 +56,7 @@ The Group column shows where an app sits in your own space. A project groups its
 | Agents         | Automate     | AI that answers, with its own instructions                          |
 | Knowledge      | Automate     | What AI answers from                                                |
 | Lab            | Automate     | Try the models on this machine: pictures, speech, text              |
+| Downloader     | Automate     | A video, or a post's photos, from a link saved to your Drive        |
 | Browser checks | Build        | A real browser going through a site                                 |
 | Product        | Project only | What the product is, what was asked, what it must do                |
 | Tickets        | Project only | In a project: the bugs and features it has been asked for           |

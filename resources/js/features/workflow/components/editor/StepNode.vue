@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { CircleAlert, Plus } from '@lucide/vue';
+import { CircleAlert, Lock, Plus } from '@lucide/vue';
 import { Handle, Position } from '@vue-flow/core';
 import { computed } from 'vue';
 import {
@@ -153,6 +153,15 @@ const canAdd = (handle: string) =>
                     {{ type.label }}
                 </p>
             </div>
+            <Tip
+                v-if="data.step.kept"
+                text="The workflow is made around this step: set it up as you like, and add steps before or after it. It can't be taken away."
+            >
+                <Lock
+                    class="text-muted-foreground size-3.5 shrink-0"
+                    data-step-kept
+                />
+            </Tip>
             <Tip v-if="data.problems.length" :text="data.problems.join('\n')">
                 <span
                     class="text-destructive flex shrink-0 items-center gap-0.5 text-[11px] font-medium"

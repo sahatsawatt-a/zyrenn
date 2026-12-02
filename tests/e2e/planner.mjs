@@ -1,121 +1,186 @@
-// The content planner demo (/demo/planner): posts on a month, one opened,
-// each platform's version checked against what it takes, versions written
-// by an agent, published platform by platform, one that failed tried again
-// -- and the list a phone gets. Nothing is kept or posted: it is a demo.
-import { SHOTS, open, runBoard } from './harness.mjs';
+// The content planner (#198): a post made on a project's month, written
+// once, each platform's version checked against what it takes, approved and
+// scheduled -- kept, so it is there again when the page is opened -- and made
+// a draft again when what it says changes; published now with no workflow
+// on, it fails and says what to do. Also the list a phone gets.
+import {
+    SHOTS,
+    deleteProject,
+    open,
+    runBoard,
+    shareProject,
+    until,
+} from './harness.mjs';
+
+const RUN = Date.now().toString().slice(-6);
 
 await runBoard(
-    '/demo/planner',
-    async ({ page, check, soon }) => {
+    '/dashboard',
+    async ({ page, check, soon, afterwards }) => {
         const test = (name) => page.locator(`[data-test="${name}"]`);
-        const base = new URL(page.url()).origin;
+        const { project, base } = await shareProject(
+            page,
+            `Planner ${RUN}`,
+            process.env.E2E_MEMBER ?? 'e2e-member@example.com',
+            'viewer',
+        );
+        afterwards(() => deleteProject(page, base, project));
+        const planner = `${base}/p/${project}/planner`;
 
-        await open(page, `${base}/demo/planner`);
+        // Saved: "Saving…" shows from the first key until the server has it
+        const settled = () =>
+            until(async () => !(await test('planner-saving').isVisible()), {
+                timeout: 10000,
+            });
+
+        await open(page, planner);
         await test('planner-calendar').waitFor();
         check(
-            'a month of posts, each on its day, saying it is a demo',
-            (await test('planner-chip').count()) >= 3 &&
-                (await test('planner-demo').isVisible()),
+            'an empty month, ready for a post',
+            (await test('planner-chip').count()) === 0,
         );
-        await page.screenshot({ path: `${SHOTS}/planner-month.png` });
-
-        // ------------------------------------------- One, checked per platform
-        await test('planner-chip').filter({ hasText: 'Weekend sale' }).click();
-        await test('planner-post').waitFor();
-        await test('planner-tab-instagram').click();
         check(
-            'Instagram says it needs a picture, before anything is sent',
+            'its workflow is made for it, and says which platforms have no account',
+            /Publish planned posts/.test(
+                await test('planner-publishing').innerText(),
+            ) && (await test('planner-publishing-unaccounted').isVisible()),
+        );
+
+        // ------------------------------------------------- A post made and written
+        await test('planner-new').click();
+        await test('planner-post').waitFor();
+        check(
+            'a new post is a draft',
+            (await test('planner-status').innerText()) === 'Draft',
+        );
+        check(
+            'with no agent yet, it says how to have one write the versions',
+            await page.getByText('An agent can write them').isVisible(),
+        );
+        await test('planner-title').fill('Weekend sale');
+        await test('planner-text').fill('10% off everything this weekend.');
+
+        // Instagram needs a picture: said on its tab, and it can't be approved
+        await test('planner-tab-instagram').click();
+        await soon('Instagram says it needs a picture', async () =>
             /needs a picture/.test(
                 await test('planner-version-instagram').innerText(),
             ),
         );
         check(
-            'and nothing can be published while it does',
-            await test('planner-publish').isDisabled(),
-        );
-        await test('planner-add-picture').click();
-        await soon(
-            'given a picture, Instagram is content',
-            async () =>
-                !(await test('planner-version-instagram').innerText()).includes(
-                    'needs a picture',
-                ),
-        );
-
-        await test('planner-write').click();
-        await soon('an agent writes a version for each platform', async () =>
-            /#shop/.test(await test('planner-words-instagram').inputValue()),
-        );
-        await test('planner-tab-linkedin').click();
-        check(
-            'each its own, LinkedIn more formal',
-            /small shop's news/.test(
-                await test('planner-words-linkedin').inputValue(),
-            ),
-        );
-        await page.screenshot({ path: `${SHOTS}/planner-post.png` });
-
-        // ------------------------------------------- Out, platform by platform
-        await test('planner-publish').click();
-        await soon(
-            'published, each platform says how it went',
-            async () =>
-                (await test('planner-result-facebook').count()) === 1 &&
-                /Posted/.test(
-                    await test('planner-result-instagram').innerText(),
-                ) &&
-                /refused/.test(
-                    await test('planner-result-linkedin').innerText(),
-                ),
-            async () => await test('planner-results').innerText(),
-            { timeout: 15000 },
-        );
-        check(
-            'one failed, so the post says so',
-            /Failed/.test(await test('planner-status').innerText()),
-        );
-        await test('planner-retry-linkedin').click();
-        await soon('tried again, it is posted everywhere', async () =>
-            /Posted/.test(await test('planner-status').innerText()),
-        );
-        await page.screenshot({ path: `${SHOTS}/planner-published.png` });
-        await page.keyboard.press('Escape');
-        await test('planner-post').waitFor({ state: 'detached' });
-
-        // ------------------------------------------------------- A new one
-        await test('planner-new').click();
-        await test('planner-post').waitFor();
-        check(
-            'a new post is a draft, and cannot be approved with nothing in it',
-            /Draft/.test(await test('planner-status').innerText()) &&
-                (await test('planner-approve').isDisabled()),
-        );
-        await test('planner-text').fill('A post written here.');
-        check(
-            'written but with no picture, Instagram still holds it back',
+            'and it cannot be approved yet',
             await test('planner-approve').isDisabled(),
         );
-        await test('planner-add-picture').click();
+        await page.screenshot({ path: `${SHOTS}/planner-instagram.png` });
+
+        // Not to Instagram, then: nothing stands in the way
+        await test('planner-on-instagram').click();
         await soon(
-            'given a picture too, it can be approved',
+            'with Instagram off it can be approved',
             async () => !(await test('planner-approve').isDisabled()),
         );
-        await page.keyboard.press('Escape');
-        await test('planner-post').waitFor({ state: 'detached' });
+        await settled();
+        await test('planner-approve').click();
+        await soon(
+            'approved',
+            async () =>
+                (await test('planner-status').innerText()) === 'Approved',
+        );
+        await test('planner-schedule').click();
+        await soon(
+            'and scheduled',
+            async () =>
+                (await test('planner-status').innerText()) === 'Scheduled',
+        );
+        await page.screenshot({ path: `${SHOTS}/planner-scheduled.png` });
 
-        // ------------------------------------------------------- On a phone
-        await page.setViewportSize({ width: 390, height: 844 });
-        await open(page, `${base}/demo/planner`);
-        await test('planner-agenda').waitFor();
-        const overflow = await page.evaluate(
-            () =>
-                document.documentElement.scrollWidth -
-                document.documentElement.clientWidth,
+        // ---------------------------------------------------- Kept, as it was left
+        await page.keyboard.press('Escape');
+        await open(page, planner);
+        await test('planner-calendar').waitFor();
+        const chip = test('planner-chip').filter({ hasText: 'Weekend sale' });
+        // Made for tomorrow: on next month's page at the turn of a month
+        if (!(await chip.count())) {
+            await page.getByRole('button', { name: 'The month after' }).click();
+        }
+        await chip.waitFor();
+        await chip.click();
+        await test('planner-post').waitFor();
+        check(
+            'opened again, it is kept: its words, Facebook on, Instagram off, scheduled',
+            (await test('planner-text').inputValue()) ===
+                '10% off everything this weekend.' &&
+                (await test('planner-status').innerText()) === 'Scheduled' &&
+                (await test('planner-on-facebook').getAttribute(
+                    'aria-checked',
+                )) === 'true',
+        );
+
+        // Said otherwise after it was approved: to be approved again
+        await test('planner-text').fill('15% off everything this weekend.');
+        await settled();
+        await soon(
+            'changed after approval, it is a draft again',
+            async () => (await test('planner-status').innerText()) === 'Draft',
+        );
+
+        // ------------------- Published now by the project's own workflow, no account
+        await test('planner-approve').click();
+        await test('planner-publish').waitFor();
+        await test('planner-publish').click();
+        await soon(
+            'its workflow runs it, and with no Facebook account it fails there, saying where to choose one',
+            async () =>
+                (await test('planner-status').innerText()) === 'Failed' &&
+                /No Facebook account is chosen/.test(
+                    await test('planner-result-facebook').innerText(),
+                ),
+            '',
+            { timeout: 30000 },
         );
         check(
-            'a phone gets the list, and it fits',
-            overflow <= 0 && (await test('planner-row').count()) >= 4,
-            `${overflow}px too wide`,
+            'and it can be tried again there',
+            await test('planner-again').isVisible(),
+        );
+        await page.screenshot({ path: `${SHOTS}/planner-failed.png` });
+        await page.keyboard.press('Escape');
+
+        // Its workflow, made for it: two steps with a lock, more can be added
+        await open(
+            page,
+            base +
+                (await page
+                    .locator('[data-test="planner-publishing"] a')
+                    .getAttribute('href')),
+        );
+        await page.locator('[data-step-kept]').first().waitFor();
+        check(
+            'the workflow it made has its two steps, each with a lock',
+            (await page.locator('[data-step-kept]').count()) === 2,
+        );
+        await page.getByText('Publish the post', { exact: true }).click();
+        await page.locator('[data-step-kept-note]').waitFor();
+        check(
+            'a kept step offers no Remove',
+            (await page.locator('[data-remove-step]').count()) === 0,
+        );
+        await page.keyboard.press('Delete');
+        check(
+            'and Delete passes it by',
+            (await page.locator('[data-step-kept]').count()) === 2,
+        );
+        await page.screenshot({ path: `${SHOTS}/planner-workflow.png` });
+        // Back to the Planner before the window is made a phone's
+        await open(page, planner);
+
+        // ------------------------------------------------------- A phone's list
+        await page.setViewportSize({ width: 390, height: 800 });
+        await open(page, planner);
+        await test('planner-agenda').waitFor();
+        check(
+            'a phone gets the list, the post in it',
+            (await test('planner-row').count()) === 1 &&
+                /Weekend sale/.test(await test('planner-row').innerText()),
         );
         await page.screenshot({ path: `${SHOTS}/planner-phone.png` });
     },

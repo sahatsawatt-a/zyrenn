@@ -102,8 +102,10 @@ require __DIR__.'/features/checks.php';
 require __DIR__.'/hooks.php';
 require __DIR__.'/features/projects.php';
 require __DIR__.'/features/tickets.php';
+require __DIR__.'/features/planner.php';
 require __DIR__.'/features/links.php';
 require __DIR__.'/features/lab.php';
+require __DIR__.'/features/downloads.php';
 
 // ---------------------------------
 //      Demo

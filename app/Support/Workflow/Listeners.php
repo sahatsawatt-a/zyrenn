@@ -44,6 +44,7 @@ final class Listeners
         'trigger.table' => 'table',
         'trigger.drive' => 'drive',
         'trigger.thing' => 'thing',
+        'trigger.post' => 'post',
     ];
 
     public static function rebuild(Workflow $workflow): void
@@ -76,7 +77,7 @@ final class Listeners
                         'chat_room' => (string) ($node['config']['room'] ?? ''),
                         'table' => (string) ($node['config']['table'] ?? ''),
                         'thing' => (string) ($node['config']['thing'] ?? ''),
-                        'drive' => DriveWatch::key($workflow->owner()),
+                        'drive', 'post' => DriveWatch::key($workflow->owner()),
                         'webhook' => (string) ($node['config']['token'] ?? ''),
                         'telegram', 'line', 'whatsapp', 'instagram', 'instagram_message', 'threads', 'channel', 'github', 'stripe', 'scb', 'bbl', 'kbank', 'opn', 'twoc2p', 'gbprimepay', 'mail' => (string) ($node['config']['connection'] ?? ''),
                         default => '',

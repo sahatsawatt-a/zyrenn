@@ -91,10 +91,8 @@ class WorkflowController extends Controller
             $chosen = $validated['connections'] ?? [];
             $template = Templates::all($chosen)[$validated['template']];
 
-            foreach ($template['needs'] as $service => $label) {
-                if (References::connection($owner, (string) ($chosen[$service] ?? ''), [$service]) === null) {
-                    throw ValidationException::withMessages(["connections.{$service}" => "Choose a {$label} of your own."]);
-                }
+            if (($wanting = Templates::wanting($owner, $template, $chosen)) !== null) {
+                throw ValidationException::withMessages(["connections.{$wanting[0]}" => $wanting[1]]);
             }
         }
 
@@ -176,11 +174,12 @@ class WorkflowController extends Controller
             if (array_key_exists('definition', $validated)) {
                 $workflow->definition = Definition::normalize($validated['definition']);
             }
+
+            // Its kept steps are checked as it is saved
+            $workflow->save();
         } catch (DefinitionInvalid $e) {
             return response()->json(['message' => $e->getMessage(), 'errors' => ['definition' => $e->errors]], 422);
         }
-
-        $workflow->save();
 
         // The editor saves with fetch; the list moves workflows through Inertia
         if (! $request->expectsJson()) {

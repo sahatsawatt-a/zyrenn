@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Json;
 use App\Support\Live\Live;
 use App\Support\Workflow\Definition;
+use App\Support\Workflow\DefinitionInvalid;
 use Database\Factories\Workflow\WorkflowFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -83,6 +84,13 @@ class Workflow extends Model
                 $workflow->definition = $workflow->definition === null
                     ? Definition::blank()
                     : Definition::normalize($workflow->definition);
+
+                // Its kept steps stay, however it is changed: the editor, MCP, a version restored
+                $before = $workflow->exists ? $workflow->getOriginal('definition') : null;
+
+                if (($gone = Definition::keptGone(is_array($before) ? $before : null, $workflow->definition)) !== null) {
+                    throw new DefinitionInvalid([$gone]);
+                }
             }
 
         });

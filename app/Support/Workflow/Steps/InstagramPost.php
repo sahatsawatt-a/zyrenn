@@ -26,6 +26,13 @@ final class InstagramPost implements Step
 
     public function run(StepContext $step): StepResult
     {
+        // Nothing to show is no Instagram post
+        if ($step->setting('what') === DriveSteps::GIVEN) {
+            $step = DriveSteps::asGiven($step, 'what', [
+                'none' => null, 'picture' => ['picture', 'picture'], 'several' => ['several', 'files'], 'video' => ['reel', 'video'],
+            ], self::NAME);
+        }
+
         $account = MetaApi::account($step, 'instagram');
         $as = fn (int $timeout = 60) => MetaApi::as($account->secret('access_token'), $timeout);
         $graph = InstagramSignIn::graph($account);

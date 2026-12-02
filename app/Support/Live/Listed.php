@@ -23,6 +23,7 @@ use App\Models\Music\SongFolder;
 use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
 use App\Models\Owner;
+use App\Models\Planner\Post;
 use App\Models\Product\ProductElement;
 use App\Models\Product\ProductLink;
 use App\Models\Product\ProductRequest;
@@ -69,6 +70,7 @@ final class Listed
         DriveFile::class => 'drive',
         DriveFolder::class => 'drive',
         Ticket::class => 'tickets',
+        Post::class => 'posts',
         ProductElement::class => 'product',
         ProductLink::class => 'product',
         ProductRequest::class => 'product',

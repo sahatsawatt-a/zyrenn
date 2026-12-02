@@ -31,6 +31,46 @@ final class DriveSteps
     /** How long a link LINE or another service fetches a file through stays good. */
     private const LINK_MINUTES = 60;
 
+    /** A post step's "With" that takes whatever pictures or video it is given. */
+    public const GIVEN = 'given';
+
+    /** The setting a post step reads them from, then. */
+    public const GIVEN_FILES = ['name' => 'given', 'label' => 'Pictures or a video', 'type' => 'template', 'required' => false, 'placeholder' => '{{ trigger.files }}', 'help' => 'Drive files, as many as there are: none, one picture, several, or one video -- each posted as that. A list of them, or their ref_ids with commas between.'];
+
+    /**
+     * A post step told to take what it is given (GIVEN), set as if it had
+     * been told which: no file, one picture, several, or one video. $ways
+     * names, for each, the step's own choice and the setting it reads the
+     * files from -- null for one the platform has no post of.
+     *
+     * @param  array{none: array{0: string, 1: null}|null, picture: array{0: string, 1: string}, several: array{0: string, 1: string}, video: array{0: string, 1: string}}  $ways
+     *
+     * @throws StepFailed when the platform has no post for what was given
+     */
+    public static function asGiven(StepContext $step, string $choice, array $ways, string $platform): StepContext
+    {
+        $files = self::files($step, 'given');
+        $kind = match (true) {
+            $files === [] => 'none',
+            count($files) > 1 => 'several',
+            str_starts_with((string) $files[0]->mime, 'video/') => 'video',
+            default => 'picture',
+        };
+        $way = $ways[$kind] ?? throw new StepFailed("{$platform} needs a picture or a video.");
+        $refs = array_map(fn (DriveFile $file) => $file->ref_id, $files);
+
+        $node = $step->node;
+        $node['config'][$choice] = $way[0];
+
+        if ($way[1] !== null) {
+            $node['config'][$way[1]] = implode(',', $refs);
+        }
+
+        $step->workedOut('given', $refs);
+
+        return new StepContext($step->run, $step->nodeRun, $node, $step->scope, $step->input, $step->waited);
+    }
+
     /**
      * The file a setting names: by its ref_id, by the address it is served
      * from, or as a file an earlier step gave out whole.

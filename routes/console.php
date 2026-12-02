@@ -19,6 +19,7 @@ use App\Support\Exercise\FromQuiz;
 use App\Support\Layout\Examples;
 use App\Support\Live\Collab;
 use App\Support\Media\Media;
+use App\Support\Planner\Publishing;
 use App\Support\Things\ThingAlerts;
 use App\Support\Things\ThingHistory;
 use App\Support\Voice\Voices;
@@ -63,6 +64,19 @@ Artisan::command('browser-checks:due', function () {
 })->purpose('Start the browser check suites whose timetable says it is time');
 
 Schedule::command('browser-checks:due')->everyMinute()->withoutOverlapping();
+
+// Planned posts whose time has come, handed to their project's workflows (#198);
+// those a platform never answered for within the hour, counted as failed there
+Artisan::command('planner:due', function () {
+    $handed = Publishing::due();
+    $givenUp = Publishing::giveUp();
+
+    if ($handed + $givenUp > 0) {
+        $this->info("{$handed} posts handed over, {$givenUp} given up on");
+    }
+})->purpose('Publish the planned posts whose time has come');
+
+Schedule::command('planner:due')->everyMinute()->withoutOverlapping();
 
 // Workflow steps a dead worker or a lost job left behind: handed on, woken, or settled
 Artisan::command('workflows:recover', function () {

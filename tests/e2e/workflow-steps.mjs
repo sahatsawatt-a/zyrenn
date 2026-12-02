@@ -62,7 +62,13 @@ await runBoard(
 
         // --- templates offer only what one has ---
         await page.locator('[data-from-template]').click();
-        await page.locator('[data-template="telegram-ai"]').click();
+        // One the account lacks a connection for, whichever it has by now
+        const wanting = page
+            .locator('[data-template]')
+            .filter({ has: page.locator('[data-template-need="missing"]') })
+            .first();
+        const lacking = await wanting.getAttribute('data-template');
+        await wanting.click();
         check(
             'a template asks for its connections from dropdowns, and says when there are none',
             (await page
@@ -86,7 +92,7 @@ await runBoard(
         check(
             'ready to use lists only what can be made now: every connection there, or none needed',
             ready.length > 0 &&
-                !ready.some((one) => one.key === 'telegram-ai') &&
+                !ready.some((one) => one.key === lacking) &&
                 ready.every((one) => one.missing === 0),
             ready.map((one) => one.key).join(', '),
         );

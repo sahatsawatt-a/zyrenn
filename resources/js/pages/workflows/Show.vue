@@ -240,7 +240,16 @@ function updateStep(patch: Parameters<typeof graph.updateStep>[1]) {
     }
 }
 
+// A kept step is never copied or taken away (the server holds it to that too)
+const keptChosen = () =>
+    graph.nodes.value.find((node) => node.id === selectedId.value)?.data?.step
+        .kept === true;
+
 function duplicate() {
+    if (keptChosen()) {
+        return;
+    }
+
     const copy = selectedId.value && graph.duplicate(selectedId.value);
 
     if (copy) {
@@ -249,6 +258,10 @@ function duplicate() {
 }
 
 function remove() {
+    if (keptChosen()) {
+        return;
+    }
+
     if (selectedId.value) {
         graph.removeStep(selectedId.value);
     }

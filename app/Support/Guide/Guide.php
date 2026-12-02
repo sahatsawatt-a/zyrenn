@@ -31,10 +31,10 @@ class Guide
         'Write and plan' => ['notes', 'tables', 'spreadsheets', 'exercises', 'maps-and-trips'],
         'Draw and build' => ['boards', 'prototypes', 'designs', 'laser-cad', 'circuits', 'parts'],
         'Files, video and sound' => ['drive', 'media-editor', 'music'],
-        'Talk' => ['chat', 'inbox'],
+        'Talk' => ['chat', 'inbox', 'planner'],
         'Automate' => ['workflows', 'ai-agents', 'knowledge', 'browser-checks'],
         'Teams' => ['projects', 'product'],
-        'Lab and settings' => ['lab', 'settings'],
+        'Lab and settings' => ['lab', 'downloader', 'settings'],
     ];
 
     /** How much of a page's words search looks through. */

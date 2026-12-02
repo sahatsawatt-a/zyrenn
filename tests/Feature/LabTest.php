@@ -28,11 +28,11 @@ class LabTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('lab/Index')
                 ->where('tab', 'speech')
-                ->where('on', ['pictures' => false, 'speech' => false, 'text' => false, 'documents' => false, 'pdf' => false, 'voice' => false, 'videos' => false, 'live' => true, 'hands' => true, 'animation' => true]));
+                ->where('on', ['pictures' => false, 'speech' => false, 'text' => false, 'documents' => false, 'pdf' => false, 'voice' => false, 'live' => true, 'hands' => true, 'animation' => true]));
 
         config(['services.dino.url' => 'http://dino:3000', 'services.ocr.url' => 'http://ocr:3000']);
         $this->actingAs($user)->get(route('lab.index', ['tab' => 'nonsense']))
-            ->assertInertia(fn (Assert $page) => $page->where('tab', 'pictures')->where('on', ['pictures' => true, 'speech' => false, 'text' => true, 'documents' => false, 'pdf' => true, 'voice' => false, 'videos' => false, 'live' => true, 'hands' => true, 'animation' => true]));
+            ->assertInertia(fn (Assert $page) => $page->where('tab', 'pictures')->where('on', ['pictures' => true, 'speech' => false, 'text' => true, 'documents' => false, 'pdf' => true, 'voice' => false, 'live' => true, 'hands' => true, 'animation' => true]));
 
         // Live reads the camera in the browser, so is there on any machine
         $this->actingAs($user)->get(route('lab.index', ['tab' => 'live']))

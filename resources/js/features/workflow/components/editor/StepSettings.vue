@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { usePage } from '@inertiajs/vue3';
-import { CircleAlert, Copy, Trash2 } from '@lucide/vue';
+import { CircleAlert, Copy, Lock, Trash2 } from '@lucide/vue';
 import { computed, ref } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
 import ConditionField from '@/components/formula/ConditionField.vue';
@@ -456,7 +456,16 @@ const zones: string[] =
             @pick="chosen"
         />
 
-        <div v-if="editable" class="flex gap-2 border-t p-3">
+        <p
+            v-if="editable && step.kept"
+            class="text-muted-foreground flex items-start gap-1.5 border-t p-3 text-xs"
+            data-step-kept-note
+        >
+            <Lock class="mt-px size-3.5 shrink-0" />
+            The workflow is made around this step: set it up as you like, and
+            add steps before or after it. It can't be taken away.
+        </p>
+        <div v-else-if="editable" class="flex gap-2 border-t p-3">
             <Button variant="outline" size="sm" @click="emit('duplicate')">
                 <Copy /> Duplicate
             </Button>

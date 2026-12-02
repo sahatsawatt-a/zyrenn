@@ -14,8 +14,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('demo/labs/board', 'demo/LabsBoard')->name('labs.board');
     Route::post('demo/labs/circuit-board', [LabsController::class, 'board'])->name('labs.circuit-board');
 
-    // The content planner, as a demo to try before it is built: nothing is kept or posted
-    Route::inertia('demo/planner', 'demo/Planner')->name('planner_demo');
+    // The content planner's demo became the Planner itself (#198): sent there
+    Route::redirect('demo/planner', '/projects')->name('planner_demo');
 
     // Robots to try (#144-#148): a sample arm and car live in physics, programs that drive the car
     Route::inertia('demo/robots', 'demo/Robots')->name('robots_demo');

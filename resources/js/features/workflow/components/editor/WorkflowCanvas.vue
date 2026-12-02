@@ -18,7 +18,7 @@ import '@vue-flow/core/dist/style.css';
 import '@vue-flow/core/dist/theme-default.css';
 import '@vue-flow/controls/dist/style.css';
 import '@vue-flow/minimap/dist/style.css';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
 import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import {
     DropdownMenuItem,
@@ -38,7 +38,7 @@ import StepNode from './StepNode.vue';
 const nodes = defineModel<Node<StepData>[]>('nodes', { required: true });
 const edges = defineModel<Edge[]>('edges', { required: true });
 
-defineProps<{
+const props = defineProps<{
     types: Record<string, NodeType>;
     editable: boolean;
     compact: boolean;
@@ -52,6 +52,13 @@ defineProps<{
     joinedOf: (id: string) => string[];
     statusOf: (id: string) => ShownStatus | undefined;
 }>();
+
+// The step chosen is one the workflow is made around: not copied or taken away
+const keptChosen = computed(
+    () =>
+        nodes.value.find((node) => node.id === props.selectedId)?.data?.step
+            .kept === true,
+);
 
 const emit = defineEmits<{
     select: [id: string | null];
@@ -166,7 +173,7 @@ function stepMenu({ event, node }: { event: Event; node: { id: string } }) {
         </VueFlow>
         <RightClickMenu ref="menu">
             <DropdownMenuItem> <Settings2 /> Its settings </DropdownMenuItem>
-            <template v-if="editable">
+            <template v-if="editable && !keptChosen">
                 <DropdownMenuItem @select="emit('duplicate')">
                     <Copy /> Duplicate
                 </DropdownMenuItem>

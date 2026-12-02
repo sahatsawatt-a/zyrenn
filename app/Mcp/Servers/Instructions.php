@@ -137,8 +137,8 @@ descriptions.
   word) and requirements (REQ-n). get-product, get-product-part (read its "impact" before changing a
   shared part), update-product, list-product-requests, save-product-request, list-requirements,
   save-requirement.
-- Chats with customers (always "project"): its inbox on LINE, Telegram, WhatsApp, Instagram.
-  list-chats, get-chat, say-in-chat (to the customer, unless a "note"), update-chat.
+- Chats in a project's inbox: list-chats, get-chat, say-in-chat (to the customer, unless a "note"),
+  update-chat. Its Planner's posts: list-posts, save-post.
 - Drive: files {whose} or a project's. list-drive, get-file, upload-file, request-upload, update-file.
 
 A picture or video for a note or a board goes into the Drive first {drive}: a file on your disk by

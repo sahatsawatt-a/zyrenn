@@ -9,11 +9,12 @@ use Illuminate\Support\Facades\Http;
 use RuntimeException;
 
 /**
- * The video downloader: the `video` service (docker/video, #185, yt-dlp and
+ * The downloader: the `video` service (docker/video, #185, #199, yt-dlp and
  * ffmpeg brought over from AcadeSK), on a machine that loads
- * docker/video/compose.yml. It reads a video's page on YouTube or another
- * site, and downloads it into its own work folder; App\Jobs\DownloadVideo
- * takes it from there into the Drive.
+ * docker/video/compose.yml. It reads a video's or a post's page on YouTube,
+ * Instagram or another site, and downloads it into its own work folder --
+ * a video (and its cover picture), or each photo and video of a post;
+ * App\Jobs\DownloadFromLink takes the files from there into the Drive.
  */
 final class VideoDownloader
 {
@@ -30,41 +31,46 @@ final class VideoDownloader
     }
 
     /**
-     * What the video at `$url` is: {title, uploader, duration, picture, site,
-     * url, heights: [1080, 720, ...], sizes: {"1080": bytes|null, "audio": ...}}.
+     * What is at `$url`: a video -- {kind: video, title, uploader, duration,
+     * picture, site, url, heights: [1080, 720, ...], sizes: {"1080":
+     * bytes|null, "audio": ...}} -- or a post of photos, {kind: post, ...,
+     * items: [{kind: photo|video, picture}]}.
      *
-     * @return array{title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>}
+     * @return array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>, items?: list<array{kind: string, picture: string|null}>}
      *
      * @throws RuntimeException with words for the person: it is off, down, or the site said no
      */
     public static function look(string $url): array
     {
-        /** @var array{title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>} $seen */
+        /** @var array{kind: string, title: string, uploader: string|null, duration: int|null, picture: string|null, site: string|null, url: string|null, heights: list<int>, sizes: array<string, int|null>, items?: list<array{kind: string, picture: string|null}>} $seen */
         $seen = self::answer(fn () => self::client(self::LOOK_TIMEOUT)->post('/look', ['url' => $url]));
 
         return $seen;
     }
 
     /**
-     * Starts downloading; its id there. `$mostBytes`: bigger than this is
-     * refused, as the Drive would.
+     * Starts downloading; its id there. `$mostBytes`: a file bigger than
+     * this is refused, as the Drive would. `$cover`: the video's cover
+     * picture as well.
      *
      * @throws RuntimeException
      */
-    public static function start(string $url, string $quality, int $mostBytes): string
+    public static function start(string $url, string $quality, int $mostBytes, bool $cover = false): string
     {
         return (string) self::answer(fn () => self::client(15)->post('/jobs', [
             'url' => $url,
             'quality' => $quality,
+            'cover' => $cover,
             'most_bytes' => $mostBytes,
         ]))['id'];
     }
 
     /**
      * How it is going there: {status, percent, stage, speed, eta, name, size,
-     * title, error}; null when it has no such download (it restarted).
+     * title, error, files: [{name, size, role}]}; null when it has no such
+     * download (it restarted).
      *
-     * @return array{status: string, percent: int, stage: string|null, speed: int|null, eta: int|null, name: string|null, size: int|null, title: string|null, error: string|null}|null
+     * @return array{status: string, percent: int, stage: string|null, speed: int|null, eta: int|null, name: string|null, size: int|null, title: string|null, error: string|null, files?: list<array{name: string, size: int, role: string}>}|null
      *
      * @throws RuntimeException
      */
@@ -80,21 +86,22 @@ final class VideoDownloader
             return null;
         }
 
-        /** @var array{status: string, percent: int, stage: string|null, speed: int|null, eta: int|null, name: string|null, size: int|null, title: string|null, error: string|null} $there */
+        /** @var array{status: string, percent: int, stage: string|null, speed: int|null, eta: int|null, name: string|null, size: int|null, title: string|null, error: string|null, files?: list<array{name: string, size: int, role: string}>} $there */
         $there = self::read($response);
 
         return $there;
     }
 
     /**
-     * The finished file, copied to `$path` without passing through memory.
+     * A finished file -- the `$n`th it made, from 0 -- copied to `$path`
+     * without passing through memory.
      *
      * @throws RuntimeException
      */
-    public static function take(string $job, string $path): void
+    public static function take(string $job, string $path, int $n = 0): void
     {
         try {
-            $response = self::client(self::TAKE_TIMEOUT)->withOptions(['sink' => $path])->get('/jobs/'.$job.'/file');
+            $response = self::client(self::TAKE_TIMEOUT)->withOptions(['sink' => $path])->get('/jobs/'.$job.'/files/'.$n);
         } catch (ConnectionException) {
             throw new RuntimeException('The video downloader isn’t running.');
         }

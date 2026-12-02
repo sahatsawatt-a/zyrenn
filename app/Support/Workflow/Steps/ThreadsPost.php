@@ -24,6 +24,12 @@ final class ThreadsPost implements Step
 
     public function run(StepContext $step): StepResult
     {
+        if ($step->setting('with') === DriveSteps::GIVEN) {
+            $step = DriveSteps::asGiven($step, 'with', [
+                'none' => ['none', null], 'picture' => ['picture', 'picture'], 'several' => ['several', 'files'], 'video' => ['video', 'video'],
+            ], self::NAME);
+        }
+
         $account = MetaApi::account($step, 'threads');
         $as = fn (int $timeout = 60) => MetaApi::as($account->secret('access_token'), $timeout);
         $me = Meta::THREADS.'/'.$account->setting('member');

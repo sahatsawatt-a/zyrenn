@@ -3,6 +3,7 @@
 namespace App\Support\Workflow\Kinds;
 
 use App\Models\Chat\ChatRoom;
+use App\Support\Planner\Platforms;
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\Steps;
 
@@ -26,6 +27,7 @@ final class Zyrenn
             ...self::drive(),
             ...self::pictures(),
             ...self::tickets(),
+            ...self::planner(),
             ...self::notes(),
             ...self::designs(),
         ];
@@ -285,6 +287,65 @@ final class Zyrenn
                 'config' => [
                     ['name' => 'first', 'label' => 'Picture', 'type' => 'template', 'required' => true, 'placeholder' => '{{ node("save").ref_id }}', 'drive' => 'image', 'help' => 'A picture in the Drive, by its ref_id.'],
                     ['name' => 'second', 'label' => 'And this one', 'type' => 'template', 'required' => true, 'placeholder' => '{{ item(node("find").files, 1).ref_id }}', 'drive' => 'image'],
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * A project's planned posts: how each went on its platforms.
+     *
+     * @return list<NodeType>
+     */
+    private static function planner(): array
+    {
+        $platforms = [];
+
+        foreach (Platforms::rules() as $platform => $rules) {
+            $platforms[] = ['name' => $platform, 'label' => "{$rules['label']} account", 'type' => 'connection', 'required' => false, 'services' => [$platform], 'help' => "Left empty, a post going to {$rules['label']} fails there, saying so."];
+            $platforms[] = ['name' => "{$platform}_text", 'label' => "Words on {$rules['label']}", 'type' => 'template', 'required' => false, 'default' => "{{ trigger.{$platform}.text }}", 'help' => 'As the post\'s version for it says; a step before this one can say them otherwise.'];
+        }
+
+        return [
+            [
+                'type' => 'planner.publish',
+                'runs' => Steps\PostPublish::class,
+                'version' => 1,
+                'empty' => Steps\PostPublish::EMPTY,
+                'label' => 'Publish the post',
+                'group' => 'planner',
+                'icon' => 'send',
+                'description' => 'Puts a planned post out on each platform it goes to this time, by that platform\'s own post step, as the account chosen for it here -- its words and its pictures or video -- and keeps how it went on each on the post, for the Planner to show: one failing never stops the others. Gives out post, status (posted, or failed where one failed), posted and failed (the platforms), and results (each one\'s state, url and error).',
+                'trigger' => false,
+                'repeatable' => false,
+                'inputs' => [NodeTypes::IN],
+                'outputs' => [NodeTypes::OUT],
+                'config' => [
+                    ['name' => 'post', 'label' => 'Post', 'type' => 'template', 'required' => true, 'default' => '{{ trigger.post.ref_id }}'],
+                    ['name' => 'platforms', 'label' => 'On', 'type' => 'template', 'required' => true, 'default' => '{{ trigger.platforms }}', 'help' => 'The platforms it goes to this time: a list, or their names with commas between.'],
+                    ['name' => 'files', 'label' => 'Pictures or a video', 'type' => 'template', 'required' => false, 'default' => '{{ trigger.files }}', 'help' => 'Drive files: none, one picture, several, or one video -- posted as that on each platform.'],
+                    ...$platforms,
+                    [...Kind::UNSURE, 'help' => 'For a platform it may have reached before the app stopped: post there again, or not.'],
+                ],
+            ],
+            [
+                'type' => 'post.result',
+                'runs' => Steps\PostResult::class,
+                'version' => 1,
+                'empty' => Steps\PostResult::EMPTY,
+                'label' => 'Record how a post went',
+                'group' => 'planner',
+                'icon' => 'badge-check',
+                'description' => 'Keeps on a planned post how it went on one platform -- posted, and where; or failed, and why -- for the Planner to show, with Try again where it failed. Once every platform it went to has answered, the post is posted, or failed. Only a post of this workflow\'s own project. Gives out post, platform, outcome and the post\'s status.',
+                'trigger' => false,
+                'inputs' => [NodeTypes::IN],
+                'outputs' => [NodeTypes::OUT],
+                'config' => [
+                    ['name' => 'post', 'label' => 'Post', 'type' => 'template', 'required' => true, 'default' => '{{ trigger.post.ref_id }}'],
+                    ['name' => 'platform', 'label' => 'On', 'type' => 'choice', 'required' => true, 'default' => 'facebook', 'options' => Steps\PostResult::platforms()],
+                    ['name' => 'outcome', 'label' => 'It was', 'type' => 'choice', 'required' => true, 'default' => 'posted', 'options' => ['posted' => 'Posted', 'failed' => 'Not posted: it failed']],
+                    ['name' => 'link', 'label' => 'Where it is', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("facebook").url }}', 'help' => 'Its address, as the post step gives it out.', 'when' => ['outcome' => 'posted']],
+                    ['name' => 'error', 'label' => 'Why', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("facebook").error }}', 'help' => 'What the post step said, on its way for when it fails.', 'when' => ['outcome' => 'failed']],
                 ],
             ],
         ];

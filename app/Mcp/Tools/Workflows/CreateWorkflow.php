@@ -5,7 +5,6 @@ namespace App\Mcp\Tools\Workflows;
 use App\Mcp\Tools\WorkflowTool;
 use App\Models\Workflow\Workflow;
 use App\Support\Audit\Audit;
-use App\Support\Workflow\References;
 use App\Support\Workflow\Templates;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use InvalidArgumentException;
@@ -60,10 +59,8 @@ class CreateWorkflow extends WorkflowTool
                 return Response::error("There is no template \"{$validated['template']}\".");
             }
 
-            foreach ($template['needs'] as $service => $label) {
-                if (References::connection($owner, (string) ($chosen[$service] ?? ''), [$service]) === null) {
-                    return Response::error("The template needs a {$label}: give one of this owner's {$service} connections as connections.{$service}.");
-                }
+            if (($wanting = Templates::wanting($owner, $template, $chosen)) !== null) {
+                return Response::error("{$wanting[1]} Give one of this owner's {$wanting[0]} connections as connections.{$wanting[0]}.");
             }
 
             $definition = $template['definition'];

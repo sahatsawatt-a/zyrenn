@@ -9,9 +9,9 @@ use App\Support\Layout\Examples;
 use App\Support\Layout\Layout;
 use App\Support\Ocr\Ocr;
 use App\Support\Tts\Tts;
-use App\Support\Video\VideoDownloader;
 use App\Support\Whisper\Whisper;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
@@ -28,13 +28,13 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * The Lab (#79): the models on this machine tried plainly -- DINO on
  * pictures, Whisper on recordings, Tesseract on pictures and PDFs, and each
  * way of reading a document's layout (#86) -- on a file uploaded or picked
- * from the Drive. Nothing is kept. (Its Videos tab, which does keep what it
- * downloads, in the Drive, is LabVideoController's.)
+ * from the Drive. Nothing is kept. (Its Videos tab is the Downloader app now,
+ * DownloadController's: /lab?tab=videos opens it.)
  */
 class LabController extends Controller
 {
     // Live (the camera) needs no model here: the browser reads it
-    private const TABS = ['pictures', 'speech', 'text', 'documents', 'pdf', 'voice', 'videos', 'live', 'hands', 'animation'];
+    private const TABS = ['pictures', 'speech', 'text', 'documents', 'pdf', 'voice', 'live', 'hands', 'animation'];
 
     /** How big a file each takes, in kilobytes. */
     private const PICTURE_KB = 20 * 1024;
@@ -51,14 +51,19 @@ class LabController extends Controller
         [-1.0, 'Not alike'],
     ];
 
-    public function index(Request $request): Response
+    public function index(Request $request): Response|RedirectResponse
     {
         $tab = $request->query('tab');
+
+        // The Videos tab grew into the Downloader app (#199): old links still arrive
+        if ($tab === 'videos') {
+            return redirect()->route('downloads.index');
+        }
 
         return Inertia::render('lab/Index', [
             'tab' => in_array($tab, self::TABS, true) ? $tab : 'pictures',
             // Which models this machine has
-            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'pdf' => Ocr::on(), 'voice' => Tts::on(), 'videos' => VideoDownloader::on(), 'live' => true, 'hands' => true, 'animation' => true],
+            'on' => ['pictures' => Dino::on(), 'speech' => Whisper::on(), 'text' => Ocr::on(), 'documents' => Layout::on() || Examples::there(), 'pdf' => Ocr::on(), 'voice' => Tts::on(), 'live' => true, 'hands' => true, 'animation' => true],
             'languages' => Ocr::LANGUAGES,
         ]);
     }

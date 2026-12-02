@@ -2,6 +2,8 @@
 
 namespace App\Support\Workflow;
 
+use App\Models\Owner;
+
 /**
  * Workflows to start from, already joined up: each needs only the
  * connections it names. Chosen from the workflow list; what is made is an
@@ -794,6 +796,25 @@ final class Templates
             ['way', 'request', 'thank'], ['thank', 'out', 'flag'], ['flag', 'out', 'tell'],
             ['way', NodeTypes::OTHERWISE, 'leave'],
         ]);
+    }
+
+    /**
+     * What a template still wants of an owner's connections: each it needs,
+     * the owner's own. The setting and what to say, or null when it has them.
+     *
+     * @param  Starter  $template
+     * @param  array<string, string>  $chosen
+     * @return array{0: string, 1: string}|null
+     */
+    public static function wanting(Owner $owner, array $template, array $chosen): ?array
+    {
+        foreach ($template['needs'] as $service => $label) {
+            if (References::connection($owner, (string) ($chosen[$service] ?? ''), [$service]) === null) {
+                return [$service, 'Choose '.(preg_match('/^[aeiou]/i', $label) === 1 ? 'an' : 'a')." {$label} of your own."];
+            }
+        }
+
+        return null;
     }
 
     /**

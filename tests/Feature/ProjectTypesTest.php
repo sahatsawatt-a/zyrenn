@@ -84,7 +84,7 @@ class ProjectTypesTest extends TestCase
         $this->assertTrue($sidebar['more']);
         // Places and Automate have nothing on: left out
         $this->assertSame(['Gather', 'Design', 'Build', 'Check'], array_column($sidebar['groups'], 'title'));
-        $this->assertSame(['inbox', 'chat', 'product'], $sidebar['groups'][0]['apps']);
+        $this->assertSame(['inbox', 'planner', 'chat', 'product'], $sidebar['groups'][0]['apps']);
         $this->assertNotContains('maps', $this->shown($sidebar));
 
         // A viewer reads it, and may not switch more on

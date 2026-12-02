@@ -22,6 +22,12 @@ final class FacebookPost implements Step
 
     public function run(StepContext $step): StepResult
     {
+        if ($step->setting('with') === DriveSteps::GIVEN) {
+            $step = DriveSteps::asGiven($step, 'with', [
+                'none' => ['none', null], 'picture' => ['picture', 'picture'], 'several' => ['pictures', 'pictures'], 'video' => ['video', 'video'],
+            ], self::NAME);
+        }
+
         $page = MetaApi::account($step, 'facebook');
         $id = (string) $page->setting('page_id');
         $text = trim($step->text('text'));

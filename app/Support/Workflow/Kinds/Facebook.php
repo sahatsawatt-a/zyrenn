@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Kinds;
 
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\Steps;
+use App\Support\Workflow\Steps\DriveSteps;
 
 /**
  * A Facebook Page's steps: posts, comments and likes. Run by
@@ -27,7 +28,8 @@ final class Facebook
             Kind::of('facebook.post', Steps\FacebookPost::class, 'Post on a Facebook Page', 'megaphone', 'Posts as a Facebook Page: words, alone or with a link shown as a card, a picture or several, or a video. Facebook lets an app post as a Page, never on a person\'s own profile. Gives out the post\'s id and its address as url.', [
                 $page,
                 ['name' => 'text', 'label' => 'Words', 'type' => 'template', 'required' => false],
-                ['name' => 'with', 'label' => 'With', 'type' => 'choice', 'required' => true, 'default' => 'none', 'options' => ['none' => 'Nothing else', 'link' => 'A link, shown as a card', 'picture' => 'A picture from the Drive', 'pictures' => 'Several pictures from the Drive', 'video' => 'A video from the Drive']],
+                ['name' => 'with', 'label' => 'With', 'type' => 'choice', 'required' => true, 'default' => 'none', 'options' => ['none' => 'Nothing else', 'link' => 'A link, shown as a card', 'picture' => 'A picture from the Drive', 'pictures' => 'Several pictures from the Drive', 'video' => 'A video from the Drive', 'given' => 'Whatever pictures or video it is given']],
+                [...DriveSteps::GIVEN_FILES, 'when' => ['with' => 'given']],
                 ['name' => 'link', 'label' => 'Link', 'type' => 'template', 'required' => false, 'placeholder' => 'https://example.com/news/{{ trigger.id }}', 'when' => ['with' => 'link']],
                 ['name' => 'picture', 'label' => 'Picture', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("save").ref_id }}', 'drive' => 'image', 'help' => 'A picture in the Drive, by its ref_id.', 'when' => ['with' => 'picture']],
                 ['name' => 'pictures', 'label' => 'Pictures', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("find").files }}', 'help' => 'From 2 to 10 in the Drive: a list of them, or their ref_ids with commas between.', 'when' => ['with' => 'pictures']],

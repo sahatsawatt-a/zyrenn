@@ -99,6 +99,8 @@ use App\Mcp\Tools\Places\DeletePlace;
 use App\Mcp\Tools\Places\ListPlaces;
 use App\Mcp\Tools\Places\SavePlace;
 use App\Mcp\Tools\Places\SearchPlaces;
+use App\Mcp\Tools\Planner\ListPosts;
+use App\Mcp\Tools\Planner\SavePost;
 use App\Mcp\Tools\Product\GetProduct;
 use App\Mcp\Tools\Product\GetProductPart;
 use App\Mcp\Tools\Product\ListProductRequests;
@@ -183,6 +185,8 @@ final class Toolset
         CreateTicket::class,
         UpdateTicket::class,
         CommentOnTicket::class,
+        ListPosts::class,
+        SavePost::class,
         GetProduct::class,
         GetProductPart::class,
         UpdateProduct::class,
@@ -207,11 +211,11 @@ final class Toolset
         ListBoards::class,
         ListBoardFolders::class,
         GetBoard::class,
+        ExportBoard::class,
         CreateBoard::class,
         UpdateBoard::class,
         ListMyShapes::class,
         PlaceMyShape::class,
-        ExportBoard::class,
         SaveMyShape::class,
         DeleteBoard::class,
         ListBoardVersions::class,

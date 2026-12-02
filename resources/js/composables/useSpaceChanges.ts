@@ -16,6 +16,7 @@ export type ListKind =
     | 'workflows'
     | 'drive'
     | 'tickets'
+    | 'posts'
     | 'product'
     | 'places'
     | 'browser_suites'

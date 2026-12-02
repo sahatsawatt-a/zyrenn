@@ -156,6 +156,9 @@ export type StepNode = {
     // With "branch": its owner is told when the path is taken, as for a
     // failed run; left out, nobody is
     errorAlert?: true;
+    // What the workflow is made around (the Planner's, say): set up at will,
+    // never taken away or copied -- the server holds it to that too
+    kept?: true;
     // How often and how long apart it tries again; left out, the usual
     retries?: number;
     retryWait?: number;

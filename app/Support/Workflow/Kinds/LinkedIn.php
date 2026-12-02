@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Kinds;
 
 use App\Support\Workflow\NodeTypes;
 use App\Support\Workflow\Steps;
+use App\Support\Workflow\Steps\DriveSteps;
 
 /**
  * A LinkedIn member's steps: posts, comments and likes. Run by
@@ -83,8 +84,10 @@ final class LinkedIn
                         'video' => 'A video from the Drive',
                         'document' => 'A document from the Drive',
                         'poll' => 'A poll',
+                        'given' => 'Whatever pictures or video it is given',
                     ],
                 ],
+                [...DriveSteps::GIVEN_FILES, 'when' => ['with' => 'given']],
                 ['name' => 'link', 'label' => 'Link', 'type' => 'template', 'required' => false, 'placeholder' => 'https://example.com/news/{{ trigger.id }}', 'when' => ['with' => 'link']],
                 ['name' => 'picture', 'label' => 'Picture', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("save").ref_id }}', 'drive' => 'image', 'help' => 'A JPEG, PNG or GIF in the Drive, by its ref_id.', 'when' => ['with' => 'picture']],
                 ['name' => 'pictures', 'label' => 'Pictures', 'type' => 'template', 'required' => false, 'placeholder' => '{{ node("find").files }}', 'help' => 'From 2 to 20 in the Drive, each a JPEG, PNG or GIF: a list of them, or their ref_ids with commas between.', 'when' => ['with' => 'pictures']],

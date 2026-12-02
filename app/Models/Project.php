@@ -7,6 +7,7 @@ use App\Models\Chat\ChatRoom;
 use App\Models\Concerns\HasRefId;
 use App\Models\Concerns\OwnsContent;
 use App\Models\Drive\DriveFile;
+use App\Models\Planner\Post;
 use App\Models\Product\ProductElement;
 use App\Models\Product\ProductRequest;
 use App\Models\Product\Requirement;
@@ -169,6 +170,16 @@ class Project extends Model implements Owner
     public function tickets(): HasMany
     {
         return $this->hasMany(Ticket::class);
+    }
+
+    /**
+     * What the project plans to put out on social media (#198).
+     *
+     * @return HasMany<Post, $this>
+     */
+    public function posts(): HasMany
+    {
+        return $this->hasMany(Post::class);
     }
 
     /**

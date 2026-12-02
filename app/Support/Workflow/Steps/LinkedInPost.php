@@ -42,6 +42,12 @@ final class LinkedInPost implements Step
 
     public function run(StepContext $step): StepResult
     {
+        if ($step->setting('with') === DriveSteps::GIVEN) {
+            $step = DriveSteps::asGiven($step, 'with', [
+                'none' => ['none', null], 'picture' => ['picture', 'picture'], 'several' => ['pictures', 'pictures'], 'video' => ['video', 'video'],
+            ], 'LinkedIn');
+        }
+
         $account = LinkedInApi::account($step);
         $text = trim($step->text('text'));
         $with = (string) ($step->setting('with') ?: 'none');

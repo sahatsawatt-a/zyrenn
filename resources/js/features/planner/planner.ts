@@ -1,70 +1,83 @@
-// The content planner, as a demo: posts planned on a calendar, each with a
-// version for every platform it goes to, checked against what that platform
-// takes, approved, scheduled, and published through a workflow. Everything
-// here lives in the page: nothing is kept, and nothing is posted.
+// The content planner (#198): posts a project puts out on social media,
+// planned on a calendar, each with a version for every platform it goes to
+// -- checked against what that platform takes -- approved, scheduled, and
+// published by a workflow. What each platform takes is in platforms.json,
+// which the server reads too (App\Support\Planner\Platforms).
+import RULES from './platforms.json';
 
-export type Platform = 'facebook' | 'instagram' | 'threads' | 'linkedin';
+export type Platform = keyof typeof RULES;
 
 export type PostStatus =
     | 'draft'
     | 'approved'
     | 'scheduled'
+    | 'publishing'
     | 'posted'
     | 'failed';
 
-export type Picture = { name: string; src: string };
+/** A picture or video in the project's Drive ("/drive/files/…"). */
+export type Picture = { src: string; name: string };
 
 export type Version = { on: boolean; text: string };
 
+/** How one platform took it, as the workflow said (App\Support\Planner\Publishing). */
 export type Result = {
-    state: 'waiting' | 'sending' | 'posted' | 'failed';
+    state: 'going' | 'posted' | 'failed';
     url?: string;
-    why?: string;
-    likes?: number;
-    comments?: number;
+    error?: string;
+    at: string;
 };
 
 export type Post = {
-    id: number;
+    ref_id: string;
     title: string;
     text: string;
     pictures: Picture[];
     versions: Record<Platform, Version>;
-    at: string;
+    at: string | null;
     status: PostStatus;
-    workflow: string;
     results: Partial<Record<Platform, Result>>;
+    updated_at: string | null;
 };
 
-export const PLATFORMS: Record<
-    Platform,
-    { label: string; most: number; tone: string; picture: boolean }
-> = {
-    facebook: {
-        label: 'Facebook',
-        most: 63206,
-        tone: 'bg-sky-600',
-        picture: false,
-    },
-    instagram: {
-        label: 'Instagram',
-        most: 2200,
-        tone: 'bg-pink-500',
-        picture: true,
-    },
-    threads: {
-        label: 'Threads',
-        most: 500,
-        tone: 'bg-neutral-700',
-        picture: false,
-    },
-    linkedin: {
-        label: 'LinkedIn',
-        most: 3000,
-        tone: 'bg-blue-700',
-        picture: false,
-    },
+/** The parts of a post the page sends when they change. */
+export type PostChanges = Partial<
+    Pick<Post, 'title' | 'text' | 'pictures' | 'at'> & {
+        versions: Partial<Record<Platform, Partial<Version>>>;
+    }
+>;
+
+// Each platform's own colour, for its dot on the calendar
+const TONES: Record<Platform, string> = {
+    facebook: 'bg-sky-600',
+    instagram: 'bg-pink-500',
+    threads: 'bg-neutral-700 dark:bg-neutral-300',
+    linkedin: 'bg-blue-700',
 };
+
+export const PLATFORMS = Object.fromEntries(
+    (Object.keys(RULES) as Platform[]).map((platform) => [
+        platform,
+        { ...RULES[platform], tone: TONES[platform] },
+    ]),
+) as Record<
+    Platform,
+    {
+        label: string;
+        most: number;
+        picture: boolean;
+        /** The most pictures it takes in one post. */
+        pictures: number;
+        tone: string;
+    }
+>;
+
+export const ORDER = Object.keys(RULES) as Platform[];
+
+/** The most pictures a post holds: as many as the platform that takes most. */
+export const MOST_PICTURES = Math.max(
+    ...Object.values(RULES).map((rules) => rules.pictures),
+);
 
 export const STATUSES: Record<PostStatus, { label: string; tone: string }> = {
     draft: { label: 'Draft', tone: 'bg-muted text-muted-foreground' },
@@ -76,6 +89,10 @@ export const STATUSES: Record<PostStatus, { label: string; tone: string }> = {
         label: 'Scheduled',
         tone: 'bg-sky-500/15 text-sky-700 dark:text-sky-300',
     },
+    publishing: {
+        label: 'Going out',
+        tone: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+    },
     posted: {
         label: 'Posted',
         tone: 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
@@ -86,20 +103,35 @@ export const STATUSES: Record<PostStatus, { label: string; tone: string }> = {
     },
 };
 
-// What stands in the way of a version going out, on its platform
+/** Letters as the server counts them: by character, not by UTF-16 unit. */
+export const lengthOf = (text: string) => Array.from(text).length;
+
+/** What a platform posts: its own words, or the post's. */
+export const wordsFor = (post: Post, platform: Platform) =>
+    post.versions[platform].text || post.text;
+
+// What stands in the way of a version going out, on its platform -- said as
+// the server says it (Platforms::problems)
 export function problemsOf(post: Post, platform: Platform): string[] {
     const version = post.versions[platform];
     const rules = PLATFORMS[platform];
-    const text = version.text || post.text;
+    const text = wordsFor(post, platform);
     const problems: string[] = [];
 
     if (!version.on) {
         return problems;
     }
 
-    if (text.length > rules.most) {
+    if (lengthOf(text) > rules.most) {
         problems.push(
-            `${text.length - rules.most} letters too long: ${rules.label} takes ${rules.most.toLocaleString()}.`,
+            `${lengthOf(text) - rules.most} letters too long: ${rules.label} takes ${rules.most.toLocaleString('en-US')}.`,
+        );
+    }
+
+    // Several go together as one post -- a carousel -- up to the platform's most
+    if (post.pictures.length > rules.pictures) {
+        problems.push(
+            `${rules.label} takes up to ${rules.pictures} pictures in one post, and this has ${post.pictures.length}.`,
         );
     }
 
@@ -114,121 +146,14 @@ export function problemsOf(post: Post, platform: Platform): string[] {
     return problems;
 }
 
-// A picture drawn here, so the demo needs nothing from outside
-const picture = (
-    name: string,
-    from: string,
-    to: string,
-    word: string,
-): Picture => ({
-    name,
-    src:
-        'data:image/svg+xml;utf8,' +
-        encodeURIComponent(
-            `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${from}"/><stop offset="1" stop-color="${to}"/></linearGradient></defs><rect width="400" height="400" fill="url(#g)"/><text x="200" y="215" font-family="sans-serif" font-size="44" font-weight="700" fill="white" text-anchor="middle">${word}</text></svg>`,
-        ),
-});
+/** Its words can't change: on its way out, or out. */
+export const out = (post: Post) =>
+    post.status === 'publishing' || post.status === 'posted';
 
-export const SAMPLE_PICTURES: Picture[] = [
-    picture('mug.png', '#f59e0b', '#ef4444', 'Mug'),
-    picture('tote.png', '#10b981', '#0ea5e9', 'Tote bag'),
-    picture('sale.png', '#8b5cf6', '#ec4899', '10% off'),
-];
+export const goingTo = (post: Post) =>
+    ORDER.filter((platform) => post.versions[platform].on);
 
-const day = (offset: number, hour: number) => {
-    const at = new Date();
-    at.setDate(at.getDate() + offset);
-    at.setHours(hour, 0, 0, 0);
-
-    return at.toISOString();
-};
-
-const versions = (
-    text: string,
-    off: Platform[] = [],
-): Record<Platform, Version> => ({
-    facebook: { on: !off.includes('facebook'), text: '' },
-    instagram: { on: !off.includes('instagram'), text: '' },
-    threads: {
-        on: !off.includes('threads'),
-        text: text.length > 500 ? text.slice(0, 480) + '…' : '',
-    },
-    linkedin: { on: !off.includes('linkedin'), text: '' },
-});
-
-export function samplePosts(): Post[] {
-    const autumn =
-        'Autumn is here, and so is our new mug: warm hands, slow mornings. In the shop from Friday.';
-
-    return [
-        {
-            id: 1,
-            title: 'New mug',
-            text: autumn,
-            pictures: [SAMPLE_PICTURES[0]],
-            versions: versions(autumn),
-            at: day(-3, 10),
-            status: 'posted',
-            workflow: 'Publish everywhere',
-            results: {
-                facebook: { state: 'posted', url: '#', likes: 48, comments: 6 },
-                instagram: {
-                    state: 'posted',
-                    url: '#',
-                    likes: 212,
-                    comments: 19,
-                },
-                threads: { state: 'posted', url: '#', likes: 31, comments: 2 },
-                linkedin: {
-                    state: 'failed',
-                    why: 'LinkedIn refused the sign-in: it ran out on Oct 10. Sign in again on the connection.',
-                },
-            },
-        },
-        {
-            id: 2,
-            title: 'Tote bag is back',
-            text: 'The tote bag everyone asked for is back in stock, in three colours.',
-            pictures: [SAMPLE_PICTURES[1]],
-            versions: versions('', ['linkedin']),
-            at: day(1, 12),
-            status: 'scheduled',
-            workflow: 'Publish everywhere',
-            results: {},
-        },
-        {
-            id: 3,
-            title: 'Weekend sale',
-            text: '10% off everything this weekend. No code needed.',
-            pictures: [],
-            versions: versions(''),
-            at: day(4, 9),
-            status: 'approved',
-            workflow: 'Publish everywhere',
-            results: {},
-        },
-        {
-            id: 4,
-            title: 'Behind the scenes',
-            text: '',
-            pictures: [],
-            versions: versions('', ['linkedin']),
-            at: day(8, 17),
-            status: 'draft',
-            workflow: 'Publish everywhere',
-            results: {},
-        },
-    ];
-}
-
-// What a demo agent writes for each platform: shorter, or more formal
-export function written(text: string, platform: Platform): string {
-    const base = text.trim() || 'Something new is coming to the shop.';
-
-    return {
-        facebook: base,
-        instagram: `${base}\n\n#shop #new #autumn`,
-        threads: base.length > 200 ? `${base.slice(0, 190)}…` : base,
-        linkedin: `${base}\n\nA small shop's news, shared with the people who make it possible.`,
-    }[platform];
-}
+/** It may be approved, scheduled or published: it goes somewhere, and fits there. */
+export const ready = (post: Post) =>
+    goingTo(post).length > 0 &&
+    goingTo(post).every((platform) => !problemsOf(post, platform).length);

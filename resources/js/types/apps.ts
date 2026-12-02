@@ -9,6 +9,8 @@
 export type AppKey =
     | 'chat'
     | 'inbox'
+    // The content planner (#198): a project's posts for social media
+    | 'planner'
     | 'notes'
     | 'boards'
     // Beside Boards in the sidebar, and on whenever Boards is (lib/appFamilies)
@@ -38,7 +40,9 @@ export type AppKey =
     | 'tickets'
     | 'prototypes'
     | 'browser_checks'
-    | 'lab';
+    | 'lab'
+    // The Downloader (#199): videos and posts' photos from a link, into one's own Drive
+    | 'downloads';
 
 /** A heading in the sidebar and its apps in order; no title, no heading. */
 export type AppGroup = { title: string | null; apps: AppKey[] };

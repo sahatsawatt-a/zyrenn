@@ -1,0 +1,26 @@
+{
+    "facebook": {
+        "label": "Facebook",
+        "most": 63206,
+        "picture": false,
+        "pictures": 10
+    },
+    "instagram": {
+        "label": "Instagram",
+        "most": 2200,
+        "picture": true,
+        "pictures": 10
+    },
+    "threads": {
+        "label": "Threads",
+        "most": 500,
+        "picture": false,
+        "pictures": 20
+    },
+    "linkedin": {
+        "label": "LinkedIn",
+        "most": 3000,
+        "picture": false,
+        "pictures": 20
+    }
+}

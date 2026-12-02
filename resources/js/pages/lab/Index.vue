@@ -8,7 +8,6 @@ import {
     FlaskConical,
     Image,
     MicVocal,
-    MonitorDown,
     Hand,
     ScanEye,
     ScanText,
@@ -22,7 +21,6 @@ import LabPdf from '@/features/lab/components/LabPdf.vue';
 import LabPictures from '@/features/lab/components/LabPictures.vue';
 import LabSpeech from '@/features/lab/components/LabSpeech.vue';
 import LabText from '@/features/lab/components/LabText.vue';
-import LabVideos from '@/features/lab/components/LabVideos.vue';
 import LabVoice from '@/features/lab/components/LabVoice.vue';
 import { index } from '@/routes/lab';
 
@@ -33,7 +31,6 @@ type Tab =
     | 'documents'
     | 'pdf'
     | 'voice'
-    | 'videos'
     | 'live'
     | 'hands'
     | 'animation';
@@ -106,12 +103,6 @@ const TABS = [
         test: 'lab-tab-voice',
     },
     {
-        value: 'videos' as const,
-        label: 'Videos',
-        icon: MonitorDown,
-        test: 'lab-tab-videos',
-    },
-    {
         value: 'live' as const,
         label: 'Live',
         icon: ScanEye,
@@ -166,11 +157,6 @@ const OVERLAY: Record<
         file: 'docker/tts/compose.yml',
         env: 'TTS_URL',
     },
-    videos: {
-        name: 'The video downloader',
-        file: 'docker/video/compose.yml',
-        env: 'VIDEO_URL',
-    },
 };
 </script>
 
@@ -183,7 +169,7 @@ const OVERLAY: Record<
         <PageHeader
             :icon="FlaskConical"
             title="Lab"
-            description="Try the models on this machine, plainly. Nothing you give them is kept, except videos you download."
+            description="Try the models on this machine, plainly. Nothing you give them is kept."
         />
 
         <SegmentTabs
@@ -215,7 +201,6 @@ const OVERLAY: Record<
         <LabDocuments v-else-if="tab === 'documents'" />
         <LabPdf v-else-if="tab === 'pdf'" />
         <LabLive v-else-if="tab === 'live'" />
-        <LabVideos v-else-if="tab === 'videos'" />
         <LabHands v-else-if="tab === 'hands'" />
         <LabAnimation v-else-if="tab === 'animation'" />
         <LabVoice v-else />

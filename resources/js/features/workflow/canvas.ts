@@ -11,6 +11,8 @@ export const toNode = (step: Step): Node<StepData> => ({
     type: 'step',
     position: { ...step.position },
     data: { step: { ...step } },
+    // Delete on the keyboard passes a kept step by
+    deletable: !step.kept,
 });
 
 // An If's two ways out are drawn in their colours, and a line hops over any

@@ -345,6 +345,10 @@ abstract class WorkflowTool extends FiledTool
         try {
             $edited = Definition::normalize(DraftEdits::apply($draft, $edits));
 
+            if (($gone = Definition::keptGone($draft, $edited)) !== null) {
+                throw new InvalidArgumentException($gone);
+            }
+
             return ($validated['arrange'] ?? false) || ($reshaped && Layout::isArranged($draft)) ? Layout::arrange($edited) : $edited;
         } catch (DefinitionInvalid $e) {
             throw new InvalidArgumentException(implode(' ', $e->errors));
