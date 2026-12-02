@@ -28,10 +28,12 @@ use Illuminate\Support\Carbon;
  * @property float $lng
  * @property array<string, mixed>|null $details
  * @property string|null $photo
+ * @property list<string>|null $photos
+ * @property list<string>|null $videos
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details', 'photo'])]
+#[Fillable(['name', 'address', 'kind', 'note', 'lat', 'lng', 'details', 'photo', 'photos', 'videos'])]
 class Place extends Model
 {
     /** @use HasFactory<PlaceFactory> */
@@ -56,6 +58,50 @@ class Place extends Model
     /** What is said when a photo is neither. */
     public const PHOTO_MESSAGE = 'A photo is a picture in the Drive, as "/drive/files/<ref_id>", or an https link.';
 
+    /** The most photos a place keeps. */
+    public const MOST_PHOTOS = 30;
+
+    /** The most videos a place keeps. */
+    public const MOST_VIDEOS = 10;
+
+    /**
+     * A video of its own, written as a photo is: a video in the Drive, or an
+     * https link -- to a video file, or to YouTube.
+     */
+    public const VIDEO_MESSAGE = 'A video is one in the Drive, as "/drive/files/<ref_id>", or an https link to a video file or to YouTube.';
+
+    /**
+     * The photos and the cover kept as one: given the photos, the cover is
+     * the first of them; given only a cover, it goes first, ahead of the rest
+     * (none, a cover taken off, takes them all off).
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Place $place) {
+            if ($place->isDirty('photos')) {
+                $photos = array_values(array_unique(array_filter($place->photos ?? [], fn ($one) => $one !== '')));
+            } elseif ($place->isDirty('photo')) {
+                $before = $place->getOriginal('photo');
+                $rest = array_values(array_filter($place->photos ?? [], fn ($one) => $one !== $before && $one !== $place->photo));
+                $photos = $place->photo ? [$place->photo, ...$rest] : [];
+            } else {
+                return;
+            }
+
+            $photos = array_slice($photos, 0, self::MOST_PHOTOS);
+            $place->photos = $photos ?: null;
+            $place->photo = $photos[0] ?? null;
+        });
+
+        // Its videos without blanks or the same one twice; none is null
+        static::saving(function (Place $place) {
+            if ($place->isDirty('videos')) {
+                $videos = array_values(array_unique(array_filter($place->videos ?? [], fn ($one) => $one !== '')));
+                $place->videos = array_slice($videos, 0, self::MOST_VIDEOS) ?: null;
+            }
+        });
+    }
+
     /**
      * Get the attributes that should be cast.
      *
@@ -67,6 +113,8 @@ class Place extends Model
             'lat' => 'float',
             'lng' => 'float',
             'details' => 'array',
+            'photos' => 'array',
+            'videos' => 'array',
         ];
     }
 
@@ -98,6 +146,8 @@ class Place extends Model
             'lng' => $this->lng,
             'details' => $this->details,
             'photo' => $this->photo,
+            'photos' => $this->photos ?? [],
+            'videos' => $this->videos ?? [],
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];
     }

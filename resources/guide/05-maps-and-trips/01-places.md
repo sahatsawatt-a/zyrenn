@@ -12,13 +12,17 @@ In **Maps**, type in **Search places** at the top of the panel, or click anywher
 
 Press **Save** on the place's card and choose a list: "Want to go", "Clients", "Coffee". Once saved, the same button shows the list's name; press it to **Move to** another list or choose **Remove from saved**. Lists are in **Your places**, the panel you see when no card is open. The **New list** box, with **Add**, is below the lists. Each list has its own colour and icon (press the icon beside its name to change them), and can be shown or hidden on the map with its eye. The three dots at the right of a list give **Rename** and **Delete**. Press a list's name to open it and see its places.
 
+Lists named with the same word before a colon, such as "Ideas: Cafés" and "Ideas: Food", sit together under one **Ideas** row. Press that row to open or fold them; inside, each list goes by the rest of its name. The eye on the group row shows or hides all of its lists on the map at once. A word only one list starts with stays part of its name.
+
 A saved place keeps a **Note**: the opening hours, who to ask for, the side entrance. The **Note** box is on the card once the place is saved. Rename the place in the name at the top of its card.
 
-## A photo of the place
+## Photos and videos of the place
 
-A saved place can have a photo of its own. Press **Photo** among the buttons on its card and choose one from your computer, from the Drive, or from a link. The photo then shows across the top of the card; click it to see it larger. **Change** and the bin on the photo replace it or take it off.
+A saved place can have photos and videos of its own. Press **Photo / video** among the buttons on its card and choose one or more from your computer, from the Drive, or from a link (a YouTube link works too). The photo then shows across the top of the card; click it to see it larger. **Add** on the photo puts more after it. With more than one, the arrows at its sides go between them and the corner says which one you're on. **Cover** makes the one shown the first, the one the list and the map show. The bin takes off the one shown.
 
-The photo also shows as a small picture beside the place in **Your places**, and on the map as a round picture over the place's dot once you zoom in close (at the street level, so they don't pile on top of each other). The **Photos** switch at the top of **Your places** turns the pictures on the map off and on; the app remembers your choice on this device.
+Videos come after the photos, and the same arrows go on to them. A video plays right on the card: one from your computer, the Drive or a link to a video file in the app's player, a YouTube video in YouTube's player. Click a photo to see it larger, and swipe on in that view to the videos too. A video can't be the cover: the list and the map show the first photo.
+
+The first photo also shows as a small picture beside the place in **Your places**, and on the map as a round picture over the place's dot once you zoom in close (at the street level, so they don't pile on top of each other). The **Photos** switch at the top of **Your places** turns the pictures on the map off and on; the app remembers your choice on this device.
 
 In the list of saved places, right-click a place to **Open** it, move it to another list, or **Delete** it. Right-click a list to **Show** or **Hide** it on the map, **Rename** it, or **Delete** it.
 

@@ -135,8 +135,11 @@ export const isVideoFile = (file: File) => VIDEO_MIMES.includes(file.type);
 /** What can be shown in a note or on a board: a picture, or a video that plays there. */
 export type MediaKind = 'image' | 'video';
 
-/** What the media picker can pick: those, or a 3D model to turn (a note only). */
-export type PickKind = MediaKind | 'model';
+/**
+ * What the media picker can pick: those, a 3D model to turn (a note only),
+ * or pictures and videos together (a note's carousel), each then its own kind.
+ */
+export type PickKind = MediaKind | 'model' | 'media';
 
 const jsonHeaders = () => ({
     Accept: 'application/json',

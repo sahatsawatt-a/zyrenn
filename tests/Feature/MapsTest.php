@@ -330,6 +330,56 @@ class MapsTest extends TestCase
             ->assertJsonPath('place.photo', null);
     }
 
+    public function test_a_place_has_several_photos_the_first_its_cover()
+    {
+        $user = User::factory()->create();
+        $place = Place::factory()->for(PlaceList::factory()->for($user), 'list')->create();
+        $a = '/drive/files/aaaaaaaaaa';
+        $b = '/drive/files/bbbbbbbbbb';
+        $c = 'https://example.com/c.jpg';
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photos' => [$a, $b, $c, $b]])
+            ->assertOk()
+            ->assertJsonPath('place.photos', [$a, $b, $c])
+            ->assertJsonPath('place.photo', $a);
+
+        // A new cover alone goes first, ahead of the rest; the old cover goes
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photo' => $c])
+            ->assertJsonPath('place.photos', [$c, $b])
+            ->assertJsonPath('place.photo', $c);
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photos' => [$a, 'javascript:alert(1)']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('photos.1');
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['photos' => []])
+            ->assertJsonPath('place.photos', [])
+            ->assertJsonPath('place.photo', null);
+    }
+
+    public function test_a_place_has_videos_after_its_photos()
+    {
+        $user = User::factory()->create();
+        $place = Place::factory()->for(PlaceList::factory()->for($user), 'list')->create(['photos' => ['/drive/files/aaaaaaaaaa']]);
+        $drive = '/drive/files/vvvvvvvvvv';
+        $file = 'https://example.com/walk.mp4';
+        $youtube = 'https://www.youtube.com/watch?v=dQw4w9WgXcQ';
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['videos' => [$drive, $file, $youtube, $file]])
+            ->assertOk()
+            ->assertJsonPath('place.videos', [$drive, $file, $youtube])
+            // The photos and the cover are left as they were
+            ->assertJsonPath('place.photo', '/drive/files/aaaaaaaaaa');
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['videos' => ['javascript:alert(1)']])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('videos.0');
+
+        $this->actingAs($user)->patchJson(route('places.update', $place), ['videos' => []])
+            ->assertJsonPath('place.videos', []);
+        $this->assertNull($place->refresh()->videos);
+    }
+
     public function test_a_deleted_list_hands_its_places_to_another()
     {
         $user = User::factory()->create();
@@ -391,6 +441,45 @@ class MapsTest extends TestCase
         Http::assertSent(fn ($request) => str_starts_with($request->header('User-Agent')[0] ?? '', 'ZyrenN-Maps/'));
     }
 
+    public function test_search_in_english_or_thai_asks_photon_for_english_and_says_which_place_it_is()
+    {
+        Http::fake(['photon.komoot.io/*' => Http::response(['features' => [[
+            'geometry' => ['coordinates' => [121.471, 31.2301]],
+            'properties' => ['name' => 'Shanghai Museum', 'city' => 'Shanghai', 'osm_type' => 'W', 'osm_id' => 161090899, 'osm_key' => 'tourism', 'osm_value' => 'museum'],
+        ]]])]);
+        $user = User::factory()->create();
+        $search = fn (string $names) => $this->actingAs($user)->getJson(route('map-services.search', ['q' => 'Shanghai Museum', 'lat' => 31.23, 'lng' => 121.47, 'names' => $names]));
+
+        $search('th')->assertOk()->assertJsonPath('hits.0.osm', 'W161090899');
+        $search('en')->assertOk();
+        $search('local')->assertOk();
+        $search('klingon')->assertUnprocessable();
+
+        // Thai and English are one question (Photon has no Thai); each place's own is another, without "lang"
+        Http::assertSentCount(2);
+        Http::assertSent(fn ($request) => ($request->data()['lang'] ?? null) === 'en');
+        Http::assertSent(fn ($request) => ! array_key_exists('lang', $request->data()));
+    }
+
+    public function test_a_places_names_in_each_language_are_asked_of_openstreetmap_once()
+    {
+        Http::fake(['*/api/interpreter' => Http::response(['elements' => [[
+            'type' => 'way', 'id' => 161090899,
+            'tags' => ['name' => '上海博物馆', 'name:en' => 'Shanghai Museum', 'name:zh-Hans' => '上海博物馆', 'name:fr' => 'Musée de Shanghaï', 'tourism' => 'museum'],
+        ]]])]);
+        $user = User::factory()->create();
+        $names = fn (string $osm) => $this->actingAs($user)->getJson(route('map-services.names', ['osm' => $osm]));
+
+        $names('W161090899')->assertOk()
+            ->assertExactJson(['names' => ['local' => '上海博物馆', 'en' => 'Shanghai Museum', 'zh' => '上海博物馆']]);
+        $names('W161090899')->assertOk();
+        $names('X1')->assertUnprocessable();
+        $names('W1;out;')->assertUnprocessable();
+
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => str_contains($request['data'], 'way(161090899);out tags;'));
+    }
+
     public function test_a_route_comes_back_as_plain_points_with_its_legs()
     {
         // Two legs: (13.0, 100.0) -> (13.1, 100.1) -> (13.2, 100.2)
@@ -410,6 +499,9 @@ class MapsTest extends TestCase
             ->assertOk()
             ->assertJsonPath('km', 30.5)
             ->assertJsonCount(2, 'legs')
+            // Each leg's start in the line: the second begins at its third point
+            ->assertJsonPath('legs.0.start', 0)
+            ->assertJsonPath('legs.1.start', 2)
             ->assertJsonPath('steps.1.instruction', 'Arrive.');
 
         // [lng, lat] -- the GeoJSON way round -- whole numbers coming back as such in JSON

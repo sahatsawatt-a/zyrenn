@@ -160,11 +160,16 @@ class DriveController extends Controller
     {
         $request->validate([
             'q' => ['nullable', 'string', 'max:255'],
-            'kind' => ['nullable', Rule::in(['image', 'video', 'model', 'any'])],
+            'kind' => ['nullable', Rule::in(['image', 'video', 'media', 'model', 'any'])],
         ]);
 
         $kind = $request->input('kind');
-        $mimes = $kind === 'video' ? DriveFile::VIDEO_MIMES : DriveFile::IMAGE_MIMES;
+        // "media": pictures and videos together, as a note's carousel takes them
+        $mimes = match ($kind) {
+            'video' => DriveFile::VIDEO_MIMES,
+            'media' => [...DriveFile::IMAGE_MIMES, ...DriveFile::VIDEO_MIMES],
+            default => DriveFile::IMAGE_MIMES,
+        };
 
         $files = $this->owner($request)->driveFiles()
             // A 3D model is told by its kind, its mime types being many

@@ -81,11 +81,12 @@
         <!-- LaTeX editor for inline / block math -->
         <MathPopover v-if="editor" ref="mathPopover" :editor="editor" />
 
-        <!-- /image, /video and /model: upload, pick from Drive, or link -->
+        <!-- /image, /video and /model: upload, pick from Drive, or link (a
+             YouTube link for a video; a carousel's slides play only files) -->
         <MediaPickerDialog
             v-model:open="showPicker"
             :kind="pickKind"
-            youtube
+            :youtube="pickKind !== 'media'"
             @insert="onMediaPicked"
         />
 
@@ -137,6 +138,7 @@ import NoteFind from './NoteFind.vue';
 import { ImageNode } from '@/features/notes/nodes/ImageNode';
 import { VideoNode } from '@/features/notes/nodes/VideoNode';
 import { YouTubeNode } from '@/features/notes/nodes/YouTubeNode';
+import { CarouselNode } from '@/features/notes/nodes/CarouselNode';
 import { youTubeBlock } from '@/lib/youtube';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
@@ -167,6 +169,7 @@ import {
     MATH_EDIT_EVENT,
     MEDIA_PICK_EVENT,
 } from '@/features/notes/config/commandsConfig';
+import type { MediaPick } from '@/features/notes/config/commandsConfig';
 import { CustomSlash } from '@/features/notes/composables/useSlashCommands';
 import { useMenuRenderer } from '@/features/notes/composables/useMenuRenderer';
 import { commandItems } from '@/features/notes/config/commandsConfig';
@@ -324,10 +327,44 @@ function openFind() {
 watch(finding, (open) => !open && editor.value?.view.focus());
 const pickKind = ref<PickKind>('image');
 let pickPos = 0;
+// What is picked goes into a new carousel (/carousel)
+let pickCarousel = false;
 
 const onMediaPicked = (picked: PickedMedia<PickKind>[]) => {
     const target = editor.value;
     if (!target) return;
+
+    if (pickCarousel) {
+        const slides = picked
+            .filter((media) => media.kind !== 'model')
+            .map((media) =>
+                media.kind === 'video'
+                    ? {
+                          type: 'video',
+                          attrs: { src: media.src, title: media.name },
+                      }
+                    : {
+                          type: 'image',
+                          attrs: { src: media.src, alt: media.name },
+                      },
+            );
+
+        if (slides.length) {
+            target
+                .chain()
+                .insertContentAt(
+                    Math.min(pickPos, target.state.doc.content.size),
+                    {
+                        type: 'carousel',
+                        content: slides,
+                    },
+                )
+                .focus()
+                .run();
+        }
+
+        return;
+    }
 
     let pos = pickPos;
     for (const media of picked) pos = insertMediaAt(target, pos, media);
@@ -471,10 +508,12 @@ const editor = useEditor({
             : []),
 
         // Images and videos from the Drive or a link (see ImageNode, VideoNode),
-        // and YouTube videos in YouTube's player
+        // YouTube videos in YouTube's player, and several pictures and videos
+        // shown one at a time (CarouselNode)
         ImageNode,
         VideoNode,
         YouTubeNode,
+        CarouselNode,
 
         // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
         CurrentLinePlaceholder,
@@ -607,8 +646,12 @@ useEventListener(
     () => editor.value?.view.dom,
     MEDIA_PICK_EVENT,
     (event: Event) => {
-        pickKind.value = (event as CustomEvent<PickKind>).detail;
-        pickPos = editor.value?.state.selection.from ?? 0;
+        const pick = (event as CustomEvent<MediaPick>).detail;
+        const asked = typeof pick === 'string' ? { kind: pick } : pick;
+
+        pickKind.value = asked.kind;
+        pickPos = asked.pos ?? editor.value?.state.selection.from ?? 0;
+        pickCarousel = asked.carousel ?? false;
         showPicker.value = true;
     },
 );

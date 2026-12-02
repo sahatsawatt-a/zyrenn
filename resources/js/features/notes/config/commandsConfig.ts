@@ -1,5 +1,6 @@
 import type { Editor, Range } from '@tiptap/core';
 import type { SlashCommandItem } from '@/features/notes/composables/useSlashCommands';
+import type { PickKind } from '@/lib/drive';
 import {
     circuitExamples,
     defaultCircuit,
@@ -23,8 +24,14 @@ export const MATH_EDIT_EVENT = 'math:edit';
 export const EMOJI_PICK_EVENT = 'emoji:pick';
 
 // Fired on the editor DOM so TiptapEditor opens its picker; the detail says
-// for what ('image', 'video' or 'model')
+// for what ('image', 'video', 'model', or 'media' for both of the first) and,
+// when it isn't the caret, where the choice goes; "carousel" puts what is
+// chosen in a new carousel there
 export const MEDIA_PICK_EVENT = 'media:pick';
+
+export type MediaPick =
+    | PickKind
+    | { kind: PickKind; pos?: number; carousel?: boolean };
 
 const insertMath = (
     editor: Editor,
@@ -221,6 +228,29 @@ export const commandItems: SlashCommandItem[] = [
             editor.chain().focus().deleteRange(range).run();
             editor.view.dom.dispatchEvent(
                 new CustomEvent(MEDIA_PICK_EVENT, { detail: 'video' }),
+            );
+        },
+    },
+    {
+        title: 'Carousel',
+        description: 'Several pictures and videos, one at a time, slid across.',
+        icon: '🎠',
+        keywords: [
+            'slides',
+            'slideshow',
+            'gallery',
+            'album',
+            'swipe',
+            'pictures',
+            'photos',
+            'images',
+        ],
+        command: ({ editor, range }) => {
+            editor.chain().focus().deleteRange(range).run();
+
+            const detail: MediaPick = { kind: 'media', carousel: true };
+            editor.view.dom.dispatchEvent(
+                new CustomEvent(MEDIA_PICK_EVENT, { detail }),
             );
         },
     },

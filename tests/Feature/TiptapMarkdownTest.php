@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Support\Markdown\TiptapMarkdown;
+use App\Support\Markdown\TiptapToMarkdown;
 use Tests\TestCase;
 
 class TiptapMarkdownTest extends TestCase
@@ -155,6 +156,47 @@ MD;
 
         // Any other HTML is still kept as the words it is
         $this->assertSame('paragraph', TiptapMarkdown::toDoc('<div>hi</div>')['content'][0]['type']);
+    }
+
+    public function test_a_carousel_round_trips_with_its_pictures_and_videos_in_order()
+    {
+        $markdown = "Before\n\n:::carousel\n![The castle](/drive/files/aaa)\n![](https://example.com/b.png)\n<video src=\"/drive/files/ccc\" title=\"Parade.mp4\"></video>\n![Fireworks \\[night\\]](/drive/files/ddd)\n:::\n\nAfter";
+
+        $doc = TiptapMarkdown::toDoc($markdown);
+
+        $this->assertSame(['paragraph', 'carousel', 'paragraph'], array_column($doc['content'], 'type'));
+        $this->assertSame([
+            ['type' => 'image', 'attrs' => ['src' => '/drive/files/aaa', 'alt' => 'The castle']],
+            ['type' => 'image', 'attrs' => ['src' => 'https://example.com/b.png', 'alt' => null]],
+            ['type' => 'video', 'attrs' => ['src' => '/drive/files/ccc', 'title' => 'Parade.mp4']],
+            ['type' => 'image', 'attrs' => ['src' => '/drive/files/ddd', 'alt' => 'Fireworks [night]']],
+        ], $doc['content'][1]['content']);
+        $this->assertSame($markdown."\n", TiptapMarkdown::toMarkdown($doc));
+    }
+
+    public function test_a_carousel_written_loosely_is_read_and_loses_nothing()
+    {
+        // Blank lines between, and a video tag on its own: still one carousel
+        $doc = TiptapMarkdown::toDoc(":::carousel\n![a](/drive/files/a)\n\n<video src='/drive/files/v'></video>\n\n![b](/drive/files/b)\n:::");
+
+        $this->assertSame(['carousel'], array_column($doc['content'], 'type'));
+        $this->assertSame(['image', 'video', 'image'], array_column($doc['content'][0]['content'], 'type'));
+
+        // Words in it can't be slid through: they follow it
+        $doc = TiptapMarkdown::toDoc(":::carousel\n![a](/drive/files/a)\n\nSeen at noon.\n:::");
+        $this->assertSame(['carousel', 'paragraph'], array_column($doc['content'], 'type'));
+        $this->assertSame('Seen at noon.', $doc['content'][1]['content'][0]['text']);
+
+        // One with nothing to show is nothing
+        $this->assertSame(['paragraph'], array_column(TiptapMarkdown::toDoc(":::carousel\n:::")['content'], 'type'));
+    }
+
+    public function test_a_carousel_leaves_the_app_as_its_pictures_one_after_another()
+    {
+        $doc = TiptapMarkdown::toDoc(":::carousel\n![One](/a.png)\n![Two](/b.png)\n:::");
+
+        $this->assertSame("![One](/a.png)\n\n![Two](/b.png)\n", (new TiptapToMarkdown(portable: true))->convert($doc));
+        $this->assertSame("[Picture: One]\n[Picture: Two]\n", (new TiptapToMarkdown(plain: true))->convert($doc));
     }
 
     public function test_a_page_break_round_trips_as_its_own_block()

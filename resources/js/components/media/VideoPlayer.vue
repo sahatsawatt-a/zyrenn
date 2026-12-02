@@ -409,7 +409,7 @@ defineExpose({
         :class="{
             'vp-full': full,
             'cursor-none': full && !shown,
-            'min-w-[min(26rem,92vw)]': problem,
+            'min-w-[min(26rem,92vw,100%)]': problem,
         }"
         tabindex="0"
         role="region"

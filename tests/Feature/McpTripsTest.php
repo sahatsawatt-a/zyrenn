@@ -409,6 +409,22 @@ class McpTripsTest extends TestCase
         $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photo' => '']);
         $this->assertNull($garden->refresh()->photo);
 
+        // Several photos: the first is the cover, all read back
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photos' => ['/drive/files/aaaaaaaaaa', '/drive/files/bbbbbbbbbb']])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('photo', '/drive/files/aaaaaaaaaa')
+                ->where('photos', ['/drive/files/aaaaaaaaaa', '/drive/files/bbbbbbbbbb'])
+                ->etc());
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'photos' => []]);
+        $this->assertNull($garden->refresh()->photo);
+
+        // Videos, read back beside the photos
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'videos' => ['https://youtu.be/dQw4w9WgXcQ']])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('videos', ['https://youtu.be/dQw4w9WgXcQ'])
+                ->etc());
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'videos' => ['ftp://example.com/a.mp4']])->assertHasErrors();
+
         $server->tool(SavePlace::class, ['name' => 'No coordinates'])->assertHasErrors();
         $server->tool(DeletePlace::class, ['ref_id' => $garden->ref_id])->assertOk();
         $this->assertSame(1, $user->places()->count());

@@ -33,7 +33,9 @@ In a project where you are a viewer, you see the plan but these buttons are not 
 
 ## The way between two stops
 
-It is worked out for you, and shown between two stops as a line such as "12 min walk". At the right of that line are two small buttons. To say how you will really go, such as "Line 2 to Lujiazui, exit 6", press the pencil and give its minutes, its fare and a note. The line then shows **yours**, and the same pencil changes or clears it. **Transit** opens a short menu to open the way in Amap or Google Maps.
+It is worked out for you, and shown between two stops as a line such as "12 min walk". At the right of that line are two small buttons. To say how you will really go, such as "Line 2 to Lujiazui, exit 6", press the pencil and give its minutes, its fare and a note. The line then shows **yours**, and the same pencil changes or clears it. **Transit** opens a short menu. **Metro route** in it shows the way by metro: the walk to a station, each ride, the changes and the exit. If you can edit the trip, **Use for this leg** puts that route in as the leg, as Metro with its minutes and the route as its note. On the trip's map, a leg by Metro is drawn along its metro route, with the lines' numbers on it, instead of the day's walk or drive.
+
+Press the words of a leg, such as "12 min walk", to see that leg alone on the map. The rest of the day fades. Press it again, or pick another day, to see the whole day. The menu can also open the way in Amap or Google Maps.
 
 ## The whole trip
 

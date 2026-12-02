@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
-import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
+import type {
+    ExpressionSpecification,
+    GeoJSONSource,
+    Map as MapLibreMap,
+    Marker,
+} from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
@@ -13,6 +18,13 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
+import MetroToggle from '@/features/maps/components/MetroToggle.vue';
+import { useMetroLegs } from '@/features/maps/composables/useMetroLegs';
+import { routeFeatures } from '@/features/maps/lib/metro';
+import {
+    METRO_STATIONS,
+    useMetroLayer,
+} from '@/features/maps/composables/useMetroLayer';
 import FloatingPanel from '@/features/maps/components/FloatingPanel.vue';
 import { pin, placePin } from '@/components/map/markers';
 import TripHeader from '@/features/maps/components/trips/TripHeader.vue';
@@ -77,32 +89,109 @@ const picked = ref<Candidate | null>(null);
 const onDay = (dayId: string) =>
     selectedDayId.value === null || selectedDayId.value === dayId;
 
-const lines = computed<GeoJSON.FeatureCollection>(() => ({
-    type: 'FeatureCollection',
-    features: trip.days.flatMap((day) =>
-        // The day's own route, and its rides to and from the airport
-        (['', ':in', ':out'] as const).flatMap((part) => {
-            const line = routes[`${day.id}${part}`]?.route?.line;
+// A leg said to be by Metro is drawn along its metro route
+const metroLegs = useMetroLegs(plan);
 
-            return line
-                ? [
-                      {
-                          type: 'Feature' as const,
-                          geometry: {
-                              type: 'LineString' as const,
-                              coordinates: line,
-                          },
-                          properties: {
-                              color: plan.colorOf(day.id),
-                              active: onDay(day.id),
-                              transfer: part !== '',
-                          },
-                      },
-                  ]
-                : [];
-        }),
-    ),
-}));
+/**
+ * Each day's way, a leg at a time: walked or driven along the day's route,
+ * by Metro along the metro -- a ride in its line's colour with its number,
+ * the walks dashed -- and to and from the airport dashed. With a leg in
+ * focus, the rest are drawn faint.
+ */
+const lines = computed<GeoJSON.FeatureCollection>(() => {
+    const features: GeoJSON.Feature[] = [];
+    const focus = plan.focusedLeg.value;
+    const add = (
+        coordinates: [number, number][],
+        properties: Record<string, unknown>,
+    ) => {
+        if (coordinates.length > 1) {
+            features.push({
+                type: 'Feature',
+                geometry: { type: 'LineString', coordinates },
+                properties,
+            });
+        }
+    };
+
+    for (const day of trip.days) {
+        const color = plan.colorOf(day.id);
+        const active = onDay(day.id);
+        const route = routes[day.id]?.route;
+        const into = routes[`${day.id}:in`]?.route;
+        const out = routes[`${day.id}:out`]?.route;
+        // A route kept before its legs said where they start is drawn whole
+        const sliced =
+            !!route && route.legs.every((leg) => leg.start !== undefined);
+
+        if (route && !sliced) {
+            add(route.line, { color, active, dim: false, transfer: false });
+        }
+
+        for (const row of plan.timelineOf(day.id).rows) {
+            if (row.kind !== 'leg') {
+                continue;
+            }
+
+            const base = {
+                color,
+                active,
+                leg: `${day.id}|${row.key}`,
+                dim:
+                    focus !== null &&
+                    !(focus.dayId === day.id && focus.key === row.key),
+            };
+
+            if (row.transfer) {
+                const ride = row.leg === into?.legs[0] ? into : out;
+                add(ride?.line ?? [], { ...base, transfer: true });
+
+                continue;
+            }
+
+            const metro =
+                row.manual?.mode === 'metro' ? metroLegs.routeOf(row) : null;
+
+            if (metro) {
+                for (const part of routeFeatures(metro)) {
+                    add(
+                        (part.geometry as GeoJSON.LineString).coordinates as [
+                            number,
+                            number,
+                        ][],
+                        {
+                            ...base,
+                            transfer: false,
+                            walk: part.properties?.walk === true,
+                            // A ride in its line's colour; the walks in the day's
+                            ...(part.properties?.walk
+                                ? {}
+                                : {
+                                      color: part.properties?.color,
+                                      badge: part.properties?.badge,
+                                  }),
+                        },
+                    );
+                }
+
+                continue;
+            }
+
+            const at = route && sliced ? route.legs.indexOf(row.leg!) : -1;
+
+            if (route && at !== -1) {
+                const start = route.legs[at].start!;
+                const end = route.legs[at + 1]?.start ?? route.line.length - 1;
+                add(route.line.slice(start, end + 1), {
+                    ...base,
+                    transfer: false,
+                });
+            }
+        }
+    }
+
+    return { type: 'FeatureCollection', features };
+});
 
 const stops = computed<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -131,19 +220,76 @@ const addLayers = (made: MapLibreMap) => {
     made.addSource('trip-lines', { type: 'geojson', data: lines.value });
     made.addSource('trip-stops', { type: 'geojson', data: stops.value });
 
+    // Faint off the day picked, fainter still off a leg in focus
+    const strength = (
+        on: number,
+        faint: number,
+        fainter: number,
+    ): ExpressionSpecification => [
+        'case',
+        ['==', ['get', 'dim'], true],
+        fainter,
+        ['get', 'active'],
+        on,
+        faint,
+    ];
+    // White under every way, so it stands off the metro's own lines
     made.addLayer({
-        id: 'trip-lines',
+        id: 'trip-casing',
         type: 'line',
         source: 'trip-lines',
         filter: ['!', ['get', 'transfer']],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-            'line-color': ['get', 'color'],
-            'line-width': ['case', ['get', 'active'], 5, 3],
-            'line-opacity': ['case', ['get', 'active'], 0.9, 0.25],
+            'line-color': '#ffffff',
+            'line-width': [
+                'case',
+                ['has', 'badge'],
+                12,
+                ['get', 'active'],
+                9,
+                5,
+            ],
+            'line-opacity': strength(1, 0.4, 0.2),
         },
     });
-    // A dash pattern can't vary by feature, so transfers are a layer of their own
+    made.addLayer({
+        id: 'trip-lines',
+        type: 'line',
+        source: 'trip-lines',
+        filter: [
+            'all',
+            ['!', ['get', 'transfer']],
+            ['!=', ['get', 'walk'], true],
+        ],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': ['get', 'color'],
+            'line-width': [
+                'case',
+                ['has', 'badge'],
+                7,
+                ['get', 'active'],
+                5,
+                3,
+            ],
+            'line-opacity': strength(0.95, 0.25, 0.15),
+        },
+    });
+    // A dash pattern can't vary by feature, so walks and transfers are layers of their own
+    made.addLayer({
+        id: 'trip-walks',
+        type: 'line',
+        source: 'trip-lines',
+        filter: ['==', ['get', 'walk'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': ['get', 'color'],
+            'line-width': 4,
+            'line-dasharray': [0.4, 1.6],
+            'line-opacity': strength(0.95, 0.25, 0.15),
+        },
+    });
     made.addLayer({
         id: 'trip-transfers',
         type: 'line',
@@ -152,8 +298,30 @@ const addLayers = (made: MapLibreMap) => {
         paint: {
             'line-color': ['get', 'color'],
             'line-width': ['case', ['get', 'active'], 4, 2],
-            'line-opacity': ['case', ['get', 'active'], 0.9, 0.25],
+            'line-opacity': strength(0.9, 0.25, 0.15),
             'line-dasharray': [2, 1.5],
+        },
+    });
+    // A metro ride's line number along it
+    made.addLayer({
+        id: 'trip-badges',
+        type: 'symbol',
+        source: 'trip-lines',
+        filter: ['has', 'badge'],
+        layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 180,
+            'text-field': ['get', 'badge'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 13,
+            'text-rotation-alignment': 'viewport',
+            'text-keep-upright': true,
+        },
+        paint: {
+            'text-color': '#ffffff',
+            'text-halo-color': ['get', 'color'],
+            'text-halo-width': 3.5,
+            'text-opacity': strength(1, 0.3, 0.2),
         },
     });
     made.addLayer({
@@ -188,9 +356,44 @@ const addLayers = (made: MapLibreMap) => {
 };
 
 const host = ref<HTMLElement>();
-const { map, basemap, pointer, centre, frame } = useMap(host, {
+const { map, basemap, dark, pointer, centre, frame } = useMap(host, {
     onStyle: addLayers,
 });
+// The city's metro, under the trip's own lines and stops
+const {
+    shown: metroShown,
+    state: metroState,
+    message: metroMessage,
+    stationAt,
+} = useMetroLayer(map, {
+    dark,
+    below: ['trip-casing'],
+    // The trip is what this map shows: the metro stays behind it
+    faded: ref(true),
+});
+
+// A leg pressed in the day's list: brought into view, on its own
+watch(
+    () => plan.focusedLeg.value,
+    (focus) => {
+        if (!focus) {
+            return;
+        }
+
+        const points = lines.value.features
+            .filter(
+                (feature) =>
+                    feature.properties?.leg === `${focus.dayId}|${focus.key}`,
+            )
+            .flatMap((feature) =>
+                (feature.geometry as GeoJSON.LineString).coordinates.map(
+                    ([lng, lat]) => ({ lat, lng }),
+                ),
+            );
+
+        frame(points, 16);
+    },
+);
 
 watch(
     lines,
@@ -297,7 +500,7 @@ const clicked = (event: {
         return;
     }
 
-    const target = placeClicked(made, at, event.lngLat);
+    const target = stationAt(at) ?? placeClicked(made, at, event.lngLat);
     picked.value = target;
 
     // Its address, a moment later -- only the latest click's
@@ -318,7 +521,7 @@ watch(map, (made) => {
     }
 
     made.on('click', clicked);
-    pointer(['trip-stops', ...PLACE_LAYERS]);
+    pointer(['trip-stops', METRO_STATIONS, ...PLACE_LAYERS]);
     made.once('load', frameTrip);
 
     // For the e2e suite to read the map and the plan with
@@ -376,7 +579,13 @@ const conflictOpen = computed({
         <!-- Sized by its parent, not positioned: MapLibre makes its container
              position: relative, which would undo an inset-0 -->
         <div ref="host" class="h-full w-full" data-test="trip-map" />
-        <BasemapSwitcher v-model="basemap" />
+        <BasemapSwitcher v-model="basemap">
+            <MetroToggle
+                v-model="metroShown"
+                :state="metroState"
+                :message="metroMessage"
+            />
+        </BasemapSwitcher>
 
         <FloatingPanel v-model:folded="folded">
             <template #header>

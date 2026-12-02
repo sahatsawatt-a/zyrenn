@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { LocateFixed, LoaderCircle, MapPin, Search, X } from '@lucide/vue';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import IconByName from '@/components/icons/IconByName.vue';
 import type { Candidate, Hit } from '@/lib/maps';
 import { searchPlaces } from '@/lib/maps';
+import { nameLanguage } from '@/lib/placeNames';
 
 // A place search with suggestions as you type: the page's own places first
 // (saved ones, say), then what Photon finds nearest the map -- asked through
@@ -106,12 +107,17 @@ const options = computed<Option[]>(() => {
                 kind: hit.kind,
                 lat: hit.lat,
                 lng: hit.lng,
+                // Which OpenStreetMap place: its names in other languages
+                osm: hit.osm,
             }),
         }),
     );
 
     return list;
 });
+
+// Results in another language are not this one's: they go, for the next search
+watch(nameLanguage, () => (hits.value = []));
 
 // One request at a time: a newer keystroke cancels the one before. Only
 // typing searches -- not the box being filled in with a place's name

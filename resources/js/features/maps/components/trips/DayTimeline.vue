@@ -34,10 +34,12 @@ import {
     travelMode,
 } from '@/features/maps/lib/format';
 import LegEditor from './LegEditor.vue';
+import MetroLegDialog from './MetroLegDialog.vue';
 import StopEditor from './StopEditor.vue';
 import type { TripPlan } from '@/features/maps/composables/useTripPlan';
 import type { LegOverride, LegRow, StopRow } from '@/features/maps/lib/trip';
 import { transitLinks } from '@/features/maps/lib/trip';
+import { openedInApp } from '@/lib/amap';
 
 // One day, in time: out of the hotel or in from the airport, each leg and how
 // long it takes, each stop with when you arrive and move on, and where the
@@ -73,6 +75,20 @@ const legDraft = (row: LegRow): LegOverride =>
         cost: 0,
         note: '',
     };
+
+/** Whether this leg is the one shown alone on the map. */
+const focusedHere = (key: string) =>
+    props.plan.focusedLeg.value?.dayId === props.dayId &&
+    props.plan.focusedLeg.value?.key === key;
+
+const focusLeg = (key: string) => {
+    props.plan.focusedLeg.value = focusedHere(key)
+        ? null
+        : { dayId: props.dayId, key };
+};
+
+// The leg whose metro route is being shown, if any
+const metroLeg = ref<LegRow | null>(null);
 
 const saveLeg = (key: string, leg: LegOverride | null) => {
     props.plan.setLeg(props.dayId, key, leg);
@@ -181,51 +197,71 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                 <span
                     class="group flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 py-1.5"
                 >
-                    <template v-if="row.manual">
-                        <component
-                            :is="legMode(row.manual.mode).icon"
-                            class="text-foreground size-3.5"
-                        />
-                        <span class="text-foreground" data-test="leg-manual"
-                            >{{ row.manual.minutes }} min
-                            {{ legMode(row.manual.mode).label.toLowerCase()
-                            }}{{
-                                row.manual.cost
-                                    ? ` · ${formatMoney(currency, row.manual.cost)}`
-                                    : ''
-                            }}{{
-                                row.manual.note ? ` · ${row.manual.note}` : ''
-                            }}</span
-                        >
-                        <span
-                            class="bg-muted rounded px-1 text-[10px] tracking-wide uppercase"
-                            :title="
-                                row.leg
-                                    ? `Routed: ${formatDuration(row.leg.seconds)} ${row.transfer ? 'by car' : travelMode(day.mode).verb}`
-                                    : ''
-                            "
-                            >yours</span
-                        >
-                    </template>
-                    <template v-else-if="row.leg">
-                        <component
-                            :is="
+                    <!-- Pressed: this leg alone on the map; pressed again, the whole day -->
+                    <button
+                        type="button"
+                        class="hover:text-foreground flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded text-left"
+                        :class="{
+                            'bg-accent text-foreground -mx-1 px-1 font-medium':
+                                focusedHere(row.key),
+                        }"
+                        :aria-pressed="focusedHere(row.key)"
+                        :aria-label="`Show the way from ${row.from.name} to ${row.to.name} alone on the map`"
+                        data-test="leg-focus"
+                        @click="focusLeg(row.key)"
+                    >
+                        <template v-if="row.manual">
+                            <component
+                                :is="legMode(row.manual.mode).icon"
+                                class="text-foreground size-3.5"
+                            />
+                            <span class="text-foreground" data-test="leg-manual"
+                                >{{ row.manual.minutes }} min
+                                {{ legMode(row.manual.mode).label.toLowerCase()
+                                }}{{
+                                    row.manual.cost
+                                        ? ` · ${formatMoney(currency, row.manual.cost)}`
+                                        : ''
+                                }}{{
+                                    row.manual.note
+                                        ? ` · ${row.manual.note}`
+                                        : ''
+                                }}</span
+                            >
+                            <span
+                                class="bg-muted rounded px-1 text-[10px] tracking-wide uppercase"
+                                :title="
+                                    row.leg
+                                        ? `Routed: ${formatDuration(row.leg.seconds)} ${row.transfer ? 'by car' : travelMode(day.mode).verb}`
+                                        : ''
+                                "
+                                >yours</span
+                            >
+                        </template>
+                        <template v-else-if="row.leg">
+                            <component
+                                :is="
+                                    row.transfer
+                                        ? travelMode('auto').icon
+                                        : travelMode(day.mode).icon
+                                "
+                                class="size-3.5"
+                            />
+                            {{ formatDuration(row.leg.seconds) }}
+                            {{
                                 row.transfer
-                                    ? travelMode('auto').icon
-                                    : travelMode(day.mode).icon
-                            "
-                            class="size-3.5"
-                        />
-                        {{ formatDuration(row.leg.seconds) }}
-                        {{
-                            row.transfer ? 'by car' : travelMode(day.mode).verb
-                        }}
-                        · {{ formatDistance(row.leg.km) }}
-                    </template>
-                    <template v-else>{{
-                        // Not asked for yet is on its way too: the router is asked a moment after the day changes
-                        !route || route.loading ? 'Working out the way…' : '–'
-                    }}</template>
+                                    ? 'by car'
+                                    : travelMode(day.mode).verb
+                            }}
+                            · {{ formatDistance(row.leg.km) }}
+                        </template>
+                        <template v-else>{{
+                            // Not asked for yet is on its way too: the router is asked a moment after the day changes
+                            !route || route.loading
+                                ? 'Working out the way…'
+                                : '–'
+                        }}</template>
+                    </button>
 
                     <span
                         class="ml-auto flex items-center gap-0.5 opacity-70 group-hover:opacity-100"
@@ -242,6 +278,14 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                 </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                                <DropdownMenuItem
+                                    data-test="transit-metro"
+                                    @select="metroLeg = row"
+                                >
+                                    <TramFront class="size-3.5" />
+                                    Metro route
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
                                 <DropdownMenuItem as-child>
                                     <a
                                         :href="
@@ -250,6 +294,13 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                         target="_blank"
                                         rel="noopener"
                                         data-test="transit-amap"
+                                        @click="
+                                            openedInApp(
+                                                $event,
+                                                transitLinks(row.from, row.to)
+                                                    .amap,
+                                            )
+                                        "
                                     >
                                         Amap
                                         <ExternalLink
@@ -472,5 +523,17 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                 </template>
             </template>
         </RightClickMenu>
+
+        <!-- A leg's metro route, put in as the leg by an editor -->
+        <MetroLegDialog
+            v-if="metroLeg"
+            :open="true"
+            :from="metroLeg.from"
+            :to="metroLeg.to"
+            :editable="editable"
+            :cost="metroLeg.manual?.cost ?? 0"
+            @update:open="!$event && (metroLeg = null)"
+            @use="saveLeg(metroLeg.key, $event)"
+        />
     </ol>
 </template>

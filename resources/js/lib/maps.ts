@@ -4,6 +4,8 @@
 // Error carrying the server's own words.
 import { socketHeaders } from './live';
 import { owned } from './projects';
+import { nameLanguage } from './placeNames';
+import type { PlaceNames } from './placeNames';
 import { xsrfToken } from './utils';
 import * as services from '@/routes/map-services';
 import * as placeListRoutes from '@/routes/place-lists';
@@ -24,6 +26,10 @@ export interface Candidate {
     lng: number;
     /** The saved place it is, when it is one. */
     savedId?: string;
+    /** Which OpenStreetMap place it is ("W161090899"), when search found it. */
+    osm?: string | null;
+    /** Its names in other languages, when known (a map label carries them). */
+    names?: PlaceNames;
 }
 
 /** What place search answers with. */
@@ -80,6 +86,13 @@ export interface SavedPlace {
     details: PlaceInfo | null;
     /** A photo of its own: "/drive/files/<ref_id>" or an https link. */
     photo: string | null;
+    /** All its photos, in order; the first is `photo`, the cover. */
+    photos: string[];
+    /**
+     * Its videos, in order, after the photos: "/drive/files/<ref_id>", a
+     * link to a video file, or a YouTube link.
+     */
+    videos: string[];
     updated_at: string | null;
 }
 
@@ -88,8 +101,11 @@ export type TravelMode = 'auto' | 'bicycle' | 'pedestrian';
 export interface Route {
     km: number;
     seconds: number;
-    /** One per pair of stops in a row. */
-    legs: { km: number; seconds: number }[];
+    /**
+     * One per pair of stops in a row; `start` is where it begins in `line`
+     * (missing from routes kept before it was).
+     */
+    legs: { km: number; seconds: number; start?: number }[];
     /** The way to go, as [lng, lat] pairs. */
     line: [number, number][];
     steps: {
@@ -126,7 +142,7 @@ const headers = () => ({
     ...socketHeaders(),
 });
 
-async function send<T>(
+export async function send<T>(
     url: string,
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     body?: unknown,
@@ -215,7 +231,15 @@ export const updatePlace = (
     changes: Partial<
         Pick<
             SavedPlace,
-            'name' | 'note' | 'list' | 'lat' | 'lng' | 'details' | 'photo'
+            | 'name'
+            | 'note'
+            | 'list'
+            | 'lat'
+            | 'lng'
+            | 'details'
+            | 'photo'
+            | 'photos'
+            | 'videos'
         >
     >,
 ) =>
@@ -315,13 +339,20 @@ export const tripContent = (trip: string) =>
 
 // ---- other services, through us ----
 
+// Place names come in the language chosen for them (lib/placeNames)
 export const searchPlaces = (
     q: string,
     near: { lat: number; lng: number },
     signal?: AbortSignal,
 ) =>
     send<{ hits: Hit[] }>(
-        services.search.url() + query({ q, lat: near.lat, lng: near.lng }),
+        services.search.url() +
+            query({
+                q,
+                lat: near.lat,
+                lng: near.lng,
+                names: nameLanguage.value,
+            }),
         'GET',
         undefined,
         signal,
@@ -329,9 +360,16 @@ export const searchPlaces = (
 
 export const whatIsHere = (lat: number, lng: number) =>
     send<{ hit: Hit | null }>(
-        services.reverse.url() + query({ lat, lng }),
+        services.reverse.url() + query({ lat, lng, names: nameLanguage.value }),
         'GET',
     ).then((answer) => answer.hit);
+
+/** A place's names in its own language, English, Chinese and Thai, by its OpenStreetMap id. */
+export const namesOf = (osm: string) =>
+    send<{ names: PlaceNames }>(
+        services.names.url() + query({ osm }),
+        'GET',
+    ).then((answer) => answer.names);
 
 /** What a way can be kept off: tolls and motorways by car, ferries by any. */
 export type Avoid = 'tolls' | 'highways' | 'ferries';

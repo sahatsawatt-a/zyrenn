@@ -8,6 +8,7 @@ import {
 import type { PaddingOptions } from 'maplibre-gl';
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import type { Ref } from 'vue';
+import { labelMap, nameLanguage } from '@/lib/placeNames';
 import type { BasemapId } from './maplibre';
 import { basemaps, styleOf } from './maplibre';
 
@@ -84,11 +85,27 @@ export function useMap(
             }
         });
 
-        made.on('style.load', () => options.onStyle?.(made, dark()));
+        made.on('style.load', () => {
+            // Place names in the language chosen (kept on the device)
+            labelMap(made, nameLanguage.value, true);
+            options.onStyle?.(made, dark());
+        });
         map.value = made;
     });
 
     watch(basemap, (id) => map.value?.setStyle(styleOf(id), { diff: false }));
+
+    // isStyleLoaded() waits for the tiles too; a style still coming takes the
+    // language as it loads, so only a style not yet there is left alone
+    watch(nameLanguage, (language) => {
+        try {
+            if (map.value) {
+                labelMap(map.value, language);
+            }
+        } catch {
+            // Its style is still loading: style.load labels it
+        }
+    });
 
     onBeforeUnmount(() => {
         map.value?.remove();

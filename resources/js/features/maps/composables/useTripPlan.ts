@@ -47,6 +47,10 @@ export function useTripPlan(
     const title = ref(initial.title);
     const trip = reactive<TripContent>(copy(initial.content));
     const selectedDayId = ref<string | null>(trip.days[0]?.id ?? null);
+    // One leg shown alone on the map, pressed in the day's list: its day and key
+    const focusedLeg = ref<{ dayId: string; key: string } | null>(null);
+    // Another day picked: the whole of it, no leg alone
+    watch(selectedDayId, () => (focusedLeg.value = null));
 
     // ---- dates ----
 
@@ -717,6 +721,7 @@ export function useTripPlan(
         title,
         trip,
         selectedDayId,
+        focusedLeg,
         routes,
         status: saving.status,
         conflict: saving.conflict,

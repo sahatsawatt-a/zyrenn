@@ -487,6 +487,26 @@
     font-size: 15px;
 }
 
+/* On a phone a wide table keeps readable columns and scrolls sideways in its
+   block, rather than squeezing every column to a word a line. The first
+   column (a label, an emoji) stays as narrow as its words. */
+@media (max-width: 640px) {
+    .tiptap table {
+        table-layout: auto;
+        width: auto;
+        min-width: 100% !important;
+    }
+
+    .tiptap th,
+    .tiptap td {
+        min-width: 8.5rem;
+    }
+
+    .tiptap tr > :first-child {
+        min-width: 0;
+    }
+}
+
 /* Highlight for multi-cell selections (drag across cells) */
 .tiptap .selectedCell::after {
     content: '';

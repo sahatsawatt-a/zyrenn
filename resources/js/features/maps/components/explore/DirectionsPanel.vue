@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ArrowDownUp, LoaderCircle, Plus, X } from '@lucide/vue';
+import { ArrowDownUp, LoaderCircle, Plus, TramFront, X } from '@lucide/vue';
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import Tip from '@/components/common/Tip.vue';
 import type { Avoid, Candidate, Route, TravelMode } from '@/lib/maps';
@@ -12,8 +12,12 @@ import {
 } from '@/features/maps/lib/format';
 import type { LocalPlace } from '@/components/map/PlaceSearch.vue';
 import PlaceSearch from '@/components/map/PlaceSearch.vue';
+import MetroSteps from '@/features/maps/components/MetroSteps.vue';
+import type { MetroRoute } from '@/features/maps/lib/metro';
+import { metroRoute } from '@/features/maps/lib/metro';
 
-// From one place to another, by car, bike or on foot, with the turns listed.
+// From one place to another, by car, bike, on foot or by metro, with the turns
+// -- or the rides and changes -- listed.
 // Either end can come from search, a saved place, a click on the map, or the
 // device's own position.
 
@@ -30,10 +34,19 @@ const vias = defineModel<(Candidate | null)[]>('vias', {
 const MOST_VIAS = 3;
 const emit = defineEmits<{
     route: [route: Route | null];
+    /** A route by metro, drawn a line's colour a ride. */
+    metro: [route: MetroRoute | null];
+    /** One of its steps shown alone on the map, or the whole route again. */
+    step: [step: number | null];
     focus: [at: [number, number]];
 }>();
 
-const mode = ref<TravelMode>('auto');
+const mode = ref<TravelMode | 'metro'>('auto');
+// The metro beside the router's three: worked out by our own server
+const modes = [
+    ...travelModes,
+    { id: 'metro' as const, label: 'Metro', verb: 'metro', icon: TramFront },
+];
 
 // Kept off tolls, motorways or ferries, as this browser last chose
 const AVOIDS: { id: Avoid; label: string; byCarOnly: boolean }[] = [
@@ -98,7 +111,10 @@ const placedVias = computed(() =>
 const fromText = ref(from.value?.name ?? '');
 const toText = ref(to.value?.name ?? '');
 const found = ref<Route | null>(null);
+const metroFound = ref<MetroRoute | null>(null);
 const loading = ref(false);
+// The metro's network still being fetched by the server: the first time a city is asked
+const fetchingCity = ref(false);
 const error = ref('');
 
 // The ends can be set from outside (a click on the map), so the boxes follow
@@ -127,7 +143,9 @@ watch(
 
         if (!from.value || !to.value) {
             found.value = null;
+            metroFound.value = null;
             emit('route', null);
+            emit('metro', null);
 
             return;
         }
@@ -135,10 +153,19 @@ watch(
         loading.value = true;
         pending = new AbortController();
 
+        if (mode.value === 'metro') {
+            await findMetro(pending.signal);
+
+            return;
+        }
+
+        metroFound.value = null;
+        emit('metro', null);
+
         try {
             found.value = await findRoute(
                 [from.value, ...placedVias.value, to.value],
-                mode.value,
+                mode.value as TravelMode,
                 pending.signal,
                 avoiding.value,
             );
@@ -158,6 +185,58 @@ watch(
     { immediate: true },
 );
 
+const findMetro = async (signal: AbortSignal) => {
+    found.value = null;
+    emit('route', null);
+    fetchingCity.value = false;
+
+    try {
+        const answer = await metroRoute(
+            [from.value!, ...placedVias.value, to.value!],
+            signal,
+            () => (fetchingCity.value = true),
+        );
+
+        if (answer.state === 'ready') {
+            metroFound.value = answer;
+            emit('metro', answer);
+        } else {
+            metroFound.value = null;
+            emit('metro', null);
+            error.value =
+                answer.message ??
+                (answer.state === 'none'
+                    ? 'No metro route between these places.'
+                    : 'The metro map could not be had just now.');
+        }
+    } catch (thrown) {
+        if ((thrown as Error).name !== 'AbortError') {
+            metroFound.value = null;
+            emit('metro', null);
+            error.value = (thrown as Error).message;
+        }
+    } finally {
+        if (!signal.aborted) {
+            loading.value = false;
+            fetchingCity.value = false;
+        }
+    }
+};
+
+// The step shown alone on the map; a new route starts with the whole of it
+const picked = ref<number | null>(null);
+watch(metroFound, () => (picked.value = null));
+
+const changes = computed(
+    () =>
+        metroFound.value?.legs.reduce((sum, leg) => sum + leg.changes, 0) ?? 0,
+);
+
+/** The names of the stops after the start, for the metro's legs. */
+const stopNames = computed(() =>
+    [...placedVias.value, to.value].map((place) => place?.name ?? ''),
+);
+
 onBeforeUnmount(() => pending?.abort());
 
 const swap = () => {
@@ -169,9 +248,9 @@ const swap = () => {
 <template>
     <div class="flex h-full flex-col" data-test="directions">
         <div class="space-y-3 border-b p-4">
-            <div class="grid grid-cols-3 rounded-lg border p-0.5 text-sm">
+            <div class="grid grid-cols-4 rounded-lg border p-0.5 text-sm">
                 <button
-                    v-for="option in travelModes"
+                    v-for="option in modes"
                     :key="option.id"
                     type="button"
                     class="flex items-center justify-center gap-1.5 rounded-md py-1.5"
@@ -189,7 +268,12 @@ const swap = () => {
             </div>
 
             <!-- Kept off some roads: folded until wanted -->
-            <details class="text-xs" :open="avoid.length > 0" data-test="avoid">
+            <details
+                v-if="mode !== 'metro'"
+                class="text-xs"
+                :open="avoid.length > 0"
+                data-test="avoid"
+            >
                 <summary
                     class="text-muted-foreground cursor-pointer select-none"
                 >
@@ -297,11 +381,47 @@ const swap = () => {
                 v-if="loading"
                 class="text-muted-foreground flex items-center gap-2 p-4 text-sm"
             >
-                <LoaderCircle class="size-4 animate-spin" /> Finding the way…
+                <LoaderCircle class="size-4 animate-spin" />
+                <template v-if="fetchingCity">
+                    Getting this city’s metro from OpenStreetMap -- the first
+                    time takes up to a minute…
+                </template>
+                <template v-else>Finding the way…</template>
             </p>
             <p v-else-if="error" class="text-destructive p-4 text-sm">
                 {{ error }}
             </p>
+            <template v-else-if="metroFound">
+                <div class="border-b p-4" data-test="metro-summary">
+                    <div class="text-2xl font-semibold">
+                        {{ formatDuration(metroFound.minutes * 60) }}
+                    </div>
+                    <div class="text-muted-foreground text-sm">
+                        {{
+                            changes === 0
+                                ? 'No changes'
+                                : changes === 1
+                                  ? '1 change'
+                                  : `${changes} changes`
+                        }}
+                        <template
+                            v-if="metroFound.walk_minutes <= metroFound.minutes"
+                        >
+                            · walking is quicker:
+                            {{ formatDuration(metroFound.walk_minutes * 60) }}
+                        </template>
+                    </div>
+                </div>
+                <MetroSteps
+                    :route="metroFound"
+                    :stops="stopNames"
+                    :picked="picked"
+                    @pick="
+                        picked = $event;
+                        emit('step', $event);
+                    "
+                />
+            </template>
             <p v-else-if="!found" class="text-muted-foreground p-4 text-sm">
                 Choose where to start and where to go.
             </p>
@@ -354,7 +474,12 @@ const swap = () => {
         </div>
 
         <p class="text-muted-foreground border-t px-4 py-2 text-[11px]">
-            Routes by Valhalla (FOSSGIS) on OpenStreetMap data.
+            <template v-if="mode === 'metro'">
+                Metro from OpenStreetMap. Times are estimates, not timetables.
+            </template>
+            <template v-else>
+                Routes by Valhalla (FOSSGIS) on OpenStreetMap data.
+            </template>
         </p>
     </div>
 </template>

@@ -1,11 +1,28 @@
 <script setup lang="ts">
-import { Layers } from '@lucide/vue';
+import { Check, Languages, Layers } from '@lucide/vue';
+import { computed } from 'vue';
 import type { BasemapId } from './maplibre';
 import { basemaps } from './maplibre';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuLabel,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { NAME_LANGUAGES, nameLanguage } from '@/lib/placeNames';
+import type { NameLanguage } from '@/lib/placeNames';
 
-// The background maps to choose between, in a corner of the map.
+// The background maps to choose between, in a corner of the map, the language
+// place names are shown in (every map's, kept on the device), and any layer a
+// page lays over them (the metro) after a divider.
 
 const basemap = defineModel<BasemapId>({ required: true });
+
+const choose = (id: NameLanguage) => (nameLanguage.value = id);
+const language = computed(() =>
+    NAME_LANGUAGES.find((one) => one.id === nameLanguage.value)!,
+);
 </script>
 
 <template>
@@ -28,5 +45,45 @@ const basemap = defineModel<BasemapId>({ required: true });
         >
             {{ option.label }}
         </button>
+        <span class="bg-border mx-0.5 h-4 w-px" aria-hidden="true" />
+        <DropdownMenu>
+            <DropdownMenuTrigger as-child>
+                <button
+                    type="button"
+                    class="hover:bg-accent flex items-center gap-1 rounded-md px-2 py-1 transition-colors"
+                    title="The language place names are shown in"
+                    data-test="name-language"
+                >
+                    <Languages class="text-muted-foreground size-3.5" />
+                    {{ language?.label ?? 'Both' }}
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" class="w-60">
+                <DropdownMenuLabel class="text-xs">
+                    Place names in
+                </DropdownMenuLabel>
+                <DropdownMenuItem
+                    v-for="option in NAME_LANGUAGES"
+                    :key="option.id"
+                    :data-test="`name-language-${option.id}`"
+                    @select="choose(option.id)"
+                >
+                    <Check
+                        class="size-3.5"
+                        :class="nameLanguage === option.id ? '' : 'invisible'"
+                    />
+                    <span class="flex flex-col">
+                        <span>{{ option.label }}</span>
+                        <span class="text-muted-foreground text-xs">{{
+                            option.hint
+                        }}</span>
+                    </span>
+                </DropdownMenuItem>
+            </DropdownMenuContent>
+        </DropdownMenu>
+        <template v-if="$slots.default">
+            <span class="bg-border mx-0.5 h-4 w-px" aria-hidden="true" />
+            <slot />
+        </template>
     </div>
 </template>

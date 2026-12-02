@@ -2,12 +2,14 @@
 import {
     Bookmark,
     Check,
+    ChevronLeft,
+    ChevronRight,
     Copy,
     ExternalLink,
     Globe,
     ImagePlus,
-    ImageUp,
     LoaderCircle,
+    MapPin,
     Navigation,
     Phone,
     Sparkles,
@@ -19,7 +21,13 @@ import { computed, ref, watch } from 'vue';
 import IconByName from '@/components/icons/IconByName.vue';
 import MediaPickerDialog from '@/components/media/MediaPickerDialog.vue';
 import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
+import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
+import type { ViewerItem } from '@/composables/useMediaViewer';
+import { amapPlaceLink, openedInApp } from '@/lib/amap';
+import { nameIn, nameLanguage, otherNames } from '@/lib/placeNames';
+import type { PlaceNames } from '@/lib/placeNames';
+import { parseYouTube, youTubeEmbed } from '@/lib/youtube';
 import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
@@ -30,7 +38,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import type { Candidate, PlaceInfo } from '@/lib/maps';
-import { placeInfo } from '@/lib/maps';
+import { namesOf, placeInfo } from '@/lib/maps';
 import { readHours, WEEKDAYS } from '@/features/maps/lib/hours';
 import type { PlaceStore } from '@/features/maps/composables/usePlaceStore';
 
@@ -58,6 +66,43 @@ const saved = computed(() =>
 );
 const list = computed(() =>
     saved.value ? props.store.listOf(saved.value) : null,
+);
+
+// Its names in each language: a map label brings them, a place found by
+// search has them asked of OpenStreetMap by its id
+const fetchedNames = ref<PlaceNames>({});
+const names = computed<PlaceNames>(() => ({
+    ...fetchedNames.value,
+    ...props.place.names,
+}));
+
+watch(
+    () => props.place.osm,
+    (osm) => {
+        fetchedNames.value = {};
+
+        if (osm && !props.place.names) {
+            namesOf(osm)
+                .then((found) => {
+                    if (props.place.osm === osm) {
+                        fetchedNames.value = found;
+                    }
+                })
+                .catch(() => {});
+        }
+    },
+    { immediate: true },
+);
+
+/** Its name in the language chosen -- a saved place's own, as it was named. */
+const shownName = computed(() =>
+    saved.value
+        ? props.place.name
+        : nameIn(names.value, props.place.name, nameLanguage.value),
+);
+/** The rest of its names: "Shanghai Museum · 上海博物馆". */
+const alsoCalled = computed(() =>
+    otherNames(names.value, saved.value?.name ?? shownName.value),
 );
 
 // Google's details: a saved place keeps them; anything else is asked for
@@ -98,7 +143,12 @@ const lookUp = async () => {
 };
 
 const keep = async (into?: string) => {
-    const place = await props.store.save(props.place, into, asked.value);
+    // Kept under the name shown, in the language chosen
+    const place = await props.store.save(
+        { ...props.place, name: shownName.value },
+        into,
+        asked.value,
+    );
 
     if (place) {
         emit('saved', { ...props.place, savedId: place.ref_id });
@@ -113,34 +163,135 @@ const forget = async () => {
     }
 };
 
-// Its own photo: across the top, larger when clicked; an editor adds,
-// changes or takes it off with the picker (upload, the Drive, a link)
+// Its own photos, then its videos: across the top, one at a time with
+// arrows between them; a photo larger when clicked, a video played where it
+// is (a YouTube one in YouTube's player). An editor adds more with the
+// picker (upload, the Drive, a link), makes the photo shown the cover --
+// first, the one the map and the list draw -- or takes the one shown off
+type Shown = { type: 'image' | 'video' | 'youtube'; src: string };
+
 const viewer = useMediaViewer();
 const picking = ref(false);
-const photo = computed(() => saved.value?.photo ?? null);
+const photos = computed(() => {
+    const own = saved.value?.photos ?? [];
 
+    return own.length ? own : saved.value?.photo ? [saved.value.photo] : [];
+});
+const videos = computed(() => saved.value?.videos ?? []);
+const items = computed<Shown[]>(() => [
+    ...photos.value.map((src) => ({ type: 'image' as const, src })),
+    ...videos.value.map((src) => ({
+        type: parseYouTube(src) ? ('youtube' as const) : ('video' as const),
+        src,
+    })),
+]);
+const at = ref(0);
+// The one shown, kept inside the photos and videos as they come and go
+const index = computed(() =>
+    Math.min(at.value, Math.max(0, items.value.length - 1)),
+);
+const shown = computed(() => items.value[index.value] ?? null);
+const youtube = computed(() => {
+    const found =
+        shown.value?.type === 'youtube' && parseYouTube(shown.value.src);
+
+    return found ? youTubeEmbed(found.video, found.start) : null;
+});
+watch(
+    () => props.place.savedId,
+    () => (at.value = 0),
+);
+
+const step = (by: number) => {
+    const count = items.value.length;
+    at.value = (((index.value + by) % count) + count) % count;
+};
+
+// Larger, with the others that play here: YouTube's stay on the card
 const viewPhoto = () => {
-    if (photo.value) {
-        viewer.open([
-            { type: 'image', src: photo.value, alt: props.place.name },
-        ]);
+    const viewed = items.value.filter((item) => item.type !== 'youtube');
+    const from = viewed.indexOf(shown.value!);
+
+    if (from >= 0) {
+        viewer.open(
+            viewed.map((item): ViewerItem =>
+                item.type === 'image'
+                    ? { type: 'image', src: item.src, alt: props.place.name }
+                    : { type: 'video', src: item.src, title: props.place.name },
+            ),
+            from,
+        );
     }
 };
 
-const setPhoto = (src: string | null) => {
+const setMedia = (changes: { photos?: string[]; videos?: string[] }) => {
     if (saved.value) {
-        void props.store.update(saved.value.ref_id, { photo: src });
+        void props.store.update(saved.value.ref_id, changes);
     }
 };
 
-const picked = (media: PickedMedia[]) => {
-    if (media[0]) {
-        setPhoto(media[0].src);
+// Pictures after the photos, videos after the videos; the first added shown
+const picked = (media: PickedMedia<'media'>[]) => {
+    const fresh = (kind: 'image' | 'video', had: string[]) => [
+        ...new Set(
+            media
+                .filter((one) => one.kind === kind)
+                .map((one) => one.src)
+                .filter((src) => !had.includes(src)),
+        ),
+    ];
+    const pictures = fresh('image', photos.value);
+    const clips = fresh('video', videos.value);
+
+    if (!pictures.length && !clips.length) {
+        return;
     }
+
+    const first = pictures.length
+        ? photos.value.length
+        : photos.value.length + videos.value.length;
+    setMedia({
+        ...(pictures.length ? { photos: [...photos.value, ...pictures] } : {}),
+        ...(clips.length ? { videos: [...videos.value, ...clips] } : {}),
+    });
+    at.value = first;
+};
+
+const removeShown = () => {
+    const gone = shown.value;
+
+    if (!gone) {
+        return;
+    }
+
+    setMedia(
+        gone.type === 'image'
+            ? { photos: photos.value.filter((src) => src !== gone.src) }
+            : { videos: videos.value.filter((src) => src !== gone.src) },
+    );
+    at.value = Math.max(0, index.value - 1);
+};
+
+const makeCover = () => {
+    const chosen = photos.value[index.value];
+    setMedia({
+        photos: [chosen, ...photos.value.filter((src) => src !== chosen)],
+    });
+    at.value = 0;
 };
 
 const coordinates = computed(
     () => `${props.place.lat.toFixed(6)}, ${props.place.lng.toFixed(6)}`,
+);
+
+/** The place in AMap, which opens its app on a phone. */
+const amapLink = computed(() =>
+    // AMap reads Chinese best: the place's own name where it is known
+    amapPlaceLink(
+        props.place.lat,
+        props.place.lng,
+        names.value.local ?? props.place.name,
+    ),
 );
 
 const copy = async () => {
@@ -167,38 +318,113 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
 
 <template>
     <div class="space-y-4 p-4" data-test="place-card">
-        <div v-if="photo" class="relative">
+        <div v-if="shown" class="relative" data-test="place-photos">
             <button
+                v-if="shown.type === 'image'"
                 type="button"
                 class="block w-full overflow-hidden rounded-lg"
                 aria-label="Open photo"
                 @click="viewPhoto"
             >
                 <img
-                    :src="photo"
+                    :src="shown.src"
                     :alt="place.name"
                     referrerpolicy="no-referrer"
                     class="h-44 w-full object-cover"
                     data-test="place-photo"
                 />
             </button>
-            <div v-if="editable" class="absolute right-2 bottom-2 flex gap-1">
+            <iframe
+                v-else-if="youtube"
+                :key="shown.src"
+                :src="youtube"
+                :title="`${place.name} on YouTube`"
+                class="h-44 w-full rounded-lg bg-black"
+                loading="lazy"
+                sandbox="allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox"
+                allow="
+                    accelerometer;
+                    autoplay;
+                    clipboard-write;
+                    encrypted-media;
+                    gyroscope;
+                    picture-in-picture;
+                "
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen
+                data-test="place-youtube"
+            ></iframe>
+            <VideoPlayer
+                v-else
+                :key="shown.src"
+                :src="shown.src"
+                :title="place.name"
+                class="h-44 w-full overflow-hidden rounded-lg bg-black"
+                data-test="place-video"
+            />
+            <template v-if="items.length > 1">
+                <button
+                    type="button"
+                    class="bg-background/80 hover:bg-background absolute top-1/2 left-2 -translate-y-1/2 rounded-full p-1 shadow"
+                    aria-label="Previous"
+                    data-test="photo-previous"
+                    @click="step(-1)"
+                >
+                    <ChevronLeft class="size-4" />
+                </button>
+                <button
+                    type="button"
+                    class="bg-background/80 hover:bg-background absolute top-1/2 right-2 -translate-y-1/2 rounded-full p-1 shadow"
+                    aria-label="Next"
+                    data-test="photo-next"
+                    @click="step(1)"
+                >
+                    <ChevronRight class="size-4" />
+                </button>
+                <span
+                    class="bg-background/80 absolute top-2 left-2 rounded-full px-2 py-0.5 text-xs shadow"
+                    data-test="photo-count"
+                    >{{ index + 1 }} / {{ items.length }}</span
+                >
+            </template>
+            <!-- Over a video, at the top: its own controls are at the bottom -->
+            <div
+                v-if="editable"
+                class="absolute right-2 flex gap-1"
+                :class="shown.type === 'image' ? 'bottom-2' : 'top-2'"
+            >
                 <Button
+                    v-if="shown.type === 'image' && index > 0"
                     size="sm"
                     variant="secondary"
                     class="h-7 px-2 shadow"
-                    data-test="change-photo"
-                    @click="picking = true"
+                    title="Show this one on the map and in the list"
+                    data-test="cover-photo"
+                    @click="makeCover"
                 >
-                    <ImageUp class="size-3.5" /> Change
+                    <Star class="size-3.5" /> Cover
                 </Button>
                 <Button
                     size="sm"
                     variant="secondary"
                     class="h-7 px-2 shadow"
-                    aria-label="Remove photo"
+                    title="Add photos or videos"
+                    data-test="add-more-photos"
+                    @click="picking = true"
+                >
+                    <ImagePlus class="size-3.5" /> Add
+                </Button>
+                <Button
+                    size="sm"
+                    variant="secondary"
+                    class="h-7 px-2 shadow"
+                    :aria-label="
+                        shown.type === 'image'
+                            ? 'Remove this photo'
+                            : 'Remove this video'
+                    "
                     data-test="remove-photo"
-                    @click="setPhoto(null)"
+                    @click="removeShown"
                 >
                     <Trash2 class="size-3.5" />
                 </Button>
@@ -218,9 +444,20 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
                         })
                     "
                 />
-                <h2 v-else class="text-lg leading-tight font-semibold">
-                    {{ place.name }}
+                <h2
+                    v-else
+                    class="text-lg leading-tight font-semibold"
+                    data-test="place-name"
+                >
+                    {{ shownName }}
                 </h2>
+                <p
+                    v-if="alsoCalled.length"
+                    class="text-muted-foreground mt-0.5 text-sm"
+                    data-test="place-other-names"
+                >
+                    {{ alsoCalled.join(' · ') }}
+                </p>
                 <p
                     v-if="kind"
                     class="text-muted-foreground mt-0.5 text-sm capitalize"
@@ -253,13 +490,14 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
                 >Start here</Button
             >
             <Button
-                v-if="saved && editable && !photo"
+                v-if="saved && editable && !shown"
                 size="sm"
                 variant="outline"
+                title="Add photos or videos"
                 data-test="add-photo"
                 @click="picking = true"
             >
-                <ImagePlus class="size-4" /> Photo
+                <ImagePlus class="size-4" /> Photo / video
             </Button>
 
             <DropdownMenu v-if="editable">
@@ -477,6 +715,19 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
             </div>
         </dl>
 
+        <!-- AMap is the map that works in mainland China; on a phone it opens its app -->
+        <a
+            class="text-primary flex items-center gap-1 text-sm hover:underline"
+            :href="amapLink"
+            target="_blank"
+            rel="noopener"
+            data-test="place-amap"
+            @click="openedInApp($event, amapLink)"
+        >
+            <MapPin class="size-3.5" /> Open in AMap (高德地图)
+            <ExternalLink class="size-3" />
+        </a>
+
         <a
             class="text-muted-foreground flex items-center gap-1 text-xs hover:underline"
             :href="`https://www.openstreetmap.org/?mlat=${place.lat}&mlon=${place.lng}#map=18/${place.lat}/${place.lng}`"
@@ -489,8 +740,9 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
         <MediaPickerDialog
             v-if="saved && editable"
             v-model:open="picking"
-            kind="image"
+            kind="media"
             destination="the place"
+            youtube
             @insert="picked"
         />
     </div>

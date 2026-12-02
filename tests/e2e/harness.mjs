@@ -1410,6 +1410,30 @@ export const tinker = (php) =>
         .pop();
 
 /**
+ * A file on this machine put in the test account's Drive behind the scenes,
+ * as `name` -- for a suite whose subject is what is done with it, not the
+ * upload. Answers with its ref_id; the file and anything the account made
+ * after it are taken away when the suite is done (`afterwards`).
+ */
+export function putInDrive({ afterwards }, file, name, mime) {
+    const me = `App\\Models\\User::where('email', '${WHO.email}')->first()`;
+    const before = Number(tinker(`echo ${me}->driveFiles()->max('id') ?? 0;`));
+    const inside = `/tmp/put-in-drive-${process.pid}-${before}`;
+    execFileSync('docker', ['cp', file, `${APP_CONTAINER}:${inside}`]);
+    afterwards(() => {
+        execFileSync('docker', ['exec', APP_CONTAINER, 'rm', '-f', inside]);
+        tinker(
+            `${me}->driveFiles()->withTrashed()->where('id', '>', ${before})->get()->each->forceDelete(); ` +
+                `${me}->driveFolders()->where('name', 'Photo editor parts')->whereDoesntHave('files')->delete(); echo 'ok';`,
+        );
+    });
+
+    return tinker(
+        `$u = ${me}; $f = App\\Models\\Drive\\DriveFile::store(new Illuminate\\Http\\UploadedFile('${inside}', '${name}', '${mime}', null, true), $u, null, $u); echo $f->ref_id;`,
+    );
+}
+
+/**
  * A browser check run for real in the server's browser (docker/chrome):
  * `steps` made a suite of the test account's -- with `values` its hidden
  * ones -- run quick, and taken away again when the suite is done. Answers

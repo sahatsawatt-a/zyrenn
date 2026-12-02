@@ -41,7 +41,7 @@ class Valhalla
      *
      * @param  list<array{lat: float, lng: float}>  $stops
      * @param  list<string>  $avoid  of AVOIDS
-     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
+     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
      */
     public static function route(array $stops, string $costing, array $avoid = []): array
     {
@@ -110,7 +110,8 @@ class Valhalla
         // A way kept off something is its own route; with nothing avoided the key is as it always was
         $what = $avoid ? [$costing, self::points($stops), self::avoiding($avoid)] : [$costing, self::points($stops)];
 
-        return 'maps:valhalla:route:'.sha1((string) json_encode($what));
+        // v2: each leg says where it starts in the line
+        return 'maps:valhalla:route:v2:'.sha1((string) json_encode($what));
     }
 
     /**
@@ -127,7 +128,7 @@ class Valhalla
      * time and distance, and the turns.
      *
      * @param  array<string, mixed>  $trip
-     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
+     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
      */
     private static function shape(array $trip): array
     {
@@ -139,7 +140,8 @@ class Valhalla
             $shape = self::decode((string) ($leg['shape'] ?? ''));
             $offset = count($line);
             array_push($line, ...$shape);
-            $legs[] = ['km' => (float) $leg['summary']['length'], 'seconds' => (float) $leg['summary']['time']];
+            // Where the leg starts in the whole line, so one leg can be drawn alone
+            $legs[] = ['km' => (float) $leg['summary']['length'], 'seconds' => (float) $leg['summary']['time'], 'start' => $offset];
 
             foreach ($leg['maneuvers'] ?? [] as $maneuver) {
                 $steps[] = [

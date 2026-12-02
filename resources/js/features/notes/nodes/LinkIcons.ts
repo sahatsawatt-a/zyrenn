@@ -3,6 +3,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Plugin, PluginKey } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { hostOf, iconUrl, isSafeUrl } from '@/features/notes/lib/links';
+import { openOutside } from '@/lib/amap';
 
 // How a link in a note looks and opens. Each link to a site has the site's
 // icon before it, so where it goes shows at a glance -- drawn beside the text,
@@ -92,7 +93,8 @@ export const LinkIcons = Extension.create({
                             return false;
                         }
 
-                        window.open(href, '_blank', 'noopener,noreferrer');
+                        // An AMap link on a phone opens the AMap app
+                        openOutside(href);
 
                         return true;
                     },

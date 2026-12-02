@@ -1,7 +1,11 @@
 <template>
     <node-view-wrapper
         class="image-block"
-        :class="[`size-${node.attrs.size}`, { 'is-selected': selected }]"
+        :class="[
+            slide ? 'is-slide' : `size-${node.attrs.size}`,
+            { 'is-selected': selected },
+        ]"
+        :data-test="slide ? 'carousel-slide' : undefined"
         data-drag-handle
     >
         <div class="image-frame">
@@ -26,6 +30,7 @@
                 :title="node.attrs.title ?? undefined"
                 class="dark:bg-[#fafafa]"
                 draggable="false"
+                @click="slide && !editor.isEditable && expand()"
                 @dblclick="expand"
                 @error="failed = true"
                 @load="failed = false"
@@ -42,8 +47,41 @@
 
             <!-- Hover toolbar -->
             <div v-if="!failed" class="image-toolbar" contenteditable="false">
+                <!-- In a carousel: its place in it, instead of a width -->
+                <template v-if="slide && editor.isEditable">
+                    <button
+                        type="button"
+                        class="image-btn"
+                        title="Move earlier"
+                        :disabled="slide.index === 0"
+                        data-test="slide-earlier"
+                        @click="move(-1)"
+                    >
+                        <ArrowLeft :size="14" />
+                    </button>
+                    <button
+                        type="button"
+                        class="image-btn"
+                        title="Move later"
+                        :disabled="slide.index === slide.count - 1"
+                        data-test="slide-later"
+                        @click="move(1)"
+                    >
+                        <ArrowRight :size="14" />
+                    </button>
+                    <button
+                        type="button"
+                        class="image-btn"
+                        title="Take out of the carousel"
+                        data-test="slide-remove"
+                        @click="remove"
+                    >
+                        <Trash2 :size="14" />
+                    </button>
+                    <span class="image-divider"></span>
+                </template>
                 <button
-                    v-for="option in sizes"
+                    v-for="option in slide ? [] : sizes"
                     :key="option.value"
                     type="button"
                     class="image-btn"
@@ -75,6 +113,27 @@
             </div>
         </div>
 
+        <!-- A slide's caption: the picture's words, the video's name -->
+        <input
+            v-if="slide && editor.isEditable"
+            class="slide-caption"
+            type="text"
+            maxlength="300"
+            placeholder="Caption"
+            aria-label="Caption"
+            :value="caption"
+            data-test="slide-caption"
+            @change="setCaption"
+            @keydown.enter.prevent="blurCaption"
+        />
+        <p
+            v-else-if="slide && caption"
+            class="slide-caption"
+            contenteditable="false"
+        >
+            {{ caption }}
+        </p>
+
         <MediaEditor
             v-if="editing && isVideo"
             v-model:open="editing"
@@ -91,9 +150,24 @@
 </template>
 
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref, watch } from 'vue';
+import {
+    computed,
+    defineAsyncComponent,
+    nextTick,
+    onBeforeUnmount,
+    ref,
+    watch,
+} from 'vue';
 import { NodeViewWrapper, nodeViewProps } from '@tiptap/vue-3';
-import { Maximize2, SlidersHorizontal } from '@lucide/vue';
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
+import {
+    ArrowLeft,
+    ArrowRight,
+    Maximize2,
+    SlidersHorizontal,
+    Trash2,
+} from '@lucide/vue';
+import { moveSlide, removeSlide, slideAt } from '@/features/notes/lib/carousel';
 import { driveRefOf } from '@/lib/drive';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
@@ -131,16 +205,82 @@ const sizes: { value: ImageSize; label: string; title: string }[] = [
     { value: 'full', label: 'L', title: 'Full' },
 ];
 
+// Where it sits in its carousel, when it is in one: read again after every
+// change, since a slide moved along keeps its view
+const changes = ref(0);
+const counted = () => changes.value++;
+props.editor.on('update', counted);
+onBeforeUnmount(() => props.editor.off('update', counted));
+
+const slide = computed(() => {
+    void changes.value;
+    void props.node;
+    const pos = props.getPos();
+
+    return typeof pos === 'number'
+        ? slideAt(props.editor.state.doc, pos)
+        : null;
+});
+
+const caption = computed(
+    () => (isVideo.value ? props.node.attrs.title : props.node.attrs.alt) ?? '',
+);
+
+const setCaption = (event: Event) => {
+    const words = (event.target as HTMLInputElement).value.trim() || null;
+
+    props.updateAttributes(isVideo.value ? { title: words } : { alt: words });
+};
+
+const blurCaption = (event: KeyboardEvent) =>
+    (event.target as HTMLInputElement).blur();
+
+const move = (by: -1 | 1) => {
+    const pos = props.getPos();
+    const { view } = props.editor;
+
+    if (typeof pos !== 'number') return;
+
+    const at = moveSlide(view.state, pos, by, view.dispatch);
+
+    // The carousel goes along with it, so it stays in sight
+    if (at !== null) {
+        void nextTick(() =>
+            (view.nodeDOM(at) as HTMLElement | null)?.scrollIntoView({
+                block: 'nearest',
+                inline: 'start',
+                behavior: 'smooth',
+            }),
+        );
+    }
+};
+
+const remove = () => {
+    const pos = props.getPos();
+    const { view } = props.editor;
+
+    if (typeof pos === 'number') removeSlide(view.state, pos, view.dispatch);
+};
+
 const viewer = useMediaViewer();
 
 // Open the viewer on this one, with the note's other pictures and videos a
-// swipe away. A video playing here carries on there from the same moment.
+// swipe away -- in a carousel, only the carousel's. A video playing here
+// carries on there from the same moment.
 const expand = () => {
     const items: ViewerItem[] = [];
     let start = 0;
     const self = props.getPos();
+    const carousel = slide.value
+        ? props.editor.state.doc.nodeAt(slide.value.carousel)
+        : null;
+    const first = (slide.value?.carousel ?? 0) + 1;
+    const walk = (visit: (node: ProseMirrorNode, pos: number) => void) =>
+        carousel
+            ? carousel.forEach((node, offset) => visit(node, first + offset))
+            : props.editor.state.doc.descendants(visit);
 
-    props.editor.state.doc.descendants((node, pos) => {
+    walk((node, pos) => {
         const mine = pos === self;
 
         if (mine) start = items.length;
@@ -220,6 +360,67 @@ const expand = () => {
 .is-selected .image-frame {
     outline: 2px solid var(--primary);
     outline-offset: 2px;
+}
+
+/* A slide: as wide as its carousel, the picture whole within it */
+.is-slide {
+    flex: 0 0 100%;
+    flex-direction: column;
+    align-items: center;
+    margin: 0;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+}
+.is-slide .image-frame {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+}
+.is-slide .image-frame img,
+.is-slide .image-frame .note-player {
+    width: auto;
+    max-width: 100%;
+    max-height: min(70vh, 36rem);
+    object-fit: contain;
+    border-radius: 0;
+}
+.is-slide .image-frame img {
+    cursor: pointer;
+}
+.is-slide.is-selected .image-frame {
+    outline-offset: -2px;
+}
+
+.slide-caption {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 0.375rem 0.75rem 0.5rem;
+    font-size: 13px;
+    line-height: 1.4;
+    text-align: center;
+    color: var(--muted-foreground);
+    background: transparent;
+    border: none;
+    outline: none;
+}
+input.slide-caption:focus {
+    color: var(--foreground);
+}
+
+.image-btn:disabled {
+    opacity: 0.35;
+    pointer-events: none;
+}
+
+@media print {
+    .is-slide .image-frame img,
+    .is-slide .image-frame .note-player {
+        max-height: none;
+    }
+    input.slide-caption:placeholder-shown {
+        display: none;
+    }
 }
 
 .image-missing {

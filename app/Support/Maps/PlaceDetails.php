@@ -95,7 +95,7 @@ class PlaceDetails
                 continue;
             }
 
-            $metres = self::metres($lat, $lng, (float) $at['latitude'], (float) $at['longitude']);
+            $metres = Geo::metres($lat, $lng, (float) $at['latitude'], (float) $at['longitude']);
 
             if ($nearest === null || $metres < $nearest) {
                 [$nearest, $best] = [$metres, $candidate];
@@ -152,14 +152,5 @@ class PlaceDetails
         }
 
         return $hours ?: null;
-    }
-
-    private static function metres(float $lat1, float $lng1, float $lat2, float $lng2): float
-    {
-        $rad = M_PI / 180;
-        $h = sin(($lat2 - $lat1) * $rad / 2) ** 2
-            + cos($lat1 * $rad) * cos($lat2 * $rad) * sin(($lng2 - $lng1) * $rad / 2) ** 2;
-
-        return 12742000 * asin(sqrt($h));
     }
 }

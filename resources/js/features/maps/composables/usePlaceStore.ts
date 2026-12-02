@@ -41,11 +41,20 @@ export function usePlaceStore(initial: {
         }
     });
 
+    // Which lists and groups of lists are open in the panel: kept here, so
+    // they stay open while a place's card stands in for the panel
+    const opened = ref<Record<string, boolean>>({});
+
     const visible = (list: string) => !hidden.value.includes(list);
     const toggle = (list: string) => {
         hidden.value = visible(list)
             ? [...hidden.value, list]
             : hidden.value.filter((each) => each !== list);
+    };
+    // A group of lists at once: all shown, or all hidden
+    const showAll = (some: string[], show: boolean) => {
+        const rest = hidden.value.filter((each) => !some.includes(each));
+        hidden.value = show ? rest : [...rest, ...some];
     };
 
     const listOf = (place: Pick<SavedPlace, 'list'>) =>
@@ -109,13 +118,27 @@ export function usePlaceStore(initial: {
     const update = (
         ref: string,
         changes: Partial<
-            Pick<SavedPlace, 'name' | 'note' | 'list' | 'details' | 'photo'>
+            Pick<
+                SavedPlace,
+                | 'name'
+                | 'note'
+                | 'list'
+                | 'details'
+                | 'photo'
+                | 'photos'
+                | 'videos'
+            >
         >,
     ) => {
         const place = places.value.find((each) => each.ref_id === ref);
 
         if (place) {
-            Object.assign(place, changes);
+            Object.assign(
+                place,
+                changes,
+                // the cover is the first photo, as the server keeps it
+                changes.photos ? { photo: changes.photos[0] ?? null } : {},
+            );
         }
 
         return run(async () => {
@@ -260,8 +283,10 @@ export function usePlaceStore(initial: {
         places,
         shown,
         error,
+        opened,
         visible,
         toggle,
+        showAll,
         listOf,
         placesIn,
         addList,

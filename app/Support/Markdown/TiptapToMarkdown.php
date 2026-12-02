@@ -47,6 +47,33 @@ final class TiptapToMarkdown
     }
 
     /**
+     * A picture on a line of its own; brackets in its words are escaped, so
+     * they don't end them.
+     */
+    public static function image(string $src, ?string $alt = null): string
+    {
+        return '!['.str_replace(['[', ']', "\n"], ['\\[', '\\]', ' '], (string) $alt).']('.$src.')';
+    }
+
+    /**
+     * A carousel as its fence, a line each for its pictures and videos
+     * (MarkdownToTiptap reads it back). Portable, its pictures and videos one
+     * after another, as any viewer shows them.
+     *
+     * @param  array<int, array<string, mixed>>  $content
+     */
+    private function carousel(array $content): string
+    {
+        if ($this->portable) {
+            return $this->blocksToMarkdown($content);
+        }
+
+        $lines = array_map(fn (array $one) => $this->blockToMarkdown($one), $content);
+
+        return ":::carousel\n".implode("\n", array_filter($lines, fn (string $line) => $line !== ''))."\n:::";
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>  $blocks
      */
     private function blocksToMarkdown(array $blocks): string
@@ -100,7 +127,8 @@ final class TiptapToMarkdown
             // Invisible in any other Markdown viewer, and not mistaken for words
             'pageBreak' => MarkdownToTiptap::PAGE_BREAK,
             'blockMath' => "$$\n".($attrs['latex'] ?? '')."\n$$",
-            'image' => '!['.($attrs['alt'] ?? '').']('.($attrs['src'] ?? '').')',
+            'image' => self::image((string) ($attrs['src'] ?? ''), $attrs['alt'] ?? null),
+            'carousel' => $this->carousel($content),
             'video' => $this->portable
                 ? self::portableVideo((string) ($attrs['src'] ?? ''), $attrs['title'] ?? null)
                 : self::video((string) ($attrs['src'] ?? ''), $attrs['title'] ?? null),
@@ -144,6 +172,8 @@ final class TiptapToMarkdown
                 return $named('Picture', $attrs['alt'] ?? '');
             case 'video':
                 return $named('Video', $attrs['title'] ?? '');
+            case 'carousel':
+                return implode("\n", array_map(fn (array $one) => $this->blockToMarkdown($one), $content));
             case YouTube::NODE:
                 $video = (string) ($attrs['video'] ?? '');
 

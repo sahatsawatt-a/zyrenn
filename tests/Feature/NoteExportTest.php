@@ -192,6 +192,31 @@ class NoteExportTest extends TestCase
         $this->assertStringNotContainsString('/drive/files/', $files['Notes/Tour.md']);
     }
 
+    public function test_a_carousel_goes_out_as_its_pictures_one_after_another_each_packed()
+    {
+        // Not the build this machine happens to serve (NoteBlocks::unserved)
+        config(['app.serve_built' => false]);
+        Storage::fake('local');
+        $user = User::factory()->create();
+        $castle = DriveFile::factory()->for($user)->create(['name' => 'Castle.png', 'mime' => 'image/png', 'ext' => 'png', 'kind' => 'image']);
+        $parade = DriveFile::factory()->for($user)->create(['name' => 'Parade.webm', 'mime' => 'video/webm', 'ext' => 'webm', 'kind' => 'video']);
+        Storage::disk('local')->put($castle->path, 'castle bytes');
+        Storage::disk('local')->put($parade->path, 'parade bytes');
+        Note::factory()->for($user)->create(['title' => 'Disneyland', 'content' => $this->doc(
+            ['type' => 'carousel', 'attrs' => ['id' => 'car00001'], 'content' => [
+                ['type' => 'image', 'attrs' => ['id' => 'img00001', 'src' => '/drive/files/'.$castle->ref_id, 'alt' => 'The castle']],
+                ['type' => 'video', 'attrs' => ['id' => 'vid00001', 'src' => '/drive/files/'.$parade->ref_id, 'title' => 'The parade']],
+            ]],
+        )]);
+
+        $files = $this->unzip($this->actingAs($user)->get(route('notes.export'))->assertOk());
+
+        $this->assertSame('castle bytes', $files['Notes/assets/castle.png']);
+        $this->assertSame('parade bytes', $files['Notes/assets/parade.webm']);
+        $this->assertStringContainsString("![The castle](assets/castle.png)\n\n<video src=\"assets/parade.webm\" controls title=\"The parade\"></video>", $files['Notes/Disneyland.md']);
+        $this->assertStringNotContainsString(':::carousel', $files['Notes/Disneyland.md']);
+    }
+
     public function test_a_3d_model_goes_out_as_its_picture_and_its_file()
     {
         Storage::fake('local');

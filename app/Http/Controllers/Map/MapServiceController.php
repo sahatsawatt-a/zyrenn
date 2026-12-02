@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Support\Maps\MapStyle;
 use App\Support\Maps\Photon;
 use App\Support\Maps\PlaceDetails;
+use App\Support\Maps\PlaceNames;
 use App\Support\Maps\Valhalla;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,9 +30,10 @@ class MapServiceController extends Controller
             'q' => ['required', 'string', 'min:2', 'max:200'],
             'lat' => ['required', 'numeric', 'between:-90,90'],
             'lng' => ['required', 'numeric', 'between:-180,180'],
+            'names' => ['sometimes', Rule::in(PlaceNames::LANGUAGES)],
         ]);
 
-        return $this->answer(fn () => ['hits' => Photon::search($data['q'], (float) $data['lat'], (float) $data['lng'])]);
+        return $this->answer(fn () => ['hits' => Photon::search($data['q'], (float) $data['lat'], (float) $data['lng'], names: $data['names'] ?? PlaceNames::BOTH)]);
     }
 
     /**
@@ -42,9 +44,23 @@ class MapServiceController extends Controller
         $data = $request->validate([
             'lat' => ['required', 'numeric', 'between:-90,90'],
             'lng' => ['required', 'numeric', 'between:-180,180'],
+            'names' => ['sometimes', Rule::in(PlaceNames::LANGUAGES)],
         ]);
 
-        return $this->answer(fn () => ['hit' => Photon::reverse((float) $data['lat'], (float) $data['lng'])]);
+        return $this->answer(fn () => ['hit' => Photon::reverse((float) $data['lat'], (float) $data['lng'], $data['names'] ?? PlaceNames::BOTH)]);
+    }
+
+    /**
+     * A place's names in its own language, English, Chinese and Thai, by its
+     * OpenStreetMap id -- for a place card to show them all.
+     */
+    public function names(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'osm' => ['required', 'string', 'regex:'.PlaceNames::OSM],
+        ]);
+
+        return $this->answer(fn () => ['names' => (object) PlaceNames::of($data['osm'])]);
     }
 
     /**

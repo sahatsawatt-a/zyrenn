@@ -48,6 +48,12 @@ class ChatMarkdown
      */
     private static function withoutRemoteMedia(array $nodes): array
     {
+        // A chat has no carousel: its pictures and videos one after another
+        $nodes = array_merge(...array_map(
+            fn (array $node) => ($node['type'] ?? null) === 'carousel' ? array_values($node['content'] ?? []) : [$node],
+            array_values($nodes),
+        ));
+
         return array_map(function (array $node) {
             if (in_array($node['type'] ?? null, ['image', 'video'], true) && ! self::inDrive((string) ($node['attrs']['src'] ?? ''))) {
                 $label = $node['type'] === 'image' ? 'Picture' : 'Video';

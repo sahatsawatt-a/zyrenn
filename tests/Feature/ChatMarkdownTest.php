@@ -61,6 +61,14 @@ class ChatMarkdownTest extends TestCase
         $this->assertNull($marked->toChat(ChatRoom::CUSTOMER)['rich']);
     }
 
+    public function test_a_carousel_in_chat_is_its_pictures_one_after_another()
+    {
+        $doc = ChatMarkdown::toDoc(":::carousel\n![Ours](/drive/files/abc)\n![Theirs](https://example.com/x.png)\n:::");
+
+        $this->assertSame(['image', 'paragraph'], array_column($doc['content'], 'type'));
+        $this->assertSame('[Picture not shown: https://example.com/x.png]', $doc['content'][1]['content'][0]['text']);
+    }
+
     public function test_what_looks_like_markdown()
     {
         foreach (['**bold**', 'a *word* in it', '_it_', '~~gone~~', '`code`', '[a link](https://example.com)', '# Heading', '- item', '1. first', '> quoted', '---'] as $marked) {

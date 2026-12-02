@@ -228,6 +228,51 @@ try {
         ),
     );
 
+    // AMap, the map that works in mainland China, on the place's own spot
+    const amap = new URL(
+        await byTest('place-card')
+            .locator('[data-test="place-amap"]')
+            .getAttribute('href'),
+    );
+    check(
+        'the card opens the place in AMap, at its spot',
+        amap.hostname === 'uri.amap.com' &&
+            amap.searchParams.get('coordinate') === 'wgs84' &&
+            /^1\d\d\.\d+,\d+\.\d+$/.test(amap.searchParams.get('position')),
+        amap.href,
+    );
+
+    // Place names in a language chosen once, kept on the device: the map's
+    // labels read Thai where a place has it, else English
+    const labelOf = () =>
+        page.evaluate(() => {
+            const map = window.__maps.map();
+            const id = map
+                .getLayersOrder()
+                .find((one) => one.startsWith('poi'));
+
+            return JSON.stringify(map.getLayoutProperty(id, 'text-field'));
+        });
+    const language = async (id) => {
+        await byTest('name-language').click();
+        await byTest(`name-language-${id}`).click();
+    };
+    await language('th');
+    check(
+        'labels can be read in Thai, else English',
+        (await until(async () =>
+            /"name:th".*"name:en"/.test(await labelOf()),
+        ).catch(() => false)) === true,
+        await labelOf(),
+    );
+    await language('both');
+    check(
+        '"Both" puts the map’s own labels back',
+        (await until(async () => /name:nonlatin/.test(await labelOf())).catch(
+            () => false,
+        )) === true,
+    );
+
     await byTest('save-place').click();
     await page.getByRole('menuitem', { name: 'Saved' }).click();
     await byTest('saved-in').waitFor({ timeout: 10000 });

@@ -82,6 +82,8 @@ abstract class PlaceTool extends ScopedTool
             'lat' => $place->lat,
             'lng' => $place->lng,
             'photo' => $place->photo,
+            'photos' => count($place->photos ?? []) > 1 ? $place->photos : null,
+            'videos' => $place->videos ?: null,
             'rating' => $details['rating'] ?? null,
             'hours' => $details['hours'] ?? null,
         ], fn ($value) => $value !== null && $value !== '');

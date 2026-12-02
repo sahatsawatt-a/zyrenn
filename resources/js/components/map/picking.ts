@@ -4,6 +4,7 @@ import type {
     SymbolLayerSpecification,
 } from 'maplibre-gl';
 import type { Candidate, Hit } from '@/lib/maps';
+import { nameIn, namesOfFeature } from '@/lib/placeNames';
 
 // What a click on a map lands on, and the names drawn beside a map's own
 // points: the Maps page, a trip and a table's map share them.
@@ -25,10 +26,14 @@ const fromFeature = (
     lat: number,
     lng: number,
 ): Candidate => ({
-    name:
+    // In the language chosen, from the names the label carries in its tile
+    name: nameIn(
+        namesOfFeature(feature.properties),
         feature.properties.name ??
-        feature.properties['name:latin'] ??
-        'Unnamed place',
+            feature.properties['name:latin'] ??
+            'Unnamed place',
+    ),
+    names: namesOfFeature(feature.properties),
     address: '',
     kind: `${feature.properties.class ?? 'place'}/${feature.properties.subclass ?? feature.properties.class ?? ''}`,
     lat,
@@ -69,6 +74,8 @@ export function withAddress(target: Candidate, hit: Hit): Candidate {
         ...target,
         name: dropped ? hit.name : target.name,
         address: dropped ? hit.address : hit.label,
+        // A pin is what is there: its names in other languages with it
+        ...(dropped && hit.osm ? { osm: hit.osm } : {}),
     };
 }
 

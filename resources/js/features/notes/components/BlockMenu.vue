@@ -31,6 +31,32 @@
                 <span>Duplicate</span>
             </button>
             <button
+                v-if="carouselRun"
+                type="button"
+                role="menuitem"
+                class="block-menu-item"
+                data-test="block-carousel"
+                @click="makeCarousel"
+            >
+                <GalleryHorizontal class="block-menu-lucide" />
+                <span>{{
+                    carouselRun > 1
+                        ? `Make a carousel of ${carouselRun}`
+                        : 'Make a carousel'
+                }}</span>
+            </button>
+            <button
+                v-if="block.node.type.name === 'carousel'"
+                type="button"
+                role="menuitem"
+                class="block-menu-item"
+                data-test="block-uncarousel"
+                @click="backToPictures"
+            >
+                <Images class="block-menu-lucide" />
+                <span>Back to pictures</span>
+            </button>
+            <button
                 v-if="block.node.type.name !== 'pageBreak'"
                 type="button"
                 role="menuitem"
@@ -79,11 +105,18 @@ import {
     Copy,
     Eye,
     EyeOff,
+    GalleryHorizontal,
+    Images,
     SeparatorHorizontal,
     Trash2,
 } from '@lucide/vue';
 import { PDF_HIDDEN, canHideInPdf } from '@/features/notes/nodes/PdfHidden';
 import { freshBlock } from '@/features/notes/lib/editorBlocks';
+import {
+    joinIntoCarousel,
+    mediaRun,
+    openCarousel,
+} from '@/features/notes/lib/carousel';
 import type { Block } from '@/features/notes/lib/editorBlocks';
 
 const props = defineProps<{
@@ -275,6 +308,35 @@ const duplicate = () => {
             .setSelection(TextSelection.near(tr.doc.resolve(after + 1)))
             .scrollIntoView(),
     );
+    view.focus();
+};
+
+// A picture or video, with the ones right next to it, in one carousel:
+// how many it would hold (0 when it isn't one to make)
+const carouselRun = computed(() => {
+    if (!['image', 'video'].includes(props.block.node.type.name)) return 0;
+
+    return mediaRun(props.editor.state.doc, props.block.pos)?.count ?? 0;
+});
+
+const makeCarousel = () => {
+    const target = current();
+    emit('close');
+    if (!target) return;
+
+    const { view } = props.editor;
+    joinIntoCarousel(view.state, target.pos, view.dispatch);
+    view.focus();
+};
+
+// A carousel's pictures and videos one after another again
+const backToPictures = () => {
+    const target = current();
+    emit('close');
+    if (!target) return;
+
+    const { view } = props.editor;
+    openCarousel(view.state, target.pos, view.dispatch);
     view.focus();
 };
 

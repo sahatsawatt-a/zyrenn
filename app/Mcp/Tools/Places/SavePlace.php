@@ -17,7 +17,10 @@ only the fields passed change, and a "list" moves it there. A new place needs a 
 "lng"; search-places finds where something is. A list named that doesn't exist yet is made; with no
 list named, a new place goes in the first list. A "photo" is shown on its card, in its list and on
 the map: a picture in the same Drive (upload it with upload-file or request-upload, with the same
-"project", and pass the "url" it answers), or an https link; "" takes it off.
+"project", and pass the "url" it answers), or an https link; "" takes it off. "photos" gives it
+several, in order, swiped through on its card; the first is the one shown in its list and on the map.
+"videos" gives it videos, played on its card after the photos: each a video in the same Drive, an
+https link to a video file, or a YouTube link; [] for none.
 TEXT)]
 class SavePlace extends PlaceTool
 {
@@ -33,6 +36,8 @@ class SavePlace extends PlaceTool
             'note' => $schema->string()->max(5000),
             'list' => $schema->string()->max(80)->description('The list to keep it in, by name or ref_id.'),
             'photo' => $schema->string()->max(2048)->description('Its photo: "/drive/files/<ref_id>" from the same Drive, or an https link; "" for none.'),
+            'photos' => $schema->array()->items($schema->string()->max(2048))->description('All its photos, in order, each as "photo" is written (the first shows on the map); [] for none. Replaces "photo".'),
+            'videos' => $schema->array()->items($schema->string()->max(2048))->description('All its videos, in order: "/drive/files/<ref_id>" from the same Drive, an https link to a video file, or a YouTube link; [] for none.'),
         ];
     }
 
@@ -53,7 +58,11 @@ class SavePlace extends PlaceTool
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
             'list' => ['sometimes', 'nullable', 'string', 'max:80'],
             'photo' => ['sometimes', 'nullable', 'string', 'max:2048', 'regex:'.Place::PHOTO],
-        ], ['photo.regex' => Place::PHOTO_MESSAGE]);
+            'photos' => ['sometimes', 'nullable', 'array', 'max:'.Place::MOST_PHOTOS],
+            'photos.*' => ['string', 'max:2048', 'regex:'.Place::PHOTO],
+            'videos' => ['sometimes', 'nullable', 'array', 'max:'.Place::MOST_VIDEOS],
+            'videos.*' => ['string', 'max:2048', 'regex:'.Place::PHOTO],
+        ], ['photo.regex' => Place::PHOTO_MESSAGE, 'photos.*.regex' => Place::PHOTO_MESSAGE, 'videos.*.regex' => Place::VIDEO_MESSAGE]);
 
         if ($creating) {
             $place = (new Place)->ownedBy($owner, $user);
@@ -77,8 +86,14 @@ class SavePlace extends PlaceTool
             }
         }
 
-        if (array_key_exists('photo', $validated)) {
+        if (array_key_exists('photos', $validated)) {
+            $values['photos'] = $validated['photos'] ?? [];
+        } elseif (array_key_exists('photo', $validated)) {
             $values['photo'] = $validated['photo'] ?: null;
+        }
+
+        if (array_key_exists('videos', $validated)) {
+            $values['videos'] = $validated['videos'] ?? [];
         }
 
         $place->fill($values)->save();

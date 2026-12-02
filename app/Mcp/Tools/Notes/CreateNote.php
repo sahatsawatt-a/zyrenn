@@ -18,7 +18,11 @@ Later changes go through edit-note, which sends only what changes. Content is Ma
 $…$ inline math and $$ … $$ math blocks (LaTeX), ":::callout 💡 … :::" callouts (a colour last on the line for its background: gray, blue, green, yellow, orange, red, purple, pink), ":::reveal Answer …
 :::" for something kept out of sight until it is clicked, and "<!-- pagebreak -->" on a line of its
 own to start a new page in the PDF. Images go in as ![alt](url) on their own line -- upload the picture
-with upload-file (or request-upload) first and use the "markdown" line it returns. A YouTube link on a
+with upload-file (or request-upload) first and use the "markdown" line it returns. A video from the
+Drive goes in as <video src="/drive/files/<ref_id>" title="its caption"></video> on a line of its own
+(![alt](url) makes a picture, even of a video file). Several pictures shown one at a time, slid
+across -- a carousel -- go in as ":::carousel", a line each of ![caption](url) or <video src="…"
+title="…"></video>, then ":::"; use one for a run of two or more pictures. A YouTube link on a
 line of its own (youtube.com/watch?v=…, youtu.be/…, /shorts/…; "&t=90s" to start there) is a player;
 ![caption](youtube link) gives it a caption.
 

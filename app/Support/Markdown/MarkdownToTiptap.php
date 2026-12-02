@@ -3,6 +3,7 @@
 namespace App\Support\Markdown;
 
 use App\Support\Markdown\Extension\Callout;
+use App\Support\Markdown\Extension\Carousel;
 use App\Support\Markdown\Extension\InlineMath;
 use App\Support\Markdown\Extension\InlineValue;
 use App\Support\Markdown\Extension\MathBlock;
@@ -46,12 +47,16 @@ use League\CommonMark\Parser\MarkdownParser;
  * A single newline inside a paragraph is a hard break, and an image on a line
  * of its own is an image block. So is a <video> tag, as a video block, and a
  * YouTube link -- bare, or as a picture whose words are its caption -- as a
- * YouTube player (App\Support\Note\YouTube).
+ * YouTube player (App\Support\Note\YouTube). A `:::carousel` fence of
+ * those picture and video lines is a carousel holding them.
  */
 final class MarkdownToTiptap
 {
     /** How a page break is written (TiptapToMarkdown writes it, pageBreak() reads it). */
     public const PAGE_BREAK = '<!-- pagebreak -->';
+
+    /** What a carousel holds: as CarouselNode.ts's content. */
+    public const CAROUSEL_HOLDS = ['image', 'video'];
 
     private MarkdownParser $parser;
 
@@ -114,6 +119,7 @@ final class MarkdownToTiptap
             $node instanceof ThematicBreak => [['type' => 'horizontalRule']],
             $node instanceof Table => [$this->table($node)],
             $node instanceof Callout => [$this->node('callout', ['icon' => $node->icon, ...$node->color === null ? [] : ['color' => $node->color]], $this->blocks($node) ?: [['type' => 'paragraph']])],
+            $node instanceof Carousel => $this->carousel($node),
             $node instanceof Reveal => [$this->node('reveal', ['title' => $node->title], $this->blocks($node) ?: [['type' => 'paragraph']])],
             $node instanceof MathBlock => $node->latex === '' ? [] : [$this->node('blockMath', ['latex' => $node->latex])],
             $node instanceof HtmlBlock => [$this->pageBreak($node->getLiteral()) ?? $this->video($node->getLiteral()) ?? $this->textParagraph($node->getLiteral())],
@@ -230,6 +236,29 @@ final class MarkdownToTiptap
         }
 
         return YouTube::block($text);
+    }
+
+    /**
+     * A carousel of the pictures and videos its fence holds, in their order.
+     * Anything else written in it can't be slid through, so it follows the
+     * carousel rather than being lost; one with nothing to show is nothing.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function carousel(Carousel $carousel): array
+    {
+        $media = [];
+        $after = [];
+
+        foreach ($this->blocks($carousel) as $block) {
+            if (in_array($block['type'], self::CAROUSEL_HOLDS, true)) {
+                $media[] = $block;
+            } else {
+                $after[] = $block;
+            }
+        }
+
+        return $media ? [$this->node('carousel', content: $media), ...$after] : $after;
     }
 
     /**

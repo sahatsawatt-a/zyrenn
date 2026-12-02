@@ -5,6 +5,7 @@ import {
     Download,
     Eye,
     EyeOff,
+    Folder,
     Images,
     MapPin,
     MoreHorizontal,
@@ -13,7 +14,8 @@ import {
     Trash2,
     Upload,
 } from '@lucide/vue';
-import { ref } from 'vue';
+import { computed, ref } from 'vue';
+import { groupLists } from '@/features/maps/lib/listGroups';
 import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import IconPicker from '@/components/icons/IconPicker.vue';
 import { Button } from '@/components/ui/button';
@@ -38,7 +40,35 @@ const emit = defineEmits<{ open: [place: SavedPlace] }>();
 // Places' own photos drawn on the map, as well as listed here
 const photos = defineModel<boolean>('photos', { default: true });
 
-const expanded = ref<Record<string, boolean>>({});
+const expanded = props.store.opened;
+
+// Lists named "Ideas: Cafés", "Ideas: Food" sit under one "Ideas" row that
+// folds them away and shows or hides them all; inside, each goes by the rest
+// of its name. Groups start folded.
+const rows = computed(() => groupLists(props.store.lists.value));
+// group: keys can't meet a list's ref_id
+const groupOpen = computed(() =>
+    Object.fromEntries(
+        Object.entries(expanded.value)
+            .filter(([key]) => key.startsWith('group:'))
+            .map(([key, open]) => [key.slice(6), open]),
+    ),
+);
+const flipGroup = (prefix: string) => {
+    expanded.value[`group:${prefix}`] = !expanded.value[`group:${prefix}`];
+};
+const groupShown = (lists: { ref_id: string }[]) =>
+    lists.some((list) => props.store.visible(list.ref_id));
+const groupCount = (lists: { ref_id: string }[]) =>
+    lists.reduce(
+        (sum, list) => sum + props.store.placesIn(list.ref_id).length,
+        0,
+    );
+const toggleGroup = (lists: { ref_id: string }[]) =>
+    props.store.showAll(
+        lists.map((list) => list.ref_id),
+        !groupShown(lists),
+    );
 
 // A right-click on a list or a place: its menu where it was clicked, in
 // place of the browser's -- a list's show or hide, rename and delete; a
@@ -179,151 +209,212 @@ const upload = async (event: Event) => {
             {{ store.error.value }}
         </p>
 
-        <section
-            v-for="list in store.lists.value"
-            :key="list.ref_id"
-            class="border-b last:border-b-0"
+        <template
+            v-for="row in rows"
+            :key="
+                row.kind === 'group' ? `group:${row.prefix}` : row.list.ref_id
+            "
         >
             <div
-                class="group flex items-center gap-2 px-4 py-2"
-                data-test="place-list-row"
-                @contextmenu="rightClicked($event, { list })"
+                v-if="row.kind === 'group'"
+                class="flex items-center gap-2 border-b px-4 py-2"
+                data-test="place-list-group"
             >
                 <button
                     type="button"
-                    class="shrink-0"
+                    class="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
                     :aria-label="
-                        expanded[list.ref_id]
-                            ? `Fold ${list.name}`
-                            : `Open ${list.name}`
+                        groupOpen[row.prefix]
+                            ? `Fold ${row.prefix}`
+                            : `Open ${row.prefix}`
                     "
-                    @click="expanded[list.ref_id] = !expanded[list.ref_id]"
+                    :data-test="`group-${row.prefix}`"
+                    @click="flipGroup(row.prefix)"
                 >
                     <ChevronRight
-                        class="text-muted-foreground size-3.5 transition-transform"
-                        :class="expanded[list.ref_id] && 'rotate-90'"
+                        class="text-muted-foreground size-3.5 shrink-0 transition-transform"
+                        :class="groupOpen[row.prefix] && 'rotate-90'"
                     />
-                </button>
-                <IconPicker
-                    :model-value="list.icon"
-                    :color="list.color"
-                    :label="`${list.name}'s icon`"
-                    colorable
-                    :disabled="!editable"
-                    @update:model-value="
-                        (icon) =>
-                            icon && store.restyleList(list.ref_id, { icon })
-                    "
-                    @update:color="
-                        (color) =>
-                            color && store.restyleList(list.ref_id, { color })
-                    "
-                />
-                <button
-                    type="button"
-                    class="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
-                    :data-test="`list-${list.name}`"
-                    @click="expanded[list.ref_id] = !expanded[list.ref_id]"
-                >
-                    <input
-                        v-if="naming === list.ref_id"
-                        v-model="nameDraft"
-                        class="bg-background min-w-0 flex-1 rounded border px-1 text-sm"
-                        aria-label="List name"
-                        @click.stop
-                        @keydown.enter="saveName"
-                        @keydown.escape="naming = null"
-                        @blur="saveName"
-                    />
-                    <span v-else class="truncate font-medium">{{
-                        list.name
-                    }}</span>
-                    <span class="text-muted-foreground text-xs">{{
-                        store.placesIn(list.ref_id).length
-                    }}</span>
+                    <Folder class="text-muted-foreground size-4 shrink-0" />
+                    <span class="truncate font-semibold">{{ row.prefix }}</span>
+                    <span class="text-muted-foreground text-xs"
+                        >{{ row.lists.length }} lists ·
+                        {{ groupCount(row.lists) }}</span
+                    >
                 </button>
                 <button
                     type="button"
                     class="text-muted-foreground hover:bg-accent rounded p-1"
                     :aria-label="
-                        store.visible(list.ref_id)
-                            ? `Hide ${list.name} on the map`
-                            : `Show ${list.name} on the map`
+                        groupShown(row.lists)
+                            ? `Hide all of ${row.prefix} on the map`
+                            : `Show all of ${row.prefix} on the map`
                     "
-                    :data-test="`toggle-${list.name}`"
-                    @click="store.toggle(list.ref_id)"
+                    :data-test="`toggle-group-${row.prefix}`"
+                    @click="toggleGroup(row.lists)"
                 >
-                    <Eye v-if="store.visible(list.ref_id)" class="size-4" />
+                    <Eye v-if="groupShown(row.lists)" class="size-4" />
                     <EyeOff v-else class="size-4 opacity-60" />
                 </button>
-                <DropdownMenu v-if="editable">
-                    <DropdownMenuTrigger as-child>
-                        <button
-                            type="button"
-                            class="text-muted-foreground hover:bg-accent rounded p-1"
-                            :aria-label="`${list.name} options`"
-                        >
-                            <MoreHorizontal class="size-4" />
-                        </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                            @select="rename(list.ref_id, list.name)"
-                        >
-                            <Pencil class="size-4" /> Rename
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                            class="text-destructive"
-                            @select="store.removeList(list.ref_id)"
-                        >
-                            <Trash2 class="size-4" />
-                            {{
-                                store.placesIn(list.ref_id).length &&
-                                store.lists.value.length > 1
-                                    ? 'Delete, moving its places'
-                                    : 'Delete'
-                            }}
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
             </div>
-
-            <ul v-if="expanded[list.ref_id]" class="pb-2">
-                <li
-                    v-for="place in store.placesIn(list.ref_id)"
-                    :key="place.ref_id"
-                    class="hover:bg-accent flex cursor-pointer items-center gap-3 py-1.5 pr-4 pl-12"
-                    data-test="place-row"
-                    @click="emit('open', place)"
-                    @contextmenu="rightClicked($event, { place })"
+            <section
+                v-else-if="!row.group || groupOpen[row.group]"
+                class="border-b last:border-b-0"
+                :class="row.group && 'bg-muted/30'"
+            >
+                <div
+                    class="group flex items-center gap-2 py-2 pr-4"
+                    :class="row.group ? 'pl-8' : 'pl-4'"
+                    data-test="place-list-row"
+                    @contextmenu="rightClicked($event, { list: row.list })"
                 >
-                    <div class="min-w-0 flex-1">
-                        <div class="truncate text-sm">{{ place.name }}</div>
-                        <div
-                            v-if="place.note || place.address"
-                            class="text-muted-foreground truncate text-xs"
-                        >
-                            {{ place.note || place.address }}
-                        </div>
-                    </div>
-                    <img
-                        v-if="place.photo"
-                        :src="place.photo"
-                        alt=""
-                        loading="lazy"
-                        referrerpolicy="no-referrer"
-                        class="size-10 shrink-0 rounded-md object-cover"
-                        data-test="place-row-photo"
+                    <button
+                        type="button"
+                        class="shrink-0"
+                        :aria-label="
+                            expanded[row.list.ref_id]
+                                ? `Fold ${row.list.name}`
+                                : `Open ${row.list.name}`
+                        "
+                        @click="
+                            expanded[row.list.ref_id] =
+                                !expanded[row.list.ref_id]
+                        "
+                    >
+                        <ChevronRight
+                            class="text-muted-foreground size-3.5 transition-transform"
+                            :class="expanded[row.list.ref_id] && 'rotate-90'"
+                        />
+                    </button>
+                    <IconPicker
+                        :model-value="row.list.icon"
+                        :color="row.list.color"
+                        :label="`${row.list.name}'s icon`"
+                        colorable
+                        :disabled="!editable"
+                        @update:model-value="
+                            (icon) =>
+                                icon &&
+                                store.restyleList(row.list.ref_id, { icon })
+                        "
+                        @update:color="
+                            (color) =>
+                                color &&
+                                store.restyleList(row.list.ref_id, { color })
+                        "
                     />
-                </li>
-                <li
-                    v-if="!store.placesIn(list.ref_id).length"
-                    class="text-muted-foreground py-1.5 pr-4 pl-12 text-xs"
-                >
-                    Nothing here yet -- search or click the map, then Save.
-                </li>
-            </ul>
-        </section>
+                    <button
+                        type="button"
+                        class="flex min-w-0 flex-1 items-center gap-2 text-left text-sm"
+                        :data-test="`list-${row.list.name}`"
+                        @click="
+                            expanded[row.list.ref_id] =
+                                !expanded[row.list.ref_id]
+                        "
+                    >
+                        <input
+                            v-if="naming === row.list.ref_id"
+                            v-model="nameDraft"
+                            class="bg-background min-w-0 flex-1 rounded border px-1 text-sm"
+                            aria-label="List name"
+                            @click.stop
+                            @keydown.enter="saveName"
+                            @keydown.escape="naming = null"
+                            @blur="saveName"
+                        />
+                        <span v-else class="truncate font-medium">{{
+                            row.short
+                        }}</span>
+                        <span class="text-muted-foreground text-xs">{{
+                            store.placesIn(row.list.ref_id).length
+                        }}</span>
+                    </button>
+                    <button
+                        type="button"
+                        class="text-muted-foreground hover:bg-accent rounded p-1"
+                        :aria-label="
+                            store.visible(row.list.ref_id)
+                                ? `Hide ${row.list.name} on the map`
+                                : `Show ${row.list.name} on the map`
+                        "
+                        :data-test="`toggle-${row.list.name}`"
+                        @click="store.toggle(row.list.ref_id)"
+                    >
+                        <Eye
+                            v-if="store.visible(row.list.ref_id)"
+                            class="size-4"
+                        />
+                        <EyeOff v-else class="size-4 opacity-60" />
+                    </button>
+                    <DropdownMenu v-if="editable">
+                        <DropdownMenuTrigger as-child>
+                            <button
+                                type="button"
+                                class="text-muted-foreground hover:bg-accent rounded p-1"
+                                :aria-label="`${row.list.name} options`"
+                            >
+                                <MoreHorizontal class="size-4" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem
+                                @select="rename(row.list.ref_id, row.list.name)"
+                            >
+                                <Pencil class="size-4" /> Rename
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                class="text-destructive"
+                                @select="store.removeList(row.list.ref_id)"
+                            >
+                                <Trash2 class="size-4" />
+                                {{
+                                    store.placesIn(row.list.ref_id).length &&
+                                    store.lists.value.length > 1
+                                        ? 'Delete, moving its places'
+                                        : 'Delete'
+                                }}
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+
+                <ul v-if="expanded[row.list.ref_id]" class="pb-2">
+                    <li
+                        v-for="place in store.placesIn(row.list.ref_id)"
+                        :key="place.ref_id"
+                        class="hover:bg-accent flex cursor-pointer items-center gap-3 py-1.5 pr-4 pl-12"
+                        data-test="place-row"
+                        @click="emit('open', place)"
+                        @contextmenu="rightClicked($event, { place })"
+                    >
+                        <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm">{{ place.name }}</div>
+                            <div
+                                v-if="place.note || place.address"
+                                class="text-muted-foreground truncate text-xs"
+                            >
+                                {{ place.note || place.address }}
+                            </div>
+                        </div>
+                        <img
+                            v-if="place.photo"
+                            :src="place.photo"
+                            alt=""
+                            loading="lazy"
+                            referrerpolicy="no-referrer"
+                            class="size-10 shrink-0 rounded-md object-cover"
+                            data-test="place-row-photo"
+                        />
+                    </li>
+                    <li
+                        v-if="!store.placesIn(row.list.ref_id).length"
+                        class="text-muted-foreground py-1.5 pr-4 pl-12 text-xs"
+                    >
+                        Nothing here yet -- search or click the map, then Save.
+                    </li>
+                </ul>
+            </section>
+        </template>
 
         <p
             v-if="!store.lists.value.length"

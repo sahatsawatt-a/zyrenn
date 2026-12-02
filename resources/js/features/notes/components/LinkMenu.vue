@@ -24,6 +24,7 @@ import {
     previewOf,
     shortLabel,
 } from '@/features/notes/lib/links';
+import { openedInApp } from '@/lib/amap';
 import { parseYouTube, youTubeBlock } from '@/lib/youtube';
 
 // The caret in a link: where it goes, written short, to open in a new tab;
@@ -211,6 +212,7 @@ const copy = async () => {
                 rel="noopener noreferrer nofollow"
                 :title="href"
                 data-test="link-open"
+                @click="openedInApp($event, href)"
             >
                 <img
                     v-if="!iconBroken && /^https?:/i.test(href)"

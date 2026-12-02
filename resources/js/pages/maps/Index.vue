@@ -2,10 +2,26 @@
 import { Head, router, setLayoutProps } from '@inertiajs/vue3';
 import { ArrowLeft } from '@lucide/vue';
 import { useLocalStorage } from '@vueuse/core';
-import type { GeoJSONSource, Map as MapLibreMap, Marker } from 'maplibre-gl';
+import type {
+    ExpressionSpecification,
+    GeoJSONSource,
+    Map as MapLibreMap,
+    Marker,
+} from 'maplibre-gl';
 import { computed, ref, toRaw, watch, watchEffect } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
 import MeasurePanel from '@/features/maps/components/MeasurePanel.vue';
+import MetroToggle from '@/features/maps/components/MetroToggle.vue';
+import {
+    METRO_STATIONS,
+    useMetroLayer,
+} from '@/features/maps/composables/useMetroLayer';
+import type { MetroRoute } from '@/features/maps/lib/metro';
+import {
+    routeFeatures,
+    routeMarkers,
+    routePoints,
+} from '@/features/maps/lib/metro';
 import {
     MEASURE_SOURCE,
     useMeasure,
@@ -89,24 +105,150 @@ let routeData: GeoJSON.FeatureCollection = {
     type: 'FeatureCollection',
     features: [],
 };
+let marksData: GeoJSON.FeatureCollection = {
+    type: 'FeatureCollection',
+    features: [],
+};
+// A route on the map: the metro's own lines are faded under it
+const routeShown = ref(false);
 
 const addLayers = (made: MapLibreMap, dark: boolean) => {
     made.addSource('route', { type: 'geojson', data: routeData });
+    made.addSource('route-marks', { type: 'geojson', data: marksData });
     made.addSource('saved', { type: 'geojson', data: savedData.value });
 
+    // A step of a metro route in focus: the rest drawn faint
+    const faint = (on: number, off: number): ExpressionSpecification => [
+        'case',
+        ['==', ['get', 'dim'], true],
+        off,
+        on,
+    ];
     made.addLayer({
         id: 'route-casing',
         type: 'line',
         source: 'route',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 9 },
+        paint: {
+            'line-color': '#ffffff',
+            // Wider for a metro ride, so it stands off the metro's own lines
+            'line-width': ['case', ['has', 'badge'], 13, 9],
+            'line-opacity': faint(1, 0.3),
+        },
     });
     made.addLayer({
         id: 'route-line',
         type: 'line',
         source: 'route',
+        // A metro route's walks are drawn dashed, below
+        filter: ['!=', ['get', 'walk'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: { 'line-color': '#2563eb', 'line-width': 5 },
+        paint: {
+            // A metro ride in its line's colour
+            'line-color': ['coalesce', ['get', 'color'], '#2563eb'],
+            'line-width': ['case', ['has', 'badge'], 7, 5],
+            'line-opacity': faint(1, 0.25),
+        },
+    });
+    made.addLayer({
+        id: 'route-walk',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['get', 'walk'], true],
+        layout: { 'line-cap': 'round', 'line-join': 'round' },
+        paint: {
+            'line-color': '#334155',
+            'line-width': 4,
+            'line-dasharray': [0.4, 1.6],
+            'line-opacity': faint(1, 0.3),
+        },
+    });
+    // The ride's line number along it, as on the metro's own lines
+    made.addLayer({
+        id: 'route-badges',
+        type: 'symbol',
+        source: 'route',
+        filter: ['has', 'badge'],
+        layout: {
+            'symbol-placement': 'line',
+            'symbol-spacing': 180,
+            'text-field': ['get', 'badge'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 13,
+            'text-rotation-alignment': 'viewport',
+            'text-keep-upright': true,
+        },
+        paint: {
+            'text-color': '#ffffff',
+            'text-halo-color': ['get', 'color'],
+            'text-halo-width': 3.5,
+            'text-opacity': faint(1, 0.3),
+        },
+    });
+    // Where to get on, change and get off; the entrances by number
+    made.addLayer({
+        id: 'route-marks',
+        type: 'circle',
+        source: 'route-marks',
+        paint: {
+            'circle-color': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                '#15803d',
+                '#ffffff',
+            ],
+            'circle-radius': ['case', ['==', ['get', 'kind'], 'gate'], 9, 7],
+            'circle-stroke-color': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                '#ffffff',
+                ['get', 'color'],
+            ],
+            'circle-stroke-width': 3,
+            'circle-opacity': faint(1, 0.35),
+            'circle-stroke-opacity': faint(1, 0.35),
+        },
+    });
+    made.addLayer({
+        id: 'route-mark-labels',
+        type: 'symbol',
+        source: 'route-marks',
+        layout: {
+            'text-field': ['get', 'text'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': ['case', ['==', ['get', 'kind'], 'gate'], 11, 12.5],
+            // An entrance's number on its dot; a station's words beside it
+            'text-anchor': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                'center',
+                'left',
+            ],
+            'text-offset': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                ['literal', [0, 0]],
+                ['literal', [1, 0]],
+            ],
+            'text-justify': 'left',
+            'text-allow-overlap': true,
+        },
+        paint: {
+            'text-color': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                '#ffffff',
+                '#0f172a',
+            ],
+            'text-halo-color': [
+                'case',
+                ['==', ['get', 'kind'], 'gate'],
+                '#15803d',
+                '#ffffff',
+            ],
+            'text-halo-width': ['case', ['==', ['get', 'kind'], 'gate'], 0, 2],
+            'text-opacity': faint(1, 0.35),
+        },
     });
     made.addLayer({
         id: 'saved-points',
@@ -161,10 +303,17 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
 };
 
 const host = ref<HTMLElement>();
-const { map, basemap, pointer, centre, frame } = useMap(host, {
+const { map, basemap, dark, pointer, centre, frame } = useMap(host, {
     hash: 'map',
     onStyle: addLayers,
 });
+// The city's metro, under the route and the saved places
+const {
+    shown: metroShown,
+    state: metroState,
+    message: metroMessage,
+    stationAt,
+} = useMetroLayer(map, { dark, below: ['route-casing'], faded: routeShown });
 // Measuring a distance: while on, a click puts a point down and opens nothing
 const measure = useMeasure(map);
 
@@ -398,7 +547,7 @@ const clicked = (event: {
         return;
     }
 
-    const target = placeClicked(made, at, event.lngLat);
+    const target = stationAt(at) ?? placeClicked(made, at, event.lngLat);
 
     // Planning a route: a click fills whichever end is still empty
     if (panel.value === 'directions') {
@@ -446,7 +595,7 @@ watch(map, (made) => {
     }
 
     made.on('click', clicked);
-    pointer(['saved-points', ...PLACE_LAYERS]);
+    pointer(['saved-points', METRO_STATIONS, ...PLACE_LAYERS]);
 
     // Open on the saved places, unless a shared link says where to look
     if (!location.hash.includes('map=') && store.places.value.length) {
@@ -498,6 +647,9 @@ const startDirections = (end: 'from' | 'to', target: Candidate) => {
 };
 
 const showRoute = (found: Route | null) => {
+    routeShown.value = !!found || !!metroShownRoute;
+    marksData = { type: 'FeatureCollection', features: [] };
+    void map.value?.getSource<GeoJSONSource>('route-marks')?.setData(marksData);
     routeData = {
         type: 'FeatureCollection',
         features: found
@@ -518,6 +670,43 @@ const showRoute = (found: Route | null) => {
             16,
         );
     }
+};
+
+/** A metro route: each ride in its line's colour, the walks dashed. */
+let metroShownRoute: MetroRoute | null = null;
+
+const drawMetroRoute = (focus: number | null) => {
+    const found = metroShownRoute;
+    routeData = {
+        type: 'FeatureCollection',
+        features: found ? routeFeatures(found, focus) : [],
+    };
+    marksData = {
+        type: 'FeatureCollection',
+        features: found ? routeMarkers(found, focus) : [],
+    };
+    void map.value?.getSource<GeoJSONSource>('route')?.setData(routeData);
+    void map.value?.getSource<GeoJSONSource>('route-marks')?.setData(marksData);
+};
+
+const showMetroRoute = (found: MetroRoute | null) => {
+    metroShownRoute = found;
+    routeShown.value = !!found;
+    drawMetroRoute(null);
+
+    if (found) {
+        frame(routePoints(found), 16);
+    }
+};
+
+/** One step of the metro route alone, brought into view; null, all of it. */
+const focusMetroStep = (step: number | null) => {
+    if (!metroShownRoute) {
+        return;
+    }
+
+    drawMetroRoute(step);
+    frame(routePoints(metroShownRoute, step), 17);
 };
 
 const closeDirections = () => {
@@ -546,7 +735,13 @@ const closeDirections = () => {
         <!-- Sized by its parent, not positioned: MapLibre makes its container
              position: relative, which would undo an inset-0 -->
         <div ref="host" class="h-full w-full" data-test="maps-map" />
-        <BasemapSwitcher v-model="basemap" />
+        <BasemapSwitcher v-model="basemap">
+            <MetroToggle
+                v-model="metroShown"
+                :state="metroState"
+                :message="metroMessage"
+            />
+        </BasemapSwitcher>
         <MeasurePanel :measure="measure" />
 
         <FloatingPanel v-model:folded="folded">
@@ -593,6 +788,8 @@ const closeDirections = () => {
                 :near="centre"
                 :local="local"
                 @route="showRoute"
+                @metro="showMetroRoute"
+                @step="focusMetroStep"
                 @focus="map?.flyTo({ center: $event, zoom: 17 })"
             />
             <PlacesPanel

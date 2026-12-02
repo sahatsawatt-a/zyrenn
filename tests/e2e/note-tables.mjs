@@ -3,7 +3,7 @@
 // they are now; the block's own dropdown changes the view and writes it back
 // into the fence; a table of someone else's is never shown. In the Tables
 // app the same views are tabs beside the grid, and the one chosen is kept for
-// the person. Then on a phone.
+// the person. Then on a phone, where a wide written table scrolls sideways.
 import {
     SHOTS,
     makeNote,
@@ -18,6 +18,13 @@ const RUN = Date.now().toString().slice(-6);
 const OWNER = process.env.E2E_EMAIL ?? 'test@example.com';
 const MEMBER = process.env.E2E_MEMBER ?? 'e2e-member@example.com';
 const PLOTS = `Plots ${RUN}`;
+// A written (Markdown) table too wide for a phone: an emoji column, then text
+const WIDE = [
+    '|  | Option | Plan | Price | Works without a VPN? | Notes |',
+    '| --- | --- | --- | --- | --- | --- |',
+    '| 📶 | Thai carrier pack | Fifteen days of data | 859 baht list price | Yes, it is roaming | Covers four places |',
+    '| 📱 | Travel eSIM | Unlimited for ten days | 1,225 baht | Yes, routed abroad | Data only, no number |',
+].join('\n');
 const SECRET = `Secret ${RUN}`;
 
 /** The test account's table, and one of another account's; their ref_ids. */
@@ -250,6 +257,7 @@ const failedPhone = await runBoard(
                 fence(`table: ${PLOTS}\nview: table\nsort: Plot`),
                 fence(`table: ${PLOTS}\nview: calendar\ndate: Planted on`),
                 fence(`table: ${PLOTS}\nview: map\nplace: Place`),
+                WIDE,
             ].join('\n\n'),
         );
         await open(page, `${base}/notes/${ref}`);
@@ -266,6 +274,26 @@ const failedPhone = await runBoard(
                 ).includes('Lemongrass'),
         );
         await blocks.nth(2).locator('[data-test="table-map"] canvas').waitFor();
+        // A wide Markdown table keeps readable columns and scrolls in its block
+        const grid = await page
+            .locator('.tiptap .tableWrapper')
+            .first()
+            .evaluate((wrap) => {
+                const cells = [...wrap.querySelectorAll('tr:first-child > *')];
+
+                return {
+                    scrolls: wrap.scrollWidth > wrap.clientWidth + 40,
+                    narrowest: Math.min(
+                        ...cells.slice(1).map((cell) => cell.offsetWidth),
+                    ),
+                    first: cells[0].offsetWidth,
+                };
+            });
+        check(
+            'a wide written table scrolls sideways, its columns kept readable',
+            grid.scrolls && grid.narrowest >= 120 && grid.first < 120,
+            JSON.stringify(grid),
+        );
         const wide = await page.evaluate(
             () => document.documentElement.scrollWidth,
         );

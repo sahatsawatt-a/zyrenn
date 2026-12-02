@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Map\MapController;
 use App\Http\Controllers\Map\MapServiceController;
+use App\Http\Controllers\Map\MetroController;
 use App\Http\Controllers\Map\PlaceController;
 use App\Http\Controllers\Map\PlaceListController;
 use App\Http\Controllers\Map\TripController;
@@ -45,6 +46,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->group(function () {
             Route::get('search', 'search')->name('search');
             Route::get('reverse', 'reverse')->name('reverse');
+            Route::get('names', 'names')->name('names');
             Route::post('route', 'route')->name('route');
             Route::post('routes', 'routes')->name('routes');
             Route::post('quickest', 'quickest')->name('quickest');
@@ -53,5 +55,16 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('styles/{name}.json', 'style')
                 ->whereIn('name', array_keys(MapStyle::NAMES))
                 ->name('style');
+        });
+
+    // The metro from OpenStreetMap: drawn on the map, and ridden in Directions
+    Route::prefix('map-services/metro')
+        ->name('map-services.metro.')
+        ->middleware('throttle:maps')
+        ->controller(MetroController::class)
+        ->group(function () {
+            Route::get('near', 'near')->name('near');
+            Route::get('networks/{id}', 'network')->where('id', '[0-9a-f]{12}')->name('network');
+            Route::post('route', 'route')->name('route');
         });
 });

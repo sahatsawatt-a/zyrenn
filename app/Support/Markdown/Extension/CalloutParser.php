@@ -9,14 +9,14 @@ use League\CommonMark\Parser\Block\BlockContinueParserInterface;
 use League\CommonMark\Parser\Cursor;
 
 /**
- * Holds any blocks until a `:::` line closes the callout, or the reveal:
- * both are a `:::` line, what they hold, and a `:::` line.
+ * Holds any blocks until a `:::` line closes the callout, the reveal or the
+ * carousel: each is a `:::` line, what it holds, and a `:::` line.
  */
 final class CalloutParser extends AbstractBlockContinueParser
 {
-    public function __construct(private readonly Callout|Reveal $block) {}
+    public function __construct(private readonly Callout|Reveal|Carousel $block) {}
 
-    public function getBlock(): Callout|Reveal
+    public function getBlock(): Callout|Reveal|Carousel
     {
         return $this->block;
     }
