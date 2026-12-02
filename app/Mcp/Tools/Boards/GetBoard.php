@@ -5,6 +5,7 @@ namespace App\Mcp\Tools\Boards;
 use App\Mcp\Tools\BoardTool;
 use App\Models\Board\Board;
 use App\Models\Prototype\PrototypeComment;
+use App\Support\Board\BoardFonts;
 use App\Support\Board\BoardItems;
 use App\Support\Board\BoardParts;
 use App\Support\Board\BoardRender;
@@ -136,6 +137,10 @@ class GetBoard extends BoardTool
                 ? ['more' => 'The board is big, so its items are in outline. Read one frame in full with "frame", or everything with "outline": false.']
                 : []),
             ...($board->isPrototype() ? $this->comments($board, $frame['id'] ?? null) : []),
+            // Fonts of the space's own, for "fontFamily": "font:<ref_id>" (#211)
+            ...(($fonts = BoardFonts::of($board->owner())) !== []
+                ? ['fonts' => array_map(fn (array $font) => ['ref_id' => $font['ref_id'], 'name' => $font['name'], 'fontFamily' => 'font:'.$font['ref_id']], $fonts)]
+                : []),
         ];
 
         if (! ($validated['image'] ?? false)) {

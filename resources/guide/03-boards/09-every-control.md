@@ -23,13 +23,17 @@ The **Where** column says where in the panel to look. Some controls are only the
 
 ## Words
 
-| Control                                 | What it does                 | Where                                                               |
-| --------------------------------------- | ---------------------------- | ------------------------------------------------------------------- |
-| **Font**                                | The typeface                 | **Label** part of the panel, the drop-down                          |
-| **Text size**                           | How big the words are        | **Label** part, the number beside the font                          |
-| **Letter spacing**                      | The space between letters    | A slider in the panel, for things with words                        |
-| **Room between the edge and the words** | The padding inside the shape | **Label** part, the **Padding** slider                              |
-| **The colour its words fade to**        | A gradient on the words      | Switch **Words fade** on, then click the **To** colour that appears |
+| Control                                 | What it does                 | Where                                                                                                                                                                                                                                           |
+| --------------------------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Font**                                | The typeface                 | **Label** part of the panel, the drop-down                                                                                                                                                                                                      |
+| **Add a font…**                         | A typeface of your own       | The last choice in the font drop-down. Choose a .ttf, .otf, .woff or .woff2 file: it is kept in the Drive of the space the board is in, and every board there offers it from then on. A .woff2 font can't be turned into shapes; the others can |
+| **Text size**                           | How big the words are        | **Label** part, the number beside the font                                                                                                                                                                                                      |
+| **Letter spacing**                      | The space between letters    | A slider in the panel, for things with words                                                                                                                                                                                                    |
+| **Room between the edge and the words** | The padding inside the shape | **Label** part, the **Padding** slider                                                                                                                                                                                                          |
+| **Italic**                              | The words lean               | A switch in the panel, for things with words                                                                                                                                                                                                    |
+| **Curve**                               | The words bend along an arc  | A slider in the panel: right bends them up like a rainbow, left down like a smile. Plain words only, written as one line                                                                                                                        |
+| **Words fade**                          | A gradient on the words      | Switch **Words fade** on, click each colour to change it, **+** adds one, and the arrows choose which way it runs                                                                                                                               |
+| **Slant**                               | The whole thing leans        | A slider in the panel, for anything but a connector or a frame                                                                                                                                                                                  |
 
 ## Connectors
 
@@ -46,17 +50,23 @@ These show when a connector is selected.
 
 These are the row of small icons at the top of the panel. Point at one to see its name.
 
-| Control                             | Key          | What it does                     | Where                                                                                 |
-| ----------------------------------- | ------------ | -------------------------------- | ------------------------------------------------------------------------------------- |
-| **Bring forward**                   | Ctrl+]       | One layer up                     | The row of icons                                                                      |
-| **Bring to front**                  | Ctrl+Shift+] | On top of everything             | The row of icons                                                                      |
-| **Send backward**                   | Ctrl+[       | One layer down                   | The row of icons                                                                      |
-| **Send to back**                    | Ctrl+Shift+[ | Behind everything                | The row of icons                                                                      |
-| **Duplicate**                       | Ctrl+D       | Makes a copy                     | The row of icons                                                                      |
-| **Turn a quarter turn**             | R            | Rotates by 90°                   | The row of icons, only when a circuit part is selected                                |
-| **Group**                           |              | Picked, moved and sized together | The row of icons, only when more than one thing is selected                           |
-| **Ungroup**                         |              | Each on its own again            | The row of icons, only when a group is selected (it takes the place of **Group**)     |
-| **Save as my shape, for any board** |              | Keeps it to reuse on any board   | The row of icons. The saved shape then shows in the **Shapes** list, under its search |
+| Control                             | Key          | What it does                              | Where                                                                                                                                         |
+| ----------------------------------- | ------------ | ----------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Bring forward**                   | Ctrl+]       | One layer up                              | The row of icons                                                                                                                              |
+| **Bring to front**                  | Ctrl+Shift+] | On top of everything                      | The row of icons                                                                                                                              |
+| **Send backward**                   | Ctrl+[       | One layer down                            | The row of icons                                                                                                                              |
+| **Send to back**                    | Ctrl+Shift+[ | Behind everything                         | The row of icons                                                                                                                              |
+| **Duplicate**                       | Ctrl+D       | Makes a copy                              | The row of icons                                                                                                                              |
+| **Turn a quarter turn**             | R            | Rotates by 90°                            | The row of icons, only when a circuit part is selected                                                                                        |
+| **Group**                           |              | Picked, moved and sized together          | The row of icons, only when more than one thing is selected                                                                                   |
+| **Ungroup**                         |              | Each on its own again                     | The row of icons, only when a group is selected (it takes the place of **Group**)                                                             |
+| **Save as my shape, for any board** |              | Keeps it to reuse on any board            | The row of icons. The saved shape then shows in the **Shapes** list, under its search                                                         |
+| **Turn into paths**                 |              | Shapes and words become paths             | The row of icons. A box with words in it becomes two paths: the box and its words, read from the font. Double-click a path to move its points |
+| **Break apart**                     |              | A shape for each separate piece           | The row of icons, when a path is made of pieces apart from each other -- a traced logo, words turned into paths. Holes stay in their piece    |
+| **Merge**                           |              | One shape of them all                     | The row of icons, when two or more shapes or words are selected. It takes the look of the one at the bottom                                   |
+| **Cut out**                         |              | The ones on top cut out of the bottom one | The row of icons, with two or more selected                                                                                                   |
+| **Overlap only**                    |              | Keeps where they all overlap              | The row of icons, with two or more selected                                                                                                   |
+| **Leave out the overlap**           |              | Keeps where they don't overlap            | The row of icons, with two or more selected. **Ctrl+Z** undoes any of these in one step                                                       |
 
 ## Slides
 

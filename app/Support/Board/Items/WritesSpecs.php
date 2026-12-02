@@ -160,7 +160,7 @@ trait WritesSpecs
             }
         }
 
-        foreach (['hug', 'caps'] as $flag) {
+        foreach (self::FLAGS as $flag) {
             if (($item[$flag] ?? false) === true) {
                 $spec[$flag] = true;
             }

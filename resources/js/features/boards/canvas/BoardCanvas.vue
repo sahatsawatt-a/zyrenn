@@ -85,6 +85,7 @@ import { useOnScreen } from './useOnScreen';
 import { usePageHeight } from './usePageHeight';
 import { usePanels } from './usePanels';
 import { usePictures } from './usePictures';
+import { useShapeOps } from './useShapeOps';
 import { usePlacing } from './usePlacing';
 import { useSelectionActions } from './useSelectionActions';
 import { useShapeSaving } from './useShapeSaving';
@@ -289,6 +290,23 @@ const paintStroke = (colour: string) => {
 
 // ------------------------------------------------------------------ Panels
 const { compact, sheet, panelOpen, layersOpen, uncovered } = usePanels(width);
+
+// Looking, not changing (a phone): a finger anywhere slides the board and
+// two pinch it, and a tap picks nothing up -- on a small screen a finger
+// meant to move the view kept moving the design. Edit, in the bar, changes
+// it; a screen with a fine pointer starts editing as before
+const touchScreen =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(pointer: coarse)').matches;
+// (the window's width, read now: the canvas is measured only once it is up)
+const looking = ref(touchScreen && window.innerWidth < 768);
+
+watch(looking, (now) => {
+    if (now) {
+        board.select([]);
+        editingId.value = null;
+    }
+});
 
 const fitAll = ({ animate = false } = {}) =>
     camera.focus(boundsOfAll(board.items.value), {
@@ -565,6 +583,9 @@ const { onStagePointerDown, onStagePointerMove } = useGestures({
     tool,
     panning,
     select: board.select,
+    undo: board.undo,
+    isItem: (id) => board.byId.value.has(id),
+    looking: () => looking.value,
     onPointerDown: (event) => {
         // What was picked as the press began, for a click on a plan's floor
         pressedOnPlan();
@@ -653,6 +674,9 @@ const {
         camera.toBoard({ x: width.value / 2, y: height.value / 2 }),
     editingId,
 });
+
+// Shapes and words made paths, and shapes put together (#210)
+const shapeOps = useShapeOps({ board, stage });
 
 // ------------------------------------------------------------------ Actions
 const {
@@ -901,6 +925,8 @@ defineExpose({ board, camera, storey });
             @templates="choosingTemplate = true"
             @add-slide="addSlide"
             @present="startPresenting"
+            :touch="touchScreen"
+            v-model:looking="looking"
         >
             <!-- The page's own, when it has them -->
             <template v-if="$slots.title" #title
@@ -958,15 +984,15 @@ defineExpose({ board, camera, storey });
                     @dragend="onStageDragEnd"
                     @pointerdown="onStagePointerDown"
                     @pointermove="onStagePointerMove"
-                    @click="onStageClick"
-                    @tap="onStageClick"
-                    @mousedown="onStagePress"
-                    @touchstart="onStagePress"
+                    @click="looking || onStageClick($event)"
+                    @tap="looking || onStageClick($event)"
+                    @mousedown="looking || onStagePress($event)"
+                    @touchstart="looking || onStagePress($event)"
                     @mouseover="onStageHover"
                     @mouseout="onStageHover"
-                    @dblclick="onDouble"
-                    @dbltap="onDouble"
-                    @contextmenu="onContextMenu"
+                    @dblclick="looking || onDouble($event)"
+                    @dbltap="looking || onDouble($event)"
+                    @contextmenu="looking || onContextMenu($event)"
                 >
                     <Layer ref="contentLayer">
                         <!-- A floor plan's rooms' floors, under everything -->
@@ -979,6 +1005,7 @@ defineExpose({ board, camera, storey });
                             :editing="editingId === item.id"
                             :can-drag="
                                 !presenting &&
+                                !looking &&
                                 tool === 'select' &&
                                 !spaceHeld &&
                                 !pen.editing.value
@@ -1209,7 +1236,7 @@ defineExpose({ board, camera, storey });
 
                 <!-- The tools, along the bottom middle so the sides keep the panels -->
                 <div
-                    v-show="!presenting"
+                    v-show="!presenting && !looking"
                     class="board-float board-tools bottom-3 left-1/2 -translate-x-1/2"
                 >
                     <ShapeLibrary
@@ -1246,7 +1273,7 @@ defineExpose({ board, camera, storey });
                 <!-- The stack, grouped by frame, down the left; put away, it
                      leaves an icon in the corner to bring it back -->
                 <div
-                    v-show="!presenting && layersOpen"
+                    v-show="!presenting && !looking && layersOpen"
                     class="board-float"
                     :class="compact ? 'board-sheet' : 'top-3 left-3'"
                 >
@@ -1293,7 +1320,7 @@ defineExpose({ board, camera, storey });
                     "
                 >
                     <button
-                        v-show="!presenting && !layersOpen"
+                        v-show="!presenting && !looking && !layersOpen"
                         type="button"
                         class="board-pill board-corner top-3 left-3"
                         :aria-label="
@@ -1328,7 +1355,7 @@ defineExpose({ board, camera, storey });
 
                 <!-- What is selected, and everything about it, down the right -->
                 <div
-                    v-show="!presenting && panelOpen"
+                    v-show="!presenting && !looking && panelOpen"
                     class="board-float"
                     :class="compact ? 'board-sheet' : 'top-3 right-3 bottom-16'"
                 >
@@ -1365,6 +1392,7 @@ defineExpose({ board, camera, storey });
                         @align="alignSelection"
                         @space="spaceSelection"
                         @save-shape="shapeSaving.start"
+                        @shape-op="shapeOps.run"
                         @remove="removeSelection"
                         @turn="turnSelection"
                         @close="panelOpen = false"
@@ -1378,7 +1406,7 @@ defineExpose({ board, camera, storey });
 
                 <Tip text="Show the panel">
                     <button
-                        v-show="!presenting && !panelOpen"
+                        v-show="!presenting && !looking && !panelOpen"
                         type="button"
                         class="board-pill board-corner top-3 right-3"
                         aria-label="Show the panel"

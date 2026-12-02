@@ -69,11 +69,19 @@ export const sketchLook = (
         const worded =
             hasText(item) || item.kind === 'arrow' || item.kind === 'frame';
 
-        if (worded && on && !HAND_FONTS.includes(item.fontFamily)) {
+        if (
+            worded &&
+            on &&
+            !HAND_FONTS.includes(item.fontFamily as FontFamily)
+        ) {
             change.fontFamily = 'hand';
         }
 
-        if (worded && !on && HAND_FONTS.includes(item.fontFamily)) {
+        if (
+            worded &&
+            !on &&
+            HAND_FONTS.includes(item.fontFamily as FontFamily)
+        ) {
             change.fontFamily = CRISP_FONT;
         }
 

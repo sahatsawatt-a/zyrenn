@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Board;
 
 use App\Http\Controllers\Controller;
 use App\Models\Board\Board;
+use App\Support\Board\BoardFonts;
 use App\Support\Board\BoardParts;
 use App\Support\Board\BoardRender;
 use App\Support\Board\Deck;
@@ -31,8 +32,14 @@ class BoardRenderController extends Controller
     public function page(Request $request, Board $board): InertiaResponse
     {
         $validated = $request->validate([
-            'mode' => ['required', Rule::in(['picture', 'pages'])],
+            'mode' => ['required', Rule::in(['picture', 'pages', 'export'])],
             'frame' => ['nullable', 'string', 'max:64'],
+            // An export (#207): which file, nothing behind it, and its size
+            'format' => ['nullable', Rule::in(['svg', 'png'])],
+            'clear' => ['nullable', 'boolean'],
+            'width' => ['nullable', 'integer', 'min:1', 'max:4000'],
+            'height' => ['nullable', 'integer', 'min:1', 'max:4000'],
+            'outline' => ['nullable', 'boolean'],
         ]);
 
         $items = BoardRender::itemsForPage($board);
@@ -46,6 +53,13 @@ class BoardRenderController extends Controller
             // What the deck writes on every slide
             'deck' => Deck::of($board->content),
             'title' => $board->title,
+            'format' => $validated['format'] ?? null,
+            'clear' => (bool) ($validated['clear'] ?? false),
+            'width' => isset($validated['width']) ? (int) $validated['width'] : null,
+            'height' => isset($validated['height']) ? (int) $validated['height'] : null,
+            'outline' => (bool) ($validated['outline'] ?? false),
+            // Its space's fonts, by links the renderer may follow (#211)
+            'fonts' => BoardFonts::of($board->owner(), signed: true),
         ]);
     }
 
@@ -59,7 +73,8 @@ class BoardRenderController extends Controller
 
     /**
      * A PNG download of one frame, named by id or title -- or, with none
-     * asked for, of the whole board.
+     * asked for, of the whole board. With "clear", nothing is behind what
+     * is drawn: no frame fill and no page (#207).
      */
     public function png(Request $request, Board $board): Response|JsonResponse
     {
@@ -67,21 +82,53 @@ class BoardRenderController extends Controller
             'frame' => ['nullable', 'string', 'max:255'],
             // Pixels across: the usual 1600, or another of the sizes offered
             'width' => ['nullable', 'integer', Rule::in(BoardRender::PICTURE_WIDTHS)],
+            'clear' => ['nullable', 'boolean'],
         ]);
-        $named = $asked['frame'] ?? null;
         $wide = (int) ($asked['width'] ?? BoardRender::PICTURE_WIDTH);
+        $clear = (bool) ($asked['clear'] ?? false);
 
-        return $this->send($board, 'png', function () use ($board, $named, $wide) {
-            if ($named === null) {
-                return [BoardRender::png($board, null, $wide), null];
-            }
+        return $this->send($board, 'png', fn () => $this->drawn($board, $asked['frame'] ?? null, fn (?array $frame) => $clear
+            ? BoardRender::file($board, $frame, 'png', true, $wide)
+            : BoardRender::png($board, $frame, $wide)));
+    }
 
-            $frame = BoardParts::frame($board->content['items'] ?? [], $named);
+    /**
+     * An SVG download of one frame, named by id or title, or of the whole
+     * board: shapes, lines, words and pictures as vectors, its typefaces
+     * carried in it. With "clear", frames come without their fill (#207).
+     */
+    public function svg(Request $request, Board $board): Response|JsonResponse
+    {
+        $asked = $request->validate([
+            'frame' => ['nullable', 'string', 'max:255'],
+            'clear' => ['nullable', 'boolean'],
+            // Words as their letters' outlines, needing no font (#210)
+            'outline' => ['nullable', 'boolean'],
+        ]);
+        $clear = (bool) ($asked['clear'] ?? false);
+        $outline = (bool) ($asked['outline'] ?? false);
 
-            abort_if($frame === null, 404, __('This board has no frame “:frame”.', ['frame' => $named]));
+        return $this->send($board, 'svg', fn () => $this->drawn($board, $asked['frame'] ?? null, fn (?array $frame) => BoardRender::file($board, $frame, 'svg', $clear, outline: $outline)));
+    }
 
-            return [BoardRender::png($board, $frame, $wide), trim((string) ($frame['text'] ?? '')) ?: null];
-        });
+    /**
+     * One frame drawn, found by id or title, and its title for the file's
+     * name -- or, with none named, the whole board.
+     *
+     * @param  callable(array<string, mixed>|null): string  $draw
+     * @return array{string, string|null}
+     */
+    private function drawn(Board $board, ?string $named, callable $draw): array
+    {
+        if ($named === null) {
+            return [$draw(null), null];
+        }
+
+        $frame = BoardParts::frame($board->content['items'] ?? [], $named);
+
+        abort_if($frame === null, 404, __('This board has no frame “:frame”.', ['frame' => $named]));
+
+        return [$draw($frame), trim((string) ($frame['text'] ?? '')) ?: null];
     }
 
     /**
@@ -105,7 +152,7 @@ class BoardRenderController extends Controller
             report($e);
 
             return response()->json([
-                'message' => __('Couldn’t draw this board as a :type. Try again in a moment.', ['type' => strtoupper($type)]),
+                'message' => __('Couldn’t draw this board as :type. Try again in a moment.', ['type' => ($type === 'svg' ? 'an ' : 'a ').strtoupper($type)]),
             ], 502);
         }
 
@@ -114,7 +161,11 @@ class BoardRenderController extends Controller
         $name = str_replace(['/', '\\'], '-', $title).".{$type}";
 
         return response($bytes, 200, [
-            'Content-Type' => $type === 'pdf' ? 'application/pdf' : 'image/png',
+            'Content-Type' => match ($type) {
+                'pdf' => 'application/pdf',
+                'svg' => 'image/svg+xml',
+                default => 'image/png',
+            },
             'Content-Disposition' => HeaderUtils::makeDisposition(
                 HeaderUtils::DISPOSITION_ATTACHMENT,
                 $name,

@@ -42,6 +42,13 @@ export function useImageCache() {
         return undefined;
     };
 
+    /** Answers once no picture asked for is still on its way. */
+    const settled = async () => {
+        while (loading.size) {
+            await new Promise((resolve) => setTimeout(resolve, 50));
+        }
+    };
+
     // The pictures decoded so far: changes as each one arrives
-    return { imageFor, decoded };
+    return { imageFor, decoded, settled };
 }

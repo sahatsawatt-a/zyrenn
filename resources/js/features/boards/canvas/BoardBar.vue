@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Gauge, LayoutTemplate, Play } from '@lucide/vue';
+import { Eye, Gauge, LayoutTemplate, Pencil, Play } from '@lucide/vue';
 import { Button } from '@/components/ui/button';
 import BoardCircuit from '../circuit/BoardCircuit.vue';
 import type { SlideLayout } from '../deck/deck';
@@ -28,7 +28,10 @@ defineProps<{
     lean?: boolean;
     // What it can be turned into, by asking
     changeTo?: 'board' | 'presentation' | null;
+    // A touch screen: offers looking without changing, and back (#213)
+    touch?: boolean;
 }>();
+const looking = defineModel<boolean>('looking', { default: false });
 const showValues = defineModel<boolean>('showValues', { required: true });
 const readingSchema = defineModel<boolean>('readingSchema', {
     required: true,
@@ -121,6 +124,25 @@ const emit = defineEmits<{
                 @add="emit('addSlide', $event)"
                 @change="emit('changeKind', $event)"
             />
+
+            <!-- On a touch screen: look without picking things up, or edit -->
+            <Button
+                v-if="touch"
+                variant="ghost"
+                size="sm"
+                :title="
+                    looking
+                        ? 'Edit: pick things up and change them'
+                        : 'View: move about without picking anything up'
+                "
+                data-test="board-looking"
+                :data-looking="looking ? 'yes' : 'no'"
+                @click="looking = !looking"
+            >
+                <Pencil v-if="looking" />
+                <Eye v-else />
+                {{ looking ? 'Edit' : 'View' }}
+            </Button>
 
             <button
                 v-if="!prototype"

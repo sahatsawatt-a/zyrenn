@@ -183,6 +183,7 @@ export function useLabelEditor({
             height: `${Math.max(box.height, labelHeight({ ...item, text: editorText.value })) * scale}px`,
             fontSize: `${item.fontSize * scale}px`,
             fontWeight: labelStyle(item),
+            fontStyle: item.italic ? 'italic' : 'normal',
             fontFamily: fontOf(item),
             textAlign: item.align,
         };

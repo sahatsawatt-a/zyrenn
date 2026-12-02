@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Mcp\Servers\UserServer;
+use App\Mcp\Tools\Boards\ExportBoard;
 use App\Mcp\Tools\Boards\GetBoard;
 use App\Models\Board\Board;
 use App\Models\Drive\DriveFile;
@@ -43,6 +44,14 @@ class BoardRenderTest extends TestCase
             'chrome:3000/pdf' => Http::response(self::PDF, 200, ['Content-Type' => 'application/pdf']),
             'chrome:3000/png' => Http::response(self::PNG, 200, ['Content-Type' => 'image/png']),
         ]);
+    }
+
+    private const SVG = '<?xml version="1.0" encoding="UTF-8"?>'."\n".'<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900"><path d="M0 0 L10 10"/></svg>';
+
+    /** The page's answer to Chrome's /run: the file it made, or what went wrong. */
+    private function fakePage(array $said): void
+    {
+        Http::fake(['chrome:3000/run' => Http::response(['result' => json_encode($said)])]);
     }
 
     private function board(User $user, ?DriveFile $picture = null): Board
@@ -260,6 +269,93 @@ class BoardRenderTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/png')
             && $request['width'] === 1600 && $request['height'] === 900
             && str_contains($request['url'], 'frame=two'));
+    }
+
+    public function test_a_frame_comes_as_an_svg_drawn_by_the_page_itself()
+    {
+        $this->fakePage(['file' => self::SVG]);
+        $user = User::factory()->create();
+        $board = $this->board($user);
+
+        $response = $this->actingAs($user)->get(route('boards.svg', [$board, 'frame' => 'two', 'clear' => 1]));
+
+        $response->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
+        $this->assertSame(self::SVG, $response->getContent());
+        $this->assertStringContainsString("filename*=utf-8''Q3-Q4%20deck%20-%20Two.svg", $response->headers->get('Content-Disposition'));
+
+        // The page lays itself out at the frame's shape and says the file back
+        $page = $this->sentPage('/run');
+        $this->assertStringContainsString('mode=export', $page);
+        $this->assertStringContainsString('format=svg', $page);
+        $this->assertStringContainsString('clear=1', $page);
+        $this->assertStringContainsString('width=1600', $page);
+        $this->assertStringContainsString('height=900', $page);
+
+        auth()->logout();
+
+        $this->get($page)
+            ->assertOk()
+            ->assertInertia(fn (Assert $inertia) => $inertia->component('boards/Render')
+                ->where('mode', 'export')
+                ->where('frame', 'two')
+                ->where('format', 'svg')
+                ->where('clear', true)
+                ->where('width', 1600)
+                ->where('height', 900));
+    }
+
+    public function test_a_picture_with_nothing_behind_it_comes_from_the_page_not_a_screenshot()
+    {
+        $this->fakePage(['file' => 'data:image/png;base64,'.base64_encode(self::PNG)]);
+        $user = User::factory()->create();
+        $board = $this->board($user);
+
+        $response = $this->actingAs($user)->get(route('boards.png', [$board, 'frame' => 'one', 'clear' => 1, 'width' => 800]));
+
+        $response->assertOk()->assertHeader('Content-Type', 'image/png');
+        $this->assertSame(self::PNG, $response->getContent());
+        $this->assertStringContainsString('width=800', $this->sentPage('/run'));
+        Http::assertNotSent(fn (Request $request) => str_ends_with($request->url(), '/png'));
+    }
+
+    public function test_a_page_that_makes_no_file_is_said_to_have_failed()
+    {
+        $this->fakePage(['error' => 'Nothing was drawn.']);
+        $user = User::factory()->create();
+
+        $this->actingAs($user)
+            ->getJson(route('boards.svg', $this->board($user)))
+            ->assertStatus(502)
+            ->assertJson(['message' => 'Couldn’t draw this board as an SVG. Try again in a moment.']);
+    }
+
+    public function test_export_board_keeps_the_file_in_the_boards_drive()
+    {
+        $this->fakePage(['file' => self::SVG]);
+        $user = User::factory()->create();
+        $board = $this->board($user);
+
+        UserServer::actingAs($user)
+            ->tool(ExportBoard::class, ['ref_id' => $board->ref_id, 'frame' => 'Two'])
+            ->assertOk()
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('file.name', 'Q3-Q4 deck - Two.svg')
+                ->etc());
+
+        $file = $user->driveFiles()->sole();
+        $this->assertSame('svg', $file->ext);
+        // Words as words unless asked for as shapes
+        $this->assertStringNotContainsString('outline=1', $this->sentPage('/run'));
+
+        UserServer::actingAs($user)
+            ->tool(ExportBoard::class, ['ref_id' => $board->ref_id, 'outline' => true])
+            ->assertOk();
+        $this->assertStringContainsString('outline=1', $this->sentPage('/run'));
+        $this->assertSame(self::SVG, Storage::disk(DriveFile::DISK)->get($file->path));
+
+        UserServer::actingAs($user)
+            ->tool(ExportBoard::class, ['ref_id' => $board->ref_id, 'frame' => 'three'])
+            ->assertHasErrors(['There is no frame "three" on this board.']);
     }
 
     public function test_a_picture_that_cannot_be_drawn_still_answers_with_the_board()

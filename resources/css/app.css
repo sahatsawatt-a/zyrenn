@@ -552,3 +552,26 @@
     --plot-3: #199e70;
     --plot-4: #c98500;
 }
+
+/*
+ * A colour's round swatch (features/boards/inspector/ColourChip), wherever a
+ * colour is picked: boards, the photo editor, designs. Here, not in the
+ * board's inspector, so it is drawn where boards aren't loaded.
+ */
+.inspector-chip {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    border: 1px solid rgb(0 0 0 / 0.2);
+    border-radius: 999px;
+}
+.inspector-chip.is-none {
+    border: 1px solid var(--border);
+    background: linear-gradient(
+        to top left,
+        transparent calc(50% - 1px),
+        #ef4444 calc(50% - 1px),
+        #ef4444 calc(50% + 1px),
+        transparent calc(50% + 1px)
+    );
+}

@@ -17,6 +17,12 @@ type Gestures = {
     /** The board is being moved by other means: Space held, or presenting. */
     panning: ComputedRef<boolean>;
     select: (ids: string[]) => void;
+    /** Takes back the last step: a drag a pinch interrupted (board.undo). */
+    undo: () => void;
+    /** Whether a node is an item's, whose drag begins with a step to undo. */
+    isItem: (id: string) => boolean;
+    /** Only looking (a phone, until Edit): a finger anywhere slides the board. */
+    looking: () => boolean;
     /** What one pointer does to the board (useDrawing). */
     onPointerDown: (event: Konva.KonvaEventObject<PointerEvent>) => void;
     onPointerMove: (event?: Konva.KonvaEventObject<PointerEvent>) => void;
@@ -40,6 +46,9 @@ export function useGestures({
     tool,
     panning,
     select,
+    undo,
+    isItem,
+    looking,
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -79,19 +88,60 @@ export function useGestures({
         };
     };
 
-    /** Whatever a first finger had begun is not what was meant after all. */
+    /**
+     * Whatever a first finger had begun is not what was meant after all. A
+     * shape it was on is put down -- and, if it had begun to move, put back
+     * where it was: a pinch that lands on a design must not move it.
+     */
     const letGo = () => {
         cancelPointer();
         working = null;
-        // A shape it was on is put down too, whether it had been moved yet
-        // or was only held
-        [...Konva.DD._dragElements.values()].forEach(({ node }) =>
-            node.stopDrag(),
+
+        const held = [...Konva.DD._dragElements.values()];
+        const moved = held.some(
+            (element) =>
+                element.dragStatus === 'dragging' && isItem(element.node.id()),
         );
+
+        held.forEach(({ node }) => node.stopDrag());
+
+        // The drag kept the board as it was when it began (useItemDrag)
+        if (moved) {
+            undo();
+        }
+    };
+
+    /**
+     * Konva arms a drag for any finger on a shape, and can start one again
+     * while two fingers pinch: a shape that starts moving then is stopped
+     * and put back, as the step its drag began with (useItemDrag) is
+     * taken back. Said to the stage once.
+     */
+    let guarded = false;
+
+    const guard = () => {
+        const on = stage();
+
+        if (guarded || !on) {
+            return;
+        }
+
+        guarded = true;
+        on.on('dragstart.pinch', (event) => {
+            if (
+                isItem(event.target.id()) &&
+                (moving === 'pinch' || fingers.size >= 2)
+            ) {
+                event.target.stopDrag();
+                undo();
+            }
+        });
     };
 
     const down = (event: Konva.KonvaEventObject<PointerEvent>) => {
         const pointer = event.evt;
+
+        guard();
 
         if (pointer.pointerType === 'touch' && !panning.value) {
             fingers.set(pointer.pointerId, onCanvas(pointer));
@@ -108,13 +158,22 @@ export function useGestures({
                 return;
             }
 
-            // On the bare board with nothing to draw, a finger moves it
-            if (tool.value === 'select' && event.target === stage()) {
+            // On the bare board with nothing to draw, a finger moves it --
+            // anywhere, when only looking
+            if (
+                looking() ||
+                (tool.value === 'select' && event.target === stage())
+            ) {
                 moving = 'slide';
                 slid = 0;
 
                 return;
             }
+        }
+
+        // Only looking, nothing is picked up or drawn
+        if (looking()) {
+            return;
         }
 
         // A palm coming down while the pen writes is not a second pen. (A

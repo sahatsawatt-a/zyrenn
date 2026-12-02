@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { PartReading } from '@/features/circuits/simulate';
 import { computed } from 'vue';
-import { Ellipse, Line, Path, Rect, Star } from 'vue-konva';
+import { Ellipse, Group, Line, Path, Rect, Star } from 'vue-konva';
 import type { Hops } from '@/lib/lineHops';
 import { polygonPoints } from '../model/geometry';
 import { pressed } from '../model/ink';
@@ -77,6 +77,42 @@ const paper = computed(() => {
     return height === item.height ? item : { ...item, height };
 });
 
+/**
+ * How much a path is stretched from its own box to the item's, on average:
+ * its line is drawn that much thinner, so the line keeps its width.
+ */
+const pathStretch = computed(() => {
+    const item = props.item;
+
+    if (item.kind !== 'path') {
+        return 1;
+    }
+
+    const across = item.width / Math.max(1, item.viewWidth ?? item.width);
+    const down = item.height / Math.max(1, item.viewHeight ?? item.height);
+
+    return Math.max(1e-3, Math.sqrt(Math.abs(across * down)));
+});
+
+// Leaning sideways (#208): drawn upright inside a group sheared about its
+// middle, so the item's own box -- what is dragged, resized and picked --
+// stays as it is. A line between items and a slide don't lean.
+const lean = computed(() => {
+    const item = props.item;
+    const slant = Math.max(-60, Math.min(60, item.slant ?? 0));
+
+    if (!slant || isConnector(item) || item.kind === 'frame') {
+        return null;
+    }
+
+    const shear = Math.tan((slant * Math.PI) / 180);
+
+    return {
+        config: { skewX: -shear, x: (shear * item.height) / 2 },
+        upright: { ...item, slant: 0 },
+    };
+});
+
 // Drawn as by hand: the plain shapes here, the library's in LibraryShape,
 // a frame's edge in FrameShape and a connector's line in ConnectorShape
 const sketched = computed(() =>
@@ -90,9 +126,13 @@ const sketched = computed(() =>
 </script>
 
 <template>
+    <Group v-if="lean" :config="lean.config">
+        <BoardItem v-bind="props" :item="lean.upright" />
+    </Group>
+
     <!-- A floor plan's piece: a wall, a door, a room... (features/floorplans) -->
     <PlanShape
-        v-if="isPlanKind(item.kind)"
+        v-else-if="isPlanKind(item.kind)"
         :item="item"
         :selected="selected"
         :editing="editing"
@@ -271,10 +311,20 @@ const sketched = computed(() =>
                       Math.max(1, item.viewWidth ?? item.width),
                       Math.max(1, item.viewHeight ?? item.height),
                   )),
-            strokeScaleEnabled: false,
+            // Its line as wide as it was given, in board units: grown and
+            // shrunk with the zoom as every other shape's line is, but not
+            // with the path's own stretching from its box to the item's.
+            // (A CAD sheet's cut lines stay a hairline on screen.)
+            ...(cad
+                ? {}
+                : {
+                      strokeWidth: edge.strokeWidth / pathStretch,
+                      strokeScaleEnabled: true,
+                  }),
             lineCap: 'round',
             lineJoin: 'round',
-            hitStrokeWidth: Math.max(12, item.lineWidth),
+            hitStrokeWidth:
+                Math.max(12, item.lineWidth) / (cad ? 1 : pathStretch),
         }"
     />
     <!-- Pressed by a stylus: as heavy as it was pressed, point by point -->
@@ -313,6 +363,7 @@ const sketched = computed(() =>
          label. Double-click any of them. -->
     <ItemLabel
         v-if="
+            !lean &&
             hasText(item) &&
             !isPlanKind(item.kind) &&
             item.kind !== 'frame' &&

@@ -20,6 +20,8 @@ A board is an endless whiteboard. Put shapes, sticky notes, words, pictures and 
 
 **On a phone,** the panels start put away. The small button in the top left corner of the board shows the layers, and the one in the top right corner shows the panel. Under the three dots at the right of the top bar are **Export** and **Delete board**, and under the three dots in the tool bar are the rarer tools.
 
+**On a phone, a board opens for looking.** A finger anywhere slides it and two fingers pinch it, but nothing is picked up, so the design can't be moved by accident. Press **Edit** in the bar along the top to change things, and **View** to go back to looking. A pinch never moves what it lands on, in either.
+
 | To learn about                      | Read                                                                 |
 | ----------------------------------- | -------------------------------------------------------------------- |
 | Every tool, shape and how they look | [Shapes, sticky notes and text](/guide/boards/shapes-and-text)       |

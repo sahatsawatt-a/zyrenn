@@ -4,15 +4,19 @@ import { Shape, Text } from 'vue-konva';
 import type { Item } from '../../model/items';
 import { fontReady } from '../fonts';
 import { DIRECTION, useItemLook } from '../itemLook';
+import { arcFor } from '../curve';
 import {
+    drawCurved,
     drawRich,
     fontOf,
     labelBox,
+    labelFontStyle,
     labelHeight,
-    labelStyle,
+    lineWidth,
     LINE_HEIGHT,
     shownText,
 } from '../labels';
+import { wordsPaint } from '../paint';
 
 // The words written in a shape -- or, for a text item, the item itself:
 // light Markdown laid out line by line, or plain words wrapped by Konva.
@@ -43,6 +47,23 @@ const label = (item: Item) => {
 
     return { ...box, height: Math.max(box.height, labelHeight(item)) };
 };
+
+/** The arc plain words bend along, in the label's box; none when straight (#208). */
+const arcOf = (item: Item) => {
+    if (item.rich || !item.curve) {
+        return null;
+    }
+
+    const box = labelBox(item);
+
+    return arcFor(
+        item.curve,
+        lineWidth(item),
+        item.fontSize,
+        box.width,
+        box.height,
+    );
+};
 </script>
 
 <template>
@@ -61,6 +82,19 @@ const label = (item: Item) => {
             opacity: editing ? 0 : 1,
         }"
     />
+    <!-- Words bent along an arc: one line, a letter at a time -->
+    <Shape
+        v-else-if="fontReady(item.fontFamily) && arcOf(item)"
+        :config="{
+            name: 'curved-label',
+            ...labelBox(item),
+            sceneFunc: drawCurved(item, ink),
+            hitFunc: labelHit,
+            fill: ink,
+            listening: item.kind === 'text',
+            opacity: editing ? 0 : 1,
+        }"
+    />
     <Text
         v-else-if="fontReady(item.fontFamily)"
         :config="{
@@ -69,22 +103,17 @@ const label = (item: Item) => {
             ...label(item),
             fontSize: item.fontSize,
             fontFamily: fontOf(item),
-            fontStyle: labelStyle(item),
+            fontStyle: labelFontStyle(item),
             lineHeight: LINE_HEIGHT,
             letterSpacing: item.letterSpacing ?? 0,
-            fill: ink,
-            // Words that fade across the label to a second colour
-            ...(item.colorTo
-                ? {
-                      fillPriority: 'linear-gradient',
-                      fillLinearGradientStartPoint: { x: 0, y: 0 },
-                      fillLinearGradientEndPoint: {
-                          x: labelBox(item).width,
-                          y: 0,
-                      },
-                      fillLinearGradientColorStops: [0, ink, 1, item.colorTo],
-                  }
-                : {}),
+            // Words that fade across the label: to a second colour, or
+            // through several at an angle
+            ...wordsPaint(
+                item,
+                ink,
+                labelBox(item).width,
+                labelBox(item).height,
+            ),
             align: item.align,
             verticalAlign: item.verticalAlign,
             // A text item has no shape behind it, so its label is the only

@@ -1,8 +1,10 @@
 import Konva from 'konva';
 import type { Item } from '../model/items';
-import { FONT_FAMILIES } from '../model/items';
+import { FONT_FAMILIES, fontCss } from '../model/items';
 import { hasHeader, headerDepth, headerSide } from '../model/rows';
 import { lookOf } from '../model/shapes';
+import { arcFor, onArc } from './curve';
+import { wordsFade } from './paint';
 
 // Where a label is written on an item, and how much room its words take.
 // The server works the same out in App\Support\Board\LabelFit, to warn an MCP
@@ -78,7 +80,11 @@ export const labelBox = (item: Item) => {
 export const labelStyle = (item: Item) =>
     (item.kind === 'text' && !item.rich) || hasHeader(item) ? '600' : 'normal';
 
-export const fontOf = (item: Item) => FONT_FAMILIES[item.fontFamily] ?? 'Arial';
+export const fontOf = (item: Item) => fontCss(item.fontFamily);
+
+/** A plain label's style for Konva: its weight, leaning when italic (#208). */
+export const labelFontStyle = (item: Item) =>
+    `${item.italic ? 'italic ' : ''}${labelStyle(item)}`;
 
 // --------------------------------------------------------------- Rich text
 
@@ -257,7 +263,7 @@ type Laid = { lines: Line[]; height: number };
  * box and type are laid out and measured once, not on every redraw.
  */
 const labelKey = (item: Item, width: number) =>
-    `${width}|${item.fontSize}|${item.fontFamily}|${item.rich}|${item.align}|${labelStyle(item)}|${item.letterSpacing ?? 0}|${item.caps ? 1 : 0}|${item.text}`;
+    `${width}|${item.fontSize}|${item.fontFamily}|${item.rich}|${item.align}|${labelFontStyle(item)}|${item.letterSpacing ?? 0}|${item.caps ? 1 : 0}|${item.text}`;
 
 /** Labels are typed a letter at a time; don't keep every step of that. */
 const MAX_KEPT = 2000;
@@ -312,7 +318,11 @@ const layOut = (item: Item, width: number): Laid => {
         }
 
         const size = item.fontSize * paragraph.scale;
-        const plain = { text: '', bold: paragraph.bold, italic: false };
+        const plain = {
+            text: '',
+            bold: paragraph.bold,
+            italic: !!item.italic,
+        };
         const markerFont = fontFor(plain, size, family);
         const indent = paragraph.marker
             ? widthOf(`${paragraph.marker} `, markerFont)
@@ -336,7 +346,12 @@ const layOut = (item: Item, width: number): Laid => {
         };
 
         for (const run of paragraph.runs) {
-            const font = fontFor(run, size, family);
+            // Words set italic as a whole lean in every run (#208)
+            const font = fontFor(
+                item.italic ? { ...run, italic: true } : run,
+                size,
+                family,
+            );
             const code = run.code ? { code: true } : {};
 
             if (run.code) {
@@ -413,6 +428,9 @@ const layOut = (item: Item, width: number): Laid => {
 // One unseen Konva text measures every plain label, the way the canvas wraps it
 let probe: Konva.Text | null = null;
 const heights = new Map<string, number>();
+// One more, unwrapped: how wide a label's words are written on one line
+let ruler: Konva.Text | null = null;
+const widths = new Map<string, number>();
 
 /**
  * Forget every label laid out and measured so far: a font they were measured
@@ -421,6 +439,7 @@ const heights = new Map<string, number>();
 export const forgetLayouts = () => {
     layouts.clear();
     heights.clear();
+    widths.clear();
 };
 
 /** How tall the label's words are once wrapped to the width of its box. */
@@ -449,11 +468,124 @@ export const labelHeight = (item: Item): number => {
         width,
         fontSize: item.fontSize,
         fontFamily: fontOf(item),
-        fontStyle: labelStyle(item),
+        fontStyle: labelFontStyle(item),
     });
 
     return keep(heights, key, probe.height());
 };
+
+/** The label's words as one line, as words bent along an arc are written. */
+export const oneLine = (item: Item): string =>
+    shownText(item).replace(/\s*\n\s*/g, ' ');
+
+/** How wide the label's words are, written straight on one line (#208). */
+export const lineWidth = (item: Item): number => {
+    const key = `line|${labelKey(item, 0)}`;
+    const kept = widths.get(key);
+
+    if (kept !== undefined) {
+        return kept;
+    }
+
+    ruler ??= new Konva.Text({ wrap: 'none' });
+    ruler.setAttrs({
+        text: oneLine(item),
+        letterSpacing: item.letterSpacing ?? 0,
+        fontSize: item.fontSize,
+        fontFamily: fontOf(item),
+        fontStyle: labelFontStyle(item),
+    });
+
+    return keep(widths, key, ruler.width());
+};
+
+/** The letters of some words as a reader counts them: a Thai mark stays with its letter. */
+const letters = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+const lettersOf = (text: string): string[] =>
+    Array.from(letters.segment(text), (part) => part.segment);
+
+/**
+ * Draws words bent along an arc (#208), for a Konva Shape: a letter at a
+ * time, each turned to stand on the arc. A fade runs across the label's box
+ * as it does on straight words: each letter is given it moved to where the
+ * letter stands, so the colours run on from one letter to the next.
+ */
+export const drawCurved =
+    (item: Item, ink: string = INK) =>
+    (context: Konva.Context) => {
+        const box = labelBox(item);
+        const arc = arcFor(
+            item.curve,
+            lineWidth(item),
+            item.fontSize,
+            box.width,
+            box.height,
+        );
+
+        if (!arc) {
+            return;
+        }
+
+        const fading = wordsFade(item, ink, box.width, box.height);
+        const spacing = item.letterSpacing ?? 0;
+        const each = lettersOf(oneLine(item));
+
+        context.setAttr(
+            'font',
+            `${labelFontStyle(item)} ${item.fontSize}px ${fontOf(item)}`,
+        );
+        context.setAttr('textBaseline', 'alphabetic');
+        context.setAttr('textAlign', 'center');
+        context.setAttr('letterSpacing', '0px');
+
+        const wide = each.map(
+            (letter) => context.measureText(letter).width + spacing,
+        );
+        const total = wide.reduce((sum, each) => sum + each, 0);
+        // Laid in the middle of the arc, which is as long as the words
+        let along = (arc.radius * arc.turn - total) / 2;
+
+        each.forEach((letter, at) => {
+            const spot = onArc(arc, along + (wide[at] - spacing) / 2);
+
+            context.save();
+            context.translate(spot.x, spot.y);
+            context.rotate(spot.turn);
+
+            if (fading) {
+                // The fade's ends, seen from where this letter stands
+                const cos = Math.cos(-spot.turn);
+                const sin = Math.sin(-spot.turn);
+                const local = (point: { x: number; y: number }) => ({
+                    x: (point.x - spot.x) * cos - (point.y - spot.y) * sin,
+                    y: (point.x - spot.x) * sin + (point.y - spot.y) * cos,
+                });
+                const start = local(fading.start);
+                const end = local(fading.end);
+                const fade = context.createLinearGradient(
+                    start.x,
+                    start.y,
+                    end.x,
+                    end.y,
+                );
+
+                for (let stop = 0; stop < fading.stops.length; stop += 2) {
+                    fade.addColorStop(
+                        Number(fading.stops[stop]),
+                        String(fading.stops[stop + 1]),
+                    );
+                }
+
+                context.setAttr('fillStyle', fade);
+            } else {
+                context.setAttr('fillStyle', ink);
+            }
+
+            context.fillText(letter, 0, 0);
+            context.restore();
+            along += wide[at];
+        });
+    };
 
 /**
  * Draws a rich label, for a Konva Shape: each line's pieces in their own
@@ -471,12 +603,25 @@ export const drawRich =
                   ? (box.height - height) / 2
                   : 0;
 
-        // Words that fade across the label, from their colour to another
-        if (item.colorTo) {
-            const fade = context.createLinearGradient(0, 0, box.width, 0);
+        // Words that fade across the label: to another colour, or through
+        // several, at an angle
+        const fading = wordsFade(item, ink, box.width, box.height);
 
-            fade.addColorStop(0, ink);
-            fade.addColorStop(1, item.colorTo);
+        if (fading) {
+            const fade = context.createLinearGradient(
+                fading.start.x,
+                fading.start.y,
+                fading.end.x,
+                fading.end.y,
+            );
+
+            for (let at = 0; at < fading.stops.length; at += 2) {
+                fade.addColorStop(
+                    Number(fading.stops[at]),
+                    String(fading.stops[at + 1]),
+                );
+            }
+
             context.setAttr('fillStyle', fade);
         } else {
             context.setAttr('fillStyle', ink);

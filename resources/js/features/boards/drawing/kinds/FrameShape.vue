@@ -5,7 +5,7 @@ import { FRAME_TITLE } from '../../canvas/useLabelEditor';
 import type { SlideDecor } from '../../deck/deck';
 import { useSlideDecor } from '../../deck/deck';
 import type { Item } from '../../model/items';
-import { FONT_FAMILIES } from '../../model/items';
+import { FONT_FAMILIES, fontCss } from '../../model/items';
 import { isSketched } from '../../model/sketch';
 import { fontReady } from '../fonts';
 import { DIRECTION, SELECTED, pictured, useItemLook } from '../itemLook';
@@ -139,7 +139,7 @@ const decorLine = (
             fontSize: 18,
             // In its own font once it has come: Arial unless set otherwise
             fontFamily: fontReady(item.fontFamily)
-                ? FONT_FAMILIES[item.fontFamily]
+                ? fontCss(item.fontFamily)
                 : FONT_FAMILIES.sans,
             fontStyle: '600',
             fill: selected ? SELECTED : '#64748b',

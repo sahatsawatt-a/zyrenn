@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Plus, Sparkles, X } from '@lucide/vue';
+import { Sparkles } from '@lucide/vue';
 import { computed } from 'vue';
 import NumberField from '@/components/common/NumberField.vue';
 import RangeField from '@/components/common/RangeField.vue';
@@ -18,10 +18,11 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { Blend, GradientStop, Item } from '@/features/boards/model/items';
-import { hasText } from '@/features/boards/model/items';
+import { hasText, isConnector } from '@/features/boards/model/items';
 import { HUGGING } from '@/features/boards/drawing/labels';
 import { cssPaint } from '@/features/boards/drawing/paint';
 import ColourChip from './ColourChip.vue';
+import FadeStops from './FadeStops.vue';
 
 // How what is chosen is painted beyond its colours: rounded corners, how
 // see-through, a fill or a line that fades, a glow, softening and blending,
@@ -139,35 +140,54 @@ const fade = (on: boolean) =>
             : { gradient: '', gradientStops: [] },
     );
 
-/** One of its colours changed: the first is its fill as well. */
-const recolour = (at: number, colour: string) => {
-    const next = stops.value.map((stop, index) =>
-        index === at ? { ...stop, color: colour } : stop,
-    );
-
+/** Its colours changed: the first is its fill as well. */
+const restop = (next: GradientStop[], recoloured?: number) =>
     emit('update', {
         gradientStops: next,
-        ...(at === 0 ? { fill: colour } : {}),
+        ...(recoloured === 0 ? { fill: next[0].color } : {}),
     });
-};
 
-/** Another colour, halfway between the last two. */
-const addStop = () => {
-    const list = [...stops.value];
-    const last = list[list.length - 1];
-    const before = list[list.length - 2];
+// ------------------------------------------------------------ its words (#208)
+// Only plain words bend: rich ones are laid out line by line
+const bendable = computed(() =>
+    props.selection.every((item) => hasText(item) && !item.rich),
+);
+// Anything but a line between items and a slide can lean
+const leaning = computed(() =>
+    props.selection.every(
+        (item) => !isConnector(item) && item.kind !== 'frame',
+    ),
+);
+const ink = computed(() => first.value.color || '#0f172a');
+const wordsFade = computed(
+    () => !!first.value.colorTo || (first.value.colorStops?.length ?? 0) > 1,
+);
 
-    list.splice(list.length - 1, 0, {
-        at: (before.at + last.at) / 2,
-        color: last.color,
-    });
-    emit('update', { gradientStops: list });
-};
+/** Its words' colours from one end to the other: stops, or colour to colorTo. */
+const wordStops = computed<GradientStop[]>(() =>
+    first.value.colorStops?.length
+        ? first.value.colorStops
+        : [
+              { at: 0, color: ink.value },
+              { at: 1, color: first.value.colorTo || '#06b6d4' },
+          ],
+);
 
-const dropStop = (at: number) =>
-    emit('update', {
-        gradientStops: stops.value.filter((_, index) => index !== at),
-    });
+const fadeWords = (on: boolean) =>
+    emit(
+        'update',
+        on
+            ? { colorStops: wordStops.value, colorTo: '' }
+            : { colorStops: [], colorTo: '' },
+    );
+
+/** The words' fade, as CSS, for the chip at the end of the row. */
+const wordsPreview = computed(
+    () =>
+        `linear-gradient(${first.value.colorAngle ?? 90}deg, ${wordStops.value
+            .map((stop) => `${stop.color} ${stop.at * 100}%`)
+            .join(', ')})`,
+);
 </script>
 
 <template>
@@ -231,59 +251,14 @@ const dropStop = (at: number) =>
                 </div>
                 <!-- Its colours in order, each opened to change; one more
                      added between the last two -->
-                <div
-                    class="flex flex-wrap items-center gap-1"
+                <FadeStops
+                    :stops="stops"
+                    :beside="beside"
+                    of="the fade"
+                    :preview="cssPaint(first)"
                     data-test="look-stops"
-                >
-                    <span
-                        v-for="(stop, at) in stops"
-                        :key="at"
-                        class="relative inline-flex"
-                    >
-                        <ColourChip
-                            :colour="stop.color"
-                            :label="`Colour ${at + 1} of the fade`"
-                            :side="beside"
-                            :swatch="stop.color"
-                            @pick="recolour(at, $event)"
-                        />
-                        <Tip
-                            v-if="
-                                stops.length > 2 &&
-                                at > 0 &&
-                                at < stops.length - 1
-                            "
-                            text="Take this colour out"
-                        >
-                            <button
-                                type="button"
-                                class="bg-background absolute -top-1.5 -right-1.5 rounded-full p-0.5"
-                                aria-label="Take this colour out"
-                                @click="dropStop(at)"
-                            >
-                                <X :size="9" />
-                            </button>
-                        </Tip>
-                    </span>
-                    <Tip
-                        v-if="stops.length < 6"
-                        text="Another colour in the fade"
-                    >
-                        <button
-                            type="button"
-                            class="hover:bg-muted rounded-md border p-1"
-                            aria-label="Another colour in the fade"
-                            data-test="look-add-stop"
-                            @click="addStop"
-                        >
-                            <Plus :size="13" />
-                        </button>
-                    </Tip>
-                    <span
-                        class="inspector-chip ml-auto w-12"
-                        :style="{ background: cssPaint(first) }"
-                    />
-                </div>
+                    @change="restop"
+                />
                 <div
                     v-if="first.gradientType !== 'radial'"
                     class="inspector-segments"
@@ -380,28 +355,92 @@ const dropStop = (at: number) =>
                 />
             </label>
             <label class="inspector-switch">
-                Words fade
+                Italic
                 <Switch
-                    :model-value="!!first.colorTo"
-                    data-test="look-words-fade"
-                    @update:model-value="
-                        emit('update', {
-                            colorTo: $event ? first.colorTo || '#06b6d4' : '',
-                        })
-                    "
+                    :model-value="!!first.italic"
+                    data-test="look-italic"
+                    @update:model-value="emit('update', { italic: $event })"
                 />
             </label>
-            <div v-if="first.colorTo" class="inspector-segments">
-                <ColourChip
-                    :colour="first.colorTo"
-                    label="The colour its words fade to"
-                    :side="beside"
-                    @pick="emit('update', { colorTo: $event })"
+            <label v-if="bendable" class="inspector-slider">
+                <Tip
+                    text="Bend the words along an arc: up like a rainbow, down like a smile"
                 >
-                    To
-                </ColourChip>
+                    <span>Curve</span>
+                </Tip>
+                <RangeField
+                    :model-value="first.curve ?? 0"
+                    label="Curve"
+                    :min="-100"
+                    :max="100"
+                    class="flex-1"
+                    data-test="look-curve"
+                    @update:model-value="emit('update', { curve: $event })"
+                />
+            </label>
+            <div class="inspector-align">
+                <label class="inspector-switch">
+                    Words fade
+                    <Switch
+                        :model-value="wordsFade"
+                        data-test="look-words-fade"
+                        @update:model-value="fadeWords($event)"
+                    />
+                </label>
+                <template v-if="wordsFade">
+                    <FadeStops
+                        :stops="wordStops"
+                        :beside="beside"
+                        of="the words"
+                        :preview="wordsPreview"
+                        data-test="look-word-stops"
+                        @change="
+                            emit('update', { colorStops: $event, colorTo: '' })
+                        "
+                    />
+                    <div class="inspector-segments">
+                        <Tip
+                            v-for="direction in DIRECTIONS"
+                            :key="direction.angle"
+                            :text="direction.title"
+                        >
+                            <button
+                                type="button"
+                                :aria-label="direction.title"
+                                :class="{
+                                    'is-on':
+                                        (first.colorAngle ?? 90) ===
+                                        direction.angle,
+                                }"
+                                :data-test="`look-words-angle-${direction.angle}`"
+                                @click="
+                                    emit('update', {
+                                        colorAngle: direction.angle,
+                                    })
+                                "
+                            >
+                                {{ direction.label }}
+                            </button>
+                        </Tip>
+                    </div>
+                </template>
             </div>
         </template>
+
+        <!-- The whole item leaning sideways, as fast lettering does -->
+        <label v-if="leaning" class="inspector-slider">
+            Slant
+            <RangeField
+                :model-value="first.slant ?? 0"
+                label="Slant"
+                :min="-45"
+                :max="45"
+                unit="°"
+                class="flex-1"
+                data-test="look-slant"
+                @update:model-value="emit('update', { slant: $event })"
+            />
+        </label>
 
         <!-- The rarer ones, kept behind a click: glow, softening, blending,
              and an inside or line of their own transparency -->

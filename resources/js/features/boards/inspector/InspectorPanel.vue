@@ -13,6 +13,8 @@ import SlideSettings from '../deck/SlideSettings.vue';
 import type { PrototypeSettings } from '@/features/prototypes/devices';
 import type { Item } from '../model/items';
 import { hasText, isConnector } from '../model/items';
+import type { ShapeOp } from '../model/outlines';
+import { shapeOpsFor } from '../model/outlines';
 import { hasHeader } from '../model/rows';
 import { designsOf, shapeOf } from '../model/shapes';
 import BoardSettings from './BoardSettings.vue';
@@ -101,6 +103,7 @@ const emit = defineEmits<{
     group: [];
     ungroup: [];
     'save-shape': [];
+    'shape-op': [op: ShapeOp];
     reorder: ['front' | 'back' | 'forward' | 'backward'];
     update: [Partial<Item>];
     turn: [];
@@ -170,6 +173,8 @@ const label = computed(
 );
 
 const symbols = computed(() => props.selection.filter(isSymbol));
+// What a drawing tool can do to them: made paths, or put together (#210)
+const shapeOps = computed(() => shapeOpsFor(props.selection));
 
 // In such a circuit, nothing but what it is built of: parts as they look,
 // the wires between them and the bench under them. Anything else -- a note
@@ -282,6 +287,10 @@ const summary = computed(() => {
                 :grouped="grouped"
                 :savable="savable"
                 :plain="plain"
+                :outlinable="shapeOps.outlinable"
+                :combinable="shapeOps.combinable"
+                :splittable="shapeOps.splittable"
+                @shape-op="emit('shape-op', $event)"
                 @reorder="emit('reorder', $event)"
                 @turn="emit('turn')"
                 @group="emit('group')"
@@ -602,23 +611,6 @@ const summary = computed(() => {
     display: flex;
     flex-direction: column;
     gap: 0.375rem;
-}
-.inspector-chip {
-    width: 1.125rem;
-    height: 1.125rem;
-    flex-shrink: 0;
-    border: 1px solid rgb(0 0 0 / 0.2);
-    border-radius: 999px;
-}
-.inspector-chip.is-none {
-    border: 1px solid var(--border);
-    background: linear-gradient(
-        to top left,
-        transparent calc(50% - 1px),
-        #ef4444 calc(50% - 1px),
-        #ef4444 calc(50% + 1px),
-        transparent calc(50% + 1px)
-    );
 }
 
 .inspector-label {

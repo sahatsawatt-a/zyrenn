@@ -7,6 +7,7 @@ use App\Models\Board\BoardFolder;
 use App\Models\Owner;
 use App\Support\Board\Animations;
 use App\Support\Board\BoardActions;
+use App\Support\Board\BoardFonts;
 use App\Support\Board\BoardItems;
 use App\Support\Board\BoardRows;
 use App\Support\Board\Shapes;
@@ -193,7 +194,12 @@ abstract class BoardTool extends FiledTool
             "{$key}.*.locked" => ['nullable', 'boolean'],
             "{$key}.*.src" => ['nullable', 'string', 'max:200', 'regex:#^(https?://|/drive/files/)#'],
             "{$key}.*.fit" => ['nullable', 'string', 'in:'.implode(',', BoardItems::FITS)],
-            "{$key}.*.fontFamily" => ['nullable', 'string', 'in:'.implode(',', BoardItems::FONTS)],
+            // One of the board's typefaces, or a font of one's own (#211)
+            "{$key}.*.fontFamily" => ['nullable', 'string', function (string $attribute, mixed $value, \Closure $fail) {
+                if (! in_array($value, BoardItems::FONTS, true) && ! preg_match(BoardFonts::PATTERN, (string) $value)) {
+                    $fail('The typeface must be one of '.implode(', ', BoardItems::FONTS).', or "font:<ref_id>" for a font of the space\'s own (get-board lists them).');
+                }
+            }],
             "{$key}.*.padding" => ['nullable', 'numeric', 'between:0,200'],
             "{$key}.*.rich" => ['nullable', 'boolean'],
             "{$key}.*.on" => ['nullable', 'boolean'],
@@ -234,6 +240,13 @@ abstract class BoardTool extends FiledTool
             "{$key}.*.focusY" => ['nullable', 'numeric', 'between:0,1'],
             "{$key}.*.hug" => ['nullable', 'boolean'],
             "{$key}.*.caps" => ['nullable', 'boolean'],
+            "{$key}.*.italic" => ['nullable', 'boolean'],
+            "{$key}.*.curve" => ['nullable', 'numeric', 'between:-100,100'],
+            "{$key}.*.slant" => ['nullable', 'numeric', 'between:-60,60'],
+            "{$key}.*.colorAngle" => ['nullable', 'numeric', 'between:0,360'],
+            "{$key}.*.colorStops" => ['nullable', 'array', 'max:12'],
+            "{$key}.*.colorStops.*.at" => ['required', 'numeric', 'between:0,1'],
+            "{$key}.*.colorStops.*.color" => ['required', 'string', 'max:32'],
             "{$key}.*.gradientType" => ['nullable', 'string', 'in:linear,radial'],
             "{$key}.*.gradientStops" => ['nullable', 'array', 'max:12'],
             "{$key}.*.gradientStops.*.at" => ['required', 'numeric', 'between:0,1'],
@@ -408,7 +421,7 @@ abstract class BoardTool extends FiledTool
             'fill' => $schema->string()->max(32)->description('Fill colour as hex, e.g. "#fde68a", or "transparent" for a shape with nothing behind its words.'),
             'stroke' => $schema->string()->max(32)->description('Outline (or, for a connector, line) colour as hex.'),
             'fontSize' => $schema->number()->description('Label size in board units (16 on shapes, 28 on text).'),
-            'fontFamily' => $schema->string()->enum(BoardItems::FONTS)->description('The label\'s typeface: "sans" (Arial, the default), "serif" (Times New Roman), "mono" (Courier New), or written by hand -- "hand" (Caveat, an easy handwriting) or "marker" (Permanent Marker, bold felt-tip). Thai is written in a Thai hand in both.'),
+            'fontFamily' => $schema->string()->max(40)->description('The label\'s typeface: "sans" (Arial, the default), "serif" (Times New Roman), "mono" (Courier New), "modern" (Inter), "display" (Prompt), "elegant" (Playfair Display), or written by hand -- "hand" (Caveat, an easy handwriting) or "marker" (Permanent Marker, bold felt-tip); Thai in a Thai face of its kind. Or a font of the space\'s own, as "font:<ref_id>" -- get-board lists them under "fonts".'),
             'padding' => $schema->number()->description('Room between the item\'s edge and its label, in board units: 12 on shapes, 0 on text.'),
             'rich' => $schema->boolean()->description('true: the label is light Markdown, a line at a time -- "# " / "## " / "### " headings, "- " bullets, "1. " numbered items, **bold** and *italic*, and a line of "---" for a rule across the item -- so one card can hold a heading and its points. A text item\'s words are then regular weight, not bold.'),
             'align' => $schema->string()->enum(BoardItems::ALIGNS)->description('Where the label sits across the item: left, center or right. Shapes centre it, a text item starts at the left.'),
@@ -467,6 +480,14 @@ abstract class BoardTool extends FiledTool
             'letterSpacing' => $schema->number()->description('Room added after each letter of its words, in board units: 2 to 4 for a small "kicker" label above a title.'),
             'caps' => $schema->boolean()->description('true: its words are shown in capitals, whatever they were typed in.'),
             'colorTo' => $schema->string()->max(32)->description('A second colour its words fade to, left to right, from "color".'),
+            'colorStops' => $schema->array()->items($schema->object([
+                'at' => $schema->number()->required(),
+                'color' => $schema->string()->max(32)->required(),
+            ]))->description('Its words fading through more colours than two, as gradientStops -- a red, yellow, blue logo word.'),
+            'colorAngle' => $schema->number()->description('Which way its words fade, in degrees as CSS writes it: 90 (the default) left to right, 180 top to bottom.'),
+            'italic' => $schema->boolean()->description('true: its words lean, as italic letters do.'),
+            'curve' => $schema->number()->description('Its words bent along an arc, as one line: up like a rainbow (positive) or down like a smile (negative), -100 to 100, 100 nearly a whole circle -- a round badge\'s words.'),
+            'slant' => $schema->number()->description('The whole item leaning sideways, -60 to 60 degrees: positive leans its top to the right, as fast lettering does.'),
             'hug' => $schema->boolean()->description('true: a rect, sticky, pill or process is exactly as tall as its words and padding, growing and shrinking with them. Its height is then worked out, not given.'),
             'poster' => $schema->string()->max(200)->description('For kind "video": a picture shown in its place until it plays -- and in pictures and PDFs of the board. Left out, its first frame (or the one at posterAt).'),
             'posterAt' => $schema->number()->description('For kind "video": the moment, in seconds, shown while it isn\'t playing.'),

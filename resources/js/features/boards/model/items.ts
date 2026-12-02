@@ -168,6 +168,28 @@ export const FONT_FAMILIES: Record<FontFamily, string> = {
     elegant: '"Playfair Display", "Noto Serif Thai"',
 };
 
+/**
+ * A typeface of one's own (#211): a font file in the Drive of the space the
+ * board is in, named by the file's ref_id. Drawn under a family name of its
+ * own (drawing/ownFonts), Arial standing in until it has come.
+ */
+export type OwnFont = `font:${string}`;
+
+/** Which typeface words are in: one of the board's, or one's own. */
+export type Typeface = FontFamily | OwnFont;
+
+export const isOwnFont = (family: string | undefined): family is OwnFont =>
+    !!family?.startsWith('font:');
+
+/** The family name a canvas draws an own font's words in. */
+export const ownFamily = (family: OwnFont) => `zf-${family.slice(5)}`;
+
+/** A typeface as CSS names it: the board's own list, or a font of one's own. */
+export const fontCss = (family: Typeface | undefined): string =>
+    isOwnFont(family)
+        ? `"${ownFamily(family)}", Arial`
+        : (FONT_FAMILIES[family ?? 'sans'] ?? FONT_FAMILIES.sans);
+
 /** The typefaces, as a font picker lists them. */
 export const FONT_CHOICES: { value: FontFamily; label: string }[] = [
     { value: 'sans', label: 'Sans' },
@@ -230,7 +252,7 @@ export type Item = {
     stroke: string;
     text: string;
     fontSize: number;
-    fontFamily: FontFamily;
+    fontFamily: Typeface;
     // Room between a shape's edge and its label, in board units
     padding: number;
     // The label read as light Markdown: # headings, - bullets, **bold**
@@ -337,6 +359,17 @@ export type Item = {
     letterSpacing?: number;
     caps?: boolean;
     colorTo?: string;
+    // Its words fading through more colours than two, and which way: degrees
+    // as CSS writes them, 90 (the default) left to right (#208)
+    colorStops?: GradientStop[];
+    colorAngle?: number;
+    // Its words leaning as italic letters do, and bent along an arc: up
+    // (a rainbow) or down (a smile), -100 to 100, 100 near a whole circle
+    italic?: boolean;
+    curve?: number;
+    // The whole item leaning sideways, in degrees: positive leans its top to
+    // the right, as fast lettering does (#208)
+    slant?: number;
     // A picture filling its box ("cover"): the point of it kept in view,
     // 0 to 1 across and down; left out, the middle
     focusX?: number;

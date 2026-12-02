@@ -4,6 +4,7 @@ namespace App\Support\Board;
 
 use App\Models\Board\Board;
 use App\Support\Chrome\Chrome;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\URL;
 use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
@@ -33,6 +34,9 @@ class BoardRender
 
     /** How long the signed links the browser follows stay good. */
     private const LINK_MINUTES = 5;
+
+    /** How long the page may take to draw a board out as a file, in ms. */
+    private const EXPORT_MS = 60_000;
 
     /**
      * A PNG of one frame, or of the whole board.
@@ -64,6 +68,74 @@ class BoardRender
         }
 
         return $body;
+    }
+
+    /**
+     * A file drawn by the page itself (#207): an SVG of one frame or of the
+     * whole board, or a PNG with nothing behind it -- frames without their
+     * fill and no page under them. The browser opens the board, the page
+     * makes the file from its own drawing and says it back (Chrome's /run).
+     *
+     * @param  array<string, mixed>|null  $frame  the frame item, or null for everything
+     * @param  'svg'|'png'  $format
+     * @param  bool  $clear  nothing behind what is drawn
+     * @param  bool  $outline  an SVG's words as their letters' outlines (#210)
+     *
+     * @throws ConnectionException when the browser can't be reached
+     * @throws RuntimeException when the page made no such file
+     */
+    public static function file(Board $board, ?array $frame, string $format, bool $clear, int $wide = self::PICTURE_WIDTH, bool $outline = false): string
+    {
+        [$width, $height] = self::size($board, $frame, $wide);
+
+        if ($height > self::MOST_PIXELS) {
+            [$width, $height] = self::size($board, $frame, (int) floor($wide * self::MOST_PIXELS / $height));
+        }
+
+        $url = Chrome::at(URL::temporarySignedRoute(
+            'boards.render',
+            now()->addMinutes(self::LINK_MINUTES),
+            array_filter([
+                'board' => $board,
+                'mode' => 'export',
+                'frame' => $frame['id'] ?? null,
+                'format' => $format,
+                'clear' => $clear ? 1 : null,
+                'outline' => $outline ? 1 : null,
+                // The page lays itself out at this size, whatever the window
+                'width' => $width,
+                'height' => $height,
+            ]),
+            absolute: false,
+        ));
+
+        $response = Chrome::post('/run', [
+            'url' => $url,
+            'timeout' => self::EXPORT_MS,
+        ], (int) ceil(self::EXPORT_MS / 1000) + 15);
+
+        $said = json_decode((string) $response->json('result', ''), true);
+        $file = is_array($said) ? ($said['file'] ?? null) : null;
+
+        if (! is_string($file)) {
+            throw new RuntimeException('The board page made no '.strtoupper($format).': '.(is_array($said) ? (string) ($said['error'] ?? 'nothing said') : 'nothing said'));
+        }
+
+        if ($format === 'svg') {
+            if (! str_contains(substr($file, 0, 200), '<svg')) {
+                throw new RuntimeException('The board page answered something that is not an SVG');
+            }
+
+            return $file;
+        }
+
+        $bytes = base64_decode((string) preg_replace('#^data:image/png;base64,#', '', $file), true);
+
+        if ($bytes === false || ! str_starts_with($bytes, "\x89PNG")) {
+            throw new RuntimeException('The board page answered something that is not a PNG');
+        }
+
+        return $bytes;
     }
 
     /**

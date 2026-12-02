@@ -51,6 +51,8 @@ class BoardItems
         'radius', 'opacity', 'gradientAngle', 'focusX', 'focusY', 'posterAt',
         'fillOpacity', 'strokeOpacity', 'strokeAngle',
         'shadowBlur', 'shadowX', 'shadowY', 'shadowOpacity', 'glowSize', 'blur', 'letterSpacing',
+        // Words bent along an arc, which way they fade, and the item leaning (#208)
+        'curve', 'colorAngle', 'slant',
     ];
 
     /**
@@ -62,7 +64,13 @@ class BoardItems
     public const WORDS = ['gradient', 'gradientType', 'strokeGradient', 'shadowColor', 'glow', 'blend', 'colorTo', 'poster', 'notes', 'section'];
 
     /** Fades through more colours than two: each stop where it falls, 0 to 1. */
-    public const STOPS = ['gradientStops', 'strokeStops'];
+    public const STOPS = ['gradientStops', 'strokeStops', 'colorStops'];
+
+    /**
+     * What is said of an item yes or no, kept only when yes: as tall as its
+     * words, its words in capitals, and its words leaning (#208).
+     */
+    public const FLAGS = ['hug', 'caps', 'italic'];
 
     /** How an item can mix with what is under it, as the canvas names them. */
     public const BLENDS = ['source-over', 'multiply', 'screen', 'overlay', 'darken', 'lighten', 'color-dodge', 'soft-light'];

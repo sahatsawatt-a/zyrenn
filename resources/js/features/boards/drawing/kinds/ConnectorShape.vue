@@ -17,7 +17,7 @@ import {
 } from '../../model/connectors';
 import type { HeadPart } from '../../model/connectors';
 import type { Item } from '../../model/items';
-import { FONT_FAMILIES } from '../../model/items';
+import { fontCss } from '../../model/items';
 import { isSketched } from '../../model/sketch';
 import { bumpAt, runsOf, stillOn } from '@/lib/lineHops';
 import type { Hops } from '@/lib/lineHops';
@@ -280,7 +280,7 @@ const lineStroke = (points: number[]) => {
         :config="{
             direction: DIRECTION,
             text: item.text,
-            fontFamily: FONT_FAMILIES[item.fontFamily] ?? 'Arial',
+            fontFamily: fontCss(item.fontFamily),
             x: labelCentre.x - labelWidth(item) / 2,
             y: labelCentre.y - 9,
             // As wide as the chip under it: narrower, a long label wrapped

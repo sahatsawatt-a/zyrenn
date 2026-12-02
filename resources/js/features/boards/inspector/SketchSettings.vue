@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { PenTool } from '@lucide/vue';
 import { computed } from 'vue';
-import type { Hatch, Item, Sketch } from '../model/items';
+import type { FontFamily, Hatch, Item, Sketch } from '../model/items';
 import { HAND_FONTS, hasText } from '../model/items';
 import { isSketchable, isSketched } from '../model/sketch';
 
@@ -52,7 +52,9 @@ const looked = computed(
             (item) => !isSketchable(item) || isSketched(item),
         ) &&
         props.selection.every(
-            (item) => !hasText(item) || HAND_FONTS.includes(item.fontFamily),
+            (item) =>
+                !hasText(item) ||
+                HAND_FONTS.includes(item.fontFamily as FontFamily),
         ),
 );
 </script>

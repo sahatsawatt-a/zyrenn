@@ -152,6 +152,48 @@ export function paint(
 }
 
 /**
+ * How an item's words are painted (#208): their colour, or a fade -- to
+ * `colorTo`, or through `colorStops` -- straight at `colorAngle` (90, the
+ * default, left to right) across the box they are written in.
+ */
+export function wordsPaint(
+    item: Pick<Item, 'colorTo' | 'colorStops' | 'colorAngle'>,
+    ink: string,
+    width: number,
+    height: number,
+): Record<string, unknown> {
+    const fade = wordsFade(item, ink, width, height);
+
+    return fade
+        ? {
+              fill: ink,
+              fillPriority: 'linear-gradient',
+              fillLinearGradientStartPoint: fade.start,
+              fillLinearGradientEndPoint: fade.end,
+              fillLinearGradientColorStops: fade.stops,
+          }
+        : { fill: ink };
+}
+
+/** The fade words are written in, as its two ends and its stops; or none. */
+export function wordsFade(
+    item: Pick<Item, 'colorTo' | 'colorStops' | 'colorAngle'>,
+    ink: string,
+    width: number,
+    height: number,
+) {
+    const stops = stopsOf(item.colorStops, ink, item.colorTo, undefined);
+
+    if (!stops) {
+        return null;
+    }
+
+    const { start, end } = ends(item.colorAngle ?? 90, width, height, 0, 0);
+
+    return { start, end, stops };
+}
+
+/**
  * How an item's line is painted: its colour, or a fade along it -- to
  * `strokeGradient`, or through `strokeStops` -- at `strokeAngle` (90, the
  * default, left to right) across its box; or, for a connector, from its

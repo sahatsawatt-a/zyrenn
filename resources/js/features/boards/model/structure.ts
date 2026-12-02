@@ -4,7 +4,7 @@
 // Where each row lies is worked out in rows.ts, which a connector reads too.
 import type Konva from 'konva';
 import type { Item } from './items';
-import { FONT_FAMILIES } from './items';
+import { fontCss } from './items';
 import {
     headerDepth,
     headerSide,
@@ -58,7 +58,7 @@ export const drawStructure =
     ) =>
     (context: Konva.Context) => {
         const { width, height } = item;
-        const family = FONT_FAMILIES[item.fontFamily] ?? 'Arial';
+        const family = fontCss(item.fontFamily);
         const depth = headerDepth(item);
         const side = headerSide(item);
         const ruled = line && line !== 'transparent';

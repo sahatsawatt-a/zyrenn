@@ -34,6 +34,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('boards/{board}/png', [BoardRenderController::class, 'png'])
         ->middleware('throttle:40,1')
         ->name('boards.png');
+    Route::get('boards/{board}/svg', [BoardRenderController::class, 'svg'])
+        ->middleware('throttle:40,1')
+        ->name('boards.svg');
     Route::resource('board-folders', BoardFolderController::class)
         ->only(['update', 'destroy'])
         ->parameters(['board-folders' => 'folder']);

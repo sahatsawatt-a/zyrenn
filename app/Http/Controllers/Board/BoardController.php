@@ -10,6 +10,7 @@ use App\Models\Board\BoardFolder;
 use App\Models\Owner;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
+use App\Support\Board\BoardFonts;
 use App\Support\FloorPlan\PlanSettings;
 use App\Support\Live\Collab;
 use Illuminate\Http\JsonResponse;
@@ -138,6 +139,8 @@ class BoardController extends Controller
             'plan' => $board->isFloorPlan() ? PlanSettings::merge($board->plan) : null,
             // Which kind it is, for the tools it offers (features/boards/kinds)
             'kind' => $board->kind,
+            // Fonts in its space's Drive, for its font picker (#211)
+            'fonts' => BoardFonts::of($board->owner()),
         ]);
     }
 

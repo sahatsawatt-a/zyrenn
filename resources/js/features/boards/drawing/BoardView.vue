@@ -21,6 +21,8 @@ import { inItsState } from '@/features/boards/model/shapes';
 import { provideBoardTheme } from '@/features/boards/drawing/useBoardTheme';
 import { useImageCache } from '@/features/boards/drawing/useImageCache';
 import { useVideos } from '@/features/boards/drawing/useVideos';
+import { FRAME_TITLE } from '@/features/boards/canvas/useLabelEditor';
+import { stageToSvg } from './exportSvg';
 import BoardFormulae from './BoardFormulae.vue';
 import { planOrder, providePlan } from '@/features/floorplans/context';
 import type { PlanSettings } from '@/features/floorplans/model';
@@ -45,6 +47,11 @@ const props = withDefaults(
         bare?: boolean;
         /** Light whatever the page is: a picture or a PDF is on paper. */
         plain?: boolean;
+        /**
+         * Nothing behind what is drawn: frames without their fill or picture,
+         * and no page under them -- a logo for any background (#207).
+         */
+        clear?: boolean;
         /** Its deck, for what is written on every slide, and its title. */
         deck?: Deck | null;
         title?: string;
@@ -59,6 +66,7 @@ const props = withDefaults(
         padding: 16,
         bare: false,
         plain: false,
+        clear: false,
         deck: null,
         title: '',
         decor: null,
@@ -79,7 +87,23 @@ const wrapper = useTemplateRef<HTMLDivElement>('wrapper');
 const { width, height } = useElementSize(wrapper);
 
 // Items saved by an older board, or written by a client, may be missing fields
-const drawn = computed(() => props.items.map((item) => hydrate(item)));
+const drawn = computed<Item[]>(() =>
+    props.items.map((item) => {
+        const whole = hydrate(item);
+
+        return props.clear && whole.kind === 'frame'
+            ? {
+                  ...whole,
+                  fill: 'transparent',
+                  gradient: '',
+                  gradientStops: [],
+                  stroke: 'transparent',
+                  // No picture behind it either
+                  src: '',
+              }
+            : whole;
+    }),
+);
 
 const byId = computed(
     () => new Map(drawn.value.map((item) => [item.id, item])),
@@ -165,7 +189,7 @@ const view = computed(() => {
     };
 });
 
-const { imageFor, decoded: imagesSeen } = useImageCache();
+const { imageFor, decoded: imagesSeen, settled } = useImageCache();
 
 // The view as a camera, for the formulae laid over it
 const camera = {
@@ -174,6 +198,56 @@ const camera = {
 };
 
 const layer = useTemplateRef<{ getNode: () => Konva.Layer }>('layer');
+const stage = useTemplateRef<{ getNode: () => Konva.Stage }>('stage');
+
+/** The stage, once every picture on it has come and been drawn. */
+const drawnStage = async (): Promise<Konva.Stage | null> => {
+    // Laid out first: until the page has a size, the stage is one pixel
+    for (
+        let frames = 0;
+        frames < 120 && !(width.value && height.value);
+        frames++
+    ) {
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+
+    await settled();
+    await nextTick();
+
+    const node = stage.value?.getNode() ?? null;
+
+    node?.draw();
+
+    return node;
+};
+
+defineExpose({
+    /** What is shown, as an SVG document the size of the view (#207). */
+    svg: async (outline = false): Promise<string | null> => {
+        const node = await drawnStage();
+
+        return node
+            ? stageToSvg(node, {
+                  width: node.width(),
+                  height: node.height(),
+                  outline,
+                  // A frame on its own is shown without its title over it
+                  hide: (shape) => props.bare && shape.name() === FRAME_TITLE,
+              })
+            : null;
+    },
+    /** What is shown as a PNG (a data: address), so many pixels across. */
+    png: async (across: number): Promise<string | null> => {
+        const node = await drawnStage();
+
+        return node
+            ? node.toDataURL({
+                  mimeType: 'image/png',
+                  pixelRatio: across / Math.max(1, node.width()),
+              })
+            : null;
+    },
+});
 
 // Softened items drawn again whenever what is shown changes, as on the canvas
 watch(
@@ -230,13 +304,14 @@ const painted = computed(() =>
     <div
         ref="wrapper"
         class="board-view"
-        :class="{ 'cursor-pointer': hovering }"
+        :class="{ 'cursor-pointer': hovering, 'is-clear': clear }"
         data-test="board-view"
     >
         <p v-if="empty" class="board-view-empty">Nothing on it yet</p>
 
         <Stage
             v-else
+            ref="stage"
             :config="{
                 width: width || 1,
                 height: height || 1,
@@ -291,6 +366,10 @@ const painted = computed(() =>
     height: 100%;
     overflow: hidden;
     background-color: var(--background);
+}
+
+.board-view.is-clear {
+    background-color: transparent;
 }
 
 .board-view-empty {

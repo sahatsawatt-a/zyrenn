@@ -217,7 +217,7 @@ trait FillsItems
             }
         }
 
-        foreach (['hug', 'caps'] as $flag) {
+        foreach (self::FLAGS as $flag) {
             if (is_bool($spec[$flag] ?? null)) {
                 $item[$flag] = $spec[$flag];
             }

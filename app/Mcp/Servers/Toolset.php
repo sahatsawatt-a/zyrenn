@@ -12,6 +12,7 @@ use App\Mcp\Tools\Boards\CreateBoard;
 use App\Mcp\Tools\Boards\CreateCircuit;
 use App\Mcp\Tools\Boards\CreateFloorPlan;
 use App\Mcp\Tools\Boards\DeleteBoard;
+use App\Mcp\Tools\Boards\ExportBoard;
 use App\Mcp\Tools\Boards\GetBoard;
 use App\Mcp\Tools\Boards\GetCircuitBench;
 use App\Mcp\Tools\Boards\GetFloorPlan;
@@ -210,6 +211,7 @@ final class Toolset
         UpdateBoard::class,
         ListMyShapes::class,
         PlaceMyShape::class,
+        ExportBoard::class,
         SaveMyShape::class,
         DeleteBoard::class,
         ListBoardVersions::class,

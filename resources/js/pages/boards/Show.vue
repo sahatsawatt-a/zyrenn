@@ -45,10 +45,13 @@ import {
     png,
     presenter,
     show,
+    svg,
     update,
 } from '@/routes/boards';
 import { presenterChannel } from '@/features/boards/deck/usePresenterLink';
 import PdfPreview from '@/components/media/PdfPreview.vue';
+import type { OwnFontFile } from '@/features/boards/drawing/ownFonts';
+import { registerOwnFonts } from '@/features/boards/drawing/ownFonts';
 import { kind as boardKind } from '@/routes/boards';
 import {
     index as presentationsOwnIndex,
@@ -106,7 +109,11 @@ const props = defineProps<{
         title: string;
         columns: { label: string; type: string }[];
     }[];
+    // Fonts in its space's Drive, for its font picker (#211)
+    fonts?: OwnFontFile[];
 }>();
+
+registerOwnFonts(props.fonts);
 
 // A prototype is drawn here as a board, but is called what it is, and its
 // way back is to its project's prototypes
@@ -327,7 +334,7 @@ function onTitleInput(): void {
 // The server draws the saved board, so anything still unsaved goes first --
 // shared, whatever anyone has drawn that the app has not been handed yet.
 // Shown before it is handed over, the way a note's PDF is (PdfPreview).
-type Format = 'pdf' | 'png';
+type Format = 'pdf' | 'png' | 'svg';
 
 /** What the server is about to draw: the board as everyone has it now. */
 const currentFrames = () =>
@@ -351,6 +358,13 @@ const formats = computed<{ id: Format; label: string; hint: string }[]>(() => [
             ? `A PNG of each of the ${frameCount.value} frame${frameCount.value === 1 ? '' : 's'}`
             : 'A PNG of the whole board',
     },
+    {
+        id: 'svg',
+        label: 'SVG',
+        hint: frameCount.value
+            ? `Vectors, for print and signs: an SVG of each of the ${frameCount.value} frame${frameCount.value === 1 ? '' : 's'}`
+            : 'Vectors, for print and signs: an SVG of the whole board',
+    },
 ]);
 
 const format = ref<Format>('pdf');
@@ -366,6 +380,37 @@ const PICTURE_SIZES = [
 const pictureWidth = ref('1600');
 const sized = () =>
     pictureWidth.value === '1600' ? {} : { width: pictureWidth.value };
+
+// What is behind a picture or an SVG: the board's frames as they are, or
+// nothing -- a logo for any background (#207)
+const BACKGROUNDS = [
+    { value: 'board', label: 'As on the board' },
+    { value: 'none', label: 'None, see-through' },
+];
+const background = ref('board');
+const behind = () => (background.value === 'none' ? { clear: 1 } : {});
+
+// An SVG's words: as words in their typeface, or as the outlines of their
+// letters, needing no font -- what a printer or a sign maker wants (#210)
+const WORDINGS = [
+    { value: 'text', label: 'As words' },
+    { value: 'shapes', label: 'As shapes' },
+];
+const wording = ref('text');
+
+/** A frame, or the whole board, as a picture or an SVG. */
+const fileUrl = (type: 'png' | 'svg', frame?: Item) => {
+    const query = {
+        ...(frame ? { frame: frame.id } : {}),
+        ...(type === 'png' ? sized() : {}),
+        ...(type === 'svg' && wording.value === 'shapes' ? { outline: 1 } : {}),
+        ...behind(),
+    };
+
+    return type === 'svg'
+        ? svg.url(props.board.ref_id, { query })
+        : png.url(props.board.ref_id, { query });
+};
 const previewing = ref(false);
 const deleting = ref(false);
 const drawing = ref('Drawing the board…');
@@ -488,19 +533,26 @@ function onRestored(): void {
  * One frame as a picture. Numbered when it is one of a set, so they list in
  * the order they are presented and two frames of one name stay two files.
  */
-function drawFrame(frame: Item, number?: number): Promise<File> {
+function drawFrame(
+    frame: Item,
+    number?: number,
+    type: 'png' | 'svg' = 'png',
+): Promise<File> {
     const named = frame.text?.trim() || 'Frame';
 
     return fetchExport(
-        png.url(props.board.ref_id, { query: { frame: frame.id, ...sized() } }),
-        `${boardName()} - ${number ? `${number}. ` : ''}${named}.png`,
-        'image/png',
-        `Couldn’t draw “${named}” as a picture.`,
+        fileUrl(type, frame),
+        `${boardName()} - ${number ? `${number}. ` : ''}${named}.${type}`,
+        type === 'svg' ? 'image/svg+xml' : 'image/png',
+        `Couldn’t draw “${named}” as ${type === 'svg' ? 'an SVG' : 'a picture'}.`,
     );
 }
 
 /** Every frame's picture, a couple at a time, in the order they are presented. */
-async function drawFrames(frames: Item[]): Promise<File[]> {
+async function drawFrames(
+    frames: Item[],
+    type: 'png' | 'svg',
+): Promise<File[]> {
     const pictures: File[] = [];
     let next = 0;
     let done = 0;
@@ -511,7 +563,7 @@ async function drawFrames(frames: Item[]): Promise<File[]> {
         while (next < frames.length) {
             const index = next++;
 
-            pictures[index] = await drawFrame(frames[index], index + 1);
+            pictures[index] = await drawFrame(frames[index], index + 1, type);
             done++;
             drawing.value = `Drawing frame ${Math.min(done + 1, frames.length)} of ${frames.length}…`;
         }
@@ -530,17 +582,19 @@ async function printBoard(): Promise<File | File[]> {
     const type = format.value;
     const frames = currentFrames();
 
-    if (type === 'png' && frames.length) {
-        return drawFrames(frames);
+    if (type !== 'pdf' && frames.length) {
+        return drawFrames(frames, type);
     }
 
     return fetchExport(
-        type === 'pdf'
-            ? pdf.url(props.board.ref_id)
-            : png.url(props.board.ref_id, { query: sized() }),
+        type === 'pdf' ? pdf.url(props.board.ref_id) : fileUrl(type),
         `${boardName()}.${type}`,
-        type === 'pdf' ? 'application/pdf' : 'image/png',
-        `Couldn’t draw this board as a ${type.toUpperCase()}.`,
+        {
+            pdf: 'application/pdf',
+            png: 'image/png',
+            svg: 'image/svg+xml',
+        }[type],
+        `Couldn’t draw this board as ${type === 'png' ? 'a' : 'an'} ${type.toUpperCase()}.`,
     );
 }
 
@@ -817,7 +871,7 @@ const statusLabel = computed(() => {
         styles-label="Export as"
         :working="drawing"
         :bundle="bundle"
-        :redraw="pictureWidth"
+        :redraw="`${pictureWidth}-${background}-${wording}`"
         wait-for-choice
     >
         <template #options>
@@ -828,6 +882,22 @@ const statusLabel = computed(() => {
                 label="Size"
                 data-test="board-png-size"
                 :options="PICTURE_SIZES"
+            />
+            <TicketPick
+                v-if="format !== 'pdf'"
+                v-model="background"
+                compact
+                label="Background"
+                data-test="board-export-background"
+                :options="BACKGROUNDS"
+            />
+            <TicketPick
+                v-if="format === 'svg'"
+                v-model="wording"
+                compact
+                label="Words"
+                data-test="board-export-words"
+                :options="WORDINGS"
             />
         </template>
     </PdfPreview>

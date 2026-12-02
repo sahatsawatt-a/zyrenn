@@ -296,6 +296,46 @@ class McpBoardPartsTest extends TestCase
             ->assertHasErrors();
     }
 
+    public function test_words_bend_lean_and_fade_through_colours_and_items_slant()
+    {
+        $board = $this->board();
+
+        UserServer::actingAs($this->user)
+            ->tool(UpdateBoard::class, ['ref_id' => $board->ref_id, 'add_items' => [
+                ['id' => 'badge', 'kind' => 'text', 'text' => 'STORAGE SPACE', 'curve' => -60, 'italic' => true, 'colorAngle' => 180,
+                    'colorStops' => [['at' => 0, 'color' => '#c8102e'], ['at' => 0.5, 'color' => '#ffc20e'], ['at' => 1, 'color' => '#1f6fe0']]],
+                ['id' => 'fast', 'kind' => 'rect', 'text' => 'GPM', 'slant' => 12],
+                ['id' => 'plain', 'kind' => 'text', 'text' => 'Upright'],
+            ]])
+            ->assertOk();
+
+        $items = array_column($board->fresh()->content['items'], null, 'id');
+        $this->assertSame([-60.0, true, 180.0], [(float) $items['badge']['curve'], $items['badge']['italic'], (float) $items['badge']['colorAngle']]);
+        $this->assertSame(['#c8102e', '#ffc20e', '#1f6fe0'], array_column($items['badge']['colorStops'], 'color'));
+        $this->assertSame(12.0, (float) $items['fast']['slant']);
+        // Left out, none of them is there: old boards look as they did
+        $this->assertSame([], array_intersect_key($items['plain'], array_flip(['curve', 'italic', 'slant', 'colorStops', 'colorAngle'])));
+
+        // Read back as sent, and changed by item
+        UserServer::actingAs($this->user)
+            ->tool(GetBoard::class, ['ref_id' => $board->ref_id, 'outline' => false])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('items', fn ($read) => collect($read)->firstWhere('id', 'badge')['curve'] === -60
+                    && collect($read)->firstWhere('id', 'badge')['italic'] === true
+                    && collect($read)->firstWhere('id', 'fast')['slant'] === 12)
+                ->etc());
+
+        UserServer::actingAs($this->user)
+            ->tool(UpdateBoard::class, ['ref_id' => $board->ref_id, 'update_items' => [['id' => 'badge', 'curve' => 30, 'italic' => false]]])
+            ->assertOk();
+        $badge = array_column($board->fresh()->content['items'], null, 'id')['badge'];
+        $this->assertSame([30.0, false], [(float) $badge['curve'], $badge['italic']]);
+
+        UserServer::actingAs($this->user)
+            ->tool(UpdateBoard::class, ['ref_id' => $board->ref_id, 'add_items' => [['kind' => 'text', 'text' => 'x', 'curve' => 150]]])
+            ->assertHasErrors();
+    }
+
     public function test_a_board_open_somewhere_is_changed_item_by_item_in_the_live_copy()
     {
         config(['services.collab.url' => 'http://collab.test', 'services.collab.secret' => 'secret']);

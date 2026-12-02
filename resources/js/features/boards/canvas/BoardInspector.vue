@@ -13,6 +13,7 @@ import type { ProjectTable } from '../inspector/play/tables';
 import type { KindTools } from '../kinds';
 import type { Alignment, Spacing } from '../model/alignment';
 import type { Item } from '../model/items';
+import type { ShapeOp } from '../model/outlines';
 import { isSketched, sketchLook } from '../model/sketch';
 import { restyled } from '../model/styles';
 import {
@@ -74,6 +75,7 @@ const emit = defineEmits<{
     align: [how: Alignment];
     space: [how: Spacing];
     saveShape: [];
+    shapeOp: [op: ShapeOp];
     remove: [];
     turn: [];
     close: [];
@@ -148,6 +150,7 @@ const sketchBoard = async (on: boolean, whole: boolean) => {
         @group="board.group"
         @ungroup="board.ungroup"
         @save-shape="emit('saveShape')"
+        @shape-op="emit('shapeOp', $event)"
         @duplicate="board.duplicate"
         @belong="board.belongTo([...board.selection.value], $event)"
         @remove="emit('remove')"

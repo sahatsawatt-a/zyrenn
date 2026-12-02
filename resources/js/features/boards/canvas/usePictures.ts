@@ -6,14 +6,21 @@ import { isImageFile, isVideoFile, uploadToDrive } from '@/lib/drive';
 import { mermaidImage } from '@/lib/mermaid';
 import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
 import { fitOnBoard } from '../model/geometry';
-import type { Item } from '../model/items';
+import type { Item, ItemKind } from '../model/items';
+import { newId } from '../model/items';
 import { svgSource } from '../drawing/pictures';
+import type { SvgShapes } from '../pen/svgShapes';
+import { svgShapes } from '../pen/svgShapes';
 import { useImageCache } from '../drawing/useImageCache';
 
 type Placer = {
     board: {
-        makeItem: (kind: 'image' | 'video', x: number, y: number) => Item;
+        makeItem: (kind: ItemKind, x: number, y: number) => Item;
         add: (item: Item) => void;
+        /** Several at once, as one step, chosen together. */
+        place: (placed: Item[]) => void;
+        /** Some swapped for others, as one step. */
+        swap: (ids: string[], placed: Item[]) => void;
     };
     /** The middle of what is on screen, in board coordinates. */
     middleOfView: () => { x: number; y: number };
@@ -58,7 +65,117 @@ export function usePictures({ board, middleOfView, editingId }: Placer) {
         importing.value = false;
     };
 
-    const addSvg = (markup: string) => placeImage(svgSource(markup));
+    /** An SVG with more shapes than this lands as one picture. */
+    const MOST_SHAPES = 400;
+
+    /**
+     * An SVG's shapes as board items, grouped, the drawing fitted on the
+     * board as a picture of it would be, in the middle of what is on screen.
+     */
+    const shapesOf = (read: SvgShapes): Item[] => {
+        const fitted = fitOnBoard(read.width, read.height);
+        const scale = fitted.width / Math.max(1, read.width);
+        const middle = middleOfView();
+        const left = middle.x - fitted.width / 2;
+        const top = middle.y - fitted.height / 2;
+        const group = read.shapes.length > 1 ? `g${newId()}` : undefined;
+
+        return read.shapes.map((shape) => {
+            const item = board.makeItem(
+                shape.kind,
+                left + (shape.x ?? 0) * scale,
+                top + (shape.y ?? 0) * scale,
+            );
+
+            Object.assign(item, shape, {
+                x: item.x,
+                y: item.y,
+                width: (shape.width ?? 1) * scale,
+                height: (shape.height ?? 1) * scale,
+                ...(shape.lineWidth !== undefined
+                    ? { lineWidth: shape.lineWidth * scale }
+                    : {}),
+                ...(shape.fontSize !== undefined
+                    ? { fontSize: shape.fontSize * scale }
+                    : {}),
+                ...(group ? { group } : {}),
+            });
+
+            return item;
+        });
+    };
+
+    /** The SVG as one picture, where its shapes are (or would be). */
+    const pictureOf = (markup: string, where?: Item[]) => {
+        const source = svgSource(markup);
+        const middle = middleOfView();
+        const box = where?.length
+            ? {
+                  x: Math.min(...where.map((item) => item.x)),
+                  y: Math.min(...where.map((item) => item.y)),
+              }
+            : {
+                  x: middle.x - source.width / 2,
+                  y: middle.y - source.height / 2,
+              };
+        const item = board.makeItem('image', box.x, box.y);
+
+        Object.assign(item, {
+            src: source.src,
+            width: source.width,
+            height: source.height,
+        });
+
+        return item;
+    };
+
+    /**
+     * An SVG, as shapes that can be changed (#209) -- or, with nothing in it
+     * a board can draw as a shape, too many of them, or asked for, as one
+     * picture. Either way a toast offers the other, as one step.
+     */
+    const addSvg = (markup: string) => {
+        const read = svgShapes(markup);
+
+        if (!read?.shapes.length || read.shapes.length > MOST_SHAPES) {
+            placeImage(svgSource(markup));
+
+            return;
+        }
+
+        const shapes = shapesOf(read);
+
+        board.place(shapes);
+        importing.value = false;
+
+        const asPicture = () => {
+            const picture = pictureOf(markup, shapes);
+
+            board.swap(
+                shapes.map((shape) => shape.id),
+                [picture],
+            );
+            toast('Put on as one picture', {
+                action: {
+                    label: 'Back to shapes',
+                    onClick: () => {
+                        const again = shapesOf(read);
+
+                        board.swap([picture.id], again);
+                        shapes.splice(0, shapes.length, ...again);
+                    },
+                },
+            });
+        };
+
+        toast(
+            `Put on as ${shapes.length === 1 ? 'a shape' : `${shapes.length} shapes`} you can change` +
+                (read.skipped
+                    ? `; ${read.skipped === 1 ? 'one part' : `${read.skipped} parts`} a board can't draw as shapes left out`
+                    : ''),
+            { action: { label: 'Keep as one picture', onClick: asPicture } },
+        );
+    };
 
     /**
      * A Mermaid diagram, put on as a picture: the same light-on-white drawing a
@@ -66,7 +183,10 @@ export function usePictures({ board, middleOfView, editingId }: Placer) {
      */
     const addMermaid = async (source: string) => {
         try {
-            addSvg(await (await mermaidImage(source, 'svg')).text());
+            // A diagram stays one picture: its words sit in boxes of HTML
+            placeImage(
+                svgSource(await (await mermaidImage(source, 'svg')).text()),
+            );
         } catch (error) {
             toast.error(
                 error instanceof Error

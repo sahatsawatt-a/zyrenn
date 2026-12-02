@@ -19,9 +19,18 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type { Align, FontFamily, Item, VerticalAlign } from '../model/items';
-import { FONT_CHOICES, FONT_FAMILIES } from '../model/items';
+import { computed, useTemplateRef } from 'vue';
+import { toast } from 'vue-sonner';
+import { uploadToDrive } from '@/lib/drive';
+import type { Align, Item, Typeface, VerticalAlign } from '../model/items';
+import { FONT_CHOICES, fontCss } from '../model/items';
 import { loadFont } from '../drawing/fonts';
+import {
+    FONT_FILE,
+    fontNameOf,
+    ownFonts,
+    registerOwnFonts,
+} from '../drawing/ownFonts';
 
 // The words written on what is selected: where they sit in it, their type
 // and size, the room round them, and whether they are light Markdown. Shown
@@ -69,13 +78,70 @@ const verticalAligns: {
     },
 ];
 
-const families = FONT_CHOICES;
+// The board's typefaces, then the space's own fonts (#211), and a way to
+// add one: a font file kept in the Drive of the space the board is in
+const ADD_FONT = 'add-font';
+const families = computed<{ value: Typeface; label: string }[]>(() => [
+    ...FONT_CHOICES,
+    ...ownFonts().map((font) => ({
+        value: `font:${font.ref_id}` as Typeface,
+        label: font.name,
+    })),
+]);
+const fontInput = useTemplateRef<HTMLInputElement>('fontInput');
+
+/** A font file chosen: kept in the Drive, and the words set in it. */
+const addFont = async (event: Event) => {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+
+    input.value = '';
+
+    if (!file) {
+        return;
+    }
+
+    if (!FONT_FILE.test(file.name)) {
+        toast.error(
+            'That isn’t a font file: choose a .ttf, .otf, .woff or .woff2',
+        );
+
+        return;
+    }
+
+    try {
+        const kept = await uploadToDrive(file);
+
+        registerOwnFonts([
+            { ref_id: kept.ref_id, name: fontNameOf(kept.name), url: kept.url },
+        ]);
+        await pickFont(`font:${kept.ref_id}`);
+        toast(
+            `${fontNameOf(kept.name)} is kept in the Drive, for this space’s boards`,
+        );
+    } catch {
+        toast.error('Couldn’t keep that font in the Drive');
+    }
+};
+
+/** The menu opened: the space's own fonts fetched, to show each in itself. */
+const showFonts = (open: boolean) => {
+    if (open) {
+        ownFonts().forEach((font) => void loadFont(`font:${font.ref_id}`));
+    }
+};
 
 /**
  * A typeface picked: one the app serves is fetched first, so the label is
  * measured -- and a box hugging its words sized -- in the font itself.
  */
-const pickFont = async (fontFamily: FontFamily) => {
+const pickFont = async (fontFamily: Typeface | typeof ADD_FONT) => {
+    if (fontFamily === ADD_FONT) {
+        fontInput.value?.click();
+
+        return;
+    }
+
     await loadFont(fontFamily);
     emit('update', { fontFamily });
 };
@@ -139,13 +205,14 @@ const onLabelNumber = (
         <div class="inspector-row" data-test="font-config">
             <Select
                 :model-value="label.fontFamily"
-                @update:model-value="pickFont($event as FontFamily)"
+                @update:model-value="pickFont($event as Typeface)"
+                @update:open="showFonts"
             >
                 <SelectTrigger
                     size="sm"
                     class="h-8 min-w-0 flex-1 px-2 text-xs"
                     aria-label="Font"
-                    :style="{ fontFamily: FONT_FAMILIES[label.fontFamily] }"
+                    :style="{ fontFamily: fontCss(label.fontFamily) }"
                     data-test="prop-font"
                     :data-value="label.fontFamily"
                 >
@@ -156,12 +223,26 @@ const onLabelNumber = (
                         v-for="option in families"
                         :key="option.value"
                         :value="option.value"
-                        :style="{ fontFamily: FONT_FAMILIES[option.value] }"
+                        :style="{ fontFamily: fontCss(option.value) }"
                         :data-test="`font-${option.value}`"
                         >{{ option.label }}</SelectItem
                     >
+                    <SelectItem
+                        :value="ADD_FONT"
+                        class="text-muted-foreground"
+                        data-test="font-add"
+                        >Add a font…</SelectItem
+                    >
                 </SelectContent>
             </Select>
+            <input
+                ref="fontInput"
+                type="file"
+                accept=".ttf,.otf,.woff,.woff2"
+                class="hidden"
+                data-test="font-file"
+                @change="addFont"
+            />
             <NumberField
                 :model-value="round(label.fontSize)"
                 label="Text size"

@@ -115,8 +115,8 @@ descriptions.
   get-note, create-note, update-note, edit-note, list-notes, list-folders.
 - Boards: items each of a "kind" -- shapes, sticky notes, text, frames (slides), pictures, videos,
   library shapes, circuit symbols -- laid out for you without x and y; an "arrow" joins items by id.
-  list-boards, get-board ("image": true to see it), create-board, update-board, list-board-folders;
-  the user's own shapes: save-my-shape, place-my-shape, list-my-shapes. Circuits are boards too:
+  list-boards, get-board ("image": true to see it), create-board, update-board, list-board-folders,
+  export-board; the user's own shapes: save-my-shape, place-my-shape, list-my-shapes. Circuits are boards too:
   create-circuit, get-circuit-bench, circuit-as-diagram.
 - Tables: columns of one kind each, rows keyed by column label. list-tables, get-table, create-table,
   update-table, list-table-folders.
