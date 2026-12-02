@@ -403,10 +403,14 @@ await runBoard('/demo/konva', async (ctx) => {
             .locator('img')
             .getAttribute('src');
 
+    /**
+     * The copy the Drive listed first when the editor was opened: the editor
+     * is a page of its own, so the list is gone while it is open.
+     */
+    let before = null;
+
     /** Saves the edit, and answers with the copy the Drive then lists for it. */
     const saveCopy = async () => {
-        const before = await newest();
-
         await byTest('photo-save').click();
         await byTest('photo-editor').waitFor({ state: 'detached' });
 
@@ -424,6 +428,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await card('quarters.png')
         .getByRole('button', { name: 'File actions' })
         .click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
 
@@ -495,6 +500,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await card('quarters.png')
         .getByRole('button', { name: 'File actions' })
         .click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
 
@@ -541,6 +547,7 @@ await runBoard('/demo/konva', async (ctx) => {
         .first();
     await markedCard.hover();
     await markedCard.getByRole('button', { name: 'File actions' }).click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
     await byTest('photo-tab-mark').click();
@@ -561,7 +568,8 @@ await runBoard('/demo/konva', async (ctx) => {
                 .locator('[role="group"][data-test^="mark-"]')
                 .count()} handles`,
     );
-    await page.keyboard.press('Escape');
+    // A page of its own: Back leaves it (Escape is the editor's)
+    await byTest('photo-close').click();
     await byTest('photo-editor').waitFor({ state: 'detached' });
 
     // ---- straightened, cut to a circle, and saved smaller ----
@@ -570,6 +578,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await card('quarters.png')
         .getByRole('button', { name: 'File actions' })
         .click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
     await byTest('straighten').evaluate((input) => {
@@ -628,6 +637,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await reopen(page);
     await card(large).hover();
     await card(large).getByRole('button', { name: 'File actions' }).click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
     await byTest('save-size').click();
@@ -676,6 +686,7 @@ await runBoard('/demo/konva', async (ctx) => {
     await card('quarters.png')
         .getByRole('button', { name: 'File actions' })
         .click();
+    before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
     await byTest('photo-save-as').click();

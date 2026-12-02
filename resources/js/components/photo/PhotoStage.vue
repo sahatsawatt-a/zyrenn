@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
-import { computed, ref } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { X } from '@lucide/vue';
 import type { Hidden, Histogram, PhotoEdit, Size } from '@/lib/photo';
 import {
@@ -51,6 +51,8 @@ const props = defineProps<{
     mime?: string | null;
     /** A histogram of the picture is being looked at. */
     measure?: boolean;
+    /** How much larger than fitting the stage it is shown: 1 fits; more scrolls. */
+    zoom?: number;
 }>();
 const edit = defineModel<PhotoEdit>('edit', { required: true });
 /** The mark chosen, by its place: the editor's list shows it too. */
@@ -62,6 +64,8 @@ const emit = defineEmits<{
     compare: [holding: boolean];
     /** How its pixels are spread, as it is now. */
     measured: [histogram: Histogram];
+    /** Screen pixels to a picture's pixel when it fits the stage: zoom is counted from it. */
+    fit: [scale: number];
 }>();
 
 /** With no boxes to handle on Adjust, holding the picture itself shows the original. */
@@ -97,13 +101,40 @@ const bandSize = ref({ width: 0, height: 0 });
 const keySide = computed(() => edit.value.keyPlace === 'side');
 
 /** The whole turned picture's size on screen: larger when only the crop is shown. */
-const shown = computed(() => {
-    const scale = Math.min(
+const fitScale = computed(() =>
+    Math.min(
         (stageWidth.value - 32 - (keySide.value ? bandSize.value.width : 0)) /
             (turned.value.width * kept.value.width),
         (stageHeight.value - 32 - (keySide.value ? 0 : bandSize.value.height)) /
             (turned.value.height * kept.value.height),
-    );
+    ),
+);
+
+watch(fitScale, (scale) => scale > 0 && emit('fit', scale), {
+    immediate: true,
+});
+
+// Zoomed, what was in the middle stays in the middle
+watch(
+    () => props.zoom ?? 1,
+    async () => {
+        const box = stage.value;
+
+        if (!box) {
+            return;
+        }
+
+        const across = (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth;
+        const down = (box.scrollTop + box.clientHeight / 2) / box.scrollHeight;
+        await nextTick();
+        box.scrollLeft = across * box.scrollWidth - box.clientWidth / 2;
+        box.scrollTop = down * box.scrollHeight - box.clientHeight / 2;
+    },
+    { flush: 'pre' },
+);
+
+const shown = computed(() => {
+    const scale = fitScale.value * Math.max(1, props.zoom ?? 1);
 
     return {
         width: Math.max(1, turned.value.width * scale),
@@ -181,10 +212,12 @@ const seenThrough = computed(() => ({
 <template>
     <div
         ref="stage"
-        class="photo-stage relative flex size-full items-center justify-center overflow-hidden rounded-md"
+        class="photo-stage relative flex size-full rounded-md"
+        :class="(zoom ?? 1) > 1 ? 'overflow-auto' : 'overflow-hidden'"
     >
+        <!-- In the middle while it fits; larger, scrolled about -->
         <div
-            class="flex"
+            class="m-auto flex shrink-0 p-4"
             :class="keySide ? 'flex-row items-start' : 'flex-col items-center'"
         >
             <div

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import {
+    ArrowLeft,
     Crop,
     LoaderCircle,
     Pause,
@@ -9,19 +10,13 @@ import {
     Type,
     Undo2,
     Volume2,
+    X,
 } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import Tip from '@/components/common/Tip.vue';
+import WorkspaceShell from '@/components/common/WorkspaceShell.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
 import DriveFileDialog from '@/features/chat/components/DriveFileDialog.vue';
 import { driveRefOf } from '@/lib/drive';
 import type { DriveFile } from '@/lib/drive';
@@ -49,9 +44,15 @@ import { useMediaSave } from './useMediaSave';
 // The video editor: a Drive video cut, joined with others, framed, worded
 // and scored, played here as it will be, then made by the video service into
 // the Drive -- as a copy, or in this video's place, the original kept beside
-// it either way. One tool open at a time, as in the photo editor.
+// it either way. One tool open at a time, as in the photo editor; it takes
+// the whole page, or the whole screen over where it was opened, as the photo
+// editor does (WorkspaceShell).
 
-const props = defineProps<{ src: string }>();
+const props = defineProps<{
+    src: string;
+    /** A page of its own, rather than over the one it was opened from. */
+    page?: boolean;
+}>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{
     /** The video made: where it is, and its Drive file. */
@@ -233,195 +234,62 @@ const { saveAs, render, saving, save } = useMediaSave(
 </script>
 
 <template>
-    <Dialog v-model:open="open">
-        <DialogContent
-            class="max-h-[96dvh] overflow-y-auto sm:max-w-5xl"
-            data-test="video-editor"
-            @keydown="onKey"
+    <WorkspaceShell
+        v-model:open="open"
+        :page="page"
+        :title="isVideo ? 'Edit video' : 'Edit sound'"
+        :description="
+            isVideo
+                ? 'Cut it, join others to it, put words on it, frame it and give it music. The original stays in your Drive.'
+                : 'Cut it, join others to it, make it louder or softer, fade it and put music under it. The original stays in your Drive.'
+        "
+        data-test="video-editor"
+        @keydown="onKey"
+    >
+        <!-- Leaving, its name, undoing, and keeping it -->
+        <header
+            class="flex h-12 shrink-0 items-center gap-1 border-b px-2"
+            data-test="video-top"
         >
-            <DialogHeader>
-                <DialogTitle>{{
-                    isVideo ? 'Edit video' : 'Edit sound'
-                }}</DialogTitle>
-                <DialogDescription>
-                    {{
-                        isVideo
-                            ? 'Cut it, join others to it, put words on it, frame it and give it music.'
-                            : 'Cut it, join others to it, make it louder or softer, fade it and put music under it.'
-                    }}
-                    The original stays in your Drive.
-                </DialogDescription>
-            </DialogHeader>
-
-            <div
-                v-if="loading || problem || !edit"
-                class="bg-muted flex h-64 items-center justify-center rounded-md text-sm"
-            >
-                <LoaderCircle
-                    v-if="loading"
-                    class="text-muted-foreground size-6 animate-spin"
-                />
-                <span v-else class="text-destructive">{{ problem }}</span>
+            <Tip :text="page ? 'Back' : 'Close (Esc)'">
+                <Button
+                    variant="ghost"
+                    size="icon"
+                    :aria-label="page ? 'Back' : 'Close'"
+                    data-test="video-close"
+                    @click="open = false"
+                >
+                    <ArrowLeft v-if="page" class="size-4" />
+                    <X v-else class="size-4" />
+                </Button>
+            </Tip>
+            <div class="mr-2 min-w-0">
+                <p class="text-sm leading-tight font-medium">
+                    {{ isVideo ? 'Edit video' : 'Edit sound' }}
+                </p>
+                <p
+                    class="text-muted-foreground max-w-[30vw] truncate text-xs leading-tight"
+                >
+                    {{ opened?.name ?? '' }}
+                </p>
             </div>
+            <Tip text="Undo (Ctrl+Z)">
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    aria-label="Undo"
+                    :disabled="!steps.length"
+                    data-test="video-undo"
+                    @click="undo"
+                >
+                    <Undo2 class="size-4" />
+                </Button>
+            </Tip>
 
-            <template v-else>
-                <div class="flex min-w-0 flex-col gap-4 md:flex-row">
-                    <!-- What it will be, and where in it -->
-                    <div class="flex min-w-0 flex-col gap-2 md:flex-1">
-                        <div
-                            class="h-[min(38dvh,320px)] shrink-0 md:h-[min(52vh,440px)]"
-                        >
-                            <MediaPreview
-                                v-model:time="time"
-                                v-model:playing="playing"
-                                :edit="edit"
-                                :videos="videos"
-                            />
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <Tip
-                                :text="
-                                    playing ? 'Pause (Space)' : 'Play (Space)'
-                                "
-                            >
-                                <Button
-                                    size="icon-sm"
-                                    variant="outline"
-                                    :aria-label="playing ? 'Pause' : 'Play'"
-                                    data-test="video-play"
-                                    @click="playing = !playing"
-                                >
-                                    <Pause v-if="playing" />
-                                    <Play v-else />
-                                </Button>
-                            </Tip>
-                            <span
-                                class="text-muted-foreground text-xs tabular-nums"
-                                data-test="video-time"
-                                >{{ clock(time, true) }} /
-                                {{ clock(length, true) }}</span
-                            >
-                            <span class="flex-1" />
-                            <Tip text="Cut in two at the playhead (S)">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    data-test="video-split"
-                                    @click="split"
-                                >
-                                    <Scissors />
-                                    <span class="hidden sm:inline">Split</span>
-                                </Button>
-                            </Tip>
-                            <Tip text="Join another video or sound after these">
-                                <Button
-                                    size="sm"
-                                    variant="outline"
-                                    data-test="video-add"
-                                    @click="picking = 'video'"
-                                >
-                                    <Plus />
-                                    <span class="hidden sm:inline">Add</span>
-                                </Button>
-                            </Tip>
-                            <Tip text="Undo (Ctrl+Z)">
-                                <Button
-                                    size="icon-sm"
-                                    variant="ghost"
-                                    aria-label="Undo"
-                                    :disabled="!steps.length"
-                                    data-test="video-undo"
-                                    @click="undo"
-                                >
-                                    <Undo2 />
-                                </Button>
-                            </Tip>
-                        </div>
-                        <MediaTimeline
-                            :edit="edit"
-                            :videos="videos"
-                            :time="time"
-                            :chosen="chosen"
-                            :chosen-words="chosenWords"
-                            @seek="time = $event"
-                            @choose="chosen = $event"
-                            @choose-words="chooseWords"
-                        />
-                    </div>
-
-                    <!-- One tool at a time -->
-                    <div
-                        class="flex min-w-0 flex-col gap-3 md:max-h-[min(70vh,600px)] md:w-72 md:shrink-0 md:overflow-y-auto md:pr-1"
-                    >
-                        <div
-                            class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1"
-                            role="tablist"
-                            aria-label="Tools"
-                        >
-                            <button
-                                v-for="each in tools"
-                                :key="each.id"
-                                type="button"
-                                role="tab"
-                                class="relative flex flex-col items-center gap-0.5 rounded-md py-1.5 text-xs"
-                                :class="
-                                    tool === each.id
-                                        ? 'bg-background font-medium shadow-sm'
-                                        : 'text-muted-foreground hover:text-foreground'
-                                "
-                                :aria-selected="tool === each.id"
-                                :data-test="`video-tab-${each.id}`"
-                                @click="tool = each.id"
-                            >
-                                <component :is="each.icon" class="size-4" />
-                                {{ each.label }}
-                                <span
-                                    v-if="
-                                        each.id === 'words' && edit.texts.length
-                                    "
-                                    class="bg-primary text-primary-foreground absolute top-0.5 right-1 rounded-full px-1 text-[9px] leading-tight"
-                                    >{{ edit.texts.length }}</span
-                                >
-                            </button>
-                        </div>
-
-                        <MediaCutTool
-                            v-show="tool === 'cut'"
-                            v-model:edit="edit"
-                            v-model:chosen="chosen"
-                            v-model:time="time"
-                            :videos="videos"
-                            :is-video="isVideo"
-                        />
-                        <MediaWordsTool
-                            v-show="tool === 'words'"
-                            v-model:edit="edit"
-                            v-model:chosen-words="chosenWords"
-                            :time="time"
-                        />
-                        <MediaFrameTool
-                            v-show="tool === 'frame'"
-                            v-model:edit="edit"
-                        />
-                        <MediaSoundTool
-                            v-show="tool === 'sound'"
-                            v-model:edit="edit"
-                            :videos="videos"
-                            :chosen="chosen"
-                            @music="picking = 'music'"
-                        />
-                        <MediaExportTool
-                            v-model:edit="edit"
-                            :is-video="isVideo"
-                        />
-                    </div>
-                </div>
-            </template>
-
-            <DialogFooter class="flex-row flex-wrap items-center gap-2">
+            <div class="ml-auto flex min-w-0 items-center gap-2">
                 <p
                     v-if="render"
-                    class="text-muted-foreground flex flex-1 items-center gap-2 text-xs"
+                    class="text-muted-foreground hidden items-center gap-2 text-xs sm:flex"
                     data-test="video-making"
                 >
                     <LoaderCircle class="size-4 animate-spin" />
@@ -431,12 +299,6 @@ const { saveAs, render, saving, save } = useMediaSave(
                             : 'Waiting its turn…'
                     }}
                 </p>
-                <Button
-                    variant="outline"
-                    class="flex-1 sm:flex-none"
-                    @click="open = false"
-                    >Cancel</Button
-                >
                 <MediaSaveButton
                     v-model:save-as="saveAs"
                     :ready="!!edit"
@@ -444,9 +306,164 @@ const { saveAs, render, saving, save } = useMediaSave(
                     :saving="saving"
                     @save="save"
                 />
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
+            </div>
+        </header>
+
+        <div
+            v-if="loading || problem || !edit"
+            class="flex min-h-0 flex-1 items-center justify-center text-sm"
+        >
+            <LoaderCircle
+                v-if="loading"
+                class="text-muted-foreground size-6 animate-spin"
+            />
+            <span v-else class="text-destructive">{{ problem }}</span>
+        </div>
+
+        <div
+            v-else
+            class="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden"
+        >
+            <!-- What it will be, where in it, and its pieces in time -->
+            <div class="flex min-w-0 flex-col md:min-h-0 md:flex-1">
+                <div
+                    class="bg-muted/40 h-[40dvh] shrink-0 p-2 md:h-auto md:min-h-0 md:flex-1 md:p-4"
+                >
+                    <MediaPreview
+                        v-model:time="time"
+                        v-model:playing="playing"
+                        :edit="edit"
+                        :videos="videos"
+                    />
+                </div>
+                <div class="shrink-0 space-y-2 border-t p-2 md:p-3">
+                    <div class="flex items-center gap-1.5">
+                        <Tip :text="playing ? 'Pause (Space)' : 'Play (Space)'">
+                            <Button
+                                size="icon-sm"
+                                variant="outline"
+                                :aria-label="playing ? 'Pause' : 'Play'"
+                                data-test="video-play"
+                                @click="playing = !playing"
+                            >
+                                <Pause v-if="playing" />
+                                <Play v-else />
+                            </Button>
+                        </Tip>
+                        <span
+                            class="text-muted-foreground text-xs tabular-nums"
+                            data-test="video-time"
+                            >{{ clock(time, true) }} /
+                            {{ clock(length, true) }}</span
+                        >
+                        <span class="flex-1" />
+                        <Tip text="Cut in two at the playhead (S)">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                data-test="video-split"
+                                @click="split"
+                            >
+                                <Scissors />
+                                <span class="hidden sm:inline">Split</span>
+                            </Button>
+                        </Tip>
+                        <Tip text="Join another video or sound after these">
+                            <Button
+                                size="sm"
+                                variant="outline"
+                                data-test="video-add"
+                                @click="picking = 'video'"
+                            >
+                                <Plus />
+                                <span class="hidden sm:inline">Add</span>
+                            </Button>
+                        </Tip>
+                    </div>
+                    <MediaTimeline
+                        :edit="edit"
+                        :videos="videos"
+                        :time="time"
+                        :chosen="chosen"
+                        :chosen-words="chosenWords"
+                        @seek="time = $event"
+                        @choose="chosen = $event"
+                        @choose-words="chooseWords"
+                    />
+                </div>
+            </div>
+
+            <!-- One tool at a time, and how it is made -->
+            <div
+                class="flex min-w-0 shrink-0 flex-col gap-3 border-t p-3 md:min-h-0 md:w-80 md:overflow-y-auto md:border-t-0 md:border-l"
+            >
+                <div
+                    class="bg-muted grid grid-cols-4 gap-1 rounded-lg p-1"
+                    role="tablist"
+                    aria-label="Tools"
+                >
+                    <button
+                        v-for="each in tools"
+                        :key="each.id"
+                        type="button"
+                        role="tab"
+                        class="relative flex flex-col items-center gap-0.5 rounded-md py-1.5 text-xs"
+                        :class="
+                            tool === each.id
+                                ? 'bg-background font-medium shadow-sm'
+                                : 'text-muted-foreground hover:text-foreground'
+                        "
+                        :aria-selected="tool === each.id"
+                        :data-test="`video-tab-${each.id}`"
+                        @click="tool = each.id"
+                    >
+                        <component :is="each.icon" class="size-4" />
+                        {{ each.label }}
+                        <span
+                            v-if="each.id === 'words' && edit.texts.length"
+                            class="bg-primary text-primary-foreground absolute top-0.5 right-1 rounded-full px-1 text-[9px] leading-tight"
+                            >{{ edit.texts.length }}</span
+                        >
+                    </button>
+                </div>
+
+                <MediaCutTool
+                    v-show="tool === 'cut'"
+                    v-model:edit="edit"
+                    v-model:chosen="chosen"
+                    v-model:time="time"
+                    :videos="videos"
+                    :is-video="isVideo"
+                />
+                <MediaWordsTool
+                    v-show="tool === 'words'"
+                    v-model:edit="edit"
+                    v-model:chosen-words="chosenWords"
+                    :time="time"
+                />
+                <MediaFrameTool v-show="tool === 'frame'" v-model:edit="edit" />
+                <MediaSoundTool
+                    v-show="tool === 'sound'"
+                    v-model:edit="edit"
+                    :videos="videos"
+                    :chosen="chosen"
+                    @music="picking = 'music'"
+                />
+                <MediaExportTool v-model:edit="edit" :is-video="isVideo" />
+                <p
+                    v-if="render"
+                    class="text-muted-foreground flex items-center gap-2 text-xs sm:hidden"
+                >
+                    <LoaderCircle class="size-4 animate-spin" />
+                    {{
+                        render.state === 'making'
+                            ? `Making it… ${Math.round((render.done ?? 0) * 100)}%`
+                            : 'Waiting its turn…'
+                    }}
+                </p>
+            </div>
+        </div>
+    </WorkspaceShell>
 
     <DriveFileDialog
         v-model:open="pickOpen"

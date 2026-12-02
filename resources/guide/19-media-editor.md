@@ -11,8 +11,10 @@ The Media editor cuts, joins, captions and scores videos and sounds, and edits p
 ## In short
 
 - **Media editor** in the menu lists your videos, sounds and photos.
-- The same editor opens from a file in the Drive, or from a video in a note.
+- A file opens in its editor on a page of its own; **Back**, at the top left, returns to the list.
+- The same editor opens from a file in the Drive, or from a video in a note, filling the screen.
 - **Edited** shows what you've already made.
+- The **Graphics** tab holds designs made from nothing or a template: posts, stories, slides, pages of A4. See [Graphics](/guide/media-editor/graphics).
 - Your original isn't changed unless you choose to replace it.
 
 No files yet? **Add them in the Drive**. See [Files and folders](/guide/drive/files-and-folders).
@@ -32,6 +34,12 @@ A video among the pieces makes an MP4. Sounds alone make an M4A. A sound placed 
 
 - **A title card** is words on a plain background, shown between pieces: in **Cut**, choose a piece and press **Add a title card after this**, then set **Its words** and how long it's **Shown for** (up to 10 seconds). It shows on the timeline and in the preview like any piece.
 - **Films of different shapes**, such as a phone's upright film beside a desktop's wide one, can each be shown whole instead of cut to fill the shape: in **Frame**, turn on **Fit each film whole, on a background** and choose its colour. Title cards are drawn on the same colour.
+
+## Around the video
+
+- **At the top:** its name, **Undo**, and saving at the right; while it is being made, how far along it is.
+- **In the middle:** the preview, with play, **Split** and **Add** under it, then the timeline.
+- **On the right:** the tools, **Cut**, **Words**, **Frame** and **Sound**, one at a time, and how it is made.
 
 ## Save it
 

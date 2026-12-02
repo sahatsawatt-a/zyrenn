@@ -13,6 +13,8 @@ use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseFolder;
+use App\Models\Graphic\BrandKit;
+use App\Models\Graphic\Graphic;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
@@ -27,6 +29,7 @@ use App\Models\Table\TableFolder;
 use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowFolder;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * An Owner's notes, boards, tables, trips, saved places, Drive, connections and workflows, reached through its own column
@@ -192,6 +195,22 @@ trait OwnsContent
     public function designFolders(): HasMany
     {
         return $this->hasMany(DesignFolder::class);
+    }
+
+    /**
+     * @return HasMany<Graphic, $this>
+     */
+    public function graphics(): HasMany
+    {
+        return $this->hasMany(Graphic::class);
+    }
+
+    /**
+     * @return HasOne<BrandKit, $this>
+     */
+    public function brandKit(): HasOne
+    {
+        return $this->hasOne(BrandKit::class);
     }
 
     /**

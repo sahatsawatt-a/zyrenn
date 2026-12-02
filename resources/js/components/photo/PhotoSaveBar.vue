@@ -34,6 +34,8 @@ const props = defineProps<{
     opened: string | null;
     /** Saving puts it in place of the one opened. */
     replacing: boolean;
+    /** In an editor's side panel: one above another, and no Cancel -- the editor closes itself. */
+    narrow?: boolean;
 }>();
 const edit = defineModel<PhotoEdit>('edit', { required: true });
 /** Kept as a new picture, or in place of the one opened. */
@@ -77,10 +79,11 @@ const sizeLabel = (maxSide: number) => {
             :mime="mime"
             @settle="emit('settle')"
         />
-        <div class="flex flex-wrap gap-2 sm:flex-nowrap">
+        <div class="flex flex-wrap gap-2" :class="!narrow && 'sm:flex-nowrap'">
             <Select v-model="saveSize">
                 <SelectTrigger
-                    class="w-full sm:w-44"
+                    class="w-full"
+                    :class="!narrow && 'sm:w-44'"
                     aria-label="Size to save at"
                     data-test="save-size"
                 >
@@ -107,15 +110,17 @@ const sizeLabel = (maxSide: number) => {
                 </SelectContent>
             </Select>
             <Button
+                v-if="!narrow"
                 variant="outline"
                 class="flex-1 sm:flex-none"
                 @click="emit('cancel')"
                 >Cancel</Button
             >
             <!-- Save, and beside it how: as a new picture, or in this one's place -->
-            <div class="flex flex-1 sm:flex-none">
+            <div class="flex flex-1" :class="!narrow && 'sm:flex-none'">
                 <Button
-                    class="flex-1 rounded-r-none sm:flex-none"
+                    class="flex-1 rounded-r-none"
+                    :class="!narrow && 'sm:flex-none'"
                     :disabled="!ready || !changed || saving"
                     data-test="photo-save"
                     @click="emit('save')"

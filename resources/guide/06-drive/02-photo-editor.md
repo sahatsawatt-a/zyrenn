@@ -2,13 +2,24 @@
 
 **Where to find it:** Menu > **Drive** > the three dots on a picture's card > **Edit photo**. In a note, point at the picture and press the sliders button in the small bar that appears over it. On a board, select the picture and press **Edit photo** in the panel that opens for it.
 
-**Edit photo** opens the photo editor. What you change is saved as a new file beside the original, which stays as it was, so you can always go back to it.
+**Edit photo** opens the photo editor. From the Drive or the [Media editor](/guide/media-editor) it takes a page of its own; **Back**, at the top left, goes back to where you were. From a note, a board, a chat or the picture viewer it fills the whole screen over what you were doing, which waits underneath; **Close** (or Esc) puts it away.
+
+What you change is saved as a new file beside the original, which stays as it was, so you can always go back to it.
+
+## Around the picture
+
+- **At the top:** the picture's name, **Undo**, **Redo** and **Reset to original**; then **Hold to compare** and the zoom.
+- **Zoom:** **+** and **−** zoom in and out, the percentage shows each of its pixels at the screen's own size, and the last button fits it again. Ctrl and the mouse wheel zoom too, as do Ctrl+=, Ctrl+− and Ctrl+0. Zoomed in, scroll to move about it.
+- **Down the left:** the tools, **Crop**, **Adjust**, **Hide**, **Mark** and **Layers**, one at a time.
+- **On the right:** what the tool in hand does, and under it how to save.
+
+On a phone, the tools sit under the picture, which stays at the top while you scroll through what is under them.
 
 ![The photo editor, with its tools beside the picture](/images/guide/drive-photo.png)
 
 ## Crop
 
-Open the **Crop** tab. The tabs, **Crop**, **Adjust**, **Hide** and **Mark**, are in a row above the tools, at the right of the picture (above it on a narrow screen). Drag the corners, or choose a size under **Ratio and shape**: **Free**, the **Original**'s, **1:1**, **4:3**, **3:4**, **16:9** or **9:16**. Choose a shape too: a **Rectangle**, **Rounded** corners, or a **Circle**, for a face in a profile picture.
+Open the **Crop** tool. Drag the corners, or choose a size under **Ratio and shape**: **Free**, the **Original**'s, **1:1**, **4:3**, **3:4**, **16:9** or **9:16**. Choose a shape too: a **Rectangle**, **Rounded** corners, or a **Circle**, for a face in a profile picture.
 
 ## Turn and straighten
 
@@ -16,17 +27,17 @@ Still in the **Crop** tab, **Turn & flip** turns it a quarter left or right, or 
 
 ## Hide part of it
 
-Open the **Hide** tab. Cover a face, a number plate or a password: press **Blur**, **Pixelate** or **Black box** to put a box on the picture, then drag it over what you want to cover. A black box hides text for certain; a blur may not.
+Open the **Hide** tool. Cover a face, a number plate or a password: press **Blur**, **Pixelate** or **Black box** to put a box on the picture, then drag it over what you want to cover. A black box hides text for certain; a blur may not.
 
 ## Looks, light and colour
 
-In the **Adjust** tab, **Looks** are ready-made styles to start from. Under them, **Light & colour** sets **Brightness**, **Contrast**, **Saturation**, **Warmth** and a **Vignette**, darker at the edges.
+In the **Adjust** tool, **Looks** are ready-made styles to start from. Under them, **Light & colour** sets **Brightness**, **Contrast**, **Saturation**, **Warmth** and a **Vignette**, darker at the edges.
 
 Under those, the **Expert** fold holds finer controls: exposure, curves and levels, colour by hue, sharpening and noise. They are in [Expert photo controls](/guide/drive/photo-expert).
 
 ## Number, label and point at things
 
-Open the **Mark** tab, the last of the four tabs. Use it to explain a picture: number the parts of a gadget, name them, or point at one. The marks are drawn onto the picture you save. The original is not touched.
+Open the **Mark** tool, the last of the four. Use it to explain a picture: number the parts of a gadget, name them, or point at one. The marks are drawn onto the picture you save. The original is not touched.
 
 - **Add a mark** has three buttons. **Number** puts a numbered dot on the picture, counting 1, 2, 3 in the order you add them. **Label** puts a small tag with words you write; it starts as "Label". **Arrow** puts an arrow, for pointing.
 - Drag a mark to move it, or drag the dot it points at to change where it points.
@@ -35,6 +46,102 @@ Open the **Mark** tab, the last of the four tabs. Use it to explain a picture: n
 - **The names** appears once the picture has a number. It chooses where the key goes: **Off**, **Below** the picture or at its **Side**. The key lists each numbered mark with its name, on white, and is added to the picture when you save. It starts on **Below**. A number with no name is left out of the key, and if no number has a name there is no key.
 
 For example, on a photo of a circuit board, add three **Number** marks and drag them onto the battery, the switch and the lamp. Name them "Battery", "Switch" and "Lamp" in the list. Under the picture the key reads 1 Battery, 2 Switch, 3 Lamp. Add an **Arrow** pointing at a loose wire and choose **Red** for it.
+
+## Layers: words, shapes and pictures over it
+
+Open the **Layers** tool. Everything you add here sits over the photo as a layer of its own, which you can move, change or take away later. The photo itself is the bottom row; **Develop** goes back to the other tools to crop it, light it or mark it, and the layers wait until you come back.
+
+- **Add a layer:** **Words**, a **Shape** (box, ellipse, triangle, star, line or arrow), a picture from the **Drive**, or one you **Upload**. You can also paste a picture with Ctrl+V; it is kept in your Drive first.
+- **On the photo:** choose a layer by clicking it, then drag it, turn it by the round handle above it, or size it by its corners. Double-click words to type in them where they are.
+- **The list:** top layers are at the top. The eye hides a layer, the lock keeps it from being moved on the photo, and double-clicking a name renames it. Words are called by their first line until you rename them.
+- **The chosen layer:** **Higher** and **Lower** move it in the stack. **Copy it** (Ctrl+J) and **Take it away** (Delete) are beside them. **See-through** and **Blend** (Multiply, Screen, Overlay and the rest) set how it lies over what is under it. **Centre across** and **Centre down** put it in the middle of the photo.
+- **Words** have their own font, size, colour, bold, italic, alignment, a shadow and an outline. **Shapes** have a fill, a line and its thickness, and a box has rounded corners.
+- Arrow keys move the chosen layer a pixel at a time, or ten with Shift.
+
+### Choosing part of it
+
+While **Layers** is open, the tools down the left of the photo choose part of it and paint on it. The arrow at the top moves layers again. Where the photo is short, on a phone, the tools sit in two or three columns.
+
+| Tool        | Key     | Chooses                                                                                                                                                 |
+| ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Box         | M       | A box you drag                                                                                                                                          |
+| Ellipse     | Shift+M | An ellipse you drag                                                                                                                                     |
+| Lasso       | L       | Whatever you draw round                                                                                                                                 |
+| Polygon     | P       | Points you click round it; click the first point again, or double-click, to close it                                                                    |
+| Magic wand  | W       | What is like the place you click. **How alike** sets how close a colour must be; **Only what touches where you click** keeps it to what is joined to it |
+| Colour      | C       | Every pixel of the colour you click, anywhere                                                                                                           |
+| Move layers | V       | Nothing: layers are chosen and moved again                                                                                                              |
+
+What is chosen is shown by its moving dotted edge. A new shape replaces it, or, as **New**, **Add**, **Take away** and **Where both** in the Selection panel say, is put with it. Hold Shift to add and Alt to take away.
+
+- **All**, **None** and **The rest** (Ctrl+A, Ctrl+D and Ctrl+Shift+I).
+- **Grow**, **Shrink** and **Soften** its edge by the pixels you give.
+
+What you do with it is done to the chosen layer, or to the photo when **Photo** is chosen in the list; the Selection panel says which, beside **On:**.
+
+- **Copy to a layer** (Ctrl+J) makes what is chosen a picture layer of its own, just above. **Cut to a layer** (Ctrl+Shift+J) does that and hides it where it was.
+- **Hide it** (Delete) hides what is chosen, and **Keep only it** hides everything else. Nothing is lost: they are hidden by a mask, which **Take its mask off** takes away to show all of it again. A mask stays where it is on the photo when its layer is moved.
+- **Fill it, as a layer** makes a layer of the colour beside it, in the shape of what is chosen.
+
+A photo with part of itself hidden is saved as a PNG, so that part is seen through. The pictures these make, and the masks, are kept in a **Photo editor parts** folder in the same Drive as the photo.
+
+### Painting and retouching
+
+The tools under the choosing ones paint on the photo. Each paints on a **paint layer**: the one chosen in the list, or a new one (**Paint 1**, **Paint 2**, ...) just above the chosen layer or the photo. The photo itself is never changed, so a paint layer can be hidden, faded, blended or thrown away like any other. The Paint panel says what the next stroke goes on, beside **On:**. With part of the photo chosen, only that part is painted.
+
+| Tool          | Key        | Does                                                                                                                              |
+| ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Brush         | B          | Paints in the colour. Alt+click takes a colour from the photo                                                                     |
+| Eraser        | E          | Takes paint away. On a picture, words, a shape or the photo itself, it hides what you brush by a mask instead, so nothing is lost |
+| Paint bucket  | G          | Fills what is like the place you click with the colour                                                                            |
+| Gradient      | Shift+G    | Drag across: from the colour to the second colour, straight or round, or fading to see-through                                    |
+| Eyedropper    | I          | Takes the colour of what you click; Alt+click takes the second colour                                                             |
+| Clone stamp   | S          | Alt+click where to copy from (on a phone, tap **Set where to copy from** first), then paint where it goes                         |
+| Spot healing  | J          | Brush over a spot, a mark or a stray hair: when you let go it is mended from what is round it                                     |
+| Red eye       | Shift+J    | Click on a red eye                                                                                                                |
+| Dodge, Burn   | O, Shift+O | Lighten or darken what you brush, most in the shadows, the midtones or the highlights                                             |
+| Blur, Sharpen | R, Shift+R | Soften what you brush, or bring out its detail                                                                                    |
+| Smudge        |            | Pushes colour along where you drag, as a finger does                                                                              |
+
+- **Size** and **Hardness**: **[** and **]** make the brush smaller and larger; with Shift they make its edge softer and harder. Its size is drawn round the pointer.
+- **Opacity** is the most a stroke covers, however often you go over a place in it. **Exposure** and **Strength** say how much dodge, burn, blur, sharpen and smudge change.
+- **X** swaps the two colours.
+- With a pen, pressing harder paints larger; tick **opacity** under **Pen pressure** to paint more solid too.
+
+Every stroke can be undone. What is painted is kept in the **Photo editor parts** folder when you save.
+
+### Effects, filters and styles
+
+**Effects**, folded above the layers list, shows each effect on your photo before you add it:
+
+- **Light**: warm and rose light leaks, golden hour, a lens flare, bokeh and sun rays.
+- **Texture**: film grain, dust, scratches, old paper and grunge.
+- **Weather**: rain, snow and fog.
+- **Colour**: warm and cool washes, a sunset, a matte fade and dark edges.
+- **Looks**: duotones and black and white.
+
+Click one and it lies over the photo as a layer of its own, already blended (Screen, Overlay, Multiply, Soft light...) and faded so it shows through. Like any layer you can move it, fade it, change its blend, hide part of it with the eraser or a selection, or throw it away. A look is a filter on the photo itself instead. Each effect comes out a little different every time you add it.
+
+**Two photos blended:** add the second photo as a picture layer (**Drive** or **Upload**), press **Fill the photo** so it covers the whole frame (**Fit inside** shows all of it instead), then choose its **Blend**. Screen or Lighten gives a double exposure; Multiply, Overlay and Soft light mix the two in other ways; Colour and Luminosity take one photo's colours and the other's light. Lower **See-through** to mix less, and use the eraser to let the photo under it show in places.
+
+**Filters** go on a picture or paint layer, or on the photo itself: choose **Photo** in the list for its filters. Press **Add** for blur, motion blur, sharpen, noise, pixelate, emboss, a vignette, posterize or a duotone. Each has its own settings, an eye to hide it for a moment, and a bin to take it off. Filters change nothing kept: the photo is drawn with them each time, so you can change them whenever you like, even after saving.
+
+**Style**, at the foot of any layer's settings, draws a **Drop shadow**, a **Glow** and an **Outline** round whatever the layer is: words, a shape, a picture or paint. Each has its colour, size and strength.
+
+**Words** have more settings too:
+
+- **Fonts**: Modern, Display (Prompt), Elegant, Handwriting and Marker, served with the app, each with Thai letters.
+- **Underline** and **Line through**.
+- **AA**, **Aa** and **aa** change the case of the words.
+- **Behind** puts a colour band behind the words.
+- **Between letters** and **Between lines** set the spacing.
+- **A ready-made style** sets several at once: Big title, Thai headline, Caption on a band, Quote, Handwritten note, Neon, Sticker.
+
+### The layered file
+
+When a photo has layers, saving keeps a layered file beside the picture too, with the same name ending in **.ora** (OpenRaster). GIMP, Krita and MyPaint open it with every layer apart. Open it from the Drive with **Edit photo** and the editor starts from the original photo with every layer as you left it: words still words, shapes still shapes. A layered file made in GIMP or Krita opens too: its bottom layer is the photo and the others are paint layers. To keep only the picture, untick **Keep a layered file (.ora) beside it** above the save button.
+
+When you save, the layers are drawn into the picture at its full size. They are kept with the edit too, so when you open the saved picture again, they are all there to change.
 
 ## Before you save
 

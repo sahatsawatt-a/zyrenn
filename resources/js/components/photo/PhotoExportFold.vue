@@ -14,6 +14,7 @@ import {
     canWrite,
     estimateFileSize,
     outputSize,
+    cutTo,
     outputType,
     PLAIN_QUALITY,
     saveScale,
@@ -55,9 +56,9 @@ const format = computed({
 const cutOut = computed(() => edit.value.shape !== 'rect');
 
 const asked = computed(() =>
-    outputType(props.mime, edit.value.shape, format.value),
+    outputType(props.mime, cutTo(edit.value), format.value),
 );
-const originalType = computed(() => outputType(props.mime, edit.value.shape));
+const originalType = computed(() => outputType(props.mime, cutTo(edit.value)));
 
 const options = computed<
     { value: ExportFormat; label: string; disabled?: boolean }[]

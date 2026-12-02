@@ -49,10 +49,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::resource('files', DriveFileController::class)->only(['store']);
             Route::resource('folders', DriveFolderController::class)->only(['store']);
             Route::post('photo-edits', [PhotoEditController::class, 'store'])->name('photo-edits.store');
+            // A picture a photo's layer is made of: uploaded, copied out, filled, a mask
+            Route::post('photo-parts', [PhotoEditController::class, 'part'])->middleware('throttle:120,1')->name('photo-parts.store');
             // A media editor's edit, made into the Drive of wherever the page is
             Route::post('media-edits', [MediaEditController::class, 'store'])->middleware('throttle:20,1')->name('media-edits.store');
         });
     });
+
+    // A video, sound or photo in its editor, on a page of its own: whose it is says where back is
+    Route::get('media/{file}', [MediaController::class, 'edit'])->name('media.edit');
 
     Route::prefix('drive')->name('drive.')->group(function () {
         Route::resource('files', DriveFileController::class)->only(['show', 'update', 'destroy']);

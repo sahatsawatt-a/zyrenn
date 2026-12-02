@@ -23,8 +23,6 @@ import { computed, ref, useTemplateRef } from 'vue';
 import { toast } from 'vue-sonner';
 import Highlight from '@/components/common/Highlight.vue';
 import ItemActions from '@/components/folders/ItemActions.vue';
-import PhotoEditor from '@/components/photo/PhotoEditor.vue';
-import MediaEditor from '@/components/media-editor/MediaEditor.vue';
 import FileShareDialog from '@/features/drive/components/FileShareDialog.vue';
 import PdfDialog from '@/features/drive/components/PdfDialog.vue';
 import SheetPreview from '@/features/drive/components/SheetPreview.vue';
@@ -36,6 +34,7 @@ import { canChange } from '@/lib/projects';
 import { formatBytes, formatRelativeTime } from '@/lib/utils';
 import { poster, show, thumb } from '@/routes/drive/files';
 import { show as sheetRoute } from '@/routes/sheets';
+import { edit as editMedia } from '@/routes/media';
 import Tip from '@/components/common/Tip.vue';
 
 // A file in the Drive grid. Drag handlers bound on it fall through to the card.
@@ -80,16 +79,25 @@ const downloadUrl = computed(() =>
 );
 
 // A picture is edited into a new one beside it, which the list then shows
-const editable = computed(() => props.file.is_image && canChange());
+const editable = computed(
+    // A layered picture (.ora) opens in the photo editor too
+    () => (props.file.is_image || !!props.file.layered) && canChange(),
+);
 // A video or a sound is edited by anyone who may add to the Drive: the edit
 // is kept as a copy unless they may change this one
 const isSound = computed(() => props.file.kind === 'audio');
 const mediaEditable = computed(
     () => (props.file.is_video || isSound.value) && canChange(),
 );
-const editing = ref(false);
-// After the menu has closed, so the dialog takes the focus it hands back
-const startEditing = () => setTimeout(() => (editing.value = true));
+// In its editor, on a page of its own; back comes here, to this folder
+const startEditing = () =>
+    router.visit(
+        editMedia.url(props.file.ref_id, {
+            query: {
+                back: window.location.pathname + window.location.search,
+            },
+        }),
+    );
 
 // A recording's words: asked for from its menu, read in a dialog that
 // follows it while it works
@@ -443,19 +451,6 @@ const shared = ref(props.file.shared ?? null);
             :editable="canChange()"
             :can-transcribe="!!transcribe"
             @update:open="closedTranscript"
-        />
-
-        <MediaEditor
-            v-if="editing && (file.is_video || isSound)"
-            v-model:open="editing"
-            :src="file.url"
-            @saved="router.reload({ only: ['files'] })"
-        />
-        <PhotoEditor
-            v-else-if="editing"
-            v-model:open="editing"
-            :src="file.url"
-            @saved="router.reload({ only: ['files'] })"
         />
     </div>
 </template>

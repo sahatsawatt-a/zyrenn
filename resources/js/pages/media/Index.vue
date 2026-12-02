@@ -1,8 +1,15 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
-import { Clapperboard, FileImage, Music, Search, Video } from '@lucide/vue';
+import {
+    Clapperboard,
+    FileImage,
+    Music,
+    Palette,
+    Search,
+    Video,
+} from '@lucide/vue';
 import { useDebounceFn } from '@vueuse/core';
-import { computed, defineAsyncComponent, ref } from 'vue';
+import { computed, ref } from 'vue';
 import PageHeader from '@/components/common/PageHeader.vue';
 import SegmentTabs from '@/components/common/SegmentTabs.vue';
 import { Input } from '@/components/ui/input';
@@ -10,21 +17,16 @@ import type { DriveFile } from '@/lib/drive';
 import { owned } from '@/lib/projects';
 import { index as driveIndex } from '@/routes/drive';
 import { poster } from '@/routes/drive/files';
-import { index as mediaIndex } from '@/routes/media';
+import { index as graphicsIndex } from '@/routes/graphics';
+import { edit as editMedia, index as mediaIndex } from '@/routes/media';
+import { index as projectGraphicsIndex } from '@/routes/projects/graphics';
 import { index as projectDriveIndex } from '@/routes/projects/drive';
 import { index as projectMediaIndex } from '@/routes/projects/media';
 
 // The Media editor app: the videos, sounds and photos of wherever the page
 // is, from every folder of its Drive, newest first. A tap opens one in its
-// editor -- a video or a sound in the media editor, a photo in the photo
-// editor -- and what is made is kept in the Drive beside it.
-
-const MediaEditor = defineAsyncComponent(
-    () => import('@/components/media-editor/MediaEditor.vue'),
-);
-const PhotoEditor = defineAsyncComponent(
-    () => import('@/components/photo/PhotoEditor.vue'),
-);
+// editor, on a page of its own -- a video or a sound in the media editor, a
+// photo in the photo editor -- and what is made is kept in the Drive beside it.
 
 type Kind = 'video' | 'audio' | 'image';
 type Listed = DriveFile & {
@@ -37,6 +39,8 @@ const props = defineProps<{
     files: Listed[];
     filters: { q: string; kind: Kind | null };
     counts: Partial<Record<Kind, number>>;
+    /** How many designs the space has: their own tab. */
+    graphics: number;
 }>();
 
 const route = owned(mediaIndex, projectMediaIndex);
@@ -77,6 +81,13 @@ const tabs = computed(() => [
         count: props.counts.image ?? 0,
         test: 'media-photos',
     },
+    {
+        value: 'graphics' as const,
+        label: 'Graphics',
+        icon: Palette,
+        count: props.graphics,
+        test: 'media-graphics',
+    },
 ]);
 
 function list() {
@@ -92,19 +103,29 @@ function list() {
 
 const listSoon = useDebounceFn(list, 300);
 
-function chooseKind(now: Kind | 'all') {
+const graphics = owned(graphicsIndex, projectGraphicsIndex);
+
+function chooseKind(now: Kind | 'all' | 'graphics') {
+    if (now === 'graphics') {
+        router.visit(graphics.url());
+
+        return;
+    }
+
     kind.value = now;
     list();
 }
 
 // ------------------------------------------------------------ Editing one
-const editing = ref<Listed | null>(null);
-const open = computed({
-    get: () => editing.value !== null,
-    set: (now) => !now && (editing.value = null),
-});
-
-const saved = () => router.reload({ only: ['files', 'counts'] });
+// In its editor, on a page of its own; back comes here, to this list
+const openEditor = (file: Listed) =>
+    router.visit(
+        editMedia.url(file.ref_id, {
+            query: {
+                back: window.location.pathname + window.location.search,
+            },
+        }),
+    );
 </script>
 
 <template>
@@ -148,7 +169,7 @@ const saved = () => router.reload({ only: ['files', 'counts'] });
                     type="button"
                     class="group hover:border-primary/50 w-full overflow-hidden rounded-lg border text-left transition-colors"
                     :data-test="`media-${file.kind}`"
-                    @click="editing = file"
+                    @click="openEditor(file)"
                 >
                     <div
                         class="bg-muted relative flex aspect-video items-center justify-center overflow-hidden"
@@ -229,18 +250,5 @@ const saved = () => router.reload({ only: ['files', 'counts'] });
                 >, then edit them here.
             </template>
         </div>
-
-        <MediaEditor
-            v-if="editing && editing.kind !== 'image'"
-            v-model:open="open"
-            :src="editing.url"
-            @saved="saved"
-        />
-        <PhotoEditor
-            v-else-if="editing"
-            v-model:open="open"
-            :src="editing.url"
-            @saved="saved"
-        />
     </div>
 </template>

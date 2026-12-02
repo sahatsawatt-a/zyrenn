@@ -1,6 +1,8 @@
 // What a photo edit is, and the arithmetic of its shape: turning,
 // flipping, the areas hidden and the crop box dragged about.
 
+import { anyLayers, cleanLayers } from '@/lib/graphic/layers';
+import type { Layers } from '@/lib/graphic/layers';
 import type { PhotoExpert } from './expert';
 import { cleanExpert } from './expert';
 
@@ -49,6 +51,8 @@ export interface PhotoEdit {
     keyPlace: KeyPlace;
     /** What an expert set beyond all this: absent when they set nothing. */
     expert?: PhotoExpert;
+    /** Pictures, words and shapes laid over it: absent when there are none. */
+    layers?: Layers;
 }
 
 export type KeyPlace = 'below' | 'side';
@@ -126,8 +130,9 @@ export const UNEDITED: PhotoEdit = {
 export const fullEdit = (
     edit: Partial<PhotoEdit> | null | undefined,
 ): PhotoEdit => {
-    const { expert, ...rest } = edit ?? {};
+    const { expert, layers, ...rest } = edit ?? {};
     const kept = cleanExpert(expert);
+    const over = cleanLayers(layers);
 
     return {
         ...UNEDITED,
@@ -142,6 +147,7 @@ export const fullEdit = (
             text: mark.text ?? '',
         })),
         ...(kept ? { expert: kept } : {}),
+        ...(over ? { layers: over } : {}),
     };
 };
 
@@ -177,6 +183,7 @@ export const lookLight = (look: Partial<Light>): Light => ({
 /** The edit changes nothing at all. */
 export const isUnedited = (edit: PhotoEdit) =>
     !cleanExpert(edit.expert) &&
+    !anyLayers(edit.layers) &&
     (Object.keys(UNEDITED) as (keyof PhotoEdit)[]).every((key) =>
         key === 'crop'
             ? (['x', 'y', 'width', 'height'] as const).every(

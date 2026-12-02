@@ -76,6 +76,7 @@ Route::prefix('internal/collab')
 //      Feature
 // ---------------------------------
 require __DIR__.'/features/notes.php';
+require __DIR__.'/features/graphics.php';
 require __DIR__.'/features/drive.php';
 require __DIR__.'/features/boards.php';
 require __DIR__.'/features/arduino.php';

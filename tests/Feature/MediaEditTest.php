@@ -492,4 +492,31 @@ class MediaEditTest extends TestCase
         $this->assertFalse(Apps::REGISTRY['media']);
         $this->assertContains('media', Apps::personalTemplate()['on']);
     }
+
+    public function test_each_opens_in_its_editor_on_a_page_of_its_own_with_the_way_back()
+    {
+        $clip = $this->media('Clip.mp4', 'video/mp4', 20);
+        $dish = DriveFile::store(UploadedFile::fake()->image('Dish.png'), $this->project, null, $this->owner);
+        $menu = DriveFile::store(UploadedFile::fake()->create('Menu.pdf', 10, 'application/pdf'), $this->project, null, $this->owner);
+
+        // Back to its space's Media app, unless it was opened elsewhere in this app
+        $this->actingAs($this->owner)->get(route('media.edit', $dish))
+            ->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('media/Edit')
+            ->where('file.ref_id', $dish->ref_id)
+            ->where('file.kind', 'image')
+            ->where('back', route('projects.media.index', $this->project)));
+        $this->get(route('media.edit', ['file' => $clip, 'back' => '/p/'.$this->project->ref_id.'/drive?folder=x']))
+            ->assertInertia(fn (Assert $page) => $page->where('back', '/p/'.$this->project->ref_id.'/drive?folder=x'));
+
+        // Never to another site, however it is written
+        foreach (['https://evil.example', '//evil.example', '/\\evil.example'] as $elsewhere) {
+            $this->get(route('media.edit', ['file' => $clip, 'back' => $elsewhere]))
+                ->assertInertia(fn (Assert $page) => $page->where('back', route('projects.media.index', $this->project)));
+        }
+
+        // Only what an editor here edits, and only for those who may see it
+        $this->get(route('media.edit', $menu))->assertNotFound();
+        $this->actingAs(User::factory()->create())->get(route('media.edit', $dish))->assertForbidden();
+    }
 }

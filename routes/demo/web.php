@@ -20,4 +20,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Robots to try (#144-#148): a sample arm and car live in physics, programs that drive the car
     Route::inertia('demo/robots', 'demo/Robots')->name('robots_demo');
 
+    // The photo and design editor, before it is built: everything it would have, to cut what doesn't matter
+    Route::inertia('demo/editor', 'demo/Editor')->name('editor_demo');
+
 });

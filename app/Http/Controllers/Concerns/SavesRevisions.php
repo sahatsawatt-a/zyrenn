@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Concerns;
 
 use App\Models\Design\Design;
 use App\Models\Exercise\Exercise;
+use App\Models\Graphic\Graphic;
 use App\Models\Map\Trip;
 use App\Models\Music\Song;
 use App\Models\Workflow\Workflow;
@@ -22,7 +23,7 @@ trait SavesRevisions
      *
      * @param  list<string>  $fields  what of it the page holds
      */
-    protected function staleSave(Trip|Design|Song|Exercise|Workflow $thing, ?int $seen, string $as, array $fields, string $message): ?JsonResponse
+    protected function staleSave(Trip|Design|Song|Graphic|Exercise|Workflow $thing, ?int $seen, string $as, array $fields, string $message): ?JsonResponse
     {
         if ($seen === null || $seen === $thing->revision) {
             return null;

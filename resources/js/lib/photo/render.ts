@@ -107,6 +107,14 @@ const MOST_PIXELS = 16_777_216;
  * keeps a see-through background and so does WebP, but a JPEG can't, so a
  * shape cut out of the picture makes a chosen JPEG a PNG.
  */
+/**
+ * The shape the saved picture is cut to, as its file type sees it: a photo
+ * with part of it hidden (its layers' photo mask) is cut too, so it is seen
+ * through there rather than a JPEG's black.
+ */
+export const cutTo = (edit: PhotoEdit): Shape =>
+    edit.layers?.photoMask && edit.shape === 'rect' ? 'rounded' : edit.shape;
+
 export const outputType = (
     mime: string | null | undefined,
     shape: Shape = 'rect',
@@ -194,20 +202,23 @@ export const saveScale = (
     );
 };
 
-/** The edited picture, ready to keep. */
-export const renderPhoto = async (
+/**
+ * The photo as its edit makes it -- cropped, turned, hidden, lightened,
+ * marked, cut to its shape, its key beside it -- at `scale` of its own
+ * pixels: what is saved, and what layers are laid on (lib/graphic).
+ */
+export const developPhoto = async (
     image: CanvasImageSource,
     size: Size,
     edit: PhotoEdit,
-    mime: string | null | undefined,
-): Promise<{ blob: Blob; width: number; height: number }> => {
+    scale: number,
+): Promise<HTMLCanvasElement> => {
     // Noise and sharpening hold a large picture up for seconds: a moment first
     // for the page to show that it is saving
     if (edit.expert?.noise || edit.expert?.sharpen) {
         await new Promise((resolve) => setTimeout(resolve, 50));
     }
 
-    const scale = saveScale(size, edit, mime);
     const canvas = drawPhoto(image, size, edit, { scale });
     const context = canvas.getContext('2d')!;
     const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
@@ -218,15 +229,37 @@ export const renderPhoto = async (
     const unit = markUnit(canvas, edit.markSize);
     drawMarks(context, edit.marks, frame, unit);
     cutShape(canvas, edit.shape);
-    const kept = withKey(canvas, edit, unit);
-    const blob = await writeFile(kept, edit, mime);
+
+    return withKey(canvas, edit, unit);
+};
+
+/** A finished picture as the file its edit asks for. */
+export const writePicture = async (
+    canvas: HTMLCanvasElement,
+    edit: PhotoEdit,
+    mime: string | null | undefined,
+): Promise<{ blob: Blob; width: number; height: number }> => {
+    const blob = await writeFile(canvas, edit, mime);
 
     if (!blob) {
         throw new Error('The picture couldn’t be made.');
     }
 
-    return { blob, width: kept.width, height: kept.height };
+    return { blob, width: canvas.width, height: canvas.height };
 };
+
+/** The edited picture, ready to keep. */
+export const renderPhoto = async (
+    image: CanvasImageSource,
+    size: Size,
+    edit: PhotoEdit,
+    mime: string | null | undefined,
+): Promise<{ blob: Blob; width: number; height: number }> =>
+    writePicture(
+        await developPhoto(image, size, edit, saveScale(size, edit, mime)),
+        edit,
+        mime,
+    );
 
 /**
  * A canvas as the file an edit asks for. A JPEG has no see-through, and would
@@ -238,7 +271,7 @@ const writeFile = (
     edit: PhotoEdit,
     mime: string | null | undefined,
 ) => {
-    const type = outputType(mime, edit.shape, edit.expert?.format);
+    const type = outputType(mime, cutTo(edit), edit.expert?.format);
     let written = canvas;
 
     if (type === 'image/jpeg' && mime !== 'image/jpeg') {

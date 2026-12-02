@@ -11,6 +11,8 @@ use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseFolder;
+use App\Models\Graphic\BrandKit;
+use App\Models\Graphic\Graphic;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
@@ -25,6 +27,7 @@ use App\Models\Workflow\Workflow;
 use App\Models\Workflow\WorkflowFolder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Whoever notes, boards, tables, trips, saved places, Drive files, connections and workflows belong to: a user, for their
@@ -133,6 +136,16 @@ interface Owner
      * @return HasMany<DesignFolder, covariant Model&Owner>
      */
     public function designFolders(): HasMany;
+
+    /**
+     * @return HasMany<Graphic, covariant Model&Owner>
+     */
+    public function graphics(): HasMany;
+
+    /**
+     * @return HasOne<BrandKit, covariant Model&Owner>
+     */
+    public function brandKit(): HasOne;
 
     /**
      * @return HasMany<Song, covariant Model&Owner>

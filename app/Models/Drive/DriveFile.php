@@ -440,6 +440,8 @@ class DriveFile extends Model
             $mime === 'application/pdf' || $ext === 'pdf' => 'pdf',
             // Before text/: an ASCII STL or an OBJ reads as text/plain
             in_array($ext, self::MODEL_EXTENSIONS, true) => 'model',
+            // A layered picture (OpenRaster) is a zip, opened in the photo editor
+            $ext === 'ora' => 'other',
             str_starts_with($mime, 'image/') => 'image',
             str_starts_with($mime, 'audio/') => 'audio',
             str_starts_with($mime, 'video/') => 'video',
@@ -514,6 +516,8 @@ class DriveFile extends Model
             'url' => $this->url(),
             // A spreadsheet, opened in the Drive's own viewer and editor
             ...(DriveSheets::wanted($this) ? ['sheet' => true] : []),
+            // A layered picture (.ora), opened in the photo editor
+            ...($this->ext === 'ora' ? ['layered' => true] : []),
             // A video's copy that every browser plays: being made, ready, or failed
             ...($this->isVideo() ? ['play' => $this->play_state] : []),
             'created_at' => $this->created_at,

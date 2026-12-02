@@ -7,8 +7,10 @@ use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Support\Folders;
+use App\Support\OwnerUrl;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -16,8 +18,9 @@ use Inertia\Response;
 /**
  * The Media editor app: the videos, sounds and photos of wherever the page
  * is -- from every folder of its Drive, newest first -- each opened in its
- * editor (the media editor, or the photo editor) from here. What is made is
- * kept in the Drive, beside what it was made from.
+ * editor (the media editor, or the photo editor) from here, each on a page
+ * of its own. What is made is kept in the Drive, beside what it was made
+ * from.
  */
 class MediaController extends Controller
 {
@@ -62,6 +65,27 @@ class MediaController extends Controller
             'counts' => $owner->driveFiles()->whereIn('kind', self::KINDS)
                 ->select('kind', DB::raw('count(*) as count'))->groupBy('kind')
                 ->pluck('count', 'kind'),
+            // Its own tab: the space's designs
+            'graphics' => $owner->graphics()->count(),
+        ]);
+    }
+
+    /**
+     * One of them in its editor, taking the whole page; back is where it was
+     * opened from when that is said (the Drive), else its space's Media app.
+     */
+    public function edit(Request $request, DriveFile $file): Response
+    {
+        Gate::authorize('view', $file);
+        // A layered picture (.ora) too, in the photo editor
+        abort_unless(in_array($file->kind, self::KINDS, true) || $file->ext === 'ora', 404);
+
+        $back = (string) $request->query('back', '');
+
+        return Inertia::render('media/Edit', [
+            'file' => $file->card(),
+            // Only a path of this app's: never another site
+            'back' => preg_match('#^/[^/\\\\\s][^\\\\\s]*$#', $back) === 1 ? $back : OwnerUrl::to($file->owner(), 'media.index'),
         ]);
     }
 }

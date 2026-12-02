@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Controllers\Drive\PhotoEditController;
 use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Project;
@@ -553,6 +554,292 @@ class DriveTest extends TestCase
             'source' => $original->ref_id,
             'edit' => [...self::photoEdit(), 'marks' => [['kind' => 'star', 'x' => '2', 'y' => '0', 'colour' => 'red']]],
         ])->assertUnprocessable()->assertJsonValidationErrors(['edit.marks.0.kind', 'edit.marks.0.x', 'edit.marks.0.colour']);
+    }
+
+    public function test_layers_over_a_photo_are_kept_with_its_edit_to_change_again()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('road.png'));
+        $logo = $this->upload($user, self::png('logo.png'));
+
+        // As the editor's form sends them: every value words, none said "null"
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [
+                ...self::photoEdit(),
+                'layers' => [
+                    'size' => ['width' => '1080', 'height' => '720'],
+                    'items' => [
+                        ['id' => 'a1', 'name' => 'Logo', 'kind' => 'picture', 'src' => '/drive/files/'.$logo->ref_id, 'x' => '900', 'y' => '100',
+                            'angle' => '0', 'scaleX' => '0.5', 'scaleY' => '0.5', 'flipX' => '0', 'flipY' => '0', 'opacity' => '0.8', 'blend' => 'multiply', 'hidden' => '0', 'locked' => '1'],
+                        ['id' => 'b2', 'name' => 'Title', 'kind' => 'text', 'text' => "Plan it.\nPost it.", 'x' => '540', 'y' => '200', 'angle' => '-5',
+                            'scaleX' => '1', 'scaleY' => '1', 'flipX' => '0', 'flipY' => '0', 'opacity' => '1', 'blend' => 'normal', 'hidden' => '0', 'locked' => '0',
+                            'font' => 'serif', 'size' => '72', 'bold' => '1', 'italic' => '0', 'colour' => '#FFFFFF', 'align' => 'left', 'width' => '600', 'outline' => 'null', 'shadow' => '1'],
+                        ['id' => 'c3', 'name' => 'Badge', 'kind' => 'shape', 'shape' => 'star', 'x' => '200', 'y' => '600', 'angle' => '15',
+                            'scaleX' => '1.5', 'scaleY' => '1.5', 'flipX' => '0', 'flipY' => '0', 'opacity' => '1', 'blend' => 'screen', 'hidden' => '1', 'locked' => '0',
+                            'width' => '120', 'height' => '120', 'fill' => '#7C3AED', 'stroke' => 'null', 'strokeWidth' => '4', 'radius' => '0'],
+                    ],
+                ],
+            ],
+        ])->assertCreated();
+
+        $this->actingAs($user)->getJson(route('drive.files.original', $made->json('file.ref_id')))
+            ->assertOk()
+            ->assertJsonPath('edit.layers.size', ['width' => 1080, 'height' => 720])
+            ->assertJsonPath('edit.layers.items.0', ['id' => 'a1', 'name' => 'Logo', 'kind' => 'picture', 'x' => 900, 'y' => 100, 'angle' => 0, 'scaleX' => 0.5, 'scaleY' => 0.5,
+                'flipX' => false, 'flipY' => false, 'opacity' => 0.8, 'blend' => 'multiply', 'hidden' => false, 'locked' => true, 'src' => '/drive/files/'.$logo->ref_id])
+            ->assertJsonPath('edit.layers.items.1.text', "Plan it.\nPost it.")
+            ->assertJsonPath('edit.layers.items.1.colour', '#ffffff')
+            ->assertJsonPath('edit.layers.items.1.outline', null)
+            ->assertJsonPath('edit.layers.items.1.bold', true)
+            ->assertJsonPath('edit.layers.items.2.shape', 'star')
+            ->assertJsonPath('edit.layers.items.2.fill', '#7c3aed')
+            ->assertJsonPath('edit.layers.items.2.stroke', null)
+            ->assertJsonPath('edit.layers.items.2.hidden', true);
+
+        // A picture only from the Drive, a known kind and blend; no layers kept as none at all
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => ['size' => ['width' => '10', 'height' => '10'], 'items' => [
+                ['id' => 'x', 'kind' => 'picture', 'src' => 'https://elsewhere.example/a.png', 'x' => '0', 'y' => '0', 'blend' => 'glow'],
+                ['id' => 'y', 'kind' => 'video', 'x' => '0', 'y' => '0'],
+            ]]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['edit.layers.items.0.src', 'edit.layers.items.0.blend', 'edit.layers.items.1.kind']);
+
+        $plain = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => self::photoEdit(),
+        ])->assertCreated();
+        $this->getJson(route('drive.files.original', $plain->json('file.ref_id')))->assertJsonMissingPath('edit.layers');
+    }
+
+    public function test_the_pictures_a_photos_layers_are_made_of_go_in_a_folder_of_their_own()
+    {
+        $user = User::factory()->create();
+
+        // One's own Drive: the folder is made once, and each part named by what it is
+        $first = $this->actingAs($user)->post(route('drive.photo-parts.store'), [
+            'file' => self::png('part.png'),
+            'name' => 'Mask hiding part of Road',
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->actingAs($user)->post(route('drive.photo-parts.store'), [
+            'file' => self::png('part.png'),
+            'name' => 'Mask hiding part of Road',
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $folder = $user->driveFolders()->where('name', PhotoEditController::PARTS)->sole();
+        $this->assertSame(['Mask hiding part of Road 2.png', 'Mask hiding part of Road.png'],
+            $folder->files()->orderBy('name')->pluck('name')->all());
+        $this->assertSame($first->json('file.ref_id'), $folder->files()->orderBy('id')->value('ref_id'));
+
+        // A project's, in the project's Drive; never for one who may only look
+        $project = Project::start($user, 'Shop');
+        $this->actingAs($user)->post(route('projects.drive.photo-parts.store', $project), [
+            'file' => self::png('part.png'),
+        ], ['Accept' => 'application/json'])->assertCreated();
+        $this->assertSame(1, $project->driveFolders()->where('name', PhotoEditController::PARTS)->sole()->files()->count());
+
+        $viewer = User::factory()->create();
+        $project->members()->attach($viewer, ['role' => 'viewer']);
+        $this->actingAs($viewer)->post(route('projects.drive.photo-parts.store', $project), [
+            'file' => self::png('part.png'),
+        ], ['Accept' => 'application/json'])->assertForbidden();
+    }
+
+    public function test_masks_on_layers_and_on_the_photo_are_kept_with_its_edit()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('road.png'));
+        $mask = $this->upload($user, self::png('mask.png'));
+
+        // The photo with part of it hidden, and nothing over it, is an edit to keep
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => [
+                'size' => ['width' => '100', 'height' => '50'],
+                'photoMask' => '/drive/files/'.$mask->ref_id,
+            ]],
+        ])->assertCreated();
+        $this->getJson(route('drive.files.original', $made->json('file.ref_id')))
+            ->assertJsonPath('edit.layers', ['size' => ['width' => 100, 'height' => 50], 'items' => [], 'photoMask' => '/drive/files/'.$mask->ref_id]);
+
+        $masked = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => [
+                'size' => ['width' => '100', 'height' => '50'],
+                'items' => [['id' => 'a', 'kind' => 'shape', 'shape' => 'rect', 'x' => '5', 'y' => '5', 'mask' => '/drive/files/'.$mask->ref_id]],
+            ]],
+        ])->assertCreated();
+        $this->getJson(route('drive.files.original', $masked->json('file.ref_id')))
+            ->assertJsonPath('edit.layers.items.0.mask', '/drive/files/'.$mask->ref_id)
+            ->assertJsonMissingPath('edit.layers.photoMask');
+
+        // A mask is only ever a Drive picture
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => [
+                'size' => ['width' => '100', 'height' => '50'],
+                'photoMask' => 'https://elsewhere.example/mask.png',
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['edit.layers.photoMask']);
+    }
+
+    public function test_paint_brushed_on_a_photo_is_kept_with_its_edit()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('road.png'));
+        $paint = $this->upload($user, self::png('paint.png'));
+        $layer = ['id' => 'p1', 'name' => 'Paint 1', 'kind' => 'paint', 'x' => '50', 'y' => '25', 'scaleX' => '0.5', 'scaleY' => '0.5', 'blend' => 'multiply'];
+
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => [
+                'size' => ['width' => '100', 'height' => '50'],
+                'items' => [[...$layer, 'src' => '/drive/files/'.$paint->ref_id]],
+            ]],
+        ])->assertCreated();
+        $this->getJson(route('drive.files.original', $made->json('file.ref_id')))
+            ->assertJsonPath('edit.layers.items.0.kind', 'paint')
+            ->assertJsonPath('edit.layers.items.0.src', '/drive/files/'.$paint->ref_id)
+            ->assertJsonPath('edit.layers.items.0.blend', 'multiply');
+
+        // Paint is always a Drive picture: what the page held is kept there first
+        foreach ([null, 'blob:http://localhost/0d6f'] as $src) {
+            $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+                'file' => self::png('photo.png'),
+                'source' => $original->ref_id,
+                'edit' => [...self::photoEdit(), 'layers' => [
+                    'size' => ['width' => '100', 'height' => '50'],
+                    'items' => [[...$layer, 'src' => $src]],
+                ]],
+            ])->assertUnprocessable()->assertJsonValidationErrors(['edit.layers.items.0.src']);
+        }
+    }
+
+    public function test_filters_styles_and_words_settings_are_kept_with_its_edit()
+    {
+        $user = User::factory()->create();
+        $original = $this->upload($user, self::png('road.png'));
+
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => [
+                'size' => ['width' => '100', 'height' => '50'],
+                'photoFilters' => [['id' => 'f1', 'kind' => 'duotone', 'amount' => '100', 'dark' => '#2D1B69', 'light' => '#f9a8d4', 'hidden' => '0']],
+                'items' => [[
+                    'id' => 'w', 'kind' => 'text', 'text' => 'สวัสดี', 'x' => '5', 'y' => '5', 'font' => 'display',
+                    'spacing' => '120', 'lineHeight' => '1.4', 'underline' => '1', 'strike' => '0', 'highlight' => '#FDE047',
+                    'style' => ['glow' => ['colour' => '#e879f9', 'opacity' => '0.9', 'size' => '20'], 'outline' => ['colour' => '#ffffff', 'width' => '8']],
+                ]],
+            ]],
+        ])->assertCreated();
+
+        $this->getJson(route('drive.files.original', $made->json('file.ref_id')))
+            ->assertJsonPath('edit.layers.photoFilters.0', ['id' => 'f1', 'kind' => 'duotone', 'amount' => 100, 'size' => 10, 'angle' => 0, 'dark' => '#2d1b69', 'light' => '#f9a8d4'])
+            ->assertJsonPath('edit.layers.items.0.font', 'display')
+            ->assertJsonPath('edit.layers.items.0.spacing', 120)
+            ->assertJsonPath('edit.layers.items.0.underline', true)
+            ->assertJsonPath('edit.layers.items.0.highlight', '#fde047')
+            ->assertJsonPath('edit.layers.items.0.style', [
+                'glow' => ['colour' => '#e879f9', 'opacity' => 0.9, 'size' => 20],
+                'outline' => ['colour' => '#ffffff', 'width' => 8],
+            ]);
+
+        // Filters alone on the photo are an edit to keep; an unknown one is not a filter
+        $alone = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => ['size' => ['width' => '100', 'height' => '50'], 'photoFilters' => [['kind' => 'blur', 'size' => '6']]]],
+        ])->assertCreated();
+        $this->getJson(route('drive.files.original', $alone->json('file.ref_id')))->assertJsonPath('edit.layers.photoFilters.0.kind', 'blur');
+
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => [...self::photoEdit(), 'layers' => ['size' => ['width' => '100', 'height' => '50'],
+                'photoFilters' => [['kind' => 'swirl']],
+                'items' => [['id' => 'a', 'kind' => 'shape', 'shape' => 'rect', 'x' => '5', 'y' => '5', 'style' => ['glow' => ['colour' => 'pink']]]],
+            ]],
+        ])->assertUnprocessable()->assertJsonValidationErrors(['edit.layers.photoFilters.0.kind', 'edit.layers.items.0.style.glow.colour']);
+    }
+
+    /** An OpenRaster file, as the editor and GIMP write one: its type first, not squeezed. */
+    private static function ora(string $name = 'layered.ora', string $stack = '<image w="2" h="2"><stack/></image>'): UploadedFile
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'ora');
+        $zip = new \ZipArchive;
+        $zip->open($path, \ZipArchive::OVERWRITE);
+        $zip->addFromString('mimetype', 'image/openraster');
+        $zip->setCompressionName('mimetype', \ZipArchive::CM_STORE);
+        $zip->addFromString('stack.xml', $stack);
+        $zip->close();
+        $bytes = (string) file_get_contents($path);
+        unlink($path);
+
+        return UploadedFile::fake()->createWithContent($name, $bytes);
+    }
+
+    public function test_a_layered_file_is_kept_beside_the_picture_and_opens_as_it_does()
+    {
+        $user = User::factory()->create();
+        $folder = DriveFolder::factory()->for($user)->create(['name' => 'Trips']);
+        $original = $this->upload($user, self::png('road.png'), $folder);
+        $edit = [...self::photoEdit(), 'layers' => [
+            'size' => ['width' => '100', 'height' => '50'],
+            'items' => [['id' => 'a', 'kind' => 'shape', 'shape' => 'rect', 'x' => '5', 'y' => '5']],
+        ]];
+
+        $made = $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => $edit,
+            'layered' => self::ora(),
+        ])->assertCreated()
+            ->assertJsonPath('file.name', 'road (edited).png')
+            ->assertJsonPath('layered.name', 'road (edited).ora')
+            ->assertJsonPath('layered.layered', true)
+            ->assertJsonPath('layered.kind', 'other');
+
+        // Beside the picture, made from the same original by the same edit
+        $layered = DriveFile::query()->where('ref_id', $made->json('layered.ref_id'))->sole();
+        $this->assertSame($folder->id, $layered->folder_id);
+        $this->assertSame($original->id, $layered->source_id);
+        $this->getJson(route('drive.files.original', $layered))
+            ->assertJsonPath('source.ref_id', $original->ref_id)
+            ->assertJsonPath('edit.layers.items.0.shape', 'rect');
+
+        // Opened in the photo editor, as a page of its own
+        $this->get(route('media.edit', $layered))
+            ->assertOk()
+            ->assertInertia(fn ($page) => $page->component('media/Edit')->where('file.layered', true));
+
+        // The picture saved again in its place: the layered file beside it takes the new bytes
+        $picture = DriveFile::query()->where('ref_id', $made->json('file.ref_id'))->sole();
+        $before = $layered->path;
+        $this->actingAs($user)->post(route('drive.files.photo-edit', $picture), [
+            'file' => self::png('photo.png'),
+            'edit' => [...$edit, 'rotate' => '90'],
+            'layered' => self::ora('layered.ora', '<image w="3" h="3"><stack/></image>'),
+        ], ['Accept' => 'application/json'])->assertOk()->assertJsonPath('layered.ref_id', $layered->ref_id);
+        $this->assertNotSame($before, $layered->fresh()->path);
+        $this->assertSame(90, $layered->fresh()->edit['rotate']);
+        $this->assertSame(1, $user->driveFiles()->where('ext', 'ora')->count());
+
+        // Only an OpenRaster file is kept as one
+        $this->actingAs($user)->postJson(route('drive.photo-edits.store'), [
+            'file' => self::png('photo.png'),
+            'source' => $original->ref_id,
+            'edit' => $edit,
+            'layered' => self::png('layered.ora'),
+        ])->assertUnprocessable()->assertJsonValidationErrors(['layered']);
     }
 
     public function test_someone_elses_picture_is_edited_into_ones_own_drive_without_a_link_to_it()

@@ -5,8 +5,12 @@ namespace App\Http\Controllers\Drive;
 use App\Http\Controllers\Concerns\ActsForOwner;
 use App\Http\Controllers\Controller;
 use App\Models\Drive\DriveFile;
+use App\Models\Drive\DriveFolder;
+use App\Models\Owner;
+use App\Support\Drive\PhotoLayers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -19,6 +23,10 @@ use Illuminate\Support\Str;
  * one is untouched -- or put in the place of the picture opened, which every
  * note and board showing it then shows. Either way the next edit can start
  * from the whole original: one replaced is kept beside it as it was.
+ *
+ * A photo with layers can have its layered file kept beside it too
+ * (`layered`): OpenRaster, which GIMP and Krita open and the editor opens
+ * again, made from the same original by the same edit.
  */
 class PhotoEditController extends Controller
 {
@@ -30,6 +38,41 @@ class PhotoEditController extends Controller
     private const CURVES = ['rgb', 'r', 'g', 'b'];
 
     private const HUES = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple', 'magenta'];
+
+    /** Where the pictures a photo's layers are made of are kept, in each Drive. */
+    public const PARTS = 'Photo editor parts';
+
+    /**
+     * A picture a photo's layer is made of -- one uploaded or pasted onto it,
+     * part of it copied or filled, a mask -- kept in the Drive of wherever
+     * the page is, in a folder of their own, so the photo's layers point at
+     * the Drive and everyone who can see the photo sees them.
+     */
+    public function part(Request $request): JsonResponse
+    {
+        $owner = $this->owner($request, 'contribute');
+
+        $validated = $request->validate([
+            'file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp,image/gif', 'max:'.DriveFile::MAX_KB],
+            'name' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        $folder = $owner->driveFolders()->whereNull('parent_id')->where('name', self::PARTS)->first();
+
+        if ($folder === null) {
+            $folder = (new DriveFolder(['name' => self::PARTS]))->ownedBy($owner, $request->user());
+            $folder->save();
+        }
+
+        // Named before it is kept, so it is never taken for one already there
+        $upload = $request->file('file');
+        $ext = strtolower($upload->getClientOriginalExtension() ?: $upload->guessExtension() ?: 'png');
+        $name = trim((string) ($validated['name'] ?? '')) ?: $upload->getClientOriginalName();
+        $file = DriveFile::store($upload, $owner, $folder, $request->user(),
+            DriveFile::freeName($owner, $folder->id, pathinfo($name, PATHINFO_FILENAME), $ext));
+
+        return response()->json(['file' => $file->card()], 201);
+    }
 
     /**
      * Keep an edited picture in the Drive of wherever the page is.
@@ -65,7 +108,9 @@ class PhotoEditController extends Controller
             'edit' => $original ? $this->edit($validated['edit'] ?? null) : null,
         ])->save();
 
-        return response()->json(['file' => $file->card()], 201);
+        $layered = $this->keepLayered($request, $owner, $file);
+
+        return response()->json(['file' => $file->card(), 'layered' => $layered?->card()], 201);
     }
 
     /**
@@ -107,7 +152,58 @@ class PhotoEditController extends Controller
             }
         });
 
-        return response()->json(['file' => $file->fresh()->card()]);
+        $file->refresh();
+        $layered = $this->keepLayered($request, $owner, $file);
+
+        return response()->json(['file' => $file->card(), 'layered' => $layered?->card()]);
+    }
+
+    /**
+     * The layered file sent with an edited picture, kept beside it under its
+     * name (`road (edited).ora`), made from the same original by the same
+     * edit -- so opening it in the editor starts from the original, as the
+     * picture does. Saved again in its place, the one kept before takes the
+     * new bytes. None when none was sent.
+     */
+    private function keepLayered(Request $request, Owner $owner, DriveFile $picture): ?DriveFile
+    {
+        $upload = $request->file('layered');
+
+        if (! $upload instanceof UploadedFile) {
+            return null;
+        }
+
+        $base = pathinfo($picture->name, PATHINFO_FILENAME);
+        $kept = $owner->driveFiles()
+            ->where('folder_id', $picture->folder_id)
+            ->where('ext', 'ora')
+            ->where('name', $base.'.ora')
+            ->first();
+
+        if ($kept !== null && Gate::allows('update', $kept)) {
+            $kept->replaceWith($upload);
+        } else {
+            $kept = DriveFile::store($upload, $owner, $picture->folder, $request->user(),
+                DriveFile::freeName($owner, $picture->folder_id, $base, 'ora'));
+        }
+
+        $kept->fill([
+            'source_id' => $picture->source_id,
+            'edit' => $picture->edit,
+        ])->save();
+
+        return $kept;
+    }
+
+    /**
+     * Whether an upload is an OpenRaster file: a zip whose first entry,
+     * not squeezed, says so.
+     */
+    private static function isLayered(UploadedFile $upload): bool
+    {
+        $start = (string) file_get_contents((string) $upload->getRealPath(), false, null, 0, 128);
+
+        return str_starts_with($start, "PK\x03\x04") && str_contains($start, 'mimetype') && str_contains($start, 'image/openraster');
     }
 
     /**
@@ -119,6 +215,12 @@ class PhotoEditController extends Controller
     {
         return [
             'file' => ['required', 'file', 'mimetypes:image/jpeg,image/png,image/webp', 'max:'.DriveFile::MAX_KB],
+            // Its layered file, as made in the browser
+            'layered' => ['nullable', 'file', 'max:'.DriveFile::MAX_KB, function (string $attribute, mixed $value, \Closure $fail) {
+                if (! $value instanceof UploadedFile || ! self::isLayered($value)) {
+                    $fail('The layered file isn’t an OpenRaster (.ora) file.');
+                }
+            }],
             'edit' => ['nullable', 'array'],
             'edit.crop' => ['required_with:edit', 'array'],
             'edit.crop.x' => ['required_with:edit', 'numeric', 'between:0,1'],
@@ -161,6 +263,8 @@ class PhotoEditController extends Controller
             'edit.markKey' => ['nullable', 'boolean'],
             'edit.keyPlace' => ['nullable', 'string', 'in:below,side'],
             ...self::expertRules(),
+            // Pictures, words and shapes laid over it
+            ...PhotoLayers::rules(),
         ];
     }
 
@@ -280,6 +384,7 @@ class PhotoEditController extends Controller
             'markKey' => filter_var($edit['markKey'] ?? true, FILTER_VALIDATE_BOOLEAN),
             'keyPlace' => $edit['keyPlace'] ?? 'below',
             ...(($expert = $this->expert($edit['expert'] ?? null)) ? ['expert' => $expert] : []),
+            ...(($layers = PhotoLayers::clean($edit['layers'] ?? null)) ? ['layers' => $layers] : []),
         ];
     }
 

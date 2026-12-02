@@ -13,6 +13,7 @@ use App\Models\Drive\DriveFile;
 use App\Models\Drive\DriveFolder;
 use App\Models\Exercise\Exercise;
 use App\Models\Exercise\ExerciseFolder;
+use App\Models\Graphic\Graphic;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
@@ -60,6 +61,7 @@ final class Listed
         DesignFolder::class => 'designs',
         Song::class => 'songs',
         SongFolder::class => 'songs',
+        Graphic::class => 'graphics',
         Exercise::class => 'exercises',
         ExerciseFolder::class => 'exercises',
         Workflow::class => 'workflows',

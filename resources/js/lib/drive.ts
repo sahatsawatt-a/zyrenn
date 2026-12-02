@@ -6,9 +6,11 @@ import * as pdfRoutes from '@/routes/drive/files/pdf';
 import * as pdfPictureRoutes from '@/routes/drive/files/pdf/pictures';
 import * as transcriptRoutes from '@/routes/drive/files/transcript';
 import { store as photoEditStore } from '@/routes/drive/photo-edits';
+import { store as photoPartStore } from '@/routes/drive/photo-parts';
 import { pick as projectPick } from '@/routes/projects/drive';
 import { store as projectStore } from '@/routes/projects/drive/files';
 import { store as projectPhotoEditStore } from '@/routes/projects/drive/photo-edits';
+import { store as projectPhotoPartStore } from '@/routes/projects/drive/photo-parts';
 import type { PhotoEdit } from './photo';
 
 // A Drive file as the server describes it (DriveFile::card)
@@ -31,6 +33,8 @@ export type DriveFile = {
     url: string;
     // A spreadsheet: previewed in the Drive (SheetPreview), edited in the Spreadsheets app
     sheet?: boolean;
+    // A layered picture (.ora): opened in the photo editor
+    layered?: boolean;
     // A video's copy that every browser plays (PlayableCopy): wanted by an
     // iPhone's HEVC, say; null when the video plays everywhere as it is
     play?: 'making' | 'ready' | 'failed' | null;
@@ -341,6 +345,13 @@ const appendFields = (body: FormData, name: string, value: unknown) => {
     }
 };
 
+/** The layered file (.ora) kept beside the picture, when there is one. */
+const withLayered = (body: FormData, layered: Blob | null) => {
+    if (layered) {
+        body.append('layered', layered, 'layered.ora');
+    }
+};
+
 /** A form holding a picture from the photo editor, named by its type: photo.jpg, photo.png. */
 const photoForm = (blob: Blob) => {
     const body = new FormData();
@@ -352,6 +363,41 @@ const photoForm = (blob: Blob) => {
 };
 
 /**
+ * A picture a photo's layer is made of -- uploaded or pasted onto it, part
+ * of it copied out or filled, a mask -- kept in the Drive of wherever the
+ * page is, in its "Photo editor parts" folder.
+ */
+export async function savePhotoPart(
+    picture: Blob,
+    name: string,
+): Promise<DriveFile> {
+    const body = new FormData();
+    const ext =
+        picture.type === 'image/jpeg'
+            ? 'jpg'
+            : (picture.type.split('/')[1] ?? 'png');
+    body.append('file', picture, `${name.replace(/\.[a-z0-9]+$/i, '')}.${ext}`);
+    body.append('name', name);
+
+    const response = await fetch(
+        owned(photoPartStore, projectPhotoPartStore).url(),
+        { method: 'POST', headers: jsonHeaders(), body },
+    );
+
+    if (!response.ok) {
+        throw new Error(
+            response.status === 403
+                ? 'You can’t add pictures here.'
+                : response.status === 413 || response.status === 422
+                  ? `${name} is too large or not a picture.`
+                  : `Couldn’t keep ${name}.`,
+        );
+    }
+
+    return (await response.json()).file;
+}
+
+/**
  * Put a picture from the photo editor in the place of the Drive picture
  * `file` (a ref_id): the same file and link, as made by `edit`. One that was
  * an original is kept beside it, as what the edit was made from.
@@ -360,9 +406,11 @@ export async function replacePhotoEdit(
     blob: Blob,
     file: string,
     edit: PhotoEdit,
+    layered: Blob | null = null,
 ): Promise<DriveFile> {
     const body = photoForm(blob);
     appendFields(body, 'edit', edit);
+    withLayered(body, layered);
 
     const response = await fetch(photoEdit.url(file), {
         method: 'POST',
@@ -389,8 +437,10 @@ export async function savePhotoEdit(
     blob: Blob,
     source: string | null,
     edit: PhotoEdit,
+    layered: Blob | null = null,
 ): Promise<DriveFile> {
     const body = photoForm(blob);
+    withLayered(body, layered);
 
     if (source) {
         body.append('source', source);
