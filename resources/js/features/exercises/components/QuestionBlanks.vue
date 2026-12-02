@@ -46,10 +46,7 @@ const setBlank = (at: number, change: Partial<BlankSetting>) => {
 </script>
 
 <template>
-    <div
-        class="grid gap-1.5"
-        data-test="question-blanks"
-    >
+    <div class="grid gap-1.5" data-test="question-blanks">
         <span class="text-xs font-medium"
             >Blanks
             <span class="text-muted-foreground font-normal"

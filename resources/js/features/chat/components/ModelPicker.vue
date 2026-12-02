@@ -13,8 +13,9 @@ import { Switch } from '@/components/ui/switch';
 // A model chosen from what a connection offers, in the app's own dropdown
 // -- typing a name's first letters goes to it. A host that says what each
 // costs (OpenRouter) gets a switch beside it for only the free ones, kept
-// between visits. The one chosen is always there to see, listed or not;
-// and when the host cannot be asked, a name is typed instead.
+// between visits. The one chosen is always there to see, listed or not --
+// and said to be gone when the host lists others but not it; when the host
+// cannot be asked, a name is typed instead.
 
 const props = defineProps<{
     // '' means the connection's usual model
@@ -81,6 +82,15 @@ const emptyLabel = computed(() =>
     props.usual ? `${props.usual} (its usual)` : (props.none ?? ''),
 );
 
+// Chosen once, and no longer offered: a host took it away (a free model gone), so it fails
+const gone = computed(
+    () =>
+        !props.loading &&
+        !!props.modelValue &&
+        props.models.length > 0 &&
+        !props.models.includes(props.modelValue),
+);
+
 // Nothing to choose from: the host could not be asked, so a name is typed
 const typing = computed(
     () => !props.loading && !!props.error && props.models.length === 0,
@@ -137,6 +147,16 @@ function choose(value: unknown) {
                 </SelectItem>
             </SelectContent>
         </Select>
+
+        <p
+            v-if="gone"
+            class="text-destructive text-xs"
+            role="alert"
+            data-model-gone
+        >
+            The connection no longer offers {{ modelValue }}, so asking it
+            fails: choose another.
+        </p>
 
         <label
             v-if="free != null && !typing"

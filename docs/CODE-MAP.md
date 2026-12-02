@@ -282,6 +282,7 @@ Real boards on the app's own MQTT broker.
 ### AI agents (CMP-39)
 
 - **Backend:** `Http/Controllers/Agent`, `Models/Agent`, `Support/Agents`
+- **Models gone:** `Support/Ai/ModelWatch` (`ai:models` hourly): asks each AI connection in use what it offers and tells, once, in the maker's "AI model alerts" room, of an agent, knowledge base, chat, on workflow's Ask AI step or connection's usual model asking for one no longer offered; `ModelWatch::gone()` reads the last look for pages; `ModelPicker.vue` says so where a model is chosen
 - **Frontend:** `pages/agents`, `features/agents`
 
 ### Knowledge (CMP-40)

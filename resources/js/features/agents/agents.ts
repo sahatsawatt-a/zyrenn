@@ -29,6 +29,8 @@ export type Agent = {
     ref_id: string;
     name: string;
     model: string | null;
+    // Its connection no longer offers its model, by the last hourly look
+    model_gone: boolean;
     instructions: string | null;
     version: number;
     connection: string | null;

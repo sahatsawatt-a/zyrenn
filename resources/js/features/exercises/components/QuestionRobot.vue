@@ -38,10 +38,7 @@ const setChallenge = (key: keyof RobotChallenge, value: unknown) => {
 </script>
 
 <template>
-    <div
-        class="grid gap-2 sm:grid-cols-2"
-        data-test="question-robot"
-    >
+    <div class="grid gap-2 sm:grid-cols-2" data-test="question-robot">
         <label class="grid gap-1 text-xs font-medium sm:col-span-2">
             <span
                 >Challenge

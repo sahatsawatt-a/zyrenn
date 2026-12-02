@@ -35,6 +35,13 @@ final class Presets
         Write in English, plainly.
         TEXT;
 
+    /** A writer of a business's social media posts, for the Planner's "Write them with an agent". */
+    public const POSTS = <<<'TEXT'
+        You write a business's posts for social media, in its own voice: warm, clear and honest.
+        Use only what you are given and the knowledge given; never promise or claim anything they do not say.
+        Write in the language you are written to in. No emoji unless the post has them already.
+        TEXT;
+
     /**
      * @return array<string, Preset>
      */
@@ -55,6 +62,11 @@ final class Presets
                 'name' => 'Product analyst',
                 'description' => 'Works a request of the product out into requirements -- criteria, questions, assumptions, the parts it is about -- for a person to check and keep.',
                 'instructions' => self::ANALYST,
+            ],
+            'posts' => [
+                'name' => 'Social media writer',
+                'description' => 'Writes a planned post over for each platform it goes to, in that platform\'s manner and within what it takes, for the Planner\'s "Write them with an agent".',
+                'instructions' => self::POSTS,
             ],
             'blank' => [
                 'name' => 'New agent',

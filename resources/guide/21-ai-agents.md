@@ -42,6 +42,14 @@ An answer shows what it came from, so you can check it before sending. This matt
 
 Each change keeps a version, with **What changed**. If a new version answers worse, go back to an earlier one.
 
+## When its model goes away
+
+A host sometimes stops offering a model, as OpenRouter does with free ones. Asking an agent for it then fails.
+
+Zyrenn looks every hour. When a model you chose is no longer offered, you hear once, in a chat of your own called **AI model alerts**. It names what asked for it and where to change it, and where the model was free, some free ones the host has now. In a project, the one who made the thing hears, or a project owner once they have left.
+
+It looks at agents, knowledge bases, chats with AI, **Ask AI** steps in workflows that are on, and each connection's usual model. The agent's card also says so, and so does the model choice wherever you pick one.
+
 ## Tools
 
 An agent can use the app's own tools, or another MCP server's, to look things up and act. Only give it the tools it needs, especially any that send messages or change data.

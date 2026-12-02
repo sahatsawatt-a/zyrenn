@@ -9,6 +9,7 @@ use App\Models\Knowledge\KnowledgeBase;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Ai\ModelWatch;
 use App\Support\Browser\SuiteRun;
 use App\Support\Design\DesignRender;
 use App\Support\Dino\Dino;
@@ -142,6 +143,17 @@ Artisan::command('knowledge:read', function () {
 })->purpose('Read every knowledge base\'s notes, tables and files again');
 
 Schedule::command('knowledge:read')->hourly()->withoutOverlapping();
+
+// Models a host stopped offering -- a free one taken away -- told of before something fails on them
+Artisan::command('ai:models', function () {
+    $told = ModelWatch::run();
+
+    if ($told > 0) {
+        $this->info("{$told} told of a model gone");
+    }
+})->purpose('Tell of agents, steps and chats whose AI model is no longer offered');
+
+Schedule::command('ai:models')->hourly()->withoutOverlapping();
 
 // How the workflows have been doing, for whoever runs the app
 Artisan::command('workflows:health {--hours=24}', function () {

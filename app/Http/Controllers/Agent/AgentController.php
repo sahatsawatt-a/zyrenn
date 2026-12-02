@@ -14,6 +14,7 @@ use App\Support\Agents\AgentRunner;
 use App\Support\Agents\Presets;
 use App\Support\Agents\Toolbox;
 use App\Support\Ai\AiFailed;
+use App\Support\Ai\ModelWatch;
 use App\Support\OwnerUrl;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -220,6 +221,8 @@ class AgentController extends Controller
         return [
             ...$agent->only(['ref_id', 'name', 'model', 'instructions', 'version']),
             'connection' => $agent->connection?->ref_id,
+            // Its connection no longer offers its model, by the last hourly look
+            'model_gone' => ModelWatch::gone($agent->connection, $agent->model) === true,
             'knowledge' => $agent->knowledgeBase?->ref_id,
             'tools' => $agent->tools ?? [],
             'versions' => $agent->versions->map(fn (AgentVersion $version) => [

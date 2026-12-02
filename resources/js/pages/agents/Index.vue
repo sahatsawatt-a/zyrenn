@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, router, setLayoutProps, usePage } from '@inertiajs/vue3';
-import { BookOpenText, Bot, Plus, Trash2 } from '@lucide/vue';
+import { BookOpenText, Bot, Plus, Trash2, TriangleAlert } from '@lucide/vue';
 import { computed, ref, watchEffect } from 'vue';
 import DeleteDialog from '@/components/common/DeleteDialog.vue';
 import EmptyState from '@/components/common/EmptyState.vue';
@@ -134,6 +134,15 @@ function remove() {
                             <template v-if="connectionOf(agent)">
                                 · {{ connectionOf(agent) }}</template
                             >
+                        </p>
+                        <p
+                            v-if="agent.model_gone"
+                            class="text-destructive mt-1 flex items-center gap-1 text-xs"
+                            data-test="agent-model-gone"
+                        >
+                            <TriangleAlert class="size-3.5 shrink-0" />
+                            Its connection no longer offers this model: open it
+                            and choose another.
                         </p>
                     </div>
                     <Tip v-if="can.manage" :text="`Delete ${agent.name}`">
