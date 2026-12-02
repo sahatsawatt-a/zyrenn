@@ -63,6 +63,7 @@ void createInertiaApp({
             case name === 'Welcome' ||
                 name === 'boards/Render' ||
                 name === 'designs/Render' ||
+                name === 'media/GraphicRender' ||
                 // A house pictured from several sides, for MCP to look over
                 name === 'houses/Views' ||
                 // A note read through its public link

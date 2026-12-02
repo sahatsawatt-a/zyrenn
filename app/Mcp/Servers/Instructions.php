@@ -60,7 +60,7 @@ TEXT,
 
     /** Each part's line, by the words it starts with. */
     private const LINES = [
-        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs', 'songs' => 'Songs',
+        'notes' => 'Notes', 'boards' => 'Boards', 'tables' => 'Tables', 'trips' => 'Trips', 'designs' => 'Designs', 'graphics' => 'Graphics', 'songs' => 'Songs',
         'places' => 'Saved places', 'workflows' => 'Workflows', 'checks' => 'Browser checks',
         'tickets' => 'Tickets', 'product' => 'Product', 'chats' => 'Chats', 'planner' => 'Planner', 'drive' => 'Drive',
     ];
@@ -111,18 +111,20 @@ update-table and update-trip change parts by id. How each thing is written is in
 descriptions.
 
 - Notes: Markdown, in folders by path ("KT Plan/Lakeshore"); [[Title]] links a page by its title, and
-  create-note lists the fences a note draws (diagrams, circuits, graphs, signals, trips, maps).
-  get-note, create-note, update-note, edit-note, list-notes, list-folders.
+  create-note lists the fences a note draws.
+  get-note, create-note, update-note, edit-note, list-notes.
 - Boards: items each of a "kind" -- shapes, sticky notes, text, frames (slides), pictures, videos,
   library shapes, circuit symbols -- laid out for you without x and y; an "arrow" joins items by id.
-  list-boards, get-board ("image": true to see it), create-board, update-board, list-board-folders,
-  export-board; the user's own shapes: save-my-shape, place-my-shape, list-my-shapes. Circuits are boards too:
+  list-boards, get-board ("image": true to see it), create-board, update-board, export-board;
+  the user's own shapes: list-my-shapes, place-my-shape. Circuits are boards too:
   create-circuit, get-circuit-bench, circuit-as-diagram.
 - Tables: columns of one kind each, rows keyed by column label. list-tables, get-table, create-table,
-  update-table, list-table-folders.
+  update-table.
 - Trips: days of stops, hotels, flights; every place needs "lat" and "lng" from search-places.
-  list-trips, get-trip, create-trip, update-trip, list-trip-folders.
+  list-trips, get-trip, create-trip, update-trip.
 - Designs: 3D parts as text, a part a line. list-designs, get-design, create-design, update-design.
+- Graphics: posts, stories, posters as pages of layers. list-graphics, get-graphic,
+  create-graphic, update-graphic, export-graphic.
 - Songs: notes by name. list-songs, get-song, create-song, update-song.
 - Saved places: map pins in lists. list-places, save-place, delete-place; get-metro-route.
 - Workflows: steps that run by themselves; list-workflow-steps by "search".

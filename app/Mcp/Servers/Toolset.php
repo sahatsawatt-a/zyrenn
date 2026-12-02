@@ -79,6 +79,12 @@ use App\Mcp\Tools\Exercises\ListExerciseFolders;
 use App\Mcp\Tools\Exercises\ListExercises;
 use App\Mcp\Tools\Exercises\ShareExercise;
 use App\Mcp\Tools\Exercises\UpdateExercise;
+use App\Mcp\Tools\Graphics\CreateGraphic;
+use App\Mcp\Tools\Graphics\DeleteGraphic;
+use App\Mcp\Tools\Graphics\ExportGraphic;
+use App\Mcp\Tools\Graphics\GetGraphic;
+use App\Mcp\Tools\Graphics\ListGraphics;
+use App\Mcp\Tools\Graphics\UpdateGraphic;
 use App\Mcp\Tools\Guide\GetGuidePage;
 use App\Mcp\Tools\Guide\SearchGuide;
 use App\Mcp\Tools\Knowledge\DeleteKnowledge;
@@ -251,6 +257,12 @@ final class Toolset
         CreateDesign::class,
         UpdateDesign::class,
         DeleteDesign::class,
+        ListGraphics::class,
+        GetGraphic::class,
+        CreateGraphic::class,
+        UpdateGraphic::class,
+        ExportGraphic::class,
+        DeleteGraphic::class,
         ListSongs::class,
         ListSongFolders::class,
         GetSong::class,

@@ -31,3 +31,9 @@ It saves itself a moment after each change; beside its name it says **Saved**. I
 - **Export**: **This page as PNG** or **as JPG**, **Every page as a PDF** (a page each, at the shape of the design), or **Every page as PNGs** in a zip.
 - **Keep in the Drive** puts a PNG of each page in the Drive of the space the design is in.
 - **Send to the planner**, in a project, makes a new post in the project's [content planner](/guide/planner) with a JPG of each page as its pictures, and opens it there to write and schedule.
+
+## From an assistant
+
+An assistant connected over [MCP](/guide/settings/ai-clients) can make a design for you, look at it as you see it, change it a layer at a time and export it to the Drive. Ask in your own words: "Make an Instagram post for the weekend sale in our brand colours", or "Make the date on page two larger". Everything it makes is words, shapes and pictures you can change here. If you have the design open, its changes arrive as it makes them.
+
+It uses `list-graphics`, `get-graphic`, `create-graphic`, `update-graphic`, `export-graphic` and `delete-graphic`. It can't paint, and it starts from a blank page rather than a template.

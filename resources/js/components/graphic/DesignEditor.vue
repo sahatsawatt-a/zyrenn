@@ -32,6 +32,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
+import { usePresence } from '@/composables/usePresence';
 import { sameness, useRevisionedSave } from '@/composables/useRevisionedSave';
 import { makePost, savePost } from '@/features/planner/api';
 import { MOST_PICTURES } from '@/features/planner/planner';
@@ -40,14 +41,12 @@ import {
     copyPage,
     MOST_PAGES,
     newPage,
-    pdfPageSize,
     resizePages,
     SIZES,
 } from '@/lib/graphic/designs';
 import type { Background, Page } from '@/lib/graphic/designs';
 import { changed as changedLayer, MOST_LAYERS } from '@/lib/graphic/layers';
 import type { Layer, Layers } from '@/lib/graphic/layers';
-import { pdfOfJpegs } from '@/lib/graphic/pdf';
 import {
     makeGraphic,
     saveBrand,
@@ -58,7 +57,13 @@ import {
 import type { Brand, Graphic } from '@/lib/graphics';
 import { index as plannerIndex } from '@/routes/projects/planner';
 import DesignPanel from './DesignPanel.vue';
-import { backgroundOf, blobOf, drawPage, scaleFor } from './designRender';
+import {
+    backgroundOf,
+    blobOf,
+    drawPage,
+    pdfOfPages,
+    scaleFor,
+} from './designRender';
 import LayerPanels from './LayerPanels.vue';
 import LayerStage from './LayerStage.vue';
 import { useLayerWorkspace } from './useLayerWorkspace';
@@ -404,14 +409,47 @@ const saving = useRevisionedSave<
         }
     },
     apply: (copy) => {
+        // The same page stays open, wherever it is now
+        const was = page.value.id;
+        const now = copy.pages.findIndex((each) => each.id === was);
         name.value = copy.name;
         pages.value = clone(copy.pages);
-        current.value = Math.min(current.value, pages.value.length - 1);
+        current.value =
+            now >= 0 ? now : Math.min(current.value, pages.value.length - 1);
+        // Theirs is a step here too, so undo goes back to what was
+        record();
     },
     held: () => sameness({ name: name.value, pages: pages.value }),
     heldIn: (copy) => sameness({ name: copy.name, pages: copy.pages }),
 });
 watch([name, pages], saving.changed, { deep: true });
+
+// Someone else saved it, or an assistant did over MCP: theirs is taken in
+// when nothing waits to be saved here
+const theirs = () =>
+    router.reload({
+        only: ['graphic'],
+        onSuccess: () => saving.catchUp(props.graphic),
+    });
+
+usePresence(
+    () => `graphics.${props.graphic.ref_id}`,
+    {
+        changed: (change: {
+            change: 'saved' | 'deleted';
+            revision: number;
+        }) => {
+            if (change.change === 'deleted') {
+                toast.info('Someone deleted this design.');
+                open.value = false;
+            } else if (saving.canCatchUp(change.revision)) {
+                theirs();
+            }
+        },
+    },
+    // Back after a break: theirs, if it is newer and nothing waits here
+    theirs,
+);
 
 const said = computed(
     () =>
@@ -508,23 +546,12 @@ const exportZip = () =>
     });
 
 const exportPdf = () =>
-    working('Making a PDF…', async () => {
-        const made = await pictures('image/jpeg');
-        const bytes = pdfOfJpegs(
-            await Promise.all(
-                made.map(async (each) => ({
-                    jpeg: new Uint8Array(await each.blob.arrayBuffer()),
-                    width: each.canvas.width,
-                    height: each.canvas.height,
-                    points: pdfPageSize(size.value),
-                })),
-            ),
-        );
+    working('Making a PDF…', async () =>
         download(
-            new Blob([bytes.slice().buffer], { type: 'application/pdf' }),
+            await pdfOfPages(pages.value, size.value),
             `${fileBase()}.pdf`,
-        );
-    });
+        ),
+    );
 
 /** Every page as a picture in the Drive of the space the design is in. */
 const keepInDrive = async (type: 'image/png' | 'image/jpeg') => {

@@ -89,6 +89,26 @@ final class Thumbnails
         return imagewebp($small, $local->path($kept), 80) ? $local->path($kept) : null;
     }
 
+    /**
+     * A picture's size in pixels, the right way up as a browser shows it;
+     * null when it can't be read.
+     *
+     * @return array{int, int}|null
+     */
+    public static function sizeOf(DriveFile $file): ?array
+    {
+        $drive = Storage::disk(DriveFile::DISK);
+        $size = $drive->exists($file->path) ? @getimagesize($drive->path($file->path)) : false;
+
+        if ($size === false || $size[0] < 1 || $size[1] < 1) {
+            return null;
+        }
+
+        $turned = $file->mime === 'image/jpeg' && self::orientation($drive->path($file->path)) >= 5;
+
+        return $turned ? [$size[1], $size[0]] : [$size[0], $size[1]];
+    }
+
     private static function path(DriveFile $file): string
     {
         return 'drive-thumbs/'.$file->ref_id.'-'.substr(md5($file->path), 0, 10).'.webp';

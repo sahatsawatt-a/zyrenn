@@ -5,6 +5,7 @@
 
 import { newShape, newText } from './layers';
 import type { Layer, Layers, ShapeLayer, TextLayer } from './layers';
+import sizes from './sizes.json';
 
 export interface Background {
     colour: string;
@@ -28,99 +29,14 @@ export interface Size {
 export const MOST_PAGES = 30;
 export const SIDES = { least: 16, most: 8000 };
 
-/** Sizes a design starts at, as the places it goes ask for them. */
+/** Sizes a design starts at, as the places it goes ask for them (the server reads them too: GraphicSizes). */
 export const SIZES: {
     id: string;
     label: string;
     group: string;
     width: number;
     height: number;
-}[] = [
-    {
-        id: 'ig-post',
-        label: 'Instagram post',
-        group: 'Social',
-        width: 1080,
-        height: 1080,
-    },
-    {
-        id: 'ig-portrait',
-        label: 'Instagram portrait',
-        group: 'Social',
-        width: 1080,
-        height: 1350,
-    },
-    {
-        id: 'story',
-        label: 'Story or reel (Instagram, Facebook)',
-        group: 'Social',
-        width: 1080,
-        height: 1920,
-    },
-    {
-        id: 'fb-post',
-        label: 'Facebook post',
-        group: 'Social',
-        width: 1200,
-        height: 630,
-    },
-    {
-        id: 'linkedin',
-        label: 'LinkedIn post',
-        group: 'Social',
-        width: 1200,
-        height: 627,
-    },
-    {
-        id: 'x-post',
-        label: 'X (Twitter) post',
-        group: 'Social',
-        width: 1600,
-        height: 900,
-    },
-    {
-        id: 'yt-thumb',
-        label: 'YouTube thumbnail',
-        group: 'Video',
-        width: 1280,
-        height: 720,
-    },
-    {
-        id: 'slide',
-        label: 'Presentation slide (16:9)',
-        group: 'Work',
-        width: 1920,
-        height: 1080,
-    },
-    {
-        id: 'a4',
-        label: 'A4 page (portrait)',
-        group: 'Print',
-        width: 2480,
-        height: 3508,
-    },
-    {
-        id: 'a4-land',
-        label: 'A4 page (landscape)',
-        group: 'Print',
-        width: 3508,
-        height: 2480,
-    },
-    {
-        id: 'poster',
-        label: 'Poster (A3)',
-        group: 'Print',
-        width: 3508,
-        height: 4961,
-    },
-    {
-        id: 'card',
-        label: 'Business card',
-        group: 'Print',
-        width: 1050,
-        height: 600,
-    },
-];
+}[] = sizes;
 
 /** An A4 page in PDF points, the size a page of a graphic is printed at, its shape kept. */
 export const pdfPageSize = (size: Size) => {

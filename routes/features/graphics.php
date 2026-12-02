@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Graphic\BrandKitController;
 use App\Http\Controllers\Graphic\GraphicController;
+use App\Http\Controllers\Graphic\GraphicRenderController;
 use Illuminate\Support\Facades\Route;
 
 // Graphics, the Media app's designs (made as Canva makes them), and each
@@ -20,3 +21,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('media/graphics/{graphic}', [GraphicController::class, 'destroy'])->name('graphics.destroy');
     Route::get('media/graphics/{graphic}/preview', [GraphicController::class, 'preview'])->name('graphics.preview');
 });
+
+// The graphic drawn for the renderer (App\Support\Graphic\GraphicRender), which is
+// signed in as nobody: the signed link is all the leave it has, and it runs out
+Route::get('media/graphics/{graphic}/render', [GraphicRenderController::class, 'page'])
+    ->middleware('signed:relative')
+    ->name('graphics.render');

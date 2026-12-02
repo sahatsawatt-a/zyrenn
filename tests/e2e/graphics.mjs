@@ -5,7 +5,8 @@
 // copy exported as a PDF of both pages and a PNG of one, and kept in the
 // Drive. In a project, sent to its planner as a post with the pages as its
 // pictures. At a phone's width, the page above its tools; on a tablet
-// upright too, and on its side the tools beside the page.
+// upright too, and on its side the tools beside the page. Changed over MCP
+// while it is open, the change arrives.
 import { readFileSync } from 'node:fs';
 import { open, runBoard, SHOTS, tinker } from './harness.mjs';
 
@@ -306,6 +307,35 @@ await runBoard(
             },
         );
         await page.screenshot({ path: `${SHOTS}/graphics-tablet.png` });
+
+        // ------------------------------------------- changed over MCP while it is open
+        const revisionBefore = tinker(
+            `echo App\\Models\\Graphic\\Graphic::where('ref_id', '${graphic}')->value('revision');`,
+        );
+        const pagesShown = () => byTest('design-page').count();
+        const shown = await pagesShown();
+        tinker(
+            `$g = App\\Models\\Graphic\\Graphic::where('ref_id', '${graphic}')->first(); ` +
+                `App\\Mcp\\Servers\\UserServer::actingAs(${me})->tool(App\\Mcp\\Tools\\Graphics\\UpdateGraphic::class, array_filter([` +
+                `'ref_id' => $g->ref_id, 'project' => $g->project?->ref_id, 'name' => 'Over MCP ${RUN}', ` +
+                `'add_pages' => [['layers' => [['kind' => 'text', 'text' => 'Said over MCP']]]]])); echo 'ok';`,
+        );
+        await soon(
+            'a change made over MCP arrives in the open design',
+            async () =>
+                (await pagesShown()) === shown + 1 &&
+                (await byTest('design-name').inputValue()) ===
+                    `Over MCP ${RUN}`,
+            '',
+            { timeout: 15000 },
+        );
+        await saved();
+        check(
+            'taking it in saves nothing back',
+            JSON.parse(graphicOf(`Over MCP ${RUN}`, "['revision']"))
+                .revision ===
+                Number(revisionBefore) + 1,
+        );
     },
     { canvas: false, width: 1400, height: 900 },
 );

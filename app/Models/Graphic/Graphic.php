@@ -83,6 +83,18 @@ class Graphic extends Model
     }
 
     /**
+     * Keeps a JPEG of its first page, for its list -- whose picture of it
+     * being new is a change the list is told of. Saves it.
+     */
+    public function keepPreview(string $jpeg): void
+    {
+        $path = $this->preview ?? $this->owner()->driveDirectory().'/graphics/'.$this->ref_id.'.jpg';
+        Storage::disk(DriveFile::DISK)->put($path, $jpeg);
+        $this->preview = $path;
+        $this->touch();
+    }
+
+    /**
      * As its list shows it.
      *
      * @return array<string, mixed>

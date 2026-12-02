@@ -1,5 +1,8 @@
 import { flatten, loadPicture } from '@/lib/graphic/fabric';
+import { pdfPageSize } from '@/lib/graphic/designs';
 import type { Page, Size } from '@/lib/graphic/designs';
+import { pdfOfJpegs } from '@/lib/graphic/pdf';
+import type { PdfPage } from '@/lib/graphic/pdf';
 
 // A design's pages drawn: the background alone (what the layers are worked
 // on over, at the stage's size), or a whole page with its layers, at any
@@ -76,3 +79,27 @@ export const blobOf = (
             quality,
         ),
     );
+
+/** Pages as a PDF, a page each at the shape of the design, drawn one after another. */
+export const pdfOfPages = async (
+    pages: Page[],
+    size: Size,
+    scale = 1,
+): Promise<Blob> => {
+    const drawn: PdfPage[] = [];
+
+    for (const page of pages) {
+        const canvas = await drawPage(page, size, scale);
+        const jpeg = await blobOf(canvas, 'image/jpeg');
+        drawn.push({
+            jpeg: new Uint8Array(await jpeg.arrayBuffer()),
+            width: canvas.width,
+            height: canvas.height,
+            points: pdfPageSize(size),
+        });
+    }
+
+    return new Blob([pdfOfJpegs(drawn).slice().buffer], {
+        type: 'application/pdf',
+    });
+};

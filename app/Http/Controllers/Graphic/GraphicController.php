@@ -132,11 +132,7 @@ class GraphicController extends Controller
             $bytes = base64_decode(substr($validated['preview'], strlen('data:image/jpeg;base64,')), true);
 
             if ($bytes !== false && str_starts_with($bytes, "\xFF\xD8")) {
-                $path = $graphic->preview ?? $graphic->owner()->driveDirectory().'/graphics/'.$graphic->ref_id.'.jpg';
-                Storage::disk(DriveFile::DISK)->put($path, $bytes);
-                $graphic->preview = $path;
-                // A new picture of it is a change its list shows
-                $graphic->touch();
+                $graphic->keepPreview($bytes);
             }
         }
 
