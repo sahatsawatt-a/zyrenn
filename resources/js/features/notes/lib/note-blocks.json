@@ -21,6 +21,7 @@
         "image",
         "video",
         "youtube",
-        "carousel"
+        "carousel",
+        "synced"
     ]
 }

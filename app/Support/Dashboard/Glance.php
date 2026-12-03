@@ -233,7 +233,9 @@ final class Glance
 
         foreach ([[Note::class, 'note', 'notes.show'], [Board::class, 'board', 'boards.show'], [Table::class, 'table', 'tables.show']] as [$class, $word, $page]) {
             /** @var Builder<Model> $edited */
-            $edited = $class::query()->where('updated_at', '>=', $since);
+            $edited = $class::query()->where('updated_at', '>=', $since)
+                // A synced block is no note of its own to open
+                ->when($class === Note::class, fn (Builder $notes) => $notes->where('synced', false));
             $add(self::newestOf($edited, $ids, 'updated_at', $most)
                 ->with('editor:id,name')->get()
                 ->map(fn (Model $thing) => [$thing->getAttribute('project_id'), [

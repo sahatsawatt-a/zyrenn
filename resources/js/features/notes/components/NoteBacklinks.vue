@@ -19,8 +19,14 @@ import type { LinkingNote, PageKind } from '@/features/notes/lib/pageLinks';
 defineOptions({ inheritAttrs: false });
 
 const props = withDefaults(
-    defineProps<{ page: string; kind?: PageKind; folded?: boolean }>(),
-    { kind: 'note', folded: false },
+    defineProps<{
+        page: string;
+        kind?: PageKind;
+        folded?: boolean;
+        // What they are to the page, said over them
+        heading?: string;
+    }>(),
+    { kind: 'note', folded: false, heading: 'Linked from' },
 );
 
 const notes = ref<LinkingNote[]>([]);
@@ -39,7 +45,7 @@ const [DefineList, List] = createReusableTemplate();
 
 <template>
     <DefineList>
-        <h2>Linked from</h2>
+        <h2>{{ heading }}</h2>
         <ul>
             <li v-for="from in notes" :key="from.ref_id">
                 <Link :href="from.url">

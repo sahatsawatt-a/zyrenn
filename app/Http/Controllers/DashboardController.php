@@ -13,6 +13,7 @@ use App\Support\Apps;
 use App\Support\Dashboard\Glance;
 use App\Support\Dashboard\Previews;
 use App\Support\Dashboard\Waiting;
+use App\Support\Note\SyncedBlocks;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -146,16 +147,25 @@ class DashboardController extends Controller
     private function todos(HasMany $notes): array
     {
         $open = $notes
-            ->select(['id', 'ref_id', 'title', 'content', 'updated_at'])
-            ->whereLike('content', '%taskItem%')
+            ->select(['id', 'ref_id', 'user_id', 'project_id', 'title', 'content', 'updated_at'])
+            // Its own, or in a synced block it shows
+            ->where(fn ($any) => $any->whereLike('content', '%taskItem%')->orWhereLike('content', '%"'.SyncedBlocks::NODE.'"%'))
             ->latest('updated_at')
             ->limit(self::TODO_NOTES)
             ->get()
-            ->flatMap(fn (Note $note) => collect(self::openTasks($note->content ?? []))
-                ->map(fn (string $text) => [
-                    'text' => $text,
+            ->flatMap(function (Note $note) {
+                $own = array_column(self::openTasks($note->content ?? []), 'id');
+
+                return array_map(fn (array $task) => [
+                    // One in a synced block is one to-do, however many notes show it
+                    'of' => in_array($task['id'], $own, true) ? $note->ref_id : 'synced',
+                    'id' => $task['id'] ?? $task['text'],
+                    'text' => $task['text'],
                     'note' => ['ref_id' => $note->ref_id, 'title' => $note->title],
-                ]));
+                ], self::openTasks($note->openedContent() ?? []));
+            })
+            ->unique(fn (array $task) => $task['of'].' '.$task['id'])
+            ->map(fn (array $task) => ['text' => $task['text'], 'note' => $task['note']]);
 
         return [
             'items' => array_values($open->take(self::SHOWN * 2)->all()),
@@ -168,7 +178,7 @@ class DashboardController extends Controller
      * line, not the to-dos nested under it, which are counted on their own.
      *
      * @param  array<string, mixed>  $node
-     * @return list<string>
+     * @return list<array{id: string|null, text: string}>
      */
     private static function openTasks(array $node): array
     {
@@ -178,7 +188,7 @@ class DashboardController extends Controller
             $text = trim(self::text($node['content'][0] ?? []));
 
             if ($text !== '') {
-                $found[] = $text;
+                $found[] = ['id' => $node['attrs']['id'] ?? null, 'text' => $text];
             }
         }
 

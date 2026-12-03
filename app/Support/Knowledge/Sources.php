@@ -98,7 +98,7 @@ final class Sources
                 'ref' => $note->ref_id,
                 'title' => $note->title ?: 'Untitled note',
                 'url' => route('notes.show', $note),
-                'text' => TiptapMarkdown::toMarkdown($note->content),
+                'text' => TiptapMarkdown::toMarkdown($note->openedContent()),
             ];
         }
     }

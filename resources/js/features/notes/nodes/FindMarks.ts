@@ -32,6 +32,9 @@ export const findingIn = (state: EditorState): Finding =>
  * the others in a shared note see none of it -- and looked for again as the
  * note changes, by anyone. Ctrl/Cmd+F in the note opens the bar.
  */
+/** Fired on the editor DOM to open its find bar from outside it. */
+export const FIND_OPEN_EVENT = 'find:open';
+
 export const FindMarks = Extension.create<{ onOpen: () => void }>({
     name: 'findMarks',
 

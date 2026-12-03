@@ -31,6 +31,21 @@
                 <span>Duplicate</span>
             </button>
             <button
+                v-if="syncable"
+                type="button"
+                role="menuitem"
+                class="block-menu-item"
+                data-test="block-sync"
+                @click="makeSynced"
+            >
+                <RefreshCw class="block-menu-lucide" />
+                <span>{{
+                    syncable.count > 1
+                        ? `Sync these ${syncable.count} blocks`
+                        : 'Turn into synced block'
+                }}</span>
+            </button>
+            <button
                 v-if="carouselRun"
                 type="button"
                 role="menuitem"
@@ -100,6 +115,7 @@ import type { ChainedCommands } from '@tiptap/core';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Selection, TextSelection } from '@tiptap/pm/state';
 import { onClickOutside, useEventListener } from '@vueuse/core';
+import { toast } from 'vue-sonner';
 import {
     Check,
     Copy,
@@ -107,6 +123,7 @@ import {
     EyeOff,
     GalleryHorizontal,
     Images,
+    RefreshCw,
     SeparatorHorizontal,
     Trash2,
 } from '@lucide/vue';
@@ -118,6 +135,8 @@ import {
     openCarousel,
 } from '@/features/notes/lib/carousel';
 import type { Block } from '@/features/notes/lib/editorBlocks';
+import { linksNote } from '@/features/notes/lib/pageLinks';
+import { runToSync, syncRun } from '@/features/notes/lib/syncedBlocks';
 
 const props = defineProps<{
     editor: Editor;
@@ -338,6 +357,29 @@ const backToPictures = () => {
     const { view } = props.editor;
     openCarousel(view.state, target.pos, view.dispatch);
     view.focus();
+};
+
+// The block, or those chosen with it, shown in other notes too (SyncedBlock):
+// only in a note, which is whose synced blocks they are
+const syncable = computed(() =>
+    linksNote.value ? runToSync(props.editor.state, props.block.pos) : null,
+);
+
+const makeSynced = async () => {
+    const target = current();
+    const run = target && runToSync(props.editor.state, target.pos);
+    emit('close');
+    if (!run) return;
+
+    try {
+        await syncRun(props.editor, run);
+        toast.success('Now a synced block', {
+            description:
+                'Copy it into another note, or find it there with /synced.',
+        });
+    } catch (problem) {
+        toast.error((problem as Error).message);
+    }
 };
 
 // The printed note carries on on a new page after this block (see PageBreak)

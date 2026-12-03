@@ -83,7 +83,11 @@ class PageLinks
      */
     public static function sync(Note $note): void
     {
-        $links = self::found($note->content, $note->ref_id);
+        $links = [
+            // Those in a synced block it shows are its links too
+            ...self::found($note->openedContent(), $note->ref_id),
+            ...array_map(fn (string $ref) => ['kind' => SyncedBlocks::NODE, 'ref' => $ref], SyncedBlocks::refs($note->content)),
+        ];
 
         DB::table('note_links')->where('note_id', $note->id)->delete();
 
@@ -174,7 +178,7 @@ class PageLinks
             return;
         }
 
-        $owner->notes()->whereKeyNot($page->getKey())
+        $owner->notesAndSyncedBlocks()->whereKeyNot($page->getKey())
             ->whereLike('content', '%'.self::NODE.'%')
             ->each(function (Note $note) use ($owner) {
                 if (self::missing($note->content) === []) {
@@ -360,6 +364,8 @@ class PageLinks
 
         return array_values(Note::query()
             ->whereKey($ids)
+            // The notes a synced block is in say what it links to
+            ->where('synced', false)
             ->with('folder')
             ->orderBy('title')
             ->get()

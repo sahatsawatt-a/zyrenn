@@ -148,6 +148,59 @@ final class NoteBlocks
     }
 
     /**
+     * Blocks as a copy of their own: the same, every id new.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return list<array<string, mixed>>
+     */
+    public static function copied(array $blocks): array
+    {
+        $attribute = self::spec()['attribute'];
+        $bare = function (array $node) use (&$bare, $attribute): array {
+            unset($node['attrs'][$attribute]);
+
+            if (isset($node['content']) && is_array($node['content'])) {
+                $node['content'] = array_map(fn ($child) => is_array($child) ? $bare($child) : $child, $node['content']);
+            }
+
+            return $node;
+        };
+        $seen = [];
+
+        return array_values(self::giveIds(['type' => 'doc', 'content' => array_map($bare, $blocks)], $seen)['content']);
+    }
+
+    /**
+     * The ids in each synced block a block is or holds, by its ref_id: its
+     * own, and those of the words that came with it (SyncedBlocks::shown).
+     *
+     * @param  array<string, mixed>  $node
+     * @return array<string, list<string>>
+     */
+    public static function syncedIn(array $node): array
+    {
+        $found = [];
+        $look = function (array $node, ?string $in) use (&$look, &$found): void {
+            if (($node['type'] ?? null) === SyncedBlocks::NODE) {
+                $in = (string) ($node['attrs']['ref'] ?? '');
+            }
+
+            if ($in !== null && ($id = self::idOf($node)) !== null) {
+                $found[$in][] = $id;
+            }
+
+            foreach ($node['content'] ?? [] as $child) {
+                if (is_array($child)) {
+                    $look($child, $in);
+                }
+            }
+        };
+        $look($node, null);
+
+        return $found;
+    }
+
+    /**
      * How many of each kind of thing the note holds -- pictures, videos,
      * tables, diagrams, maths -- leaving out the kinds that only hold words
      * (paragraphs, headings, lists), which come and go as anyone types.

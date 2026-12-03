@@ -7,6 +7,7 @@ use App\Support\Live\Collab;
 use App\Support\Note\NoteBlockProblem;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\PageLinks;
+use App\Support\Note\SyncedBlocks;
 use Illuminate\Support\Facades\Context;
 
 /**
@@ -41,6 +42,8 @@ final class NoteAppend implements Step
 
         [$done['edits']] = PageLinks::resolve($done['edits'], $owner);
         [$done['doc']] = PageLinks::resolve($done['doc'], $owner);
+
+        $done = [...$done, ...SyncedBlocks::settledEdit($done, $note, $step->actor()->id)];
 
         Context::addHidden(NoteVersion::VIA_CONTEXT, 'workflow');
 

@@ -37,6 +37,17 @@ export function useHoveredBlock(
     useEventListener(surface, 'mousemove', (event: MouseEvent) => {
         if (paused() || !editor().isEditable) return;
 
+        // Over an editor inside this one (a synced block's): its handle, not ours
+        const over = (event.target as Element | null)?.closest?.(
+            '.editor-surface',
+        );
+
+        if (over && over !== surface.value) {
+            visible.value = false;
+
+            return;
+        }
+
         const found = blockAt(editor(), event.clientY);
         if (!found) return;
 

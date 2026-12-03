@@ -3,6 +3,7 @@
 namespace App\Support\Markdown;
 
 use App\Support\Markdown\Extension\Callout;
+use App\Support\Note\SyncedBlocks;
 use App\Support\Note\YouTube;
 
 /**
@@ -122,6 +123,10 @@ final class TiptapToMarkdown
             'reveal' => $this->portable
                 ? $this->portableReveal(trim(str_replace("\n", ' ', (string) ($attrs['title'] ?? 'Answer'))), $content)
                 : ':::reveal '.trim(str_replace("\n", ' ', (string) ($attrs['title'] ?? 'Answer')))."\n".$this->blocksToMarkdown($content)."\n:::",
+            // Words shown in several notes: its ref_id, and what it says when that came with it
+            SyncedBlocks::NODE => $this->portable || $this->plain
+                ? $this->blocksToMarkdown($content)
+                : rtrim(':::synced '.($attrs['ref'] ?? ''))."\n".($content === [] ? '' : $this->blocksToMarkdown($content)."\n").':::',
             'table' => $this->tableToMarkdown($content),
             'horizontalRule' => '---',
             // Invisible in any other Markdown viewer, and not mistaken for words

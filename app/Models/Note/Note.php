@@ -9,12 +9,14 @@ use App\Models\Concerns\HasSnippet;
 use App\Models\Concerns\RecordsEditor;
 use App\Models\Concerns\SharedByLink;
 use App\Models\Concerns\TellsLists;
+use App\Models\User;
 use App\Support\Live\Collab;
 use App\Support\Live\Live;
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\NoteOrder;
 use App\Support\Note\PageLinks;
+use App\Support\Note\SyncedBlocks;
 use App\Support\PublicLink;
 use Carbon\CarbonInterface;
 use Database\Factories\Note\NoteFactory;
@@ -36,6 +38,7 @@ use Illuminate\Support\Facades\Context;
  * @property string|null $plain_text
  * @property string|null $ydoc the collaboration server's shared state, base64
  * @property bool $is_wide
+ * @property bool $synced words shown in several notes at once, rather than a note (SyncedBlocks)
  * @property int|null $position its place in its folder, when the folder is kept in order (NoteOrder)
  * @property string|null $saved_via how what it says was last saved (NoteVersion::VIAS)
  * @property string|null $share_token the secret in its public link, while anyone with it may read it
@@ -65,6 +68,7 @@ class Note extends Model
     protected $attributes = [
         'title' => '',
         'is_wide' => false,
+        'synced' => false,
     ];
 
     /**
@@ -77,6 +81,12 @@ class Note extends Model
             // server: nothing the app being served would drop (#65)
             if ($note->isDirty('content') && ! $note->isDirty('ydoc') && is_array($note->content)) {
                 NoteBlocks::refuseUnserved($note->content);
+            }
+
+            // A synced block written as Markdown, ":::synced", is made one --
+            // or is one already, and only referred to
+            if ($note->isDirty('content') && ! $note->isDirty('ydoc') && is_array($note->content)) {
+                $note->content = SyncedBlocks::settled($note->content, $note->owner(), $note->created_by ?? $note->user_id, SyncedBlocks::refs(self::keptContent($note)));
             }
 
             // Every block can be named on its own (NoteBlocks). What the
@@ -93,12 +103,12 @@ class Note extends Model
             }
 
             if ($note->isDirty('content')) {
-                $note->plain_text = $note->content ? TiptapMarkdown::toMarkdown($note->content) : null;
+                $note->plain_text = $note->writtenOut();
             }
 
             // Made in, or moved into, a folder kept in order: last in it (#117);
             // out of the order of the folder it left
-            if (! $note->exists || $note->isDirty('folder_id')) {
+            if (! $note->synced && (! $note->exists || $note->isDirty('folder_id'))) {
                 $note->position = NoteOrder::placeFor($note);
             }
 
@@ -122,8 +132,13 @@ class Note extends Model
                 PageLinks::sync($note);
             }
 
+            // The notes it is shown in say it as it is now
+            if ($note->synced && $note->wasChanged('content')) {
+                SyncedBlocks::tellUses($note);
+            }
+
             // Links that were waiting for a page of its name
-            if ($note->wasRecentlyCreated || $note->wasChanged('title')) {
+            if (! $note->synced && ($note->wasRecentlyCreated || $note->wasChanged('title'))) {
                 PageLinks::connectWaiting($note);
             }
 
@@ -134,7 +149,44 @@ class Note extends Model
             }
         });
 
-        static::deleted(fn (Note $note) => Live::tell(new Deleted($note)));
+        static::deleted(function (Note $note) {
+            Live::tell(new Deleted($note));
+
+            if ($note->synced) {
+                SyncedBlocks::tellUses($note);
+            }
+        });
+    }
+
+    /**
+     * What it said before the change being saved.
+     *
+     * @return array<string, mixed>|null
+     */
+    private static function keptContent(Note $note): ?array
+    {
+        $kept = $note->exists ? $note->getOriginal('content') : null;
+
+        return is_array($kept) ? $kept : null;
+    }
+
+    /**
+     * What it says with the words of each synced block it shows in their
+     * place: to read, not to write back (SyncedBlocks::opened).
+     *
+     * @return array<string, mixed>|null
+     */
+    public function openedContent(?User $reader = null): ?array
+    {
+        return SyncedBlocks::refs($this->content) === []
+            ? $this->content
+            : SyncedBlocks::opened($this->content, $this->owner(), $reader);
+    }
+
+    /** The searchable text copy of what it says, its synced blocks' words with it. */
+    public function writtenOut(): ?string
+    {
+        return $this->content ? TiptapMarkdown::toMarkdown($this->openedContent()) : null;
     }
 
     /** Its public link, while it is shared; null while it isn't. */
@@ -156,7 +208,7 @@ class Note extends Model
             return $this->content;
         }
 
-        $json = (string) json_encode($this->content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $json = (string) json_encode($this->openedContent(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         $shared = (string) preg_replace('#(?<![\w/])/drive/files/([A-Za-z0-9]+)(?:/(?:original|raw))?#', '/shared/notes/'.$this->share_token.'/files/$1', $json);
 
         return json_decode($shared, true);
@@ -165,7 +217,7 @@ class Note extends Model
     /** Whether a Drive file is one the note shows, so its public readers may have it. */
     public function shows(string $fileRef): bool
     {
-        return str_contains((string) json_encode($this->content, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '/drive/files/'.$fileRef);
+        return str_contains((string) json_encode($this->openedContent(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), '/drive/files/'.$fileRef);
     }
 
     /**
@@ -178,6 +230,7 @@ class Note extends Model
         return [
             'content' => 'array',
             'is_wide' => 'boolean',
+            'synced' => 'boolean',
             'shared_at' => 'datetime',
             // Its PDF's own header and footer, and page numbers (NotePdfMarginsController)
             'pdf_margins' => 'array',

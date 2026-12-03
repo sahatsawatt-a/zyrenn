@@ -32,6 +32,10 @@ page that is not a note. A [[Title]] for a note not made yet connects by itself 
 title is made or renamed, so notes linking to each other can be made in any order; one for a board,
 table or trip connects when the note is next saved.
 
+Words to show in several notes and change in one place are a synced block: ":::synced", the words, ":::"
+makes one, and get-note then gives its ref_id. ":::synced <ref_id>" and ":::" shows it in another note.
+Change its words with edit-note at that ref_id, never in a note that shows it.
+
 Fences a note draws, each a ``` block of lines:
 - ```mermaid: a diagram.
 - ```circuit: its parts, one to a line as "NAME: [what] [value]" ("R1: 10k", "D1: led red", "Q1: npn

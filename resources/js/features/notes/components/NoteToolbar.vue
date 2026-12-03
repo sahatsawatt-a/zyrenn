@@ -55,6 +55,8 @@ const props = defineProps<{
     refId: string;
     title: string;
     editable: boolean;
+    // A synced block on its own page: in no folder, and deleted from the notes it is in
+    synced?: boolean;
     status: { label: string; tone: 'ok' | 'busy' | 'offline' | 'error' };
     others: Member[];
     isWide: boolean;
@@ -371,7 +373,7 @@ const remove = () =>
                         >
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                        v-if="editable"
+                        v-if="editable && !synced"
                         data-test="note-move"
                         @select="startMove"
                     >
@@ -379,7 +381,7 @@ const remove = () =>
                         Move to…
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                        v-if="editable"
+                        v-if="editable && !synced"
                         data-test="note-make-copy"
                         @select="emit('makeCopy')"
                     >
@@ -411,7 +413,7 @@ const remove = () =>
                         </p>
                     </div>
 
-                    <template v-if="editable">
+                    <template v-if="editable && !synced">
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                             variant="destructive"

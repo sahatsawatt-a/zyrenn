@@ -4,6 +4,7 @@ namespace App\Support\Note\Blocks;
 
 use App\Support\Markdown\TiptapMarkdown;
 use App\Support\Note\NoteBlockProblem;
+use App\Support\Note\SyncedBlocks;
 use Illuminate\Support\Str;
 
 /**
@@ -26,6 +27,8 @@ trait ReadsBlocks
                 'type' => self::kindOf($block),
                 'text' => Str::limit(self::text($block), 80),
                 'items' => isset(self::LISTS[$block['type'] ?? '']) ? count($block['content'] ?? []) : null,
+                // Words shown in several notes: where they are read and changed
+                'ref_id' => ($block['type'] ?? '') === SyncedBlocks::NODE ? ($block['attrs']['ref'] ?? null) : null,
                 'hidden_in_pdf' => self::hiddenInPdf($block) ?: null,
             ], fn ($value) => $value !== null && $value !== ''),
             self::blocks($doc),

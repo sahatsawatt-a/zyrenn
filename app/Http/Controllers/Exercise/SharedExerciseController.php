@@ -62,7 +62,7 @@ class SharedExerciseController extends Controller
         $note = Note::query()->where('share_token', $token)->firstOrFail();
 
         abort_unless(
-            in_array($exercise->ref_id, NoteExercises::refsIn($note->content), true)
+            in_array($exercise->ref_id, NoteExercises::refsIn($note->openedContent()), true)
                 && $exercise->user_id === $note->user_id && $exercise->project_id === $note->project_id,
             404,
         );

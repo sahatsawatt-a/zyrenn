@@ -47,6 +47,39 @@
     min-height: 0;
 }
 
+/* A synced block's editor, inside a note's: as tall as its words, on the
+   note's own ground, and reaching over the gutter for its blocks' handles */
+.editor-surface.is-nested {
+    min-height: 0;
+    padding: 0;
+    margin: 0;
+    background-color: transparent !important;
+}
+
+.editor-surface.is-nested .editor-container {
+    max-width: none;
+}
+
+.editor-surface.is-nested .tiptap {
+    min-height: 0;
+    background-color: transparent !important;
+}
+
+.editor-surface.is-nested .tiptap > :first-child {
+    margin-top: 0;
+}
+
+.editor-surface.is-nested .tiptap > :last-child {
+    margin-bottom: 0;
+}
+
+@media (hover: hover) {
+    .editor-surface.is-nested {
+        padding-left: 60px;
+        margin-left: -60px;
+    }
+}
+
 /* 💡 THE CORE CANVAS FIX: Force Tiptap's editable content box to match your system theme vars */
 .tiptap {
     min-height: 500px;

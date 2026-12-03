@@ -20,7 +20,7 @@ final class NoteText
 
     public static function of(Note $note, User $user): string
     {
-        $doc = $note->content ?? ['type' => 'doc', 'content' => []];
+        $doc = $note->openedContent($user) ?? ['type' => 'doc', 'content' => []];
         $expressions = NoteValues::expressions($doc);
         $values = $expressions === [] ? [] : NoteValues::of($note, $expressions);
         // Its table of contents as the headings' words, once they are words

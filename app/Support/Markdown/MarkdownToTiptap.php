@@ -10,6 +10,8 @@ use App\Support\Markdown\Extension\MathBlock;
 use App\Support\Markdown\Extension\NoteSyntaxExtension;
 use App\Support\Markdown\Extension\PageLink;
 use App\Support\Markdown\Extension\Reveal;
+use App\Support\Markdown\Extension\Synced;
+use App\Support\Note\SyncedBlocks;
 use App\Support\Note\YouTube;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
@@ -121,6 +123,8 @@ final class MarkdownToTiptap
             $node instanceof Callout => [$this->node('callout', ['icon' => $node->icon, ...$node->color === null ? [] : ['color' => $node->color]], $this->blocks($node) ?: [['type' => 'paragraph']])],
             $node instanceof Carousel => $this->carousel($node),
             $node instanceof Reveal => [$this->node('reveal', ['title' => $node->title], $this->blocks($node) ?: [['type' => 'paragraph']])],
+            // Its words come with it, for the note it is saved in to settle (SyncedBlocks::settled)
+            $node instanceof Synced => [['type' => SyncedBlocks::NODE, 'attrs' => ['ref' => $node->ref], 'content' => $this->blocks($node)]],
             $node instanceof MathBlock => $node->latex === '' ? [] : [$this->node('blockMath', ['latex' => $node->latex])],
             $node instanceof HtmlBlock => [$this->pageBreak($node->getLiteral()) ?? $this->video($node->getLiteral()) ?? $this->textParagraph($node->getLiteral())],
             default => [],

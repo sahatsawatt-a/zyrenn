@@ -1,5 +1,8 @@
 <template>
-    <div class="editor-surface" :class="{ 'is-wide': wide }">
+    <div
+        class="editor-surface"
+        :class="{ 'is-wide': wide, 'is-nested': nested }"
+    >
         <div class="editor-container">
             <!-- Find and replace, kept in sight under the note's bar as it scrolls -->
             <div
@@ -90,8 +93,9 @@
             @insert="onMediaPicked"
         />
 
-        <!-- Full-size view of images, videos and diagrams -->
-        <MediaViewer />
+        <!-- Full-size view of images, videos and diagrams; the page has one,
+             and an editor inside another uses that -->
+        <MediaViewer v-if="!nested" />
     </div>
 </template>
 
@@ -99,7 +103,9 @@
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { Ref } from 'vue';
 import type { Editor } from '@tiptap/core';
+import { Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState } from '@tiptap/pm/state';
+import type { EditorView } from '@tiptap/pm/view';
 import { toast } from 'vue-sonner';
 import { useEventListener } from '@vueuse/core';
 import { useEditor, EditorContent } from '@tiptap/vue-3';
@@ -133,7 +139,8 @@ import { RevealNode } from '@/features/notes/nodes/RevealNode';
 import { BlockAnchors } from '@/features/notes/nodes/BlockAnchors';
 import { IgnoreHiding } from '@/features/notes/nodes/IgnoreHiding';
 import { PdfHidden } from '@/features/notes/nodes/PdfHidden';
-import { FindMarks } from '@/features/notes/nodes/FindMarks';
+import { FIND_OPEN_EVENT, FindMarks } from '@/features/notes/nodes/FindMarks';
+import { SyncedNode } from '@/features/notes/nodes/SyncedNode';
 import NoteFind from './NoteFind.vue';
 import { ImageNode } from '@/features/notes/nodes/ImageNode';
 import { VideoNode } from '@/features/notes/nodes/VideoNode';
@@ -200,6 +207,11 @@ const props = withDefaults(
         // False to only read: a project's viewers
         editable?: boolean;
         // Edited live with others (useShared): the document comes from here, not `content`
+        // Inside another editor: a synced block's words, in a note (SyncedBody)
+        nested?: boolean;
+        // A line kept at the end to carry on writing; a synced block has none, as
+        // every note that shows it would have the gap
+        trailing?: boolean;
         shared?: {
             document: Y.Doc;
             provider: HocuspocusProvider;
@@ -212,12 +224,17 @@ const props = withDefaults(
         autofocus: false,
         wide: false,
         editable: true,
+        nested: false,
+        trailing: true,
         shared: null,
     },
 );
 
 const emit = defineEmits<{
     (e: 'update', content: JSONContent): void;
+    // Nested: an arrow out of it, and Ctrl/Cmd+F, which are the note's
+    (e: 'leave', way: 'up' | 'down'): void;
+    (e: 'find'): void;
 }>();
 
 const mathPopover = useTemplateRef('mathPopover');
@@ -399,6 +416,7 @@ const editor = useEditor({
             blockquote: {},
             // 💡 Turn off standard code blocks to prevent layout collision with our interactive NodeView
             codeBlock: false,
+            ...(props.trailing ? {} : { trailingNode: false as const }),
             // Shared, undo is the collaboration's own: it takes back only your edits
             ...(props.shared ? { undoRedo: false as const } : {}),
             // A link typed without a scheme is https, and only a safe scheme
@@ -412,9 +430,13 @@ const editor = useEditor({
                 HTMLAttributes: { spellcheck: 'false' },
                 openOnClick: false,
                 defaultProtocol: 'https',
-                protocols: SAFE_PROTOCOLS.filter(
-                    (scheme) => !scheme.startsWith('http'),
-                ),
+                // Told to the page's link finder by its first editor alone: it
+                // warns of a scheme given once it has started
+                protocols: props.nested
+                    ? []
+                    : SAFE_PROTOCOLS.filter(
+                          (scheme) => !scheme.startsWith('http'),
+                      ),
                 isAllowedUri: (url, { defaultValidate }) =>
                     isSafeUrl(url) && defaultValidate(url),
             },
@@ -518,8 +540,13 @@ const editor = useEditor({
         // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
         CurrentLinePlaceholder,
 
+        // Words shown in several notes at once, each with its own editor
+        SyncedNode,
+
         // The find bar's matches lit in the text, and Ctrl/Cmd+F to open it
-        FindMarks.configure({ onOpen: () => openFind() }),
+        FindMarks.configure({
+            onOpen: () => (props.nested ? emit('find') : openFind()),
+        }),
 
         // Slash commands pipeline hook injection
         CustomSlash(suggestionRenderOptions as any, ({ query }) => {
@@ -534,6 +561,8 @@ const editor = useEditor({
         // The prose is checked unless the person turned it off (Settings →
         // Appearance); code, links and diagram sources say no for themselves
         attributes: { spellcheck: spellcheck.value ? 'true' : 'false' },
+        handleKeyDown: (view, event) =>
+            props.nested && (toEnd(view, event) || leaving(view, event)),
         handlePaste: (view, event) => {
             const files = Array.from(event.clipboardData?.files ?? []).filter(
                 isMediaFile,
@@ -572,6 +601,74 @@ const editor = useEditor({
         emit('update', editor.getJSON());
     },
 });
+
+/**
+ * Nested, Ctrl+Home and Ctrl+End (⌘↑ and ⌘↓) stay in it: left to the browser
+ * they go to the ends of the note it is in.
+ */
+const toEnd = (view: EditorView, event: KeyboardEvent): boolean => {
+    const side =
+        (event.ctrlKey && { Home: 'start', End: 'end' }[event.key]) ||
+        (event.metaKey && { ArrowUp: 'start', ArrowDown: 'end' }[event.key]);
+
+    if (!side) {
+        return false;
+    }
+
+    const { doc, selection, tr } = view.state;
+    const { $head } =
+        side === 'start' ? Selection.atStart(doc) : Selection.atEnd(doc);
+
+    view.dispatch(
+        tr
+            .setSelection(
+                TextSelection.between(
+                    event.shiftKey ? selection.$anchor : $head,
+                    $head,
+                ),
+            )
+            .scrollIntoView(),
+    );
+    event.preventDefault();
+
+    return true;
+};
+
+/**
+ * Nested, an arrow up from its first line or down from its last goes out to
+ * the note. A menu open here (/, [[, :) has its arrows first.
+ */
+const leaving = (view: EditorView, event: KeyboardEvent): boolean => {
+    const way = { ArrowUp: 'up', ArrowDown: 'down' }[event.key] as
+        | 'up'
+        | 'down'
+        | undefined;
+    const { selection, doc } = view.state;
+
+    if (
+        !way ||
+        !selection.empty ||
+        event.shiftKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        showMenu.value ||
+        pageMenu.showMenu.value ||
+        emojiMenu.showMenu.value
+    ) {
+        return false;
+    }
+
+    const edge = way === 'up' ? Selection.atStart(doc) : Selection.atEnd(doc);
+
+    if (!selection.$from.sameParent(edge.$from) || !view.endOfTextblock(way)) {
+        return false;
+    }
+
+    emit('leave', way);
+
+    return true;
+};
 
 // ---- a link pasted ----
 
@@ -641,6 +738,13 @@ useEventListener(
     (event: Event) => editMath((event as CustomEvent<MathTarget>).detail),
 );
 
+// Ctrl/Cmd+F in a synced block here looks through this note
+useEventListener(
+    () => editor.value?.view.dom,
+    FIND_OPEN_EVENT,
+    () => (props.nested ? emit('find') : openFind()),
+);
+
 // The /image, /video and /model slash commands ask for the picker
 useEventListener(
     () => editor.value?.view.dom,
@@ -672,6 +776,18 @@ defineExpose({
         }
 
         return { words: count, characters: text.replace(/\s/g, '').length };
+    },
+    /** Its document as it is now, and its words. */
+    json: () => editor.value?.getJSON(),
+    text: () => editor.value?.getText({ blockSeparator: '\n' }) ?? '',
+    focusAt: (side: 'start' | 'end') => {
+        editor.value?.view.focus();
+        editor.value?.commands.setTextSelection(
+            side === 'start'
+                ? Selection.atStart(editor.value.state.doc).from
+                : Selection.atEnd(editor.value.state.doc).to,
+        );
+        editor.value?.commands.scrollIntoView();
     },
     focus: () => {
         // commands.focus() defers DOM focus to the next frame, so keystrokes typed right away would be lost

@@ -7,7 +7,8 @@ use League\CommonMark\Extension\ExtensionInterface;
 
 /**
  * The note editor's Markdown syntax beyond GFM: callouts (`:::callout 💡` … `:::`),
- * reveals (`:::reveal`) and carousels (`:::carousel`) of pictures and videos,
+ * reveals (`:::reveal`), carousels (`:::carousel`) of pictures and videos, and
+ * words shown in several notes (`:::synced`),
  * `$$` math blocks, `$…$` inline math, `{{ … }}` live values and `[[Page]]` links.
  */
 final class NoteSyntaxExtension implements ExtensionInterface

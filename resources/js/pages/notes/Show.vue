@@ -7,6 +7,7 @@ import {
     computed,
     onBeforeUnmount,
     onMounted,
+    provide,
     ref,
     useTemplateRef,
     watch,
@@ -30,6 +31,7 @@ import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
 import { linksNote } from '@/features/notes/lib/pageLinks';
+import { SYNCED_INSIDE, flushSynced } from '@/features/notes/lib/syncedBlocks';
 import {
     NO_MARGINS,
     applyMargins,
@@ -64,6 +66,8 @@ type Note = {
     edited_by: string | null;
     // Its public link, while it is shared to read
     share_url: string | null;
+    // Words shown in several notes (SyncedBlock), opened on their own page
+    synced?: boolean;
     // Its PDF's own header and footer, when it has them
     pdf_margins?: PdfMargins | null;
 };
@@ -80,6 +84,9 @@ const props = defineProps<{
 
 // A project's viewers read the note; nothing they do is saved
 const editable = canChange();
+
+// On its own page, a synced block isn't shown inside itself
+provide(SYNCED_INSIDE, props.note.synced ? [props.note.ref_id] : []);
 
 // Set as this page deletes the note, which then hears of it like everyone else
 let deletingHere = false;
@@ -122,6 +129,9 @@ const editorRef = useTemplateRef('editorRef');
 const titleInput = useTemplateRef('titleInput');
 
 const title = ref(props.note.title);
+// What it is called while it has no title
+const unnamed = props.note.synced ? 'Synced block' : 'Untitled';
+const called = computed(() => title.value || unnamed);
 let content: JSONContent | null = props.note.content;
 const isWide = ref(props.note.is_wide);
 
@@ -193,7 +203,7 @@ watchEffect(() => {
                 title: crumb.name,
                 href: index({ query: { folder: crumb.ref_id } }),
             })),
-            { title: title.value || 'Untitled', href: show(props.note.ref_id) },
+            { title: called.value, href: show(props.note.ref_id) },
         ],
     });
 });
@@ -366,6 +376,8 @@ const editedOn = computed(() =>
 // The server exports the saved note, so anything still unsaved goes first --
 // shared, whatever anyone has typed that the app has not been handed yet
 async function saveForExport(what: string): Promise<void> {
+    await flushSynced();
+
     if (shared) {
         await shared.flush({ everyone: true });
     } else {
@@ -515,7 +527,7 @@ function focusEditor(): void {
 }
 
 onMounted(() => {
-    if (editable && !props.note.title) {
+    if (editable && !props.note.title && !props.note.synced) {
         titleInput.value?.focus();
     }
 });
@@ -556,7 +568,7 @@ const statusLabel = computed(() => {
 </script>
 
 <template>
-    <Head :title="title || 'Untitled'" />
+    <Head :title="called" />
 
     <!-- On a phone the words run nearly edge to edge: the room either side is
          for a wide screen, where a line would otherwise be too long to read -->
@@ -565,6 +577,7 @@ const statusLabel = computed(() => {
             :ref-id="note.ref_id"
             :title="title"
             :editable="editable"
+            :synced="note.synced"
             :status="{ label: statusLabel, tone: statusTone }"
             :others="others"
             :is-wide="isWide"
@@ -614,7 +627,7 @@ const statusLabel = computed(() => {
                 v-model="title"
                 rows="1"
                 maxlength="255"
-                placeholder="Untitled"
+                :placeholder="unnamed"
                 aria-label="Note title"
                 :readonly="
                     !editable || (shared !== null && !shared.synced.value)
@@ -640,6 +653,7 @@ const statusLabel = computed(() => {
             :wide="isWide"
             :editable="editable"
             :shared="shared"
+            :trailing="!note.synced"
             class="min-h-0! pt-2!"
             @update="onContentUpdate"
         />
@@ -656,7 +670,10 @@ const statusLabel = computed(() => {
                 at="bottom"
                 class="mb-8"
             />
-            <NoteBacklinks :page="note.ref_id" />
+            <NoteBacklinks
+                :page="note.ref_id"
+                :heading="note.synced ? 'Shown in' : undefined"
+            />
         </div>
     </div>
 </template>

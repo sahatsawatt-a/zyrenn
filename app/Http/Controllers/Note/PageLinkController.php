@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Note;
 use App\Http\Controllers\Controller;
 use App\Models\Note\Note;
 use App\Support\Note\PageLinks;
+use App\Support\Note\SyncedBlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -52,14 +53,16 @@ class PageLinkController extends Controller
     }
 
     /**
-     * The notes that link to this one.
+     * The notes that link to this one; of a synced block, those it is in.
      */
     public function linkedFrom(Request $request, Note $note): JsonResponse
     {
         Gate::authorize('view', $note);
 
         return response()->json([
-            'notes' => PageLinks::linkedFrom($note, $request->user()),
+            'notes' => $note->synced
+                ? SyncedBlocks::usedIn($note, $request->user())['notes']
+                : PageLinks::linkedFrom($note, $request->user()),
         ]);
     }
 

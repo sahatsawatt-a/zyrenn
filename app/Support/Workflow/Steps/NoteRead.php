@@ -20,7 +20,7 @@ final class NoteRead implements Step
         return new StepResult([
             'ref_id' => $note->ref_id,
             'title' => $note->title,
-            'markdown' => TiptapMarkdown::toMarkdown($note->content),
+            'markdown' => TiptapMarkdown::toMarkdown($note->openedContent()),
             'updated_at' => $note->updated_at?->toIso8601String(),
         ]);
     }

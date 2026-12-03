@@ -12,6 +12,7 @@ use App\Models\Owner;
 use App\Support\Folders;
 use App\Support\Live\Listed;
 use App\Support\Note\NoteOrder;
+use App\Support\Note\NotePdf;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -99,13 +100,18 @@ class NoteController extends Controller
     /**
      * Show the note editor.
      */
-    public function show(Note $note): Response
+    public function show(Request $request, Note $note): Response
     {
         Gate::authorize('view', $note);
 
+        // To be printed or pictured, its synced blocks' words are in their
+        // place; its editor fetches each, to be changed there
+        $printed = in_array($request->query('print'), NotePdf::STYLES, true);
+
         return Inertia::render('notes/Show', [
             'note' => [
-                ...$note->only(['ref_id', 'title', 'content', 'is_wide', 'updated_at', 'created_at']),
+                ...$note->only(['ref_id', 'title', 'is_wide', 'updated_at', 'created_at', 'synced']),
+                'content' => $printed ? $note->openedContent($request->user()) : $note->content,
                 'folder' => $note->folder?->ref_id,
                 'edited_by' => $note->editor?->name,
                 // Its public link, while it is shared

@@ -11,6 +11,7 @@ use App\Support\Note\NoteBlockProblem;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\NoteOrder;
 use App\Support\Note\PageLinks;
+use App\Support\Note\SyncedBlocks;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Mcp\Request;
 use Laravel\Mcp\Response;
@@ -36,6 +37,10 @@ Every answer has "version": the note exactly as you read it. In a folder kept in
 "since", and "base" on edit-note and update-note (an updated_at works too, less exactly). To change
 part of a note, use edit-note with the ids from here; it sends only what changes. A list gives each
 item's id too.
+
+A "synced" block holds words shown in several notes, written ":::synced <ref_id>", its words, ":::".
+Read or change them at that ref_id (get-note gives "used_in", the notes it is in): an edit there shows
+in every one, and here "since" tells of none.
 
 A live value is written {{ formula }} -- {{ trip("Shanghai").total_cost }}, {{ sum(table("Budget").thb) }},
 {{ text(trip("Shanghai").day(5).date, "D j M") }} -- and shown as what it comes to now, among the same
@@ -95,7 +100,7 @@ class GetNote extends NoteTool
         $version = ['version' => $note->versionNow()->ref_id, ...array_filter(['sequence' => NoteOrder::around($note)])];
 
         // Each [[link]] written as its page is called now
-        $content = PageLinks::named($note->content, $owner);
+        $content = PageLinks::named(SyncedBlocks::shown($note->content, $owner), $owner);
 
         if (filled($validated['find'] ?? null)) {
             return Response::structured([...$this->summary($note), ...$version, 'found' => NoteBlocks::found($content, $validated['find'])]);
@@ -125,11 +130,27 @@ class GetNote extends NoteTool
             ...$version,
             'outline' => NoteBlocks::outline($content),
             ...$this->linkedFrom($note, $request),
+            ...$this->usedIn($note, $request),
             ...(mb_strlen($markdown) <= self::WHOLE_UP_TO
                 ? ['markdown' => $markdown]
                 : ['more' => 'The note is long, so only its outline is here. Read parts of it with "section" or "blocks".']),
             ...$this->values($note),
         ]);
+    }
+
+    /**
+     * The notes a synced block is in.
+     *
+     * @return array{used_in?: list<array{ref_id: string, title: string}>}
+     */
+    private function usedIn(Note $note, Request $request): array
+    {
+        return ! $note->synced ? [] : [
+            'used_in' => array_map(
+                fn (array $one) => ['ref_id' => $one['ref_id'], 'title' => $one['title']],
+                SyncedBlocks::usedIn($note, $this->targetUser($request))['notes'],
+            ),
+        ];
     }
 
     /**

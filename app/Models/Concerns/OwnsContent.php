@@ -50,6 +50,29 @@ trait OwnsContent
      */
     public function notes(): HasMany
     {
+        // A synced block is kept as a note, but is not one of its notes
+        return $this->hasMany(Note::class)->where('synced', false);
+    }
+
+    /**
+     * Its synced blocks: words shown in several notes, kept as notes
+     * (App\Support\Note\SyncedBlocks).
+     *
+     * @return HasMany<Note, $this>
+     */
+    public function syncedBlocks(): HasMany
+    {
+        return $this->hasMany(Note::class)->where('synced', true);
+    }
+
+    /**
+     * Its notes and its synced blocks together: what can be read or changed
+     * by ref_id.
+     *
+     * @return HasMany<Note, $this>
+     */
+    public function notesAndSyncedBlocks(): HasMany
+    {
         return $this->hasMany(Note::class);
     }
 

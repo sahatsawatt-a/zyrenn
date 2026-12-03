@@ -140,6 +140,30 @@ export const commandItems: SlashCommandItem[] = [
             editor.chain().focus().deleteRange(range).wrapIn('callout').run(),
     },
     {
+        title: 'Synced block',
+        description: 'The same words in several notes, changed in one place.',
+        icon: '🔄',
+        keywords: [
+            'sync',
+            'synced',
+            'reuse',
+            'shared',
+            'transclude',
+            'embed',
+            'mirror',
+            'linked',
+            'reference',
+        ],
+        // Made, or found, in the block itself (see SyncedBlock)
+        command: ({ editor, range }) =>
+            editor
+                .chain()
+                .focus()
+                .deleteRange(range)
+                .insertContent({ type: 'synced' })
+                .run(),
+    },
+    {
         title: 'Emoji',
         description: 'Find one by a word and put it in.',
         icon: '😀',

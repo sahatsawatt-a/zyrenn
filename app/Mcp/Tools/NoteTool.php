@@ -12,6 +12,7 @@ use App\Support\Note\InsideBlocks;
 use App\Support\Note\NoteBlockProblem;
 use App\Support\Note\NoteBlocks;
 use App\Support\Note\PageLinks;
+use App\Support\Note\SyncedBlocks;
 use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +59,17 @@ abstract class NoteTool extends FiledTool
         return $owner->notes();
     }
 
+    /**
+     * By ref_id, a synced block is read and changed as a note is; only lists
+     * leave it out.
+     *
+     * @return Note|null
+     */
+    protected function find(Owner $owner, string $refId): ?Model
+    {
+        return $owner->notesAndSyncedBlocks()->getQuery()->where('ref_id', $refId)->first();
+    }
+
     protected function searchIn(): array
     {
         return ['title' => 'title', 'plain_text' => 'text'];
@@ -68,7 +80,7 @@ abstract class NoteTool extends FiledTool
      */
     protected function details(Model $thing): array
     {
-        return array_filter(['is_wide' => $thing->is_wide, 'position' => $thing->position], fn ($value) => $value !== null);
+        return array_filter(['is_wide' => $thing->is_wide, 'position' => $thing->position, 'synced_block' => $thing->synced ?: null], fn ($value) => $value !== null);
     }
 
     /** The changes edit-note and edit-notes make (NoteBlocks::apply). */
@@ -137,8 +149,12 @@ abstract class NoteTool extends FiledTool
         try {
             $done = NoteBlocks::apply($note->content, $changes);
         } catch (NoteBlockProblem $problem) {
-            return Response::error($problem->getMessage());
+            return Response::error($problem->getMessage().$this->syncedHint($note, $changes, $owner));
         }
+
+        // Words under ":::synced" that can't be written are refused here,
+        // before anything is; new ones are made as it is written
+        SyncedBlocks::settledEdit($done, $note, null, write: false);
 
         // [[Title]] in what was written is pointed at the page of that name
         // here: a note that is open is changed in its live copy, which
@@ -150,6 +166,27 @@ abstract class NoteTool extends FiledTool
     }
 
     /**
+     * Where to make a change that named a block inside a synced block, or the
+     * words of one: they are its own, not the note's.
+     *
+     * @param  list<array<string, mixed>>  $changes
+     */
+    private function syncedHint(Note $note, array $changes, Owner $owner): string
+    {
+        $named = array_filter(array_column($changes, 'block'), 'is_string');
+
+        foreach (SyncedBlocks::shown($note->content, $owner)['content'] ?? [] as $block) {
+            foreach (NoteBlocks::syncedIn($block) as $ref => $ids) {
+                if (array_intersect($named, $ids) !== []) {
+                    return " That is in the synced block {$ref}, whose words are changed in every note it is in: edit-note with ref_id \"{$ref}\".";
+                }
+            }
+        }
+
+        return '';
+    }
+
+    /**
      * Writes what planEdit() worked out, and says how it went.
      *
      * @param  array{doc: array<string, mixed>, edits: list<array<string, mixed>>, changed: list<string>, unlinked: list<string>}  $plan
@@ -157,6 +194,8 @@ abstract class NoteTool extends FiledTool
      */
     protected function writeEdit(Note $note, array $plan, User $user): array
     {
+        $plan = [...$plan, ...SyncedBlocks::settledEdit($plan, $note, $user->id)];
+
         // Open somewhere: made in the live copy, block by block, which the app is then handed
         $live = Collab::apply($note, $plan['edits'], $user);
 

@@ -58,6 +58,16 @@ interface Owner
     public function notes(): HasMany;
 
     /**
+     * @return HasMany<Note, covariant Model&Owner>
+     */
+    public function syncedBlocks(): HasMany;
+
+    /**
+     * @return HasMany<Note, covariant Model&Owner>
+     */
+    public function notesAndSyncedBlocks(): HasMany;
+
+    /**
      * @return HasMany<NoteFolder, covariant Model&Owner>
      */
     public function noteFolders(): HasMany;

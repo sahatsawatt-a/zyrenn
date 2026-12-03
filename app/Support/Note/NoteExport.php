@@ -229,7 +229,7 @@ class NoteExport
 
     private function add(Note $note, string $prefix, string $path): void
     {
-        $doc = NoteBlocks::withIds($note->content) ?? ['type' => 'doc', 'content' => []];
+        $doc = SyncedBlocks::opened(NoteBlocks::withIds($note->content), $note->owner(), $this->user) ?? ['type' => 'doc', 'content' => []];
         $this->here = $path;
         $expressions = NoteValues::expressions($doc);
         $this->values = $expressions === [] ? [] : NoteValues::of($note, $expressions);

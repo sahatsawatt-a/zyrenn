@@ -48,9 +48,9 @@ class ChatMarkdown
      */
     private static function withoutRemoteMedia(array $nodes): array
     {
-        // A chat has no carousel: its pictures and videos one after another
+        // A chat has no carousel or synced block: what each holds, one after another
         $nodes = array_merge(...array_map(
-            fn (array $node) => ($node['type'] ?? null) === 'carousel' ? array_values($node['content'] ?? []) : [$node],
+            fn (array $node) => in_array($node['type'] ?? null, ['carousel', 'synced'], true) ? array_values($node['content'] ?? []) : [$node],
             array_values($nodes),
         ));
 
