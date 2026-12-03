@@ -236,6 +236,9 @@ const settled = () => reconciling;
 
 defineExpose({ livePicture, liveMask, repaint, settled });
 
+/** How many times the photo has been drawn: only the last asked for is shown. */
+let drawing = 0;
+
 const setBase = async () => {
     const now = canvas.value;
 
@@ -243,15 +246,24 @@ const setBase = async () => {
         return;
     }
 
+    const mine = ++drawing;
     const painting = liveMasks.get('photo');
     // The photo with its filters, under a mask being painted
-    liveFiltered = painting
+    const filtered = painting
         ? await photoOf(props.base, props.layers, null)
         : null;
-    liveBase = painting
+    const masked = painting
         ? await photoOf(props.base, props.layers, painting)
         : null;
-    const photo = liveBase ?? (await photoOf(props.base, props.layers));
+    const photo = masked ?? (await photoOf(props.base, props.layers));
+
+    // Asked for again meanwhile: a mask slow to load is not drawn over a newer one
+    if (mine !== drawing) {
+        return;
+    }
+
+    liveFiltered = filtered;
+    liveBase = masked;
     now.backgroundImage = new FabricImage(photo, {
         originX: 'left',
         originY: 'top',
@@ -548,6 +560,22 @@ watch(
     },
 );
 
+/** "Show again" in hand over a photo with part of it hidden. */
+const ghosted = computed(
+    () =>
+        props.paintTool === 'restore' &&
+        !chosen.value &&
+        !!props.layers.photoMask,
+);
+const ghost = ref<HTMLCanvasElement>();
+watch([ghost, () => props.base], ([shownOn, base]) => {
+    if (shownOn) {
+        shownOn.width = base.width;
+        shownOn.height = base.height;
+        shownOn.getContext('2d')!.drawImage(base, 0, 0);
+    }
+});
+
 /** The canvas's size on screen, for the selection drawn over it. */
 const shown = computed(() => ({
     width: Math.round(props.layers.size.width * scale.value),
@@ -601,6 +629,13 @@ watch(
             <div
                 class="relative bg-[repeating-conic-gradient(#e5e5e5_0%_25%,#fff_0%_50%)] bg-[length:16px_16px] shadow-sm"
             >
+                <!-- What is hidden of the photo, faint, to see where to brush it back -->
+                <canvas
+                    v-if="ghosted"
+                    ref="ghost"
+                    class="pointer-events-none absolute inset-0 size-full opacity-30"
+                    data-test="photo-ghost"
+                />
                 <canvas ref="element" />
                 <SelectionOverlay
                     :width="shown.width"

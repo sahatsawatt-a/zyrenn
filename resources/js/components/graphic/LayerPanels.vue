@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { Layers } from '@/lib/graphic/layers';
+import CutoutPanel from './CutoutPanel.vue';
 import EffectsShelf from './EffectsShelf.vue';
 import LayersPanel from './LayersPanel.vue';
 import PaintPanel from './PaintPanel.vue';
@@ -7,7 +8,7 @@ import SelectionPanel from './SelectionPanel.vue';
 import type { useLayerWorkspace } from './useLayerWorkspace';
 
 // What the tool in hand does and the layers themselves, beside the stage:
-// the paint tool's settings, what is chosen of the picture, the effects
+// a photo's background removed (where this machine can), the paint tool's settings, what is chosen of the picture, the effects
 // shelf, and the layers list with the chosen one's settings.
 
 const props = withDefaults(
@@ -35,6 +36,12 @@ const keep = (made: unknown) => {
 
 <template>
     <div>
+        <CutoutPanel
+            v-if="developable"
+            :workspace="workspace"
+            :photo-masked="!!layers.photoMask"
+            class="mb-5 border-b pb-5"
+        />
         <PaintPanel
             v-if="paint.tool.value"
             :paint="paint"

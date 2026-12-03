@@ -58,6 +58,16 @@ Open the **Layers** tool. Everything you add here sits over the photo as a layer
 - **Words** have their own font, size, colour, bold, italic, alignment, a shadow and an outline. **Shapes** have a fill, a line and its thickness, and a box has rounded corners.
 - Arrow keys move the chosen layer a pixel at a time, or ten with Shift.
 
+### Removing the background
+
+Press **Remove background**, at the top of the **Layers** tool. The person or thing the photo is of stays, and everything behind it is hidden, which takes a few seconds. It's done on the machine Zyrenn runs on: the photo isn't sent to anyone else.
+
+- **If it got something wrong:** **Show again** brushes back a part it hid, with what is hidden shown faintly so you can see where to brush, and **Hide more** brushes away a part it kept. Both buttons appear once something is hidden.
+- **To have the background back:** Undo, or **Take its mask off** under **Selection**. The photo itself is never changed.
+- **If it says the graphics card is busy:** something else is using it. It waits and starts by itself; **Stop** gives up.
+
+A photo with something hidden is saved as a PNG, seen through where it's hidden. It works best when it's clear what the photo is of; a busy scene may need more brushing. The button is only there when the machine has been set up for it.
+
 ### Choosing part of it
 
 While **Layers** is open, the tools down the left of the photo choose part of it and paint on it. The arrow at the top moves layers again. Where the photo is short, on a phone, the tools sit in two or three columns.
@@ -93,6 +103,7 @@ The tools under the choosing ones paint on the photo. Each paints on a **paint l
 | ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | Brush         | B          | Paints in the colour. Alt+click takes a colour from the photo                                                                     |
 | Eraser        | E          | Takes paint away. On a picture, words, a shape or the photo itself, it hides what you brush by a mask instead, so nothing is lost |
+| Show again    | Shift+E    | Brushes back what a mask hides, on the photo or the layer chosen                                                                  |
 | Paint bucket  | G          | Fills what is like the place you click with the colour                                                                            |
 | Gradient      | Shift+G    | Drag across: from the colour to the second colour, straight or round, or fading to see-through                                    |
 | Eyedropper    | I          | Takes the colour of what you click; Alt+click takes the second colour                                                             |

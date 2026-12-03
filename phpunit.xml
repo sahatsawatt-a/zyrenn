@@ -25,6 +25,7 @@
         <env name="COLLAB_URL" value=""/>
         <!-- The picture model is off unless a test fakes it (TestCase::fakeDino) -->
         <env name="DINO_URL" value=""/>
+        <env name="CUTOUT_URL" value=""/>
         <env name="WHISPER_URL" value=""/>
         <env name="OCR_URL" value=""/>
         <env name="VIDEO_URL" value=""/>

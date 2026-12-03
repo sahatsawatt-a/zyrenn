@@ -4,6 +4,7 @@ import {
     Circle,
     Droplet,
     Eraser,
+    Eye,
     Fingerprint,
     Lasso,
     MoonStar,
@@ -33,6 +34,7 @@ import type { PaintTool } from '@/lib/graphic/paint';
 import type { SelectTool } from '@/lib/graphic/selection';
 import { usePaint } from './usePaint';
 import type { PaintStage } from './usePaint';
+import { useCutout } from './useCutout';
 import { useSelection } from './useSelection';
 
 /** A tool over the picture while its layers are out: moving them, choosing part of it, or painting. */
@@ -149,6 +151,16 @@ export function useLayerWorkspace(options: {
         photoName: options.name,
     });
 
+    // ---- its background removed ----
+
+    const cutout = useCutout({
+        base: options.base,
+        layers,
+        setLayers,
+        record: () => options.record(),
+        idle: paint.idle,
+    });
+
     // One tool in hand at a time: choosing, or painting
     watch(selection.tool, (now) => now && (paint.tool.value = null));
     watch(paint.tool, (now) => now && (selection.tool.value = null));
@@ -225,6 +237,13 @@ export function useLayerWorkspace(options: {
             label: 'Eraser',
             key: 'e',
             icon: Eraser,
+        },
+        {
+            hand: { kind: 'paint', id: 'restore' },
+            label: 'Show again what is hidden',
+            key: 'e',
+            shift: true,
+            icon: Eye,
         },
         {
             hand: { kind: 'paint', id: 'bucket' },
@@ -486,6 +505,7 @@ export function useLayerWorkspace(options: {
         panel,
         selection,
         paint,
+        cutout,
         photoFilters,
         layerItems,
         addEffect,

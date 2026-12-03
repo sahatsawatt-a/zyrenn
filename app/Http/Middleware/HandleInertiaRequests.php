@@ -6,6 +6,7 @@ use App\Models\Chat\ChatRoom;
 use App\Models\Project;
 use App\Support\Apps;
 use App\Support\Copyright;
+use App\Support\Cutout\Cutout;
 use App\Support\Design\SystemParts;
 use App\Support\Live\Collab;
 use Illuminate\Database\Eloquent\Model;
@@ -58,6 +59,8 @@ class HandleInertiaRequests extends Middleware
                 ->map(fn (Project $project) => $project->only(['ref_id', 'name'])),
             // Whether notes and boards are edited live, through the collaboration server
             'collab' => Collab::enabled(),
+            // Whether the photo editor can remove a photo's background: this machine has the model for it
+            'cutOut' => Cutout::on(),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
             // What the sidebar shows here: the space's apps that are on, grouped its way
             'sidebar' => fn () => $request->user() ? Apps::sidebar($request->user(), $this->projectOf($request)) : null,

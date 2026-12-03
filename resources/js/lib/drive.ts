@@ -1,6 +1,6 @@
 import { owned } from './projects';
-import { xsrfToken } from './utils';
-import { pick } from '@/routes/drive';
+import { serverSaid, xsrfToken } from './utils';
+import { photoCutouts, pick } from '@/routes/drive';
 import { link, original, photoEdit, store } from '@/routes/drive/files';
 import * as pdfRoutes from '@/routes/drive/files/pdf';
 import * as pdfPictureRoutes from '@/routes/drive/files/pdf/pictures';
@@ -361,6 +361,37 @@ const photoForm = (blob: Blob) => {
 
     return body;
 };
+
+/**
+ * What to keep of a photo with its background removed: a grey picture, white
+ * what it is of -- or, while the graphics card is taken, what it waits for.
+ */
+export async function photoCutout(
+    photo: Blob,
+    signal?: AbortSignal,
+): Promise<{ kept: Blob } | { waiting: string }> {
+    const body = new FormData();
+    body.append('photo', photo, 'photo.jpg');
+    const response = await fetch(photoCutouts.url(), {
+        method: 'POST',
+        headers: jsonHeaders(),
+        body,
+        signal,
+    });
+
+    if (response.status === 202) {
+        return response.json();
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            serverSaid(await response.json().catch(() => ({}))) ??
+                'The background couldn’t be removed.',
+        );
+    }
+
+    return { kept: await response.blob() };
+}
 
 /**
  * A picture a photo's layer is made of -- uploaded or pasted onto it, part

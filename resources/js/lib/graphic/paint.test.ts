@@ -87,6 +87,17 @@ describe('painting a photo', () => {
         expect(pixel(eraser.out, 0, 0)).toEqual([0, 200, 0, 255]);
     });
 
+    it('brushes back what a mask hides, as far as the brush is solid', () => {
+        // White seen through half way, as at the edge of something cut out
+        const mask = new Stroke(plain(20, 20, [255, 255, 255, 100]), {
+            opacity: 1,
+        });
+        mask.dab(10, 10, 3, 1, () => [255, 255, 255, 255]);
+
+        expect(pixel(mask.out, 10, 10)).toEqual([255, 255, 255, 255]);
+        expect(pixel(mask.out, 0, 0)).toEqual([255, 255, 255, 100]);
+    });
+
     it('sees a layer over what is under it', () => {
         const under = plain(4, 4, [0, 0, 255, 255]);
         const layer = blankPixels(4, 4);

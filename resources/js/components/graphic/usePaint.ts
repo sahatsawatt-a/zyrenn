@@ -101,6 +101,7 @@ const SOURCED = new Set<PaintTool>([
 const BRUSHED = new Set<PaintTool>([
     'brush',
     'eraser',
+    'restore',
     'clone',
     'heal',
     'dodge',
@@ -111,6 +112,9 @@ const BRUSHED = new Set<PaintTool>([
 
 /** A spot to heal is shown in this while it is drawn. */
 const HEAL_MARK: Rgba = [236, 72, 153, 120];
+
+/** What a mask is made of where it lets the picture show. */
+const SHOWN: Rgba = [255, 255, 255, 255];
 
 type Surface =
     | { kind: 'picture'; id: string; made: boolean }
@@ -168,7 +172,7 @@ const blobUrl = async (canvas: HTMLCanvasElement) => {
  * chosen, or a new one over it -- in the photo's working pixels (`base`),
  * where what is chosen of the photo (`selection`) lets it. The eraser takes
  * a paint layer's pixels away, and hides any other layer, or the photo, by
- * its mask. A stroke shows as it is drawn; let go, it is a picture the page
+ * its mask; "Show again" brushes back what a mask hides. A stroke shows as it is drawn; let go, it is a picture the page
  * holds (`blob:`) for undo, kept in the Drive when the photo is saved
  * (keepPainted).
  */
@@ -237,6 +241,10 @@ export function usePaint(options: {
 
         if (tool.value === 'eyedropper') {
             return 'what is seen';
+        }
+
+        if (tool.value === 'restore') {
+            return `${layer?.name ?? 'the photo'}, by its mask`;
         }
 
         if (tool.value === 'eraser') {
@@ -313,6 +321,9 @@ export function usePaint(options: {
 
                 return () => colour;
             }
+            // A mask shows what is white in it
+            case 'restore':
+                return () => SHOWN;
             case 'clone': {
                 const by = cloneOffset ?? { x: 0, y: 0 };
 
@@ -365,7 +376,7 @@ export function usePaint(options: {
         let surface: Surface;
         let below: Layer[];
 
-        if (now === 'eraser' && !onPaint) {
+        if (now === 'restore' || (now === 'eraser' && !onPaint)) {
             // Anything else is hidden by its mask: all shown until there is one
             const mask = layer ? layer.mask : layers.photoMask;
 
@@ -766,6 +777,14 @@ export function usePaint(options: {
         if (layer?.locked || layer?.hidden) {
             toast.message(
                 `“${layer.name}” is ${layer.locked ? 'locked' : 'hidden'}.`,
+            );
+
+            return;
+        }
+
+        if (now === 'restore' && !(layer ? layer.mask : layers.photoMask)) {
+            toast.message(
+                `Nothing of ${layer?.name ?? 'the photo'} is hidden.`,
             );
 
             return;

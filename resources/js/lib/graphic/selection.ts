@@ -458,3 +458,25 @@ export const maskOf = (
 
     return mask;
 };
+
+/** A grey picture as a mask, drawn at `width` by `height`: white chosen, black not. */
+export const maskOfGrey = (
+    picture: CanvasImageSource,
+    width: number,
+    height: number,
+): Mask => {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext('2d', { willReadFrequently: true })!;
+    context.imageSmoothingQuality = 'high';
+    context.drawImage(picture, 0, 0, width, height);
+    const read = context.getImageData(0, 0, width, height).data;
+    const mask = emptyMask(width, height);
+
+    for (let at = 0; at < mask.data.length; at++) {
+        mask.data[at] = read[at * 4];
+    }
+
+    return mask;
+};

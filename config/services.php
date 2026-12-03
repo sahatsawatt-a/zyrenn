@@ -89,6 +89,12 @@ return [
         'url' => env('DINO_URL'),
     ],
 
+    'cutout' => [
+        // The cut-out model (docker/cutout, from docker/cutout/compose.yml), which says what to keep
+        // of a photo for "Remove background" in the photo editor; empty turns that off
+        'url' => env('CUTOUT_URL'),
+    ],
+
     'whisper' => [
         // Speech-to-text (docker/whisper, from docker/whisper/compose.yml), which transcribes the
         // Drive's recordings; empty turns that off

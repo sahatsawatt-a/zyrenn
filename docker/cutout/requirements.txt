@@ -1,0 +1,12 @@
+onnxruntime-gpu==1.20.2
+numpy==2.1.3
+pillow==11.3.0
+flatbuffers==24.3.25
+packaging==24.2
+protobuf==5.29.3
+# The CUDA libraries ONNX Runtime asks for, without the rest of CUDA
+nvidia-cublas-cu12==12.1.3.1
+nvidia-cudnn-cu12==9.1.0.70
+nvidia-cufft-cu12==11.0.2.54
+nvidia-cuda-runtime-cu12==12.1.105
+nvidia-nvjitlink-cu12==12.9.86

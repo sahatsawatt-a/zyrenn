@@ -1,0 +1,68 @@
+# Optional overlay for a machine with an NVIDIA GPU: the cut-out model
+# (docker/cutout, BiRefNet), which "Remove background" in the photo editor
+# asks what to keep of a photo. NOT loaded by default -- opt in per machine in
+# .env (gitignored):
+#
+#   COMPOSE_FILE=docker-compose.yml:...:docker/cutout/compose.yml
+#   CUTOUT_URL=http://cutout:3000      # without it the editor offers no "Remove background"
+#
+# Then `docker compose up -d cutout` (the first build fetches ~2 GB), and
+# `docker compose up -d app`, which joins the network the two share. It needs
+# the NVIDIA Container Toolkit and about 5.3 GB free on the card while it works;
+# it holds nothing on the card when it has not been asked for a while.
+#
+# It is on `cutout` alone, a network with no way out that only the app shares.
+services:
+    app:
+        networks:
+            - default
+            - sandbox
+            - cutout
+    cutout:
+        build:
+            context: ./docker/cutout
+        image: zyrenn-cutout:local
+        pull_policy: never
+        restart: unless-stopped
+        # The server itself from the checkout, so a change to it needs only a restart
+        volumes:
+            - ./docker/cutout/server.py:/srv/server.py:ro
+        networks:
+            - cutout
+        expose:
+            - '3000'
+        environment:
+            # Let go of the card after this long unasked: Whisper and the others share it
+            CUTOUT_IDLE_SECONDS: '30'
+        read_only: true
+        tmpfs:
+            - /tmp
+        cap_drop:
+            - ALL
+        security_opt:
+            - no-new-privileges:true
+        mem_limit: 2560m
+        pids_limit: 128
+        deploy:
+            resources:
+                reservations:
+                    devices:
+                        - driver: nvidia
+                          count: 1
+                          capabilities: [gpu]
+        healthcheck:
+            test:
+                [
+                    'CMD',
+                    'python',
+                    '-c',
+                    "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:3000/healthz', timeout=4).status == 200 else 1)",
+                ]
+            interval: 15s
+            timeout: 5s
+            retries: 4
+            start_period: 20s
+
+networks:
+    cutout:
+        internal: true

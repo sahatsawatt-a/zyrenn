@@ -13,6 +13,7 @@ import type { Mask, Pixels, Point } from './selection';
 export type PaintTool =
     | 'brush'
     | 'eraser'
+    | 'restore'
     | 'bucket'
     | 'gradient'
     | 'clone'
@@ -29,6 +30,7 @@ export type PaintTool =
 export const PAINT_LABELS: Record<PaintTool, string> = {
     brush: 'Brush',
     eraser: 'Eraser',
+    restore: 'Show again',
     bucket: 'Paint bucket',
     gradient: 'Gradient',
     clone: 'Clone stamp',

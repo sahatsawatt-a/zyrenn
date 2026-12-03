@@ -22,6 +22,8 @@ const { tool, settings, onWhat, cloneFrom, pickingSource } = props.paint;
 const HINTS: Record<PaintTool, string> = {
     brush: 'Paint on a layer of its own. Alt+click picks a colour from the photo.',
     eraser: 'Takes paint away. On a picture, words or the photo, it hides what you brush by a mask.',
+    restore:
+        'Brush back what a mask hides, such as a part a removed background took with it.',
     bucket: 'Click to fill what is alike with the colour.',
     gradient: 'Drag across the photo, from the first colour to the second.',
     clone: 'Alt+click where to copy from, then paint where it goes.',
@@ -55,9 +57,14 @@ const soft = computed(() =>
 );
 const solid = computed(() =>
     tool.value
-        ? ['brush', 'eraser', 'bucket', 'gradient', 'clone'].includes(
-              tool.value,
-          )
+        ? [
+              'brush',
+              'eraser',
+              'restore',
+              'bucket',
+              'gradient',
+              'clone',
+          ].includes(tool.value)
         : false,
 );
 const strong = computed(() =>

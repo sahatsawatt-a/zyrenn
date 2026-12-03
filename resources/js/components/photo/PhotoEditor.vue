@@ -209,6 +209,7 @@ const begin = async () => {
     selection.none();
     selection.tool.value = null;
     paint.reset();
+    workspace.cutout.stop();
     heldPhoto.value = null;
     zoom.value = 1;
     fileName.value = '';

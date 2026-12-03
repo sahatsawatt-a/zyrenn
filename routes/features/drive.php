@@ -11,6 +11,7 @@ use App\Http\Controllers\Drive\DriveZipController;
 use App\Http\Controllers\Drive\MediaController;
 use App\Http\Controllers\Drive\MediaEditController;
 use App\Http\Controllers\Drive\PdfExtractController;
+use App\Http\Controllers\Drive\PhotoCutoutController;
 use App\Http\Controllers\Drive\PhotoEditController;
 use App\Http\Controllers\Drive\SheetController;
 use App\Http\Controllers\Drive\TranscriptController;
@@ -60,6 +61,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('media/{file}', [MediaController::class, 'edit'])->name('media.edit');
 
     Route::prefix('drive')->name('drive.')->group(function () {
+        // What to keep of a photo, for the photo editor's "Remove background": asked again while the card is taken
+        Route::post('photo-cutouts', PhotoCutoutController::class)->middleware('throttle:60,1')->name('photo-cutouts');
         Route::resource('files', DriveFileController::class)->only(['show', 'update', 'destroy']);
         // Shared with anyone who has its link, for a while or with no end
         Route::post('files/{file}/share', [DriveShareController::class, 'store'])->name('files.share.store');
