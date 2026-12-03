@@ -1,23 +1,8 @@
-import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
+import CodeBlock from '@tiptap/extension-code-block';
 import { VueNodeViewRenderer } from '@tiptap/vue-3';
 import type { VueNodeViewRendererOptions } from '@tiptap/vue-3';
 import { Fragment } from '@tiptap/pm/model';
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
-import { createLowlight } from 'lowlight';
-
-// 💡 THE UPGRADE: Load extensive programming language sets manually to guarantee tracking accuracy
-import javascript from 'highlight.js/lib/languages/javascript';
-import typescript from 'highlight.js/lib/languages/typescript';
-import xml from 'highlight.js/lib/languages/xml'; // HTML wrapper helper
-import css from 'highlight.js/lib/languages/css';
-import php from 'highlight.js/lib/languages/php';
-import python from 'highlight.js/lib/languages/python';
-import sql from 'highlight.js/lib/languages/sql';
-import json from 'highlight.js/lib/languages/json';
-import markdown from 'highlight.js/lib/languages/markdown';
-import bash from 'highlight.js/lib/languages/bash';
-import rust from 'highlight.js/lib/languages/rust';
-import plaintext from 'highlight.js/lib/languages/plaintext';
 
 // Fallback Standard Highlight Code Block Component
 import CodeBlockView from '@/features/notes/components/CodeBlockView.vue';
@@ -53,55 +38,42 @@ import ExerciseBlock from '@/features/notes/components/ExerciseBlock.vue';
 // The note's headings, listed as they are now
 import TocBlock from '@/features/notes/components/TocBlock.vue';
 import PrivateBlock from '@/features/notes/components/PrivateBlock.vue';
+import { codeColours } from '@/features/notes/lib/codeColours';
 import { publicNote } from '@/features/notes/lib/publicNote';
 
-const lowlight = createLowlight();
+// Blocks that draw what their text says, by the language they are kept as
+const EMBEDS = [
+    'mermaid',
+    'circuit',
+    'plot',
+    'timing',
+    'board',
+    'trip',
+    'table',
+    'map',
+    'link',
+    'quiz',
+    'model',
+    'part',
+    'challenge',
+    'exercise',
+    'song',
+    'toc',
+] as const;
 
-// Register languages into our compiler tracking index
-lowlight.register('javascript', javascript);
-lowlight.register('typescript', typescript);
-lowlight.register('html', xml);
-lowlight.register('css', css);
-lowlight.register('php', php);
-lowlight.register('python', python);
-lowlight.register('sql', sql);
-lowlight.register('json', json);
-lowlight.register('markdown', markdown);
-lowlight.register('bash', bash);
-lowlight.register('rust', rust);
-lowlight.register('plaintext', plaintext);
-// Mermaid source has no highlight.js grammar; keep it from being auto-detected as another language
-lowlight.register('mermaid', plaintext);
-lowlight.register('circuit', plaintext);
-lowlight.register('plot', plaintext);
-lowlight.register('timing', plaintext);
-// Nor does a board or a trip reference, a place, or a card's link: they are
-// "key: value" lines naming what to show
-lowlight.register('board', plaintext);
-lowlight.register('trip', plaintext);
-lowlight.register('table', plaintext);
-lowlight.register('map', plaintext);
-lowlight.register('link', plaintext);
-// A quiz is lines of questions and their options
-lowlight.register('quiz', plaintext);
-// A 3D model is "key: value" lines too: the file, its name, its colour
-lowlight.register('model', plaintext);
-lowlight.register('part', plaintext);
-lowlight.register('challenge', plaintext);
-// An exercise is named by its ref: "ref: …", "title: …"
-lowlight.register('exercise', plaintext);
-// A song is named by its ref too: "ref: …", "title: …"
-lowlight.register('song', plaintext);
-// A table of contents only says which levels of heading to show: "levels: 1-3"
-lowlight.register('toc', plaintext);
+// Their text is no code to colour, nor is plain text
+const NOT_CODE = new Set<string>([...EMBEDS, 'plaintext', 'text', 'txt']);
 
-export const CodeBlockNode = CodeBlockLowlight.configure({
-    lowlight,
+export const CodeBlockNode = CodeBlock.configure({
     defaultLanguage: 'plaintext',
     HTMLAttributes: {
         class: 'custom-code-block',
     },
 }).extend({
+    addProseMirrorPlugins() {
+        return [...(this.parent?.() ?? []), codeColours(this.name, NOT_CODE)];
+    },
+
     // A block as it is drawn on the page -- its toolbar, its drawing, its
     // controls, its text -- read back as the block it is, however the page
     // comes to be read: pasted or dropped from a note on screen, or the
@@ -149,24 +121,6 @@ export const CodeBlockNode = CodeBlockLowlight.configure({
     },
 
     addNodeView() {
-        const EMBEDS = [
-            'mermaid',
-            'circuit',
-            'plot',
-            'timing',
-            'board',
-            'trip',
-            'table',
-            'map',
-            'link',
-            'quiz',
-            'model',
-            'part',
-            'challenge',
-            'exercise',
-            'song',
-            'toc',
-        ] as const;
         // Those whose text is not on the page, only what it names
         const OUT_OF_SIGHT = new Set<string>([
             'board',

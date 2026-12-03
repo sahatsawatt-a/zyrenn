@@ -1,5 +1,6 @@
 import type { ComputedRef, Ref } from 'vue';
-import { computed, shallowRef, watch } from 'vue';
+import { computed, watch } from 'vue';
+import { katex, loadKatex } from '@/lib/katexLater';
 import type { Item } from '../model/items';
 
 type Placing = {
@@ -21,25 +22,16 @@ type Placing = {
  * and its stylesheet are only fetched once a board actually has one on it.
  */
 export function useFormulae({ items, camera, editingId }: Placing) {
-    const katex = shallowRef<typeof import('katex').default | null>(null);
-
     const formulae = computed(() =>
         items.value.filter((item) => item.kind === 'math' && !item.hidden),
     );
 
     watch(
         () => formulae.value.length > 0,
-        async (needed) => {
-            if (!needed || katex.value) {
-                return;
+        (needed) => {
+            if (needed) {
+                void loadKatex().catch(() => {});
             }
-
-            const [module] = await Promise.all([
-                import('katex'),
-                import('katex/dist/katex.min.css'),
-            ]);
-
-            katex.value = module.default;
         },
         { immediate: true },
     );

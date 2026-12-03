@@ -571,6 +571,11 @@
     outline-offset: 2px;
 }
 
+/* Its source holds its place until what draws it has come */
+.tiptap .math-coming {
+    visibility: hidden;
+}
+
 /* Invalid LaTeX falls back to showing the source */
 .tiptap .inline-math-error,
 .tiptap .block-math-error {

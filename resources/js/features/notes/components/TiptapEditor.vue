@@ -122,11 +122,11 @@ import { yXmlFragmentToProsemirrorJSON } from '@tiptap/y-tiptap';
 import TaskList from '@tiptap/extension-task-list';
 import TaskItem from '@tiptap/extension-task-item';
 import { TableKit } from '@tiptap/extension-table';
-import { BlockMath, InlineMath } from '@tiptap/extension-mathematics';
 
 // Decoupled Structural Nodes and Composables
 import { CalloutNode } from '@/features/notes/nodes/CalloutNode';
 import { CodeBlockNode } from '@/features/notes/nodes/CodeBlockNode';
+import { BlockMath, InlineMath } from '@/features/notes/nodes/MathNodes';
 import { CurrentLinePlaceholder } from '@/features/notes/nodes/CurrentLinePlaceholder';
 import { EmojiSuggest } from '@/features/notes/nodes/EmojiSuggest';
 import { FormulaNode } from '@/features/notes/nodes/FormulaNode';
@@ -185,7 +185,6 @@ import { commandItems } from '@/features/notes/config/commandsConfig';
 // Decoupled Styling Layers (Tailwind v4 Integration)
 import '../../../../css/editor.css';
 import '../../../../css/typography.css';
-import 'katex/dist/katex.min.css';
 
 /** A block id, as the app and the collaboration server make them. */
 const newBlockId = (): string => {
@@ -540,13 +539,11 @@ const extensions: Extensions = [
     }),
 
     // LaTeX math via KaTeX: $$x^2$$ inline, a line of $$$…$$$ for a block; click a formula to edit it
-    // (registered separately so block equations render in KaTeX display mode)
     InlineMath.configure({
         onClick: (_node, pos) =>
             props.editable && editMath({ type: 'inline', pos }),
     }),
     BlockMath.configure({
-        katexOptions: { displayMode: true },
         onClick: (_node, pos) =>
             props.editable && editMath({ type: 'block', pos }),
     }),

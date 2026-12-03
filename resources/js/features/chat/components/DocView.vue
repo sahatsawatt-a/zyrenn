@@ -1,8 +1,9 @@
 <script lang="ts">
 import type { JSONContent } from '@tiptap/vue-3';
 import type { VNode } from 'vue';
-import { defineComponent, h, shallowRef } from 'vue';
+import { defineComponent, h } from 'vue';
 import type { Slot, SlotsType } from 'vue';
+import { katex, loadKatex } from '@/lib/katexLater';
 import MessageText from './MessageText.vue';
 
 // Words written as Markdown, drawn light: the document the server makes of
@@ -72,17 +73,9 @@ const marked = (node: JSONContent): VNode | string => {
 
 type TrustContext = { command: string; class?: string };
 
-// KaTeX, loaded the first time a formula is to be drawn; drawn again then
-const katex = shallowRef<typeof import('katex').default | null>(null);
-let loadingKatex = false;
-
 const formula = (latex: string, display: boolean): VNode => {
-    if (!katex.value && !loadingKatex) {
-        loadingKatex = true;
-        void Promise.all([
-            import('katex'),
-            import('katex/dist/katex.min.css'),
-        ]).then(([module]) => (katex.value = module.default));
+    if (!katex.value) {
+        void loadKatex().catch(() => {});
     }
 
     return katex.value

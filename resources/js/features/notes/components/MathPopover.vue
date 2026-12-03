@@ -116,8 +116,8 @@
 import { computed, nextTick, ref, watch } from 'vue';
 import type { CSSProperties } from 'vue';
 import type { Editor } from '@tiptap/vue-3';
-import katex from 'katex';
 import { onClickOutside, useEventListener } from '@vueuse/core';
+import { katex, loadKatex } from '@/lib/katexLater';
 import { MATH_GROUPS, putIn } from '@/lib/mathPalette';
 
 export interface MathTarget {
@@ -141,10 +141,11 @@ const inputRef = ref<HTMLTextAreaElement | null>(null);
 const preview = computed(() => {
     try {
         return {
-            html: katex.renderToString(latex.value, {
-                displayMode: target.value?.type === 'block',
-                throwOnError: true,
-            }),
+            html:
+                katex.value?.renderToString(latex.value, {
+                    displayMode: target.value?.type === 'block',
+                    throwOnError: true,
+                }) ?? '',
             error: '',
         };
     } catch (error) {
@@ -163,6 +164,8 @@ const open = (next: MathTarget) => {
     const node = props.editor.state.doc.nodeAt(next.pos);
     if (!node || node.type.name !== nodeName(next.type)) return;
 
+    // There already, but for a formula only just put in
+    void loadKatex().catch(() => {});
     target.value = next;
     latex.value = node.attrs.latex ?? '';
 
@@ -314,12 +317,18 @@ let drawn:
       }[]
     | null = null;
 const palette = computed(() => {
+    const draw = katex.value;
+
+    if (!draw) {
+        return [];
+    }
+
     drawn ??= MATH_GROUPS.map((group) => ({
         name: group.name,
         pieces: group.pieces.map((piece) => ({
             name: piece.name,
             latex: piece.latex,
-            html: katex.renderToString(piece.shown, { throwOnError: false }),
+            html: draw.renderToString(piece.shown, { throwOnError: false }),
         })),
     }));
 
