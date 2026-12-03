@@ -15,6 +15,7 @@ use App\Support\Design\DesignRender;
 use App\Support\Dino\Dino;
 use App\Support\Drive\PictureLooks;
 use App\Support\Drive\PlayableCopy;
+use App\Support\Drive\Thumbnails;
 use App\Support\Drive\VideoMp4;
 use App\Support\Exercise\FromQuiz;
 use App\Support\Layout\Examples;
@@ -310,6 +311,29 @@ Artisan::command('drive:posters {--limit=60 : At most this many each run} {--dry
 })->purpose('Make posters for the Drive\'s videos that have none, a batch at a time');
 
 Schedule::command('drive:posters')->everyTenMinutes()->withoutOverlapping();
+
+// How large the Drive's pictures are, for those put in before it was kept
+// with them (DriveFile's saving hook): only the start of each file is read.
+Artisan::command('drive:picture-sizes', function () {
+    $known = 0;
+    $unread = 0;
+
+    foreach (DriveFile::withTrashed()->where('kind', 'image')->whereNull('width')->lazyById(200) as $file) {
+        $size = rescue(fn () => Thumbnails::sizeOf($file), report: false);
+
+        if ($size === null) {
+            $unread++;
+
+            continue;
+        }
+
+        // Nothing about the file changed: not an edit, and no list is told
+        DriveFile::withTrashed()->whereKey($file->id)->toBase()->update(['width' => $size[0], 'height' => $size[1]]);
+        $known++;
+    }
+
+    $this->info("{$known} pictures' sizes kept; {$unread} have none to read (a drawing, or not a picture after all).");
+})->purpose('Keep how large the Drive\'s pictures are, for those that came before it was');
 
 // Designs' list pictures taken again by the renderer (DesignRender::LIST),
 // framed round all of each as first seen: for pictures kept before they

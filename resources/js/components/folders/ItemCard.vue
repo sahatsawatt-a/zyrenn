@@ -33,7 +33,12 @@ defineProps<{
     place?: number | null;
     // Where something dragged onto it would go
     dropSide?: 'before' | 'after' | null;
+    // Its page fetched ahead as it is pointed at: what else that page needs
+    ahead?: () => unknown;
 }>();
+
+// Fetched ahead, a page is only as old as the pause before the click
+const AHEAD_FOR = '10s';
 
 defineEmits<{ rename: []; move: []; remove: [] }>();
 
@@ -72,12 +77,15 @@ const actions = useTemplateRef<InstanceType<typeof ItemActions>>('actions');
         />
         <Link
             :href="href"
+            :prefetch="!!ahead"
+            :cache-for="AHEAD_FOR"
             class="flex min-w-0 flex-1"
             :class="
                 layout === 'grid'
                     ? 'flex-col gap-3 p-4'
                     : 'items-center gap-3 py-2.5 pl-4'
             "
+            @prefetching="ahead?.()"
         >
             <img
                 v-if="picture"

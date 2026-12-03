@@ -7,19 +7,32 @@ use GdImage;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * A small copy of a Drive picture for the grid to show, rather than the
- * original a phone took -- a few MB fetched for a square a few hundred
- * pixels wide, and over the public address at that. Made once (WebP, which
- * keeps a PNG's see-through parts), kept as long as its bytes are the same,
- * and stood upright as the camera said it was held.
+ * Small copies of a Drive picture, shown rather than the original a phone
+ * took -- a few MB fetched for a square a few hundred pixels wide, and over
+ * the public address at that: GRID for the Drive's cards, PAGE for a note to
+ * show it across. Made once each (WebP, which keeps a PNG's see-through
+ * parts), kept as long as its bytes are the same, and stood upright as the
+ * camera said it was held.
  *
  * Left out, and shown as they are: SVG (drawn at any size anyway), GIF (it
  * may move), AVIF (GD can't read it), and pictures already small.
  */
 final class Thumbnails
 {
-    /** Its longest side, in pixels: a card is about 240 wide, on a screen of 2. */
-    public const SIDE = 480;
+    /** For a card in the Drive's grid. */
+    public const GRID = 'grid';
+
+    /** For a note, across its page. */
+    public const PAGE = 'page';
+
+    /** A card's longest side, in pixels: it is about 240 wide, on a screen of 2. */
+    private const GRID_SIDE = 480;
+
+    /** The widest in a note, in pixels: its page is about 720 wide, on a screen of 2. As tall as it comes. */
+    private const PAGE_WIDTH = 1600;
+
+    /** The tallest a WebP can be. */
+    private const WEBP_MOST = 16383;
 
     /** Kinds GD reads. */
     private const MADE_OF = ['image/jpeg', 'image/png', 'image/webp'];
@@ -33,28 +46,62 @@ final class Thumbnails
         return in_array($file->mime, self::MADE_OF, true) && (int) $file->size > self::SMALL_BYTES;
     }
 
-    /** Where `$file`'s thumbnail is on the local disk, if it has been made. */
-    public static function kept(DriveFile $file): ?string
+    /**
+     * Where `$file`'s small copy is on the local disk, if it has been made
+     * and is the better one to show.
+     *
+     * @param  self::GRID|self::PAGE  $for
+     */
+    public static function kept(DriveFile $file, string $for = self::GRID): ?string
     {
         $local = Storage::disk('local');
+        $path = self::path($file, $for);
 
-        return self::wanted($file) && $local->exists(self::path($file)) ? $local->path(self::path($file)) : null;
+        return self::wanted($file) && $local->exists($path) && $local->size($path) > 0 ? $local->path($path) : null;
     }
 
     /**
-     * Makes `$file`'s thumbnail, from a queued job (MakeThumbnail) -- never a
+     * Whether a small copy is still to be made. Not when one was tried, and
+     * the original is the better one to show: an empty file says so.
+     *
+     * @param  self::GRID|self::PAGE  $for
+     */
+    public static function toMake(DriveFile $file, string $for = self::GRID): bool
+    {
+        return self::wanted($file) && ! Storage::disk('local')->exists(self::path($file, $for));
+    }
+
+    /**
+     * Makes `$file`'s small copy, from a queued job (MakeThumbnail) -- never a
      * page's request, which a few dozen large photos at once would hold up.
      * Where it is, or null when the original is to be shown instead.
+     *
+     * @param  self::GRID|self::PAGE  $for
      */
-    public static function make(DriveFile $file): ?string
+    public static function make(DriveFile $file, string $for = self::GRID): ?string
     {
-        if (! self::wanted($file)) {
-            return null;
+        if (! self::toMake($file, $for)) {
+            return self::kept($file, $for);
         }
 
-        $kept = self::path($file);
+        $path = self::path($file, $for);
         $local = Storage::disk('local');
+        $local->makeDirectory('drive-thumbs');
+        $webp = self::drawn($file, $for);
 
+        // No better than the original: not tried again each time it is shown
+        $local->put($path, $webp !== null && strlen($webp) < (int) $file->size ? $webp : '');
+
+        return self::kept($file, $for);
+    }
+
+    /**
+     * `$file`'s small copy, as WebP; null when it can't be made or isn't wanted.
+     *
+     * @param  self::GRID|self::PAGE  $for
+     */
+    private static function drawn(DriveFile $file, string $for): ?string
+    {
         $drive = Storage::disk(DriveFile::DISK);
 
         if (! $drive->exists($file->path)) {
@@ -64,8 +111,9 @@ final class Thumbnails
         $source = $drive->path($file->path);
         $size = @getimagesize($source);
 
-        // Already small on both sides: as it is
-        if ($size === false || max($size[0], $size[1]) <= self::SIDE) {
+        // Already small on both sides: as it is. One for a note is made all
+        // the same, as a camera's JPEG or a PNG weighs twice what it needs to
+        if ($size === false || ($for === self::GRID && max($size[0], $size[1]) <= self::GRID_SIDE)) {
             return null;
         }
 
@@ -76,17 +124,26 @@ final class Thumbnails
         }
 
         $picture = self::upright($picture, $file->mime === 'image/jpeg' ? self::orientation($source) : 1);
-        $small = imagescale($picture, ...self::fitted(imagesx($picture), imagesy($picture)));
+        // One of few colours can't be written as WebP, nor scaled smoothly
+        imagepalettetotruecolor($picture);
+        [$width, $height] = self::fitted(imagesx($picture), imagesy($picture), $for);
+        $small = $width === imagesx($picture) ? $picture : imagescale($picture, $width, $height);
 
-        if (! $small instanceof GdImage) {
+        if (! $small instanceof GdImage || $height > self::WEBP_MOST) {
             return null;
         }
 
         imagealphablending($small, false);
         imagesavealpha($small, true);
-        $local->makeDirectory('drive-thumbs');
 
-        return imagewebp($small, $local->path($kept), 80) ? $local->path($kept) : null;
+        // A PNG in a note is most often a screenshot or a drawing: its small
+        // words stay as sharp as they were
+        $sharp = $for === self::PAGE && $file->mime === 'image/png';
+        ob_start();
+        $written = imagewebp($small, null, $sharp ? IMG_WEBP_LOSSLESS : 80);
+        $webp = (string) ob_get_clean();
+
+        return $written && $webp !== '' ? $webp : null;
     }
 
     /**
@@ -109,12 +166,12 @@ final class Thumbnails
         return $turned ? [$size[1], $size[0]] : [$size[0], $size[1]];
     }
 
-    private static function path(DriveFile $file): string
+    private static function path(DriveFile $file, string $for): string
     {
-        return 'drive-thumbs/'.$file->ref_id.'-'.substr(md5($file->path), 0, 10).'.webp';
+        return 'drive-thumbs/'.$file->ref_id.'-'.substr(md5($file->path), 0, 10).($for === self::GRID ? '' : '-'.$for).'.webp';
     }
 
-    /** Lets go of `$file`'s thumbnails, whatever bytes they were made of. */
+    /** Lets go of `$file`'s small copies, whatever bytes they were made of. */
     public static function forget(DriveFile $file): void
     {
         $local = Storage::disk('local');
@@ -125,13 +182,14 @@ final class Thumbnails
     }
 
     /**
-     * Width and height within SIDE, as it is shaped.
+     * Width and height it is shown at, as it is shaped, and never larger than it is.
      *
+     * @param  self::GRID|self::PAGE  $for
      * @return array{int, int}
      */
-    private static function fitted(int $width, int $height): array
+    private static function fitted(int $width, int $height, string $for): array
     {
-        $scale = self::SIDE / max($width, $height);
+        $scale = min(1, $for === self::GRID ? self::GRID_SIDE / max($width, $height) : self::PAGE_WIDTH / $width);
 
         return [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
     }

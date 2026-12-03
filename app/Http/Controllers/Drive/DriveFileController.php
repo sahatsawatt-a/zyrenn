@@ -162,14 +162,26 @@ class DriveFileController extends Controller
     {
         Gate::authorize('view', $file);
         abort_unless($file->kind === 'image', 404);
-        $small = Thumbnails::kept($file);
+
+        return $this->small($request, $file, Thumbnails::GRID) ?? $this->send($request, $file);
+    }
+
+    /**
+     * A picture's small copy, when it has one to show. Asked for before it
+     * has, it is made by a worker, for the next time.
+     *
+     * @param  Thumbnails::GRID|Thumbnails::PAGE  $for
+     */
+    private function small(Request $request, DriveFile $file, string $for): ?BinaryFileResponse
+    {
+        $small = Thumbnails::kept($file, $for);
 
         if ($small === null) {
-            if (Thumbnails::wanted($file)) {
-                MakeThumbnail::dispatch($file->id);
+            if (Thumbnails::toMake($file, $for)) {
+                MakeThumbnail::dispatch($file->id, $for);
             }
 
-            return $this->send($request, $file);
+            return null;
         }
 
         $response = response()->file($small, [
@@ -226,10 +238,16 @@ class DriveFileController extends Controller
      * `$watched`: asked for by someone's browser to show, where a video some
      * browsers can't play is sent as its copy that they can (PlayableCopy).
      * Downloaded, asked for ?original=1, or fetched by a signed link -- by a
-     * service, an editor, a slicer -- it is the file as it came.
+     * service, an editor, a slicer -- it is the file as it came. A picture
+     * asked for ?as=page, as a note shows it, is its small copy.
      */
     private function send(Request $request, DriveFile $file, bool $signed = false, bool $watched = false): BinaryFileResponse
     {
+        if ($watched && $request->query('as') === Thumbnails::PAGE && ! $request->boolean('download')
+            && ($small = $this->small($request, $file, Thumbnails::PAGE)) !== null) {
+            return $small;
+        }
+
         $disk = Storage::disk(DriveFile::DISK);
 
         $copy = $watched && $file->play_path !== null

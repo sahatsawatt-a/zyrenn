@@ -30,6 +30,8 @@ import { useFieldsSave } from '@/composables/useFieldsSave';
 import { usePresence } from '@/composables/usePresence';
 import { sharingIsOn, useShared } from '@/composables/useShared';
 import { refreshValues, valuesNote } from '@/features/notes/lib/noteValues';
+import { knowPictures } from '@/features/notes/lib/notePictures';
+import type { PictureSizes } from '@/features/notes/lib/notePictures';
 import { linksNote } from '@/features/notes/lib/pageLinks';
 import { SYNCED_INSIDE, flushSynced } from '@/features/notes/lib/syncedBlocks';
 import {
@@ -80,7 +82,12 @@ const props = defineProps<{
     allFolders?: FolderPath[];
     // Its place among its folder's notes, when they are kept in order
     sequence?: Sequence | null;
+    // How large its pictures are, to leave them their room
+    pictures?: PictureSizes;
 }>();
+
+// Before the editor draws them
+watch(() => props.pictures, knowPictures, { immediate: true });
 
 // A project's viewers read the note; nothing they do is saved
 const editable = canChange();

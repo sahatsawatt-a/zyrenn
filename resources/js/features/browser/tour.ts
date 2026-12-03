@@ -76,11 +76,12 @@ let playing = 0;
 let visiting = false;
 
 if (typeof document !== 'undefined') {
-    router.on('start', () => {
-        visiting = true;
+    // (not one fetched ahead, as it is pointed at)
+    router.on('start', (event) => {
+        visiting ||= !event.detail.visit.prefetch;
     });
-    router.on('finish', () => {
-        visiting = false;
+    router.on('finish', (event) => {
+        visiting &&= event.detail.visit.prefetch;
     });
 }
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { usePage } from '@inertiajs/vue3';
 import { NotebookPen } from '@lucide/vue';
 import FolderListPage from '@/components/folders/FolderListPage.vue';
 import type { ListItem } from '@/components/folders/FolderListPage.vue';
@@ -17,6 +18,12 @@ defineProps<{
     order: { ordered: boolean } | null;
     allFolders: { ref_id: string; path: string }[];
 }>();
+
+// Edited live, a note's words come with its shared document, always as they
+// are now. Without that, its page edits the words it was handed: those are
+// never fetched ahead, as someone may have changed them by the click
+const ahead =
+    usePage().props.collab === true ? () => import('./Show.vue') : undefined;
 </script>
 
 <template>
@@ -38,6 +45,7 @@ defineProps<{
         :filters="filters"
         :all-folders="allFolders"
         :order="order"
+        :ahead="ahead"
         :order-routes="{ own: routes.order, project: projectRoutes.order }"
         :exports="{
             label: 'Export as Markdown',

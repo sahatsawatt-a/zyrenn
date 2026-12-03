@@ -5,6 +5,8 @@ import { onBeforeUnmount, useTemplateRef } from 'vue';
 import AppLogoIcon from '@/components/app/AppLogoIcon.vue';
 import TiptapEditor from '@/features/notes/components/TiptapEditor.vue';
 import { useReadingPlace } from '@/features/notes/composables/useReadingPlace';
+import { knowPictures } from '@/features/notes/lib/notePictures';
+import type { PictureSizes } from '@/features/notes/lib/notePictures';
 import { publicNote } from '@/features/notes/lib/publicNote';
 import { home } from '@/routes';
 
@@ -21,10 +23,13 @@ const props = defineProps<{
         updated_at: string;
     };
     token: string;
+    // How large its pictures are, to leave them their room
+    pictures?: PictureSizes;
 }>();
 
 // Set before the note is drawn: its blocks look here as they are made
 publicNote.value = props.token;
+knowPictures(props.pictures);
 
 // Opened again where this reader read it to
 const editorRef = useTemplateRef('editorRef');

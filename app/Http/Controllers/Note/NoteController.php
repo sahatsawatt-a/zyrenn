@@ -9,6 +9,7 @@ use App\Models\Note\Note;
 use App\Models\Note\NoteFolder;
 use App\Models\Note\NoteVersion;
 use App\Models\Owner;
+use App\Support\Drive\PictureSizes;
 use App\Support\Folders;
 use App\Support\Live\Collab;
 use App\Support\Live\Listed;
@@ -126,6 +127,8 @@ class NoteController extends Controller
                 // Its PDF's own header and footer, when it has them
                 'pdf_margins' => $note->pdf_margins,
             ],
+            // How large its pictures are, to leave them their room
+            'pictures' => PictureSizes::in($note, $request->user(), $printed ? $note->openedContent($request->user()) : null),
             'breadcrumbs' => self::crumbs($note->folder),
             // Its place among its folder's notes, when they are kept in order
             'sequence' => NoteOrder::around($note),

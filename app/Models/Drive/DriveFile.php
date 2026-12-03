@@ -50,6 +50,8 @@ use Illuminate\Support\Str;
  * @property string|null $mime
  * @property string|null $ext
  * @property int $size
+ * @property int|null $width a picture's, in pixels, the right way up as it is shown
+ * @property int|null $height
  * @property string|null $sha256
  * @property string $kind
  * @property int|null $source_id
@@ -115,6 +117,14 @@ class DriveFile extends Model
 
     protected static function booted(): void
     {
+        // How large a picture is, kept with its bytes: whatever shows it
+        // leaves its room before it has come (PictureSizes)
+        static::saving(function (DriveFile $file) {
+            if ($file->isDirty('path')) {
+                [$file->width, $file->height] = ($file->kind === 'image' ? Thumbnails::sizeOf($file) : null) ?? [null, null];
+            }
+        });
+
         // A WebM video is made MP4 once it is in, however it came
         static::created(function (DriveFile $file) {
             DriveWatch::came($file);

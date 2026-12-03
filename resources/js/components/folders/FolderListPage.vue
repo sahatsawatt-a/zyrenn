@@ -107,6 +107,9 @@ const props = defineProps<{
         own: { url: () => string };
         project: { url: (project: string) => string };
     };
+    // A kind whose page is fetched ahead as one is pointed at, with what else
+    // it needs, e.g. its code. Only one that doesn't edit what it is handed
+    ahead?: () => unknown;
 }>();
 
 defineSlots<{
@@ -417,6 +420,7 @@ const plural = computed(() => props.rootLabel.toLowerCase());
                     :href="routes.show.url(item.ref_id)"
                     :icon="icon"
                     :picture="item.picture"
+                    :ahead="ahead"
                     :title="item.title"
                     :query="props.filters.q"
                     :path="item.path"

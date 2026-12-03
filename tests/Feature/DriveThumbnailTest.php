@@ -7,12 +7,14 @@ use App\Models\User;
 use App\Support\Drive\Thumbnails;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /**
- * The Drive's grid shows a picture's small copy, made once, rather than the
- * photo itself: within 480 pixels, upright as the camera was held, and gone
- * with the file. A small picture, a GIF or an SVG is shown as it is.
+ * The Drive's grid and a note show a picture's small copy, made once, rather
+ * than the photo itself: within 480 pixels or as wide as a note's page,
+ * upright as the camera was held, and gone with the file. A small picture, a
+ * GIF or an SVG is shown as it is. How large it is, is kept with it.
  */
 class DriveThumbnailTest extends TestCase
 {
@@ -101,6 +103,91 @@ class DriveThumbnailTest extends TestCase
         $this->get(route('drive.files.thumb', $gif))->assertOk()->assertHeader('Content-Type', 'image/gif');
         $this->get(route('drive.files.thumb', $svg))->assertOk()->assertHeader('Content-Type', 'image/svg+xml');
         $this->assertCount(0, Storage::disk('local')->files('drive-thumbs'));
+    }
+
+    public function test_a_note_shows_a_picture_by_a_copy_as_wide_as_its_page()
+    {
+        $bytes = $this->photo(2000, 1000);
+        $file = $this->file('Beach.jpg', 'image/jpeg', $bytes);
+        $asked = route('drive.files.show', ['file' => $file, 'as' => 'page']);
+
+        // The photo itself the first time, while the copy is made
+        $this->actingAs($this->user)->get($asked)->assertOk()->assertHeader('Content-Type', 'image/jpeg');
+        $small = $this->get($asked)->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $size = getimagesizefromstring((string) file_get_contents($small->getFile()->getPathname()));
+        $this->assertSame([1600, 800], [$size[0], $size[1]]);
+
+        // Seen again, the browser keeps the one it has
+        $this->get($asked, ['If-None-Match' => $small->headers->get('ETag')])->assertStatus(304);
+
+        // Opened full size, edited or downloaded, it is the photo
+        $this->get(route('drive.files.show', $file))->assertHeader('Content-Type', 'image/jpeg');
+        $this->get($asked.'&download=1')->assertHeader('Content-Type', 'image/jpeg');
+
+        // Only for who may see the photo
+        $this->actingAs(User::factory()->create())->get($asked)->assertForbidden();
+        $this->actingAs($this->user);
+
+        // Its card in the Drive has a copy of its own, and both go with it
+        $this->get(route('drive.files.thumb', $file));
+        $this->assertCount(2, Storage::disk('local')->files('drive-thumbs'));
+        DriveFile::withTrashed()->whereKey($file->id)->first()->forceDelete();
+        $this->assertCount(0, Storage::disk('local')->files('drive-thumbs'));
+    }
+
+    public function test_a_copy_no_smaller_than_the_picture_is_not_tried_again()
+    {
+        // Already a WebP, as small as it gets
+        $picture = imagecreatefromstring($this->photo(700, 700));
+        ob_start();
+        imagewebp($picture, null, 30);
+        $webp = (string) ob_get_clean();
+        $this->assertGreaterThan(150 * 1024, strlen($webp));
+        $file = $this->file('Noise.webp', 'image/webp', $webp);
+
+        $this->assertTrue(Thumbnails::toMake($file, Thumbnails::PAGE));
+        $this->assertNull(Thumbnails::make($file, Thumbnails::PAGE));
+        $this->assertFalse(Thumbnails::toMake($file, Thumbnails::PAGE));
+        $this->actingAs($this->user)->get(route('drive.files.show', ['file' => $file, 'as' => 'page']))->assertOk();
+        $this->assertSame($webp, Storage::disk(DriveFile::DISK)->get($file->path));
+    }
+
+    public function test_a_picture_is_kept_with_how_large_it_is_shown()
+    {
+        // Held on its side: shown 800 by 1200
+        $file = $this->file('Beach.jpg', 'image/jpeg', $this->photo(1200, 800, orientation: 6));
+        $this->assertSame([800, 1200], [$file->width, $file->height]);
+
+        // Other bytes, another size; what is no picture has none
+        $path = 'drive/1/other.jpg';
+        Storage::disk(DriveFile::DISK)->put($path, $this->photo(300, 200));
+        $file->update(['path' => $path]);
+        $this->assertSame([300, 200], [$file->width, $file->height]);
+        $this->assertNull($this->file('Logo.svg', 'image/svg+xml', '<svg xmlns="http://www.w3.org/2000/svg"/>')->width);
+
+        // One from before it was kept is given it
+        DriveFile::query()->whereKey($file->id)->toBase()->update(['width' => null, 'height' => null]);
+        $this->artisan('drive:picture-sizes')->assertSuccessful();
+        $this->assertSame([300, 200], [$file->refresh()->width, $file->height]);
+    }
+
+    public function test_a_note_is_told_how_large_its_own_pictures_are()
+    {
+        $mine = $this->file('Beach.jpg', 'image/jpeg', $this->photo(300, 200));
+        $theirs = DriveFile::factory()->for(User::factory())->create(['kind' => 'image', 'mime' => 'image/jpeg', 'path' => $mine->path]);
+        $shown = fn (DriveFile $file) => ['type' => 'image', 'attrs' => ['src' => $file->url(), 'size' => 'full']];
+        $note = $this->user->notes()->create(['title' => 'Trip', 'content' => ['type' => 'doc', 'content' => [$shown($mine), $shown($theirs)]]]);
+
+        // Not how large someone else's is, whose address was only written in
+        $this->actingAs($this->user)->get(route('notes.show', $note))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('pictures', [$mine->ref_id => [300, 200]]));
+
+        // Read by its public link too, and there by the same small copy
+        $note->share(true);
+        auth()->logout();
+        $this->get(route('notes.public', $note->share_token))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('pictures', [$mine->ref_id => [300, 200]]));
+        $this->get(route('notes.public.file', ['token' => $note->share_token, 'file' => $mine, 'as' => 'page']))->assertOk();
     }
 
     public function test_only_those_who_may_see_it_get_its_thumbnail()

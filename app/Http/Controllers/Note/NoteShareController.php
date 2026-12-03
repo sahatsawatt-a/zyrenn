@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Drive\DriveFileController;
 use App\Models\Drive\DriveFile;
 use App\Models\Note\Note;
+use App\Support\Drive\PictureSizes;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -52,6 +53,8 @@ class NoteShareController extends Controller
                 'is_wide' => $note->is_wide,
                 'updated_at' => $note->updated_at,
             ],
+            // How large its pictures are, to leave them their room
+            'pictures' => PictureSizes::in($note, content: $note->openedContent()),
             'token' => $token,
         ])->toResponse(request());
 

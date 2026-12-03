@@ -52,7 +52,8 @@ export function useSpaceChanges(
     let leaving = false;
     const leave = () => (leaving = true);
     const offStart = router.on('start', (event) => {
-        if (!event.detail.visit.only.length) {
+        // A page fetched ahead, as it is pointed at, is not gone to yet
+        if (!event.detail.visit.only.length && !event.detail.visit.prefetch) {
             leave();
         }
     });

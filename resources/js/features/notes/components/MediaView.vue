@@ -25,7 +25,12 @@
                  on nothing) is laid on paper, or it vanishes into the page -->
             <img
                 v-else-if="!failed"
-                :src="node.attrs.src"
+                :loading="room && !printing ? 'lazy' : 'eager'"
+                decoding="async"
+                :width="room?.[0]"
+                :height="room?.[1]"
+                :style="slideRoom"
+                :src="printing ? node.attrs.src : pageSource(source)"
                 :alt="node.attrs.alt ?? ''"
                 :title="node.attrs.title ?? undefined"
                 class="dark:bg-[#fafafa]"
@@ -33,7 +38,10 @@
                 @click="slide && !editor.isEditable && expand()"
                 @dblclick="expand"
                 @error="failed = true"
-                @load="failed = false"
+                @load="
+                    failed = false;
+                    came = true;
+                "
             />
             <div v-else class="image-missing" contenteditable="false">
                 {{ isVideo ? 'Video' : 'Image' }} couldn’t be loaded
@@ -168,6 +176,7 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { moveSlide, removeSlide, slideAt } from '@/features/notes/lib/carousel';
+import { pageSource, pictureSize } from '@/features/notes/lib/notePictures';
 import { driveRefOf } from '@/lib/drive';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
@@ -194,9 +203,31 @@ const player = ref<InstanceType<typeof VideoPlayer> | null>(null);
 
 const failed = ref(false);
 const editing = ref(false);
+// Its picture has come, and has its own shape
+const came = ref(false);
 watch(
     () => props.node.attrs.src,
-    () => (failed.value = false),
+    () => {
+        failed.value = false;
+        came.value = false;
+    },
+);
+
+// Printed (NotePdf), a note's pictures are all there, and the originals
+const printing = document.documentElement.dataset.printStyle !== undefined;
+const source = computed(() => String(props.node.attrs.src ?? ''));
+// The room to leave for it until it comes, when its size is known: without,
+// one far down would have no height, and nothing to wait to be scrolled to
+const room = computed(() => pictureSize(source.value));
+// A slide is as wide as its picture, within its carousel (see the styles
+// below): until it has come, as wide as it will be
+const slideRoom = computed(() =>
+    slide.value && room.value && !came.value
+        ? {
+              width: `min(100%, ${room.value[0]}px, min(70vh, 36rem) * ${room.value[0] / room.value[1]})`,
+              aspectRatio: `${room.value[0]} / ${room.value[1]}`,
+          }
+        : undefined,
 );
 
 const sizes: { value: ImageSize; label: string; title: string }[] = [

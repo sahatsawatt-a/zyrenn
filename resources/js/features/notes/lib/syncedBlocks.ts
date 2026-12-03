@@ -8,6 +8,8 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model';
 import { Fragment, Slice } from '@tiptap/pm/model';
 import type { EditorState } from '@tiptap/pm/state';
 import type { InjectionKey } from 'vue';
+import { knowPictures } from '@/features/notes/lib/notePictures';
+import type { PictureSizes } from '@/features/notes/lib/notePictures';
 import type { LinkingNote } from '@/features/notes/lib/pageLinks';
 import { linksNote } from '@/features/notes/lib/pageLinks';
 import { xsrfToken } from '@/lib/utils';
@@ -26,6 +28,8 @@ export interface Synced {
     ref: string;
     name: string;
     content: JSONContent | null;
+    // How large its pictures are (PictureSizes)
+    pictures?: PictureSizes;
     updated_at: string;
     can_edit: boolean;
     can_unsync_all: boolean;
@@ -93,6 +97,7 @@ export const knownSynced = (ref: string): Synced | null =>
 
 const keep = (synced: Synced): Synced => {
     known.set(synced.ref, synced);
+    knowPictures(synced.pictures);
 
     return synced;
 };

@@ -304,7 +304,13 @@ export function useShared(name: string) {
     const removeBefore = router.on('before', (event) => {
         const visit = event.detail.visit;
 
-        if (leaving || !pending || visit.method === 'delete') {
+        // (one only fetched ahead, as it is pointed at, leaves nothing)
+        if (
+            leaving ||
+            !pending ||
+            visit.prefetch ||
+            visit.method === 'delete'
+        ) {
             return;
         }
 

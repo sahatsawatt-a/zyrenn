@@ -5,9 +5,15 @@ import vue from '@vitejs/plugin-vue';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { readFileSync, watch, writeFileSync } from 'node:fs';
+import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import type { Plugin } from 'vite';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 import { configDefaults } from 'vitest/config';
+
+const gzipped = (bytes: Buffer) => promisify(gzip)(bytes, { level: 9 });
 
 // Where the *browser* loads dev assets from.
 //
@@ -92,6 +98,32 @@ const noteBlocksInBuild: Plugin = {
     },
 };
 
+// Each built script and style compressed beside itself, as small as gzip makes
+// it, for nginx to send as it is (gzip_static, docker/nginx/app.conf).
+const compressedInBuild: Plugin = {
+    name: 'compressed-in-build',
+    apply: 'build',
+    async writeBundle({ dir }, bundle) {
+        const worth = Object.keys(bundle).filter((name) =>
+            /\.(?:js|mjs|css|svg|json|wasm)$/.test(name),
+        );
+
+        // As many at once as Node has threads for them
+        for (let at = 0; at < worth.length; at += 16) {
+            await Promise.all(
+                worth.slice(at, at + 16).map(async (name) => {
+                    const path = join(dir ?? 'public/build', name);
+                    const bytes = await readFile(path);
+
+                    if (bytes.length >= 1024) {
+                        await writeFile(`${path}.gz`, await gzipped(bytes));
+                    }
+                }),
+            );
+        }
+    },
+};
+
 // @inertiajs/vite links SSR'd page CSS using the dev server's first *local*
 // URL (http://localhost:5173) and ignores server.origin, so browsers on other
 // devices (LAN access) request CSS from their own localhost. Report the
@@ -141,6 +173,7 @@ export default defineConfig({
         }),
         devUrl ? advertiseDevOrigin : relativeHotFile,
         noteBlocksInBuild,
+        compressedInBuild,
     ]),
     server: {
         host: '0.0.0.0',

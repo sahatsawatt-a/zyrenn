@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
+use App\Support\Drive\PictureSizes;
 use App\Support\Note\SyncedBlocks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -129,6 +130,7 @@ class SyncedBlockController extends Controller
             'ref' => $synced->ref_id,
             'name' => SyncedBlocks::name($synced),
             'content' => $synced->content,
+            'pictures' => PictureSizes::in($synced, $reader),
             'updated_at' => $synced->updated_at,
             'can_edit' => $reader->can('update', $synced),
             'can_unsync_all' => $reader->can('delete', $synced),
