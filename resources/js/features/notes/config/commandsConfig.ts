@@ -154,11 +154,12 @@ export const commandItems: SlashCommandItem[] = [
             'linked',
             'reference',
         ],
-        // Made, or found, in the block itself (see SyncedBlock)
+        // Made, or found, in the block itself (see SyncedBlock). The caret goes
+        // to its search box, so focus() is left out: it would take the caret
+        // back a frame later, and what is typed by then would be in the note
         command: ({ editor, range }) =>
             editor
                 .chain()
-                .focus()
                 .deleteRange(range)
                 .insertContent({ type: 'synced' })
                 .run(),

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Plus, RefreshCw, Trash2 } from '@lucide/vue';
 import { refDebounced } from '@vueuse/core';
-import { computed, onMounted, ref, useTemplateRef, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import SearchField from '@/components/common/SearchField.vue';
 import Tip from '@/components/common/Tip.vue';
@@ -86,13 +86,15 @@ watch(
     { immediate: true },
 );
 
-// After the note has taken the caret back from the menu that put this here,
-// which it does a frame later
-onMounted(() =>
-    requestAnimationFrame(() =>
-        requestAnimationFrame(() => props.chosen && search.value?.focus()),
-    ),
-);
+// At once, so the next key typed is already in it -- and again a moment later,
+// should the note have taken the caret back
+onMounted(async () => {
+    const enter = () => props.chosen && search.value?.focus();
+
+    await nextTick();
+    enter();
+    requestAnimationFrame(() => requestAnimationFrame(enter));
+});
 
 const onKey = (event: KeyboardEvent) => {
     entered = false;

@@ -152,8 +152,15 @@ const failed = await runBoard(
         await third.keyboard.press('End');
         await third.keyboard.press('Enter');
         await slash(third, 'synced', 'Synced block');
-        await third.locator('[data-test="synced-search"]').waitFor();
+        // Straight on typing, as a hand does
         await third.keyboard.type(RUN);
+        check(
+            'what is typed straight after /synced is in its search, not the note',
+            (await third
+                .locator('[data-test="synced-search"]')
+                .inputValue()) === RUN,
+            await third.locator('.ProseMirror').first().innerText(),
+        );
         await third.locator('[data-test^="synced-choice-"]').first().waitFor();
         await third.screenshot({ path: `${SHOTS}/synced-pick.png` });
         await third.keyboard.press('Enter');
