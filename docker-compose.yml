@@ -155,6 +155,9 @@ services:
     # workflows, and looking for runs that are stuck.
     scheduler:
         <<: *beside-app
+        # Clears away what its background commands leave when they finish: kept,
+        # they reach the container's limit in a week and nothing more can start
+        init: true
         command: php artisan schedule:work
 
     # Live co-editing of notes and boards (collab/server.mjs): a Yjs server
