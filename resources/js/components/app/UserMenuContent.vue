@@ -8,6 +8,7 @@ import {
     DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 import UserInfo from './UserInfo.vue';
+import { forgetDocuments } from '@/lib/keptDocuments';
 import { logout } from '@/routes';
 import { edit } from '@/routes/profile';
 import type { User } from '@/types';
@@ -18,6 +19,8 @@ type Props = {
 
 const handleLogout = () => {
     router.flushAll();
+    // The notes and boards kept in this browser are theirs alone
+    void forgetDocuments();
 };
 
 defineProps<Props>();

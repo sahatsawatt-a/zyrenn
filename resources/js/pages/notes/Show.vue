@@ -159,9 +159,9 @@ const shared =
 // arrived: set before that, the two would race and either could win
 const meta = shared?.document.getMap('meta');
 
-meta?.observe(() => {
-    const nextTitle = meta.get('title');
-    const nextWide = meta.get('is_wide');
+const readMeta = () => {
+    const nextTitle = meta?.get('title');
+    const nextWide = meta?.get('is_wide');
 
     if (typeof nextTitle === 'string' && nextTitle !== title.value) {
         title.value = nextTitle;
@@ -170,7 +170,11 @@ meta?.observe(() => {
     if (typeof nextWide === 'boolean') {
         isWide.value = nextWide;
     }
-});
+};
+
+if (shared && meta) {
+    shared.whenMerged(readMeta, meta);
+}
 
 // Alone, the page saves each changed field as it goes
 const { status, savedAt, save, markDirty, saveNow } = useFieldsSave({

@@ -10,6 +10,7 @@ use App\Models\Note\NoteFolder;
 use App\Models\Note\NoteVersion;
 use App\Models\Owner;
 use App\Support\Folders;
+use App\Support\Live\Collab;
 use App\Support\Live\Listed;
 use App\Support\Note\NoteOrder;
 use App\Support\Note\NotePdf;
@@ -111,7 +112,13 @@ class NoteController extends Controller
         return Inertia::render('notes/Show', [
             'note' => [
                 ...$note->only(['ref_id', 'title', 'is_wide', 'updated_at', 'created_at', 'synced']),
-                'content' => $printed ? $note->openedContent($request->user()) : $note->content,
+                // Edited live, its words come with its shared document
+                // (useShared): here they would only be sent a second time
+                'content' => match (true) {
+                    $printed => $note->openedContent($request->user()),
+                    Collab::enabled() => null,
+                    default => $note->content,
+                },
                 'folder' => $note->folder?->ref_id,
                 'edited_by' => $note->editor?->name,
                 // Its public link, while it is shared

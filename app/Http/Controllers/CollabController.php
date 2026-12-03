@@ -62,7 +62,8 @@ class CollabController extends Controller
         $thing = Collab::find($document);
         abort_if($thing === null, 404);
 
-        return response()->json(['state' => $thing->ydoc, ...Collab::values($thing)]);
+        // With a shared state, that is all it opens from
+        return response()->json($thing->ydoc !== null ? ['state' => $thing->ydoc] : ['state' => null, ...Collab::values($thing)]);
     }
 
     /**

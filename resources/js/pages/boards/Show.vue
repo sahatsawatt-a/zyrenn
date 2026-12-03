@@ -195,24 +195,26 @@ const deck = ref<Deck | null>(props.board.content?.deck ?? null);
 const shared = sharingIsOn() ? useShared(`boards.${props.board.ref_id}`) : null;
 const meta = shared?.document.getMap('meta');
 
-meta?.observe(() => {
-    const next = meta.get('title');
+const readMeta = () => {
+    const next = meta?.get('title');
 
     if (typeof next === 'string' && next !== title.value) {
         title.value = next;
     }
 
-    const nextDeck = (meta.get('deck') as Deck | null | undefined) ?? null;
+    const nextDeck = (meta?.get('deck') as Deck | null | undefined) ?? null;
 
     if (JSON.stringify(nextDeck) !== JSON.stringify(deck.value)) {
         deck.value = nextDeck;
     }
-});
+};
+
+if (shared && meta) {
+    shared.whenMerged(readMeta, meta);
+}
 
 // A viewer's board follows the others' drawing as it happens
-const viewed = shared
-    ? useSharedItems(shared.document, items)
-    : ref<Item[]>(items);
+const viewed = shared ? useSharedItems(shared, items) : ref<Item[]>(items);
 
 // Alone, the page saves the way a note's does, a field at a time. A board
 // changes on every drag frame, so it waits longer than a note's typing.

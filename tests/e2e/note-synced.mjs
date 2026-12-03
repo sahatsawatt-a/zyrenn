@@ -11,6 +11,7 @@ import {
     runBoard,
     saved,
     slash,
+    steady,
     tinker,
     until,
 } from './harness.mjs';
@@ -117,7 +118,24 @@ const failed = await runBoard(
             () => said(other),
         );
         await inner(other).first().click();
+        // The caret where the click put it, then at the start
+        const caret = () =>
+            other.evaluate(() => {
+                const { anchorNode, anchorOffset } = getSelection();
+
+                return anchorNode?.parentElement.closest(
+                    '[data-test="synced-block"]',
+                )
+                    ? anchorOffset
+                    : null;
+            });
+        await steady(caret);
         await other.keyboard.press('Control+Home');
+        await soon(
+            'Ctrl+Home goes to its start, not the note’s',
+            async () => (await caret()) === 0,
+            caret,
+        );
         await other.keyboard.type('Hours: ');
         await soon(
             'and the other way',
@@ -277,11 +295,12 @@ const failed = await runBoard(
                 ),
             () => other.locator('.ProseMirror').first().innerText(),
         );
-        check(
+        await soon(
             'and the synced block itself is gone',
-            tinker(
-                `echo App\\Models\\Note\\Note::where('ref_id', '${ref}')->count();`,
-            ).trim() === '0',
+            () =>
+                tinker(
+                    `echo App\\Models\\Note\\Note::where('ref_id', '${ref}')->count();`,
+                ).trim() === '0',
         );
     },
     { canvas: false },

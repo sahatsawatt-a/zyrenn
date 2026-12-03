@@ -84,7 +84,7 @@ let wanted: 'start' | 'end' | null = null;
 const arrived = ref(!shared);
 
 watch(
-    () => shared?.synced.value,
+    () => shared?.shown.value,
     (now) => now && (arrived.value = true),
     { immediate: true },
 );

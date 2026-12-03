@@ -1,9 +1,13 @@
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import {
+    HocuspocusProvider,
+    HocuspocusProviderWebsocket,
+} from '@hocuspocus/provider';
 import { router, usePage } from '@inertiajs/vue3';
-import { computed, onBeforeUnmount, ref } from 'vue';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import * as Y from 'yjs';
 import { appWasUpdated, holdAppUpdate } from '@/lib/appUpdates';
+import { keptDocument } from '@/lib/keptDocuments';
 import { colourFor } from '@/lib/live';
 import { restWhenHidden } from '@/lib/restWhenHidden';
 
@@ -13,6 +17,9 @@ import { restWhenHidden } from '@/lib/restWhenHidden';
  */
 export const sharingIsOn = (): boolean => usePage().props.collab === true;
 
+// How long after the last change the document is kept in this browser
+const KEEP_AFTER = 2000;
+
 // How long a change may wait for the server before the page says "Saving…"
 const SLOW_AFTER = 500;
 
@@ -20,6 +27,11 @@ const SLOW_AFTER = 500;
  * A note or board opened as a shared document: everyone who has it open edits
  * one Yjs document, which the collaboration server merges, passes around and
  * hands to the app to keep. Closed again when the page goes.
+ *
+ * A copy is kept in this browser (lib/keptDocuments), so opened again only
+ * what has changed since is fetched, and merged with it. What reads the
+ * document for something the page was given newer -- a title, a board's items
+ * -- waits for that: see whenMerged.
  *
  * @param name e.g. "notes.k3x9m2p7qa"
  */
@@ -31,6 +43,11 @@ export function useShared(name: string) {
         'connecting',
     );
     const synced = ref(false);
+    // Something to show: the copy kept here, or the document itself
+    const shown = ref(false);
+    // The document as the server has it has come, at least once
+    const merged = ref(false);
+    const kept = keptDocument(page.props.auth.user.id, name);
     const unsynced = ref(0);
     // Each keystroke waits one round trip for the server: shown as "Saving…"
     // only when it has waited longer than that, so the status holds still
@@ -41,9 +58,14 @@ export function useShared(name: string) {
     // holds a copy from before the document was started afresh (collab/server.mjs)
     const mustReload = ref<'out-of-date' | 'reset' | null>(null);
 
-    const provider = new HocuspocusProvider({
+    const socket = new HocuspocusProviderWebsocket({
         // The page's own origin, like the Reverb socket: nginx carries /collab through
         url: `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/collab`,
+        // Once the copy kept here has been read: what it asks for is the rest
+        autoConnect: false,
+    });
+    const provider = new HocuspocusProvider({
+        websocketProvider: socket,
         name,
         document,
         // Who you are is the session cookie the socket carries. The token
@@ -59,7 +81,15 @@ export function useShared(name: string) {
                 held: document.store.clients.size > 0,
             }),
         onStatus: ({ status: next }) => (status.value = next),
-        onSynced: ({ state }) => (synced.value = state),
+        onSynced: ({ state }) => {
+            synced.value = state;
+
+            if (state) {
+                shown.value = true;
+                merged.value = true;
+                keepSoon();
+            }
+        },
         onUnsyncedChanges: ({ number }) => {
             unsynced.value = number;
 
@@ -68,6 +98,7 @@ export function useShared(name: string) {
                 clearTimeout(slowTimer);
                 slowTimer = undefined;
                 slow.value = false;
+                keepSoon();
             } else if (!slow.value && slowTimer === undefined) {
                 slowTimer = setTimeout(() => {
                     slowTimer = undefined;
@@ -78,11 +109,16 @@ export function useShared(name: string) {
         onAuthenticationFailed: ({ reason }) => {
             refused.value = true;
 
+            // Not theirs to open any more, or from before it was started
+            // afresh: kept, that copy would be turned away each time
+            const forgotten =
+                reason === 'out-of-date' ? Promise.resolve() : kept.forget();
+
             // Started afresh while this page was away: what it holds can't be
             // merged. With nothing of its own waiting to be kept, it just
             // opens again as it is now
             if (reason === 'reset' && !unkept) {
-                window.location.reload();
+                void forgotten.then(() => window.location.reload());
 
                 return;
             }
@@ -112,12 +148,69 @@ export function useShared(name: string) {
         },
     });
 
+    // ---- the copy kept in this browser ----
+
+    // Changed since it was last kept
+    let toKeep = false;
+    let keepTimer: ReturnType<typeof setTimeout> | undefined;
+
+    // Only what the server has: a copy never holds a change that could be lost
+    const keepNow = () => {
+        clearTimeout(keepTimer);
+
+        if (toKeep && synced.value && unsynced.value === 0 && !refused.value) {
+            toKeep = false;
+            void kept.write(Y.encodeStateAsUpdate(document));
+        }
+    };
+
+    const keepSoon = () => {
+        clearTimeout(keepTimer);
+
+        if (toKeep) {
+            keepTimer = setTimeout(keepNow, KEEP_AFTER);
+        }
+    };
+
+    document.on('update', () => {
+        toKeep = true;
+        keepSoon();
+    });
+
+    let closed = false;
+
+    void kept.read().then((copy) => {
+        if (closed) {
+            return;
+        }
+
+        if (copy) {
+            try {
+                // As if the server had sent it: not a change made here, to send
+                Y.applyUpdate(document, copy, provider);
+                toKeep = false;
+                shown.value = true;
+            } catch {
+                // Not one it can read: fetched whole
+                void kept.forget();
+            }
+        }
+
+        provider.attach();
+        void socket.connect();
+    });
+
+    window.addEventListener('pagehide', keepNow);
+
     // Let go while the tab is hidden, so the server can put the document
     // away; Yjs merges whatever changed meanwhile when it connects again.
     // Not while changes made here still wait to reach it
     const stopResting = restWhenHidden({
-        rest: () => provider.disconnect(),
-        wake: () => void provider.connect(),
+        rest: () => {
+            keepNow();
+            socket.disconnect();
+        },
+        wake: () => void socket.connect(),
         busy: () => unsynced.value > 0,
     });
 
@@ -221,12 +314,43 @@ export function useShared(name: string) {
     });
 
     onBeforeUnmount(() => {
+        closed = true;
+        keepNow();
+        window.removeEventListener('pagehide', keepNow);
         clearTimeout(slowTimer);
         removeBefore();
         stopResting();
         provider.destroy();
+        socket.destroy();
         document.destroy();
     });
 
-    return { document, provider, me, synced, refused, label, tone, flush };
+    /**
+     * Reads something the page was given newer than the copy kept here may
+     * be -- its title, a board's items -- once the document as it is now has
+     * come, and each time any of these parts of it changes after.
+     */
+    const whenMerged = (
+        read: () => void,
+        ...parts: Y.AbstractType<any>[]
+    ): void => {
+        const follow = () => merged.value && read();
+
+        parts.forEach((part) => part.observe(follow));
+        watch(merged, follow, { flush: 'sync' });
+        onBeforeUnmount(() => parts.forEach((part) => part.unobserve(follow)));
+    };
+
+    return {
+        document,
+        provider,
+        me,
+        synced,
+        shown,
+        refused,
+        label,
+        tone,
+        flush,
+        whenMerged,
+    };
 }

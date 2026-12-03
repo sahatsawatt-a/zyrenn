@@ -38,7 +38,7 @@ const props = defineProps<{
 // Followed live as the plan is drawn on, when the collaboration server is on
 const shared = sharingIsOn() ? useShared(`boards.${props.board.ref_id}`) : null;
 const items = shared
-    ? useSharedItems(shared.document, props.board.content?.items ?? [])
+    ? useSharedItems(shared, props.board.content?.items ?? [])
     : ref<Item[]>(props.board.content?.items ?? []);
 
 const settings = computed(() => settingsOf(props.plan));

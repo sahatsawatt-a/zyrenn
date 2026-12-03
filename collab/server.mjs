@@ -260,6 +260,12 @@ const server = new Server({
             });
         }
 
+        // What was just put in it waits to go out to everyone as a change made
+        // to it, and whoever it was opened for joins before that: sent it all,
+        // beside the part they asked for. Nobody has joined yet: sent now, it
+        // goes to no one
+        document.flush();
+
         return document;
     },
 

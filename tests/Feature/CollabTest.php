@@ -16,6 +16,7 @@ use Illuminate\Http\Client\Request as SentRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
@@ -498,5 +499,21 @@ class CollabTest extends TestCase
 
         $this->actingAs($user)->get(route('boards.show', $board))->assertOk();
         Http::assertNothingSent();
+    }
+
+    public function test_a_note_edited_live_is_sent_once()
+    {
+        $note = Note::factory()->create(['title' => 'Plan', 'content' => ['type' => 'doc', 'content' => [['type' => 'paragraph', 'content' => [['type' => 'text', 'text' => 'Words']]]]]]);
+        $note->forceFill(['ydoc' => 'c3RhdGU='])->saveQuietly();
+
+        // Its page leaves them to the shared document, but for one to be printed
+        $this->actingAs($note->user)->get(route('notes.show', $note))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('note.content', null));
+        $this->get(route('notes.show', ['note' => $note, 'print' => 'simple']))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('note.content.content.0.content.0.text', 'Words'));
+
+        // And the server opens that from its state alone
+        $this->getJson(route('collab.show', "notes.{$note->ref_id}"), ['X-Collab-Secret' => config('services.collab.secret')])
+            ->assertExactJson(['state' => 'c3RhdGU=']);
     }
 }

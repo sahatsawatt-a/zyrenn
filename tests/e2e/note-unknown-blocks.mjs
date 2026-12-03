@@ -4,7 +4,7 @@
 // and the block is still there, in what the app keeps and in the live copy.
 // A page from an older build than the app's is refused by the collaboration
 // server and asked to reload, read-only too.
-import { makeNote, open, runBoard, tinker } from './harness.mjs';
+import { makeNote, open, reopen, runBoard, tinker, until } from './harness.mjs';
 
 const RUN = Date.now().toString().slice(-6);
 
@@ -51,6 +51,43 @@ const failedUnknown = await runBoard(
         let kinds = [];
         await soon(
             'the block is still there, live and kept',
+            async () =>
+                (kinds = keptKinds(ref)).includes('hologram') &&
+                kinds.length === 3,
+            () => kinds.join(),
+        );
+        // Again, from the copy kept in this browser: there before the server
+        // has said anything
+        await until(() =>
+            page.evaluate(
+                (name) =>
+                    new Promise((resolve) => {
+                        const asked = indexedDB.open('zyrenn-documents', 1);
+                        asked.onsuccess = () => {
+                            const all = asked.result
+                                .transaction('about')
+                                .objectStore('about')
+                                .getAllKeys();
+                            all.onsuccess = () => {
+                                asked.result.close();
+                                resolve(
+                                    all.result.some((key) =>
+                                        key.endsWith(name),
+                                    ),
+                                );
+                            };
+                        };
+                    }),
+                `notes.${ref}`,
+            ),
+        );
+        await reopen(page);
+        await soon(
+            'opened again from the copy kept here, it asks again',
+            async () => (await toast.count()) === 1,
+        );
+        await soon(
+            'and the block is still there',
             async () =>
                 (kinds = keptKinds(ref)).includes('hologram') &&
                 kinds.length === 3,

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Button } from '@/components/ui/button';
+import { forgetDocuments } from '@/lib/keptDocuments';
 import { dashboard, logout } from '@/routes';
 
 // A project invitation's link that can't join whoever opened it: used or
@@ -17,6 +18,7 @@ defineProps<{
 const signOutAndJoin = () => {
     const link = window.location.href;
 
+    void forgetDocuments();
     router.post(logout(), {}, { onFinish: () => window.location.assign(link) });
 };
 

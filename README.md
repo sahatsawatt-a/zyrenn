@@ -147,6 +147,9 @@ halves:
 B=../zyrenn-backups/auto-20260930-141129
 docker compose stop app reverb
 docker compose exec -T postgres pg_restore -U zyrenn -d zyrenn --clean --if-exists --no-owner < $B/db.dump
+# Notes and boards open afresh from what was restored: browsers keep a copy of
+# those opened in them, and would merge what was written since back in
+docker compose exec -T postgres psql -U zyrenn -d zyrenn -c 'update notes set ydoc = null; update boards set ydoc = null;'
 # Restores storage/app/private. Copy out of the backup, never move or link: the
 # files are shared with other runs, and -a keeps the times the next run compares.
 rsync -a --delete $B/files/ storage/app/private/

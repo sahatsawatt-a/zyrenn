@@ -2,6 +2,7 @@ import type { HocuspocusProvider } from '@hocuspocus/provider';
 import { onBeforeUnmount, ref, watch } from 'vue';
 import type { Ref } from 'vue';
 import * as Y from 'yjs';
+import type { useShared } from '@/composables/useShared';
 import { bumpIdsPast, hydrate, newId } from '../model/items';
 import type { Item } from '../model/items';
 import type { useBoard } from './useBoard';
@@ -325,20 +326,20 @@ export function useBoardSync(
  * A shared board's items as they change, for reading it without editing: a
  * project's viewer watching others draw.
  */
-export function useSharedItems(document: Y.Doc, initial: Item[]) {
+export function useSharedItems(
+    {
+        document,
+        whenMerged,
+    }: Pick<ReturnType<typeof useShared>, 'document' | 'whenMerged'>,
+    initial: Item[],
+) {
     const items = ref<Item[]>(initial);
 
-    const follow = () => (items.value = sharedItems(document));
-    const shared = document.getMap('items');
-    const order = document.getArray('order');
-
-    shared.observe(follow);
-    order.observe(follow);
-
-    onBeforeUnmount(() => {
-        shared.unobserve(follow);
-        order.unobserve(follow);
-    });
+    whenMerged(
+        () => (items.value = sharedItems(document)),
+        document.getMap('items'),
+        document.getArray('order'),
+    );
 
     return items;
 }

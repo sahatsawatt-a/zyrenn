@@ -102,7 +102,8 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import type { Ref } from 'vue';
-import type { Editor } from '@tiptap/core';
+import { getSchema } from '@tiptap/core';
+import type { Editor, Extensions } from '@tiptap/core';
 import { Selection, TextSelection } from '@tiptap/pm/state';
 import type { EditorState } from '@tiptap/pm/state';
 import type { EditorView } from '@tiptap/pm/view';
@@ -409,153 +410,222 @@ const pageMenu = useMenuRenderer(pagesFound);
 const emojiFound = ref<SlashCommandItem[]>([]);
 const emojiMenu = useMenuRenderer(emojiFound);
 
+/** The first kind of block in a shared document that `known` has no node for. */
+const unknownKind = (
+    parent: Y.XmlFragment | Y.XmlElement,
+    known: Record<string, unknown>,
+): string | null => {
+    for (const child of parent.toArray()) {
+        if (child instanceof Y.XmlElement) {
+            const kind = known[child.nodeName]
+                ? unknownKind(child, known)
+                : child.nodeName;
+
+            if (kind) {
+                return kind;
+            }
+        }
+    }
+
+    return null;
+};
+
+/** A document with the kinds `known` has no node for left out. */
+const withoutUnknown = (
+    node: JSONContent,
+    known: Record<string, unknown>,
+): JSONContent => ({
+    ...node,
+    ...(node.content
+        ? {
+              content: node.content
+                  .filter((child) => child.type && known[child.type])
+                  .map((child) => withoutUnknown(child, known)),
+          }
+        : {}),
+});
+
+const unknownBlock = ref<string | null>(null);
+
+const askToReload = () =>
+    toast('This note has something this page can’t show', {
+        description: 'Reload to see and edit all of it.',
+        duration: Infinity,
+        action: { label: 'Reload', onClick: () => window.location.reload() },
+    });
+
 // Initialize Core Tiptap Instance with all verified plugins
+const extensions: Extensions = [
+    StarterKit.configure({
+        blockquote: {},
+        // 💡 Turn off standard code blocks to prevent layout collision with our interactive NodeView
+        codeBlock: false,
+        ...(props.trailing ? {} : { trailingNode: false as const }),
+        // Shared, undo is the collaboration's own: it takes back only your edits
+        ...(props.shared ? { undoRedo: false as const } : {}),
+        // A link typed without a scheme is https, and only a safe scheme
+        // is a link at all; LinkIcons opens them, so a click while writing
+        // only puts the caret in one
+        // Code is never spell-checked: an address, a class name, a path
+        // is not a misspelt word
+        code: { HTMLAttributes: { spellcheck: 'false' } },
+        link: {
+            // Nor is a link, so often its address written short
+            HTMLAttributes: { spellcheck: 'false' },
+            openOnClick: false,
+            defaultProtocol: 'https',
+            // Told to the page's link finder by its first editor alone: it
+            // warns of a scheme given once it has started
+            protocols: props.nested
+                ? []
+                : SAFE_PROTOCOLS.filter((scheme) => !scheme.startsWith('http')),
+            isAllowedUri: (url, { defaultValidate }) =>
+                isSafeUrl(url) && defaultValidate(url),
+        },
+    }),
+
+    // Each link's site icon before it, and Ctrl/Cmd+click to open it
+    LinkIcons,
+
+    // Every block carries a short id of its own, so one can be read or
+    // changed alone -- over MCP, say (App\Support\Note\NoteBlocks). A block
+    // someone else wrote arrives with theirs, so only this editor's own
+    // changes are given ids here.
+    UniqueID.configure({
+        types: noteBlocks.types,
+        attributeName: noteBlocks.attribute,
+        generateID: newBlockId,
+        filterTransaction: (transaction) => !isChangeOrigin(transaction),
+    }),
+
+    // Blocks kept in the note but left out of its PDF (BlockMenu turns it on)
+    PdfHidden,
+    BlockAnchors,
+    IgnoreHiding,
+    // Where the printed note starts a new page (/page break)
+    PageBreak,
+
+    // Shared: one document for everyone, and where each of the others is typing
+    ...(props.shared
+        ? [
+              Collaboration.configure({ document: props.shared.document }),
+              CollaborationCaret.configure({
+                  provider: props.shared.provider,
+                  user: props.shared.me,
+              }),
+          ]
+        : []),
+
+    // Custom isolated structural Callout and CodeBlock view modules
+    CalloutNode,
+    // Kept out of sight until its line is clicked: answers, a hint
+    RevealNode,
+    CodeBlockNode,
+
+    // Task List configurations
+    TaskList,
+    TaskItem.configure({
+        nested: true,
+        HTMLAttributes: {
+            class: 'task-item-element',
+        },
+    }),
+
+    // Tables (Tab / Shift-Tab move between cells; drag column edges to resize)
+    TableKit.configure({
+        table: {
+            resizable: true,
+            HTMLAttributes: { class: 'tiptap-table' },
+        },
+    }),
+
+    // LaTeX math via KaTeX: $$x^2$$ inline, a line of $$$…$$$ for a block; click a formula to edit it
+    // (registered separately so block equations render in KaTeX display mode)
+    InlineMath.configure({
+        onClick: (_node, pos) =>
+            props.editable && editMath({ type: 'inline', pos }),
+    }),
+    BlockMath.configure({
+        katexOptions: { displayMode: true },
+        onClick: (_node, pos) =>
+            props.editable && editMath({ type: 'block', pos }),
+    }),
+
+    // Live values, {{ … }}: a formula kept in the text, shown as what it comes to now
+    FormulaNode,
+
+    // A link to another page by its name, [[ … ]], and the pages offered
+    // as one is typed
+    PageLinkNode,
+    ...(props.editable
+        ? [
+              PageLinkSuggest(
+                  pageMenu.suggestionRenderOptions as any,
+                  (items) => (pagesFound.value = items),
+              ),
+              // :word, the emoji found for it
+              EmojiSuggest(
+                  emojiMenu.suggestionRenderOptions as any,
+                  (items) => (emojiFound.value = items),
+              ),
+          ]
+        : []),
+
+    // Images and videos from the Drive or a link (see ImageNode, VideoNode),
+    // YouTube videos in YouTube's player, and several pictures and videos
+    // shown one at a time (CarouselNode)
+    ImageNode,
+    VideoNode,
+    YouTubeNode,
+    CarouselNode,
+
+    // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
+    CurrentLinePlaceholder,
+
+    // Words shown in several notes at once, each with its own editor
+    SyncedNode,
+
+    // The find bar's matches lit in the text, and Ctrl/Cmd+F to open it
+    FindMarks.configure({
+        onOpen: () => (props.nested ? emit('find') : openFind()),
+    }),
+
+    // Slash commands pipeline hook injection
+    CustomSlash(suggestionRenderOptions as any, ({ query }) => {
+        searchQuery.value = query;
+        return filteredItems.value;
+    }),
+];
+
+// The document can be there before the editor is -- the copy kept in this
+// browser -- and then nothing arrives for guardUnknown (below) to look
+// through first: it is looked through here, and one with a kind this page
+// doesn't know is only read, never bound to the editor
+const before = props.shared?.document.getXmlFragment('default');
+
+if (before?.length) {
+    unknownBlock.value = unknownKind(before, getSchema(extensions).nodes);
+}
+
+const unbound = unknownBlock.value !== null;
+
 const editor = useEditor({
-    extensions: [
-        StarterKit.configure({
-            blockquote: {},
-            // 💡 Turn off standard code blocks to prevent layout collision with our interactive NodeView
-            codeBlock: false,
-            ...(props.trailing ? {} : { trailingNode: false as const }),
-            // Shared, undo is the collaboration's own: it takes back only your edits
-            ...(props.shared ? { undoRedo: false as const } : {}),
-            // A link typed without a scheme is https, and only a safe scheme
-            // is a link at all; LinkIcons opens them, so a click while writing
-            // only puts the caret in one
-            // Code is never spell-checked: an address, a class name, a path
-            // is not a misspelt word
-            code: { HTMLAttributes: { spellcheck: 'false' } },
-            link: {
-                // Nor is a link, so often its address written short
-                HTMLAttributes: { spellcheck: 'false' },
-                openOnClick: false,
-                defaultProtocol: 'https',
-                // Told to the page's link finder by its first editor alone: it
-                // warns of a scheme given once it has started
-                protocols: props.nested
-                    ? []
-                    : SAFE_PROTOCOLS.filter(
-                          (scheme) => !scheme.startsWith('http'),
-                      ),
-                isAllowedUri: (url, { defaultValidate }) =>
-                    isSafeUrl(url) && defaultValidate(url),
-            },
-        }),
-
-        // Each link's site icon before it, and Ctrl/Cmd+click to open it
-        LinkIcons,
-
-        // Every block carries a short id of its own, so one can be read or
-        // changed alone -- over MCP, say (App\Support\Note\NoteBlocks). A block
-        // someone else wrote arrives with theirs, so only this editor's own
-        // changes are given ids here.
-        UniqueID.configure({
-            types: noteBlocks.types,
-            attributeName: noteBlocks.attribute,
-            generateID: newBlockId,
-            filterTransaction: (transaction) => !isChangeOrigin(transaction),
-        }),
-
-        // Blocks kept in the note but left out of its PDF (BlockMenu turns it on)
-        PdfHidden,
-        BlockAnchors,
-        IgnoreHiding,
-        // Where the printed note starts a new page (/page break)
-        PageBreak,
-
-        // Shared: one document for everyone, and where each of the others is typing
-        ...(props.shared
-            ? [
-                  Collaboration.configure({ document: props.shared.document }),
-                  CollaborationCaret.configure({
-                      provider: props.shared.provider,
-                      user: props.shared.me,
-                  }),
-              ]
-            : []),
-
-        // Custom isolated structural Callout and CodeBlock view modules
-        CalloutNode,
-        // Kept out of sight until its line is clicked: answers, a hint
-        RevealNode,
-        CodeBlockNode,
-
-        // Task List configurations
-        TaskList,
-        TaskItem.configure({
-            nested: true,
-            HTMLAttributes: {
-                class: 'task-item-element',
-            },
-        }),
-
-        // Tables (Tab / Shift-Tab move between cells; drag column edges to resize)
-        TableKit.configure({
-            table: {
-                resizable: true,
-                HTMLAttributes: { class: 'tiptap-table' },
-            },
-        }),
-
-        // LaTeX math via KaTeX: $$x^2$$ inline, a line of $$$…$$$ for a block; click a formula to edit it
-        // (registered separately so block equations render in KaTeX display mode)
-        InlineMath.configure({
-            onClick: (_node, pos) =>
-                props.editable && editMath({ type: 'inline', pos }),
-        }),
-        BlockMath.configure({
-            katexOptions: { displayMode: true },
-            onClick: (_node, pos) =>
-                props.editable && editMath({ type: 'block', pos }),
-        }),
-
-        // Live values, {{ … }}: a formula kept in the text, shown as what it comes to now
-        FormulaNode,
-
-        // A link to another page by its name, [[ … ]], and the pages offered
-        // as one is typed
-        PageLinkNode,
-        ...(props.editable
-            ? [
-                  PageLinkSuggest(
-                      pageMenu.suggestionRenderOptions as any,
-                      (items) => (pagesFound.value = items),
-                  ),
-                  // :word, the emoji found for it
-                  EmojiSuggest(
-                      emojiMenu.suggestionRenderOptions as any,
-                      (items) => (emojiFound.value = items),
-                  ),
-              ]
-            : []),
-
-        // Images and videos from the Drive or a link (see ImageNode, VideoNode),
-        // YouTube videos in YouTube's player, and several pictures and videos
-        // shown one at a time (CarouselNode)
-        ImageNode,
-        VideoNode,
-        YouTubeNode,
-        CarouselNode,
-
-        // Notion-style placeholder on the current empty line (see CurrentLinePlaceholder for why not Placeholder)
-        CurrentLinePlaceholder,
-
-        // Words shown in several notes at once, each with its own editor
-        SyncedNode,
-
-        // The find bar's matches lit in the text, and Ctrl/Cmd+F to open it
-        FindMarks.configure({
-            onOpen: () => (props.nested ? emit('find') : openFind()),
-        }),
-
-        // Slash commands pipeline hook injection
-        CustomSlash(suggestionRenderOptions as any, ({ query }) => {
-            searchQuery.value = query;
-            return filteredItems.value;
-        }),
-    ],
-    content: props.shared ? undefined : props.content,
-    editable: props.editable,
+    extensions: unbound
+        ? extensions.filter(
+              ({ name }) =>
+                  !['collaboration', 'collaborationCaret'].includes(name),
+          )
+        : extensions,
+    content:
+        unbound && before
+            ? withoutUnknown(
+                  yXmlFragmentToProsemirrorJSON(before),
+                  getSchema(extensions).nodes,
+              )
+            : props.shared
+              ? undefined
+              : props.content,
+    editable: props.editable && !unbound,
     autofocus: props.autofocus ? 'end' : false,
     editorProps: {
         // The prose is checked unless the person turned it off (Settings →
@@ -596,6 +666,10 @@ const editor = useEditor({
     },
     onCreate: () => {
         markEditorReady();
+
+        if (unbound) {
+            askToReload();
+        }
     },
     onUpdate: ({ editor }) => {
         emit('update', editor.getJSON());
@@ -805,43 +879,6 @@ defineExpose({
 // is looked through: if it holds a kind this editor has no node for, the
 // binding is let go first, and the page asks to be reloaded.
 
-/** The first kind of block in a shared document that `known` has no node for. */
-const unknownKind = (
-    parent: Y.XmlFragment | Y.XmlElement,
-    known: Record<string, unknown>,
-): string | null => {
-    for (const child of parent.toArray()) {
-        if (child instanceof Y.XmlElement) {
-            const kind = known[child.nodeName]
-                ? unknownKind(child, known)
-                : child.nodeName;
-
-            if (kind) {
-                return kind;
-            }
-        }
-    }
-
-    return null;
-};
-
-/** A document with the kinds `known` has no node for left out. */
-const withoutUnknown = (
-    node: JSONContent,
-    known: Record<string, unknown>,
-): JSONContent => ({
-    ...node,
-    ...(node.content
-        ? {
-              content: node.content
-                  .filter((child) => child.type && known[child.type])
-                  .map((child) => withoutUnknown(child, known)),
-          }
-        : {}),
-});
-
-const unknownBlock = ref<string | null>(null);
-
 const guardUnknown = (transaction: Y.Transaction) => {
     const target = editor.value;
 
@@ -878,11 +915,7 @@ const guardUnknown = (transaction: Y.Transaction) => {
         ),
         { emitUpdate: false },
     );
-    toast('This note has something this page can’t show', {
-        description: 'Reload to see and edit all of it.',
-        duration: Infinity,
-        action: { label: 'Reload', onClick: () => window.location.reload() },
-    });
+    askToReload();
 };
 
 props.shared?.document.on('beforeObserverCalls', guardUnknown);
