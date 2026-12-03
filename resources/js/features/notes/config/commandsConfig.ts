@@ -1,4 +1,5 @@
 import type { Editor, Range } from '@tiptap/core';
+import { NodeSelection } from '@tiptap/pm/state';
 import type { SlashCommandItem } from '@/features/notes/composables/useSlashCommands';
 import type { PickKind } from '@/lib/drive';
 import {
@@ -162,6 +163,27 @@ export const commandItems: SlashCommandItem[] = [
                 .chain()
                 .deleteRange(range)
                 .insertContent({ type: 'synced' })
+                // Put before words of its own line, it leaves the caret in
+                // them: the block is what is chosen, or its search never asks
+                // for the keys
+                .command(({ tr }) => {
+                    tr.doc.nodesBetween(
+                        Math.max(0, range.from - 2),
+                        tr.selection.to,
+                        (node, pos) => {
+                            if (
+                                node.type.name === 'synced' &&
+                                !node.attrs.ref
+                            ) {
+                                tr.setSelection(
+                                    NodeSelection.create(tr.doc, pos),
+                                );
+                            }
+                        },
+                    );
+
+                    return true;
+                })
                 .run(),
     },
     {

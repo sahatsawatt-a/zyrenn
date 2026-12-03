@@ -69,6 +69,19 @@ const failed = await runBoard(
 
                     return copy.innerText.trim();
                 });
+        // Clicked, the caret is where the note has it too: keys as fast as a
+        // machine's otherwise come before it has
+        const caretIn = (who, at) =>
+            until(() =>
+                who
+                    .locator('.ProseMirror')
+                    .first()
+                    .evaluate(
+                        (element, at) =>
+                            element.editor.state.selection.from === at,
+                        at,
+                    ),
+            );
         const menu = async (who, item) => {
             await block(who).first().hover();
             await who.locator('[data-test="synced-menu"]').first().click();
@@ -150,6 +163,37 @@ const failed = await runBoard(
         await show(third, three);
         await third.getByText('Third note.').click();
         await third.keyboard.press('End');
+        await caretIn(third, 'Third note.'.length + 1);
+
+        // Before a line's own words, the search is typed in all the same
+        await third.keyboard.press('Home');
+        await caretIn(third, 1);
+        await slash(third, 'synced', 'Synced block');
+        await third.keyboard.type('abc');
+        check(
+            '/synced before a line’s words: what is typed is in its search too',
+            (await third
+                .locator('[data-test="synced-search"]')
+                .inputValue()) === 'abc',
+            await third.locator('.ProseMirror').first().innerText(),
+        );
+        await third.keyboard.press('Escape');
+        await block(third).waitFor({ state: 'detached' });
+        await third.getByText('Third note.').click();
+        await third.keyboard.press('End');
+        await until(() =>
+            third
+                .locator('.ProseMirror')
+                .first()
+                .evaluate(({ editor }) => {
+                    const { $from } = editor.state.selection;
+
+                    return (
+                        $from.parent.textContent === 'Third note.' &&
+                        $from.parentOffset === $from.parent.content.size
+                    );
+                }),
+        );
         await third.keyboard.press('Enter');
         await slash(third, 'synced', 'Synced block');
         // Straight on typing, as a hand does
