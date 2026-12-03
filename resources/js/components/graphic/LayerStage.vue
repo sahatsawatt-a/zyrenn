@@ -13,6 +13,8 @@ const props = defineProps<{
     base: HTMLCanvasElement;
     layers: Layers;
     zoom: number;
+    /** The tools are elsewhere: down the editor's side. */
+    bare?: boolean;
 }>();
 const emit = defineEmits<{
     'update:layers': [layers: Layers];
@@ -41,6 +43,7 @@ const keep = (made: unknown) => {
     <!-- Beside the page where there is room; over it, in columns, where it is short and narrow -->
     <div class="relative flex size-full">
         <div
+            v-if="!bare"
             class="pointer-events-none absolute top-2 bottom-2 left-2 z-20 @4xl:pointer-events-auto @4xl:static @4xl:shrink-0 @4xl:py-2 @4xl:pl-2"
         >
             <div

@@ -199,10 +199,10 @@ const chosenRun = computed(
     background-color: rgb(34 197 94 / 0.15);
     color: rgb(21 128 61);
 }
-:global(.dark) .diff-gone {
+:global(.dark .diff-gone) {
     color: rgb(252 165 165);
 }
-:global(.dark) .diff-heard {
+:global(.dark .diff-heard) {
     color: rgb(134 239 172);
 }
 </style>

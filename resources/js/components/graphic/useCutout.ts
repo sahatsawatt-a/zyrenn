@@ -44,7 +44,9 @@ export function useCutout(options: {
     base: Ref<HTMLCanvasElement | null>;
     layers: Ref<Layers | null>;
     setLayers: (layers: Layers) => void;
-    record: () => void;
+    record: (name?: string) => void;
+    /** What says how the photo lies -- its crop and turns: the same, the same mask fits. */
+    lie?: () => string;
     /** Once every stroke is kept: one still being kept would be lost. */
     idle: () => Promise<void>;
 }) {
@@ -95,6 +97,7 @@ export function useCutout(options: {
             return;
         }
 
+        const lie = options.lie?.() ?? '';
         const mine = new AbortController();
         asking = mine;
         busy.value = true;
@@ -140,7 +143,16 @@ export function useCutout(options: {
             mine.signal.throwIfAborted();
 
             // Cropped or turned meanwhile: the mask is of the photo as it was
-            if (options.base.value !== base || !options.layers.value) {
+            const now = options.base.value;
+
+            if (
+                !options.layers.value ||
+                (now !== base &&
+                    (!options.lie ||
+                        options.lie() !== lie ||
+                        now?.width !== base.width ||
+                        now?.height !== base.height))
+            ) {
                 URL.revokeObjectURL(src);
                 toast.message(
                     'The photo changed while its background was being removed. Try again.',
@@ -150,7 +162,7 @@ export function useCutout(options: {
             }
 
             options.setLayers({ ...options.layers.value, photoMask: src });
-            options.record();
+            options.record('Removed the background');
         } catch (thrown) {
             if (!mine.signal.aborted) {
                 toast.error((thrown as Error).message);

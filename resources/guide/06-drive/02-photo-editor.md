@@ -8,36 +8,43 @@ What you change is saved as a new file beside the original, which stays as it wa
 
 ## Around the picture
 
-- **At the top:** the picture's name, **Undo**, **Redo** and **Reset to original**; then **Hold to compare** and the zoom.
-- **Zoom:** **+** and **−** zoom in and out, the percentage shows each of its pixels at the screen's own size, and the last button fits it again. Ctrl and the mouse wheel zoom too, as do Ctrl+=, Ctrl+− and Ctrl+0. Zoomed in, scroll to move about it.
-- **Down the left:** the tools, **Crop**, **Adjust**, **Hide**, **Mark** and **Layers**, one at a time.
-- **On the right:** what the tool in hand does, and under it how to save.
+- **The menus, along the top:** **File**, **Edit**, **Image**, **Layer**, **Select**, **Filter**, **Extras** and **View** have what the editor can do by name, with its keys. What can't be done just now is faint. At the right are **Undo**, **Redo**, **Size and format**, and **Save**.
+- **The bar under them:** what the tool in hand is set to, such as a brush's size or a crop's ratio.
+- **Down the left:** every tool. A small corner on a button means others like it are behind it: take it up, and choose between them in the bar. The two colours you paint with are at the foot.
+- **On the right:** **Develop** (looks, light and colour), **Properties** (what the chosen layer or the photo is set to) and **History**. The **Layers** are always under them.
+- **Under the picture:** the size it comes out at, **Hold to compare**, and the zoom. **+** and **−** zoom in and out, the percentage shows each of its pixels at the screen's own size, and the last button fits it again. Ctrl and the mouse wheel zoom too, as do Ctrl+=, Ctrl+− and Ctrl+0. Zoomed in, scroll to move about it.
 
-On a phone, the tools sit under the picture, which stays at the top while you scroll through what is under them.
+**History** lists what you have done since you opened the picture, each step by name. Click a step to go back to it, or on again. Steps after it stay until you do something else.
+
+The editor is dark whatever the app's theme is, so the picture's own colours stand out.
+
+On a phone it is one column: the picture stays at the top, with **Crop**, **Adjust**, **Hide**, **Mark** and **Layers** under it, then what the one you choose does, and saving at the foot. **Adjust** is what is called Develop on a larger screen.
 
 ![The photo editor, with its tools beside the picture](/images/guide/drive-photo.png)
 
 ## Crop
 
-Open the **Crop** tool. Drag the corners, or choose a size under **Ratio and shape**: **Free**, the **Original**'s, **1:1**, **4:3**, **3:4**, **16:9** or **9:16**. Choose a shape too: a **Rectangle**, **Rounded** corners, or a **Circle**, for a face in a profile picture.
+Take up the **Crop** tool. Drag the corners, or choose a ratio in the bar: **Free**, the **Original**'s, **1:1**, **4:3**, **3:4**, **16:9** or **9:16**. Choose a shape too: a **Rectangle**, **Rounded** corners, or a **Circle**, for a face in a profile picture.
 
 ## Turn and straighten
 
-Still in the **Crop** tab, **Turn & flip** turns it a quarter left or right, or flips it. **Straighten** is a slider under it that turns the picture a degree at a time, for a horizon that leans.
+Beside them are buttons that turn it a quarter left or right, or flip it (also in the **Image** menu). **Straighten** is a slider that turns the picture a degree at a time, for a horizon that leans.
 
 ## Hide part of it
 
-Open the **Hide** tool. Cover a face, a number plate or a password: press **Blur**, **Pixelate** or **Black box** to put a box on the picture, then drag it over what you want to cover. A black box hides text for certain; a blur may not.
+Take up the **Hide** tool. Cover a face, a number plate or a password: press **Blur**, **Pixelate** or **Black box** to put a box on the picture, then drag it over what you want to cover. A black box hides text for certain; a blur may not.
 
 ## Looks, light and colour
 
-In the **Adjust** tool, **Looks** are ready-made styles to start from. Under them, **Light & colour** sets **Brightness**, **Contrast**, **Saturation**, **Warmth** and a **Vignette**, darker at the edges.
+Under **Develop**, **Looks** are ready-made styles to start from. Under them, **Light & colour** sets **Brightness**, **Contrast**, **Saturation**, **Warmth** and a **Vignette**, darker at the edges.
 
 Under those, the **Expert** fold holds finer controls: exposure, curves and levels, colour by hue, sharpening and noise. They are in [Expert photo controls](/guide/drive/photo-expert).
 
+What you have laid over the photo stays in place while you change its light.
+
 ## Number, label and point at things
 
-Open the **Mark** tool, the last of the four. Use it to explain a picture: number the parts of a gadget, name them, or point at one. The marks are drawn onto the picture you save. The original is not touched.
+Take up the **Mark** tool; its buttons and list are under **Properties**. Use it to explain a picture: number the parts of a gadget, name them, or point at one. The marks are drawn onto the picture you save. The original is not touched.
 
 - **Add a mark** has three buttons. **Number** puts a numbered dot on the picture, counting 1, 2, 3 in the order you add them. **Label** puts a small tag with words you write; it starts as "Label". **Arrow** puts an arrow, for pointing.
 - Drag a mark to move it, or drag the dot it points at to change where it points.
@@ -49,18 +56,18 @@ For example, on a photo of a circuit board, add three **Number** marks and drag 
 
 ## Layers: words, shapes and pictures over it
 
-Open the **Layers** tool. Everything you add here sits over the photo as a layer of its own, which you can move, change or take away later. The photo itself is the bottom row; **Develop** goes back to the other tools to crop it, light it or mark it, and the layers wait until you come back.
+Everything you lay over the photo is a layer of its own, which you can move, change or take away later. They are listed under **Layers**, at the bottom right, with the photo itself as the bottom row. While you crop, hide or mark, the photo is shown without them.
 
-- **Add a layer:** **Words**, a **Shape** (box, ellipse, triangle, star, line or arrow), a picture from the **Drive**, or one you **Upload**. You can also paste a picture with Ctrl+V; it is kept in your Drive first.
+- **Add a layer** with **+** by the list, the **Layer** menu, or the words and shape buttons among the tools: **Words**, a **Shape** (box, ellipse, triangle, star, line or arrow), a picture from the **Drive**, or one you **Upload**. You can also paste a picture with Ctrl+V; it is kept in your Drive first.
 - **On the photo:** choose a layer by clicking it, then drag it, turn it by the round handle above it, or size it by its corners. Double-click words to type in them where they are.
 - **The list:** top layers are at the top. The eye hides a layer, the lock keeps it from being moved on the photo, and double-clicking a name renames it. Words are called by their first line until you rename them.
-- **The chosen layer:** **Higher** and **Lower** move it in the stack. **Copy it** (Ctrl+J) and **Take it away** (Delete) are beside them. **See-through** and **Blend** (Multiply, Screen, Overlay and the rest) set how it lies over what is under it. **Centre across** and **Centre down** put it in the middle of the photo.
+- **The chosen layer** is set under **Properties**: **Higher** and **Lower** move it in the stack. **Copy it** (Ctrl+J) and **Take it away** (Delete) are beside them. Over the list are how see-through it is and its **Blend** (Multiply, Screen, Overlay and the rest). **Centre across** and **Centre down** put it in the middle of the photo.
 - **Words** have their own font, size, colour, bold, italic, alignment, a shadow and an outline. **Shapes** have a fill, a line and its thickness, and a box has rounded corners.
 - Arrow keys move the chosen layer a pixel at a time, or ten with Shift.
 
 ### Removing the background
 
-Press **Remove background**, at the top of the **Layers** tool. The person or thing the photo is of stays, and everything behind it is hidden, which takes a few seconds. It's done on the machine Zyrenn runs on: the photo isn't sent to anyone else.
+Click **Photo** in the layers list, then **Remove background** under **Properties**. It is in the **Extras** menu too. The person or thing the photo is of stays, and everything behind it is hidden, which takes a few seconds. It's done on the machine Zyrenn runs on: the photo isn't sent to anyone else.
 
 - **If it got something wrong:** **Show again** brushes back a part it hid, with what is hidden shown faintly so you can see where to brush, and **Hide more** brushes away a part it kept. Both buttons appear once something is hidden.
 - **To have the background back:** Undo, or **Take its mask off** under **Selection**. The photo itself is never changed.
@@ -70,7 +77,7 @@ A photo with something hidden is saved as a PNG, seen through where it's hidden.
 
 ### Choosing part of it
 
-While **Layers** is open, the tools down the left of the photo choose part of it and paint on it. The arrow at the top moves layers again. Where the photo is short, on a phone, the tools sit in two or three columns.
+The tools at the top of the column choose part of the photo. The arrow moves layers again. On a phone, the tools for choosing and painting are over the photo while **Layers** is open.
 
 | Tool        | Key     | Chooses                                                                                                                                                 |
 | ----------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -82,12 +89,12 @@ While **Layers** is open, the tools down the left of the photo choose part of it
 | Colour      | C       | Every pixel of the colour you click, anywhere                                                                                                           |
 | Move layers | V       | Nothing: layers are chosen and moved again                                                                                                              |
 
-What is chosen is shown by its moving dotted edge. A new shape replaces it, or, as **New**, **Add**, **Take away** and **Where both** in the Selection panel say, is put with it. Hold Shift to add and Alt to take away.
+What is chosen is shown by its moving dotted edge. A new shape replaces it, or, as **New**, **Add**, **Take away** and **Where both** in the bar say, is put with it. Hold Shift to add and Alt to take away.
 
 - **All**, **None** and **The rest** (Ctrl+A, Ctrl+D and Ctrl+Shift+I).
 - **Grow**, **Shrink** and **Soften** its edge by the pixels you give.
 
-What you do with it is done to the chosen layer, or to the photo when **Photo** is chosen in the list; the Selection panel says which, beside **On:**.
+What you do with it is done to the chosen layer, or to the photo when **Photo** is chosen in the list; **Selection**, under **Properties**, says which, beside **On:**.
 
 - **Copy to a layer** (Ctrl+J) makes what is chosen a picture layer of its own, just above. **Cut to a layer** (Ctrl+Shift+J) does that and hides it where it was.
 - **Hide it** (Delete) hides what is chosen, and **Keep only it** hides everything else. Nothing is lost: they are hidden by a mask, which **Take its mask off** takes away to show all of it again. A mask stays where it is on the photo when its layer is moved.
@@ -97,7 +104,7 @@ A photo with part of itself hidden is saved as a PNG, so that part is seen throu
 
 ### Painting and retouching
 
-The tools under the choosing ones paint on the photo. Each paints on a **paint layer**: the one chosen in the list, or a new one (**Paint 1**, **Paint 2**, ...) just above the chosen layer or the photo. The photo itself is never changed, so a paint layer can be hidden, faded, blended or thrown away like any other. The Paint panel says what the next stroke goes on, beside **On:**. With part of the photo chosen, only that part is painted.
+The tools under the crop paint on the photo. Each paints on a **paint layer**: the one chosen in the list, or a new one (**Paint 1**, **Paint 2**, ...) just above the chosen layer or the photo. The photo itself is never changed, so a paint layer can be hidden, faded, blended or thrown away like any other. The bar says what the next stroke goes on, beside **On:**. With part of the photo chosen, only that part is painted.
 
 | Tool          | Key        | Does                                                                                                                              |
 | ------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
@@ -123,7 +130,7 @@ Every stroke can be undone. What is painted is kept in the **Photo editor parts*
 
 ### Effects, filters and styles
 
-**Effects**, folded above the layers list, shows each effect on your photo before you add it:
+**Effects**, folded under **Properties**, shows each effect on your photo before you add it:
 
 - **Light**: warm and rose light leaks, golden hour, a lens flare, bokeh and sun rays.
 - **Texture**: film grain, dust, scratches, old paper and grunge.
@@ -150,10 +157,12 @@ Click one and it lies over the photo as a layer of its own, already blended (Scr
 
 ### The layered file
 
-When a photo has layers, saving keeps a layered file beside the picture too, with the same name ending in **.ora** (OpenRaster). GIMP, Krita and MyPaint open it with every layer apart. Open it from the Drive with **Edit photo** and the editor starts from the original photo with every layer as you left it: words still words, shapes still shapes. A layered file made in GIMP or Krita opens too: its bottom layer is the photo and the others are paint layers. To keep only the picture, untick **Keep a layered file (.ora) beside it** above the save button.
+When a photo has layers, saving keeps a layered file beside the picture too, with the same name ending in **.ora** (OpenRaster). GIMP, Krita and MyPaint open it with every layer apart. Open it from the Drive with **Edit photo** and the editor starts from the original photo with every layer as you left it: words still words, shapes still shapes. A layered file made in GIMP or Krita opens too: its bottom layer is the photo and the others are paint layers. To keep only the picture, untick **Keep a layered file (.ora) beside it** under **Size and format**.
 
 When you save, the layers are drawn into the picture at its full size. They are kept with the edit too, so when you open the saved picture again, they are all there to change.
 
 ## Before you save
 
-The **Hold to compare** button sits on the picture: press and hold it (or hold **\\**) to see the original. At the foot of the editor, at the left, are **Undo** and **Redo** (the two arrows, also **Ctrl + Z** and **Ctrl + Shift + Z**) and **Reset to original**, which starts again. At the right, choose the size to save at, then press **Save as new**. **Expert export** above it sets the [file's format, quality and exact size](/guide/drive/photo-expert). The small arrow beside it chooses how to save: **Save as a new picture** or **Replace this picture**; the button then reads **Replace**.
+Press and hold **Hold to compare**, under the picture (or hold **\\**), to see the original. **Undo** and **Redo** are the two arrows at the top (also **Ctrl + Z** and **Ctrl + Shift + Z**); **Edit** > **Back to the original** starts again (on a phone, **Reset to original** is the arrow beside them).
+
+**Size and format**, the button beside **Save**, sets the size to save at, and its **Expert export** the [file's format, quality and exact size](/guide/drive/photo-expert). Then press **Save as new**. The small arrow beside it chooses how to save: **Save as a new picture** or **Replace this picture**; the button then reads **Replace**.

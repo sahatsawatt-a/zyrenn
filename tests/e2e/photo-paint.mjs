@@ -7,7 +7,14 @@
 // layer. One like GIMP makes -- without our own part in it -- opens too,
 // its bottom layer the photo, and saves as a new picture.
 import { fileURLToPath } from 'node:url';
-import { open, putInDrive, runBoard, SHOTS, tinker } from './harness.mjs';
+import {
+    open,
+    photoSaveOptions,
+    putInDrive,
+    runBoard,
+    SHOTS,
+    tinker,
+} from './harness.mjs';
 
 const me = `App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->first()`;
 const RUN = Date.now().toString().slice(-6);
@@ -197,6 +204,7 @@ await runBoard(
         await page.screenshot({ path: `${SHOTS}/photo-paint.png` });
 
         // ------------------------------------------- saved, with its layered file
+        await photoSaveOptions(page);
         check(
             'a layered file is kept beside it',
             await byTest('photo-keep-layered').isChecked(),

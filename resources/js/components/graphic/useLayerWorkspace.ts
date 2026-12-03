@@ -55,7 +55,9 @@ export function useLayerWorkspace(options: {
     base: Ref<HTMLCanvasElement | null>;
     layers: Ref<Layers | null>;
     setLayers: (layers: Layers) => void;
-    record: () => void;
+    record: (name?: string) => void;
+    /** What says how the picture under the layers lies: its crop and turns. */
+    lie?: () => string;
     /** Its name, to name what is made from it. */
     name: Ref<string>;
     /** The picture under the layers at the size it is saved. */
@@ -65,7 +67,9 @@ export function useLayerWorkspace(options: {
     const { layers, setLayers } = options;
     const chosenLayer = ref<string | null>(null);
     /** The layers list, to upload a pasted picture through. */
-    const panel = shallowRef<{ upload: (file: File) => unknown } | null>(null);
+    const panel = shallowRef<{
+        upload: (file: File) => unknown;
+    } | null>(null);
 
     /** Filters on the photo itself. */
     const photoFilters = computed<Filter[] | undefined>({
@@ -157,7 +161,8 @@ export function useLayerWorkspace(options: {
         base: options.base,
         layers,
         setLayers,
-        record: () => options.record(),
+        record: (name) => options.record(name),
+        lie: options.lie,
         idle: paint.idle,
     });
 

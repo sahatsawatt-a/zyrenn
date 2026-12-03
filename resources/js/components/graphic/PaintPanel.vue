@@ -15,7 +15,16 @@ import type { PaintSettings, usePaint } from './usePaint';
 
 const props = defineProps<{
     paint: ReturnType<typeof usePaint>;
+    /** Side by side in the bar over the picture, which names the tool itself. */
+    bar?: boolean;
 }>();
+
+const field = computed(() =>
+    props.bar
+        ? 'flex shrink-0 items-center gap-2 text-xs whitespace-nowrap'
+        : 'grid gap-1 text-xs',
+);
+const slider = computed(() => (props.bar ? 'w-36' : ''));
 
 const { tool, settings, onWhat, cloneFrom, pickingSource } = props.paint;
 
@@ -81,8 +90,13 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
 </script>
 
 <template>
-    <section v-if="tool" class="flex flex-col gap-3" data-test="paint-panel">
-        <div class="flex items-center justify-between gap-2">
+    <section
+        v-if="tool"
+        class="flex"
+        :class="bar ? 'items-center gap-4' : 'flex-col gap-3'"
+        data-test="paint-panel"
+    >
+        <div v-if="!bar" class="flex items-center justify-between gap-2">
             <h3 class="text-xs font-medium" data-test="paint-tool-name">
                 {{ PAINT_LABELS[tool] }}
             </h3>
@@ -93,7 +107,9 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                 On: {{ onWhat }}
             </span>
         </div>
-        <p class="text-muted-foreground -mt-1 text-xs">{{ HINTS[tool] }}</p>
+        <p v-if="!bar" class="text-muted-foreground -mt-1 text-xs">
+            {{ HINTS[tool] }}
+        </p>
 
         <div v-if="coloured" class="flex items-center gap-2">
             <ColourChip
@@ -127,9 +143,12 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
             </template>
         </div>
 
-        <label v-if="sized" class="grid gap-1 text-xs">
-            <span class="text-muted-foreground">Size ([ and ])</span>
+        <label v-if="sized" :class="field">
+            <span class="text-muted-foreground"
+                >Size{{ bar ? '' : ' ([ and ])' }}</span
+            >
             <RangeField
+                :class="slider"
                 :model-value="settings.size"
                 label="Size"
                 :min="1"
@@ -139,9 +158,12 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                 @update:model-value="set('size', $event)"
             />
         </label>
-        <label v-if="soft" class="grid gap-1 text-xs">
-            <span class="text-muted-foreground">Hardness (Shift+[ and ])</span>
+        <label v-if="soft" :class="field">
+            <span class="text-muted-foreground"
+                >Hardness{{ bar ? '' : ' (Shift+[ and ])' }}</span
+            >
             <RangeField
+                :class="slider"
                 :model-value="settings.hardness"
                 label="Hardness"
                 unit="%"
@@ -149,9 +171,10 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                 @update:model-value="set('hardness', $event)"
             />
         </label>
-        <label v-if="solid" class="grid gap-1 text-xs">
+        <label v-if="solid" :class="field">
             <span class="text-muted-foreground">Opacity</span>
             <RangeField
+                :class="slider"
                 :model-value="settings.opacity"
                 label="Opacity"
                 :min="1"
@@ -160,11 +183,12 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                 @update:model-value="set('opacity', $event)"
             />
         </label>
-        <label v-if="strong" class="grid gap-1 text-xs">
+        <label v-if="strong" :class="field">
             <span class="text-muted-foreground">{{
                 tool === 'dodge' || tool === 'burn' ? 'Exposure' : 'Strength'
             }}</span>
             <RangeField
+                :class="slider"
                 :model-value="settings.strength"
                 label="Strength"
                 :min="1"
@@ -176,7 +200,7 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
 
         <div
             v-if="tool === 'dodge' || tool === 'burn'"
-            class="bg-muted grid grid-cols-3 gap-0.5 rounded-md p-0.5"
+            class="bg-muted grid shrink-0 grid-cols-3 gap-0.5 rounded-md p-0.5"
             role="radiogroup"
             aria-label="Tones"
         >
@@ -200,9 +224,10 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
         </div>
 
         <template v-if="tool === 'bucket'">
-            <label class="grid gap-1 text-xs">
+            <label :class="field">
                 <span class="text-muted-foreground">How alike</span>
                 <RangeField
+                    :class="slider"
                     :model-value="settings.tolerance"
                     label="Tolerance"
                     :min="0"
@@ -211,7 +236,7 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                     @update:model-value="set('tolerance', $event)"
                 />
             </label>
-            <label class="flex items-center gap-1.5 text-xs">
+            <label class="flex shrink-0 items-center gap-1.5 text-xs">
                 <input
                     :checked="settings.touching"
                     type="checkbox"
@@ -228,7 +253,7 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
 
         <template v-if="tool === 'gradient'">
             <div
-                class="bg-muted grid grid-cols-2 gap-0.5 rounded-md p-0.5"
+                class="bg-muted grid shrink-0 grid-cols-2 gap-0.5 rounded-md p-0.5"
                 role="radiogroup"
                 aria-label="Shape"
             >
@@ -250,7 +275,7 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                     {{ kind === 'linear' ? 'Straight' : 'Round' }}
                 </button>
             </div>
-            <label class="flex items-center gap-1.5 text-xs">
+            <label class="flex shrink-0 items-center gap-1.5 text-xs">
                 <input
                     :checked="settings.fade"
                     type="checkbox"
@@ -282,7 +307,8 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
 
         <div
             v-if="pressed"
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs"
+            class="flex shrink-0 items-center gap-x-3 gap-y-1 text-xs"
+            :class="!bar && 'flex-wrap'"
         >
             <span class="text-muted-foreground">Pen pressure:</span>
             <label class="flex items-center gap-1">
@@ -312,5 +338,13 @@ const pressed = computed(() => sized.value && tool.value !== 'redeye');
                 {{ strong ? 'strength' : 'opacity' }}
             </label>
         </div>
+        <span
+            v-if="bar"
+            class="text-muted-foreground shrink-0 text-xs"
+            :title="HINTS[tool]"
+            data-test="paint-target"
+        >
+            On: {{ onWhat }}
+        </span>
     </section>
 </template>

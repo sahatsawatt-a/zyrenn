@@ -244,33 +244,33 @@ function take(event: Event) {
     color: var(--muted-foreground);
 }
 
-:global(.dark) .code-editor :deep(.tok-typeName),
-:global(.dark) .code-editor :deep(.tok-tagName) {
+:global(.dark .code-editor .tok-typeName),
+:global(.dark .code-editor .tok-tagName) {
     color: #c4b5fd;
 }
 
-:global(.dark) .code-editor :deep(.tok-propertyName),
-:global(.dark) .code-editor :deep(.tok-attributeName) {
+:global(.dark .code-editor .tok-propertyName),
+:global(.dark .code-editor .tok-attributeName) {
     color: #fcd34d;
 }
 
-:global(.dark) .code-editor :deep(.tok-string),
-:global(.dark) .code-editor :deep(.tok-attributeValue) {
+:global(.dark .code-editor .tok-string),
+:global(.dark .code-editor .tok-attributeValue) {
     color: #7dd3fc;
 }
 
-:global(.dark) .code-editor :deep(.tok-keyword),
-:global(.dark) .code-editor :deep(.tok-atom),
-:global(.dark) .code-editor :deep(.tok-bool) {
+:global(.dark .code-editor .tok-keyword),
+:global(.dark .code-editor .tok-atom),
+:global(.dark .code-editor .tok-bool) {
     color: #f9a8d4;
 }
 
-:global(.dark) .code-editor :deep(.tok-number) {
+:global(.dark .code-editor .tok-number) {
     color: #86efac;
 }
 
-:global(.dark) .code-editor :deep(.cm-formula),
-:global(.dark) .code-editor :deep(.cm-formula *) {
+:global(.dark .code-editor .cm-formula),
+:global(.dark .code-editor .cm-formula *) {
     color: #6ee7b7 !important;
 }
 </style>

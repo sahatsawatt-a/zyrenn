@@ -6,6 +6,7 @@
 import {
     makeNote,
     open,
+    photoSaveOptions,
     reopen,
     runBoard,
     saved,
@@ -265,6 +266,7 @@ await runBoard('/demo/konva', async (ctx) => {
             !/top: 25%/.test(nudged) && /top: 25%/.test(await cropStyle()),
         nudged,
     );
+    await byTest('menu-edit').click();
     await byTest('photo-reset').click();
     await byTest('photo-save').click();
     await byTest('photo-editor').waitFor({ state: 'detached' });
@@ -640,6 +642,7 @@ await runBoard('/demo/konva', async (ctx) => {
     before = await newest();
     await byTest('edit-photo').click();
     await byTest('photo-crop').waitFor();
+    await photoSaveOptions(page);
     await byTest('save-size').click();
     const smallOption = await byTest('save-size-1024').innerText();
     await byTest('save-size-1024').click();

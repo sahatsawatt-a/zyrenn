@@ -12,20 +12,19 @@ import {
 import type { Component } from 'vue';
 import { Button } from '@/components/ui/button';
 import type { PhotoEdit, Shape, Size } from '@/lib/photo';
-import {
-    CROP_RATIOS as ratios,
-    flip,
-    heldRatio,
-    largestCrop,
-    turn,
-} from '@/lib/photo';
+import { CROP_RATIOS as ratios, heldRatio, largestCrop } from '@/lib/photo';
 import Tip from '@/components/common/Tip.vue';
+import { usePhotoTurn } from './composables/usePhotoTurn';
 
 // The photo editor's Crop tab: the ratio and shape it is cut to, a quarter
 // turn or a flip, and straightening. Each change is worked out once from the
 // edit as it is, then told: what is told is read back only once it is shown.
 
-const props = defineProps<{ size: Size }>();
+const props = defineProps<{
+    size: Size;
+    /** Side by side in the bar over the picture. */
+    bar?: boolean;
+}>();
 const edit = defineModel<PhotoEdit>('edit', { required: true });
 /** The ratio the crop is held to, by its id. */
 const ratio = defineModel<string>('ratio', { required: true });
@@ -62,35 +61,31 @@ const setAngle = (angle: number) => {
     edit.value = { ...edit.value, angle };
 };
 
-const turnBy = (clockwise: boolean) => {
-    edit.value = turn(edit.value, clockwise);
-    // A 16:9 crop turned is a 9:16 one
-    ratio.value =
-        ratios.find((each) => each.id === ratio.value)?.inverse ?? 'free';
-    emit('settle');
-};
-
-const flipAcross = (across: 'x' | 'y') => {
-    edit.value = flip(edit.value, across);
-    emit('settle');
-};
+const { turnBy, flipAcross } = usePhotoTurn(edit, ratio, () => emit('settle'));
 </script>
 
 <template>
-    <div class="flex flex-col gap-5" :data-test="`photo-panel-crop`">
-        <section>
-            <h3 class="mb-2 text-xs font-medium">Ratio and shape</h3>
-            <div class="grid grid-cols-4 gap-1">
+    <div
+        class="flex"
+        :class="bar ? 'items-center gap-4' : 'flex-col gap-5'"
+        :data-test="`photo-panel-crop`"
+    >
+        <section :class="bar && 'flex shrink-0 items-center gap-3'">
+            <h3 v-if="!bar" class="mb-2 text-xs font-medium">
+                Ratio and shape
+            </h3>
+            <div :class="bar ? 'flex gap-0.5' : 'grid grid-cols-4 gap-1'">
                 <button
                     v-for="each in ratios"
                     :key="each.id"
                     type="button"
                     class="rounded-md border px-1 py-1 text-xs"
                     :class="[
+                        bar && 'px-2 py-0.5 whitespace-nowrap',
                         ratio === each.id
                             ? 'bg-primary text-primary-foreground border-primary'
                             : 'hover:bg-accent',
-                        each.id === 'original' && 'col-span-2',
+                        !bar && each.id === 'original' && 'col-span-2',
                     ]"
                     :data-test="`ratio-${each.id}`"
                     @click="chooseRatio(each.id)"
@@ -98,7 +93,9 @@ const flipAcross = (across: 'x' | 'y') => {
                     {{ each.label }}
                 </button>
             </div>
-            <div class="mt-1.5 grid grid-cols-3 gap-1">
+            <div
+                :class="bar ? 'flex gap-0.5' : 'mt-1.5 grid grid-cols-3 gap-1'"
+            >
                 <button
                     v-for="each in shapes"
                     :key="each.shape"
@@ -110,22 +107,24 @@ const flipAcross = (across: 'x' | 'y') => {
                             : 'hover:bg-accent'
                     "
                     :aria-pressed="edit.shape === each.shape"
+                    :aria-label="each.label"
+                    :title="bar ? each.label : undefined"
                     :data-test="`shape-${each.shape}`"
                     @click="chooseShape(each.shape)"
                 >
                     <component :is="each.icon" class="size-3.5" />
-                    {{ each.label }}
+                    {{ bar ? '' : each.label }}
                 </button>
             </div>
         </section>
 
-        <section>
-            <h3 class="mb-2 text-xs font-medium">Turn & flip</h3>
-            <div class="grid grid-cols-4 gap-1">
+        <section :class="bar && 'flex shrink-0 items-center gap-3'">
+            <h3 v-if="!bar" class="mb-2 text-xs font-medium">Turn & flip</h3>
+            <div :class="bar ? 'flex gap-0.5' : 'grid grid-cols-4 gap-1'">
                 <Tip text="Turn left">
                     <Button
-                        variant="outline"
-                        size="icon"
+                        :variant="bar ? 'ghost' : 'outline'"
+                        :size="bar ? 'icon-sm' : 'icon'"
                         aria-label="Turn left"
                         data-test="turn-left"
                         @click="turnBy(false)"
@@ -135,8 +134,8 @@ const flipAcross = (across: 'x' | 'y') => {
                 </Tip>
                 <Tip text="Turn right">
                     <Button
-                        variant="outline"
-                        size="icon"
+                        :variant="bar ? 'ghost' : 'outline'"
+                        :size="bar ? 'icon-sm' : 'icon'"
                         aria-label="Turn right"
                         data-test="turn-right"
                         @click="turnBy(true)"
@@ -146,8 +145,8 @@ const flipAcross = (across: 'x' | 'y') => {
                 </Tip>
                 <Tip text="Flip left to right">
                     <Button
-                        variant="outline"
-                        size="icon"
+                        :variant="bar ? 'ghost' : 'outline'"
+                        :size="bar ? 'icon-sm' : 'icon'"
                         aria-label="Flip left to right"
                         data-test="flip-x"
                         @click="flipAcross('x')"
@@ -157,8 +156,8 @@ const flipAcross = (across: 'x' | 'y') => {
                 </Tip>
                 <Tip text="Flip upside down">
                     <Button
-                        variant="outline"
-                        size="icon"
+                        :variant="bar ? 'ghost' : 'outline'"
+                        :size="bar ? 'icon-sm' : 'icon'"
                         aria-label="Flip upside down"
                         data-test="flip-y"
                         @click="flipAcross('y')"
@@ -167,12 +166,21 @@ const flipAcross = (across: 'x' | 'y') => {
                     </Button>
                 </Tip>
             </div>
-            <label class="mt-3 block">
+            <label
+                :class="
+                    bar
+                        ? 'flex items-center gap-2 whitespace-nowrap'
+                        : 'mt-3 block'
+                "
+            >
                 <span
-                    class="text-muted-foreground mb-1 flex items-center text-xs"
+                    class="text-muted-foreground flex items-center text-xs"
+                    :class="!bar && 'mb-1'"
                 >
                     Straighten
-                    <span class="ml-auto tabular-nums"
+                    <span
+                        class="tabular-nums"
+                        :class="bar ? 'ml-1.5 w-10' : 'ml-auto'"
                         >{{ edit.angle > 0 ? '+' : '' }}{{ edit.angle }}°</span
                     >
                 </span>
@@ -183,7 +191,7 @@ const flipAcross = (across: 'x' | 'y') => {
                     :max="45"
                     :step="0.5"
                     :format="false"
-                    class="w-full"
+                    :class="bar ? 'w-36' : 'w-full'"
                     data-test="straighten"
                     @update:model-value="setAngle($event)"
                     @change="emit('settle')"

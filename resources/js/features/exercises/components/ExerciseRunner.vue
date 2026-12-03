@@ -1040,7 +1040,7 @@ const tried = computed(
     );
 }
 
-:global(.dark) .exercise-number-part {
+:global(.dark .exercise-number-part) {
     color: oklch(0.828 0.189 84);
 }
 

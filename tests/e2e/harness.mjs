@@ -1434,6 +1434,19 @@ export function putInDrive({ afterwards }, file, name, mime) {
 }
 
 /**
+ * The photo editor's size and format, out: behind a button by Save where
+ * there is room for the menus, always there on a phone.
+ */
+export async function photoSaveOptions(page) {
+    const size = page.locator('[data-test="save-size"]');
+
+    if (!(await size.count())) {
+        await page.locator('[data-test="photo-save-options"]').click();
+        await size.waitFor();
+    }
+}
+
+/**
  * A browser check run for real in the server's browser (docker/chrome):
  * `steps` made a suite of the test account's -- with `values` its hidden
  * ones -- run quick, and taken away again when the suite is done. Answers

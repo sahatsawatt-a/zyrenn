@@ -419,7 +419,7 @@ defineExpose({
     overflow: hidden;
     background-color: #f4f4f5;
 }
-:global(.dark) .design-preview {
+:global(.dark .design-preview) {
     background-color: #1c1c1f;
 }
 

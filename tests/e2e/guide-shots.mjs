@@ -442,14 +442,17 @@ await runBoard(
             .first()
             .click();
         await page.getByRole('menuitem', { name: 'Edit photo' }).click();
-        const editor = page.getByRole('dialog');
-        // One tool at a time: the light and colour are under Adjust
+        // On a page of its own, with room for its tools and panels beside it
+        await page.setViewportSize({ width: 1440, height: 860 });
+        const editor = page.locator('[data-test="photo-editor"]');
+        await editor.locator('[data-test="photo-picture"]').waitFor();
         await editor.locator('[data-test="photo-tab-adjust"]').click();
         await editor.getByText('Light & colour').waitFor();
         await settled(editor);
         await shot('drive-photo', { clip: await editor.boundingBox() });
-        await page.keyboard.press('Escape');
+        await editor.locator('[data-test="photo-close"]').click();
         await editor.waitFor({ state: 'detached' });
+        await page.setViewportSize({ width: 1040, height: 760 });
 
         // ---- Chat: a room a workflow answers in ----
         await open(page, `${base}/chats/${room}`);

@@ -4,7 +4,14 @@
 // the panel at a phone's width.
 //
 //     node tests/e2e/photo-expert.mjs
-import { runBoard, SHOTS, steady, tinker, until } from './harness.mjs';
+import {
+    photoSaveOptions,
+    runBoard,
+    SHOTS,
+    steady,
+    tinker,
+    until,
+} from './harness.mjs';
 
 const me = `App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->first()`;
 
@@ -136,9 +143,14 @@ await runBoard(
         check(
             'the expert controls start folded away',
             !(await isOpen('photo-expert')) &&
-                !(await isOpen('photo-export')) &&
                 (await byTest('photo-tone').count()) === 0,
         );
+        await photoSaveOptions(page);
+        check(
+            'and so do the expert ones for how it is saved',
+            !(await isOpen('photo-export')),
+        );
+        await page.keyboard.press('Escape');
         await page.screenshot({ path: `${SHOTS}/photo-expert-closed.png` });
 
         // ---- tone: one stop up, and WebP at a set quality
@@ -164,6 +176,7 @@ await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/photo-expert-tone.png` });
 
+        await photoSaveOptions(page);
         await fold('photo-export').click();
         await byTest('export-format').click();
         await byTest('export-format-image/webp')
@@ -257,9 +270,7 @@ await runBoard(
         );
 
         // ---- saved as PNG at an exact side
-        await fold('photo-export')
-            .click()
-            .catch(() => {});
+        await photoSaveOptions(page);
         if (!(await byTest('export-format').isVisible())) {
             await fold('photo-export').click();
         }

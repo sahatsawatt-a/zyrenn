@@ -186,7 +186,7 @@ const shownSize = computed(() => {
     overflow: hidden;
     background-color: #f4f4f5;
 }
-:global(.dark) .model-viewer {
+:global(.dark .model-viewer) {
     background-color: #1c1c1f;
 }
 
