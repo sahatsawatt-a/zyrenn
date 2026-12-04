@@ -111,8 +111,10 @@ const groups: TableAction[][] = [
     ],
 ];
 
+// Only once someone is in this editor: the caret of one just opened is at its
+// start, which is a cell when a note or a synced block begins with a table
 const shouldShow = ({ editor }: { editor: CoreEditor }) =>
-    editor.isEditable && editor.isActive('table');
+    editor.isEditable && editor.isFocused && editor.isActive('table');
 
 // Anchor the menu to the table's box instead of the text selection
 const getTableReference = () => {

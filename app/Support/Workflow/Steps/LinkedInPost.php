@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Models\Drive\DriveFile;
+use App\Support\Lines;
 use Illuminate\Http\Client\Response;
 
 /**
@@ -255,7 +256,7 @@ final class LinkedInPost implements Step
         $given = $step->template('answers');
         $answers = array_values(array_filter(array_map(
             fn ($answer) => trim((string) (is_scalar($answer) ? $answer : '')),
-            is_array($given) ? $given : (preg_split('/\R/', (string) $given) ?: []),
+            is_array($given) ? $given : Lines::of((string) $given),
         ), fn (string $answer) => $answer !== ''));
 
         $long = array_filter($answers, fn (string $answer) => mb_strlen($answer) > 30);

@@ -9,6 +9,7 @@ use App\Models\Table\TableColumn;
 use App\Support\Board\BoardItems;
 use App\Support\Board\BoardParts;
 use App\Support\Board\Symbols;
+use App\Support\Lines;
 use App\Support\Table\TableStorage;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Collection;
@@ -101,7 +102,7 @@ final class Previews
         $fenced = false;
         $length = 0;
 
-        foreach (preg_split('/\R/', $markdown) ?: [] as $line) {
+        foreach (Lines::of($markdown) as $line) {
             $trimmed = trim($line);
 
             // Code and diagrams say nothing a card can show

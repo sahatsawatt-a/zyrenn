@@ -2,6 +2,8 @@
 
 namespace App\Support\Note;
 
+use App\Support\Lines;
+
 /**
  * A quiz in a note (a ```quiz block), read from its text as the note reads
  * it (resources/js/features/notes/quiz/quiz.ts; keep the two in step): a
@@ -31,7 +33,7 @@ final class Quiz
         $asking = null;
         $last = 'text';
 
-        foreach (preg_split('/\R/', $source) ?: [] as $raw) {
+        foreach (Lines::of($source) as $raw) {
             $line = trim($raw);
 
             if ($line === '') {

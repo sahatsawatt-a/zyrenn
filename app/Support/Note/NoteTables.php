@@ -6,6 +6,7 @@ use App\Models\Owner;
 use App\Models\Table\Table;
 use App\Models\Table\TableColumn;
 use App\Models\User;
+use App\Support\Lines;
 use App\Support\Table\TableFormats;
 use App\Support\Table\TableStorage;
 
@@ -57,7 +58,7 @@ final class NoteTables
     {
         $said = [];
 
-        foreach (preg_split('/\R/', $source) ?: [] as $line) {
+        foreach (Lines::of($source) as $line) {
             if (preg_match('/^\s*(table|view|columns|sort|rows|title|picture|group|date|place|x|y|chart|sum)\s*:\s*(.*?)\s*$/i', $line, $m) === 1) {
                 $said[strtolower($m[1])] = $m[2];
             }

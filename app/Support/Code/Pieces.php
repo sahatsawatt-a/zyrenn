@@ -2,6 +2,8 @@
 
 namespace App\Support\Code;
 
+use App\Support\Lines;
+
 /**
  * A file cut into pieces to compare: its functions and other blocks where
  * the language says where they are -- braces, or indentation for Python --
@@ -31,7 +33,7 @@ final class Pieces
      */
     public static function of(string $path, string $language, string $text, string $by = 'blocks', int $least = 6, int $window = 30): array
     {
-        $lines = preg_split('/\R/', $text) ?: [];
+        $lines = Lines::of($text);
         $spans = match (true) {
             $by === 'windows' => self::windows(count($lines), $window),
             in_array($language, self::SECTIONED, true) => self::sectioned($lines, $least, $window),

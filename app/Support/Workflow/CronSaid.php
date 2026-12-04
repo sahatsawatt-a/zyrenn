@@ -3,6 +3,7 @@
 namespace App\Support\Workflow;
 
 use App\Models\Workflow\Workflow;
+use App\Support\Lines;
 use Closure;
 use Cron\CronExpression;
 use DateTimeZone;
@@ -87,7 +88,7 @@ final class CronSaid
      */
     public static function lines(string $text): array
     {
-        $lines = array_map(fn (string $line) => trim(preg_replace('/\s+/', ' ', $line) ?? ''), preg_split('/\R/', $text) ?: []);
+        $lines = array_map(fn (string $line) => trim(preg_replace('/\s+/', ' ', $line) ?? ''), Lines::of($text));
 
         return array_values(array_filter($lines, fn (string $line) => $line !== ''));
     }

@@ -48,7 +48,7 @@ final class SearchSteps
     public static function listed(StepContext $step, string $setting, bool $commas = true): array
     {
         $named = $step->template($setting);
-        $named = is_array($named) ? $named : (preg_split($commas ? '/[\r\n,]+/' : '/\R+/', Template::text($named)) ?: []);
+        $named = is_array($named) ? $named : (preg_split($commas ? '/[\r\n,]+/' : '/[\r\n]+/', Template::text($named)) ?: []);
 
         return array_values(array_filter(array_map(fn ($one) => trim(Template::text($one)), $named), fn (string $one) => $one !== ''));
     }

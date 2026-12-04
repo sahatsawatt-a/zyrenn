@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Models\Drive\DriveFile;
+use App\Support\Lines;
 use App\Support\Workflow\References;
 
 /**
@@ -426,6 +427,6 @@ final class TelegramCall implements Step
      */
     private static function lines(string $text): array
     {
-        return array_values(array_filter(array_map('trim', preg_split('/\R/', $text) ?: []), fn (string $line) => $line !== ''));
+        return array_values(array_filter(array_map('trim', Lines::of($text)), fn (string $line) => $line !== ''));
     }
 }

@@ -73,6 +73,15 @@ class SyncedBlocksTest extends TestCase
             ->assertJsonPath('blocks.0.notes', 2);
     }
 
+    public function test_one_without_a_title_is_called_by_its_first_words_in_any_language()
+    {
+        foreach (['迷家青年酒店', 'ฤๅษีในป่า'] as $name) {
+            $synced = $this->synced("### {$name}\n\nOpen all night.");
+
+            $this->actingAs($this->user)->getJson(route('synced-blocks.show', $synced))->assertOk()->assertJsonPath('name', $name);
+        }
+    }
+
     public function test_it_is_not_one_of_the_notes()
     {
         $synced = $this->synced('Only in others');

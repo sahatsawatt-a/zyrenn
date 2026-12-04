@@ -158,6 +158,39 @@ const failed = await runBoard(
         );
         await page.screenshot({ path: `${SHOTS}/synced-one.png` });
 
+        // ------------------------------------------------ One that begins with a table
+        const table = tinker(
+            `$u = App\\Models\\User::where('email', '${process.env.E2E_EMAIL ?? 'test@example.com'}')->first(); echo App\\Support\\Note\\SyncedBlocks::make($u, $u->id, App\\Support\\Markdown\\TiptapMarkdown::toDoc("| Day | When |\\n| --- | --- |\\n| Mon | Nine |")['content'])->ref_id;`,
+        );
+        // (not called by the run, which the search below looks for)
+        afterwards(() =>
+            tinker(
+                `App\\Models\\Note\\Note::where('ref_id', '${table}')->first()?->delete(); echo 'ok';`,
+            ),
+        );
+        const tabled = await makeNote(
+            ctx,
+            `Synced table ${RUN}`,
+            `:::synced ${table}\n:::\n\nAfter the table.`,
+        );
+        const fourth = await page.context().newPage();
+        await show(fourth, tabled);
+        const cell = fourth.locator('[data-test="synced-block"] td', {
+            hasText: 'Nine',
+        });
+        const tools = fourth.locator('.table-menu');
+        await cell.waitFor();
+        // Long enough for it to have come (a menu waits 250 ms to show): it must not
+        await fourth.waitForTimeout(800);
+        check(
+            'one beginning with a table opens without the table’s tools over it',
+            (await tools.filter({ visible: true }).count()) === 0,
+        );
+        await cell.click();
+        await tools.filter({ visible: true }).first().waitFor();
+        check('which come once the table is clicked in', true);
+        await fourth.close();
+
         // ------------------------------------------------ Found from a third
         const third = await page.context().newPage();
         await show(third, three);

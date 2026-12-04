@@ -4,6 +4,7 @@ namespace App\Support\Workflow\Steps;
 
 use App\Models\Connection;
 use App\Models\Drive\DriveFile;
+use App\Support\Lines;
 
 /**
  * WhatsApp's other calls, each a kind of step of its own (ServiceKinds
@@ -101,7 +102,7 @@ final class WhatsAppCall implements Step
         $given = $step->template('values');
         $values = array_values(array_filter(array_map(
             fn ($value) => trim((string) (is_scalar($value) ? $value : '')),
-            is_array($given) ? $given : (preg_split('/\R/', (string) $given) ?: []),
+            is_array($given) ? $given : Lines::of((string) $given),
         ), fn (string $value) => $value !== ''));
 
         return WhatsAppApi::send($step, $number, WhatsAppApi::to($step), ['type' => 'template', 'template' => [
