@@ -148,7 +148,8 @@ class DriveThumbnailTest extends TestCase
         $this->assertSame([264, 132], [$size[0], $size[1]]);
 
         // One too light for the Drive's cards to have a copy of still has one here
-        $light = $this->file('Light.jpg', 'image/jpeg', $this->photo(300, 300));
+        // (well under it: how heavy the same JPEG is goes by the machine's GD)
+        $light = $this->file('Light.jpg', 'image/jpeg', $this->photo(180, 180));
         $this->assertFalse(Thumbnails::wanted($light));
         $place->update(['photo' => "/drive/files/{$light->ref_id}"]);
         $this->assertNotNull(Thumbnails::kept($light, Thumbnails::PIN));
