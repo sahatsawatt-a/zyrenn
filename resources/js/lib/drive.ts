@@ -312,6 +312,23 @@ export const driveRefOf = (src: string): string | null =>
     )?.[1] ?? null;
 
 /**
+ * A Drive picture's address for its small copy (Thumbnails): as wide as a page
+ * or a card, or a pin on a map -- or the picture itself while that is made.
+ * Any other address is as it is, and so is one past the file's own
+ * (/drive/files/x/original).
+ */
+export const smallCopy = (
+    src: string,
+    as: 'page' | 'pin',
+    refOf: (src: string) => string | null = driveRefOf,
+): string =>
+    refOf(src) &&
+    /\/files\/[A-Za-z0-9]+(?:\?|$)/.test(src) &&
+    !src.includes('#')
+        ? `${src}${src.includes('?') ? '&' : '?'}as=${as}`
+        : src;
+
+/**
  * Where to start editing a Drive picture: the original it was made from in
  * the photo editor, and the edit that made it -- when there is one.
  */

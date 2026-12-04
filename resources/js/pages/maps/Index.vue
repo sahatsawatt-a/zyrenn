@@ -8,7 +8,7 @@ import type {
     Map as MapLibreMap,
     Marker,
 } from 'maplibre-gl';
-import { computed, ref, toRaw, watch, watchEffect } from 'vue';
+import { computed, onMounted, ref, toRaw, watch, watchEffect } from 'vue';
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
 import MeasurePanel from '@/features/maps/components/MeasurePanel.vue';
 import MetroToggle from '@/features/maps/components/MetroToggle.vue';
@@ -29,8 +29,12 @@ import {
 import DirectionsPanel from '@/features/maps/components/explore/DirectionsPanel.vue';
 import PlaceCard from '@/features/maps/components/explore/PlaceCard.vue';
 import PlacesPanel from '@/features/maps/components/explore/PlacesPanel.vue';
-import { usePlaceStore } from '@/features/maps/composables/usePlaceStore';
+import {
+    placesAreOld,
+    usePlaceStore,
+} from '@/features/maps/composables/usePlaceStore';
 import FloatingPanel from '@/features/maps/components/FloatingPanel.vue';
+import { smallCopy } from '@/lib/drive';
 import { photoPin, pin, placePin } from '@/components/map/markers';
 import MediaViewer from '@/components/media/MediaViewer.vue';
 import type { LocalPlace } from '@/components/map/PlaceSearch.vue';
@@ -60,15 +64,20 @@ const store = usePlaceStore(props);
 
 // Places saved, moved or taken away elsewhere -- by MCP or someone else in the
 // project -- come onto the map: the store takes the lists as they now are
-useSpaceChanges(['places'], () =>
+const askAgain = () =>
     router.reload({
         only: ['lists', 'places'],
         onSuccess: () => {
             store.lists.value = [...props.lists];
             store.places.value = [...props.places];
         },
-    }),
-);
+    });
+useSpaceChanges(['places'], askAgain);
+onMounted(() => {
+    if (placesAreOld()) {
+        askAgain();
+    }
+});
 
 watchEffect(() =>
     setLayoutProps({
@@ -79,6 +88,7 @@ watchEffect(() =>
 type Panel = 'places' | 'place' | 'directions';
 const panel = ref<Panel>('places');
 const folded = ref(false);
+const sheet = ref<InstanceType<typeof FloatingPanel> | null>(null);
 const current = ref<Candidate | null>(null);
 const from = ref<Candidate | null>(null);
 const to = ref<Candidate | null>(null);
@@ -402,17 +412,74 @@ watch(
 const photos = useLocalStorage('maps.photo-pins', true);
 // Further out than this they would pile on one another
 const PHOTOS_FROM_ZOOM = 13;
-const zoom = ref(0);
 
-watch(map, (made) => {
-    if (made) {
-        zoom.value = made.getZoom();
-        made.on('zoomend', () => (zoom.value = made.getZoom()));
+// Only those in view, and a little round it: a trip's map has hundreds
+const pinned = new Map<string, { marker: Marker; drawn: string }>();
+
+const drawPhotos = () => {
+    const made = map.value;
+    const wanted = new Map<string, SavedPlace>();
+
+    if (made && photos.value && made.getZoom() >= PHOTOS_FROM_ZOOM) {
+        const bounds = made.getBounds();
+        const [west, east] = [bounds.getWest(), bounds.getEast()];
+        const [south, north] = [bounds.getSouth(), bounds.getNorth()];
+        const [wide, high] = [(east - west) / 5, (north - south) / 5];
+
+        for (const place of store.shown.value) {
+            if (
+                place.photo &&
+                place.lng > west - wide &&
+                place.lng < east + wide &&
+                place.lat > south - high &&
+                place.lat < north + high
+            ) {
+                wanted.set(place.ref_id, place);
+            }
+        }
     }
-});
 
-let photoPins: Marker[] = [];
+    for (const [ref, { marker }] of pinned) {
+        if (!wanted.has(ref)) {
+            marker.remove();
+            pinned.delete(ref);
+        }
+    }
 
+    for (const [ref, place] of wanted) {
+        const color = store.listOf(place)?.color ?? '#3b82f6';
+        const drawn = JSON.stringify([
+            place.photo,
+            place.lat,
+            place.lng,
+            place.name,
+            color,
+        ]);
+
+        if (pinned.get(ref)?.drawn !== drawn) {
+            pinned.get(ref)?.marker.remove();
+            pinned.set(ref, {
+                drawn,
+                marker: photoPin(
+                    smallCopy(place.photo!, 'pin'),
+                    color,
+                    place.name,
+                    () =>
+                        openSaved(
+                            // As it is when pressed: it may have changed since
+                            store.places.value.find(
+                                (one) => one.ref_id === ref,
+                            ) ?? place,
+                        ),
+                )
+                    .setLngLat([place.lng, place.lat])
+                    .addTo(made!),
+            });
+        }
+    }
+};
+
+watch(map, (made) => made?.on('moveend', drawPhotos));
 watch(
     [
         // By what is drawn, not deeply: the places themselves are big to walk
@@ -425,35 +492,14 @@ watch(
                         place.photo,
                         place.lat,
                         place.lng,
+                        place.name,
                         store.listOf(place)?.color,
                     ]),
             ),
         photos,
-        () => zoom.value >= PHOTOS_FROM_ZOOM,
         map,
     ],
-    () => {
-        photoPins.forEach((marker) => marker.remove());
-        photoPins = [];
-        const made = map.value;
-
-        if (!made || !photos.value || zoom.value < PHOTOS_FROM_ZOOM) {
-            return;
-        }
-
-        photoPins = store.shown.value
-            .filter((place) => place.photo)
-            .map((place) =>
-                photoPin(
-                    place.photo!,
-                    store.listOf(place)?.color ?? '#3b82f6',
-                    place.name,
-                    () => openSaved(place),
-                )
-                    .setLngLat([place.lng, place.lat])
-                    .addTo(made),
-            );
-    },
+    drawPhotos,
 );
 
 // ---- looking at a place ----
@@ -477,12 +523,47 @@ const show = (target: Candidate) => {
     map.value?.flyTo({
         center: [target.lng, target.lat],
         zoom: Math.max(map.value.getZoom(), 15),
+        // In the middle of what a phone's sheet leaves of the map
+        offset: [0, -(sheet.value?.covers() ?? 0) / 2],
         duration: 900,
     });
 };
 
 const openSaved = (saved: SavedPlace) =>
     show({ ...saved, savedId: saved.ref_id });
+
+// The saved place whose card is open is in the address: gone back to from one
+// of its notes, or opened from a link, it is there again
+watch(
+    () => (panel.value === 'place' ? (current.value?.savedId ?? null) : null),
+    (ref) => {
+        const address = new URL(location.href);
+
+        if (ref === address.searchParams.get('place')) {
+            return;
+        }
+
+        if (ref) {
+            address.searchParams.set('place', ref);
+            // A pin linked to is let go of once another place is open
+            ['pin', 'name', 'address'].forEach((one) =>
+                address.searchParams.delete(one),
+            );
+        } else {
+            address.searchParams.delete('place');
+        }
+
+        // As the map keeps its view in it: the state is Inertia's own
+        history.replaceState(history.state, '', address);
+    },
+);
+
+/** The saved place the address names, ?place=ref_id. */
+const placeInAddress = () => {
+    const ref = new URLSearchParams(location.search).get('place');
+
+    return store.places.value.find((place) => place.ref_id === ref);
+};
 
 const closeCard = () => {
     current.value = null;
@@ -615,14 +696,25 @@ watch(map, (made) => {
     made.on('click', clicked);
     pointer(['saved-points', METRO_STATIONS, ...PLACE_LAYERS]);
 
-    // Open on the saved places, unless a shared link says where to look
-    if (!location.hash.includes('map=') && store.places.value.length) {
+    // Open on the saved places, unless a link says where to look or at what
+    if (
+        !location.hash.includes('map=') &&
+        !placeInAddress() &&
+        !placeLinkedTo() &&
+        store.places.value.length
+    ) {
         made.once('load', () => frame(store.places.value, 14));
     }
 
     // A link to one place -- a chat's card of a place someone shared -- opens
     // on it, pinned: as the saved place it is, when it has been saved
-    const linked = placeLinkedTo();
+    const opened = placeInAddress();
+
+    if (opened) {
+        openSaved(opened);
+    }
+
+    const linked = opened ? null : placeLinkedTo();
 
     // Shown at once -- its pin and its card -- not when the map has drawn:
     // the map's own pictures can be slow to come
@@ -762,7 +854,7 @@ const closeDirections = () => {
         </BasemapSwitcher>
         <MeasurePanel :measure="measure" />
 
-        <FloatingPanel v-model:folded="folded">
+        <FloatingPanel ref="sheet" v-model:folded="folded">
             <template #header>
                 <div
                     v-if="panel === 'directions'"

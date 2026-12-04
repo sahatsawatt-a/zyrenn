@@ -80,7 +80,10 @@ export interface SavedPlace {
     name: string;
     address: string;
     kind: string;
+    /** What it is, in a few words. */
     note: string;
+    /** The notes that say more. */
+    notes: { ref_id: string; title: string; url: string }[];
     lat: number;
     lng: number;
     details: PlaceInfo | null;
@@ -226,6 +229,22 @@ export const savePlace = (
         { list, ...place, savedId: undefined },
     );
 
+/** A note to link a place to. */
+export interface NoteChoice {
+    ref: string;
+    title: string;
+    folder: string | null;
+}
+
+/** The space's notes a few typed letters could mean. */
+export const findNotes = (letters: string) =>
+    send<{ notes: NoteChoice[] }>(
+        owned(placeRoutes.notes, projectPlaceRoutes.notes).url({
+            query: { q: letters },
+        }),
+        'GET',
+    );
+
 export const updatePlace = (
     place: string,
     changes: Partial<
@@ -241,7 +260,7 @@ export const updatePlace = (
             | 'photos'
             | 'videos'
         >
-    >,
+    > & { notes?: string[] },
 ) =>
     send<{ place: SavedPlace }>(
         placeRoutes.update.url(place),

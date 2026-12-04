@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Owner;
+use App\Support\Note\PageLinks;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -43,6 +44,18 @@ class PlaceController extends Controller
         ]);
     }
 
+    /**
+     * The owner's notes a few typed letters could mean, for a place to link to.
+     */
+    public function notes(Request $request): JsonResponse
+    {
+        $validated = $request->validate(['q' => ['nullable', 'string', 'max:255']]);
+
+        return response()->json([
+            'notes' => PageLinks::search($this->owner($request), (string) ($validated['q'] ?? ''), kinds: ['note']),
+        ]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $owner = $this->owner($request, 'contribute');
@@ -57,7 +70,11 @@ class PlaceController extends Controller
         $place->list_id = $list->id;
         $place->fill(self::values($validated))->save();
 
-        return response()->json(['place' => $place->load('list:id,ref_id')->toMap()], 201);
+        if (array_key_exists('notes', $validated)) {
+            $place->linkNotes(array_values($validated['notes'] ?? []), $place->owner());
+        }
+
+        return response()->json(['place' => $place->load(['list:id,ref_id', Place::NOTES_SHOWN])->toMap()], 201);
     }
 
     public function update(Request $request, Place $place): JsonResponse
@@ -75,7 +92,11 @@ class PlaceController extends Controller
 
         $place->fill(self::values($validated))->save();
 
-        return response()->json(['place' => $place->load('list:id,ref_id')->toMap()]);
+        if (array_key_exists('notes', $validated)) {
+            $place->linkNotes(array_values($validated['notes'] ?? []), $place->owner());
+        }
+
+        return response()->json(['place' => $place->load(['list:id,ref_id', Place::NOTES_SHOWN])->toMap()]);
     }
 
     public function destroy(Place $place): JsonResponse
@@ -99,6 +120,8 @@ class PlaceController extends Controller
             'address' => ['sometimes', 'nullable', 'string', 'max:300'],
             'kind' => ['sometimes', 'nullable', 'string', 'max:120'],
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'notes' => ['sometimes', 'nullable', 'array', 'max:'.Place::MOST_NOTES],
+            'notes.*' => ['string', 'max:32'],
             'lat' => [$must, 'numeric', 'between:-90,90'],
             'lng' => [$must, 'numeric', 'between:-180,180'],
             'details' => ['sometimes', 'nullable', 'array'],

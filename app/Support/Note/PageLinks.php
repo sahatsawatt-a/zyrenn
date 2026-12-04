@@ -278,14 +278,15 @@ class PageLinks
      * to: those whose title starts with them first, then the ones changed
      * last.
      *
+     * @param  list<string>|null  $kinds  of KINDS; every one unless said
      * @return list<array{kind: string, ref: string, title: string, folder: string|null}>
      */
-    public static function search(Owner $owner, string $letters, ?Note $except = null, int $limit = 12): array
+    public static function search(Owner $owner, string $letters, ?Note $except = null, int $limit = 12, ?array $kinds = null): array
     {
         $letters = trim($letters);
         $pages = [];
 
-        foreach (array_keys(self::KINDS) as $kind) {
+        foreach ($kinds ?? array_keys(self::KINDS) as $kind) {
             $found = self::among($owner, $kind)
                 ->with('folder')
                 ->when($letters !== '', fn ($query) => $query->whereLike('title', '%'.$letters.'%'))

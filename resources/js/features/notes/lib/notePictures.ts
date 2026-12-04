@@ -1,5 +1,5 @@
 import { shallowReactive } from 'vue';
-import { driveRefOf } from '@/lib/drive';
+import { driveRefOf, smallCopy } from '@/lib/drive';
 
 // A note's Drive pictures, as its page shows them: from a small copy rather
 // than the photo a phone took, each in the room the server says it needs.
@@ -34,15 +34,5 @@ export const pictureSize = (src: string): [number, number] | null =>
  * Thumbnails::PAGE), or the picture itself while that is made. Any other is
  * as it is. Opened full size, edited or printed, it is the original.
  */
-export const pageSource = (src: string): string => {
-    // Only the file's own address: not /drive/files/x/original
-    if (
-        !refOf(src) ||
-        !/\/files\/[A-Za-z0-9]+(?:\?|$)/.test(src) ||
-        src.includes('#')
-    ) {
-        return src;
-    }
-
-    return `${src}${src.includes('?') ? '&' : '?'}as=page`;
-};
+export const pageSource = (src: string): string =>
+    smallCopy(src, 'page', refOf);

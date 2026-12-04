@@ -14,7 +14,9 @@ Press **Save** on the place's card and choose a list: "Want to go", "Clients", "
 
 Lists named with the same word before a colon, such as "Ideas: Cafés" and "Ideas: Food", sit together under one **Ideas** row. Press that row to open or fold them; inside, each list goes by the rest of its name. The eye on the group row shows or hides all of its lists on the map at once. A word only one list starts with stays part of its name.
 
-A saved place keeps a **Note**: the opening hours, who to ask for, the side entrance. The **Note** box is on the card once the place is saved. Rename the place in the name at the top of its card.
+A saved place has a short description: what it is, in a sentence or two. Press **Add a short description** on its card, or the pencil beside the one it has. A long one shows its first lines, with **More** for the rest. Rename the place in the name at the top of its card.
+
+When there is more to say, put it in a note and link the note to the place. Press **Link a note** on the card, find the note by its title and press it. A note named like the place comes first. A place can link to several notes of the same space, up to 10. Press a note on the card to open it, and go back to find the place open again. The **×** beside a note takes the link off. The note itself stays.
 
 ## Photos and videos of the place
 
@@ -22,7 +24,7 @@ A saved place can have photos and videos of its own. Press **Photo / video** amo
 
 Videos come after the photos, and the same arrows go on to them. A video plays right on the card: one from your computer, the Drive or a link to a video file in the app's player, a YouTube video in YouTube's player. Click a photo to see it larger, and swipe on in that view to the videos too. A video can't be the cover: the list and the map show the first photo.
 
-The first photo also shows as a small picture beside the place in **Your places**, and on the map as a round picture over the place's dot once you zoom in close (at the street level, so they don't pile on top of each other). The **Photos** switch at the top of **Your places** turns the pictures on the map off and on; the app remembers your choice on this device.
+The first photo also shows as a small picture beside the place in **Your places**, and on the map as a round picture over the place's dot once you zoom in close (at the street level, so they don't pile on top of each other). These are tiny copies, and only the ones in view are fetched, so a map of hundreds of places stays quick. The **Photos** switch at the top of **Your places** turns the pictures on the map off and on; the app remembers your choice on this device.
 
 In the list of saved places, right-click a place to **Open** it, move it to another list, or **Delete** it. Right-click a list to **Show** or **Hide** it on the map, **Rename** it, or **Delete** it.
 

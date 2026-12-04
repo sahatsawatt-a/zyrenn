@@ -170,7 +170,7 @@ class DriveFileController extends Controller
      * A picture's small copy, when it has one to show. Asked for before it
      * has, it is made by a worker, for the next time.
      *
-     * @param  Thumbnails::GRID|Thumbnails::PAGE  $for
+     * @param  Thumbnails::GRID|Thumbnails::PAGE|Thumbnails::PIN  $for
      */
     private function small(Request $request, DriveFile $file, string $for): ?BinaryFileResponse
     {
@@ -239,12 +239,19 @@ class DriveFileController extends Controller
      * browsers can't play is sent as its copy that they can (PlayableCopy).
      * Downloaded, asked for ?original=1, or fetched by a signed link -- by a
      * service, an editor, a slicer -- it is the file as it came. A picture
-     * asked for ?as=page, as a note shows it, is its small copy.
+     * asked for ?as=page, as a note shows it, or ?as=pin, as a map does, is its
+     * small copy.
      */
     private function send(Request $request, DriveFile $file, bool $signed = false, bool $watched = false): BinaryFileResponse
     {
-        if ($watched && $request->query('as') === Thumbnails::PAGE && ! $request->boolean('download')
-            && ($small = $this->small($request, $file, Thumbnails::PAGE)) !== null) {
+        $as = match ($request->query('as')) {
+            Thumbnails::PAGE => Thumbnails::PAGE,
+            Thumbnails::PIN => Thumbnails::PIN,
+            default => null,
+        };
+
+        if ($watched && $as !== null && ! $request->boolean('download')
+            && ($small = $this->small($request, $file, $as)) !== null) {
             return $small;
         }
 

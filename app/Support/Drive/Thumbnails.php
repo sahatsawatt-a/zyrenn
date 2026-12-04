@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
  * Small copies of a Drive picture, shown rather than the original a phone
  * took -- a few MB fetched for a square a few hundred pixels wide, and over
  * the public address at that: GRID for the Drive's cards, PAGE for a note to
- * show it across. Made once each (WebP, which keeps a PNG's see-through
+ * show it across, PIN for a place on the map. Made once each (WebP, which keeps a PNG's see-through
  * parts), kept as long as its bytes are the same, and stood upright as the
  * camera said it was held.
  *
@@ -24,6 +24,12 @@ final class Thumbnails
 
     /** For a note, across its page. */
     public const PAGE = 'page';
+
+    /** For a place on the map, and in its list: a circle or a square 44 wide. */
+    public const PIN = 'pin';
+
+    /** A pin's shortest side, in pixels: it fills its circle, on a screen of 3. */
+    private const PIN_SIDE = 132;
 
     /** A card's longest side, in pixels: it is about 240 wide, on a screen of 2. */
     private const GRID_SIDE = 480;
@@ -40,35 +46,43 @@ final class Thumbnails
     /** Small enough to show as it is. */
     private const SMALL_BYTES = 150 * 1024;
 
-    /** Whether `$file` is a picture that is shown from a small copy. */
-    public static function wanted(DriveFile $file): bool
+    /** The same for a pin, as a map shows hundreds. */
+    private const SMALL_PIN_BYTES = 12 * 1024;
+
+    /**
+     * Whether `$file` is a picture that is shown from a small copy.
+     *
+     * @param  self::GRID|self::PAGE|self::PIN  $for
+     */
+    public static function wanted(DriveFile $file, string $for = self::GRID): bool
     {
-        return in_array($file->mime, self::MADE_OF, true) && (int) $file->size > self::SMALL_BYTES;
+        return in_array($file->mime, self::MADE_OF, true)
+            && (int) $file->size > ($for === self::PIN ? self::SMALL_PIN_BYTES : self::SMALL_BYTES);
     }
 
     /**
      * Where `$file`'s small copy is on the local disk, if it has been made
      * and is the better one to show.
      *
-     * @param  self::GRID|self::PAGE  $for
+     * @param  self::GRID|self::PAGE|self::PIN  $for
      */
     public static function kept(DriveFile $file, string $for = self::GRID): ?string
     {
         $local = Storage::disk('local');
         $path = self::path($file, $for);
 
-        return self::wanted($file) && $local->exists($path) && $local->size($path) > 0 ? $local->path($path) : null;
+        return self::wanted($file, $for) && $local->exists($path) && $local->size($path) > 0 ? $local->path($path) : null;
     }
 
     /**
      * Whether a small copy is still to be made. Not when one was tried, and
      * the original is the better one to show: an empty file says so.
      *
-     * @param  self::GRID|self::PAGE  $for
+     * @param  self::GRID|self::PAGE|self::PIN  $for
      */
     public static function toMake(DriveFile $file, string $for = self::GRID): bool
     {
-        return self::wanted($file) && ! Storage::disk('local')->exists(self::path($file, $for));
+        return self::wanted($file, $for) && ! Storage::disk('local')->exists(self::path($file, $for));
     }
 
     /**
@@ -76,7 +90,7 @@ final class Thumbnails
      * page's request, which a few dozen large photos at once would hold up.
      * Where it is, or null when the original is to be shown instead.
      *
-     * @param  self::GRID|self::PAGE  $for
+     * @param  self::GRID|self::PAGE|self::PIN  $for
      */
     public static function make(DriveFile $file, string $for = self::GRID): ?string
     {
@@ -98,7 +112,7 @@ final class Thumbnails
     /**
      * `$file`'s small copy, as WebP; null when it can't be made or isn't wanted.
      *
-     * @param  self::GRID|self::PAGE  $for
+     * @param  self::GRID|self::PAGE|self::PIN  $for
      */
     private static function drawn(DriveFile $file, string $for): ?string
     {
@@ -184,12 +198,16 @@ final class Thumbnails
     /**
      * Width and height it is shown at, as it is shaped, and never larger than it is.
      *
-     * @param  self::GRID|self::PAGE  $for
+     * @param  self::GRID|self::PAGE|self::PIN  $for
      * @return array{int, int}
      */
     private static function fitted(int $width, int $height, string $for): array
     {
-        $scale = min(1, $for === self::GRID ? self::GRID_SIDE / max($width, $height) : self::PAGE_WIDTH / $width);
+        $scale = min(1, match ($for) {
+            self::GRID => self::GRID_SIDE / max($width, $height),
+            self::PIN => self::PIN_SIDE / min($width, $height),
+            self::PAGE => self::PAGE_WIDTH / $width,
+        });
 
         return [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
     }

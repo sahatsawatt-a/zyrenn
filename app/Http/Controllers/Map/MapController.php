@@ -24,7 +24,7 @@ class MapController extends Controller
         return Inertia::render('maps/Index', [
             'lists' => $owner->placeLists()->orderBy('sort_order')->orderBy('id')->get()
                 ->map(fn (PlaceList $list) => $list->toMap()),
-            'places' => $owner->places()->with('list:id,ref_id')->orderBy('id')->get()
+            'places' => $owner->places()->with(['list:id,ref_id', Place::NOTES_SHOWN])->orderBy('id')->get()
                 ->map(fn (Place $place) => $place->toMap()),
         ]);
     }

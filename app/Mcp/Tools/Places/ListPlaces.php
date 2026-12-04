@@ -14,7 +14,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsReadOnly;
 
 #[IsReadOnly]
-#[Description('List saved places -- the pins kept on the map, each in a list like "Want to go" -- with where each is, its note, and the rating and hours Google gave when it was looked up. Also every list, with how many places are in it. Optionally narrow to one list, or search names, addresses and notes.')]
+#[Description('List saved places -- the pins kept on the map, each in a list like "Want to go" -- with where each is, its short description ("note"), the "notes" it links to, and the rating and hours Google gave when it was looked up. Also every list, with how many places are in it. Optionally narrow to one list, or search names, addresses and notes.')]
 class ListPlaces extends PlaceTool
 {
     protected function arguments(JsonSchema $schema): array
@@ -52,7 +52,7 @@ class ListPlaces extends PlaceTool
                 ->whereLike('name', "%{$search}%")
                 ->orWhereLike('address', "%{$search}%")
                 ->orWhereLike('note', "%{$search}%")))
-            ->with('list:id,name')
+            ->with(['list:id,name', Place::NOTES_SHOWN])
             ->latest('updated_at')
             ->limit($validated['limit'] ?? 50)
             ->get();

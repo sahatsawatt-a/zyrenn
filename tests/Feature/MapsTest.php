@@ -6,6 +6,7 @@ use App\Events\TripChanged;
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
 use App\Models\Map\Trip;
+use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\Maps\TripDocument;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 class MapsTest extends TestCase
@@ -355,6 +357,44 @@ class MapsTest extends TestCase
         $this->actingAs($user)->patchJson(route('places.update', $place), ['photos' => []])
             ->assertJsonPath('place.photos', [])
             ->assertJsonPath('place.photo', null);
+    }
+
+    public function test_a_place_links_to_notes_of_its_own_space()
+    {
+        $user = User::factory()->create();
+        $place = Place::factory()->for(PlaceList::factory()->for($user), 'list')->create(['note' => 'A garden']);
+        $note = Note::factory()->for($user)->create(['title' => 'Yu Garden']);
+        $other = Note::factory()->for($user)->create(['title' => 'Garden tickets']);
+        $theirs = Note::factory()->create(['title' => 'Garden of somebody else']);
+
+        // Found by a few letters: one's own, and only notes
+        $this->actingAs($user)->getJson(route('places.notes', ['q' => 'garden']))
+            ->assertOk()
+            ->assertJsonCount(2, 'notes')
+            ->assertJsonPath('notes.0.title', 'Garden tickets');
+
+        // In the order given; one that isn't of this space is left out
+        $this->patchJson(route('places.update', $place), ['notes' => [$other->ref_id, $theirs->ref_id, $note->ref_id]])
+            ->assertOk()
+            ->assertJsonPath('place.notes', [
+                ['ref_id' => $other->ref_id, 'title' => 'Garden tickets', 'url' => "/notes/{$other->ref_id}"],
+                ['ref_id' => $note->ref_id, 'title' => 'Yu Garden', 'url' => "/notes/{$note->ref_id}"],
+            ])
+            ->assertJsonPath('place.note', 'A garden');
+
+        // Another change leaves them; the map opens with them, as they are called now
+        $this->patchJson(route('places.update', $place), ['note' => 'An old garden'])->assertJsonCount(2, 'place.notes');
+        $note->update(['title' => 'Yuyuan']);
+        $this->get(route('maps.index'))->assertInertia(fn (AssertableInertia $page) => $page->where('places.0.notes.1.title', 'Yuyuan'));
+
+        // A note deleted, or no longer of this space, is no longer linked to
+        $other->delete();
+        $this->get(route('maps.index'))->assertInertia(fn (AssertableInertia $page) => $page->has('places.0.notes', 1));
+        $note->forceFill(['user_id' => null, 'project_id' => Project::start($user, 'Elsewhere')->id])->save();
+        $this->get(route('maps.index'))->assertInertia(fn (AssertableInertia $page) => $page->has('places.0.notes', 0));
+
+        $this->patchJson(route('places.update', $place), ['notes' => array_fill(0, 11, 'x')])->assertUnprocessable();
+        $this->actingAs(User::factory()->create())->patchJson(route('places.update', $place), ['notes' => []])->assertForbidden();
     }
 
     public function test_a_place_has_videos_after_its_photos()

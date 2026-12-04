@@ -24,6 +24,7 @@ import type { PickedMedia } from '@/components/media/MediaPickerDialog.vue';
 import VideoPlayer from '@/components/media/VideoPlayer.vue';
 import { useMediaViewer } from '@/composables/useMediaViewer';
 import type { ViewerItem } from '@/composables/useMediaViewer';
+import { smallCopy } from '@/lib/drive';
 import { amapPlaceLink, openedInApp } from '@/lib/amap';
 import { nameIn, nameLanguage, otherNames } from '@/lib/placeNames';
 import type { PlaceNames } from '@/lib/placeNames';
@@ -40,10 +41,11 @@ import {
 import type { Candidate, PlaceInfo } from '@/lib/maps';
 import { namesOf, placeInfo } from '@/lib/maps';
 import { readHours, WEEKDAYS } from '@/features/maps/lib/hours';
+import PlaceAbout from './PlaceAbout.vue';
 import type { PlaceStore } from '@/features/maps/composables/usePlaceStore';
 
 // One place, however it was found. Not saved: save it to a list. Saved:
-// rename it, note it, move it to another list, or forget it. Either way,
+// rename it, describe it, link its notes, move it to another list, or forget it. Either way,
 // Google's hours and rating when asked for -- and kept, once saved.
 
 const props = defineProps<{
@@ -327,7 +329,7 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
                 @click="viewPhoto"
             >
                 <img
-                    :src="shown.src"
+                    :src="smallCopy(shown.src, 'page')"
                     :alt="place.name"
                     referrerpolicy="no-referrer"
                     class="h-44 w-full object-cover"
@@ -564,6 +566,13 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
             </DropdownMenu>
         </div>
 
+        <PlaceAbout
+            v-if="saved"
+            :place="saved"
+            :store="store"
+            :editable="editable"
+        />
+
         <!-- Google's details: hours, rating, photo -->
         <section
             class="space-y-3 rounded-lg border p-3 text-sm"
@@ -676,22 +685,6 @@ const today = WEEKDAYS[(new Date().getDay() + 6) % 7];
                 </div>
             </template>
         </section>
-
-        <label v-if="saved" class="block space-y-1">
-            <span class="text-muted-foreground text-xs">Note</span>
-            <textarea
-                :value="saved.note"
-                rows="3"
-                :readonly="!editable"
-                class="bg-background focus-visible:ring-ring/50 dark:bg-input/30 w-full resize-none rounded-md border px-2.5 py-2 text-sm outline-none focus-visible:ring-[3px]"
-                placeholder="Opening hours, who to ask for, the side entrance…"
-                @change="
-                    store.update(saved.ref_id, {
-                        note: ($event.target as HTMLTextAreaElement).value,
-                    })
-                "
-            />
-        </label>
 
         <dl class="space-y-2 text-sm">
             <div v-if="place.address">

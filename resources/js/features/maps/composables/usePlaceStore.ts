@@ -15,6 +15,18 @@ import {
 // that fails says so. Which lists are hidden is the viewer's own choice, kept
 // in this browser -- it isn't something to share.
 
+// Changed since the page was sent: gone back to -- from one of a place's notes
+// -- the browser shows the page as it was sent then, so it is asked again
+let changed = false;
+
+/** Whether the page's places may be older than what was kept; asked once. */
+export const placesAreOld = () => {
+    const old = changed;
+    changed = false;
+
+    return old;
+};
+
 export function usePlaceStore(initial: {
     lists: PlaceList[];
     places: SavedPlace[];
@@ -69,6 +81,7 @@ export function usePlaceStore(initial: {
     /** Runs a save, keeping its failure to show. */
     async function run<T>(save: () => Promise<T>): Promise<T | null> {
         error.value = '';
+        changed = true;
 
         try {
             return await save();
@@ -150,6 +163,17 @@ export function usePlaceStore(initial: {
             return saved;
         });
     };
+
+    /** The notes a place links to, by ref_id, in order: shown once kept. */
+    const linkNotes = (ref: string, notes: string[]) =>
+        run(async () => {
+            const { place: saved } = await updatePlace(ref, { notes });
+            places.value = places.value.map((each) =>
+                each.ref_id === ref ? saved : each,
+            );
+
+            return saved;
+        });
 
     const remove = (ref: string) => {
         places.value = places.value.filter((each) => each.ref_id !== ref);
@@ -292,6 +316,7 @@ export function usePlaceStore(initial: {
         addList,
         save,
         update,
+        linkNotes,
         remove,
         renameList,
         restyleList,

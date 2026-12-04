@@ -24,7 +24,7 @@ class MakeThumbnail implements ShouldBeUnique, ShouldQueue
     /** Asked again and again while it waits, made once. */
     public int $uniqueFor = 600;
 
-    /** @param  Thumbnails::GRID|Thumbnails::PAGE  $for */
+    /** @param  Thumbnails::GRID|Thumbnails::PAGE|Thumbnails::PIN  $for */
     public function __construct(public int $fileId, public string $for = Thumbnails::GRID) {}
 
     public function uniqueId(): string

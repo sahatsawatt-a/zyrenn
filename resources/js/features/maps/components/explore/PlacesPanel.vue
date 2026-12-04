@@ -28,6 +28,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { smallCopy } from '@/lib/drive';
 import type { SavedPlace } from '@/lib/maps';
 import type { PlaceStore } from '@/features/maps/composables/usePlaceStore';
 
@@ -398,7 +399,7 @@ const upload = async (event: Event) => {
                         </div>
                         <img
                             v-if="place.photo"
-                            :src="place.photo"
+                            :src="smallCopy(place.photo, 'pin')"
                             alt=""
                             loading="lazy"
                             referrerpolicy="no-referrer"

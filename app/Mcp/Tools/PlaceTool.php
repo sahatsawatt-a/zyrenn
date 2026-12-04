@@ -4,6 +4,7 @@ namespace App\Mcp\Tools;
 
 use App\Models\Map\Place;
 use App\Models\Map\PlaceList;
+use App\Models\Note\Note;
 use App\Models\Owner;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
@@ -63,7 +64,7 @@ abstract class PlaceTool extends ScopedTool
     }
 
     /**
-     * A place as a tool answers with it: where it is, its note, and the
+     * A place as a tool answers with it: where it is, its note and the notes it links to, and the
      * rating and hours Google gave when it was looked up on the map.
      *
      * @return array<string, mixed>
@@ -79,6 +80,7 @@ abstract class PlaceTool extends ScopedTool
             'address' => $place->address,
             'kind' => $place->kind,
             'note' => $place->note,
+            'notes' => array_map(fn (Note $note) => ['ref_id' => $note->ref_id, 'title' => $note->title], $place->notesHere()) ?: null,
             'lat' => $place->lat,
             'lng' => $place->lng,
             'photo' => $place->photo,

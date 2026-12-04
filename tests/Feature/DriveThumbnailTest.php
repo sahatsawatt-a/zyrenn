@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Models\Drive\DriveFile;
+use App\Models\Map\Place;
+use App\Models\Map\PlaceList;
 use App\Models\User;
 use App\Support\Drive\Thumbnails;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -133,6 +135,23 @@ class DriveThumbnailTest extends TestCase
         $this->assertCount(2, Storage::disk('local')->files('drive-thumbs'));
         DriveFile::withTrashed()->whereKey($file->id)->first()->forceDelete();
         $this->assertCount(0, Storage::disk('local')->files('drive-thumbs'));
+    }
+
+    public function test_a_place_on_the_map_shows_its_photo_by_a_tiny_copy_made_when_it_is_given()
+    {
+        $file = $this->file('Beach.jpg', 'image/jpeg', $this->photo(1600, 800));
+        $place = Place::factory()->for(PlaceList::factory()->for($this->user), 'list')->create(['photo' => "/drive/files/{$file->ref_id}"]);
+
+        // Made already: never the photo itself, hundreds of them on one map
+        $small = $this->actingAs($this->user)->get(route('drive.files.show', ['file' => $file, 'as' => 'pin']))->assertOk()->assertHeader('Content-Type', 'image/webp');
+        $size = getimagesizefromstring((string) file_get_contents($small->getFile()->getPathname()));
+        $this->assertSame([264, 132], [$size[0], $size[1]]);
+
+        // One too light for the Drive's cards to have a copy of still has one here
+        $light = $this->file('Light.jpg', 'image/jpeg', $this->photo(300, 300));
+        $this->assertFalse(Thumbnails::wanted($light));
+        $place->update(['photo' => "/drive/files/{$light->ref_id}"]);
+        $this->assertNotNull(Thumbnails::kept($light, Thumbnails::PIN));
     }
 
     public function test_a_copy_no_smaller_than_the_picture_is_not_tried_again()

@@ -16,6 +16,7 @@ use App\Mcp\Tools\Trips\ListTrips;
 use App\Mcp\Tools\Trips\UpdateTrip;
 use App\Models\Map\Place;
 use App\Models\Map\Trip;
+use App\Models\Note\Note;
 use App\Models\Project;
 use App\Models\User;
 use App\Support\Maps\TripDocument;
@@ -426,6 +427,16 @@ class McpTripsTest extends TestCase
                 ->where('videos', ['https://youtu.be/dQw4w9WgXcQ'])
                 ->etc());
         $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'videos' => ['ftp://example.com/a.mp4']])->assertHasErrors();
+
+        // The notes that say more, by title or ref_id; one not found is said
+        $note = Note::factory()->for($user)->create(['title' => 'Yu Garden, inside']);
+        $server->tool(SavePlace::class, ['ref_id' => $garden->ref_id, 'notes' => ['yu garden, inside', 'Nothing called this']])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json
+                ->where('notes', [['ref_id' => $note->ref_id, 'title' => 'Yu Garden, inside']])
+                ->where('notes_not_found', ['Nothing called this'])
+                ->etc());
+        $server->tool(ListPlaces::class, ['search' => 'Yu Garden'])
+            ->assertStructuredContent(fn (AssertableJson $json) => $json->where('places.0.notes.0.ref_id', $note->ref_id)->etc());
 
         $server->tool(SavePlace::class, ['name' => 'No coordinates'])->assertHasErrors();
         $server->tool(DeletePlace::class, ['ref_id' => $garden->ref_id])->assertOk();

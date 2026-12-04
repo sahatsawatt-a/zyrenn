@@ -20,7 +20,9 @@ the map: a picture in the same Drive (upload it with upload-file or request-uplo
 "project", and pass the "url" it answers), or an https link; "" takes it off. "photos" gives it
 several, in order, swiped through on its card; the first is the one shown in its list and on the map.
 "videos" gives it videos, played on its card after the photos: each a video in the same Drive, an
-https link to a video file, or a YouTube link; [] for none.
+https link to a video file, or a YouTube link; [] for none. Its "note" is a short description: what it
+is, in a sentence or two. What there is more to say goes in a note (create-note, with the same
+"project"), which "notes" links it to.
 TEXT)]
 class SavePlace extends PlaceTool
 {
@@ -33,7 +35,8 @@ class SavePlace extends PlaceTool
             'lng' => $schema->number()->min(-180)->max(180),
             'address' => $schema->string()->max(300),
             'kind' => $schema->string()->max(120)->description('What sort of place, e.g. "restaurant".'),
-            'note' => $schema->string()->max(5000),
+            'note' => $schema->string()->max(5000)->description('What it is, in a sentence or two.'),
+            'notes' => $schema->array()->max(Place::MOST_NOTES)->items($schema->string()->max(255))->description('The notes that say more, in order, each by its ref_id or title; replaces those it has, [] for none.'),
             'list' => $schema->string()->max(80)->description('The list to keep it in, by name or ref_id.'),
             'photo' => $schema->string()->max(2048)->description('Its photo: "/drive/files/<ref_id>" from the same Drive, or an https link; "" for none.'),
             'photos' => $schema->array()->items($schema->string()->max(2048))->description('All its photos, in order, each as "photo" is written (the first shows on the map); [] for none. Replaces "photo".'),
@@ -56,6 +59,8 @@ class SavePlace extends PlaceTool
             'address' => ['sometimes', 'nullable', 'string', 'max:300'],
             'kind' => ['sometimes', 'nullable', 'string', 'max:120'],
             'note' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'notes' => ['sometimes', 'nullable', 'array', 'max:'.Place::MOST_NOTES],
+            'notes.*' => ['string', 'max:255'],
             'list' => ['sometimes', 'nullable', 'string', 'max:80'],
             'photo' => ['sometimes', 'nullable', 'string', 'max:2048', 'regex:'.Place::PHOTO],
             'photos' => ['sometimes', 'nullable', 'array', 'max:'.Place::MOST_PHOTOS],
@@ -97,7 +102,12 @@ class SavePlace extends PlaceTool
         }
 
         $place->fill($values)->save();
+        $missing = array_key_exists('notes', $validated) ? $place->linkNotes(array_values($validated['notes'] ?? []), $owner) : [];
 
-        return Response::structured([...$this->described($place->load('list:id,name')), 'url' => OwnerUrl::to($owner, 'maps.index')]);
+        return Response::structured([
+            ...$this->described($place->load(['list:id,name', Place::NOTES_SHOWN])),
+            ...($missing === [] ? [] : ['notes_not_found' => $missing]),
+            'url' => OwnerUrl::to($owner, 'maps.index'),
+        ]);
     }
 }

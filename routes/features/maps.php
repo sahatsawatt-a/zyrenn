@@ -18,6 +18,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('place-lists', [PlaceListController::class, 'index'])->name('place-lists.index');
         Route::post('place-lists', [PlaceListController::class, 'store'])->name('place-lists.store');
         Route::get('places/pick', [PlaceController::class, 'pick'])->name('places.pick');
+        Route::get('places/notes', [PlaceController::class, 'notes'])->name('places.notes');
         Route::post('places', [PlaceController::class, 'store'])->name('places.store');
 
         Route::get('trips/pick', [TripController::class, 'pick'])->name('trips.pick');
