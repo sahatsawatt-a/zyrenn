@@ -19,7 +19,8 @@ OpenStreetMap: a "leg" between each two places, with its steps -- the walk to a 
 line, towards where, from and to, how many stops), each change, and the exit to leave by. search-places
 finds a place's "lat" and "lng". Minutes are estimates, not a timetable: first and last trains and
 fares aren't known, so say so when it matters. "on_foot" is the minutes walking the whole way would
-take. To keep a leg on a trip, give its "minutes" and "ride_note" to update-trip's "set_rides", "mode":
+take. Between just two places, "other_ways" are the routes worth taking instead -- by other lines
+or to another station near -- slower by little or with less walking. To keep a leg on a trip, give its "minutes" and "ride_note" to update-trip's "set_rides", "mode":
 "metro". A city asked about for the first time takes up to a minute to fetch: "state" is then
 "fetching", and asking again gets it.
 TEXT)]
@@ -48,11 +49,13 @@ class GetMetroRoute extends UserTool
 
         $places = array_values(array_map(fn (array $place) => ['lat' => (float) $place['lat'], 'lng' => (float) $place['lng']], $validated['places']));
         $until = now()->addSeconds($validated['wait'] ?? 60);
-        $way = MetroWay::through($places);
+        // Between two places, with the others there are
+        $ask = fn () => count($places) === 2 ? MetroWay::choices($places[0], $places[1]) : MetroWay::through($places);
+        $way = $ask();
 
         while ($way['state'] === 'fetching' && now()->lt($until)) {
             Sleep::for(2)->seconds();
-            $way = MetroWay::through($places);
+            $way = $ask();
         }
 
         return match ($way['state']) {
@@ -60,6 +63,7 @@ class GetMetroRoute extends UserTool
                 'state' => 'ready',
                 'minutes' => $way['minutes'],
                 'legs' => array_map(self::leg(...), $way['legs']),
+                ...(count($way['choices'] ?? []) > 1 ? ['other_ways' => array_map(self::leg(...), array_slice($way['choices'], 1))] : []),
             ]),
             'fetching' => Response::structured(['state' => 'fetching', 'message' => 'This city\'s metro is still being fetched. Ask again in a moment.']),
             default => Response::error((string) ($way['message'] ?? 'The metro couldn\'t be looked up just now.')),

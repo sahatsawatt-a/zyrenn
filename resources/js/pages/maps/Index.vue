@@ -128,6 +128,7 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
         id: 'route-casing',
         type: 'line',
         source: 'route',
+        filter: ['!=', ['get', 'inside'], true],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
             'line-color': '#ffffff',
@@ -154,13 +155,30 @@ const addLayers = (made: MapLibreMap, dark: boolean) => {
         id: 'route-walk',
         type: 'line',
         source: 'route',
-        filter: ['==', ['get', 'walk'], true],
+        filter: [
+            'all',
+            ['==', ['get', 'walk'], true],
+            ['!=', ['get', 'inside'], true],
+        ],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
             'line-color': '#334155',
             'line-width': 4,
             'line-dasharray': [0.4, 1.6],
             'line-opacity': faint(1, 0.3),
+        },
+    });
+    // In the station, from the platform to the exit: under the streets
+    made.addLayer({
+        id: 'route-inside',
+        type: 'line',
+        source: 'route',
+        filter: ['==', ['get', 'inside'], true],
+        paint: {
+            'line-color': '#64748b',
+            'line-width': 2,
+            'line-dasharray': [1.5, 1.5],
+            'line-opacity': faint(0.7, 0.2),
         },
     });
     // The ride's line number along it, as on the metro's own lines

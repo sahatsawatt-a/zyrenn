@@ -49,7 +49,8 @@ class MetroController extends Controller
     }
 
     /**
-     * The way through some places by metro: walks, rides and changes.
+     * The way through some places by metro: walks, rides and changes. Between
+     * two, the others worth taking too, when asked for its "choices".
      */
     public function route(Request $request): JsonResponse
     {
@@ -57,10 +58,17 @@ class MetroController extends Controller
             'stops' => ['required', 'array', 'min:2', 'max:'.MetroWay::MOST_STOPS],
             'stops.*.lat' => ['required', 'numeric', 'between:-90,90'],
             'stops.*.lng' => ['required', 'numeric', 'between:-180,180'],
+            'lines' => ['sometimes', 'array', 'max:10'],
+            'lines.*' => ['string', 'max:20'],
+            'choices' => ['sometimes', 'boolean'],
         ]);
 
         $stops = array_values(array_map(fn (array $stop) => ['lat' => (float) $stop['lat'], 'lng' => (float) $stop['lng']], $data['stops']));
 
-        return response()->json(MetroWay::through($stops));
+        if (($data['choices'] ?? false) && count($stops) === 2) {
+            return response()->json(MetroWay::choices($stops[0], $stops[1]));
+        }
+
+        return response()->json(MetroWay::through($stops, array_values($data['lines'] ?? [])));
     }
 }

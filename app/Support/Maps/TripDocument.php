@@ -22,7 +22,7 @@ namespace App\Support\Maps;
  *
  * A place (a stop, a hotel, an airport) is {id, name, address, kind, lat,
  * lng, minutes, cost, note}, with `hours` once looked up, `rest` for a
- * rest ("here" or "hotel"), `at` when it is set for a time ("HH:MM"), and `placeRef` when it is one of the owner's
+ * rest ("here" or "hotel"), `at` when it is set for a time ("HH:MM") and `until` when that is the start of a while, and `placeRef` when it is one of the owner's
  * saved places -- the rest of it then a copy of that place (PlaceRefs). Times are local, YYYY-MM-DDTHH:MM or HH:MM.
  */
 class TripDocument
@@ -37,7 +37,10 @@ class TripDocument
 
     public const TRAVEL_MODES = ['pedestrian', 'auto', 'bicycle'];
 
-    public const LEG_MODES = ['metro', 'bus', 'taxi', 'train', 'walk', 'other'];
+    public const LEG_MODES = ['metro', 'bus', 'taxi', 'train', 'walk', 'cycle', 'other'];
+
+    /** The most other ways a ride keeps to go back to. */
+    public const MAX_OTHER_WAYS = 10;
 
     /** The longest note a ride typed in by hand keeps, in letters. */
     public const MAX_RIDE_NOTE = 200;
@@ -241,12 +244,17 @@ class TripDocument
                 continue;
             }
 
-            $legs[$key] = [
-                'mode' => in_array($leg['mode'] ?? null, self::LEG_MODES, true) ? $leg['mode'] : 'other',
-                'minutes' => self::minutes($leg['minutes'] ?? 0),
-                'cost' => self::money($leg['cost'] ?? 0),
-                'note' => self::text($leg['note'] ?? '', self::MAX_RIDE_NOTE),
-            ];
+            $way = self::way($leg);
+            // The other ways there, as typed in: kept to go back to, one of
+            // each -- by metro, one of each route
+            $others = [];
+
+            foreach (self::listOf($leg['others'] ?? [], self::MAX_OTHER_WAYS, fn (array $other) => self::way($other)) as $other) {
+                $others[self::wayName($other)] = $other;
+            }
+
+            unset($others[self::wayName($way)]);
+            $legs[$key] = [...$way, ...($others === [] ? [] : ['others' => array_values($others)])];
         }
 
         return [
@@ -256,6 +264,30 @@ class TripDocument
             'stops' => self::listOf($day['stops'] ?? [], self::MAX_STOPS, fn (array $stop) => self::place($stop)),
             'legs' => (object) $legs,
         ];
+    }
+
+    /**
+     * A way between two places, as it is typed in.
+     *
+     * @param  array<string, mixed>  $way
+     * @return array{mode: string, minutes: int, cost: float, note: string}
+     */
+    private static function way(array $way): array
+    {
+        return [
+            'mode' => in_array($way['mode'] ?? null, self::LEG_MODES, true) ? $way['mode'] : 'other',
+            'minutes' => self::minutes($way['minutes'] ?? 0),
+            'cost' => self::money($way['cost'] ?? 0),
+            'note' => self::text($way['note'] ?? '', self::MAX_RIDE_NOTE),
+        ];
+    }
+
+    /**
+     * @param  array{mode: string, minutes: int, cost: float, note: string}  $way
+     */
+    private static function wayName(array $way): string
+    {
+        return $way['mode'] === 'metro' ? "metro {$way['note']}" : $way['mode'];
     }
 
     /**
@@ -292,6 +324,8 @@ class TripDocument
             'currency' => self::text($place['currency'] ?? '', 8) ?: null,
             // A time it is set for, "HH:MM" (a booking): the day waits for it
             'at' => self::clock($place['at'] ?? null),
+            // ...until when, for a booking that can be come to over a while
+            'until' => self::clock($place['at'] ?? null) === null ? null : self::clock($place['until'] ?? null),
             // The saved place it is, when it is one (once called savedId): see PlaceRefs
             'placeRef' => self::ref($place['placeRef'] ?? $place['savedId'] ?? null),
             'hours' => array_key_exists('hours', $place) ? self::hours($place['hours']) : false,

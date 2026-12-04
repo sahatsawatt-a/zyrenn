@@ -105,7 +105,7 @@ export interface Route {
      * One per pair of stops in a row; `start` is where it begins in `line`
      * (missing from routes kept before it was).
      */
-    legs: { km: number; seconds: number; start?: number }[];
+    legs: { km: number; seconds: number; start?: number; ferry?: boolean }[];
     /** The way to go, as [lng, lat] pairs. */
     line: [number, number][];
     steps: {

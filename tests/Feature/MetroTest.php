@@ -10,7 +10,9 @@ use App\Support\Maps\Metro;
 use App\Support\Maps\MetroRouter;
 use App\Support\Maps\Overpass;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -148,6 +150,143 @@ class MetroTest extends TestCase
         $this->assertSame($route['minutes'], array_sum(array_column($steps, 'minutes')) + 3 + 2 + 2, 'wait, in and out of the stations');
     }
 
+    public function test_the_walks_go_along_the_streets()
+    {
+        $this->fakeOverpass();
+        $this->warmUp();
+
+        $ask = fn () => $this->actingAs(User::factory()->create())->postJson(route('map-services.metro.route'), ['stops' => [
+            ['lat' => self::LAT, 'lng' => self::LNG - 0.004],
+            ['lat' => self::LAT + 0.033, 'lng' => self::LNG + 0.022],
+        ]])->assertOk()->json();
+
+        // With no answer from the walking router, as the crow flies
+        $straight = $ask();
+        $this->assertCount(3, $straight['legs'][0]['steps'][0]['line']);
+
+        // Round two corners, 420 m and 6 minutes each
+        $corner = [self::LNG - 0.003, self::LAT + 0.001];
+        Http::swap(new Factory);
+        Http::fake(['*/route' => fn (Request $request) => Http::response(['trip' => [
+            'summary' => ['length' => 0.42, 'time' => 360],
+            'legs' => [['summary' => ['length' => 0.42, 'time' => 360], 'shape' => $this->encoded([[$request['locations'][0]['lon'], $request['locations'][0]['lat']], $corner, [$request['locations'][1]['lon'], $request['locations'][1]['lat']]])]],
+        ]])]);
+        $route = $ask();
+        [$in, $out] = [$route['legs'][0]['steps'][0], $route['legs'][0]['steps'][4]];
+
+        $this->assertSame([420, 6], [$in['metres'], $in['minutes']]);
+        // From the place, round the corner, to the entrance and on to the platform
+        $this->assertEqualsWithDelta([self::LNG - 0.004, self::LAT], $in['line'][0], 1e-6);
+        $this->assertEqualsWithDelta($corner, $in['line'][2], 1e-6);
+        $this->assertEqualsWithDelta([self::LNG, self::LAT], end($in['line']), 1e-6);
+        $this->assertEqualsWithDelta([self::LNG + 0.022, self::LAT + 0.033], end($out['line']), 1e-6);
+
+        // On the streets from the place to the entrance; the rest is in the station
+        $this->assertSame([[0, 4], [1, 5]], [$in['street'], $out['street']]);
+        $this->assertSame([[0, 1], [1, 2]], [$straight['legs'][0]['steps'][0]['street'], $straight['legs'][0]['steps'][4]['street']]);
+
+        // The way takes as much longer as its walks do
+        $walked = fn (array $way) => $way['legs'][0]['steps'][0]['minutes'] + $way['legs'][0]['steps'][4]['minutes'];
+        $this->assertSame($walked($route) - $walked($straight), $route['minutes'] - $straight['minutes']);
+        $this->assertSame($route['minutes'], $route['legs'][0]['minutes']);
+
+        // One that goes a long way round is not believed
+        Cache::flush();
+        Http::swap(new Factory);
+        Http::fake(['*/route' => Http::response(['trip' => ['summary' => ['length' => 9, 'time' => 6000], 'legs' => [['summary' => ['length' => 9, 'time' => 6000], 'shape' => $this->encoded([$corner, $corner])]]]])]);
+        $this->assertSame($straight['legs'][0]['steps'][0]['line'], $ask()['legs'][0]['steps'][0]['line']);
+    }
+
+    public function test_a_route_keeps_to_the_lines_asked_for_where_they_go_that_way()
+    {
+        $this->fakeOverpass();
+        $this->warmUp();
+
+        $ask = fn (array $lines, float $north) => $this->actingAs(User::factory()->create())->postJson(route('map-services.metro.route'), ['lines' => $lines, 'stops' => [
+            ['lat' => self::LAT + 0.001, 'lng' => self::LNG + 0.019], // by Cross
+            ['lat' => self::LAT + $north, 'lng' => self::LNG + 0.012],
+        ]])->assertOk()->json();
+        $lines = fn (array $route) => array_column(array_column(array_filter($route['legs'][0]['steps'] ?? [], fn (array $step) => $step['kind'] === 'ride'), 'line'), 'id');
+
+        // Near both lines, by the one asked for
+        $this->assertSame(['1'], $lines($ask(['1'], 0.001)));
+        $this->assertSame(['2'], $lines($ask(['2'], 0.012)));
+        // One that doesn't run here: the quickest, as if none was asked for
+        $this->assertSame($lines($ask([], 0.001)), $lines($ask(['99'], 0.001)));
+    }
+
+    public function test_between_two_places_each_route_worth_taking_is_there_to_choose()
+    {
+        // From Home, Line 1 runs east to North, Line 2 to South, both a walk
+        // from the place; Line 3 to North by way of somewhere far off
+        $at = fn (float $east, float $north) => [self::LNG + $east, self::LAT + $north];
+        $station = fn (string $id, array $point) => ['id' => $id, 'name' => $id, 'lat' => $point[1], 'lng' => $point[0]];
+        $line = fn (string $id, array $stops) => ['id' => $id, 'label' => "Line {$id}", 'colour' => '#E3002B', 'shape' => [], 'routes' => [
+            ['towards' => end($stops), 'stops' => $stops], ['towards' => $stops[0], 'stops' => array_reverse($stops)],
+        ]];
+        $router = new MetroRouter([[
+            'key' => 'test',
+            'stations' => [$station('Home', $at(0, 0)), $station('North', $at(0.1, 0.004)), $station('South', $at(0.1, -0.006)), $station('Far', $at(0.05, 0.2))],
+            'exits' => [],
+            'lines' => [$line('1', ['Home', 'North']), $line('2', ['Home', 'South']), $line('3', ['Home', 'Far', 'North'])],
+        ]]);
+        $said = fn (array $legs) => array_map(function (array $leg) {
+            $ride = array_values(array_filter($leg['steps'], fn (array $step) => $step['kind'] === 'ride'))[0];
+
+            return [$ride['line']['id'], $ride['from']['name'], $ride['to']['name']];
+        }, $legs);
+        [$home, $place] = [['lat' => self::LAT, 'lng' => self::LNG], ['lat' => self::LAT, 'lng' => self::LNG + 0.1]];
+
+        // The quickest first, the same there and back, and none far slower
+        $this->assertSame([['1', 'Home', 'North'], ['2', 'Home', 'South']], $said($router->choices($home, $place)));
+        $this->assertSame([['1', 'North', 'Home'], ['2', 'South', 'Home']], $said($router->choices($place, $home)));
+        $this->assertSame([], $router->choices($home, ['lat' => self::LAT + 1, 'lng' => self::LNG]));
+    }
+
+    public function test_the_page_is_given_the_choices_when_it_asks()
+    {
+        $this->fakeOverpass();
+        $this->warmUp();
+        $ask = fn (array $more) => $this->actingAs(User::factory()->create())->postJson(route('map-services.metro.route'), [...$more, 'stops' => [
+            ['lat' => self::LAT, 'lng' => self::LNG - 0.002],
+            ['lat' => self::LAT + 0.032, 'lng' => self::LNG + 0.021],
+        ]])->assertOk()->assertJsonPath('state', 'ready');
+
+        $ask([])->assertJsonMissingPath('choices');
+        $asked = $ask(['choices' => true])->assertJsonCount(1, 'legs')->assertJsonCount(1, 'choices');
+        $this->assertSame($asked->json('legs.0'), $asked->json('choices.0'));
+        $this->assertSame($asked->json('minutes'), $asked->json('legs.0.minutes'));
+    }
+
+    /**
+     * Points as Valhalla writes a line: each the step from the last, to six places.
+     *
+     * @param  list<array{float, float}>  $points
+     */
+    private function encoded(array $points): string
+    {
+        $said = '';
+        $last = [0, 0];
+
+        foreach ($points as [$lng, $lat]) {
+            foreach ([$lat, $lng] as $axis => $value) {
+                $now = (int) round($value * 1e6);
+                $step = $now - $last[$axis];
+                $last[$axis] = $now;
+                $step = $step < 0 ? ~($step << 1) : $step << 1;
+
+                while ($step >= 0x20) {
+                    $said .= chr((0x20 | ($step & 0x1F)) + 63);
+                    $step >>= 5;
+                }
+
+                $said .= chr($step + 63);
+            }
+        }
+
+        return $said;
+    }
+
     public function test_over_mcp_a_route_is_told_in_words_with_a_note_for_a_trip()
     {
         $this->fakeOverpass();
@@ -201,6 +340,30 @@ class MetroTest extends TestCase
         ]);
 
         $this->assertSame('Line 13 to Wuning Road, Line 14 to Yuyuan Garden; exit 7', $short);
+    }
+
+    public function test_a_ride_keeps_to_one_track_where_each_way_has_its_own()
+    {
+        // Two tracks 20 m apart, never joined, with a bend between the stations:
+        // Alpha is mapped on the one, Beta on the other, Cross on the first
+        $at = fn (float $east, float $north) => [self::LNG + $east, self::LAT + $north];
+        $track = fn (float $aside) => [$at(0, $aside), $at(0.005, 0.004 + $aside), $at(0.01, $aside), $at(0.015, 0.004 + $aside), $at(0.02, $aside)];
+        $station = fn (string $id, array $point) => ['id' => $id, 'name' => $id, 'lat' => $point[1], 'lng' => $point[0], 'platforms' => [['1', ...$point]]];
+        $router = new MetroRouter([[
+            'key' => 'test',
+            'stations' => [$station('Alpha', $at(0, 0)), $station('Beta', $at(0.01, 0.0002)), $station('Cross', $at(0.02, 0))],
+            'exits' => [],
+            'lines' => [['id' => '1', 'label' => 'Line 1', 'colour' => '#E3002B', 'routes' => [['towards' => 'Cross', 'stops' => ['Alpha', 'Beta', 'Cross']]], 'shape' => [$track(0), $track(0.0002)]]],
+        ]]);
+
+        $ride = $router->route([['lat' => self::LAT, 'lng' => self::LNG], ['lat' => self::LAT, 'lng' => self::LNG + 0.02]])['legs'][0]['steps'][1];
+
+        // By both bends, on the same track all the way
+        $this->assertSame('ride', $ride['kind']);
+        $this->assertContains($at(0.005, 0.004), $ride['path']);
+        $this->assertContains($at(0.015, 0.004), $ride['path']);
+        $this->assertNotContains($at(0.005, 0.0042), $ride['path']);
+        $this->assertSame($at(0.02, 0), end($ride['path']));
     }
 
     public function test_a_line_mapped_one_way_is_ridden_back_too()

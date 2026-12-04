@@ -687,12 +687,12 @@ try {
     await page
         .waitForFunction(
             async () =>
-                /by car/.test(
+                /Taxi/.test(
                     document.querySelector('[data-test="timeline"]')
                         ?.innerText ?? '',
                 ) &&
                 (await window.__trip.map().getSource('trip-lines').getData())
-                    .features.length === 5,
+                    .features.length >= 5,
             null,
             { timeout: 60000, polling: 500 },
         )
@@ -701,7 +701,7 @@ try {
     check(
         'day 1 lands, rides in by car, checks in and rests',
         /Land at Shanghai Pudong/.test(landing) &&
-            /by car/.test(landing) &&
+            /Taxi/.test(landing) &&
             /Check in at Hotel near People's Square/.test(landing) &&
             /Rest after the flight/.test(landing),
     );
@@ -719,13 +719,20 @@ try {
         return {
             stops: (await map.getSource('trip-stops').getData()).features
                 .length,
-            lines: (await map.getSource('trip-lines').getData()).features
-                .length,
+            lines: (
+                await map.getSource('trip-lines').getData()
+            ).features.filter((line) => !line.properties.inside).length,
+            // Each leg is drawn on its own
+            legs: window.__trip.plan.trip.days.flatMap((day) =>
+                window.__trip.plan
+                    .timelineOf(day.id)
+                    .rows.filter((row) => row.kind === 'leg'),
+            ).length,
         };
     });
     check(
         'the map numbers every stop and draws each day’s way and the airport rides',
-        onMap.stops === 8 && onMap.lines === 5,
+        onMap.stops === 8 && onMap.lines === onMap.legs,
         JSON.stringify(onMap),
     );
     await page.screenshot({ path: `${SHOTS}/trip-day1.png` });
@@ -744,12 +751,10 @@ try {
     await byTest('leg-cost').fill('4');
     await byTest('leg-note').fill('Line 2');
     await byTest('leg-save').click();
-    const typed = await byTest('leg-manual')
-        .innerText()
-        .catch(() => '');
+    const typed = (await leg.innerText().catch(() => '')).replace(/\s+/g, ' ');
     check(
         'a leg can be typed in -- Metro, minutes, fare and line',
-        /20 min metro · ¥4 · Line 2/.test(typed),
+        /Metro 20 min ¥4 .*Line 2/.test(typed),
         typed,
     );
     check(
@@ -795,8 +800,8 @@ try {
     const arriveOf = async () =>
         (await third.locator('span.w-11').innerText()).split('\n')[0].trim();
     const lineOf = async () =>
-        (await third.locator('[data-test="stop-hours"]').count())
-            ? await third.locator('[data-test="stop-hours"]').innerText()
+        (await third.locator('[data-test="gap"]').count())
+            ? await third.locator('[data-test="gap"]').innerText()
             : '';
     const setFor = async (time) => {
         await third.locator('[data-test="stop-edit"]').click();
@@ -830,23 +835,33 @@ try {
             }
         });
     }
+    // (the drag above asked for its routes before they were listened for)
     const wayBack = () =>
-        until(() => routing === 0 && Date.now() - lastRoute > 1500, {
-            timeout: 30000,
-        }).catch(() => {});
+        until(
+            async () =>
+                routing === 0 &&
+                Date.now() - lastRoute > 1500 &&
+                (await page.evaluate(() =>
+                    Object.values(window.__trip.plan.routes).every(
+                        (route) => !route.loading,
+                    ),
+                )),
+            { timeout: 30000 },
+        ).catch(() => {});
     await wayBack();
     const usual = await arriveOf();
     await setFor('23:00');
     await waitsFor(
-        'a stop set for a time starts then, and says how long is waited',
+        'a stop set for a time starts then, the hours before it free',
         async () =>
             (await arriveOf()) === '23:00' &&
-            /Set for 23:00 · \d+ min to wait before/.test(await lineOf()),
+            /On time\s+Booked for 23:00/.test(await lineOf()) &&
+            (await byTest('free-row').count()) === 1,
     );
     await setFor('00:30');
     await waitsFor(
         'set for a time it can’t be reached by, it says so',
-        async () => /after the 00:30 it's set for/.test(await lineOf()),
+        async () => /late\s+Booked for 00:30/.test(await lineOf()),
     );
     await setFor('');
     await wayBack();
@@ -1099,7 +1114,9 @@ try {
         .catch(() => {});
     check(
         'and the routes between its places come in, as on the trip’s page',
-        /\d+ min (walk|by car)/.test(await byTest('trip-block').innerText()) &&
+        /(Walk|Taxi)\s+(\d+ h )?\d+ min/.test(
+            await byTest('trip-block').innerText(),
+        ) &&
             !/Working out the way/.test(await byTest('trip-block').innerText()),
     );
     await page.screenshot({ path: `${SHOTS}/trip-in-note.png` });

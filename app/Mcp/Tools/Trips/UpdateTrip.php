@@ -31,8 +31,9 @@ Change a trip a part at a time, by the ids get-trip shows. Only what you pass ch
   "delete_stops" (ids).
 - Hotels: "add_stays", "update_stays" ({id, ...}), "delete_stays". A hotel's "cost" is the whole stay.
 - Rides between two places one after the other on a day's route (get-trip with "day" lists them):
-  "set_rides" ({from, to, mode, minutes, cost, note}) types one in by hand -- a metro, a taxi -- in
-  place of the map's own routing (get-metro-route finds a metro's minutes and note); "clear_rides" ({from, to}) hands it back. "day" is needed only
+  "set_rides" ({from, to, mode, minutes, cost, note, others}) types one in by hand -- a metro, a taxi -- in
+  place of the map's own routing (get-metro-route finds a metro's minutes and note), with the "others" one
+  could go by instead ([{mode, minutes, cost, note}]), which the page shows beside it to choose; "clear_rides" ({from, to}) hands it back. "day" is needed only
   when the two are both hotels or airports, which more than one day can go between.
 
 Every place needs a "lat" and "lng" (search-places finds them), but a rest: {"rest": "here"} is a
@@ -57,6 +58,12 @@ class UpdateTrip extends TripTool
                 'minutes' => $schema->integer()->min(0)->max(4320)->required(),
                 'cost' => $schema->number()->min(0),
                 'note' => $schema->string()->max(200)->description('e.g. "Line 2, exit 7".'),
+                'others' => $schema->array()->max(TripDocument::MAX_OTHER_WAYS)->items($schema->object([
+                    'mode' => $schema->string()->enum(TripDocument::LEG_MODES)->required(),
+                    'minutes' => $schema->integer()->min(0)->max(4320)->required(),
+                    'cost' => $schema->number()->min(0),
+                    'note' => $schema->string()->max(200),
+                ]))->description('Other ways there, one of each mode (by metro, one of each route: its note names the lines), for the person to choose between. Replaces those it has; left out, they stay.'),
             ] : []),
         ]);
         $stay = fn () => [
@@ -163,6 +170,11 @@ class UpdateTrip extends TripTool
             'set_rides.*.minutes' => ['required', 'integer', 'between:0,4320'],
             'set_rides.*.cost' => ['nullable', 'numeric', 'min:0'],
             'set_rides.*.note' => ['nullable', 'string', 'max:200'],
+            'set_rides.*.others' => ['sometimes', 'array', 'max:'.TripDocument::MAX_OTHER_WAYS],
+            'set_rides.*.others.*.mode' => ['required', 'in:'.implode(',', TripDocument::LEG_MODES)],
+            'set_rides.*.others.*.minutes' => ['required', 'integer', 'between:0,4320'],
+            'set_rides.*.others.*.cost' => ['nullable', 'numeric', 'min:0'],
+            'set_rides.*.others.*.note' => ['nullable', 'string', 'max:200'],
             'clear_rides' => ['sometimes', 'array', 'max:'.TripDocument::MAX_LEGS],
             'clear_rides.*.from' => ['required', 'string', 'max:32'],
             'clear_rides.*.to' => ['required', 'string', 'max:32'],
@@ -233,7 +245,7 @@ class UpdateTrip extends TripTool
             $at = TripParts::stayAt($doc, $given['id']);
             $stay = &$doc['stays'][$at];
             $given = $this->fromSaved($owner, $given);
-            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost', 'at', 'currency'])))];
+            $stay['place'] = [...$stay['place'], ...array_intersect_key($given, array_flip(array_diff(TripParts::PLACE_FIELDS, ['cost', 'at', 'until', 'currency'])))];
             $stay['cost'] = $given['cost'] ?? $stay['cost'] ?? 0;
             $stay['checkIn'] = $given['check_in'] ?? $stay['checkIn'];
             $stay['checkOut'] = $given['check_out'] ?? $stay['checkOut'];
@@ -320,7 +332,7 @@ class UpdateTrip extends TripTool
         // ---- rides ----
 
         foreach ($this->listed($validated, 'set_rides') as $given) {
-            $leg = array_intersect_key($given, ['mode' => true, 'minutes' => true, 'cost' => true, 'note' => true]);
+            $leg = array_intersect_key($given, ['mode' => true, 'minutes' => true, 'cost' => true, 'note' => true, 'others' => true]);
             $doc = TripParts::setLeg($doc, $given['from'], $given['to'], $leg, isset($given['day']) ? $dayId($given['day']) : null);
         }
 

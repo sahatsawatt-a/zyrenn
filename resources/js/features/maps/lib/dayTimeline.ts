@@ -1,5 +1,8 @@
 import type { Candidate, Route, Weekday } from '@/lib/maps';
+import { byCar } from '@/features/maps/lib/estimates';
+import { gapOf, setOff, takesAt } from '@/features/maps/lib/gap';
 import { timeOf, visitProblem } from '@/features/maps/lib/hours';
+import type { Due, Gap, Takes } from '@/features/maps/lib/gap';
 import type {
     Entry,
     Row,
@@ -39,6 +42,8 @@ export function dayTimelines(plan: {
         date: string,
         start: string,
         seconds: number,
+        // When the ways so far are known
+        takes: Takes | null,
     ): Row => {
         const checkingIn = stay.checkIn.slice(0, 10) === date;
         const from = timeIn(stay.checkIn);
@@ -60,6 +65,15 @@ export function dayTimelines(plan: {
             problem: early
                 ? `Check-in at ${stay.place.name} is from ${from} -- you get there at ${arrive}; leave the bags?`
                 : null,
+            // Come after it opens, there is nothing to say of it
+            gap:
+                early && takes !== null
+                    ? gapOf(
+                          { kind: 'check-in', from: minutesOfDay(from) },
+                          minutesOfDay(start) + seconds / 60,
+                          takes,
+                      )
+                    : undefined,
         };
     };
 
@@ -92,8 +106,44 @@ export function dayTimelines(plan: {
         let sights = 0;
         let flying = false;
         let previous: { kind: string; place: Candidate } | null = null;
+        // How long the last way takes, and whether every one so far is known:
+        // a time reached by one that isn't would be made up
+        let takes: number | null = null;
+        // By car, it hangs on when one leaves
+        let takesFrom: Takes | null = null;
+        let known = true;
+        const there = () => (known ? at(seconds) : null);
 
-        const travelTo = (kind: string, place: Candidate) => {
+        /** Time with nothing planned in it, before going somewhere for a time. */
+        const freeUntil = (until: number, next: string) => {
+            const from = seconds;
+            seconds = (until - minutesOfDay(start)) * 60;
+            rows.push({
+                kind: 'free',
+                time: clock(start, from),
+                until: clock(start, seconds),
+                minutes: Math.round((seconds - from) / 60),
+                next,
+            });
+
+            // One hasn't left the hotel yet
+            const before = rows.at(-2);
+
+            if (before?.kind === 'point' && previous?.kind === 'wake') {
+                before.label = `Start at ${before.place.name}`;
+            }
+        };
+
+        const travelTo = (kind: string, place: Candidate, due?: Due) => {
+            if (!previous && due) {
+                // Nowhere to come from: free until it is
+                const { free } = setOff(at(seconds), 0, due);
+
+                if (free) {
+                    freeUntil(due.from, place.name);
+                }
+            }
+
             if (previous) {
                 const transfer = previous.kind === 'land' || kind === 'fly';
                 const leg =
@@ -104,6 +154,36 @@ export function dayTimelines(plan: {
                           : legs[legIndex++];
                 const key = legKey(previous.place, place);
                 const manual = target.legs?.[key];
+                takesFrom = manual
+                    ? Number(manual.minutes) || 0
+                    : !leg
+                      ? null
+                      : transfer || target.mode === 'auto'
+                        ? (leaves) =>
+                              byCar(
+                                  { minutes: leg.seconds / 60, km: leg.km },
+                                  leaves,
+                                  weekday,
+                              )
+                        : leg.seconds / 60;
+                takes =
+                    takesFrom === null ? null : takesAt(takesFrom, at(seconds));
+                known &&= takes !== null;
+
+                // Booked for hours on: gone to in time for it, free till then
+                const since = at(seconds);
+                let onTime = false;
+
+                if (known && takesFrom !== null) {
+                    const off = setOff(since, takesFrom, due);
+
+                    if (off.free) {
+                        freeUntil(off.leaves, place.name);
+                        takes = off.takes;
+                        onTime = true;
+                    }
+                }
+
                 rows.push({
                     kind: 'leg',
                     from: previous.place,
@@ -112,21 +192,25 @@ export function dayTimelines(plan: {
                     transfer,
                     key,
                     manual,
+                    since,
+                    leaves: at(seconds),
+                    takes,
                 });
 
                 // A leg typed in takes its own time, and isn't the day's walking
                 if (manual) {
-                    seconds += (Number(manual.minutes) || 0) * 60;
                     fares += Number(manual.cost) || 0;
+                } else if (transfer) {
+                    transfers += (takes ?? 0) * 60;
                 } else {
-                    seconds += leg?.seconds ?? 0;
-
-                    if (transfer) {
-                        transfers += leg?.seconds ?? 0;
-                    } else {
-                        travel += leg?.seconds ?? 0;
-                    }
+                    travel += (takes ?? 0) * 60;
                 }
+
+                // Set off for a time, one is there then, to the second
+                seconds =
+                    onTime && due
+                        ? (due.from - minutesOfDay(start)) * 60
+                        : seconds + (takes ?? 0) * 60;
             }
 
             previous = { kind, place };
@@ -163,7 +247,14 @@ export function dayTimelines(plan: {
             } else if (entry.kind === 'drop' || entry.kind === 'night') {
                 travelTo(entry.kind, entry.place);
                 rows.push(
-                    hotelRow(entry.kind, entry.stay, date, start, seconds),
+                    hotelRow(
+                        entry.kind,
+                        entry.stay,
+                        date,
+                        start,
+                        seconds,
+                        known ? takesFrom : null,
+                    ),
                 );
 
                 // After the flight, a rest -- once checked in
@@ -181,12 +272,13 @@ export function dayTimelines(plan: {
                     });
                 }
             } else if (entry.kind === 'fly') {
-                travelTo('fly', entry.place);
-                flying = true;
                 const leaves = timeIn(entry.departure.at);
                 const by = timeOf(
                     minutesOfDay(leaves) - entry.departure.earlyMinutes,
                 );
+                const due: Due = { kind: 'airport', from: minutesOfDay(by) };
+                travelTo('fly', entry.place, due);
+                flying = true;
                 rows.push({
                     kind: 'point',
                     icon: 'plane',
@@ -198,28 +290,44 @@ export function dayTimelines(plan: {
                         at(seconds) > minutesOfDay(by)
                             ? `You'd reach ${entry.place.name} at ${clock(start, seconds)} -- be there by ${by} for the ${leaves} flight`
                             : null,
+                    gap: gapOf(due, there(), takesFrom),
                 });
             } else {
                 const stop = entry.kind === 'pause' ? entry.stop : entry.place;
 
-                if (entry.kind === 'stop') {
-                    travelTo('stop', stop);
-                }
-
-                // Set for a time: the day waits for it, or it says it is late
-                let arrive = seconds;
-                let waits = 0;
-                let late: string | null = null;
+                // Set for a time: gone to for it, or it says it is late
+                let due: Due | undefined;
 
                 if (stop.at && !stop.rest) {
-                    const fixed =
-                        (minutesOfDay(stop.at) - minutesOfDay(start)) * 60;
+                    const from = minutesOfDay(stop.at);
+                    const until = stop.until ? minutesOfDay(stop.until) : 0;
+                    due = {
+                        kind: 'booking',
+                        from,
+                        // Past midnight, it is the next day's
+                        ...(stop.until
+                            ? { until: until < from ? until + 1440 : until }
+                            : {}),
+                    };
+                }
 
-                    if (fixed >= arrive) {
-                        waits = Math.round((fixed - arrive) / 60);
-                        arrive = fixed;
-                    } else {
-                        late = `you'd get there at ${clock(start, arrive)}, after the ${stop.at} it's set for`;
+                if (entry.kind === 'stop') {
+                    travelTo('stop', stop, due);
+                }
+
+                let arrive = seconds;
+                let late: string | null = null;
+                let gap: Gap | undefined;
+
+                if (due) {
+                    gap = gapOf(due, there(), takesFrom);
+                    arrive = Math.max(
+                        arrive,
+                        (due.from - minutesOfDay(start)) * 60,
+                    );
+
+                    if (gap.state === 'late') {
+                        late = `you'd get there at ${clock(start, arrive)}, after the ${stop.until ?? stop.at} it's booked ${stop.until ? 'until' : 'for'}`;
                     }
                 }
 
@@ -235,8 +343,7 @@ export function dayTimelines(plan: {
                         weekday && !stop.rest
                             ? stop.hours?.[weekday]
                             : undefined,
-                    fixed: stop.at && !stop.rest ? stop.at : undefined,
-                    waits,
+                    gap,
                     problem:
                         late ??
                         (weekday && !stop.rest

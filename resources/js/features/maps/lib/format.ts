@@ -28,7 +28,14 @@ export const travelModes: {
 export const travelMode = (id: TravelMode) =>
     travelModes.find((mode) => mode.id === id) ?? travelModes[0];
 
-export type LegMode = 'metro' | 'bus' | 'taxi' | 'train' | 'walk' | 'other';
+export type LegMode =
+    | 'metro'
+    | 'bus'
+    | 'taxi'
+    | 'train'
+    | 'walk'
+    | 'cycle'
+    | 'other';
 
 /** The ways a leg can be typed in as, where no router knows -- Metro, above all. */
 export const legModes: { id: LegMode; label: string; icon: Component }[] = [
@@ -37,6 +44,7 @@ export const legModes: { id: LegMode; label: string; icon: Component }[] = [
     { id: 'taxi', label: 'Taxi', icon: CarTaxiFront },
     { id: 'train', label: 'Train', icon: TrainFront },
     { id: 'walk', label: 'Walk', icon: Footprints },
+    { id: 'cycle', label: 'Cycle', icon: Bike },
     { id: 'other', label: 'Other', icon: MoveRight },
 ];
 
@@ -79,7 +87,12 @@ export const formatDuration = (seconds: number) => {
         return `${Math.max(minutes, 1)} min`;
     }
 
-    return `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+    return [
+        `${Math.floor(minutes / 60)} h`,
+        minutes % 60 && `${minutes % 60} min`,
+    ]
+        .filter(Boolean)
+        .join(' ');
 };
 
 /** A cost with its currency, e.g. "¥1,068". */

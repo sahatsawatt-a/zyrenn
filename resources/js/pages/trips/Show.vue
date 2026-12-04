@@ -20,7 +20,8 @@ import {
 import BasemapSwitcher from '@/components/map/BasemapSwitcher.vue';
 import MetroToggle from '@/features/maps/components/MetroToggle.vue';
 import { useMetroLegs } from '@/features/maps/composables/useMetroLegs';
-import { routeFeatures } from '@/features/maps/lib/metro';
+import { distance } from '@/features/maps/lib/measure';
+import { routeFeatures, routeMarkers } from '@/features/maps/lib/metro';
 import {
     METRO_STATIONS,
     useMetroLayer,
@@ -88,6 +89,9 @@ const picked = ref<Candidate | null>(null);
 
 const onDay = (dayId: string) =>
     selectedDayId.value === null || selectedDayId.value === dayId;
+
+// A place this far from where its road ends is joined to it, in metres
+const OFF_THE_ROAD = 20;
 
 // A leg said to be by Metro is drawn along its metro route
 const metroLegs = useMetroLegs(plan);
@@ -163,6 +167,7 @@ const lines = computed<GeoJSON.FeatureCollection>(() => {
                             ...base,
                             transfer: false,
                             walk: part.properties?.walk === true,
+                            inside: part.properties?.inside === true,
                             // A ride in its line's colour; the walks in the day's
                             ...(part.properties?.walk
                                 ? {}
@@ -182,16 +187,65 @@ const lines = computed<GeoJSON.FeatureCollection>(() => {
             if (route && at !== -1) {
                 const start = route.legs[at].start!;
                 const end = route.legs[at + 1]?.start ?? route.line.length - 1;
-                add(route.line.slice(start, end + 1), {
-                    ...base,
-                    transfer: false,
-                });
+                const line = route.line.slice(start, end + 1);
+                add(line, { ...base, transfer: false });
+
+                // A road may stop short of the place: the last steps to it
+                for (const [road, at] of [
+                    [line[0], row.from],
+                    [line[line.length - 1], row.to],
+                ] as const) {
+                    if (
+                        road &&
+                        distance(road, [at.lng, at.lat]) > OFF_THE_ROAD
+                    ) {
+                        add([road, [at.lng, at.lat]], {
+                            ...base,
+                            transfer: false,
+                            walk: true,
+                            inside: true,
+                        });
+                    }
+                }
             }
         }
     }
 
     return { type: 'FeatureCollection', features };
 });
+
+/** The exits a day's metro rides are walked to and from, by number. */
+const exits = computed<GeoJSON.FeatureCollection>(() => ({
+    type: 'FeatureCollection',
+    features: trip.days.flatMap((day) =>
+        plan.timelineOf(day.id).rows.flatMap((row) => {
+            const metro =
+                row.kind === 'leg' && row.manual?.mode === 'metro'
+                    ? metroLegs.routeOf(row)
+                    : null;
+            const focus = plan.focusedLeg.value;
+
+            return metro && row.kind === 'leg'
+                ? routeMarkers(metro)
+                      .filter((mark) => mark.properties?.kind === 'gate')
+                      .map((mark) => ({
+                          ...mark,
+                          properties: {
+                              // In words: a number alone is a stop's
+                              text: `Exit ${mark.properties?.text}`,
+                              active: onDay(day.id),
+                              dim:
+                                  focus !== null &&
+                                  !(
+                                      focus.dayId === day.id &&
+                                      focus.key === row.key
+                                  ),
+                          },
+                      }))
+                : [];
+        }),
+    ),
+}));
 
 const stops = computed<GeoJSON.FeatureCollection>(() => ({
     type: 'FeatureCollection',
@@ -219,6 +273,7 @@ const stops = computed<GeoJSON.FeatureCollection>(() => ({
 const addLayers = (made: MapLibreMap) => {
     made.addSource('trip-lines', { type: 'geojson', data: lines.value });
     made.addSource('trip-stops', { type: 'geojson', data: stops.value });
+    made.addSource('trip-exits', { type: 'geojson', data: exits.value });
 
     // Faint off the day picked, fainter still off a leg in focus
     const strength = (
@@ -238,7 +293,11 @@ const addLayers = (made: MapLibreMap) => {
         id: 'trip-casing',
         type: 'line',
         source: 'trip-lines',
-        filter: ['!', ['get', 'transfer']],
+        filter: [
+            'all',
+            ['!', ['get', 'transfer']],
+            ['!=', ['get', 'inside'], true],
+        ],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
             'line-color': '#ffffff',
@@ -281,13 +340,31 @@ const addLayers = (made: MapLibreMap) => {
         id: 'trip-walks',
         type: 'line',
         source: 'trip-lines',
-        filter: ['==', ['get', 'walk'], true],
+        filter: [
+            'all',
+            ['==', ['get', 'walk'], true],
+            ['!=', ['get', 'inside'], true],
+        ],
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
             'line-color': ['get', 'color'],
             'line-width': 4,
             'line-dasharray': [0.4, 1.6],
             'line-opacity': strength(0.95, 0.25, 0.15),
+        },
+    });
+    // Where no street goes: in a station, from the platform to the exit, or
+    // the last steps to a place off the road
+    made.addLayer({
+        id: 'trip-inside',
+        type: 'line',
+        source: 'trip-lines',
+        filter: ['==', ['get', 'inside'], true],
+        paint: {
+            'line-color': '#64748b',
+            'line-width': 2,
+            'line-dasharray': [1.5, 1.5],
+            'line-opacity': strength(0.7, 0.2, 0.1),
         },
     });
     made.addLayer({
@@ -322,6 +399,42 @@ const addLayers = (made: MapLibreMap) => {
             'text-halo-color': ['get', 'color'],
             'text-halo-width': 3.5,
             'text-opacity': strength(1, 0.3, 0.2),
+        },
+    });
+    // The exits walked to and from, by number, close up
+    made.addLayer({
+        id: 'trip-exits',
+        type: 'circle',
+        source: 'trip-exits',
+        minzoom: 13.5,
+        paint: {
+            'circle-color': '#15803d',
+            'circle-radius': 5,
+            'circle-stroke-color': '#ffffff',
+            'circle-stroke-width': 2,
+            'circle-opacity': strength(1, 0.25, 0.15),
+            'circle-stroke-opacity': strength(1, 0.25, 0.15),
+        },
+    });
+    made.addLayer({
+        id: 'trip-exit-numbers',
+        type: 'symbol',
+        source: 'trip-exits',
+        minzoom: 13.5,
+        layout: {
+            'text-field': ['get', 'text'],
+            'text-font': ['Noto Sans Bold'],
+            'text-size': 12,
+            'text-anchor': 'bottom',
+            'text-offset': [0, -0.7],
+            'text-allow-overlap': true,
+            'text-ignore-placement': true,
+        },
+        paint: {
+            'text-color': '#ffffff',
+            'text-halo-color': '#15803d',
+            'text-halo-width': 3,
+            'text-opacity': strength(1, 0.25, 0.15),
         },
     });
     made.addLayer({
@@ -404,6 +517,11 @@ watch(
     stops,
     (data) =>
         void map.value?.getSource<GeoJSONSource>('trip-stops')?.setData(data),
+);
+watch(
+    exits,
+    (data) =>
+        void map.value?.getSource<GeoJSONSource>('trip-exits')?.setData(data),
 );
 
 // ---- pins: hotels, airports, and the place picked ----

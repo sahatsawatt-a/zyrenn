@@ -423,7 +423,7 @@ await runBoard(
 
         await open(page, `${base}${tripPath}`);
         await byTest('leg').first().waitFor({ timeout: 20000 });
-        await byTest('leg-transit').first().click();
+        await byTest('leg-ways').first().click();
         await byTest('transit-metro').click();
         const dialog = byTest('metro-leg');
         await dialog.getByText('Line 2').first().waitFor({ timeout: 15000 });
@@ -471,6 +471,33 @@ await runBoard(
             },
             async () => JSON.stringify(await tripLines()),
             { timeout: 15000 },
+        );
+        // Where one comes out is marked, and what is inside a station is drawn apart
+        const exitsAndWalks = () =>
+            page.evaluate(async () => {
+                const map = window.__trip.map();
+                const of = async (source) =>
+                    (await map.getSource(source).getData()).features.map(
+                        ({ properties }) => properties,
+                    );
+
+                return {
+                    exits: (await of('trip-exits')).map(({ text }) => text),
+                    inside: (await of('trip-lines')).filter((one) => one.inside)
+                        .length,
+                    streets: (await of('trip-lines')).filter(
+                        (one) => one.walk && !one.inside,
+                    ).length,
+                };
+            });
+        await soon(
+            'its exits are marked by number, and its way inside the stations drawn apart from the streets',
+            async () => {
+                const { exits, inside, streets } = await exitsAndWalks();
+
+                return exits.includes('Exit 4') && inside > 0 && streets > 0;
+            },
+            async () => JSON.stringify(await exitsAndWalks()),
         );
         await byTest('leg-focus').first().click();
         check(

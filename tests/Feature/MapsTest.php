@@ -590,6 +590,37 @@ class MapsTest extends TestCase
         }
     }
 
+    public function test_a_booking_keeps_until_when_it_is_and_a_leg_the_other_ways_there()
+    {
+        $day = fn (array $stop, array $leg) => TripDocument::normalize(['days' => [[
+            'id' => 'd1', 'start' => '09:00',
+            'stops' => [['id' => 's1', 'name' => 'Market', 'lat' => 31.2, 'lng' => 121.5, ...$stop]],
+            'legs' => ['h1>s1' => $leg],
+        ]]])['days'][0];
+        $metro = ['mode' => 'metro', 'minutes' => 47, 'cost' => 5.0, 'note' => 'Line 13'];
+        $taxi = ['mode' => 'taxi', 'minutes' => 55, 'cost' => 90.0, 'note' => 'DiDi'];
+
+        $kept = $day(['at' => '18:00', 'until' => '21:30'], [...$metro, 'others' => [$taxi]]);
+        $this->assertSame(['18:00', '21:30'], [$kept['stops'][0]['at'], $kept['stops'][0]['until']]);
+        $this->assertEquals([...$metro, 'others' => [$taxi]], ((array) $kept['legs'])['h1>s1']);
+
+        // An end is of a booking; one of each way, and not the one it goes by
+        $kept = $day(['until' => '21:30'], [...$metro, 'others' => [$metro, 'odd', $taxi, [...$taxi, 'cost' => 95]]]);
+        $this->assertArrayNotHasKey('until', $kept['stops'][0]);
+        $this->assertEquals([[...$taxi, 'cost' => 95.0]], ((array) $kept['legs'])['h1>s1']['others']);
+        $this->assertArrayNotHasKey('others', ((array) $day([], $metro)['legs'])['h1>s1']);
+
+        // By metro, another route is another way
+        $kept = $day([], [...$metro, 'others' => [[...$metro, 'note' => 'Line 2'], [...$metro, 'minutes' => 50]]]);
+        $this->assertEquals([[...$metro, 'note' => 'Line 2']], ((array) $kept['legs'])['h1>s1']['others']);
+
+        // Only the way it goes by costs the trip anything
+        $doc = TripDocument::normalize(['days' => [['id' => 'd1', 'start' => '09:00', 'stops' => [
+            ['id' => 's1', 'name' => 'One', 'lat' => 31.2, 'lng' => 121.5], ['id' => 's2', 'name' => 'Two', 'lat' => 31.3, 'lng' => 121.5],
+        ], 'legs' => ['s1>s2' => [...$metro, 'others' => [$taxi]]]]]]);
+        $this->assertSame(5.0, TripDocument::totals($doc)['rides_cost']);
+    }
+
     public function test_a_trip_keeps_what_its_routes_keep_off_and_its_routes_do()
     {
         // Kept: what a route can keep off, once each, in one order; anything else dropped

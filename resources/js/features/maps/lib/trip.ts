@@ -1,5 +1,6 @@
 import type { Avoid, Candidate, Hours, TravelMode } from '@/lib/maps';
 import type { LegMode } from './format';
+import type { Gap } from './gap';
 
 // A trip as it is kept: the flights in and out, the hotels booked, and days
 // of stops and rests in order -- the shape the server keeps (TripDocument) --
@@ -18,6 +19,8 @@ export interface TripStop extends Candidate {
     currency?: string;
     /** A time it is set for, "HH:MM" -- a booking: the day waits for it. */
     at?: string;
+    /** Until when one can come, for a booking that is a while: 18:00 to 21:30. */
+    until?: string;
     /** A rest: "here" pauses where you are (no place of its own); "hotel" goes back for it. */
     rest?: 'here' | 'hotel';
     /** The saved place it is, if it is one: renamed or moved on the map, it follows. */
@@ -54,7 +57,13 @@ export interface Stay {
  * where no router knows. It stands in for the routed time, and its cost
  * counts toward the day's.
  */
-export interface LegOverride {
+export interface LegOverride extends TypedWay {
+    /** The other ways there typed in, one of each mode, to go back to (lib/ways). */
+    others?: TypedWay[];
+}
+
+/** A way between two places, as it is typed in. */
+export interface TypedWay {
     mode: LegMode;
     minutes: number;
     cost: number;
@@ -233,19 +242,35 @@ export type Row =
           time: string;
           note: string;
           problem: string | null;
+          /** Against a check-in or a flight. */
+          gap?: Gap;
       }
     | {
           kind: 'leg';
           from: Candidate;
           to: Candidate;
-          leg?: { km: number; seconds: number };
+          leg?: { km: number; seconds: number; ferry?: boolean };
           /** A ride to or from the airport, always by car. */
           transfer: boolean;
           key: string;
           /** As typed in, standing in for the routed time. */
           manual?: LegOverride;
+          /** When one could set off and when one does, in minutes after the day's midnight; what is between is free (the row before). */
+          since: number;
+          leaves: number;
+          /** How long it takes; null while not known. */
+          takes: number | null;
       }
     | { kind: 'arrival-rest'; time: string; until: string }
+    | {
+          /** Nothing planned until it is time to go somewhere. */
+          kind: 'free';
+          time: string;
+          until: string;
+          minutes: number;
+          /** Where one goes then. */
+          next: string;
+      }
     | {
           kind: 'stop';
           stop: TripStop;
@@ -258,9 +283,8 @@ export type Row =
           open?: string;
           /** Why being there then won't work, if it won't. */
           problem: string | null;
-          /** The time it is set for, and how long is waited before it. */
-          fixed?: string;
-          waits?: number;
+          /** Against the time it is booked for. */
+          gap?: Gap;
       };
 
 export type StopRow = Extract<Row, { kind: 'stop' }>;

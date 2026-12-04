@@ -36,12 +36,15 @@ class Valhalla
 
     public const TTL = 60 * 60 * 24 * 7;
 
+    /** Valhalla's word for getting on a ferry (a maneuver's type). */
+    private const FERRY = 28;
+
     /**
      * The way through the stops, in order.
      *
      * @param  list<array{lat: float, lng: float}>  $stops
      * @param  list<string>  $avoid  of AVOIDS
-     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
+     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int, ferry?: true}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
      */
     public static function route(array $stops, string $costing, array $avoid = []): array
     {
@@ -59,7 +62,7 @@ class Valhalla
      * @param  array<string, array{stops: list<array{lat: float, lng: float}>, costing: string, avoid?: list<string>}>  $jobs  by the caller's own name for each
      * @return array<string, array<string, mixed>> each job's route, or ['error' => why]
      */
-    public static function routes(array $jobs): array
+    public static function routes(array $jobs, int $timeout = 20): array
     {
         $answers = [];
         $asking = [];
@@ -77,7 +80,7 @@ class Valhalla
         if ($asking !== []) {
             $responses = Http::pool(fn (Pool $pool) => array_map(
                 fn (string $name) => $pool->as($name)
-                    ->timeout(20)
+                    ->timeout($timeout)
                     ->withHeaders(['X-Client-Id' => self::CLIENT_ID])
                     ->post(self::ENDPOINT.'/route', self::body($asking[$name]['stops'], $asking[$name]['costing'], $asking[$name]['avoid'] ?? [])),
                 array_keys($asking),
@@ -110,8 +113,8 @@ class Valhalla
         // A way kept off something is its own route; with nothing avoided the key is as it always was
         $what = $avoid ? [$costing, self::points($stops), self::avoiding($avoid)] : [$costing, self::points($stops)];
 
-        // v2: each leg says where it starts in the line
-        return 'maps:valhalla:route:v2:'.sha1((string) json_encode($what));
+        // v3: each leg says where it starts in the line, and whether it takes a ferry
+        return 'maps:valhalla:route:v3:'.sha1((string) json_encode($what));
     }
 
     /**
@@ -128,7 +131,7 @@ class Valhalla
      * time and distance, and the turns.
      *
      * @param  array<string, mixed>  $trip
-     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
+     * @return array{km: float, seconds: float, legs: list<array{km: float, seconds: float, start: int, ferry?: true}>, line: list<array{float, float}>, steps: list<array{instruction: string, km: float, seconds: float, at: array{float, float}}>}
      */
     private static function shape(array $trip): array
     {
@@ -141,7 +144,13 @@ class Valhalla
             $offset = count($line);
             array_push($line, ...$shape);
             // Where the leg starts in the whole line, so one leg can be drawn alone
-            $legs[] = ['km' => (float) $leg['summary']['length'], 'seconds' => (float) $leg['summary']['time'], 'start' => $offset];
+            $legs[] = [
+                'km' => (float) $leg['summary']['length'],
+                'seconds' => (float) $leg['summary']['time'],
+                'start' => $offset,
+                // Its time is the crossing's: the wait for a boat isn't in it
+                ...(in_array(self::FERRY, array_column($leg['maneuvers'] ?? [], 'type'), true) ? ['ferry' => true] : []),
+            ];
 
             foreach ($leg['maneuvers'] ?? [] as $maneuver) {
                 $steps[] = [

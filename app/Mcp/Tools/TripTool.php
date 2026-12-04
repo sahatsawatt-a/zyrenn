@@ -79,6 +79,7 @@ abstract class TripTool extends FiledTool
             'currency' => $schema->string()->max(8)->description('The currency its cost is in, when not the trip\'s own: one of the trip\'s "rates". "" for the trip\'s own.'),
             'note' => $schema->string()->max(2000),
             'at' => $schema->string()->description('A time it is set for, "HH:MM" -- a booking, a show: the day waits for it, or says it would be late. "" takes it off.'),
+            'until' => $schema->string()->description('With "at": until when one can come, "HH:MM", for a booking that is a while (a ticket for 18:00 to 21:30). "" takes it off.'),
             'rest' => $schema->string()->enum(['here', 'hotel'])->description('Make it a rest instead of a place to see: "here" is a break wherever you are and needs no lat/lng; "hotel" goes back to the night\'s hotel to rest.'),
             'hours' => $schema->object()->description('Opening hours by weekday, as Google words them, e.g. {"monday": "9 AM–5 PM", "tuesday": "Closed"}.'),
             ...$also,
@@ -155,6 +156,7 @@ abstract class TripTool extends FiledTool
             "{$key}.*.note" => ['nullable', 'string', 'max:2000'],
             "{$key}.*.currency" => ['nullable', 'string', 'max:8'],
             "{$key}.*.at" => ['nullable', 'string', 'regex:/^(([01]\d|2[0-3]):[0-5]\d)?$/'],
+            "{$key}.*.until" => ['nullable', 'string', 'regex:/^(([01]\d|2[0-3]):[0-5]\d)?$/'],
             "{$key}.*.rest" => ['nullable', 'in:here,hotel'],
             "{$key}.*.hours" => ['nullable', 'array'],
         ];

@@ -44,6 +44,17 @@ class MetroRouter
     /** Metres a minute by train, stops included, where the line gives no time. */
     private const RIDE = 550.0;
 
+    /** A way to choose instead takes at most this many times the quickest, and this many minutes more. */
+    private const SLOWER = 1.5;
+
+    private const SLOWER_BY = 15;
+
+    /** The most ways to choose between. */
+    private const MOST_CHOICES = 4;
+
+    /** How much worse a metre off the track is than one along it: too much to cut a corner. */
+    private const OFF_TRACK = 3.0;
+
     /** @var array<string, array{name: string, local: string|null, lat: float, lng: float, network: string}> */
     private array $stations = [];
 
@@ -129,14 +140,105 @@ class MetroRouter
     }
 
     /**
+     * The ways between two points worth choosing between, the quickest first:
+     * from or to other stations near them, and by other lines. One of each
+     * lines, and none much slower, or no better in any way than another.
+     *
      * @param  array{lat: float, lng: float}  $from
      * @param  array{lat: float, lng: float}  $to
+     * @return list<array<string, mixed>> legs, as route() has them
+     */
+    public function choices(array $from, array $to): array
+    {
+        $best = $this->between($from, $to);
+
+        if ($best === null) {
+            return [];
+        }
+
+        $found = [$best];
+
+        foreach ($this->nearest($to) as $end) {
+            $found[] = $this->between($from, $to, ends: [$end]);
+        }
+
+        foreach ($this->nearest($from) as $start) {
+            $found[] = $this->between($from, $to, starts: [$start]);
+        }
+
+        foreach ($this->ridesOf($best) as $ride) {
+            $found[] = $this->between($from, $to, without: $ride['line']['id']);
+        }
+
+        $found = self::worthIt(array_values(array_filter($found)));
+        usort($found, fn (array $a, array $b) => [$a['minutes'], $a['changes']] <=> [$b['minutes'], $b['changes']]);
+        $kept = [];
+
+        foreach ($found as $leg) {
+            $lines = implode('>', array_map(fn (array $ride) => $ride['line']['id'], $this->ridesOf($leg)));
+
+            if (! isset($kept[$lines]) && ! array_any($kept, fn (array $other) => $this->noBetter($leg, $other))) {
+                $kept[$lines] = $leg;
+            }
+        }
+
+        return array_slice(array_values($kept), 0, self::MOST_CHOICES);
+    }
+
+    /**
+     * The ways that aren't much slower than the quickest of them.
+     *
+     * @param  list<array<string, mixed>>  $legs
+     * @return list<array<string, mixed>>
+     */
+    public static function worthIt(array $legs): array
+    {
+        if ($legs === []) {
+            return [];
+        }
+
+        $best = min(array_map(fn (array $leg): int => $leg['minutes'], $legs));
+
+        return array_values(array_filter($legs, fn (array $leg) => $leg['minutes'] <= min($best * self::SLOWER, $best + self::SLOWER_BY)));
+    }
+
+    /**
+     * Whether a way is no better than a quicker one: more changes, or between
+     * the same stations with as many and as much walking.
+     *
+     * @param  array<string, mixed>  $leg
+     * @param  array<string, mixed>  $quicker
+     */
+    private function noBetter(array $leg, array $quicker): bool
+    {
+        $walked = fn (array $leg) => array_sum(array_column($leg['steps'], 'metres'));
+        $stations = fn (array $leg) => [$leg['steps'][0]['station']['id'], $leg['steps'][count($leg['steps']) - 1]['station']['id']];
+
+        return $leg['changes'] > $quicker['changes']
+            || ($leg['changes'] === $quicker['changes'] && $stations($leg) === $stations($quicker) && $walked($leg) >= $walked($quicker));
+    }
+
+    /**
+     * @param  array<string, mixed>  $leg
+     * @return list<array<string, mixed>>
+     */
+    private function ridesOf(array $leg): array
+    {
+        return array_values(array_filter($leg['steps'], fn (array $step) => $step['kind'] === 'ride'));
+    }
+
+    /**
+     * @param  array{lat: float, lng: float}  $from
+     * @param  array{lat: float, lng: float}  $to
+     * @param  list<array<string, mixed>>|null  $starts  the stations to get in at, of those nearest
+     * @param  list<array<string, mixed>>|null  $ends  and to get out at
+     * @param  string|null  $without  a line not to take
      * @return array<string, mixed>|null
      */
-    private function between(array $from, array $to): ?array
+    private function between(array $from, array $to, ?array $starts = null, ?array $ends = null, ?string $without = null): ?array
     {
-        $starts = $this->nearest($from);
-        $ends = $this->nearest($to);
+        $starts ??= $this->nearest($from);
+        $ends ??= $this->nearest($to);
         $walkOnly = $this->walkMinutes(Geo::metres($from['lat'], $from['lng'], $to['lat'], $to['lng']));
 
         if ($starts === [] || $ends === []) {
@@ -185,7 +287,7 @@ class MetroRouter
                 $station = $rest;
 
                 foreach ($this->calls[$station] ?? [] as [$route, $position]) {
-                    if ($position + 1 < count($this->routes[$route]['stops'])) {
+                    if ($position + 1 < count($this->routes[$route]['stops']) && $this->routes[$route]['line']['id'] !== $without) {
                         $push("on:{$route}:{$position}", $cost + self::WAIT + ($kind === 'off' ? self::CHANGE : 0), $state, ['board' => true]);
                     }
                 }
@@ -237,8 +339,8 @@ class MetroRouter
     {
         $steps = [];
         $ride = null;
-        // Where the ride in hand has got to, and the track it runs on
-        $rideEnd = [0.0, 0.0];
+        // Where the ride in hand has got to, its last platform, and the track it runs on
+        $rideEnd = $platform = [0.0, 0.0];
         $rideShape = '';
         $last = 0.0;
         $changes = 0;
@@ -306,7 +408,7 @@ class MetroRouter
                     'minutes' => 0.0,
                     'path' => [$this->platform($stop, $lineId)],
                 ];
-                $rideEnd = $this->platform($stop, $lineId);
+                $rideEnd = $platform = $this->platform($stop, $lineId);
                 $rideShape = $this->routes[$route]['shape'];
                 $steps[] = &$ride;
 
@@ -319,15 +421,21 @@ class MetroRouter
                 $ride['to'] = $this->named($stop);
                 $ride['stops']++;
                 $ride['minutes'] += $spent;
-                // Along the track from the last stop's platform to this one's
-                $here = $this->platform($stop, $this->routes[(int) $route]['line']['id']);
-                array_push($ride['path'], ...array_slice($this->track($rideShape, $rideEnd, $here), 1));
-                $rideEnd = $here;
+                // Along the track, on from where the last stop left it
+                $platform = $this->platform($stop, $this->routes[(int) $route]['line']['id']);
+                $way = $this->track($rideShape, $rideEnd, $platform);
+                array_push($ride['path'], ...array_slice($way, 1));
+                $rideEnd = $way[count($way) - 1];
 
                 continue;
             }
 
             if (isset($how['alight'])) {
+                // Off at the platform
+                if ($ride !== null && $platform !== $rideEnd) {
+                    $ride['path'][] = $platform;
+                }
+
                 unset($ride);
                 $ride = null;
             }
@@ -576,9 +684,11 @@ class MetroRouter
     }
 
     /**
-     * The way along a line's track from one point to another: each point
-     * put on the nearest stretch of track, then the shortest way between
-     * along it. Straight across when the track is missing or too far off.
+     * The way along a line's track from one point to another. A line mostly
+     * has a track for each way its trains go, side by side and seldom joined,
+     * so a point is put on every stretch near it, and the shortest way between
+     * any two is taken: both ends then are on one track. Ends on the track;
+     * straight across when there is none near, or a gap in it.
      *
      * @param  array{float, float}  $from
      * @param  array{float, float}  $to
@@ -587,22 +697,35 @@ class MetroRouter
     private function track(string $shape, array $from, array $to): array
     {
         $graph = $this->tracks[$shape] ??= $this->graphOf($this->shapes[$shape] ?? []);
-        $a = $this->snap($graph, $from);
-        $b = $this->snap($graph, $to);
-
-        if ($a === null || $b === null) {
-            return [$from, $to];
-        }
-
-        if ($a[0] === $b[0]) {
-            return [$from, $a[1], $b[1], $to];
-        }
-
-        // Dijkstra from the first point on the track: -1 is it, -2 the last
+        $starts = $this->snap($graph, $from);
+        $ends = $this->snap($graph, $to);
         $points = $graph['points'];
         $length = fn (array $p, array $q) => hypot(($p[0] - $q[0]) * cos(deg2rad($p[1])), $p[1] - $q[1]);
-        [$i, $j] = $graph['segments'][$a[0]];
-        [$k, $l] = $graph['segments'][$b[0]];
+
+        // Dijkstra from the first point: -1 is it, -2 the last, and what is
+        // between is the track's. Each edge: where to, its cost, and the
+        // points it goes by
+        $first = [];
+        $last = [];
+
+        foreach ($starts as $n => [$on, $off]) {
+            foreach ($graph['segments'][$n] as $end) {
+                $first[] = [$end, $off * self::OFF_TRACK + $length($on, $points[$end]), [$on]];
+            }
+
+            // Both on one stretch
+            if (isset($ends[$n])) {
+                [$there, $offThere] = $ends[$n];
+                $first[] = [-2, ($off + $offThere) * self::OFF_TRACK + $length($on, $there), [$on, $there]];
+            }
+        }
+
+        foreach ($ends as $n => [$on, $off]) {
+            foreach ($graph['segments'][$n] as $end) {
+                $last[$end][] = [-2, $off * self::OFF_TRACK + $length($points[$end], $on), [$on]];
+            }
+        }
+
         $best = [-1 => 0.0];
         $came = [];
         $queue = new SplPriorityQueue;
@@ -616,23 +739,15 @@ class MetroRouter
                 break;
             }
 
-            $at = $node === -1 ? $a[1] : $points[$node];
-            $edges = $node === -1
-                ? [[$i, $length($at, $points[$i])], [$j, $length($at, $points[$j])]]
-                : $graph['next'][$node] ?? [];
+            $edges = $node === -1 ? $first : [...$graph['next'][$node] ?? [], ...$last[$node] ?? []];
 
-            // The last point is reached from either end of its stretch
-            if ($node === $k || $node === $l) {
-                $edges[] = [-2, $length($at, $b[1])];
-            }
+            foreach ($edges as $edge) {
+                $cost = $best[$node] + $edge[1];
 
-            foreach ($edges as [$other, $metres]) {
-                $cost = $best[$node] + $metres;
-
-                if ($cost < ($best[$other] ?? INF)) {
-                    $best[$other] = $cost;
-                    $came[$other] = $node;
-                    $queue->insert($other, -$cost);
+                if ($cost < ($best[$edge[0]] ?? INF)) {
+                    $best[$edge[0]] = $cost;
+                    $came[$edge[0]] = [$node, $edge[2] ?? []];
+                    $queue->insert($edge[0], -$cost);
                 }
             }
         }
@@ -641,13 +756,14 @@ class MetroRouter
             return [$from, $to];
         }
 
-        $way = [$b[1], $to];
+        $way = [];
 
-        for ($node = $came[-2]; $node >= 0; $node = $came[$node]) {
-            array_unshift($way, $points[$node]);
+        for ($node = -2; $node !== -1; $node = $came[$node][0]) {
+            array_unshift($way, ...$came[$node][1], ...($node === -2 ? [] : [$points[$node]]));
         }
 
-        return [$from, $a[1], ...$way];
+        // Gone on from a stop, the first of them is where one already is
+        return $way[0] === $from ? $way : [$from, ...$way];
     }
 
     /**
@@ -693,18 +809,17 @@ class MetroRouter
     }
 
     /**
-     * The stretch of track nearest a point, and the point put on it; null
-     * when no track is within 150 m.
+     * The stretches of track within 150 m of a point, each with the point put
+     * on it and how far off that is, in degrees of latitude.
      *
      * @param  array{points: list<array{float, float}>, next: array<int, list<array{int, float}>>, segments: list<array{int, int}>}  $graph
      * @param  array{float, float}  $point
-     * @return array{int, array{float, float}}|null
+     * @return array<int, array{array{float, float}, float}>
      */
-    private function snap(array $graph, array $point): ?array
+    private function snap(array $graph, array $point): array
     {
         $scale = cos(deg2rad($point[1]));
-        $best = null;
-        $nearest = INF;
+        $near = [];
 
         foreach ($graph['segments'] as $n => [$p, $q]) {
             [$ax, $ay] = $graph['points'][$p];
@@ -716,14 +831,13 @@ class MetroRouter
             $on = [$ax + $t * ($bx - $ax), $ay + $t * $dy];
             $off = hypot(($point[0] - $on[0]) * $scale, $point[1] - $on[1]);
 
-            if ($off < $nearest) {
-                $nearest = $off;
-                $best = [$n, [round($on[0], 6), round($on[1], 6)]];
+            // About 150 m
+            if ($off < 0.00135) {
+                $near[$n] = [[round($on[0], 6), round($on[1], 6)], $off];
             }
         }
 
-        // About 150 m, in degrees of latitude
-        return $nearest < 0.00135 ? $best : null;
+        return $near;
     }
 
     /** @return array{float, float} */

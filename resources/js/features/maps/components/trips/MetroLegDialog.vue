@@ -12,7 +12,7 @@ import {
 } from '@/components/ui/dialog';
 import MetroSteps from '@/features/maps/components/MetroSteps.vue';
 import type { MetroLeg, MetroRoute } from '@/features/maps/lib/metro';
-import { metroRoute } from '@/features/maps/lib/metro';
+import { linesIn, metroRoute } from '@/features/maps/lib/metro';
 import { formatDuration } from '@/features/maps/lib/format';
 import type { LegOverride } from '@/features/maps/lib/trip';
 
@@ -26,6 +26,8 @@ const props = defineProps<{
     editable: boolean;
     /** What the leg costs already, kept when the route is put in. */
     cost: number;
+    /** What it says of its metro now: shown by the lines named there. */
+    note: string;
 }>();
 const open = defineModel<boolean>('open', { required: true });
 const emit = defineEmits<{ use: [leg: LegOverride] }>();
@@ -57,6 +59,7 @@ watch(
                 [props.from, props.to],
                 signal,
                 () => (fetchingCity.value = true),
+                linesIn(props.note),
             );
 
             if (answer.state === 'ready') {

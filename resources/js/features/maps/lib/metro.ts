@@ -4,6 +4,7 @@
 // fetched on the server, so the answer is "fetching" and is asked again.
 import { send } from '@/lib/maps';
 import * as metro from '@/routes/map-services/metro';
+import type { MetroSaid } from './ways';
 
 // ---- shapes ----
 
@@ -75,6 +76,8 @@ export type MetroStep =
           /** To the station from the start, or from it to the end. */
           to_station: boolean;
           line: [number, number][];
+          /** From where to where in the line it is on the streets; the rest is inside the station. */
+          street?: [number, number];
       }
     | {
           kind: 'ride';
@@ -100,6 +103,7 @@ export type MetroStep =
           from: StationRef;
           station: StationRef;
           line: [number, number][];
+          street?: [number, number];
       };
 
 export interface MetroLeg {
@@ -119,6 +123,8 @@ export interface MetroRoute {
     minutes: number;
     walk_minutes: number;
     legs: MetroLeg[];
+    /** Between two places, when asked for: each way worth taking, the quickest first. */
+    choices?: MetroLeg[];
 }
 
 export type MetroAnswer =
@@ -216,18 +222,73 @@ export const metroRoute = (
     stops: { lat: number; lng: number }[],
     signal?: AbortSignal,
     waiting?: () => void,
+    // The lines to keep to, by number, where they go that way
+    lines: string[] = [],
+    choices = false,
 ) =>
     untilFetched(
         () =>
             send<MetroAnswer>(
                 metro.route.url(),
                 'POST',
-                { stops: stops.map(({ lat, lng }) => ({ lat, lng })) },
+                {
+                    stops: stops.map(({ lat, lng }) => ({ lat, lng })),
+                    ...(lines.length ? { lines } : {}),
+                    ...(choices ? { choices } : {}),
+                },
                 signal,
             ),
         signal,
         waiting,
     );
+
+/** The same between two places, with the others worth taking. */
+export const metroChoices = (
+    from: { lat: number; lng: number },
+    to: { lat: number; lng: number },
+    signal?: AbortSignal,
+    waiting?: () => void,
+) => metroRoute([from, to], signal, waiting, [], true);
+
+/** A route in brief, to tell it from another: its lines, where one gets out, and the walking. */
+export function metroSaid(leg: MetroLeg): MetroSaid {
+    const rides = leg.steps.filter((step) => step.kind === 'ride');
+    const last = leg.steps.at(-1);
+
+    return {
+        rides: rides.map(({ line }) => ({
+            badge: lineBadge(line),
+            colour: line.colour,
+        })),
+        out: rides.at(-1)?.to.name ?? '',
+        exit: last?.kind === 'walk' ? last.exit : null,
+        walk: leg.steps.reduce(
+            (sum, step) =>
+                step.kind === 'walk' || step.kind === 'transfer'
+                    ? sum + step.minutes
+                    : sum,
+            0,
+        ),
+    };
+}
+
+/**
+ * The lines a trip's note says it takes: "Line 13 from Fengzhuang, change to
+ * Line 12" is 13 and 12. Only of the way it begins with, not of another it
+ * goes on to offer ("…; or Line 2"). Our own notes (ride_note) have a
+ * semicolon between the parts of one way.
+ */
+export const linesIn = (note: string): string[] => [
+    ...new Set(
+        [
+            ...note
+                .split(
+                    /;(?!\s*(?:change|then|walk to|get off at|exit|[^;]* towards ))|\bor\b|\binstead\b/i,
+                )[0]
+                .matchAll(/\blines?\s+([a-z]?\d+[a-z]?)\b/gi),
+        ].map(([, line]) => line.toUpperCase()),
+    ),
+];
 
 /** Which quarter-degree patch of the map a point is in, as the server cuts it. */
 export const metroCell = (lat: number, lng: number) =>
@@ -400,21 +461,38 @@ export function routeFeatures(
     focus: number | null = null,
 ): GeoJSON.Feature[] {
     return stepsOf(route).flatMap((step, index): GeoJSON.Feature[] => {
-        const coordinates =
+        // A walk is on the streets but for its part in the station, from the
+        // platform to the exit: no street goes there, and it is drawn apart
+        const parts: { line: [number, number][]; inside: boolean }[] =
             step.kind === 'ride'
-                ? step.path
-                : 'line' in step && step.line
-                  ? step.line
-                  : [];
+                ? [{ line: step.path, inside: false }]
+                : step.kind === 'change'
+                  ? [{ line: step.line ?? [], inside: true }]
+                  : step.street
+                    ? [
+                          {
+                              line: step.line.slice(0, step.street[0] + 1),
+                              inside: true,
+                          },
+                          {
+                              line: step.line.slice(
+                                  step.street[0],
+                                  step.street[1] + 1,
+                              ),
+                              inside: false,
+                          },
+                          {
+                              line: step.line.slice(step.street[1]),
+                              inside: true,
+                          },
+                      ]
+                    : [{ line: step.line, inside: false }];
 
-        if (coordinates.length < 2) {
-            return [];
-        }
-
-        return [
-            {
+        return parts
+            .filter(({ line }) => line.length > 1)
+            .map(({ line, inside }) => ({
                 type: 'Feature',
-                geometry: { type: 'LineString', coordinates },
+                geometry: { type: 'LineString', coordinates: line },
                 properties: {
                     step: index,
                     dim: focus !== null && focus !== index,
@@ -424,10 +502,9 @@ export function routeFeatures(
                               badge: lineBadge(step.line),
                               walk: false,
                           }
-                        : { color: '#475569', walk: true }),
+                        : { color: '#475569', walk: true, inside }),
                 },
-            },
-        ];
+            }));
     });
 }
 

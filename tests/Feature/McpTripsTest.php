@@ -109,13 +109,13 @@ class McpTripsTest extends TestCase
             'start_date' => '2026-11-03',
             'days' => [['stops' => [
                 ['name' => 'The Bund', 'lat' => 31.2397, 'lng' => 121.4906, 'minutes' => 60],
-                ['name' => 'Lunch', 'lat' => 31.2304, 'lng' => 121.4737, 'minutes' => 60, 'at' => '13:00'],
+                ['name' => 'Lunch', 'lat' => 31.2304, 'lng' => 121.4737, 'minutes' => 60, 'at' => '13:00', 'until' => '14:30'],
             ]]],
         ])->assertOk();
 
         $trip = Trip::where('title', 'Lunch booked')->sole();
         $lunch = collect($trip->content['days'][0]['stops'])->firstWhere('name', 'Lunch');
-        $this->assertSame('13:00', $lunch['at']);
+        $this->assertSame(['13:00', '14:30'], [$lunch['at'], $lunch['until']]);
 
         // A time that isn't one is refused in words
         UserServer::actingAs($user)->tool(UpdateTrip::class, ['ref_id' => $trip->ref_id, 'update_stops' => [['id' => $lunch['id'], 'at' => '1pm']]])
@@ -234,7 +234,7 @@ class McpTripsTest extends TestCase
             'update_stops' => [['id' => $bund, 'day' => '3', 'position' => 1, 'note' => 'At dusk']],
             'add_days' => [['stops' => [['name' => 'Zhujiajiao', 'lat' => 31.1124, 'lng' => 121.0563, 'minutes' => 180]]]],
             'set_rides' => [
-                ['from' => $bund, 'to' => $xintiandi, 'mode' => 'metro', 'minutes' => 25, 'cost' => 4, 'note' => 'Line 10'],
+                ['from' => $bund, 'to' => $xintiandi, 'mode' => 'metro', 'minutes' => 25, 'cost' => 4, 'note' => 'Line 10', 'others' => [['mode' => 'taxi', 'minutes' => 18, 'cost' => 30]]],
                 ['from' => $hotel, 'to' => $bund, 'mode' => 'walk', 'minutes' => 10],
             ],
         ])->assertOk()->assertStructuredContent(fn (AssertableJson $json) => $json
@@ -254,6 +254,8 @@ class McpTripsTest extends TestCase
             $doc['days'][1]['legs']["{$bund}>{$xintiandi}"]['note'],
         ]);
         $this->assertSame('walk', $doc['days'][1]['legs']["{$hotel}>{$bund}"]['mode']);
+        // The other way there, for whoever reads it to choose
+        $this->assertSame(['taxi', 18], [$doc['days'][1]['legs']["{$bund}>{$xintiandi}"]['others'][0]['mode'], $doc['days'][1]['legs']["{$bund}>{$xintiandi}"]['others'][0]['minutes']]);
         $this->assertSame($revision + 1, $trip->revision);
 
         UserServer::actingAs($user)->tool(UpdateTrip::class, [

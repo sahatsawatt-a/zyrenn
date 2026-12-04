@@ -33,9 +33,34 @@ In a project where you are a viewer, you see the plan but these buttons are not 
 
 ## The way between two stops
 
-It is worked out for you, and shown between two stops as a line such as "12 min walk". At the right of that line are two small buttons. To say how you will really go, such as "Line 2 to Lujiazui, exit 6", press the pencil and give its minutes, its fare and a note. The line then shows **yours**, and the same pencil changes or clears it. **Transit** opens a short menu. **Metro route** in it shows the way by metro: the walk to a station, each ride, the changes and the exit. If you can edit the trip, **Use for this leg** puts that route in as the leg, as Metro with its minutes and the route as its note. On the trip's map, a leg by Metro is drawn along its metro route, with the lines' numbers on it, instead of the day's walk or drive.
+It is worked out for you, and shown between two stops: how you go and how long it takes, such as "Walk 12 min", then when to leave and when you are there.
 
-Press the words of a leg, such as "12 min walk", to see that leg alone on the map. The rest of the day fades. Press it again, or pick another day, to see the whole day. The menu can also open the way in Amap or Google Maps.
+**Ways**, at the right of it, opens the other ways to get there, side by side: walking, the metro and a taxi, the quickest first. Each says how long it takes and when you would arrive, or when to leave if the next stop is booked for later. Press one to go that way. The day's times follow, and the chosen way has a tick. A fare or note you typed in for another way is kept, so you can go back to it. A walk of more than two hours isn't listed.
+
+Where more than one metro route makes sense, each is there to choose, with its lines, the station you get out at and the minutes on foot: by Line 2 to one station, say, or by Line 12 to another near it. If you typed in a metro time that is quite different from ours, ours is shown under it.
+
+The times are estimates, with no live traffic or timetables, and no fares unless you type one in. A taxi counts 5 minutes to get one, and takes longer in the rush hours of a working day: 7:00 to 9:30 and 17:00 to 19:30, most of all on city streets. A metro ride very early or late says to check the first or last train.
+
+At the bottom of the list:
+
+- **Metro step by step** shows the walk to a station, each ride, the changes and the exit. If you can edit the trip, **Use for this leg** goes that way.
+- **Amap** and **Google Maps** open the way there instead.
+
+**To type in a way yourself**, such as "Line 2 to Lujiazui, exit 6", press the pencil beside **Ways** and give its minutes, its fare and a note.
+
+Press the words of a leg, such as "Walk 12 min", to see that leg alone on the map. The rest of the day fades. Press it again, or pick another day, to see the whole day. A leg by metro is drawn along its metro route, with the lines' numbers on it.
+
+## Booked times
+
+Press a stop's minutes, under its name, and set **Booked for**. If you can arrive any time during the booking, such as a ticket for 18:00 to 21:30, set the end too.
+
+The day then works back from that time:
+
+- **Free time** gets a line of its own, such as "8 h 13 min free", with when it starts and ends. Add a stop before the booking and the free time shrinks to fit.
+- **The way there** says when to leave to be there on time. **Ways** says it for each way.
+- **The stop** says how its booking and your arrival fit: on time, a little early, or how late.
+
+The day you fly home works the same way, back from when to be at the airport. A hotel you would reach before its check-in shows how early you are.
 
 ## The whole trip
 

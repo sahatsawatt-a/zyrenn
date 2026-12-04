@@ -53,6 +53,12 @@ const saveHours = () => {
     return true;
 };
 
+/** The time it is booked for; with none, it isn't until any either. */
+const setBooked = (at?: string, until?: string) => {
+    props.stop.at = at || undefined;
+    props.stop.until = (at && until) || undefined;
+};
+
 const done = () => {
     if (saveHours()) {
         emit('done');
@@ -141,22 +147,46 @@ const field =
                 hoursError
             }}</span>
         </label>
-        <label
+        <fieldset
             v-if="!stop.rest"
-            class="text-muted-foreground block space-y-1 text-xs"
+            class="text-muted-foreground space-y-1 text-xs"
         >
-            Set for a time (a booking: the day waits for it)
-            <input
-                type="time"
-                :value="stop.at ?? ''"
-                :class="field"
-                data-test="stop-at"
-                @change="
-                    stop.at =
-                        ($event.target as HTMLInputElement).value || undefined
-                "
-            />
-        </label>
+            <legend>Booked for (the day waits for it)</legend>
+            <div class="flex items-center gap-2">
+                <input
+                    type="time"
+                    :value="stop.at ?? ''"
+                    :class="field"
+                    aria-label="Booked from"
+                    data-test="stop-at"
+                    @change="
+                        setBooked(
+                            ($event.target as HTMLInputElement).value,
+                            stop.until,
+                        )
+                    "
+                />
+                to
+                <input
+                    type="time"
+                    :value="stop.until ?? ''"
+                    :disabled="!stop.at"
+                    :class="field"
+                    class="disabled:opacity-50"
+                    aria-label="Booked until, if it can be come to for a while"
+                    data-test="stop-until"
+                    @change="
+                        setBooked(
+                            stop.at,
+                            ($event.target as HTMLInputElement).value,
+                        )
+                    "
+                />
+            </div>
+            <span v-if="stop.at && !stop.until" class="block"
+                >Add an end if you can arrive any time until then.</span
+            >
+        </fieldset>
         <label
             v-if="!stop.rest"
             class="text-muted-foreground block space-y-1 text-xs"
