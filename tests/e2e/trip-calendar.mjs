@@ -714,6 +714,7 @@ print(json.dumps({
     await page.keyboard.press('Escape');
     await until(async () => !(await byTest('trip-calendar').isVisible()));
     await page.setViewportSize({ width: 390, height: 844 });
+    await byTest('trip-details').click();
     await byTest('open-settings').click();
     await byTest('trip-calendar').waitFor();
     await until(popoverStill);

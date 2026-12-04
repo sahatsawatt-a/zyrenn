@@ -88,7 +88,12 @@ await runBoard(
             }
         };
 
-        await open(page, `${base}/maps#map=12/13.7468/100.4927`);
+        // An address of its own: from /maps to /maps#… is no reload, and the
+        // map's style, asked for once, can be lost between them
+        await open(
+            page,
+            `${base}/maps?photos-suite=${RUN}#map=12/13.7468/100.4927`,
+        );
 
         // ---------------------------------------------------- in its list
         await byTest(`list-${LIST}`).click();

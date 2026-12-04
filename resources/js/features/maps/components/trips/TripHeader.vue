@@ -327,7 +327,7 @@ const field =
         <div class="flex flex-wrap gap-1.5">
             <button
                 type="button"
-                class="hover:bg-accent flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+                class="hover:bg-accent flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs max-md:min-h-11 max-md:w-full max-md:rounded-lg max-md:px-3 max-md:text-left max-md:text-sm"
                 data-test="open-flights"
                 @click="flights = true"
             >
@@ -336,12 +336,12 @@ const field =
             </button>
             <button
                 type="button"
-                class="hover:bg-accent flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+                class="hover:bg-accent flex min-w-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs max-md:min-h-11 max-md:w-full max-md:rounded-lg max-md:px-3 max-md:text-left max-md:text-sm"
                 data-test="open-hotels"
                 @click="hotels = true"
             >
                 <BedDouble class="size-3.5 shrink-0" />
-                <span class="truncate">
+                <span class="truncate max-md:whitespace-normal">
                     {{
                         plan.trip.stays.length
                             ? plan.trip.stays
@@ -355,10 +355,14 @@ const field =
                 <PopoverTrigger as-child>
                     <button
                         type="button"
-                        class="hover:bg-accent flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs"
+                        class="hover:bg-accent flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs max-md:min-h-11 max-md:w-full max-md:rounded-lg max-md:px-3 max-md:text-sm"
                         data-test="open-settings"
                     >
-                        <Settings2 class="size-3.5" /> Trip
+                        <Settings2 class="size-3.5" />
+                        <span class="md:hidden"
+                            >Dates, money, routes and files</span
+                        >
+                        <span class="max-md:hidden">Trip</span>
                     </button>
                 </PopoverTrigger>
                 <PopoverContent align="start" class="w-64 space-y-3">

@@ -121,7 +121,7 @@ const today = computed(() =>
 
 <template>
     <div
-        class="bg-background/95 absolute z-20 w-[min(26rem,calc(100%-1.5rem))] rounded-xl border p-4 shadow-xl backdrop-blur max-md:top-3 max-md:left-3 md:bottom-6 md:left-[calc(400px+1.5rem)]"
+        class="bg-background/95 absolute z-20 w-[min(26rem,calc(100%-1.5rem))] rounded-xl border p-4 shadow-xl backdrop-blur max-md:bottom-[calc(var(--sheet,0px)+0.5rem)] max-md:left-3 max-md:z-10 md:bottom-6 md:left-[calc(400px+1.5rem)]"
         data-test="trip-place-card"
     >
         <div class="flex items-start gap-2">

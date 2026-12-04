@@ -6,7 +6,8 @@ import type {
     Map as MapLibreMap,
     Marker,
 } from 'maplibre-gl';
-import { computed, ref, toRaw, watch, watchEffect } from 'vue';
+import { useMediaQuery } from '@vueuse/core';
+import { computed, nextTick, ref, toRaw, watch, watchEffect } from 'vue';
 import { toast } from 'vue-sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -30,8 +31,10 @@ import FloatingPanel from '@/features/maps/components/FloatingPanel.vue';
 import { pin, placePin } from '@/components/map/markers';
 import TripHeader from '@/features/maps/components/trips/TripHeader.vue';
 import TripPanel from '@/features/maps/components/trips/TripPanel.vue';
+import TripSheetHeader from '@/features/maps/components/trips/TripSheetHeader.vue';
 import TripPlaceCard from '@/features/maps/components/trips/TripPlaceCard.vue';
 import type { TripContent } from '@/features/maps/lib/trip';
+import { dateOn, daysBetween } from '@/features/maps/lib/trip';
 import { useTripPlan } from '@/features/maps/composables/useTripPlan';
 import { useMap } from '@/components/map/useMap';
 import {
@@ -65,6 +68,13 @@ const editable = canChange();
 const plan = useTripPlan(props.trip, editable);
 const { trip, routes, selectedDayId } = plan;
 
+// On the trip, it opens at today
+const today = trip.days[daysBetween(trip.startDate, dateOn(new Date()))];
+
+if (today) {
+    selectedDayId.value = today.id;
+}
+
 const index = owned(ownIndex, projectIndex);
 watchEffect(() =>
     setLayoutProps({
@@ -83,6 +93,10 @@ watchEffect(() =>
 );
 
 const folded = ref(false);
+// On a phone the panel is a sheet: pulled up, it covers nearly all the map
+const phone = useMediaQuery('(max-width: 767px)');
+const tall = ref(false);
+const sheet = ref<InstanceType<typeof FloatingPanel> | null>(null);
 const picked = ref<Candidate | null>(null);
 
 // ---- what is drawn: each day's way, its stops numbered ----
@@ -485,6 +499,24 @@ const {
     faded: ref(true),
 });
 
+/** Brings points into view, clear of the sheet on a phone. */
+const bring = async (points: { lat: number; lng: number }[], most = 15) => {
+    // The day just chosen is laid out first: the sheet is as tall as it needs
+    await nextTick();
+    frame(
+        points,
+        most,
+        phone.value
+            ? {
+                  top: 72,
+                  bottom: (sheet.value?.covers() ?? 0) + 28,
+                  left: 40,
+                  right: 48,
+              }
+            : undefined,
+    );
+};
+
 // A leg pressed in the day's list: brought into view, on its own
 watch(
     () => plan.focusedLeg.value,
@@ -492,6 +524,8 @@ watch(
         if (!focus) {
             return;
         }
+
+        tall.value = false;
 
         const points = lines.value.features
             .filter(
@@ -504,7 +538,7 @@ watch(
                 ),
             );
 
-        frame(points, 16);
+        void bring(points, 16);
     },
 );
 
@@ -569,7 +603,7 @@ watch([picked, map], () => placePin(pickedPin, map.value, picked.value));
 
 /** Frames a day -- or the whole trip -- with its hotels and airports. */
 const frameTrip = () =>
-    frame(
+    void bring(
         trip.days
             .filter((day) => onDay(day.id))
             .flatMap((day) =>
@@ -581,12 +615,18 @@ const frameTrip = () =>
             ),
     );
 
-watch(selectedDayId, frameTrip);
+watch(selectedDayId, () => {
+    sheet.value?.toTop();
+    frameTrip();
+});
 
 const focus = (place: Candidate) => {
     picked.value = null;
+    tall.value = false;
     map.value?.flyTo({
         center: [place.lng, place.lat],
+        // In the middle of what the sheet leaves of the map
+        offset: [0, -(sheet.value?.covers() ?? 0) / 2],
         zoom: Math.max(map.value.getZoom(), 15),
         duration: 800,
     });
@@ -620,6 +660,16 @@ const clicked = (event: {
 
     const target = stationAt(at) ?? placeClicked(made, at, event.lngLat);
     picked.value = target;
+
+    // On a phone its card stands on the sheet: folded, both leave room for it
+    if (phone.value) {
+        folded.value = true;
+        tall.value = false;
+        made.easeTo({
+            center: [target.lng, target.lat],
+            offset: [0, -made.getContainer().clientHeight / 5],
+        });
+    }
 
     // Its address, a moment later -- only the latest click's
     const mine = ++asked;
@@ -691,7 +741,8 @@ const conflictOpen = computed({
     </Head>
 
     <div
-        class="relative h-[calc(100svh-4rem)] overflow-hidden"
+        class="trip-page relative h-[calc(100svh-4rem)] overflow-hidden"
+        :style="{ '--sheet': `${phone ? (sheet?.height ?? 0) : 0}px` }"
         data-test="trip-page"
     >
         <!-- Sized by its parent, not positioned: MapLibre makes its container
@@ -705,9 +756,29 @@ const conflictOpen = computed({
             />
         </BasemapSwitcher>
 
-        <FloatingPanel v-model:folded="folded">
+        <FloatingPanel ref="sheet" v-model:folded="folded" v-model:tall="tall">
             <template #header>
+                <TripSheetHeader v-if="phone" :plan="plan" :editable="editable">
+                    <template #details>
+                        <TripHeader
+                            :plan="plan"
+                            :near="centre"
+                            :editable="editable"
+                            :trip-ref="props.trip.ref_id"
+                        >
+                            <template #more>
+                                <NoteBacklinks
+                                    folded
+                                    kind="trip"
+                                    :page="props.trip.ref_id"
+                                    class="h-11 rounded-lg border px-3 text-sm"
+                                />
+                            </template>
+                        </TripHeader>
+                    </template>
+                </TripSheetHeader>
                 <TripHeader
+                    v-else
                     :plan="plan"
                     :near="centre"
                     :editable="editable"
@@ -727,6 +798,7 @@ const conflictOpen = computed({
                 :plan="plan"
                 :near="centre"
                 :editable="editable"
+                :phone="phone"
                 @focus="focus"
             />
         </FloatingPanel>
@@ -773,3 +845,27 @@ const conflictOpen = computed({
         </Dialog>
     </div>
 </template>
+
+<style scoped>
+/* On a phone two fingers zoom, and the map's small print sits on the sheet */
+@media (max-width: 767px) {
+    .trip-page :deep(.maplibregl-ctrl-zoom-in),
+    .trip-page :deep(.maplibregl-ctrl-zoom-out),
+    .trip-page :deep(.maplibregl-ctrl-scale) {
+        display: none;
+    }
+
+    .trip-page :deep(.maplibregl-ctrl-top-right) {
+        top: 2px;
+    }
+
+    .trip-page :deep(.maplibregl-ctrl-group button) {
+        width: 38px;
+        height: 38px;
+    }
+
+    .trip-page :deep(.maplibregl-ctrl-bottom-right) {
+        bottom: var(--sheet);
+    }
+}
+</style>

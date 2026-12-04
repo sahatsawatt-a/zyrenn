@@ -6,6 +6,19 @@ A trip is a plan for travel, day by day: the flight in and the flight home, the 
 
 ![A trip's day, its stops in order with the way between them](/images/guide/trips.png)
 
+## On a phone
+
+The plan is a sheet over the map. Pull its top up or down: folded, half the page, or nearly all of it. Its top always shows the day and the days of the trip. Slide the days sideways and press one, or **All**. A dot under a day says something is planned on it.
+
+During the trip it opens at **Today** and says what is next, such as "Leave 17:08 for Christmas market". It goes by your phone's clock.
+
+- **Trip**, at the right, holds what belongs to the whole trip: its name, flights, hotels, dates and money.
+- **The three dots beside the day's buttons** have the quickest order, opening hours, and moving or removing the day.
+- **The three dots beside a stop** move it earlier or later, or to another day, or take it off.
+- **The layers button** on the map has the background maps and the language of the names.
+
+The rest of this page is written for a computer's wider screen, and the buttons have the same names.
+
 ## Start one
 
 Press **New trip** at the top of the Trips list. The trip opens with its name at the top of the panel: click the name to change it. Beside it a small word says whether it is saved. Under the name are the dates, the number of days and the trip's total cost, then three buttons: the flights, the hotels and **Trip**. Press **Trip** to give it its **First day** and its **Currency**, such as ¥, $ or THB. Change the first day later, and the hotels and flights move with it.

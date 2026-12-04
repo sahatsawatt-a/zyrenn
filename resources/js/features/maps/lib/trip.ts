@@ -163,6 +163,12 @@ export const addDays = (date: string, days: number) => {
     return moved.toISOString().slice(0, 10);
 };
 
+/** The date where someone is, as YYYY-MM-DD. */
+export const dateOn = (now: Date) =>
+    [now.getFullYear(), now.getMonth() + 1, now.getDate()]
+        .map((part) => String(part).padStart(2, '0'))
+        .join('-');
+
 /** Whole days from one YYYY-MM-DD date to another. */
 export const daysBetween = (from: string, to: string) =>
     Math.round(

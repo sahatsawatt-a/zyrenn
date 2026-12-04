@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import {
+    ArrowDown,
+    ArrowUp,
     BedDouble,
     Bookmark,
     ChevronDown,
     Coffee,
+    EllipsisVertical,
     GripVertical,
     Hourglass,
     MapPin,
@@ -12,16 +15,19 @@ import {
     Trash2,
 } from '@lucide/vue';
 import { computed, ref } from 'vue';
+import LongText from '@/components/common/LongText.vue';
+import PopoverOrSheet from '@/components/common/PopoverOrSheet.vue';
 import RightClickMenu from '@/components/common/RightClickMenu.vue';
 import {
+    DropdownMenu,
+    DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuSeparator,
+    DropdownMenuSub,
+    DropdownMenuSubContent,
+    DropdownMenuSubTrigger,
+    DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from '@/components/ui/popover';
 import type { Candidate } from '@/lib/maps';
 import {
     formatDistance,
@@ -49,6 +55,7 @@ const props = defineProps<{
     plan: TripPlan;
     dayId: string;
     editable: boolean;
+    phone?: boolean;
     /** Being dragged, shared with the day tabs so a stop can move day. */
     dragging: { dayId: string; index: number } | null;
 }>();
@@ -59,6 +66,9 @@ const emit = defineEmits<{
 }>();
 
 const day = computed(() => props.plan.dayOf(props.dayId)!);
+const dayNumber = computed(() =>
+    props.plan.trip.days.findIndex((each) => each.id === props.dayId),
+);
 const timeline = computed(() => props.plan.timelineOf(props.dayId));
 const color = computed(() => props.plan.colorOf(props.dayId));
 const route = computed(() => props.plan.routes[props.dayId]);
@@ -142,6 +152,9 @@ const typeLeg = (row: LegRow, typed: LegOverride) =>
             : row.manual,
     );
 
+const moveTo = (index: number, dayId: string, at: number) =>
+    props.plan.moveStop(props.dayId, index, dayId, at);
+
 const drop = (index: number) => emit('drop', props.dayId, index);
 
 // A stop right-clicked: shown on the map, or taken off the day
@@ -156,12 +169,12 @@ function rightClicked(event: MouseEvent, stop: Stop) {
 </script>
 
 <template>
-    <ol class="px-4 py-2 text-sm" data-test="timeline">
+    <ol class="px-4 py-2 text-sm max-md:text-[15px]" data-test="timeline">
         <template v-for="(row, index) in timeline.rows" :key="index">
             <!-- An airport or a hotel -->
             <li
                 v-if="row.kind === 'point'"
-                class="flex items-start gap-3 py-2"
+                class="flex items-start gap-3 py-2 max-md:gap-2.5"
                 :data-test="row.icon === 'plane' ? 'airport-row' : 'hotel-row'"
             >
                 <span
@@ -180,7 +193,7 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                 <span class="min-w-0 flex-1">
                     <button
                         type="button"
-                        class="block max-w-full truncate text-left font-medium hover:underline"
+                        class="max-w-full text-left font-medium hover:underline max-md:line-clamp-2 md:block md:truncate"
                         @click="emit('focus', row.place)"
                     >
                         {{ row.label }}
@@ -203,10 +216,10 @@ function rightClicked(event: MouseEvent, stop: Stop) {
             <!-- The way from one place to the next -->
             <li
                 v-else-if="row.kind === 'leg'"
-                class="text-muted-foreground flex items-stretch gap-3 text-xs"
+                class="text-muted-foreground flex items-stretch gap-3 text-xs max-md:gap-2.5"
                 data-test="leg"
             >
-                <span class="w-11 shrink-0" />
+                <span class="w-11 shrink-0 max-md:w-10 max-md:text-[13px]" />
                 <span class="flex w-7 shrink-0 justify-center">
                     <span
                         class="w-0.5 rounded-full"
@@ -217,7 +230,7 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                     />
                 </span>
                 <div class="group min-w-0 flex-1 py-1.5">
-                    <div class="flex items-start gap-1">
+                    <div class="flex items-start gap-1 max-md:gap-2">
                         <!-- Pressed: this leg alone on the map; pressed again, the whole day -->
                         <button
                             type="button"
@@ -233,7 +246,7 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                         >
                             <template v-if="row.takes !== null">
                                 <span
-                                    class="text-foreground flex flex-wrap items-center gap-x-1.5 text-sm"
+                                    class="text-foreground flex flex-wrap items-center gap-x-1.5 text-sm max-md:text-[15px]"
                                     data-test="leg-way"
                                 >
                                     <component
@@ -258,13 +271,21 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                         }}</span
                                     >
                                 </span>
-                                <span class="block" data-test="leg-times">
-                                    leave
+                                <span
+                                    class="block max-md:text-sm"
+                                    data-test="leg-times"
+                                >
+                                    <span class="max-md:sr-only">{{
+                                        'leave '
+                                    }}</span>
                                     <span
                                         class="text-foreground tabular-nums"
                                         >{{ timeAt(row.leaves) }}</span
                                     >
-                                    → there
+                                    →
+                                    <span class="max-md:sr-only">{{
+                                        'there '
+                                    }}</span>
                                     <span
                                         class="text-foreground tabular-nums"
                                         >{{
@@ -283,7 +304,7 @@ function rightClicked(event: MouseEvent, stop: Stop) {
 
                         <button
                             type="button"
-                            class="hover:bg-accent text-foreground flex shrink-0 items-center gap-1 rounded-md border px-2 py-1"
+                            class="hover:bg-accent text-foreground flex shrink-0 items-center gap-1 rounded-md border px-2 py-1 max-md:h-10 max-md:px-3 max-md:text-sm"
                             :class="openWays === row.key && 'bg-accent'"
                             :aria-expanded="openWays === row.key"
                             :aria-label="`Compare ways from ${row.from.name} to ${row.to.name}`"
@@ -298,26 +319,27 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                 :class="openWays === row.key && 'rotate-180'"
                             />
                         </button>
-                        <Popover
+                        <PopoverOrSheet
                             v-if="editable"
                             :open="openLeg === row.key"
+                            :sheet="phone"
+                            :title="`From ${row.from.name} to ${row.to.name}`"
+                            align="end"
                             @update:open="openLeg = $event ? row.key : null"
                         >
-                            <PopoverTrigger as-child>
-                                <button
-                                    type="button"
-                                    class="hover:bg-accent shrink-0 rounded p-1.5"
-                                    :aria-label="
-                                        row.manual
-                                            ? 'Change this leg'
-                                            : 'Enter this leg yourself'
-                                    "
-                                    data-test="leg-edit"
-                                >
-                                    <Pencil class="size-3.5" />
-                                </button>
-                            </PopoverTrigger>
-                            <PopoverContent align="end" class="w-72">
+                            <button
+                                type="button"
+                                class="hover:bg-accent shrink-0 rounded p-1.5 max-md:p-3"
+                                :aria-label="
+                                    row.manual
+                                        ? 'Change this leg'
+                                        : 'Enter this leg yourself'
+                                "
+                                data-test="leg-edit"
+                            >
+                                <Pencil class="size-3.5" />
+                            </button>
+                            <template #content>
                                 <LegEditor
                                     :initial="legDraft(row)"
                                     :currency="currency"
@@ -326,16 +348,16 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                     @clear="saveLeg(row.key, null)"
                                     @cancel="openLeg = null"
                                 />
-                            </PopoverContent>
-                        </Popover>
+                            </template>
+                        </PopoverOrSheet>
                     </div>
-                    <p
+                    <LongText
                         v-if="row.takes !== null && row.manual?.note"
-                        class="line-clamp-3"
+                        :text="row.manual.note"
+                        :lines="phone ? 2 : 3"
+                        class="max-md:text-[13px]"
                         data-test="leg-note-shown"
-                    >
-                        {{ row.manual.note }}
-                    </p>
+                    />
                     <p
                         v-if="
                             row.takes !== null &&
@@ -373,10 +395,12 @@ function rightClicked(event: MouseEvent, stop: Stop) {
             <!-- Nothing planned until it is time to go -->
             <li
                 v-else-if="row.kind === 'free'"
-                class="flex items-start gap-3 py-1.5"
+                class="flex items-start gap-3 py-1.5 max-md:gap-2.5"
                 data-test="free-row"
             >
-                <span class="w-11 shrink-0 pt-2 text-xs tabular-nums">
+                <span
+                    class="w-11 shrink-0 pt-2 text-xs tabular-nums max-md:w-10 max-md:text-[13px]"
+                >
                     {{ row.time }}
                     <span class="text-muted-foreground block">{{
                         row.until
@@ -403,10 +427,12 @@ function rightClicked(event: MouseEvent, stop: Stop) {
             <!-- The rest after the flight, set with the arrival -->
             <li
                 v-else-if="row.kind === 'arrival-rest'"
-                class="flex items-center gap-3 py-2"
+                class="flex items-center gap-3 py-2 max-md:gap-2.5"
                 data-test="rest-row"
             >
-                <span class="w-11 shrink-0 text-xs tabular-nums">
+                <span
+                    class="w-11 shrink-0 text-xs tabular-nums max-md:w-10 max-md:text-[13px]"
+                >
                     {{ row.time }}
                     <span class="text-muted-foreground block">{{
                         row.until
@@ -423,16 +449,16 @@ function rightClicked(event: MouseEvent, stop: Stop) {
             <!-- A sight, or a rest in the day -->
             <li
                 v-else
-                class="group flex items-start gap-3 rounded-lg py-2 transition-colors"
+                class="group flex items-start gap-3 rounded-lg py-2 transition-colors max-md:gap-2.5"
                 :class="[
                     dragging?.dayId === dayId &&
                         dragging.index === row.index &&
                         'opacity-40',
                     editable && 'hover:bg-accent/50',
                 ]"
-                :draggable="editable"
+                :draggable="editable && !phone"
                 :data-test="row.stop.rest ? 'rest-row' : 'stop'"
-                @contextmenu="rightClicked($event, row.stop)"
+                @contextmenu="!phone && rightClicked($event, row.stop)"
                 @dragstart="
                     emit('update:dragging', { dayId, index: row.index })
                 "
@@ -440,7 +466,9 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                 @dragover.prevent
                 @drop="drop(row.index)"
             >
-                <span class="w-11 shrink-0 pt-0.5 text-xs tabular-nums">
+                <span
+                    class="w-11 shrink-0 pt-0.5 text-xs tabular-nums max-md:w-10 max-md:text-[13px]"
+                >
                     {{ row.arrive }}
                     <span class="text-muted-foreground block">{{
                         row.leave
@@ -462,7 +490,7 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                     <span class="flex items-center gap-1">
                         <button
                             type="button"
-                            class="min-w-0 truncate text-left font-medium hover:underline"
+                            class="min-w-0 text-left font-medium hover:underline max-md:line-clamp-2 md:truncate"
                             @click="
                                 row.stop.rest !== 'here' &&
                                 emit('focus', row.stop)
@@ -489,31 +517,31 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                         data-test="stop-hours"
                         >{{ hoursLine(row) }}</span
                     >
-                    <Popover
+                    <PopoverOrSheet
                         :open="openStop === row.stop.id"
+                        :sheet="phone"
+                        :title="plan.dateOf(dayNumber)"
                         @update:open="
                             openStop = $event && editable ? row.stop.id : null
                         "
                     >
-                        <PopoverTrigger as-child>
-                            <button
-                                type="button"
-                                class="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs"
-                                :class="editable && 'hover:text-foreground'"
-                                data-test="stop-edit"
-                            >
-                                {{ row.stop.minutes }} min{{
-                                    !row.stop.rest && row.stop.cost
-                                        ? ` · ${formatMoney(row.stop.currency || currency, row.stop.cost)}`
-                                        : ''
-                                }}
-                                <Pencil
-                                    v-if="editable"
-                                    class="size-3 opacity-0 group-hover:opacity-100"
-                                />
-                            </button>
-                        </PopoverTrigger>
-                        <PopoverContent align="start" class="w-72">
+                        <button
+                            type="button"
+                            class="text-muted-foreground mt-0.5 flex items-center gap-1 text-xs max-md:min-h-9 max-md:gap-2 max-md:text-sm"
+                            :class="editable && 'hover:text-foreground'"
+                            data-test="stop-edit"
+                        >
+                            {{ row.stop.minutes }} min{{
+                                !row.stop.rest && row.stop.cost
+                                    ? ` · ${formatMoney(row.stop.currency || currency, row.stop.cost)}`
+                                    : ''
+                            }}
+                            <Pencil
+                                v-if="editable"
+                                class="size-3 opacity-0 group-hover:opacity-100 max-md:size-3.5 max-md:opacity-100"
+                            />
+                        </button>
+                        <template #content>
                             <StopEditor
                                 :stop="row.stop"
                                 :currency="currency"
@@ -526,17 +554,98 @@ function rightClicked(event: MouseEvent, stop: Stop) {
                                 @done="openStop = null"
                                 @remove="plan.removeStop(dayId, row.stop.id)"
                             />
-                        </PopoverContent>
-                    </Popover>
-                    <p
+                        </template>
+                    </PopoverOrSheet>
+                    <LongText
                         v-if="row.stop.note"
-                        class="text-muted-foreground mt-0.5 text-xs italic"
-                    >
-                        {{ row.stop.note }}
-                    </p>
+                        :text="row.stop.note"
+                        :lines="phone ? 3 : 6"
+                        class="text-muted-foreground mt-0.5 text-xs max-md:text-[13px] md:italic"
+                    />
                 </span>
+                <!-- A finger has no right-click, and drags the page -->
+                <DropdownMenu v-if="phone">
+                    <DropdownMenuTrigger as-child>
+                        <button
+                            type="button"
+                            class="text-muted-foreground active:bg-accent -mt-1.5 -mr-2 flex size-10 shrink-0 items-center justify-center rounded-md"
+                            :aria-label="`More for ${row.stop.name}`"
+                            data-test="stop-more"
+                        >
+                            <EllipsisVertical class="size-4" />
+                        </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" class="w-56 *:min-h-11">
+                        <DropdownMenuItem
+                            v-if="row.stop.rest !== 'here'"
+                            @select="emit('focus', row.stop)"
+                        >
+                            <MapPin /> Show on the map
+                        </DropdownMenuItem>
+                        <template v-if="editable">
+                            <DropdownMenuItem
+                                :disabled="row.index === 0"
+                                data-test="stop-earlier"
+                                @select="
+                                    moveTo(row.index, dayId, row.index - 1)
+                                "
+                            >
+                                <ArrowUp /> Earlier in the day
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                :disabled="row.index === day.stops.length - 1"
+                                data-test="stop-later"
+                                @select="
+                                    moveTo(row.index, dayId, row.index + 2)
+                                "
+                            >
+                                <ArrowDown /> Later in the day
+                            </DropdownMenuItem>
+                            <DropdownMenuSub v-if="plan.trip.days.length > 1">
+                                <DropdownMenuSubTrigger
+                                    class="min-h-11"
+                                    data-test="stop-to-day"
+                                    >To another day</DropdownMenuSubTrigger
+                                >
+                                <DropdownMenuSubContent
+                                    class="max-h-80 overflow-y-auto *:min-h-11"
+                                >
+                                    <DropdownMenuItem
+                                        v-for="(other, at) in plan.trip.days"
+                                        :key="other.id"
+                                        :disabled="other.id === dayId"
+                                        @select="
+                                            moveTo(
+                                                row.index,
+                                                other.id,
+                                                other.stops.length,
+                                            )
+                                        "
+                                    >
+                                        <span
+                                            class="size-2 rounded-full"
+                                            :style="{
+                                                background: plan.colorOf(
+                                                    other.id,
+                                                ),
+                                            }"
+                                        />
+                                        {{ plan.dateOf(at) }}
+                                    </DropdownMenuItem>
+                                </DropdownMenuSubContent>
+                            </DropdownMenuSub>
+                            <DropdownMenuSeparator class="!min-h-0" />
+                            <DropdownMenuItem
+                                variant="destructive"
+                                @select="plan.removeStop(dayId, row.stop.id)"
+                            >
+                                <Trash2 /> Take it off the day
+                            </DropdownMenuItem>
+                        </template>
+                    </DropdownMenuContent>
+                </DropdownMenu>
                 <GripVertical
-                    v-if="editable"
+                    v-else-if="editable"
                     class="text-muted-foreground mt-1 size-4 shrink-0 cursor-grab opacity-0 group-hover:opacity-100"
                 />
             </li>

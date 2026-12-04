@@ -5,6 +5,7 @@ import {
     ArrowRight,
     Clock,
     Coffee,
+    Ellipsis,
     LoaderCircle,
     Plus,
     Sparkles,
@@ -14,6 +15,13 @@ import {
 import { computed, ref } from 'vue';
 import DateTimeField from '@/components/common/DateTimeField.vue';
 import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import type { Candidate } from '@/lib/maps';
 import { placeInfo } from '@/lib/maps';
 import {
@@ -30,11 +38,14 @@ import type { TripPlan } from '@/features/maps/composables/useTripPlan';
 
 // The body of the trip panel: what's wrong with the trip as a whole, the
 // days as tabs, and the day being looked at in time -- or every day at once.
+// On a phone the days are in the sheet's header (TripSheetHeader), and what
+// changes the day as a whole is in one menu.
 
 const props = defineProps<{
     plan: TripPlan;
     near: () => { lat: number; lng: number };
     editable: boolean;
+    phone?: boolean;
 }>();
 
 // Saved places come first in the search
@@ -89,6 +100,12 @@ const putInOrder = async () => {
         ordering.value = false;
     }
 };
+
+const orderable = computed(
+    () =>
+        !ordering.value &&
+        (day.value?.stops.filter((stop) => !stop.rest).length ?? 0) > 1,
+);
 
 const unchecked = computed(
     () =>
@@ -146,6 +163,7 @@ const rest = (where: 'here' | 'hotel') => {
 
         <!-- The days -->
         <div
+            v-if="!phone"
             class="bg-background/95 sticky top-0 z-10 flex gap-1.5 overflow-x-auto border-b px-4 py-2.5 backdrop-blur"
             data-test="days"
         >
@@ -222,10 +240,12 @@ const rest = (where: 'here' | 'hotel') => {
                     </span>
                 </span>
                 <span class="text-muted-foreground shrink-0 text-right text-xs">
-                    <span class="block"
+                    <span
+                        v-if="plan.timelineOf(each.id).rows.length"
+                        class="block"
                         >ends {{ plan.timelineOf(each.id).ends }}</span
                     >
-                    <span class="block">{{
+                    <span v-if="plan.timelineOf(each.id).cost" class="block">{{
                         formatMoney(currency, plan.timelineOf(each.id).cost)
                     }}</span>
                 </span>
@@ -236,7 +256,7 @@ const rest = (where: 'here' | 'hotel') => {
         <template v-else-if="timeline">
             <div class="space-y-2 px-4 pt-3">
                 <div class="flex flex-wrap items-center gap-2 text-sm">
-                    <span class="font-semibold"
+                    <span v-if="!phone" class="font-semibold"
                         >Day {{ dayIndex + 1 }} ·
                         {{ plan.dateOf(dayIndex) }}</span
                     >
@@ -276,7 +296,7 @@ const rest = (where: 'here' | 'hotel') => {
                             :aria-label="option.label"
                             :title="option.label"
                             :disabled="!editable"
-                            class="rounded px-1.5 py-1"
+                            class="rounded px-1.5 py-1 max-md:px-3 max-md:py-2"
                             :class="
                                 day.mode === option.id
                                     ? 'bg-primary text-primary-foreground'
@@ -285,20 +305,91 @@ const rest = (where: 'here' | 'hotel') => {
                             :data-test="`mode-${option.id}`"
                             @click="day.mode = option.id"
                         >
-                            <component :is="option.icon" class="size-3.5" />
+                            <component
+                                :is="option.icon"
+                                class="size-3.5 max-md:size-4"
+                            />
                         </button>
                     </div>
+                    <DropdownMenu v-if="phone && editable">
+                        <DropdownMenuTrigger as-child>
+                            <button
+                                type="button"
+                                class="active:bg-accent flex size-10 items-center justify-center rounded-md border"
+                                aria-label="More for this day"
+                                data-test="day-more"
+                            >
+                                <LoaderCircle
+                                    v-if="ordering || checking"
+                                    class="size-4 animate-spin"
+                                />
+                                <Ellipsis v-else class="size-4" />
+                            </button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent
+                            align="end"
+                            class="w-64 *:min-h-11"
+                        >
+                            <DropdownMenuItem
+                                :disabled="!orderable"
+                                data-test="quickest"
+                                @select="putInOrder"
+                            >
+                                <Wand2 /> Quickest order
+                            </DropdownMenuItem>
+                            <DropdownMenuItem
+                                :disabled="checking || !unchecked"
+                                data-test="check-hours"
+                                @select="checkHours"
+                            >
+                                <Sparkles />
+                                {{
+                                    unchecked
+                                        ? `Look up opening hours (${unchecked})`
+                                        : 'Opening hours looked up'
+                                }}
+                            </DropdownMenuItem>
+                            <template v-if="plan.trip.days.length > 1">
+                                <DropdownMenuSeparator class="!min-h-0" />
+                                <DropdownMenuItem
+                                    :disabled="dayIndex === 0"
+                                    data-test="day-earlier"
+                                    @select="plan.moveDay(day.id, -1)"
+                                >
+                                    <ArrowLeft /> Move a day earlier
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    :disabled="
+                                        dayIndex === plan.trip.days.length - 1
+                                    "
+                                    data-test="day-later"
+                                    @select="plan.moveDay(day.id, 1)"
+                                >
+                                    <ArrowRight /> Move a day later
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                    variant="destructive"
+                                    data-test="day-remove"
+                                    @select="plan.removeDay(day.id)"
+                                >
+                                    <Trash2 /> Remove Day {{ dayIndex + 1
+                                    }}{{
+                                        day.stops.length
+                                            ? ' (stops join the day before)'
+                                            : ''
+                                    }}
+                                </DropdownMenuItem>
+                            </template>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
 
-                <div v-if="editable" class="flex flex-wrap gap-2">
+                <div v-if="editable && !phone" class="flex flex-wrap gap-2">
                     <Button
                         size="sm"
                         variant="outline"
                         class="h-7 text-xs"
-                        :disabled="
-                            ordering ||
-                            day.stops.filter((stop) => !stop.rest).length < 2
-                        "
+                        :disabled="!orderable"
                         data-test="quickest"
                         @click="putInOrder"
                     >
@@ -359,6 +450,7 @@ const rest = (where: 'here' | 'hotel') => {
                 :plan="plan"
                 :day-id="day.id"
                 :editable="editable"
+                :phone="phone"
                 @focus="emit('focus', $event)"
                 @drop="dropOn"
             />
@@ -403,7 +495,7 @@ const rest = (where: 'here' | 'hotel') => {
                         <span class="text-muted-foreground">Add a rest:</span>
                         <button
                             type="button"
-                            class="hover:bg-accent flex items-center gap-1 rounded-full border px-2.5 py-1"
+                            class="hover:bg-accent flex items-center gap-1 rounded-full border px-2.5 py-1 max-md:min-h-10 max-md:px-3.5"
                             data-test="rest-here"
                             @click="rest('here')"
                         >
@@ -411,7 +503,7 @@ const rest = (where: 'here' | 'hotel') => {
                         </button>
                         <button
                             type="button"
-                            class="hover:bg-accent flex items-center gap-1 rounded-full border px-2.5 py-1"
+                            class="hover:bg-accent flex items-center gap-1 rounded-full border px-2.5 py-1 max-md:min-h-10 max-md:px-3.5"
                             data-test="rest-hotel"
                             @click="rest('hotel')"
                         >
@@ -423,7 +515,7 @@ const rest = (where: 'here' | 'hotel') => {
                     </div>
                     <!-- A day moved along the trip: it takes the date it lands on -->
                     <div
-                        v-if="plan.trip.days.length > 1"
+                        v-if="!phone && plan.trip.days.length > 1"
                         class="text-muted-foreground flex items-center gap-3 text-xs"
                     >
                         <span>Move Day {{ dayIndex + 1 }}:</span>
@@ -447,7 +539,7 @@ const rest = (where: 'here' | 'hotel') => {
                         </button>
                     </div>
                     <button
-                        v-if="plan.trip.days.length > 1"
+                        v-if="!phone && plan.trip.days.length > 1"
                         type="button"
                         class="text-muted-foreground hover:text-destructive flex items-center gap-1 text-xs"
                         @click="plan.removeDay(day.id)"
